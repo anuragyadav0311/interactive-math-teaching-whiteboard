@@ -1,0 +1,204 @@
+import { API_BASE_URL } from './api.ts'
+
+export type SocketConnectionStatus =
+  | 'disconnected'
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+
+export interface BoardSnapshotEvent {
+  type: 'BOARD_SNAPSHOT'
+  roomId: string
+  senderId: string
+  payload: {
+    elements: unknown[]
+    version: number
+    onlineUserIds: string[]
+  }
+}
+
+export interface BoardUpdateEvent {
+  type: 'BOARD_UPDATE'
+  roomId: string
+  senderId: string
+  payload: {
+    elements: unknown[]
+    version?: number
+  }
+}
+
+export interface UserPresenceEvent {
+  type: 'USER_PRESENCE'
+  roomId: string
+  senderId: string
+  payload: {
+    onlineUserIds: string[]
+    refreshMembers?: boolean
+  }
+}
+
+export interface JoinLeaveRoomEvent {
+  type: 'JOIN_ROOM' | 'LEAVE_ROOM'
+  roomId: string
+  senderId: string
+  payload: {
+    userId: string
+    onlineUserIds: string[]
+  }
+}
+
+export interface PermissionChangedEvent {
+  type: 'PERMISSION_CHANGED'
+  roomId: string
+  senderId: string
+  payload: {
+    userId: string | null
+    canWrite: boolean | null
+    canHighlight: boolean | null
+    revokeAll?: boolean
+  }
+}
+
+export interface SocketErrorEvent {
+  type: 'ERROR'
+  roomId: string
+  senderId: string
+  payload: {
+    code: string
+    message: string
+  }
+}
+
+export interface PongEvent {
+  type: 'PONG'
+  roomId: string
+  senderId: string
+  payload: Record<string, never>
+}
+
+export type ClassroomSocketEvent =
+  | BoardSnapshotEvent
+  | BoardUpdateEvent
+  | UserPresenceEvent
+  | JoinLeaveRoomEvent
+  | PermissionChangedEvent
+  | SocketErrorEvent
+  | PongEvent
+
+export interface ClassroomSocketHandlers {
+  onStatusChange?: (status: SocketConnectionStatus) => void
+  onEvent: (event: ClassroomSocketEvent) => void
+}
+
+export function buildClassroomWebSocketUrl(roomCode: string, token: string): string {
+  const base = API_BASE_URL.replace(/^http/i, 'ws')
+  return `${base}/ws/rooms/${encodeURIComponent(roomCode)}?token=${encodeURIComponent(token)}`
+}
+
+export class ClassroomWebSocketClient {
+  private readonly roomCode: string
+  private readonly token: string
+  private readonly handlers: ClassroomSocketHandlers
+  private socket: WebSocket | null = null
+  private intentionallyClosed = false
+  private reconnectAttempt = 0
+  private reconnectTimer: number | null = null
+
+  constructor(roomCode: string, token: string, handlers: ClassroomSocketHandlers) {
+    this.roomCode = roomCode
+    this.token = token
+    this.handlers = handlers
+  }
+
+  connect(): void {
+    this.intentionallyClosed = false
+    this.openSocket(false)
+  }
+
+  disconnect(): void {
+    this.intentionallyClosed = true
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    if (this.socket) {
+      this.socket.close(1000, 'Client left classroom')
+      this.socket = null
+    }
+    this.handlers.onStatusChange?.('disconnected')
+  }
+
+  sendBoardUpdate(elements: unknown[]): void {
+    this.send({
+      type: 'BOARD_UPDATE',
+      roomId: this.roomCode,
+      payload: { elements },
+    })
+  }
+
+  requestSnapshot(): void {
+    this.send({
+      type: 'BOARD_REQUEST',
+      roomId: this.roomCode,
+      payload: {},
+    })
+  }
+
+  private send(data: Record<string, unknown>): void {
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+      this.socket.send(JSON.stringify(data))
+    }
+  }
+
+  private openSocket(isReconnect: boolean): void {
+    if (this.intentionallyClosed) return
+    this.handlers.onStatusChange?.(isReconnect ? 'reconnecting' : 'connecting')
+
+    const url = buildClassroomWebSocketUrl(this.roomCode, this.token)
+    const ws = new WebSocket(url)
+    this.socket = ws
+
+    ws.onopen = () => {
+      this.reconnectAttempt = 0
+      this.handlers.onStatusChange?.('connected')
+    }
+
+    ws.onmessage = (messageEvent) => {
+      try {
+        const parsed = JSON.parse(String(messageEvent.data)) as ClassroomSocketEvent
+        if (parsed && typeof parsed.type === 'string') {
+          this.handlers.onEvent(parsed)
+        }
+      } catch {
+        // Ignore malformed non-JSON frames
+      }
+    }
+
+    ws.onclose = (closeEvent) => {
+      if (this.socket === ws) {
+        this.socket = null
+      }
+      // Do not retry policy/auth rejections (1008)
+      if (this.intentionallyClosed || closeEvent.code === 1008) {
+        this.handlers.onStatusChange?.('disconnected')
+        return
+      }
+      this.scheduleReconnect()
+    }
+
+    ws.onerror = () => {
+      // onclose handles cleanup & reconnect scheduling
+    }
+  }
+
+  private scheduleReconnect(): void {
+    if (this.intentionallyClosed) return
+    const delayMs = Math.min(1000 * 2 ** this.reconnectAttempt, 8000)
+    this.reconnectAttempt += 1
+    this.handlers.onStatusChange?.('reconnecting')
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = null
+      this.openSocket(true)
+    }, delayMs)
+  }
+}
