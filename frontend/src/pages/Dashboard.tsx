@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RoomCard } from '../components/Classroom/RoomCard.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
@@ -63,66 +64,22 @@ export function DashboardPage() {
           <section className="card empty-state-card">
             <h2>No matching classrooms</h2>
             <p className="muted-copy">
-              Try clearing your filter or create a new mathematics classroom from Home.
+              Try clearing your filter or join a mathematics classroom from Home.
             </p>
             <RouterLink to="/" className="btn btn-primary">
-              Go to Create / Join
+              Go to Home
             </RouterLink>
           </section>
         ) : (
           <ul className="room-cards-grid">
-            {filteredRooms.map((room) => {
-              const studentCount = room.members.filter((m) => m.role === 'STUDENT').length
-              const writersCount = room.members.filter(
-                (m) => m.role === 'STUDENT' && m.permissions.canWrite,
-              ).length
-
-              return (
-                <li key={room.roomCode} className="card room-card">
-                  <div className="room-card-top">
-                    <span className="room-code-chip">{room.roomCode}</span>
-                    <span
-                      className={
-                        room.active
-                          ? 'room-status-pill'
-                          : 'room-status-pill room-status-ended'
-                      }
-                    >
-                      {room.active ? 'Active' : 'Ended'}
-                    </span>
-                  </div>
-                  <h2>{room.name}</h2>
-                  <p className="muted-copy">
-                    {room.subject} · Host: {room.ownerName}
-                  </p>
-                  <p className="room-stats-line">
-                    {studentCount} {studentCount === 1 ? 'student' : 'students'} ·{' '}
-                    {writersCount} with write access
-                  </p>
-                  <div className="room-card-actions">
-                    {room.active ? (
-                      <>
-                        <RouterLink
-                          to={`/classroom/${encodeURIComponent(room.roomCode)}`}
-                          className="btn btn-primary"
-                        >
-                          Enter Classroom
-                        </RouterLink>
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          onClick={() => setShareRoomCode(room.roomCode)}
-                        >
-                          Share Link
-                        </button>
-                      </>
-                    ) : (
-                      <span className="muted-copy">Session ended by educator</span>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
+            {filteredRooms.map((room) => (
+              <RoomCard
+                key={room.roomCode}
+                room={room}
+                headingLevel={2}
+                onShare={(code) => setShareRoomCode(code)}
+              />
+            ))}
           </ul>
         )}
       </main>

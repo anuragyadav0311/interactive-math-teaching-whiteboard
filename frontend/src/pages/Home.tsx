@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { RoomCard } from '../components/Classroom/RoomCard.tsx'
+import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { RouterLink } from '../router/Link.tsx'
@@ -22,6 +24,9 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
   const [joinError, setJoinError] = useState('')
   const [isCreating, setIsCreating] = useState(false)
   const [isJoining, setIsJoining] = useState(false)
+  const [shareRoomCode, setShareRoomCode] = useState<string | null>(null)
+
+  const selectedShareRoom = rooms.find((r) => r.roomCode === shareRoomCode) ?? null
 
   const createForm = useAccessibleForm()
   const joinForm = useAccessibleForm()
@@ -312,41 +317,23 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
           </div>
 
           <ul className="room-cards-grid">
-            {rooms.map((room) => {
-              const onlineCount = room.members.filter((m) => m.status === 'online').length
-              return (
-                <li key={room.roomCode} className="card room-card">
-                  <div className="room-card-top">
-                    <span className="room-code-chip">{room.roomCode}</span>
-                    <span className="presence-chip">
-                      <span className="status-dot status-dot-online" aria-hidden="true" />
-                      {onlineCount} online
-                    </span>
-                  </div>
-                  <h3>{room.name}</h3>
-                  <p className="muted-copy">
-                    {room.subject} · Host: {room.ownerName}
-                  </p>
-                  <div className="room-card-actions">
-                    <RouterLink
-                      to={`/classroom/${encodeURIComponent(room.roomCode)}`}
-                      className="btn btn-secondary"
-                    >
-                      Open Room
-                    </RouterLink>
-                    <RouterLink
-                      to={`/join/${encodeURIComponent(room.roomCode)}`}
-                      className="btn btn-ghost"
-                    >
-                      Join Link
-                    </RouterLink>
-                  </div>
-                </li>
-              )
-            })}
+            {rooms.map((room) => (
+              <RoomCard
+                key={room.roomCode}
+                room={room}
+                headingLevel={3}
+                onShare={(code) => setShareRoomCode(code)}
+              />
+            ))}
           </ul>
         </section>
       </main>
+
+      <ShareRoomDialog
+        room={selectedShareRoom}
+        open={selectedShareRoom !== null}
+        onClose={() => setShareRoomCode(null)}
+      />
     </div>
   )
 }
