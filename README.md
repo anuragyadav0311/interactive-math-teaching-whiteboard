@@ -13,12 +13,13 @@ A browser-based collaborative mathematics teaching platform built with **React**
 - **Backend, Auth & Room Permissions (`backend/app/`)**:
   - FastAPI + SQLAlchemy (`users`, `rooms`, `room_members`, `lessons`) with Docker Compose + PostgreSQL (`docker-compose.yml`).
   - JWT auth (`/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me`) and server-enforced room/permission endpoints (`/rooms`, `/rooms/{id}/join`, `/rooms/{id}/members/{user_id}/permissions`).
+- **Real-Time WebSocket Sync & Presence (`backend/app/websocket/`, `frontend/src/services/websocket.ts`, `frontend/src/components/Whiteboard/whiteboardSync.ts`)**:
+  - Live Excalidraw scene synchronization (`BOARD_SNAPSHOT`, `BOARD_UPDATE`), live student online/away presence (`USER_PRESENCE`), real-time permission updates (`PERMISSION_CHANGED`), and database-verified write enforcement on every WebSocket update. See [docs/websocket-events.md](./docs/websocket-events.md).
 
 ## Roadmap
 
 See [interactive-math-teaching-platform-implementation-plan_1.md](./interactive-math-teaching-platform-implementation-plan_1.md) for the full plan:
 
-- Real-time WebSocket board sync & student presence
 - Separate student annotation/highlight overlay
 - MathLive + KaTeX equation editor and movable board equations
 - Three.js 3D surface graphing & SymPy calculus visualizations (partial derivatives, tangent planes, gradients)
