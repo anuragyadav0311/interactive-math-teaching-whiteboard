@@ -1,0 +1,22 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python / Backend (upcoming)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs & OS files
+logs/
+*.log
+.DS_Store
+Thumbs.db
