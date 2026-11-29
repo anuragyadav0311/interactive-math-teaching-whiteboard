@@ -61,7 +61,7 @@ Synchronizes the list of currently online `userId`s (and optionally triggers ros
 ```
 
 ### 4. `BOARD_SNAPSHOT` (Server → Client)
-Sent immediately upon WebSocket connection and in response to `BOARD_REQUEST`.
+Sent immediately upon WebSocket connection and in response to `BOARD_REQUEST`. Includes both Layer 1 (`elements`) and Layer 2 (`highlights` keyed by `userId`).
 
 ```json
 {
@@ -70,6 +70,7 @@ Sent immediately upon WebSocket connection and in response to `BOARD_REQUEST`.
   "senderId": "server",
   "payload": {
     "elements": [],
+    "highlights": {},
     "version": 4,
     "onlineUserIds": ["usr_edu", "usr_123"]
   }
@@ -111,8 +112,34 @@ Broadcast whenever the educator updates student permissions via `PATCH /rooms/{r
 }
 ```
 
-### 8. `ERROR` (Server → Client)
-Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts to send `BOARD_UPDATE`).
+### 8. `HIGHLIGHT_UPDATE` (Client → Server → Room)
+Updates Layer 2 (personal non-destructive highlight overlay) for the sending user without modifying Layer 1 Excalidraw elements. The backend verifies `can_highlight` in the database on every event.
+
+```json
+{
+  "type": "HIGHLIGHT_UPDATE",
+  "roomId": "MATH-401",
+  "senderId": "usr_123",
+  "payload": {
+    "userId": "usr_123",
+    "userName": "Aarav Patel",
+    "strokes": [
+      {
+        "id": "hl_001",
+        "color": "#f59e0b",
+        "width": 14,
+        "points": [{ "x": 120, "y": 240 }, { "x": 260, "y": 245 }]
+      }
+    ]
+  }
+}
+```
+
+### 9. `HIGHLIGHT_CLEAR_ALL` (Educator Client → Server → Room)
+Clears all Layer 2 highlights across the room (educator-only).
+
+### 10. `ERROR` (Server → Client)
+Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts `BOARD_UPDATE`, or `FORBIDDEN_HIGHLIGHT` when a student with `can_highlight = false` attempts `HIGHLIGHT_UPDATE`).
 
 ```json
 {

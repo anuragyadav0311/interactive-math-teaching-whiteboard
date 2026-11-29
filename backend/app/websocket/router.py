@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session
 from app.auth.security import decode_access_token
 from app.database.models import Room, RoomMember, User
 from app.database.session import get_db
-from app.permissions.service import can_member_write, get_room_member
+from app.permissions.service import (
+    can_member_highlight,
+    can_member_write,
+    get_room_member,
+)
 from app.websocket.manager import room_manager
 
 router = APIRouter(tags=["websocket"])
@@ -89,6 +93,7 @@ async def room_websocket(
         canonical_room_id = room.id
         room_code = room.room_code
         user_id = user.id
+        user_name = user.name
 
     await room_manager.connect(canonical_room_id, user_id, websocket)
     online_ids = room_manager.get_online_user_ids(canonical_room_id)
@@ -101,6 +106,7 @@ async def room_websocket(
             "senderId": "server",
             "payload": {
                 "elements": snapshot_elements,
+                "highlights": room_manager.get_highlights(canonical_room_id),
                 "version": snapshot_version,
                 "onlineUserIds": online_ids,
             },
@@ -164,6 +170,7 @@ async def room_websocket(
                         "senderId": "server",
                         "payload": {
                             "elements": elements,
+                            "highlights": room_manager.get_highlights(canonical_room_id),
                             "version": version,
                             "onlineUserIds": room_manager.get_online_user_ids(canonical_room_id),
                         },
@@ -172,7 +179,6 @@ async def room_websocket(
                 continue
 
             if event_type == "BOARD_UPDATE":
-                # Always re-verify membership & write permission against DB
                 fresh_member = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
@@ -220,6 +226,91 @@ async def room_websocket(
                         },
                     },
                     exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "HIGHLIGHT_UPDATE":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if fresh_member is None or not can_member_highlight(fresh_member):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_HIGHLIGHT",
+                                "message": "Highlight permission is disabled for your account.",
+                            },
+                        }
+                    )
+                    continue
+
+                strokes = payload.get("strokes")
+                if not isinstance(strokes, list):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "INVALID_PAYLOAD",
+                                "message": "HIGHLIGHT_UPDATE requires a strokes list.",
+                            },
+                        }
+                    )
+                    continue
+
+                entry = room_manager.set_user_highlights(
+                    canonical_room_id,
+                    user_id,
+                    user_name,
+                    strokes,
+                )
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "HIGHLIGHT_UPDATE",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": entry,
+                    },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "HIGHLIGHT_CLEAR_ALL":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if fresh_member is None or fresh_member.role != "EDUCATOR":
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_ACTION",
+                                "message": "Only the educator can clear all class highlights.",
+                            },
+                        }
+                    )
+                    continue
+
+                room_manager.clear_all_highlights(canonical_room_id)
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "HIGHLIGHT_CLEAR_ALL",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {},
+                    },
                 )
 
     except WebSocketDisconnect:

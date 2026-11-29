@@ -10,9 +10,11 @@ class RoomConnectionManager:
         self._rooms: dict[str, dict[str, set[WebSocket]]] = defaultdict(
             lambda: defaultdict(set)
         )
-        # room_id -> latest Excalidraw scene elements
+        # Layer 1: room_id -> latest Excalidraw scene elements
         self._snapshots: dict[str, list[dict[str, Any]]] = {}
         self._versions: dict[str, int] = defaultdict(int)
+        # Layer 2: room_id -> user_id -> { userId, userName, strokes }
+        self._highlights: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
 
     async def connect(self, room_id: str, user_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
@@ -46,6 +48,30 @@ class RoomConnectionManager:
         self._snapshots[room_id] = elements
         self._versions[room_id] += 1
         return self._versions[room_id]
+
+    def get_highlights(self, room_id: str) -> dict[str, dict[str, Any]]:
+        return dict(self._highlights.get(room_id, {}))
+
+    def set_user_highlights(
+        self,
+        room_id: str,
+        user_id: str,
+        user_name: str,
+        strokes: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        if len(strokes) == 0:
+            self._highlights[room_id].pop(user_id, None)
+            return {"userId": user_id, "userName": user_name, "strokes": []}
+        entry = {
+            "userId": user_id,
+            "userName": user_name,
+            "strokes": strokes,
+        }
+        self._highlights[room_id][user_id] = entry
+        return entry
+
+    def clear_all_highlights(self, room_id: str) -> None:
+        self._highlights.pop(room_id, None)
 
     async def broadcast_to_room(
         self,

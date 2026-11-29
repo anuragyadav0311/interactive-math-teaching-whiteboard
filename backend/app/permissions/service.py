@@ -36,3 +36,7 @@ def require_room_educator(db: Session, room: Room, user: User) -> RoomMember:
 
 def can_member_write(member: RoomMember) -> bool:
     return member.role == "EDUCATOR" or member.can_write
+
+
+def can_member_highlight(member: RoomMember) -> bool:
+    return member.role == "EDUCATOR" or member.can_highlight
