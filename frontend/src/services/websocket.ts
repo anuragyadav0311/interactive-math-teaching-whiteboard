@@ -1,4 +1,8 @@
-import type { HighlightLayerMap, HighlightStroke } from '../types/board.ts'
+import type {
+  EquationObject,
+  HighlightLayerMap,
+  HighlightStroke,
+} from '../types/board.ts'
 import { API_BASE_URL } from './api.ts'
 
 export type SocketConnectionStatus =
@@ -15,6 +19,7 @@ export interface BoardSnapshotEvent {
     elements: unknown[]
     highlights?: HighlightLayerMap
     audioStates?: Record<string, boolean>
+    equations?: EquationObject[]
     version: number
     onlineUserIds: string[]
   }
@@ -156,6 +161,31 @@ export interface RtcIceCandidateEvent {
   }
 }
 
+export interface EquationCreatedEvent {
+  type: 'EQUATION_CREATED'
+  roomId: string
+  senderId: string
+  payload: {
+    equation: EquationObject
+  }
+}
+
+export interface ObjectMovedEvent {
+  type: 'OBJECT_MOVED'
+  roomId: string
+  senderId: string
+  payload: EquationObject
+}
+
+export interface ObjectDeletedEvent {
+  type: 'OBJECT_DELETED'
+  roomId: string
+  senderId: string
+  payload: {
+    id: string
+  }
+}
+
 export interface SocketErrorEvent {
   type: 'ERROR'
   roomId: string
@@ -189,6 +219,9 @@ export type ClassroomSocketEvent =
   | HostMutedEvent
   | RtcOfferAnswerEvent
   | RtcIceCandidateEvent
+  | EquationCreatedEvent
+  | ObjectMovedEvent
+  | ObjectDeletedEvent
   | SocketErrorEvent
   | PongEvent
 
@@ -291,6 +324,32 @@ export class ClassroomWebSocketClient {
       type,
       roomId: this.roomCode,
       payload,
+    })
+  }
+
+  sendEquationCreated(equation: EquationObject): void {
+    this.send({
+      type: 'EQUATION_CREATED',
+      roomId: this.roomCode,
+      payload: { equation },
+    })
+  }
+
+  sendObjectMoved(
+    payload: { id: string } & Partial<Omit<EquationObject, 'id' | 'type'>>,
+  ): void {
+    this.send({
+      type: 'OBJECT_MOVED',
+      roomId: this.roomCode,
+      payload,
+    })
+  }
+
+  sendObjectDeleted(id: string): void {
+    this.send({
+      type: 'OBJECT_DELETED',
+      roomId: this.roomCode,
+      payload: { id },
     })
   }
 

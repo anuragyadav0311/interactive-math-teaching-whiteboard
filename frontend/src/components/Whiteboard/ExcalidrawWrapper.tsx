@@ -1,7 +1,12 @@
 import { Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import type { HighlightLayerMap, HighlightStroke } from '../../types/board.ts'
+import type {
+  EquationObject,
+  HighlightLayerMap,
+  HighlightStroke,
+} from '../../types/board.ts'
+import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
 import { HighlightOverlay } from './HighlightOverlay.tsx'
 import type { SceneElements } from './whiteboardSync.ts'
 
@@ -17,7 +22,15 @@ interface ExcalidrawWrapperProps {
   showClassHighlights: boolean
   activeHighlightColor: string
   highlightMap: HighlightLayerMap
+  equations: EquationObject[]
   onUpdateMyHighlights: (nextStrokes: HighlightStroke[]) => void
+  onPreviewEquationMove: (id: string, x: number, y: number) => void
+  onCommitEquationUpdate: (
+    id: string,
+    patch: Partial<Omit<EquationObject, 'id' | 'type'>>,
+  ) => void
+  onEditEquation: (equation: EquationObject) => void
+  onDeleteEquation: (id: string) => void
   onExcalidrawAPI?: (api: ExcalidrawImperativeAPI) => void
   onSceneChange?: (elements: SceneElements) => void
 }
@@ -34,7 +47,12 @@ export default function ExcalidrawWrapper({
   showClassHighlights,
   activeHighlightColor,
   highlightMap,
+  equations,
   onUpdateMyHighlights,
+  onPreviewEquationMove,
+  onCommitEquationUpdate,
+  onEditEquation,
+  onDeleteEquation,
   onExcalidrawAPI,
   onSceneChange,
 }: ExcalidrawWrapperProps) {
@@ -79,6 +97,17 @@ export default function ExcalidrawWrapper({
           activeColor={activeHighlightColor}
           highlightMap={highlightMap}
           onUpdateMyStrokes={onUpdateMyHighlights}
+        />
+
+        <EquationBoardLayer
+          excalidrawAPI={excalidrawAPI}
+          equations={equations}
+          canWrite={!viewModeEnabled}
+          isHighlightActive={isHighlightActive}
+          onPreviewMove={onPreviewEquationMove}
+          onCommitUpdate={onCommitEquationUpdate}
+          onEditEquation={onEditEquation}
+          onDeleteEquation={onDeleteEquation}
         />
       </div>
     </div>

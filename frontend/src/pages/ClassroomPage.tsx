@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { AudioSink } from '../components/Classroom/AudioSink.tsx'
 import { ClassroomHeader } from '../components/Classroom/ClassroomHeader.tsx'
 import { EndMeetingDialog } from '../components/Classroom/EndMeetingDialog.tsx'
 import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
+import { EquationEditor } from '../components/Equation/EquationEditor.tsx'
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
   WhiteboardSyncController,
@@ -22,7 +24,11 @@ import {
 } from '../services/websocket.ts'
 import { normalizeRoomCode } from '../store/classroomStore.ts'
 import { useClassroom } from '../store/useClassroom.ts'
-import type { HighlightLayerMap, HighlightStroke } from '../types/board.ts'
+import type {
+  EquationObject,
+  HighlightLayerMap,
+  HighlightStroke,
+} from '../types/board.ts'
 
 interface ClassroomPageProps {
   roomId: string
@@ -84,6 +90,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_COLORS[0].hex)
   const [showClassHighlights, setShowClassHighlights] = useState(true)
   const [highlightMap, setHighlightMap] = useState<HighlightLayerMap>({})
+  const [equations, setEquations] = useState<EquationObject[]>([])
+  const [isEquationEditorOpen, setIsEquationEditorOpen] = useState(false)
+  const [editingEquation, setEditingEquation] = useState<EquationObject | null>(null)
 
   const sidebarId = useId()
   const joinForm = useAccessibleForm()
@@ -166,6 +175,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (event.payload.audioStates) {
             setAudioStates(event.payload.audioStates)
           }
+          if (event.payload.equations) {
+            setEquations(event.payload.equations)
+          }
           if (excalidrawApiRef.current) {
             syncController.applyRemoteElements(
               excalidrawApiRef.current,
@@ -207,6 +219,28 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         if (event.type === 'HIGHLIGHT_CLEAR_ALL') {
           setHighlightMap({})
           setSyncNotice('Educator cleared all highlight overlays.')
+          return
+        }
+
+        if (event.type === 'EQUATION_CREATED') {
+          const incoming = event.payload.equation
+          setEquations((prev) =>
+            prev.some((eq) => eq.id === incoming.id) ? prev : [...prev, incoming],
+          )
+          return
+        }
+
+        if (event.type === 'OBJECT_MOVED') {
+          const updated = event.payload
+          setEquations((prev) =>
+            prev.map((eq) => (eq.id === updated.id ? updated : eq)),
+          )
+          return
+        }
+
+        if (event.type === 'OBJECT_DELETED') {
+          const deletedId = event.payload.id
+          setEquations((prev) => prev.filter((eq) => eq.id !== deletedId))
           return
         }
 
@@ -405,6 +439,84 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     (sum, layer) => sum + layer.strokes.length,
     0,
   )
+
+  const handleSaveEquation = (normalizedLatex: string) => {
+    if (!canViewerWrite) return
+
+    if (editingEquation) {
+      const targetId = editingEquation.id
+      setEquations((prev) =>
+        prev.map((eq) =>
+          eq.id === targetId ? { ...eq, latex: normalizedLatex } : eq,
+        ),
+      )
+      if (isAuthenticated && wsClientRef.current) {
+        wsClientRef.current.sendObjectMoved({
+          id: targetId,
+          latex: normalizedLatex,
+        })
+      }
+      setIsEquationEditorOpen(false)
+      setEditingEquation(null)
+      return
+    }
+
+    const appState = excalidrawApiRef.current?.getAppState()
+    const baseCoords = appState
+      ? viewportCoordsToSceneCoords(
+          {
+            clientX: (appState.offsetLeft || 0) + (appState.width || 600) * 0.35,
+            clientY: (appState.offsetTop || 0) + (appState.height || 400) * 0.28,
+          },
+          appState,
+        )
+      : { x: 220, y: 180 }
+
+    const offsetStep = (equations.length % 6) * 28
+    const newEquation: EquationObject = {
+      id: crypto.randomUUID(),
+      type: 'equation',
+      latex: normalizedLatex,
+      x: Math.round(baseCoords.x + offsetStep),
+      y: Math.round(baseCoords.y + offsetStep),
+      scale: 1.1,
+      rotation: 0,
+    }
+
+    setEquations((prev) => [...prev, newEquation])
+    if (isAuthenticated && wsClientRef.current) {
+      wsClientRef.current.sendEquationCreated(newEquation)
+    }
+    setIsEquationEditorOpen(false)
+    setEditingEquation(null)
+  }
+
+  const handlePreviewEquationMove = (id: string, x: number, y: number) => {
+    setEquations((prev) =>
+      prev.map((eq) => (eq.id === id ? { ...eq, x, y } : eq)),
+    )
+  }
+
+  const handleCommitEquationUpdate = (
+    id: string,
+    patch: Partial<Omit<EquationObject, 'id' | 'type'>>,
+  ) => {
+    if (!canViewerWrite) return
+    setEquations((prev) =>
+      prev.map((eq) => (eq.id === id ? { ...eq, ...patch } : eq)),
+    )
+    if (isAuthenticated && wsClientRef.current) {
+      wsClientRef.current.sendObjectMoved({ id, ...patch })
+    }
+  }
+
+  const handleDeleteEquation = (id: string) => {
+    if (!canViewerWrite) return
+    setEquations((prev) => prev.filter((eq) => eq.id !== id))
+    if (isAuthenticated && wsClientRef.current) {
+      wsClientRef.current.sendObjectDeleted(id)
+    }
+  }
 
   if (removedByName) {
     return (
@@ -681,7 +793,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             showClassHighlights={showClassHighlights}
             activeHighlightColor={highlightColor}
             highlightMap={highlightMap}
+            equations={equations}
             onUpdateMyHighlights={updateMyHighlights}
+            onPreviewEquationMove={handlePreviewEquationMove}
+            onCommitEquationUpdate={handleCommitEquationUpdate}
+            onEditEquation={(eq) => {
+              setEditingEquation(eq)
+              setIsEquationEditorOpen(true)
+            }}
+            onDeleteEquation={handleDeleteEquation}
             onExcalidrawAPI={handleExcalidrawAPI}
             onSceneChange={handleSceneChange}
           />
@@ -777,14 +897,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
               <button
                 type="button"
-                className="tool-pill tool-pill-upcoming"
-                onClick={() =>
-                  setWorkspaceHint(
-                    'Equation Editor (MathLive + KaTeX) is scheduled next in Phase 9.',
-                  )
-                }
+                className="tool-pill"
+                disabled={!canViewerWrite}
+                onClick={() => {
+                  setWorkspaceHint('')
+                  setEditingEquation(null)
+                  setIsEquationEditorOpen(true)
+                }}
               >
-                Equations (Phase 9)
+                {equations.length > 0
+                  ? `+ Add Equation (${equations.length})`
+                  : '+ Add Equation'}
               </button>
               <button
                 type="button"
@@ -872,6 +995,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           navigateTo('/dashboard')
         }}
       />
+
+      {isEquationEditorOpen ? (
+        <EquationEditor
+          key={editingEquation ? editingEquation.id : 'new-equation'}
+          token={getStoredAuthToken()}
+          initialEquation={editingEquation}
+          onSubmitEquation={handleSaveEquation}
+          onClose={() => {
+            setIsEquationEditorOpen(false)
+            setEditingEquation(null)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

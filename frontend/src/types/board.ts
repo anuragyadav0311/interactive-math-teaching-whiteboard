@@ -25,3 +25,13 @@ export interface UserHighlightLayer {
 }
 
 export type HighlightLayerMap = Record<string, UserHighlightLayer>
+
+export interface EquationObject {
+  id: string
+  type: 'equation'
+  latex: string
+  x: number
+  y: number
+  scale: number
+  rotation: number
+}
