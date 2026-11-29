@@ -2,6 +2,7 @@ import type { ClassroomRoom, RoomMember, UserSession } from '../types/classroom.
 import {
   DEFAULT_STUDENT_PERMISSIONS,
   EDUCATOR_PERMISSIONS,
+  type AdmissionStatus,
   type UserRole,
 } from '../types/permissions.ts'
 
@@ -68,6 +69,7 @@ export function createInitialStoreState(): ClassroomStoreState {
           userId: educatorId,
           name: 'Dr. Priya Nair',
           role: 'EDUCATOR',
+          admissionStatus: 'ADMITTED',
           status: 'online',
           permissions: { ...EDUCATOR_PERMISSIONS },
           joinedAt: now,
@@ -78,6 +80,7 @@ export function createInitialStoreState(): ClassroomStoreState {
           userId: 'usr_student_1',
           name: 'Aarav Patel',
           role: 'STUDENT',
+          admissionStatus: 'ADMITTED',
           status: 'online',
           permissions: { ...DEFAULT_STUDENT_PERMISSIONS },
           joinedAt: now,
@@ -88,6 +91,7 @@ export function createInitialStoreState(): ClassroomStoreState {
           userId: 'usr_student_2',
           name: 'Maya Lin',
           role: 'STUDENT',
+          admissionStatus: 'ADMITTED',
           status: 'online',
           permissions: { ...DEFAULT_STUDENT_PERMISSIONS, canWrite: true },
           joinedAt: now,
@@ -98,7 +102,8 @@ export function createInitialStoreState(): ClassroomStoreState {
           userId: 'usr_student_3',
           name: 'Sofia Garcia',
           role: 'STUDENT',
-          status: 'away',
+          admissionStatus: 'WAITING',
+          status: 'online',
           permissions: { ...DEFAULT_STUDENT_PERMISSIONS },
           joinedAt: now,
         },
@@ -120,6 +125,7 @@ export function createInitialStoreState(): ClassroomStoreState {
           userId: educatorId,
           name: 'Dr. Priya Nair',
           role: 'EDUCATOR',
+          admissionStatus: 'ADMITTED',
           status: 'online',
           permissions: { ...EDUCATOR_PERMISSIONS },
           joinedAt: now,
@@ -130,6 +136,7 @@ export function createInitialStoreState(): ClassroomStoreState {
           userId: 'usr_student_4',
           name: 'Noah Kim',
           role: 'STUDENT',
+          admissionStatus: 'ADMITTED',
           status: 'online',
           permissions: { ...DEFAULT_STUDENT_PERMISSIONS },
           joinedAt: now,
@@ -162,7 +169,13 @@ export function loadStoreState(): ClassroomStoreState {
     }
     return {
       currentUser: parsed.currentUser,
-      rooms: parsed.rooms,
+      rooms: parsed.rooms.map((room) => ({
+        ...room,
+        members: room.members.map((member) => ({
+          ...member,
+          admissionStatus: member.admissionStatus ?? 'ADMITTED',
+        })),
+      })),
     }
   } catch {
     return createInitialStoreState()
@@ -181,6 +194,7 @@ export function saveStoreState(state: ClassroomStoreState): void {
 export function buildMember(
   roomId: string,
   user: { id: string; name: string; role: UserRole },
+  admissionStatus: AdmissionStatus = user.role === 'EDUCATOR' ? 'ADMITTED' : 'WAITING',
 ): RoomMember {
   return {
     id: makeId('mem'),
@@ -188,6 +202,7 @@ export function buildMember(
     userId: user.id,
     name: user.name,
     role: user.role,
+    admissionStatus,
     status: 'online',
     permissions:
       user.role === 'EDUCATOR'

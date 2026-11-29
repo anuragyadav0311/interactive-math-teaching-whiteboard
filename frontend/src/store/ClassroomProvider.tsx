@@ -14,6 +14,8 @@ import {
   registerUser,
 } from '../services/auth.ts'
 import {
+  admitAllBackendWaiting,
+  admitBackendMember,
   createBackendRoom,
   endBackendRoom,
   fetchBackendRoom,
@@ -493,23 +495,90 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [isAuthenticated],
   )
 
+  const evictLocalMember = useCallback((roomCode: string, userId: string) => {
+    setState((prev) => ({
+      ...prev,
+      rooms: prev.rooms.map((room) => {
+        if (room.roomCode !== roomCode) return room
+        return {
+          ...room,
+          members: room.members.filter((member) => member.userId !== userId),
+        }
+      }),
+    }))
+  }, [])
+
   const removeRoomMember = useCallback(
     async (roomCode: string, userId: string) => {
       if (isAuthenticated) {
         await removeBackendRoomMember(roomCode, userId)
       }
+      evictLocalMember(roomCode, userId)
+    },
+    [isAuthenticated, evictLocalMember],
+  )
+
+  const admitMember = useCallback(
+    async (roomCode: string, userId: string) => {
+      if (isAuthenticated) {
+        const updatedMember = await admitBackendMember(roomCode, userId)
+        setState((prev) => ({
+          ...prev,
+          rooms: prev.rooms.map((room) =>
+            room.roomCode === roomCode
+              ? {
+                  ...room,
+                  members: room.members.map((m) =>
+                    m.userId === userId ? updatedMember : m,
+                  ),
+                }
+              : room,
+          ),
+        }))
+        return
+      }
+
       setState((prev) => ({
         ...prev,
-        rooms: prev.rooms.map((room) => {
-          if (room.roomCode !== roomCode) return room
-          return {
-            ...room,
-            members: room.members.filter((member) => member.userId !== userId),
-          }
-        }),
+        rooms: prev.rooms.map((room) =>
+          room.roomCode === roomCode
+            ? {
+                ...room,
+                members: room.members.map((m) =>
+                  m.userId === userId ? { ...m, admissionStatus: 'ADMITTED' } : m,
+                ),
+              }
+            : room,
+        ),
       }))
     },
     [isAuthenticated],
+  )
+
+  const admitAllWaiting = useCallback(
+    async (roomCode: string) => {
+      if (isAuthenticated) {
+        const updated = await admitAllBackendWaiting(roomCode)
+        upsertRoom(updated)
+        return
+      }
+
+      setState((prev) => ({
+        ...prev,
+        rooms: prev.rooms.map((room) =>
+          room.roomCode === roomCode
+            ? {
+                ...room,
+                members: room.members.map((m) => ({
+                  ...m,
+                  admissionStatus: 'ADMITTED',
+                })),
+              }
+            : room,
+        ),
+      }))
+    },
+    [isAuthenticated, upsertRoom],
   )
 
   const markRoomEnded = useCallback((roomCode: string) => {
@@ -628,6 +697,9 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       revokeAllStudentWrite,
       addDemoStudent,
       removeRoomMember,
+      admitMember,
+      admitAllWaiting,
+      evictLocalMember,
       endRoom,
       markRoomEnded,
       applyRoomPresence,
@@ -654,6 +726,9 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       revokeAllStudentWrite,
       addDemoStudent,
       removeRoomMember,
+      admitMember,
+      admitAllWaiting,
+      evictLocalMember,
       endRoom,
       markRoomEnded,
       applyRoomPresence,

@@ -51,7 +51,15 @@ export function ClassroomHeader({
   onLeaveRoom,
   onEndMeeting,
 }: ClassroomHeaderProps) {
-  const onlineCount = room.members.filter((member) => member.status === 'online').length
+  const admittedMembers = room.members.filter(
+    (member) => member.admissionStatus === 'ADMITTED',
+  )
+  const waitingCount = room.members.filter(
+    (member) => member.admissionStatus !== 'ADMITTED',
+  ).length
+  const onlineCount = admittedMembers.filter(
+    (member) => member.status === 'online',
+  ).length
   const syncMeta = getSyncLabel(isAuthenticated, connectionStatus)
 
   return (
@@ -120,7 +128,10 @@ export function ClassroomHeader({
           aria-controls={sidebarId}
           onClick={onToggleSidebar}
         >
-          Students ({onlineCount}/{room.members.length})
+          Students ({onlineCount}/{admittedMembers.length})
+          {viewerRole === 'EDUCATOR' && waitingCount > 0 ? (
+            <span className="waiting-alert-chip">{waitingCount} waiting</span>
+          ) : null}
         </button>
 
         <button type="button" className="btn btn-ghost btn-sm" onClick={onLeaveRoom}>

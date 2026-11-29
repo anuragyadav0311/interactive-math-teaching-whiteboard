@@ -453,6 +453,66 @@
   background: #b91c1c;
 }
 
+.btn-admit {
+  background: #ecfdf5;
+  color: #065f46;
+  border-color: #6ee7b7;
+}
+
+.btn-admit:hover:not(:disabled) {
+  background: #d1fae5;
+}
+
+.roster-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.roster-heading-row .roster-heading {
+  margin: 0;
+}
+
+.waiting-heading {
+  color: #b45309;
+}
+
+.waiting-member-row {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+
+.status-dot-waiting {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+}
+
+.waiting-alert-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.waiting-status-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
 .room-status-ended {
   color: #b91c1c;
 }

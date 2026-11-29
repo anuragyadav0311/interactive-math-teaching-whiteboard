@@ -8,9 +8,17 @@ interface RoomCardProps {
 }
 
 export function RoomCard({ room, headingLevel = 2, onShare }: RoomCardProps) {
-  const studentCount = room.members.filter((m) => m.role === 'STUDENT').length
+  const studentCount = room.members.filter(
+    (m) => m.role === 'STUDENT' && m.admissionStatus === 'ADMITTED',
+  ).length
+  const waitingCount = room.members.filter(
+    (m) => m.role === 'STUDENT' && m.admissionStatus !== 'ADMITTED',
+  ).length
   const writersCount = room.members.filter(
-    (m) => m.role === 'STUDENT' && m.permissions.canWrite,
+    (m) =>
+      m.role === 'STUDENT' &&
+      m.admissionStatus === 'ADMITTED' &&
+      m.permissions.canWrite,
   ).length
 
   const HeadingTag = headingLevel === 3 ? 'h3' : 'h2'
@@ -36,7 +44,7 @@ export function RoomCard({ room, headingLevel = 2, onShare }: RoomCardProps) {
 
       <p className="room-stats-line">
         {studentCount} {studentCount === 1 ? 'student' : 'students'} · {writersCount} with
-        write access
+        write access{waitingCount > 0 ? ` · ${waitingCount} waiting` : ''}
       </p>
 
       <div className="room-card-actions">

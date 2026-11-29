@@ -47,6 +47,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     revokeAllStudentWrite,
     addDemoStudent,
     removeRoomMember,
+    admitMember,
+    admitAllWaiting,
+    evictLocalMember,
     endRoom,
     markRoomEnded,
     applyRoomPresence,
@@ -60,6 +63,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
   const [endedByName, setEndedByName] = useState('')
+  const [removedByName, setRemovedByName] = useState('')
   const [guestName, setGuestName] = useState(currentUser.name)
   const [workspaceHint, setWorkspaceHint] = useState('')
   const [syncNotice, setSyncNotice] = useState('')
@@ -80,8 +84,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [syncController] = useState(() => new WhiteboardSyncController())
   const wsClientRef = useRef<ClassroomWebSocketClient | null>(null)
   const pendingSnapshotRef = useRef<unknown[] | null>(null)
+
+  const currentMember = room?.members.find((member) => member.userId === currentUser.id)
   const activeRoomCode = room?.roomCode ?? null
   const isRoomActive = room?.active ?? false
+  const myAdmissionStatus = currentMember?.admissionStatus ?? null
 
   useEffect(() => {
     if (!authReady || !isAuthenticated) return
@@ -92,7 +99,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   useEffect(() => {
     const token = getStoredAuthToken()
-    if (!authReady || !isAuthenticated || !activeRoomCode || !isRoomActive || !token) {
+    if (
+      !authReady ||
+      !isAuthenticated ||
+      !activeRoomCode ||
+      !isRoomActive ||
+      !myAdmissionStatus ||
+      !token
+    ) {
       return
     }
 
@@ -102,6 +116,25 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         setConnectionStatus(nextStatus)
       },
       onEvent: (event) => {
+        if (event.type === 'WAITING_STATUS') {
+          return
+        }
+
+        if (event.type === 'ADMISSION_DECISION') {
+          if (event.payload.status === 'ADMITTED') {
+            setSyncNotice('Host admitted you into the classroom.')
+            void refreshRoom(roomCode)
+          }
+          return
+        }
+
+        if (event.type === 'MEMBER_REMOVED') {
+          setRemovedByName(event.payload.removedBy || 'the host')
+          evictLocalMember(roomCode, currentUser.id)
+          client.disconnect()
+          return
+        }
+
         if (event.type === 'BOARD_SNAPSHOT') {
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
           if (event.payload.highlights) {
@@ -202,9 +235,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     isAuthenticated,
     activeRoomCode,
     isRoomActive,
+    myAdmissionStatus,
     currentUser.id,
     currentUser.role,
     syncController,
+    evictLocalMember,
     markRoomEnded,
     applyRoomPresence,
     applyPermissionEvent,
@@ -222,10 +257,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         pendingSnapshotRef.current = null
       }
     },
-    [syncController],
+    [syncController, setExcalidrawAPI],
   )
 
-  const currentMember = room?.members.find((member) => member.userId === currentUser.id)
   const effectiveRole = currentMember?.role ?? currentUser.role
   const isEducatorView = effectiveRole === 'EDUCATOR'
   const canViewerWrite = isEducatorView || Boolean(currentMember?.permissions.canWrite)
@@ -246,29 +280,26 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     [isAuthenticated, canViewerWrite, syncController],
   )
 
-  const updateMyHighlights = useCallback(
-    (nextStrokes: HighlightStroke[]) => {
-      setHighlightMap((prev) => {
-        if (nextStrokes.length === 0) {
-          const next = { ...prev }
-          delete next[currentUser.id]
-          return next
-        }
-        return {
-          ...prev,
-          [currentUser.id]: {
-            userId: currentUser.id,
-            userName: currentUser.name,
-            strokes: nextStrokes,
-          },
-        }
-      })
-      if (isAuthenticated && wsClientRef.current) {
-        wsClientRef.current.sendHighlightUpdate(nextStrokes)
+  const updateMyHighlights = (nextStrokes: HighlightStroke[]) => {
+    setHighlightMap((prev) => {
+      if (nextStrokes.length === 0) {
+        const next = { ...prev }
+        delete next[currentUser.id]
+        return next
       }
-    },
-    [currentUser.id, currentUser.name, isAuthenticated],
-  )
+      return {
+        ...prev,
+        [currentUser.id]: {
+          userId: currentUser.id,
+          userName: currentUser.name,
+          strokes: nextStrokes,
+        },
+      }
+    })
+    if (isAuthenticated && wsClientRef.current) {
+      wsClientRef.current.sendHighlightUpdate(nextStrokes)
+    }
+  }
 
   const myStrokes = highlightMap[currentUser.id]?.strokes ?? []
   const totalHighlightCount = Object.values(highlightMap).reduce(
@@ -276,7 +307,59 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     0,
   )
 
-  if (!room) {
+  if (removedByName) {
+    return (
+      <div className="page-shell">
+        <SiteHeader currentPage="dashboard" />
+        <main className="page-main narrow-main">
+          <section className="card surface-card">
+            <div className="card-header">
+              <p className="eyebrow">Room {normalizedRoomId}</p>
+              <h1>Removed from Classroom</h1>
+              <p className="muted-copy">
+                You were removed from this meeting by {removedByName}. You can request to
+                rejoin and wait in the waiting room for host approval.
+              </p>
+            </div>
+            {actionError ? (
+              <p role="alert" className="error-banner">
+                {actionError}
+              </p>
+            ) : null}
+            <div className="form-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setActionError('')
+                  void joinRoom({
+                    roomCodeOrLink: normalizedRoomId,
+                    displayName: currentUser.name,
+                    role: currentUser.role,
+                  })
+                    .then(() => {
+                      setRemovedByName('')
+                    })
+                    .catch((err) => {
+                      setActionError(
+                        err instanceof Error ? err.message : 'Unable to rejoin room.',
+                      )
+                    })
+                }}
+              >
+                Rejoin Waiting Room
+              </button>
+              <RouterLink to="/dashboard" className="btn btn-secondary">
+                Back to Classrooms
+              </RouterLink>
+            </div>
+          </section>
+        </main>
+      </div>
+    )
+  }
+
+  if (!room || !currentMember) {
     const nameField = joinForm.getFieldProps(
       'guestName',
       'missing-room-name-hint',
@@ -305,11 +388,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           <section className="card surface-card">
             <div className="card-header">
               <p className="eyebrow">Room {normalizedRoomId}</p>
-              <h1>Enter Classroom {normalizedRoomId}</h1>
+              <h1>Join Classroom {normalizedRoomId}</h1>
               <p className="muted-copy">
                 {isAuthenticated
-                  ? 'Join this classroom to load the whiteboard and live roster.'
-                  : 'This room is not in your local list yet. Confirm your display name to open a local classroom preview.'}
+                  ? 'Request to enter this classroom. You will wait in the waiting room until the host admits you.'
+                  : 'Confirm your display name to enter the classroom preview.'}
               </p>
             </div>
 
@@ -362,7 +445,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
               <div className="form-actions">
                 <button type="submit" className="btn btn-primary">
-                  Join &amp; Enter Classroom
+                  Request to Join Classroom
                 </button>
                 <RouterLink to="/" className="btn btn-secondary">
                   Back to Home
@@ -397,6 +480,63 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               <RouterLink to="/" className="btn btn-secondary">
                 Go to Home
               </RouterLink>
+            </div>
+          </section>
+        </main>
+      </div>
+    )
+  }
+
+  if (currentMember.admissionStatus !== 'ADMITTED') {
+    return (
+      <div className="page-shell">
+        <SiteHeader currentPage="dashboard" />
+        <main className="page-main narrow-main">
+          <section className="card surface-card">
+            <div className="card-header">
+              <p className="eyebrow">Waiting Room · {room.roomCode}</p>
+              <h1>Waiting for the host to let you in</h1>
+              <p className="muted-copy">
+                You are in the waiting room for <strong>{room.name}</strong> (Host:{' '}
+                {room.ownerName}). As soon as the educator admits you, the whiteboard will
+                open automatically.
+              </p>
+            </div>
+
+            <div className="waiting-status-box" role="status">
+              <span className="status-dot status-dot-waiting" aria-hidden="true" />
+              <span>
+                {isAuthenticated
+                  ? connectionStatus === 'connected'
+                    ? 'Connected to waiting room — awaiting host approval…'
+                    : 'Connecting to waiting room…'
+                  : 'Offline Demo Waiting Room'}
+              </span>
+            </div>
+
+            <div className="form-actions">
+              {!isAuthenticated ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    void admitMember(room.roomCode, currentUser.id)
+                  }}
+                >
+                  Simulate Host Admit (Demo)
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  void removeRoomMember(room.roomCode, currentUser.id).finally(() => {
+                    navigateTo('/dashboard')
+                  })
+                }}
+              >
+                Leave Waiting Room
+              </button>
             </div>
           </section>
         </main>
@@ -579,6 +719,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             currentMember={currentMember}
             isEducatorView={isEducatorView}
             isAuthenticated={isAuthenticated}
+            onAdmitMember={(userId) => {
+              void admitMember(room.roomCode, userId)
+            }}
+            onAdmitAllWaiting={() => {
+              void admitAllWaiting(room.roomCode)
+            }}
             onToggleWrite={(userId, canWrite) => {
               void setStudentWritePermission(room.roomCode, userId, canWrite)
             }}

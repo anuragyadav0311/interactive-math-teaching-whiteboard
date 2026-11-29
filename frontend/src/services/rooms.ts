@@ -1,5 +1,5 @@
 import type { ClassroomRoom, RoomMember } from '../types/classroom.ts'
-import type { UserRole } from '../types/permissions.ts'
+import type { AdmissionStatus, UserRole } from '../types/permissions.ts'
 import { apiRequest } from './api.ts'
 
 interface BackendRoomMember {
@@ -8,6 +8,7 @@ interface BackendRoomMember {
   user_id: string
   name: string
   role: UserRole
+  admission_status: AdmissionStatus
   can_view: boolean
   can_write: boolean
   can_highlight: boolean
@@ -33,6 +34,7 @@ function mapMember(member: BackendRoomMember): RoomMember {
     userId: member.user_id,
     name: member.name,
     role: member.role,
+    admissionStatus: member.admission_status,
     status: 'away',
     permissions: {
       canView: member.can_view,
@@ -127,6 +129,27 @@ export async function removeBackendRoomMember(
 export async function endBackendRoom(roomId: string): Promise<ClassroomRoom> {
   const data = await apiRequest<BackendRoom>(
     `/rooms/${encodeURIComponent(roomId)}/end`,
+    { method: 'POST' },
+  )
+  return mapRoom(data)
+}
+
+export async function admitBackendMember(
+  roomId: string,
+  userId: string,
+): Promise<RoomMember> {
+  const data = await apiRequest<BackendRoomMember>(
+    `/rooms/${encodeURIComponent(roomId)}/members/${encodeURIComponent(userId)}/admit`,
+    { method: 'POST' },
+  )
+  return mapMember(data)
+}
+
+export async function admitAllBackendWaiting(
+  roomId: string,
+): Promise<ClassroomRoom> {
+  const data = await apiRequest<BackendRoom>(
+    `/rooms/${encodeURIComponent(roomId)}/waiting/admit-all`,
     { method: 'POST' },
   )
   return mapRoom(data)

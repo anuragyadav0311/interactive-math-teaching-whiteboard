@@ -88,6 +88,34 @@ export interface MeetingEndedEvent {
   }
 }
 
+export interface WaitingStatusEvent {
+  type: 'WAITING_STATUS'
+  roomId: string
+  senderId: string
+  payload: {
+    status: 'WAITING'
+  }
+}
+
+export interface AdmissionDecisionEvent {
+  type: 'ADMISSION_DECISION'
+  roomId: string
+  senderId: string
+  payload: {
+    status: 'ADMITTED'
+  }
+}
+
+export interface MemberRemovedEvent {
+  type: 'MEMBER_REMOVED'
+  roomId: string
+  senderId: string
+  payload: {
+    userId: string
+    removedBy: string
+  }
+}
+
 export interface SocketErrorEvent {
   type: 'ERROR'
   roomId: string
@@ -114,6 +142,9 @@ export type ClassroomSocketEvent =
   | HighlightUpdateEvent
   | HighlightClearAllEvent
   | MeetingEndedEvent
+  | WaitingStatusEvent
+  | AdmissionDecisionEvent
+  | MemberRemovedEvent
   | SocketErrorEvent
   | PongEvent
 
@@ -226,8 +257,12 @@ export class ClassroomWebSocketClient {
       if (this.socket === ws) {
         this.socket = null
       }
-      // Do not retry policy/auth rejections (1008)
-      if (this.intentionallyClosed || closeEvent.code === 1008) {
+      // Do not retry normal close (1000) or policy/auth rejections (1008)
+      if (
+        this.intentionallyClosed ||
+        closeEvent.code === 1008 ||
+        closeEvent.code === 1000
+      ) {
         this.handlers.onStatusChange?.('disconnected')
         return
       }

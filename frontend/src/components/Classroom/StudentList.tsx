@@ -4,6 +4,8 @@ interface StudentListProps {
   members: RoomMember[]
   currentUser: UserSession
   isEducatorView: boolean
+  onAdmitMember: (userId: string) => void
+  onAdmitAllWaiting: () => void
   onToggleWrite: (userId: string, canWrite: boolean) => void
   onToggleHighlight: (userId: string, canHighlight: boolean) => void
   onRemoveMember: (userId: string) => void
@@ -13,15 +15,76 @@ export function StudentList({
   members,
   currentUser,
   isEducatorView,
+  onAdmitMember,
+  onAdmitAllWaiting,
   onToggleWrite,
   onToggleHighlight,
   onRemoveMember,
 }: StudentListProps) {
-  const educators = members.filter((member) => member.role === 'EDUCATOR')
-  const students = members.filter((member) => member.role === 'STUDENT')
+  const educators = members.filter(
+    (member) => member.role === 'EDUCATOR' && member.admissionStatus === 'ADMITTED',
+  )
+  const waitingStudents = members.filter(
+    (member) => member.role === 'STUDENT' && member.admissionStatus !== 'ADMITTED',
+  )
+  const admittedStudents = members.filter(
+    (member) => member.role === 'STUDENT' && member.admissionStatus === 'ADMITTED',
+  )
 
   return (
     <div className="roster-sections">
+      {isEducatorView && waitingStudents.length > 0 ? (
+        <section aria-labelledby="waiting-roster-heading" className="roster-group">
+          <div className="roster-heading-row">
+            <h3 id="waiting-roster-heading" className="roster-heading waiting-heading">
+              Waiting Room ({waitingStudents.length})
+            </h3>
+            {waitingStudents.length > 1 ? (
+              <button
+                type="button"
+                className="btn btn-admit btn-xs"
+                onClick={onAdmitAllWaiting}
+              >
+                Admit All
+              </button>
+            ) : null}
+          </div>
+
+          <ul className="member-list">
+            {waitingStudents.map((candidate) => (
+              <li key={candidate.id} className="member-row waiting-member-row">
+                <div className="member-identity">
+                  <span className="status-dot status-dot-waiting" aria-hidden="true" />
+                  <div className="member-text">
+                    <span className="member-name">{candidate.name}</span>
+                    <span className="member-subtext">Waiting for host approval</span>
+                  </div>
+                </div>
+
+                <div className="member-control-actions">
+                  <button
+                    type="button"
+                    className="btn btn-admit btn-xs"
+                    onClick={() => onAdmitMember(candidate.userId)}
+                  >
+                    Admit
+                    <span className="visually-hidden"> {candidate.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger-soft btn-xs"
+                    onClick={() => onRemoveMember(candidate.userId)}
+                  >
+                    Decline
+                    <span className="visually-hidden"> {candidate.name}</span>
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section aria-labelledby="educator-roster-heading" className="roster-group">
         <h3 id="educator-roster-heading" className="roster-heading">
           Educator ({educators.length})
@@ -54,54 +117,41 @@ export function StudentList({
 
       <section aria-labelledby="student-roster-heading" className="roster-group">
         <h3 id="student-roster-heading" className="roster-heading">
-          Students ({students.length})
+          Students ({admittedStudents.length})
         </h3>
 
-        {students.length === 0 ? (
+        {admittedStudents.length === 0 ? (
           <p className="empty-roster-copy">
-            No students have joined yet. Share the classroom invite link or add a demo
-            student below to preview permission controls.
+            No students inside the meeting yet. Share the invite link or admit waiting
+            students above.
           </p>
         ) : (
           <ul className="member-list">
-            {students.map((student) => {
+            {admittedStudents.map((student) => {
               const isSelf = student.userId === currentUser.id
               return (
                 <li key={student.id} className="member-row">
-                  <div className="member-row-header">
-                    <div className="member-identity">
-                      <span
-                        className={
-                          student.status === 'online'
-                            ? 'status-dot status-dot-online'
-                            : 'status-dot status-dot-away'
-                        }
-                        aria-hidden="true"
-                      />
-                      <div className="member-text">
-                        <span className="member-name">
-                          {student.name}
-                          {isSelf ? ' (You)' : ''}
-                        </span>
-                        <span className="member-subtext">
-                          {student.status === 'online' ? 'Online' : 'Away'} ·{' '}
-                          {student.permissions.canWrite
-                            ? 'Can write on board'
-                            : 'View only'}
-                        </span>
-                      </div>
+                  <div className="member-identity">
+                    <span
+                      className={
+                        student.status === 'online'
+                          ? 'status-dot status-dot-online'
+                          : 'status-dot status-dot-away'
+                      }
+                      aria-hidden="true"
+                    />
+                    <div className="member-text">
+                      <span className="member-name">
+                        {student.name}
+                        {isSelf ? ' (You)' : ''}
+                      </span>
+                      <span className="member-subtext">
+                        {student.status === 'online' ? 'Online' : 'Away'} ·{' '}
+                        {student.permissions.canWrite
+                          ? 'Can write on board'
+                          : 'View only'}
+                      </span>
                     </div>
-
-                    {isEducatorView && !isSelf ? (
-                      <button
-                        type="button"
-                        className="icon-remove-btn"
-                        aria-label={`Remove ${student.name} from classroom`}
-                        onClick={() => onRemoveMember(student.userId)}
-                      >
-                        ×
-                      </button>
-                    ) : null}
                   </div>
 
                   <div className="member-perms-row">
@@ -160,6 +210,20 @@ export function StudentList({
                           : 'Allow Highlight'}
                         <span className="visually-hidden"> for {student.name}</span>
                       </button>
+
+                      {!isSelf ? (
+                        <button
+                          type="button"
+                          className="btn btn-danger-soft btn-xs"
+                          onClick={() => onRemoveMember(student.userId)}
+                        >
+                          Remove
+                          <span className="visually-hidden">
+                            {' '}
+                            {student.name} from meeting
+                          </span>
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
                 </li>

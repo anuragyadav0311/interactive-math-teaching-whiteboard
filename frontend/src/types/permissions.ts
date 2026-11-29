@@ -1,5 +1,7 @@
 export type UserRole = 'EDUCATOR' | 'STUDENT'
 
+export type AdmissionStatus = 'WAITING' | 'ADMITTED'
+
 export interface MemberPermissions {
   canView: boolean
   canHighlight: boolean

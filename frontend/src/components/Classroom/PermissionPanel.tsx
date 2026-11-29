@@ -8,6 +8,8 @@ interface PermissionPanelProps {
   currentMember: RoomMember | undefined
   isEducatorView: boolean
   isAuthenticated: boolean
+  onAdmitMember: (userId: string) => void
+  onAdmitAllWaiting: () => void
   onToggleWrite: (userId: string, canWrite: boolean) => void
   onToggleHighlight: (userId: string, canHighlight: boolean) => void
   onRevokeAllWrite: () => void
@@ -23,6 +25,8 @@ export function PermissionPanel({
   currentMember,
   isEducatorView,
   isAuthenticated,
+  onAdmitMember,
+  onAdmitAllWaiting,
   onToggleWrite,
   onToggleHighlight,
   onRevokeAllWrite,
@@ -31,7 +35,10 @@ export function PermissionPanel({
   onOpenShare,
 }: PermissionPanelProps) {
   const activeWritersCount = room.members.filter(
-    (m) => m.role === 'STUDENT' && m.permissions.canWrite,
+    (m) =>
+      m.role === 'STUDENT' &&
+      m.admissionStatus === 'ADMITTED' &&
+      m.permissions.canWrite,
   ).length
 
   return (
@@ -41,7 +48,7 @@ export function PermissionPanel({
           <h2>Classroom Roster</h2>
           <p className="sidebar-subtitle">
             {isEducatorView
-              ? 'Grant or revoke student board write access'
+              ? 'Admit waiting students & manage board permissions'
               : 'Live participant list & your access'}
           </p>
         </div>
@@ -69,6 +76,8 @@ export function PermissionPanel({
           members={room.members}
           currentUser={currentUser}
           isEducatorView={isEducatorView}
+          onAdmitMember={onAdmitMember}
+          onAdmitAllWaiting={onAdmitAllWaiting}
           onToggleWrite={onToggleWrite}
           onToggleHighlight={onToggleHighlight}
           onRemoveMember={onRemoveMember}
