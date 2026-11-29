@@ -15,12 +15,13 @@ A browser-based collaborative mathematics teaching platform built with **React**
   - JWT auth (`/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me`) and server-enforced room/permission endpoints (`/rooms`, `/rooms/{id}/join`, `/rooms/{id}/members/{user_id}/permissions`).
 - **Real-Time WebSocket Sync & Presence (`backend/app/websocket/`, `frontend/src/services/websocket.ts`, `frontend/src/components/Whiteboard/whiteboardSync.ts`)**:
   - Live Excalidraw scene synchronization (`BOARD_SNAPSHOT`, `BOARD_UPDATE`), live student online/away presence (`USER_PRESENCE`), real-time permission updates (`PERMISSION_CHANGED`), and database-verified write enforcement on every WebSocket update. See [docs/websocket-events.md](./docs/websocket-events.md).
+- **Separate Student Highlight Layer (`frontend/src/components/Whiteboard/HighlightOverlay.tsx`)**:
+  - Non-destructive Layer 2 SVG overlay anchored to Excalidraw scene coordinates (`HIGHLIGHT_UPDATE`, `HIGHLIGHT_CLEAR_ALL`), letting students highlight and point without mutating the teacher's main board.
 
 ## Roadmap
 
 See [interactive-math-teaching-platform-implementation-plan_1.md](./interactive-math-teaching-platform-implementation-plan_1.md) for the full plan:
 
-- Separate student annotation/highlight overlay
 - MathLive + KaTeX equation editor and movable board equations
 - Three.js 3D surface graphing & SymPy calculus visualizations (partial derivatives, tangent planes, gradients)
 - Lesson save/load, security/multi-user testing, and deployment
