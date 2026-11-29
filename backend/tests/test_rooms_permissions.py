@@ -1,0 +1,117 @@
+from fastapi.testclient import TestClient
+
+
+def _register_and_headers(
+    client: TestClient,
+    *,
+    name: str,
+    email: str,
+    role: str,
+) -> tuple[str, dict[str, str]]:
+    res = client.post(
+        "/auth/register",
+        json={
+            "name": name,
+            "email": email,
+            "password": "StrongPassword123!",
+            "role": role,
+        },
+    )
+    assert res.status_code == 201
+    data = res.json()
+    return data["user"]["id"], {"Authorization": f"Bearer {data['access_token']}"}
+
+
+def test_room_creation_join_and_permission_enforcement(client: TestClient) -> None:
+    educator_id, educator_headers = _register_and_headers(
+        client,
+        name="Dr. Priya Nair",
+        email="educator@mathclass.edu",
+        role="EDUCATOR",
+    )
+    student_id, student_headers = _register_and_headers(
+        client,
+        name="Aarav Patel",
+        email="student@mathclass.edu",
+        role="STUDENT",
+    )
+    _, outsider_headers = _register_and_headers(
+        client,
+        name="Maya Lin",
+        email="outsider@mathclass.edu",
+        role="STUDENT",
+    )
+
+    # Students cannot create classrooms
+    student_create = client.post(
+        "/rooms",
+        json={"name": "Unauthorized Room", "subject": "Algebra"},
+        headers=student_headers,
+    )
+    assert student_create.status_code == 403
+
+    # Educator creates classroom
+    create_res = client.post(
+        "/rooms",
+        json={"name": "Calculus III — Partial Derivatives", "subject": "Calculus"},
+        headers=educator_headers,
+    )
+    assert create_res.status_code == 201
+    room = create_res.json()
+    room_code = room["room_code"]
+    assert room_code.startswith("MATH-")
+    assert len(room["members"]) == 1
+    assert room["members"][0]["user_id"] == educator_id
+    assert room["members"][0]["can_write"] is True
+
+    # Non-member cannot read room details or member roster
+    assert client.get(f"/rooms/{room_code}", headers=student_headers).status_code == 403
+    assert client.get(f"/rooms/{room_code}/members", headers=student_headers).status_code == 403
+
+    # Student joins room -> defaults to view + highlight, write = False
+    join_res = client.post(f"/rooms/{room_code}/join", headers=student_headers)
+    assert join_res.status_code == 200
+    joined_room = join_res.json()
+    student_member = next(m for m in joined_room["members"] if m["user_id"] == student_id)
+    assert student_member["role"] == "STUDENT"
+    assert student_member["can_view"] is True
+    assert student_member["can_highlight"] is True
+    assert student_member["can_write"] is False
+
+    # Student cannot grant themselves write access or modify permissions
+    self_escalate = client.patch(
+        f"/rooms/{room_code}/members/{student_id}/permissions",
+        json={"can_write": True},
+        headers=student_headers,
+    )
+    assert self_escalate.status_code == 403
+
+    # Outsider cannot grant permissions either
+    assert (
+        client.patch(
+            f"/rooms/{room_code}/members/{student_id}/permissions",
+            json={"can_write": True},
+            headers=outsider_headers,
+        ).status_code
+        == 403
+    )
+
+    # Educator grants write permission to student
+    grant_res = client.patch(
+        f"/rooms/{room_code}/members/{student_id}/permissions",
+        json={"can_write": True},
+        headers=educator_headers,
+    )
+    assert grant_res.status_code == 200
+    assert grant_res.json()["can_write"] is True
+
+    # Educator revokes all student write permissions
+    revoke_all_res = client.post(
+        f"/rooms/{room_code}/permissions/revoke-all",
+        headers=educator_headers,
+    )
+    assert revoke_all_res.status_code == 200
+    refreshed_student = next(
+        m for m in revoke_all_res.json()["members"] if m["user_id"] == student_id
+    )
+    assert refreshed_student["can_write"] is False
