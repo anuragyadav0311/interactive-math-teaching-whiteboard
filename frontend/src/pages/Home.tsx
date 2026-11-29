@@ -12,12 +12,16 @@ interface HomePageProps {
 }
 
 export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePageProps) {
-  const { currentUser, rooms, createRoom, joinRoom } = useClassroom()
+  const { currentUser, isAuthenticated, rooms, createRoom, joinRoom } = useClassroom()
 
   const [roomTitle, setRoomTitle] = useState('')
   const [subject, setSubject] = useState('Multivariable Calculus')
   const [joinCodeInput, setJoinCodeInput] = useState(prefillJoinCode)
   const [joinName, setJoinName] = useState(currentUser.name)
+  const [createError, setCreateError] = useState('')
+  const [joinError, setJoinError] = useState('')
+  const [isCreating, setIsCreating] = useState(false)
+  const [isJoining, setIsJoining] = useState(false)
 
   const createForm = useAccessibleForm()
   const joinForm = useAccessibleForm()
@@ -38,23 +42,43 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
     'join-name-error',
   )
 
-  const handleCreateSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleCreateSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    setCreateError('')
     if (!createForm.validateFormOnSubmit(event.currentTarget)) return
-    const created = createRoom({ name: roomTitle, subject })
-    navigateTo(`/classroom/${encodeURIComponent(created.roomCode)}`)
+
+    setIsCreating(true)
+    try {
+      const created = await createRoom({ name: roomTitle, subject })
+      navigateTo(`/classroom/${encodeURIComponent(created.roomCode)}`)
+    } catch (err) {
+      setCreateError(
+        err instanceof Error ? err.message : 'Unable to create classroom.',
+      )
+    } finally {
+      setIsCreating(false)
+    }
   }
 
-  const handleJoinSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleJoinSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    setJoinError('')
     if (!joinForm.validateFormOnSubmit(event.currentTarget)) return
-    const normalized = normalizeRoomCode(joinCodeInput)
-    const { room } = joinRoom({
-      roomCodeOrLink: normalized,
-      displayName: joinName,
-      role: isJoinLanding ? 'STUDENT' : currentUser.role,
-    })
-    navigateTo(`/classroom/${encodeURIComponent(room.roomCode)}`)
+
+    setIsJoining(true)
+    try {
+      const normalized = normalizeRoomCode(joinCodeInput)
+      const { room } = await joinRoom({
+        roomCodeOrLink: normalized,
+        displayName: joinName,
+        role: isJoinLanding ? 'STUDENT' : currentUser.role,
+      })
+      navigateTo(`/classroom/${encodeURIComponent(room.roomCode)}`)
+    } catch (err) {
+      setJoinError(err instanceof Error ? err.message : 'Unable to join classroom.')
+    } finally {
+      setIsJoining(false)
+    }
   }
 
   return (
@@ -79,7 +103,11 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
           <div className="hero-badge-row" aria-label="Platform capabilities">
             <span className="pill-badge pill-active">Excalidraw 2D Board Ready</span>
             <span className="pill-badge pill-active">Classroom &amp; Permissions UI</span>
-            <span className="pill-badge">Local Preview (Backend Pending)</span>
+            <span className={isAuthenticated ? 'pill-badge pill-active' : 'pill-badge'}>
+              {isAuthenticated
+                ? 'Backend Connected (FastAPI + JWT)'
+                : 'Offline Demo Mode — Sign In for Backend Persistence'}
+            </span>
           </div>
         </section>
 
@@ -89,15 +117,22 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
               <div className="card-header">
                 <h2 id="create-room-heading">Create a Classroom</h2>
                 <p className="muted-copy">
-                  Start a new teaching room as an educator and receive a shareable room
-                  code and invite link.
+                  {isAuthenticated && currentUser.role !== 'EDUCATOR'
+                    ? 'Only educator accounts can create rooms on the backend.'
+                    : 'Start a new teaching room as an educator and receive a shareable room code and invite link.'}
                 </p>
               </div>
+
+              {createError ? (
+                <p role="alert" className="error-banner">
+                  {createError}
+                </p>
+              ) : null}
 
               <form
                 className="stacked-form"
                 aria-labelledby="create-room-heading"
-                onSubmit={handleCreateSubmit}
+                onSubmit={(e) => void handleCreateSubmit(e)}
                 noValidate
               >
                 <div className="field-group">
@@ -148,8 +183,8 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                 </div>
 
                 <div className="form-actions">
-                  <button type="submit" className="btn btn-primary">
-                    Create &amp; Enter Classroom
+                  <button type="submit" className="btn btn-primary" disabled={isCreating}>
+                    {isCreating ? 'Creating…' : 'Create & Enter Classroom'}
                   </button>
                 </div>
               </form>
@@ -165,10 +200,16 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
               </p>
             </div>
 
+            {joinError ? (
+              <p role="alert" className="error-banner">
+                {joinError}
+              </p>
+            ) : null}
+
             <form
               className="stacked-form"
               aria-labelledby="join-room-heading"
-              onSubmit={handleJoinSubmit}
+              onSubmit={(e) => void handleJoinSubmit(e)}
               noValidate
             >
               <div className="field-group">
@@ -208,45 +249,47 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                 ) : null}
               </div>
 
-              <div className="field-group">
-                <label htmlFor="join-display-name">
-                  Your display name <span aria-hidden="true">*</span>
-                </label>
-                <span id="join-name-hint" className="field-hint">
-                  Visible in the classroom student list.
-                </span>
-                <input
-                  id="join-display-name"
-                  name="joinDisplayName"
-                  type="text"
-                  autoComplete="name"
-                  required
-                  minLength={2}
-                  maxLength={60}
-                  enterKeyHint="done"
-                  value={joinName}
-                  onChange={(e) => setJoinName(e.target.value)}
-                  data-missing-msg="Enter your name before joining the classroom."
-                  data-short-msg="Enter at least 2 characters for your name."
-                  aria-invalid={joinNameProps['aria-invalid']}
-                  aria-describedby={joinNameProps['aria-describedby']}
-                  onBlur={joinNameProps.onBlur}
-                  onInput={joinNameProps.onInput}
-                  className={joinNameProps.className}
-                />
-                {joinNameProps.error ? (
-                  <p id="join-name-error" className="field-error">
-                    <span role="img" aria-label="Error">
-                      ⚠
-                    </span>{' '}
-                    {joinNameProps.error}
-                  </p>
-                ) : null}
-              </div>
+              {!isAuthenticated ? (
+                <div className="field-group">
+                  <label htmlFor="join-display-name">
+                    Your display name <span aria-hidden="true">*</span>
+                  </label>
+                  <span id="join-name-hint" className="field-hint">
+                    Visible in the classroom student list.
+                  </span>
+                  <input
+                    id="join-display-name"
+                    name="joinDisplayName"
+                    type="text"
+                    autoComplete="name"
+                    required
+                    minLength={2}
+                    maxLength={60}
+                    enterKeyHint="done"
+                    value={joinName}
+                    onChange={(e) => setJoinName(e.target.value)}
+                    data-missing-msg="Enter your name before joining the classroom."
+                    data-short-msg="Enter at least 2 characters for your name."
+                    aria-invalid={joinNameProps['aria-invalid']}
+                    aria-describedby={joinNameProps['aria-describedby']}
+                    onBlur={joinNameProps.onBlur}
+                    onInput={joinNameProps.onInput}
+                    className={joinNameProps.className}
+                  />
+                  {joinNameProps.error ? (
+                    <p id="join-name-error" className="field-error">
+                      <span role="img" aria-label="Error">
+                        ⚠
+                      </span>{' '}
+                      {joinNameProps.error}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
 
               <div className="form-actions">
-                <button type="submit" className="btn btn-primary">
-                  Join Classroom
+                <button type="submit" className="btn btn-primary" disabled={isJoining}>
+                  {isJoining ? 'Joining…' : 'Join Classroom'}
                 </button>
                 {isJoinLanding ? (
                   <RouterLink to="/" className="btn btn-secondary">
@@ -260,7 +303,9 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
 
         <section className="rooms-preview-section" aria-labelledby="active-rooms-heading">
           <div className="section-heading-row">
-            <h2 id="active-rooms-heading">Available Classrooms</h2>
+            <h2 id="active-rooms-heading">
+              {isAuthenticated ? 'Your Classrooms' : 'Sample Classrooms (Offline Demo)'}
+            </h2>
             <RouterLink to="/dashboard" className="text-link">
               View all in Dashboard →
             </RouterLink>

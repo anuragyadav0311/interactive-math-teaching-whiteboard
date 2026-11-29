@@ -7,6 +7,7 @@ interface PermissionPanelProps {
   currentUser: UserSession
   currentMember: RoomMember | undefined
   isEducatorView: boolean
+  isAuthenticated: boolean
   onToggleWrite: (userId: string, canWrite: boolean) => void
   onToggleHighlight: (userId: string, canHighlight: boolean) => void
   onRevokeAllWrite: () => void
@@ -21,6 +22,7 @@ export function PermissionPanel({
   currentUser,
   currentMember,
   isEducatorView,
+  isAuthenticated,
   onToggleWrite,
   onToggleHighlight,
   onRevokeAllWrite,
@@ -76,13 +78,15 @@ export function PermissionPanel({
       <div className="sidebar-footer">
         {isEducatorView ? (
           <div className="sidebar-footer-actions">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={onAddDemoStudent}
-            >
-              + Add Demo Student
-            </button>
+            {!isAuthenticated ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onAddDemoStudent}
+              >
+                + Add Demo Student
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn btn-ghost btn-sm"

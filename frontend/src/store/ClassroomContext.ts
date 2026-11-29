@@ -13,19 +13,46 @@ export interface JoinRoomInput {
   role?: UserRole
 }
 
+export interface RegisterAccountInput {
+  name: string
+  email: string
+  password: string
+  role: UserRole
+}
+
+export interface LoginAccountInput {
+  email: string
+  password: string
+}
+
 export interface ClassroomContextValue {
   currentUser: UserSession
   rooms: ClassroomRoom[]
+  isAuthenticated: boolean
+  authReady: boolean
   getRoomByCode: (roomCode: string) => ClassroomRoom | undefined
+  registerAccount: (input: RegisterAccountInput) => Promise<void>
+  loginAccount: (input: LoginAccountInput) => Promise<void>
+  logoutAccount: () => Promise<void>
+  refreshRooms: () => Promise<void>
+  refreshRoom: (roomCode: string) => Promise<ClassroomRoom | null>
   updateSession: (session: { name: string; email?: string; role: UserRole }) => void
   switchRolePreview: (role: UserRole) => void
-  createRoom: (input: CreateRoomInput) => ClassroomRoom
-  joinRoom: (input: JoinRoomInput) => { room: ClassroomRoom; createdStub: boolean }
-  setStudentWritePermission: (roomCode: string, userId: string, canWrite: boolean) => void
-  setStudentHighlightPermission: (roomCode: string, userId: string, canHighlight: boolean) => void
-  revokeAllStudentWrite: (roomCode: string) => void
+  createRoom: (input: CreateRoomInput) => Promise<ClassroomRoom>
+  joinRoom: (input: JoinRoomInput) => Promise<{ room: ClassroomRoom; createdStub: boolean }>
+  setStudentWritePermission: (
+    roomCode: string,
+    userId: string,
+    canWrite: boolean,
+  ) => Promise<void>
+  setStudentHighlightPermission: (
+    roomCode: string,
+    userId: string,
+    canHighlight: boolean,
+  ) => Promise<void>
+  revokeAllStudentWrite: (roomCode: string) => Promise<void>
   addDemoStudent: (roomCode: string) => void
-  removeRoomMember: (roomCode: string, userId: string) => void
+  removeRoomMember: (roomCode: string, userId: string) => Promise<void>
   resetDemoWorkspace: () => void
 }
 

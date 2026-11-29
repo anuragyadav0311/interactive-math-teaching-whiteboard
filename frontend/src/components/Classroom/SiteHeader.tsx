@@ -6,7 +6,7 @@ interface SiteHeaderProps {
 }
 
 export function SiteHeader({ currentPage }: SiteHeaderProps) {
-  const { currentUser } = useClassroom()
+  const { currentUser, isAuthenticated } = useClassroom()
 
   return (
     <header className="site-header">
@@ -44,7 +44,7 @@ export function SiteHeader({ currentPage }: SiteHeaderProps) {
                 className="nav-link"
                 aria-current={currentPage === 'login' ? 'page' : undefined}
               >
-                Profile ({currentUser.role === 'EDUCATOR' ? 'Educator' : 'Student'})
+                {isAuthenticated ? 'Account' : 'Sign In'}
               </RouterLink>
             </li>
           </ul>
@@ -57,7 +57,11 @@ export function SiteHeader({ currentPage }: SiteHeaderProps) {
           <span className="user-meta">
             <span className="user-name">{currentUser.name}</span>
             <span className="user-role-tag">
-              {currentUser.role === 'EDUCATOR' ? 'Educator' : 'Student'}
+              {isAuthenticated
+                ? currentUser.role === 'EDUCATOR'
+                  ? 'Educator'
+                  : 'Student'
+                : 'Demo Mode'}
             </span>
           </span>
         </div>

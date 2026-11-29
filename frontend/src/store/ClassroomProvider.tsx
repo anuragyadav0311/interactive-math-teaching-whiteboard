@@ -1,4 +1,20 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { clearStoredAuthToken, getStoredAuthToken } from '../services/api.ts'
+import {
+  fetchCurrentUser,
+  loginUser,
+  logoutUser,
+  registerUser,
+} from '../services/auth.ts'
+import {
+  createBackendRoom,
+  fetchBackendRoom,
+  fetchMyRooms,
+  joinBackendRoom,
+  removeBackendRoomMember,
+  revokeAllBackendStudentWrite,
+  updateBackendMemberPermissions,
+} from '../services/rooms.ts'
 import type { ClassroomRoom, UserSession } from '../types/classroom.ts'
 import {
   DEFAULT_STUDENT_PERMISSIONS,
@@ -10,6 +26,8 @@ import {
   type ClassroomContextValue,
   type CreateRoomInput,
   type JoinRoomInput,
+  type LoginAccountInput,
+  type RegisterAccountInput,
 } from './ClassroomContext.ts'
 import {
   buildMember,
@@ -25,10 +43,53 @@ import {
 
 export function ClassroomProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ClassroomStoreState>(() => loadStoreState())
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [authReady, setAuthReady] = useState(() => !getStoredAuthToken())
 
   useEffect(() => {
-    saveStoreState(state)
-  }, [state])
+    if (!isAuthenticated) {
+      saveStoreState(state)
+    }
+  }, [state, isAuthenticated])
+
+  useEffect(() => {
+    const token = getStoredAuthToken()
+    if (!token) return
+
+    let active = true
+    Promise.all([fetchCurrentUser(), fetchMyRooms()])
+      .then(([user, backendRooms]) => {
+        if (!active) return
+        setState({ currentUser: user, rooms: backendRooms })
+        setIsAuthenticated(true)
+      })
+      .catch(() => {
+        if (!active) return
+        clearStoredAuthToken()
+        setIsAuthenticated(false)
+      })
+      .finally(() => {
+        if (active) setAuthReady(true)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const upsertRoom = useCallback((updatedRoom: ClassroomRoom) => {
+    setState((prev) => {
+      const exists = prev.rooms.some((r) => r.roomCode === updatedRoom.roomCode)
+      return {
+        ...prev,
+        rooms: exists
+          ? prev.rooms.map((r) =>
+              r.roomCode === updatedRoom.roomCode ? updatedRoom : r,
+            )
+          : [updatedRoom, ...prev.rooms],
+      }
+    })
+  }, [])
 
   const getRoomByCode = useCallback(
     (roomCode: string) => {
@@ -38,8 +99,52 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [state.rooms],
   )
 
+  const refreshRooms = useCallback(async () => {
+    if (!isAuthenticated) return
+    const backendRooms = await fetchMyRooms()
+    setState((prev) => ({ ...prev, rooms: backendRooms }))
+  }, [isAuthenticated])
+
+  const refreshRoom = useCallback(
+    async (roomCode: string): Promise<ClassroomRoom | null> => {
+      const normalized = normalizeRoomCode(roomCode)
+      if (!isAuthenticated) {
+        return (
+          state.rooms.find((r) => r.roomCode.toUpperCase() === normalized) ?? null
+        )
+      }
+      const room = await fetchBackendRoom(normalized)
+      upsertRoom(room)
+      return room
+    },
+    [isAuthenticated, state.rooms, upsertRoom],
+  )
+
+  const registerAccount = useCallback(async (input: RegisterAccountInput) => {
+    const user = await registerUser(input)
+    const backendRooms = await fetchMyRooms()
+    setState({ currentUser: user, rooms: backendRooms })
+    setIsAuthenticated(true)
+    setAuthReady(true)
+  }, [])
+
+  const loginAccount = useCallback(async (input: LoginAccountInput) => {
+    const user = await loginUser(input)
+    const backendRooms = await fetchMyRooms()
+    setState({ currentUser: user, rooms: backendRooms })
+    setIsAuthenticated(true)
+    setAuthReady(true)
+  }, [])
+
+  const logoutAccount = useCallback(async () => {
+    await logoutUser()
+    setIsAuthenticated(false)
+    setState(loadStoreState())
+  }, [])
+
   const updateSession = useCallback(
     (session: { name: string; email?: string; role: UserRole }) => {
+      if (isAuthenticated) return
       const cleanName = session.name.trim() || 'Guest User'
       const cleanEmail = session.email?.trim() ?? ''
       setState((prev) => {
@@ -70,35 +175,45 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         return { currentUser: nextUser, rooms: nextRooms }
       })
     },
-    [],
+    [isAuthenticated],
   )
 
-  const switchRolePreview = useCallback((role: UserRole) => {
-    setState((prev) => {
-      const nextUser: UserSession = {
-        ...prev.currentUser,
-        role,
-      }
-      const nextRooms = prev.rooms.map((room) => ({
-        ...room,
-        members: room.members.map((member) => {
-          if (member.userId !== prev.currentUser.id) return member
-          return {
-            ...member,
-            role,
-            permissions:
-              role === 'EDUCATOR'
-                ? { ...EDUCATOR_PERMISSIONS }
-                : { ...DEFAULT_STUDENT_PERMISSIONS },
-          }
-        }),
-      }))
-      return { currentUser: nextUser, rooms: nextRooms }
-    })
-  }, [])
+  const switchRolePreview = useCallback(
+    (role: UserRole) => {
+      if (isAuthenticated) return
+      setState((prev) => {
+        const nextUser: UserSession = {
+          ...prev.currentUser,
+          role,
+        }
+        const nextRooms = prev.rooms.map((room) => ({
+          ...room,
+          members: room.members.map((member) => {
+            if (member.userId !== prev.currentUser.id) return member
+            return {
+              ...member,
+              role,
+              permissions:
+                role === 'EDUCATOR'
+                  ? { ...EDUCATOR_PERMISSIONS }
+                  : { ...DEFAULT_STUDENT_PERMISSIONS },
+            }
+          }),
+        }))
+        return { currentUser: nextUser, rooms: nextRooms }
+      })
+    },
+    [isAuthenticated],
+  )
 
   const createRoom = useCallback(
-    (input: CreateRoomInput): ClassroomRoom => {
+    async (input: CreateRoomInput): Promise<ClassroomRoom> => {
+      if (isAuthenticated) {
+        const created = await createBackendRoom(input)
+        upsertRoom(created)
+        return created
+      }
+
       const roomCode = generateRoomCode()
       const now = new Date().toISOString()
       const educatorUser: UserSession = {
@@ -124,12 +239,21 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
       return newRoom
     },
-    [state.currentUser],
+    [isAuthenticated, state.currentUser, upsertRoom],
   )
 
   const joinRoom = useCallback(
-    (input: JoinRoomInput): { room: ClassroomRoom; createdStub: boolean } => {
+    async (
+      input: JoinRoomInput,
+    ): Promise<{ room: ClassroomRoom; createdStub: boolean }> => {
       const normalizedCode = normalizeRoomCode(input.roomCodeOrLink)
+
+      if (isAuthenticated) {
+        const joined = await joinBackendRoom(normalizedCode)
+        upsertRoom(joined)
+        return { room: joined, createdStub: false }
+      }
+
       const existing = state.rooms.find(
         (room) => room.roomCode.toUpperCase() === normalizedCode,
       )
@@ -173,7 +297,6 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         return { room: updatedRoom, createdStub: false }
       }
 
-      // Without a backend yet, allow joining an external room code as a local preview room
       const now = new Date().toISOString()
       const stubRoom: ClassroomRoom = {
         id: normalizedCode,
@@ -200,11 +323,31 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       }))
       return { room: stubRoom, createdStub: true }
     },
-    [state.currentUser, state.rooms],
+    [isAuthenticated, state.currentUser, state.rooms, upsertRoom],
   )
 
   const setStudentWritePermission = useCallback(
-    (roomCode: string, userId: string, canWrite: boolean) => {
+    async (roomCode: string, userId: string, canWrite: boolean) => {
+      if (isAuthenticated) {
+        const updatedMember = await updateBackendMemberPermissions(roomCode, userId, {
+          canWrite,
+        })
+        setState((prev) => ({
+          ...prev,
+          rooms: prev.rooms.map((room) =>
+            room.roomCode === roomCode
+              ? {
+                  ...room,
+                  members: room.members.map((m) =>
+                    m.userId === userId ? updatedMember : m,
+                  ),
+                }
+              : room,
+          ),
+        }))
+        return
+      }
+
       setState((prev) => ({
         ...prev,
         rooms: prev.rooms.map((room) => {
@@ -223,11 +366,31 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         }),
       }))
     },
-    [],
+    [isAuthenticated],
   )
 
   const setStudentHighlightPermission = useCallback(
-    (roomCode: string, userId: string, canHighlight: boolean) => {
+    async (roomCode: string, userId: string, canHighlight: boolean) => {
+      if (isAuthenticated) {
+        const updatedMember = await updateBackendMemberPermissions(roomCode, userId, {
+          canHighlight,
+        })
+        setState((prev) => ({
+          ...prev,
+          rooms: prev.rooms.map((room) =>
+            room.roomCode === roomCode
+              ? {
+                  ...room,
+                  members: room.members.map((m) =>
+                    m.userId === userId ? updatedMember : m,
+                  ),
+                }
+              : room,
+          ),
+        }))
+        return
+      }
+
       setState((prev) => ({
         ...prev,
         rooms: prev.rooms.map((room) => {
@@ -246,71 +409,98 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         }),
       }))
     },
-    [],
+    [isAuthenticated],
   )
 
-  const revokeAllStudentWrite = useCallback((roomCode: string) => {
-    setState((prev) => ({
-      ...prev,
-      rooms: prev.rooms.map((room) => {
-        if (room.roomCode !== roomCode) return room
-        return {
-          ...room,
-          members: room.members.map((member) =>
-            member.role === 'STUDENT'
-              ? {
-                  ...member,
-                  permissions: { ...member.permissions, canWrite: false },
-                }
-              : member,
-          ),
-        }
-      }),
-    }))
-  }, [])
+  const revokeAllStudentWrite = useCallback(
+    async (roomCode: string) => {
+      if (isAuthenticated) {
+        const updated = await revokeAllBackendStudentWrite(roomCode)
+        upsertRoom(updated)
+        return
+      }
 
-  const addDemoStudent = useCallback((roomCode: string) => {
-    setState((prev) => ({
-      ...prev,
-      rooms: prev.rooms.map((room) => {
-        if (room.roomCode !== roomCode) return room
-        const name = pickNextDemoStudentName(room.members)
-        const demoMember = buildMember(room.roomCode, {
-          id: createUserId(),
-          name,
-          role: 'STUDENT',
-        })
-        return {
-          ...room,
-          members: [...room.members, demoMember],
-        }
-      }),
-    }))
-  }, [])
+      setState((prev) => ({
+        ...prev,
+        rooms: prev.rooms.map((room) => {
+          if (room.roomCode !== roomCode) return room
+          return {
+            ...room,
+            members: room.members.map((member) =>
+              member.role === 'STUDENT'
+                ? {
+                    ...member,
+                    permissions: { ...member.permissions, canWrite: false },
+                  }
+                : member,
+            ),
+          }
+        }),
+      }))
+    },
+    [isAuthenticated, upsertRoom],
+  )
 
-  const removeRoomMember = useCallback((roomCode: string, userId: string) => {
-    setState((prev) => ({
-      ...prev,
-      rooms: prev.rooms.map((room) => {
-        if (room.roomCode !== roomCode) return room
-        return {
-          ...room,
-          members: room.members.filter((member) => member.userId !== userId),
-        }
-      }),
-    }))
-  }, [])
+  const addDemoStudent = useCallback(
+    (roomCode: string) => {
+      if (isAuthenticated) return
+      setState((prev) => ({
+        ...prev,
+        rooms: prev.rooms.map((room) => {
+          if (room.roomCode !== roomCode) return room
+          const name = pickNextDemoStudentName(room.members)
+          const demoMember = buildMember(room.roomCode, {
+            id: createUserId(),
+            name,
+            role: 'STUDENT',
+          })
+          return {
+            ...room,
+            members: [...room.members, demoMember],
+          }
+        }),
+      }))
+    },
+    [isAuthenticated],
+  )
+
+  const removeRoomMember = useCallback(
+    async (roomCode: string, userId: string) => {
+      if (isAuthenticated) {
+        await removeBackendRoomMember(roomCode, userId)
+      }
+      setState((prev) => ({
+        ...prev,
+        rooms: prev.rooms.map((room) => {
+          if (room.roomCode !== roomCode) return room
+          return {
+            ...room,
+            members: room.members.filter((member) => member.userId !== userId),
+          }
+        }),
+      }))
+    },
+    [isAuthenticated],
+  )
 
   const resetDemoWorkspace = useCallback(() => {
+    if (isAuthenticated) return
     const fresh = createInitialStoreState()
     setState(fresh)
-  }, [])
+  }, [isAuthenticated])
 
   const value = useMemo<ClassroomContextValue>(
     () => ({
       currentUser: state.currentUser,
       rooms: state.rooms,
+      isAuthenticated,
+      authReady,
       getRoomByCode,
+      registerAccount,
+      loginAccount,
+      logoutAccount,
+      refreshRooms,
+      refreshRoom,
       updateSession,
       switchRolePreview,
       createRoom,
@@ -325,7 +515,14 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [
       state.currentUser,
       state.rooms,
+      isAuthenticated,
+      authReady,
       getRoomByCode,
+      registerAccount,
+      loginAccount,
+      logoutAccount,
+      refreshRooms,
+      refreshRoom,
       updateSession,
       switchRolePreview,
       createRoom,

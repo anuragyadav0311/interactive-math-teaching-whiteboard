@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { ClassroomHeader } from '../components/Classroom/ClassroomHeader.tsx'
 import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
@@ -17,7 +17,10 @@ interface ClassroomPageProps {
 export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const {
     currentUser,
+    isAuthenticated,
+    authReady,
     getRoomByCode,
+    refreshRoom,
     joinRoom,
     switchRolePreview,
     setStudentWritePermission,
@@ -34,8 +37,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [guestName, setGuestName] = useState(currentUser.name)
   const [workspaceHint, setWorkspaceHint] = useState('')
+  const [actionError, setActionError] = useState('')
   const sidebarId = useId()
   const joinForm = useAccessibleForm()
+
+  useEffect(() => {
+    if (!authReady || !isAuthenticated) return
+    void refreshRoom(normalizedRoomId).catch(() => {
+      // Room may require explicit join first
+    })
+  }, [authReady, isAuthenticated, normalizedRoomId, refreshRoom])
 
   if (!room) {
     const nameField = joinForm.getFieldProps(
@@ -44,14 +55,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       'missing-room-name-error',
     )
 
-    const handleQuickEnter = (event: FormEvent<HTMLFormElement>) => {
+    const handleQuickEnter = async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault()
-      if (!joinForm.validateFormOnSubmit(event.currentTarget)) return
-      joinRoom({
-        roomCodeOrLink: normalizedRoomId,
-        displayName: guestName,
-        role: currentUser.role,
-      })
+      setActionError('')
+      if (!isAuthenticated && !joinForm.validateFormOnSubmit(event.currentTarget)) return
+      try {
+        await joinRoom({
+          roomCodeOrLink: normalizedRoomId,
+          displayName: guestName,
+          role: currentUser.role,
+        })
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'Unable to enter room.')
+      }
     }
 
     return (
@@ -63,48 +79,62 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               <p className="eyebrow">Room {normalizedRoomId}</p>
               <h1>Enter Classroom {normalizedRoomId}</h1>
               <p className="muted-copy">
-                This room is not in your local list yet. Confirm your display name to open
-                a local classroom preview for this code.
+                {isAuthenticated
+                  ? 'Join this classroom to load the whiteboard and live roster.'
+                  : 'This room is not in your local list yet. Confirm your display name to open a local classroom preview.'}
               </p>
             </div>
-            <form className="stacked-form" onSubmit={handleQuickEnter} noValidate>
-              <div className="field-group">
-                <label htmlFor="missing-room-name">
-                  Your display name <span aria-hidden="true">*</span>
-                </label>
-                <span id="missing-room-name-hint" className="field-hint">
-                  Shown in the classroom roster.
-                </span>
-                <input
-                  id="missing-room-name"
-                  name="guestName"
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={60}
-                  value={guestName}
-                  onChange={(e) => setGuestName(e.target.value)}
-                  data-missing-msg="Enter your name to enter the classroom."
-                  data-short-msg="Enter at least 2 characters."
-                  aria-invalid={nameField['aria-invalid']}
-                  aria-describedby={nameField['aria-describedby']}
-                  onBlur={nameField.onBlur}
-                  onInput={nameField.onInput}
-                  className={nameField.className}
-                />
-                {nameField.error ? (
-                  <p id="missing-room-name-error" className="field-error">
-                    <span role="img" aria-label="Error">
-                      ⚠
-                    </span>{' '}
-                    {nameField.error}
-                  </p>
-                ) : null}
-              </div>
+
+            {actionError ? (
+              <p role="alert" className="error-banner">
+                {actionError}
+              </p>
+            ) : null}
+
+            <form
+              className="stacked-form"
+              onSubmit={(e) => void handleQuickEnter(e)}
+              noValidate
+            >
+              {!isAuthenticated ? (
+                <div className="field-group">
+                  <label htmlFor="missing-room-name">
+                    Your display name <span aria-hidden="true">*</span>
+                  </label>
+                  <span id="missing-room-name-hint" className="field-hint">
+                    Shown in the classroom roster.
+                  </span>
+                  <input
+                    id="missing-room-name"
+                    name="guestName"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={60}
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    data-missing-msg="Enter your name to enter the classroom."
+                    data-short-msg="Enter at least 2 characters."
+                    aria-invalid={nameField['aria-invalid']}
+                    aria-describedby={nameField['aria-describedby']}
+                    onBlur={nameField.onBlur}
+                    onInput={nameField.onInput}
+                    className={nameField.className}
+                  />
+                  {nameField.error ? (
+                    <p id="missing-room-name-error" className="field-error">
+                      <span role="img" aria-label="Error">
+                        ⚠
+                      </span>{' '}
+                      {nameField.error}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
 
               <div className="form-actions">
                 <button type="submit" className="btn btn-primary">
-                  Enter Classroom
+                  Join &amp; Enter Classroom
                 </button>
                 <RouterLink to="/" className="btn btn-secondary">
                   Back to Home
@@ -128,6 +158,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         room={room}
         viewerRole={effectiveRole}
         canViewerWrite={canViewerWrite}
+        isAuthenticated={isAuthenticated}
         isSidebarOpen={isSidebarOpen}
         sidebarId={sidebarId}
         onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
@@ -148,7 +179,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 className="tool-pill tool-pill-upcoming"
                 onClick={() =>
                   setWorkspaceHint(
-                    'Equation Editor (MathLive + KaTeX) is scheduled in Phase 9 after real-time sync and permissions.',
+                    'Equation Editor (MathLive + KaTeX) is scheduled in Phase 9 after real-time sync.',
                   )
                 }
               >
@@ -173,7 +204,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               </p>
             ) : (
               <p className="tools-bar-hint">
-                Local Classroom UI · Backend sync &amp; WebSocket presence come next.
+                {isAuthenticated
+                  ? 'Authenticated via FastAPI · WebSocket board sync comes next.'
+                  : 'Offline Demo Mode · Sign in to persist rooms & permissions on FastAPI.'}
               </p>
             )}
           </div>
@@ -186,15 +219,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             currentUser={currentUser}
             currentMember={currentMember}
             isEducatorView={isEducatorView}
-            onToggleWrite={(userId, canWrite) =>
-              setStudentWritePermission(room.roomCode, userId, canWrite)
-            }
-            onToggleHighlight={(userId, canHighlight) =>
-              setStudentHighlightPermission(room.roomCode, userId, canHighlight)
-            }
-            onRevokeAllWrite={() => revokeAllStudentWrite(room.roomCode)}
+            isAuthenticated={isAuthenticated}
+            onToggleWrite={(userId, canWrite) => {
+              void setStudentWritePermission(room.roomCode, userId, canWrite)
+            }}
+            onToggleHighlight={(userId, canHighlight) => {
+              void setStudentHighlightPermission(room.roomCode, userId, canHighlight)
+            }}
+            onRevokeAllWrite={() => {
+              void revokeAllStudentWrite(room.roomCode)
+            }}
             onAddDemoStudent={() => addDemoStudent(room.roomCode)}
-            onRemoveMember={(userId) => removeRoomMember(room.roomCode, userId)}
+            onRemoveMember={(userId) => {
+              void removeRoomMember(room.roomCode, userId)
+            }}
             onOpenShare={() => setIsShareOpen(true)}
           />
         ) : null}

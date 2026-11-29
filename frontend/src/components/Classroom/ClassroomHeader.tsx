@@ -6,6 +6,7 @@ interface ClassroomHeaderProps {
   room: ClassroomRoom
   viewerRole: UserRole
   canViewerWrite: boolean
+  isAuthenticated: boolean
   isSidebarOpen: boolean
   sidebarId: string
   onToggleSidebar: () => void
@@ -18,6 +19,7 @@ export function ClassroomHeader({
   room,
   viewerRole,
   canViewerWrite,
+  isAuthenticated,
   isSidebarOpen,
   sidebarId,
   onToggleSidebar,
@@ -56,24 +58,26 @@ export function ClassroomHeader({
               : 'Student · View Only'}
         </span>
 
-        <div className="role-preview-switch" role="group" aria-label="Preview classroom as">
-          <button
-            type="button"
-            className={viewerRole === 'EDUCATOR' ? 'chip-btn is-active' : 'chip-btn'}
-            aria-pressed={viewerRole === 'EDUCATOR'}
-            onClick={() => onSwitchRolePreview('EDUCATOR')}
-          >
-            Educator
-          </button>
-          <button
-            type="button"
-            className={viewerRole === 'STUDENT' ? 'chip-btn is-active' : 'chip-btn'}
-            aria-pressed={viewerRole === 'STUDENT'}
-            onClick={() => onSwitchRolePreview('STUDENT')}
-          >
-            Student
-          </button>
-        </div>
+        {!isAuthenticated ? (
+          <div className="role-preview-switch" role="group" aria-label="Preview classroom as">
+            <button
+              type="button"
+              className={viewerRole === 'EDUCATOR' ? 'chip-btn is-active' : 'chip-btn'}
+              aria-pressed={viewerRole === 'EDUCATOR'}
+              onClick={() => onSwitchRolePreview('EDUCATOR')}
+            >
+              Educator
+            </button>
+            <button
+              type="button"
+              className={viewerRole === 'STUDENT' ? 'chip-btn is-active' : 'chip-btn'}
+              aria-pressed={viewerRole === 'STUDENT'}
+              onClick={() => onSwitchRolePreview('STUDENT')}
+            >
+              Student
+            </button>
+          </div>
+        ) : null}
 
         <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenShare}>
           Share Link
