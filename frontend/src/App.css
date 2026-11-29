@@ -444,6 +444,25 @@
   border-color: #fecaca;
 }
 
+.btn-danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.room-status-ended {
+  color: #b91c1c;
+}
+
+.dialog-footer-split {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .full-width-btn {
   inline-size: 100%;
 }

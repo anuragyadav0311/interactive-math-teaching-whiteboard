@@ -53,6 +53,8 @@ export interface ClassroomContextValue {
   revokeAllStudentWrite: (roomCode: string) => Promise<void>
   addDemoStudent: (roomCode: string) => void
   removeRoomMember: (roomCode: string, userId: string) => Promise<void>
+  endRoom: (roomCode: string) => Promise<void>
+  markRoomEnded: (roomCode: string) => void
   applyRoomPresence: (roomCode: string, onlineUserIds: string[]) => void
   applyPermissionEvent: (
     roomCode: string,

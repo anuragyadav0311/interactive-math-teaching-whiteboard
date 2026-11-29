@@ -79,6 +79,15 @@ export interface HighlightClearAllEvent {
   payload: Record<string, never>
 }
 
+export interface MeetingEndedEvent {
+  type: 'MEETING_ENDED'
+  roomId: string
+  senderId: string
+  payload: {
+    endedBy: string
+  }
+}
+
 export interface SocketErrorEvent {
   type: 'ERROR'
   roomId: string
@@ -104,6 +113,7 @@ export type ClassroomSocketEvent =
   | PermissionChangedEvent
   | HighlightUpdateEvent
   | HighlightClearAllEvent
+  | MeetingEndedEvent
   | SocketErrorEvent
   | PongEvent
 

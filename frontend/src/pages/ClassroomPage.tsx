@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { ClassroomHeader } from '../components/Classroom/ClassroomHeader.tsx'
+import { EndMeetingDialog } from '../components/Classroom/EndMeetingDialog.tsx'
 import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
@@ -46,6 +47,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     revokeAllStudentWrite,
     addDemoStudent,
     removeRoomMember,
+    endRoom,
+    markRoomEnded,
     applyRoomPresence,
     applyPermissionEvent,
   } = useClassroom()
@@ -55,6 +58,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [isShareOpen, setIsShareOpen] = useState(false)
+  const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
+  const [endedByName, setEndedByName] = useState('')
   const [guestName, setGuestName] = useState(currentUser.name)
   const [workspaceHint, setWorkspaceHint] = useState('')
   const [syncNotice, setSyncNotice] = useState('')
@@ -76,6 +81,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const wsClientRef = useRef<ClassroomWebSocketClient | null>(null)
   const pendingSnapshotRef = useRef<unknown[] | null>(null)
   const activeRoomCode = room?.roomCode ?? null
+  const isRoomActive = room?.active ?? false
 
   useEffect(() => {
     if (!authReady || !isAuthenticated) return
@@ -86,7 +92,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   useEffect(() => {
     const token = getStoredAuthToken()
-    if (!authReady || !isAuthenticated || !activeRoomCode || !token) {
+    if (!authReady || !isAuthenticated || !activeRoomCode || !isRoomActive || !token) {
       return
     }
 
@@ -145,6 +151,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'MEETING_ENDED') {
+          setEndedByName(event.payload.endedBy || 'the educator')
+          markRoomEnded(roomCode)
+          client.disconnect()
+          return
+        }
+
         if (event.type === 'USER_PRESENCE') {
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
           if (event.payload.refreshMembers) {
@@ -188,9 +201,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     authReady,
     isAuthenticated,
     activeRoomCode,
+    isRoomActive,
     currentUser.id,
     currentUser.role,
     syncController,
+    markRoomEnded,
     applyRoomPresence,
     applyPermissionEvent,
     refreshRoom,
@@ -360,6 +375,35 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     )
   }
 
+  if (!room.active) {
+    return (
+      <div className="page-shell">
+        <SiteHeader currentPage="dashboard" />
+        <main className="page-main narrow-main">
+          <section className="card surface-card">
+            <div className="card-header">
+              <p className="eyebrow">Room {room.roomCode}</p>
+              <h1>Meeting Ended</h1>
+              <p className="muted-copy">
+                {endedByName
+                  ? `This classroom session (${room.name}) was ended by ${endedByName}.`
+                  : `This classroom session (${room.name}) has ended and is no longer accepting live updates.`}
+              </p>
+            </div>
+            <div className="form-actions">
+              <RouterLink to="/dashboard" className="btn btn-primary">
+                Back to Classrooms
+              </RouterLink>
+              <RouterLink to="/" className="btn btn-secondary">
+                Go to Home
+              </RouterLink>
+            </div>
+          </section>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="classroom-app">
       <ClassroomHeader
@@ -374,6 +418,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         onOpenShare={() => setIsShareOpen(true)}
         onSwitchRolePreview={switchRolePreview}
         onLeaveRoom={() => navigateTo('/dashboard')}
+        onEndMeeting={() => setIsEndDialogOpen(true)}
       />
 
       <div className="classroom-workspace">
@@ -556,6 +601,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         room={room}
         open={isShareOpen}
         onClose={() => setIsShareOpen(false)}
+      />
+
+      <EndMeetingDialog
+        room={room}
+        open={isEndDialogOpen}
+        onClose={() => setIsEndDialogOpen(false)}
+        onConfirmEnd={async () => {
+          await endRoom(room.roomCode)
+          setIsEndDialogOpen(false)
+          navigateTo('/dashboard')
+        }}
       />
     </div>
   )

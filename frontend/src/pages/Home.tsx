@@ -112,7 +112,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
         </section>
 
         <section className="two-col-grid" aria-label="Create or join a classroom">
-          {!isJoinLanding ? (
+          {!isJoinLanding && currentUser.role === 'EDUCATOR' ? (
             <article className="card surface-card">
               <div className="card-header">
                 <h2 id="create-room-heading">Create a Classroom</h2>

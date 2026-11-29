@@ -15,6 +15,7 @@ import {
 } from '../services/auth.ts'
 import {
   createBackendRoom,
+  endBackendRoom,
   fetchBackendRoom,
   fetchMyRooms,
   joinBackendRoom,
@@ -511,6 +512,27 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [isAuthenticated],
   )
 
+  const markRoomEnded = useCallback((roomCode: string) => {
+    setState((prev) => ({
+      ...prev,
+      rooms: prev.rooms.map((room) =>
+        room.roomCode === roomCode ? { ...room, active: false } : room,
+      ),
+    }))
+  }, [])
+
+  const endRoom = useCallback(
+    async (roomCode: string) => {
+      if (isAuthenticated) {
+        const updated = await endBackendRoom(roomCode)
+        upsertRoom(updated)
+        return
+      }
+      markRoomEnded(roomCode)
+    },
+    [isAuthenticated, markRoomEnded, upsertRoom],
+  )
+
   const applyRoomPresence = useCallback(
     (roomCode: string, onlineUserIds: string[]) => {
       const onlineSet = new Set(onlineUserIds)
@@ -606,6 +628,8 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       revokeAllStudentWrite,
       addDemoStudent,
       removeRoomMember,
+      endRoom,
+      markRoomEnded,
       applyRoomPresence,
       applyPermissionEvent,
       resetDemoWorkspace,
@@ -630,6 +654,8 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       revokeAllStudentWrite,
       addDemoStudent,
       removeRoomMember,
+      endRoom,
+      markRoomEnded,
       applyRoomPresence,
       applyPermissionEvent,
       resetDemoWorkspace,

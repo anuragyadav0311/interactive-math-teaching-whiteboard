@@ -123,3 +123,11 @@ export async function removeBackendRoomMember(
     { method: 'DELETE' },
   )
 }
+
+export async function endBackendRoom(roomId: string): Promise<ClassroomRoom> {
+  const data = await apiRequest<BackendRoom>(
+    `/rooms/${encodeURIComponent(roomId)}/end`,
+    { method: 'POST' },
+  )
+  return mapRoom(data)
+}

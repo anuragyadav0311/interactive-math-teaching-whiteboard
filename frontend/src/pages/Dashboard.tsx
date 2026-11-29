@@ -38,7 +38,9 @@ export function DashboardPage() {
           </div>
           <div className="dashboard-actions">
             <RouterLink to="/" className="btn btn-primary">
-              + Create or Join Room
+              {currentUser.role === 'EDUCATOR'
+                ? '+ Create or Join Room'
+                : 'Join a Classroom'}
             </RouterLink>
           </div>
         </div>
@@ -79,8 +81,14 @@ export function DashboardPage() {
                 <li key={room.roomCode} className="card room-card">
                   <div className="room-card-top">
                     <span className="room-code-chip">{room.roomCode}</span>
-                    <span className="room-status-pill">
-                      {room.active ? 'Active' : 'Archived'}
+                    <span
+                      className={
+                        room.active
+                          ? 'room-status-pill'
+                          : 'room-status-pill room-status-ended'
+                      }
+                    >
+                      {room.active ? 'Active' : 'Ended'}
                     </span>
                   </div>
                   <h2>{room.name}</h2>
@@ -92,19 +100,25 @@ export function DashboardPage() {
                     {writersCount} with write access
                   </p>
                   <div className="room-card-actions">
-                    <RouterLink
-                      to={`/classroom/${encodeURIComponent(room.roomCode)}`}
-                      className="btn btn-primary"
-                    >
-                      Enter Classroom
-                    </RouterLink>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => setShareRoomCode(room.roomCode)}
-                    >
-                      Share Link
-                    </button>
+                    {room.active ? (
+                      <>
+                        <RouterLink
+                          to={`/classroom/${encodeURIComponent(room.roomCode)}`}
+                          className="btn btn-primary"
+                        >
+                          Enter Classroom
+                        </RouterLink>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => setShareRoomCode(room.roomCode)}
+                        >
+                          Share Link
+                        </button>
+                      </>
+                    ) : (
+                      <span className="muted-copy">Session ended by educator</span>
+                    )}
                   </div>
                 </li>
               )

@@ -15,6 +15,7 @@ interface ClassroomHeaderProps {
   onOpenShare: () => void
   onSwitchRolePreview: (role: UserRole) => void
   onLeaveRoom: () => void
+  onEndMeeting: () => void
 }
 
 function getSyncLabel(
@@ -48,6 +49,7 @@ export function ClassroomHeader({
   onOpenShare,
   onSwitchRolePreview,
   onLeaveRoom,
+  onEndMeeting,
 }: ClassroomHeaderProps) {
   const onlineCount = room.members.filter((member) => member.status === 'online').length
   const syncMeta = getSyncLabel(isAuthenticated, connectionStatus)
@@ -124,6 +126,16 @@ export function ClassroomHeader({
         <button type="button" className="btn btn-ghost btn-sm" onClick={onLeaveRoom}>
           Leave
         </button>
+
+        {viewerRole === 'EDUCATOR' && room.active ? (
+          <button
+            type="button"
+            className="btn btn-danger-soft btn-sm"
+            onClick={onEndMeeting}
+          >
+            End Meeting
+          </button>
+        ) : null}
       </div>
     </header>
   )
