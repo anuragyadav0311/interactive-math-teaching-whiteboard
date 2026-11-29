@@ -337,3 +337,31 @@ async def remove_room_member(
         },
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{room_id}/end", response_model=RoomResponse)
+async def end_room_meeting(
+    room_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RoomResponse:
+    room = _find_room(db, room_id)
+    require_room_educator(db, room, current_user)
+
+    if room.active:
+        room.active = False
+        db.commit()
+
+    hydrated = _find_room(db, room.id)
+    await room_manager.broadcast_to_room(
+        hydrated.id,
+        {
+            "type": "MEETING_ENDED",
+            "roomId": hydrated.room_code,
+            "senderId": current_user.id,
+            "payload": {
+                "endedBy": current_user.name,
+            },
+        },
+    )
+    return _to_room_response(hydrated)

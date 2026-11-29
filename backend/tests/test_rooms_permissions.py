@@ -115,3 +115,21 @@ def test_room_creation_join_and_permission_enforcement(client: TestClient) -> No
         m for m in revoke_all_res.json()["members"] if m["user_id"] == student_id
     )
     assert refreshed_student["can_write"] is False
+
+    # Student cannot end the classroom meeting
+    student_end = client.post(
+        f"/rooms/{room_code}/end",
+        headers=student_headers,
+    )
+    assert student_end.status_code == 403
+
+    # Educator ends the meeting -> room becomes inactive and blocks new joins
+    end_res = client.post(
+        f"/rooms/{room_code}/end",
+        headers=educator_headers,
+    )
+    assert end_res.status_code == 200
+    assert end_res.json()["active"] is False
+
+    late_join = client.post(f"/rooms/{room_code}/join", headers=outsider_headers)
+    assert late_join.status_code == 400

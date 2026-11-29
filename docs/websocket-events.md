@@ -138,7 +138,21 @@ Updates Layer 2 (personal non-destructive highlight overlay) for the sending use
 ### 9. `HIGHLIGHT_CLEAR_ALL` (Educator Client → Server → Room)
 Clears all Layer 2 highlights across the room (educator-only).
 
-### 10. `ERROR` (Server → Client)
+### 10. `MEETING_ENDED` (Server → Room)
+Broadcast when the host/educator ends the classroom via `POST /rooms/{room_id}/end`. Connected clients should stop reconnecting and display a meeting-ended state.
+
+```json
+{
+  "type": "MEETING_ENDED",
+  "roomId": "MATH-401",
+  "senderId": "usr_edu",
+  "payload": {
+    "endedBy": "Dr. Priya Nair"
+  }
+}
+```
+
+### 11. `ERROR` (Server → Client)
 Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts `BOARD_UPDATE`, or `FORBIDDEN_HIGHLIGHT` when a student with `can_highlight = false` attempts `HIGHLIGHT_UPDATE`).
 
 ```json
