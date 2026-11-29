@@ -4,10 +4,12 @@ interface StudentListProps {
   members: RoomMember[]
   currentUser: UserSession
   isEducatorView: boolean
+  audioStates: Record<string, boolean>
   onAdmitMember: (userId: string) => void
   onAdmitAllWaiting: () => void
   onToggleWrite: (userId: string, canWrite: boolean) => void
   onToggleHighlight: (userId: string, canHighlight: boolean) => void
+  onMuteMember: (userId: string) => void
   onRemoveMember: (userId: string) => void
 }
 
@@ -15,10 +17,12 @@ export function StudentList({
   members,
   currentUser,
   isEducatorView,
+  audioStates,
   onAdmitMember,
   onAdmitAllWaiting,
   onToggleWrite,
   onToggleHighlight,
+  onMuteMember,
   onRemoveMember,
 }: StudentListProps) {
   const educators = members.filter(
@@ -90,28 +94,39 @@ export function StudentList({
           Educator ({educators.length})
         </h3>
         <ul className="member-list">
-          {educators.map((educator) => (
-            <li key={educator.id} className="member-row member-row-educator">
-              <div className="member-identity">
+          {educators.map((educator) => {
+            const micLive = Boolean(audioStates[educator.userId])
+            return (
+              <li key={educator.id} className="member-row member-row-educator">
+                <div className="member-identity">
+                  <span
+                    className={
+                      educator.status === 'online'
+                        ? 'status-dot status-dot-online'
+                        : 'status-dot status-dot-away'
+                    }
+                    aria-hidden="true"
+                  />
+                  <div className="member-text">
+                    <span className="member-name">
+                      {educator.name}
+                      {educator.userId === currentUser.id ? ' (You)' : ''}
+                    </span>
+                    <span className="member-subtext">
+                      Host · {micLive ? 'Mic On' : 'Mic Off'}
+                    </span>
+                  </div>
+                </div>
                 <span
                   className={
-                    educator.status === 'online'
-                      ? 'status-dot status-dot-online'
-                      : 'status-dot status-dot-away'
+                    micLive ? 'perm-tag perm-tag-mic-live' : 'perm-tag perm-tag-educator'
                   }
-                  aria-hidden="true"
-                />
-                <div className="member-text">
-                  <span className="member-name">
-                    {educator.name}
-                    {educator.userId === currentUser.id ? ' (You)' : ''}
-                  </span>
-                  <span className="member-subtext">Host · Full Write Control</span>
-                </div>
-              </div>
-              <span className="perm-tag perm-tag-educator">Host</span>
-            </li>
-          ))}
+                >
+                  {micLive ? 'Mic Live' : 'Host'}
+                </span>
+              </li>
+            )
+          })}
         </ul>
       </section>
 
@@ -129,6 +144,7 @@ export function StudentList({
           <ul className="member-list">
             {admittedStudents.map((student) => {
               const isSelf = student.userId === currentUser.id
+              const micLive = Boolean(audioStates[student.userId])
               return (
                 <li key={student.id} className="member-row">
                   <div className="member-identity">
@@ -147,6 +163,7 @@ export function StudentList({
                       </span>
                       <span className="member-subtext">
                         {student.status === 'online' ? 'Online' : 'Away'} ·{' '}
+                        {micLive ? 'Speaking' : 'Muted'} ·{' '}
                         {student.permissions.canWrite
                           ? 'Can write on board'
                           : 'View only'}
@@ -155,7 +172,13 @@ export function StudentList({
                   </div>
 
                   <div className="member-perms-row">
-                    <span className="perm-tag perm-tag-neutral">View</span>
+                    <span
+                      className={
+                        micLive ? 'perm-tag perm-tag-mic-live' : 'perm-tag perm-tag-muted'
+                      }
+                    >
+                      {micLive ? 'Mic On' : 'Muted'}
+                    </span>
                     <span
                       className={
                         student.permissions.canHighlight
@@ -210,6 +233,17 @@ export function StudentList({
                           : 'Allow Highlight'}
                         <span className="visually-hidden"> for {student.name}</span>
                       </button>
+
+                      {micLive && !isSelf ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-xs"
+                          onClick={() => onMuteMember(student.userId)}
+                        >
+                          Mute Mic
+                          <span className="visually-hidden"> for {student.name}</span>
+                        </button>
+                      ) : null}
 
                       {!isSelf ? (
                         <button

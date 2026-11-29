@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { AudioSink } from '../components/Classroom/AudioSink.tsx'
 import { ClassroomHeader } from '../components/Classroom/ClassroomHeader.tsx'
 import { EndMeetingDialog } from '../components/Classroom/EndMeetingDialog.tsx'
 import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
@@ -14,6 +15,7 @@ import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { RouterLink } from '../router/Link.tsx'
 import { navigateTo } from '../router/routes.ts'
 import { getStoredAuthToken } from '../services/api.ts'
+import { ClassroomAudioManager, type RemoteAudioStream } from '../services/audioRTC.ts'
 import {
   ClassroomWebSocketClient,
   type SocketConnectionStatus,
@@ -71,6 +73,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     useState<SocketConnectionStatus>('disconnected')
   const [actionError, setActionError] = useState('')
 
+  const [isMicOn, setIsMicOn] = useState(false)
+  const [isMicBusy, setIsMicBusy] = useState(false)
+  const [isSpeakerMuted, setIsSpeakerMuted] = useState(false)
+  const [audioStates, setAudioStates] = useState<Record<string, boolean>>({})
+  const [remoteAudioStreams, setRemoteAudioStreams] = useState<RemoteAudioStream[]>([])
+
   const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null)
   const [isHighlightMode, setIsHighlightMode] = useState(false)
   const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_COLORS[0].hex)
@@ -83,6 +91,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null)
   const [syncController] = useState(() => new WhiteboardSyncController())
   const wsClientRef = useRef<ClassroomWebSocketClient | null>(null)
+  const audioManagerRef = useRef<ClassroomAudioManager | null>(null)
   const pendingSnapshotRef = useRef<unknown[] | null>(null)
 
   const currentMember = room?.members.find((member) => member.userId === currentUser.id)
@@ -111,6 +120,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
 
     const roomCode = activeRoomCode
+    const audioManager = new ClassroomAudioManager(
+      (signalType, payload) => {
+        wsClientRef.current?.sendRtcSignal(signalType, payload)
+      },
+      (streams) => {
+        setRemoteAudioStreams(streams)
+      },
+    )
+    audioManagerRef.current = audioManager
+
     const client = new ClassroomWebSocketClient(roomCode, token, {
       onStatusChange: (nextStatus) => {
         setConnectionStatus(nextStatus)
@@ -129,6 +148,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'MEMBER_REMOVED') {
+          audioManager.dispose()
+          setIsMicOn(false)
+          setRemoteAudioStreams([])
           setRemovedByName(event.payload.removedBy || 'the host')
           evictLocalMember(roomCode, currentUser.id)
           client.disconnect()
@@ -137,8 +159,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'BOARD_SNAPSHOT') {
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
+          audioManager.syncOnlinePeers(event.payload.onlineUserIds, currentUser.id)
           if (event.payload.highlights) {
             setHighlightMap(event.payload.highlights)
+          }
+          if (event.payload.audioStates) {
+            setAudioStates(event.payload.audioStates)
           }
           if (excalidrawApiRef.current) {
             syncController.applyRemoteElements(
@@ -184,7 +210,36 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'AUDIO_STATE') {
+          const { userId, micEnabled } = event.payload
+          setAudioStates((prev) => ({
+            ...prev,
+            [userId]: micEnabled,
+          }))
+          return
+        }
+
+        if (event.type === 'HOST_MUTED') {
+          audioManager.disableMic()
+          setIsMicOn(false)
+          setAudioStates((prev) => ({ ...prev, [currentUser.id]: false }))
+          setSyncNotice(`Your microphone was muted by ${event.payload.mutedBy}.`)
+          return
+        }
+
+        if (
+          event.type === 'RTC_OFFER' ||
+          event.type === 'RTC_ANSWER' ||
+          event.type === 'RTC_ICE_CANDIDATE'
+        ) {
+          void audioManager.handleSignal(event.senderId, event.type, event.payload)
+          return
+        }
+
         if (event.type === 'MEETING_ENDED') {
+          audioManager.dispose()
+          setIsMicOn(false)
+          setRemoteAudioStreams([])
           setEndedByName(event.payload.endedBy || 'the educator')
           markRoomEnded(roomCode)
           client.disconnect()
@@ -193,6 +248,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'USER_PRESENCE') {
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
+          if (myAdmissionStatus === 'ADMITTED') {
+            audioManager.syncOnlinePeers(event.payload.onlineUserIds, currentUser.id)
+          }
           if (event.payload.refreshMembers) {
             void refreshRoom(roomCode)
           }
@@ -228,6 +286,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     return () => {
       client.disconnect()
       wsClientRef.current = null
+      audioManager.dispose()
+      audioManagerRef.current = null
+      setIsMicOn(false)
+      setRemoteAudioStreams([])
       syncController.dispose()
     }
   }, [
@@ -279,6 +341,43 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     },
     [isAuthenticated, canViewerWrite, syncController],
   )
+
+  const handleToggleMic = async () => {
+    if (isMicBusy) return
+    if (isMicOn) {
+      audioManagerRef.current?.disableMic()
+      setIsMicOn(false)
+      setAudioStates((prev) => ({ ...prev, [currentUser.id]: false }))
+      if (isAuthenticated) {
+        wsClientRef.current?.sendAudioState(false)
+      }
+      return
+    }
+
+    if (!isAuthenticated) {
+      setIsMicOn(true)
+      setAudioStates((prev) => ({ ...prev, [currentUser.id]: true }))
+      setSyncNotice('Offline Demo Mic active (live voice requires signed-in WebRTC).')
+      return
+    }
+
+    setIsMicBusy(true)
+    setSyncNotice('')
+    try {
+      await audioManagerRef.current?.enableMic()
+      setIsMicOn(true)
+      setAudioStates((prev) => ({ ...prev, [currentUser.id]: true }))
+      wsClientRef.current?.sendAudioState(true)
+    } catch (err) {
+      setSyncNotice(
+        err instanceof Error
+          ? err.message
+          : 'Microphone access was denied by your browser.',
+      )
+    } finally {
+      setIsMicBusy(false)
+    }
+  }
 
   const updateMyHighlights = (nextStrokes: HighlightStroke[]) => {
     setHighlightMap((prev) => {
@@ -552,14 +651,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         canViewerWrite={canViewerWrite}
         isAuthenticated={isAuthenticated}
         connectionStatus={connectionStatus}
+        isMicOn={isMicOn}
+        isMicBusy={isMicBusy}
+        isSpeakerMuted={isSpeakerMuted}
         isSidebarOpen={isSidebarOpen}
         sidebarId={sidebarId}
+        onToggleMic={() => void handleToggleMic()}
+        onToggleSpeaker={() => setIsSpeakerMuted((muted) => !muted)}
         onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
         onOpenShare={() => setIsShareOpen(true)}
         onSwitchRolePreview={switchRolePreview}
         onLeaveRoom={() => navigateTo('/dashboard')}
         onEndMeeting={() => setIsEndDialogOpen(true)}
       />
+
+      <AudioSink streams={remoteAudioStreams} muted={isSpeakerMuted} />
 
       <div className="classroom-workspace">
         <main className="classroom-board-column">
@@ -719,6 +825,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             currentMember={currentMember}
             isEducatorView={isEducatorView}
             isAuthenticated={isAuthenticated}
+            audioStates={audioStates}
             onAdmitMember={(userId) => {
               void admitMember(room.roomCode, userId)
             }}
@@ -733,6 +840,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             }}
             onRevokeAllWrite={() => {
               void revokeAllStudentWrite(room.roomCode)
+            }}
+            onMuteMember={(userId) => {
+              wsClientRef.current?.sendHostMuteUser(userId)
+            }}
+            onMuteAllStudents={() => {
+              wsClientRef.current?.sendHostMuteAll()
             }}
             onAddDemoStudent={() => addDemoStudent(room.roomCode)}
             onRemoveMember={(userId) => {

@@ -14,6 +14,7 @@ export interface BoardSnapshotEvent {
   payload: {
     elements: unknown[]
     highlights?: HighlightLayerMap
+    audioStates?: Record<string, boolean>
     version: number
     onlineUserIds: string[]
   }
@@ -116,6 +117,45 @@ export interface MemberRemovedEvent {
   }
 }
 
+export interface AudioStateEvent {
+  type: 'AUDIO_STATE'
+  roomId: string
+  senderId: string
+  payload: {
+    userId: string
+    micEnabled: boolean
+  }
+}
+
+export interface HostMutedEvent {
+  type: 'HOST_MUTED'
+  roomId: string
+  senderId: string
+  payload: {
+    mutedBy: string
+  }
+}
+
+export interface RtcOfferAnswerEvent {
+  type: 'RTC_OFFER' | 'RTC_ANSWER'
+  roomId: string
+  senderId: string
+  payload: {
+    targetUserId: string
+    sdp: RTCSessionDescriptionInit
+  }
+}
+
+export interface RtcIceCandidateEvent {
+  type: 'RTC_ICE_CANDIDATE'
+  roomId: string
+  senderId: string
+  payload: {
+    targetUserId: string
+    candidate: RTCIceCandidateInit
+  }
+}
+
 export interface SocketErrorEvent {
   type: 'ERROR'
   roomId: string
@@ -145,6 +185,10 @@ export type ClassroomSocketEvent =
   | WaitingStatusEvent
   | AdmissionDecisionEvent
   | MemberRemovedEvent
+  | AudioStateEvent
+  | HostMutedEvent
+  | RtcOfferAnswerEvent
+  | RtcIceCandidateEvent
   | SocketErrorEvent
   | PongEvent
 
@@ -212,6 +256,41 @@ export class ClassroomWebSocketClient {
       type: 'HIGHLIGHT_CLEAR_ALL',
       roomId: this.roomCode,
       payload: {},
+    })
+  }
+
+  sendAudioState(micEnabled: boolean): void {
+    this.send({
+      type: 'AUDIO_STATE',
+      roomId: this.roomCode,
+      payload: { micEnabled },
+    })
+  }
+
+  sendHostMuteUser(targetUserId: string): void {
+    this.send({
+      type: 'HOST_MUTE_USER',
+      roomId: this.roomCode,
+      payload: { targetUserId },
+    })
+  }
+
+  sendHostMuteAll(): void {
+    this.send({
+      type: 'HOST_MUTE_ALL',
+      roomId: this.roomCode,
+      payload: {},
+    })
+  }
+
+  sendRtcSignal(
+    type: 'RTC_OFFER' | 'RTC_ANSWER' | 'RTC_ICE_CANDIDATE',
+    payload: Record<string, unknown>,
+  ): void {
+    this.send({
+      type,
+      roomId: this.roomCode,
+      payload,
     })
   }
 
