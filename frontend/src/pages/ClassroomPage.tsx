@@ -105,6 +105,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             syncController.applyRemoteElements(
               excalidrawApiRef.current,
               event.payload.elements,
+              { isSnapshot: true },
             )
           } else {
             pendingSnapshotRef.current = event.payload.elements
@@ -200,7 +201,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       excalidrawApiRef.current = api
       setExcalidrawAPI(api)
       if (pendingSnapshotRef.current) {
-        syncController.applyRemoteElements(api, pendingSnapshotRef.current)
+        syncController.applyRemoteElements(api, pendingSnapshotRef.current, {
+          isSnapshot: true,
+        })
         pendingSnapshotRef.current = null
       }
     },

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { clearStoredAuthToken, getStoredAuthToken } from '../services/api.ts'
 import {
   fetchCurrentUser,
@@ -45,6 +52,11 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ClassroomStoreState>(() => loadStoreState())
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [authReady, setAuthReady] = useState(() => !getStoredAuthToken())
+  const roomsRef = useRef(state.rooms)
+
+  useEffect(() => {
+    roomsRef.current = state.rooms
+  }, [state.rooms])
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -79,14 +91,30 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const upsertRoom = useCallback((updatedRoom: ClassroomRoom) => {
     setState((prev) => {
-      const exists = prev.rooms.some((r) => r.roomCode === updatedRoom.roomCode)
+      const existingRoom = prev.rooms.find((r) => r.roomCode === updatedRoom.roomCode)
+      if (!existingRoom) {
+        return {
+          ...prev,
+          rooms: [updatedRoom, ...prev.rooms],
+        }
+      }
+
+      const previousStatusByUserId = new Map(
+        existingRoom.members.map((m) => [m.userId, m.status]),
+      )
+      const mergedRoom: ClassroomRoom = {
+        ...updatedRoom,
+        members: updatedRoom.members.map((member) => ({
+          ...member,
+          status: previousStatusByUserId.get(member.userId) ?? member.status,
+        })),
+      }
+
       return {
         ...prev,
-        rooms: exists
-          ? prev.rooms.map((r) =>
-              r.roomCode === updatedRoom.roomCode ? updatedRoom : r,
-            )
-          : [updatedRoom, ...prev.rooms],
+        rooms: prev.rooms.map((r) =>
+          r.roomCode === updatedRoom.roomCode ? mergedRoom : r,
+        ),
       }
     })
   }, [])
@@ -110,14 +138,14 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       const normalized = normalizeRoomCode(roomCode)
       if (!isAuthenticated) {
         return (
-          state.rooms.find((r) => r.roomCode.toUpperCase() === normalized) ?? null
+          roomsRef.current.find((r) => r.roomCode.toUpperCase() === normalized) ?? null
         )
       }
       const room = await fetchBackendRoom(normalized)
       upsertRoom(room)
       return room
     },
-    [isAuthenticated, state.rooms, upsertRoom],
+    [isAuthenticated, upsertRoom],
   )
 
   const registerAccount = useCallback(async (input: RegisterAccountInput) => {

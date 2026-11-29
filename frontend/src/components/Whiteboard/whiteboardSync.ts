@@ -17,13 +17,21 @@ export class WhiteboardSyncController {
   applyRemoteElements(
     api: ExcalidrawImperativeAPI | null,
     rawElements: unknown[],
+    options: { isSnapshot?: boolean } = {},
   ): void {
     if (!api) return
     const elements = rawElements as SceneElements
-    const incomingVersion = getSceneVersion(elements)
-    const currentVersion = getSceneVersion(api.getSceneElementsIncludingDeleted())
+    const localElements = api.getSceneElementsIncludingDeleted()
 
-    if (incomingVersion === currentVersion && elements.length === api.getSceneElementsIncludingDeleted().length) {
+    // An empty server snapshot must not erase strokes drawn before socket handshake finished
+    if (options.isSnapshot && elements.length === 0 && localElements.length > 0) {
+      return
+    }
+
+    const incomingVersion = getSceneVersion(elements)
+    const currentVersion = getSceneVersion(localElements)
+
+    if (incomingVersion === currentVersion && elements.length === localElements.length) {
       return
     }
 
