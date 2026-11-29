@@ -1,3 +1,4 @@
+import type { HighlightLayerMap, HighlightStroke } from '../types/board.ts'
 import { API_BASE_URL } from './api.ts'
 
 export type SocketConnectionStatus =
@@ -12,6 +13,7 @@ export interface BoardSnapshotEvent {
   senderId: string
   payload: {
     elements: unknown[]
+    highlights?: HighlightLayerMap
     version: number
     onlineUserIds: string[]
   }
@@ -59,6 +61,24 @@ export interface PermissionChangedEvent {
   }
 }
 
+export interface HighlightUpdateEvent {
+  type: 'HIGHLIGHT_UPDATE'
+  roomId: string
+  senderId: string
+  payload: {
+    userId: string
+    userName: string
+    strokes: HighlightStroke[]
+  }
+}
+
+export interface HighlightClearAllEvent {
+  type: 'HIGHLIGHT_CLEAR_ALL'
+  roomId: string
+  senderId: string
+  payload: Record<string, never>
+}
+
 export interface SocketErrorEvent {
   type: 'ERROR'
   roomId: string
@@ -82,6 +102,8 @@ export type ClassroomSocketEvent =
   | UserPresenceEvent
   | JoinLeaveRoomEvent
   | PermissionChangedEvent
+  | HighlightUpdateEvent
+  | HighlightClearAllEvent
   | SocketErrorEvent
   | PongEvent
 
@@ -133,6 +155,22 @@ export class ClassroomWebSocketClient {
       type: 'BOARD_UPDATE',
       roomId: this.roomCode,
       payload: { elements },
+    })
+  }
+
+  sendHighlightUpdate(strokes: HighlightStroke[]): void {
+    this.send({
+      type: 'HIGHLIGHT_UPDATE',
+      roomId: this.roomCode,
+      payload: { strokes },
+    })
+  }
+
+  sendClearAllHighlights(): void {
+    this.send({
+      type: 'HIGHLIGHT_CLEAR_ALL',
+      roomId: this.roomCode,
+      payload: {},
     })
   }
 

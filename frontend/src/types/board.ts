@@ -5,3 +5,23 @@ export interface BoardPermissionSummary {
   canHighlight: boolean
   isEducator: boolean
 }
+
+export interface HighlightPoint {
+  x: number
+  y: number
+}
+
+export interface HighlightStroke {
+  id: string
+  color: string
+  width: number
+  points: HighlightPoint[]
+}
+
+export interface UserHighlightLayer {
+  userId: string
+  userName: string
+  strokes: HighlightStroke[]
+}
+
+export type HighlightLayerMap = Record<string, UserHighlightLayer>
