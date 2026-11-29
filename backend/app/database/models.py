@@ -60,6 +60,7 @@ class RoomMember(Base):
     room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="STUDENT")
+    admission_status: Mapped[str] = mapped_column(String(20), nullable=False, default="WAITING")
     can_view: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     can_write: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     can_highlight: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

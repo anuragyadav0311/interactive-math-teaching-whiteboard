@@ -1,7 +1,7 @@
 from collections.abc import Generator
 from typing import Any
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
@@ -35,6 +35,17 @@ def init_db() -> None:
     from app.database import models as _models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    inspector = inspect(engine)
+    if inspector.has_table("room_members"):
+        cols = {col["name"] for col in inspector.get_columns("room_members")}
+        if "admission_status" not in cols:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "ALTER TABLE room_members "
+                        "ADD COLUMN admission_status VARCHAR(20) NOT NULL DEFAULT 'ADMITTED'"
+                    )
+                )
 
 
 def get_db() -> Generator[Session, None, None]:

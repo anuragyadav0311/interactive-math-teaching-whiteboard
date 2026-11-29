@@ -24,8 +24,18 @@ def require_room_member(db: Session, room_id: str, user_id: str) -> RoomMember:
     return member
 
 
+def require_admitted_member(db: Session, room_id: str, user_id: str) -> RoomMember:
+    member = require_room_member(db, room_id, user_id)
+    if member.admission_status != "ADMITTED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Waiting for the host to admit you to this classroom.",
+        )
+    return member
+
+
 def require_room_educator(db: Session, room: Room, user: User) -> RoomMember:
-    member = require_room_member(db, room.id, user.id)
+    member = require_admitted_member(db, room.id, user.id)
     if room.owner_id != user.id and member.role != "EDUCATOR":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -35,8 +45,12 @@ def require_room_educator(db: Session, room: Room, user: User) -> RoomMember:
 
 
 def can_member_write(member: RoomMember) -> bool:
+    if member.admission_status != "ADMITTED":
+        return False
     return member.role == "EDUCATOR" or member.can_write
 
 
 def can_member_highlight(member: RoomMember) -> bool:
+    if member.admission_status != "ADMITTED":
+        return False
     return member.role == "EDUCATOR" or member.can_highlight

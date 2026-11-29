@@ -138,7 +138,7 @@ Updates Layer 2 (personal non-destructive highlight overlay) for the sending use
 ### 9. `HIGHLIGHT_CLEAR_ALL` (Educator Client → Server → Room)
 Clears all Layer 2 highlights across the room (educator-only).
 
-### 10. `MEETING_ENDED` (Server → Room)
+### 10. `MEETING_ENDED` (Server → Room & Waiting)
 Broadcast when the host/educator ends the classroom via `POST /rooms/{room_id}/end`. Connected clients should stop reconnecting and display a meeting-ended state.
 
 ```json
@@ -152,7 +152,13 @@ Broadcast when the host/educator ends the classroom via `POST /rooms/{room_id}/e
 }
 ```
 
-### 11. `ERROR` (Server → Client)
+### 11. `WAITING_STATUS` & `ADMISSION_DECISION` (Server → Waiting Client)
+Sent to users in the quarantined waiting-room connection bucket before they are admitted to the classroom.
+
+### 12. `MEMBER_REMOVED` (Server → Removed Client)
+Sent to a participant when removed or declined from the waiting room by the host (`DELETE /rooms/{room_id}/members/{user_id}`), immediately closing their room/waiting socket. Removing deletes the membership row so they can request to join again through the waiting room.
+
+### 13. `ERROR` (Server → Client)
 Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts `BOARD_UPDATE`, or `FORBIDDEN_HIGHLIGHT` when a student with `can_highlight = false` attempts `HIGHLIGHT_UPDATE`).
 
 ```json

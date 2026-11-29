@@ -1,8 +1,11 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.auth.schemas import UserRole
+
+AdmissionStatus = Literal["WAITING", "ADMITTED"]
 
 
 class CreateRoomRequest(BaseModel):
@@ -16,6 +19,7 @@ class RoomMemberResponse(BaseModel):
     user_id: str
     name: str
     role: UserRole
+    admission_status: AdmissionStatus
     can_view: bool
     can_write: bool
     can_highlight: bool

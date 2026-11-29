@@ -68,6 +68,52 @@ def _check_member_in_fresh_session(
         return get_room_member(db, room_id, user_id)
 
 
+async def _handle_waiting_socket(
+    websocket: WebSocket,
+    canonical_room_id: str,
+    room_code: str,
+    user_id: str,
+) -> None:
+    await room_manager.connect_waiting(canonical_room_id, user_id, websocket)
+    await websocket.send_json(
+        {
+            "type": "WAITING_STATUS",
+            "roomId": room_code,
+            "senderId": "server",
+            "payload": {"status": "WAITING"},
+        }
+    )
+
+    try:
+        while True:
+            raw_message: Any = await websocket.receive_json()
+            if not isinstance(raw_message, dict):
+                continue
+            if raw_message.get("type") == "PING":
+                await websocket.send_json(
+                    {
+                        "type": "PONG",
+                        "roomId": room_code,
+                        "senderId": "server",
+                        "payload": {},
+                    }
+                )
+                continue
+            await websocket.send_json(
+                {
+                    "type": "ERROR",
+                    "roomId": room_code,
+                    "senderId": "server",
+                    "payload": {
+                        "code": "WAITING_ADMISSION",
+                        "message": "Waiting for the host to admit you to the classroom.",
+                    },
+                }
+            )
+    except WebSocketDisconnect:
+        room_manager.disconnect_waiting(canonical_room_id, user_id, websocket)
+
+
 @router.websocket("/ws/rooms/{room_id}")
 async def room_websocket(
     websocket: WebSocket,
@@ -94,6 +140,11 @@ async def room_websocket(
         room_code = room.room_code
         user_id = user.id
         user_name = user.name
+        admission_status = member.admission_status
+
+    if admission_status != "ADMITTED":
+        await _handle_waiting_socket(websocket, canonical_room_id, room_code, user_id)
+        return
 
     await room_manager.connect(canonical_room_id, user_id, websocket)
     online_ids = room_manager.get_online_user_ids(canonical_room_id)
@@ -162,6 +213,24 @@ async def room_websocket(
                 continue
 
             if event_type == "BOARD_REQUEST":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if fresh_member is None or fresh_member.admission_status != "ADMITTED":
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_ACTION",
+                                "message": "Classroom admission is required.",
+                            },
+                        }
+                    )
+                    continue
                 elements, version = room_manager.get_snapshot(canonical_room_id)
                 await websocket.send_json(
                     {
@@ -288,7 +357,11 @@ async def room_websocket(
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or fresh_member.role != "EDUCATOR":
+                if (
+                    fresh_member is None
+                    or fresh_member.admission_status != "ADMITTED"
+                    or fresh_member.role != "EDUCATOR"
+                ):
                     await websocket.send_json(
                         {
                             "type": "ERROR",

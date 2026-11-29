@@ -1,13 +1,17 @@
 from collections import defaultdict
 from typing import Any
 
-from fastapi import WebSocket
+from fastapi import WebSocket, status
 
 
 class RoomConnectionManager:
     def __init__(self) -> None:
-        # room_id -> user_id -> active WebSocket connections
+        # Admitted sockets: room_id -> user_id -> active WebSocket connections
         self._rooms: dict[str, dict[str, set[WebSocket]]] = defaultdict(
+            lambda: defaultdict(set)
+        )
+        # Waiting-room sockets: room_id -> user_id -> active WebSocket connections
+        self._waiting: dict[str, dict[str, set[WebSocket]]] = defaultdict(
             lambda: defaultdict(set)
         )
         # Layer 1: room_id -> latest Excalidraw scene elements
@@ -20,9 +24,29 @@ class RoomConnectionManager:
         await websocket.accept()
         self._rooms[room_id][user_id].add(websocket)
 
+    async def connect_waiting(
+        self, room_id: str, user_id: str, websocket: WebSocket
+    ) -> None:
+        await websocket.accept()
+        self._waiting[room_id][user_id].add(websocket)
+
     def disconnect(self, room_id: str, user_id: str, websocket: WebSocket) -> bool:
-        """Remove a socket and return True if the user now has zero sockets in the room."""
-        room_users = self._rooms.get(room_id)
+        """Remove an admitted socket; return True if user has zero admitted sockets left."""
+        return self._remove_socket(self._rooms, room_id, user_id, websocket)
+
+    def disconnect_waiting(
+        self, room_id: str, user_id: str, websocket: WebSocket
+    ) -> bool:
+        return self._remove_socket(self._waiting, room_id, user_id, websocket)
+
+    def _remove_socket(
+        self,
+        bucket: dict[str, dict[str, set[WebSocket]]],
+        room_id: str,
+        user_id: str,
+        websocket: WebSocket,
+    ) -> bool:
+        room_users = bucket.get(room_id)
         if not room_users:
             return True
         sockets = room_users.get(user_id)
@@ -31,7 +55,7 @@ class RoomConnectionManager:
         if sockets is not None and len(sockets) == 0:
             room_users.pop(user_id, None)
             if len(room_users) == 0:
-                self._rooms.pop(room_id, None)
+                bucket.pop(room_id, None)
             return True
         return False
 
@@ -73,6 +97,12 @@ class RoomConnectionManager:
     def clear_all_highlights(self, room_id: str) -> None:
         self._highlights.pop(room_id, None)
 
+    def clear_user_highlights(self, room_id: str, user_id: str) -> bool:
+        room_hl = self._highlights.get(room_id)
+        if not room_hl:
+            return False
+        return room_hl.pop(user_id, None) is not None
+
     async def broadcast_to_room(
         self,
         room_id: str,
@@ -95,6 +125,46 @@ class RoomConnectionManager:
                 await ws.send_json(message)
             except Exception:
                 self.disconnect(room_id, uid, ws)
+
+    async def send_to_waiting_user(
+        self,
+        room_id: str,
+        user_id: str,
+        message: dict[str, Any],
+        close_after: bool = False,
+    ) -> None:
+        room_waiting = self._waiting.get(room_id)
+        if not room_waiting:
+            return
+        sockets = list(room_waiting.get(user_id, ()))
+        for ws in sockets:
+            try:
+                await ws.send_json(message)
+                if close_after:
+                    await ws.close(code=status.WS_1000_NORMAL_CLOSURE)
+            except Exception:
+                pass
+            if close_after:
+                self.disconnect_waiting(room_id, user_id, ws)
+
+    async def remove_user_connections(
+        self,
+        room_id: str,
+        user_id: str,
+        message: dict[str, Any],
+    ) -> None:
+        """Notify and close both admitted and waiting sockets for a removed user."""
+        room_users = self._rooms.get(room_id)
+        if room_users and user_id in room_users:
+            for ws in list(room_users[user_id]):
+                try:
+                    await ws.send_json(message)
+                    await ws.close(code=status.WS_1008_POLICY_VIOLATION, reason="Removed by host")
+                except Exception:
+                    pass
+                self.disconnect(room_id, user_id, ws)
+
+        await self.send_to_waiting_user(room_id, user_id, message, close_after=True)
 
 
 room_manager = RoomConnectionManager()
