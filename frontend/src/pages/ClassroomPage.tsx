@@ -19,10 +19,18 @@ import {
 } from '../services/websocket.ts'
 import { normalizeRoomCode } from '../store/classroomStore.ts'
 import { useClassroom } from '../store/useClassroom.ts'
+import type { HighlightLayerMap, HighlightStroke } from '../types/board.ts'
 
 interface ClassroomPageProps {
   roomId: string
 }
+
+const HIGHLIGHT_COLORS = [
+  { name: 'Amber', hex: '#f59e0b' },
+  { name: 'Cyan', hex: '#06b6d4' },
+  { name: 'Rose', hex: '#f43f5e' },
+  { name: 'Green', hex: '#22c55e' },
+]
 
 export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const {
@@ -50,9 +58,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [guestName, setGuestName] = useState(currentUser.name)
   const [workspaceHint, setWorkspaceHint] = useState('')
   const [syncNotice, setSyncNotice] = useState('')
-  const [actionError, setActionError] = useState('')
   const [connectionStatus, setConnectionStatus] =
     useState<SocketConnectionStatus>('disconnected')
+  const [actionError, setActionError] = useState('')
+
+  const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null)
+  const [isHighlightMode, setIsHighlightMode] = useState(false)
+  const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_COLORS[0].hex)
+  const [showClassHighlights, setShowClassHighlights] = useState(true)
+  const [highlightMap, setHighlightMap] = useState<HighlightLayerMap>({})
 
   const sidebarId = useId()
   const joinForm = useAccessibleForm()
@@ -84,6 +98,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       onEvent: (event) => {
         if (event.type === 'BOARD_SNAPSHOT') {
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
+          if (event.payload.highlights) {
+            setHighlightMap(event.payload.highlights)
+          }
           if (excalidrawApiRef.current) {
             syncController.applyRemoteElements(
               excalidrawApiRef.current,
@@ -105,6 +122,28 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'HIGHLIGHT_UPDATE') {
+          const { userId, userName, strokes } = event.payload
+          setHighlightMap((prev) => {
+            if (strokes.length === 0) {
+              const next = { ...prev }
+              delete next[userId]
+              return next
+            }
+            return {
+              ...prev,
+              [userId]: { userId, userName, strokes },
+            }
+          })
+          return
+        }
+
+        if (event.type === 'HIGHLIGHT_CLEAR_ALL') {
+          setHighlightMap({})
+          setSyncNotice('Educator cleared all highlight overlays.')
+          return
+        }
+
         if (event.type === 'USER_PRESENCE') {
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
           if (event.payload.refreshMembers) {
@@ -118,10 +157,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (event.payload.revokeAll && currentUser.role === 'STUDENT') {
             setSyncNotice('Educator revoked board write permissions.')
           } else if (event.payload.userId === currentUser.id) {
+            if (event.payload.canHighlight === false) {
+              setIsHighlightMode(false)
+            }
             setSyncNotice(
               event.payload.canWrite
                 ? 'Educator granted you board write permission.'
-                : 'Your board write permission was revoked (view-only).',
+                : 'Your board write permission is disabled (view-only).',
             )
           }
           return
@@ -156,6 +198,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const handleExcalidrawAPI = useCallback(
     (api: ExcalidrawImperativeAPI) => {
       excalidrawApiRef.current = api
+      setExcalidrawAPI(api)
       if (pendingSnapshotRef.current) {
         syncController.applyRemoteElements(api, pendingSnapshotRef.current)
         pendingSnapshotRef.current = null
@@ -168,6 +211,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const effectiveRole = currentMember?.role ?? currentUser.role
   const isEducatorView = effectiveRole === 'EDUCATOR'
   const canViewerWrite = isEducatorView || Boolean(currentMember?.permissions.canWrite)
+  const canViewerHighlight =
+    isEducatorView || (currentMember ? currentMember.permissions.canHighlight : true)
 
   const handleSceneChange = useCallback(
     (elements: SceneElements) => {
@@ -181,6 +226,36 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       )
     },
     [isAuthenticated, canViewerWrite, syncController],
+  )
+
+  const updateMyHighlights = useCallback(
+    (nextStrokes: HighlightStroke[]) => {
+      setHighlightMap((prev) => {
+        if (nextStrokes.length === 0) {
+          const next = { ...prev }
+          delete next[currentUser.id]
+          return next
+        }
+        return {
+          ...prev,
+          [currentUser.id]: {
+            userId: currentUser.id,
+            userName: currentUser.name,
+            strokes: nextStrokes,
+          },
+        }
+      })
+      if (isAuthenticated && wsClientRef.current) {
+        wsClientRef.current.sendHighlightUpdate(nextStrokes)
+      }
+    },
+    [currentUser.id, currentUser.name, isAuthenticated],
+  )
+
+  const myStrokes = highlightMap[currentUser.id]?.strokes ?? []
+  const totalHighlightCount = Object.values(highlightMap).reduce(
+    (sum, layer) => sum + layer.strokes.length,
+    0,
   )
 
   if (!room) {
@@ -305,30 +380,113 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             roomCode={room.roomCode}
             isCollaborating={isAuthenticated && connectionStatus === 'connected'}
             syncNotice={syncNotice}
+            excalidrawAPI={excalidrawAPI}
+            currentUserId={currentUser.id}
+            isHighlightActive={isHighlightMode && canViewerHighlight}
+            canHighlight={canViewerHighlight}
+            showClassHighlights={showClassHighlights}
+            activeHighlightColor={highlightColor}
+            highlightMap={highlightMap}
+            onUpdateMyHighlights={updateMyHighlights}
             onExcalidrawAPI={handleExcalidrawAPI}
             onSceneChange={handleSceneChange}
           />
 
           <div className="classroom-tools-bar" role="region" aria-label="Classroom tools">
             <div className="tools-bar-group">
-              <span className="tool-pill is-current">2D Board (Excalidraw)</span>
               <button
                 type="button"
-                className="tool-pill tool-pill-upcoming"
-                onClick={() =>
-                  setWorkspaceHint(
-                    'Student Personal Highlight Layer is scheduled next in Phase 8.',
-                  )
-                }
+                className={!isHighlightMode ? 'tool-pill is-current' : 'tool-pill'}
+                aria-pressed={!isHighlightMode}
+                onClick={() => setIsHighlightMode(false)}
               >
-                Highlights (Phase 8)
+                2D Board
               </button>
+
+              <button
+                type="button"
+                className={isHighlightMode ? 'tool-pill is-current' : 'tool-pill'}
+                aria-pressed={isHighlightMode}
+                disabled={!canViewerHighlight}
+                onClick={() => setIsHighlightMode((prev) => !prev)}
+              >
+                {canViewerHighlight ? 'Highlight Layer' : 'Highlight Disabled'}
+              </button>
+
+              {isHighlightMode && canViewerHighlight ? (
+                <div className="highlight-controls" role="group" aria-label="Highlight color">
+                  {HIGHLIGHT_COLORS.map((swatch) => (
+                    <button
+                      key={swatch.hex}
+                      type="button"
+                      className={
+                        highlightColor === swatch.hex
+                          ? 'color-swatch-btn is-selected'
+                          : 'color-swatch-btn'
+                      }
+                      aria-label={`Highlight color ${swatch.name}`}
+                      aria-pressed={highlightColor === swatch.hex}
+                      onClick={() => setHighlightColor(swatch.hex)}
+                    >
+                      <span
+                        className="color-swatch-dot"
+                        style={{ backgroundColor: swatch.hex }}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              {myStrokes.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-xs"
+                    onClick={() => updateMyHighlights(myStrokes.slice(0, -1))}
+                  >
+                    Undo Highlight
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    onClick={() => updateMyHighlights([])}
+                  >
+                    Clear Mine ({myStrokes.length})
+                  </button>
+                </>
+              ) : null}
+
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                aria-pressed={showClassHighlights}
+                onClick={() => setShowClassHighlights((prev) => !prev)}
+              >
+                {showClassHighlights ? 'Hide Class Highlights' : 'Show Class Highlights'}
+              </button>
+
+              {isEducatorView && totalHighlightCount > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn-danger-soft btn-xs"
+                  onClick={() => {
+                    setHighlightMap({})
+                    if (isAuthenticated && wsClientRef.current) {
+                      wsClientRef.current.sendClearAllHighlights()
+                    }
+                  }}
+                >
+                  Clear All ({totalHighlightCount})
+                </button>
+              ) : null}
+
               <button
                 type="button"
                 className="tool-pill tool-pill-upcoming"
                 onClick={() =>
                   setWorkspaceHint(
-                    'Equation Editor (MathLive + KaTeX) is scheduled in Phase 9.',
+                    'Equation Editor (MathLive + KaTeX) is scheduled next in Phase 9.',
                   )
                 }
               >
@@ -353,11 +511,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               </p>
             ) : (
               <p className="tools-bar-hint">
-                {isAuthenticated
-                  ? connectionStatus === 'connected'
-                    ? 'Live WebSocket board sync & presence active.'
-                    : 'Connecting to live classroom WebSocket…'
-                  : 'Offline Demo Mode · Sign in for live multi-user WebSocket sync.'}
+                {isHighlightMode
+                  ? 'Drawing on personal Layer 2 overlay.'
+                  : isAuthenticated
+                    ? connectionStatus === 'connected'
+                      ? 'Live WebSocket board sync & presence active.'
+                      : 'Connecting to live classroom WebSocket…'
+                    : 'Offline Demo Mode · Sign in for live multi-user WebSocket sync.'}
               </p>
             )}
           </div>

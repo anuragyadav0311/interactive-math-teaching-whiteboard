@@ -1,6 +1,8 @@
 import { Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import type { HighlightLayerMap, HighlightStroke } from '../../types/board.ts'
+import { HighlightOverlay } from './HighlightOverlay.tsx'
 import type { SceneElements } from './whiteboardSync.ts'
 
 interface ExcalidrawWrapperProps {
@@ -8,6 +10,14 @@ interface ExcalidrawWrapperProps {
   roomCode?: string
   isCollaborating?: boolean
   syncNotice?: string
+  excalidrawAPI: ExcalidrawImperativeAPI | null
+  currentUserId: string
+  isHighlightActive: boolean
+  canHighlight: boolean
+  showClassHighlights: boolean
+  activeHighlightColor: string
+  highlightMap: HighlightLayerMap
+  onUpdateMyHighlights: (nextStrokes: HighlightStroke[]) => void
   onExcalidrawAPI?: (api: ExcalidrawImperativeAPI) => void
   onSceneChange?: (elements: SceneElements) => void
 }
@@ -17,14 +27,29 @@ export default function ExcalidrawWrapper({
   roomCode,
   isCollaborating = false,
   syncNotice = '',
+  excalidrawAPI,
+  currentUserId,
+  isHighlightActive,
+  canHighlight,
+  showClassHighlights,
+  activeHighlightColor,
+  highlightMap,
+  onUpdateMyHighlights,
   onExcalidrawAPI,
   onSceneChange,
 }: ExcalidrawWrapperProps) {
   return (
     <div className="whiteboard">
-      {viewModeEnabled ? (
+      {viewModeEnabled && !isHighlightActive ? (
         <div className="board-readonly-banner" role="status">
-          View-only mode — ask the educator for write permission to draw on this board.
+          View-only mode — ask the educator for write permission, or use the Highlight
+          Layer below.
+        </div>
+      ) : null}
+      {isHighlightActive ? (
+        <div className="board-highlight-banner" role="status">
+          Personal highlight overlay active — strokes stay on Layer 2 without altering the
+          main board.
         </div>
       ) : null}
       {syncNotice ? (
@@ -44,6 +69,17 @@ export default function ExcalidrawWrapper({
             }}
           />
         </div>
+
+        <HighlightOverlay
+          excalidrawAPI={excalidrawAPI}
+          currentUserId={currentUserId}
+          isDrawActive={isHighlightActive}
+          canHighlight={canHighlight}
+          showClassHighlights={showClassHighlights}
+          activeColor={activeHighlightColor}
+          highlightMap={highlightMap}
+          onUpdateMyStrokes={onUpdateMyHighlights}
+        />
       </div>
     </div>
   )
