@@ -1,0 +1,38 @@
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database.models import Room, RoomMember, User
+
+
+def get_room_member(db: Session, room_id: str, user_id: str) -> RoomMember | None:
+    return db.scalar(
+        select(RoomMember).where(
+            RoomMember.room_id == room_id,
+            RoomMember.user_id == user_id,
+        )
+    )
+
+
+def require_room_member(db: Session, room_id: str, user_id: str) -> RoomMember:
+    member = get_room_member(db, room_id, user_id)
+    if member is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not a member of this classroom.",
+        )
+    return member
+
+
+def require_room_educator(db: Session, room: Room, user: User) -> RoomMember:
+    member = require_room_member(db, room.id, user.id)
+    if room.owner_id != user.id and member.role != "EDUCATOR":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the classroom educator can perform this action.",
+        )
+    return member
+
+
+def can_member_write(member: RoomMember) -> bool:
+    return member.role == "EDUCATOR" or member.can_write
