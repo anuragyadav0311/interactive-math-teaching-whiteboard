@@ -7,6 +7,7 @@ from app.auth.router import router as auth_router
 from app.core.config import settings
 from app.database.session import init_db
 from app.rooms.router import router as rooms_router
+from app.websocket.router import router as websocket_router
 
 
 @asynccontextmanager
@@ -31,6 +32,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(rooms_router)
+app.include_router(websocket_router)
 
 
 @app.get("/health")

@@ -14,6 +14,7 @@ from app.permissions.service import (
     require_room_member,
 )
 from app.rooms.schemas import CreateRoomRequest, RoomMemberResponse, RoomResponse
+from app.websocket.manager import room_manager
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
 
@@ -150,7 +151,7 @@ def get_room(
 
 
 @router.post("/{room_id}/join", response_model=RoomResponse)
-def join_room(
+async def join_room(
     room_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -163,6 +164,7 @@ def join_room(
         )
 
     existing = get_room_member(db, room.id, current_user.id)
+    added_new = False
     if existing is None:
         is_owner = room.owner_id == current_user.id
         member = RoomMember(
@@ -175,8 +177,22 @@ def join_room(
         )
         db.add(member)
         db.commit()
+        added_new = True
 
     hydrated = _find_room(db, room.id)
+    if added_new:
+        await room_manager.broadcast_to_room(
+            hydrated.id,
+            {
+                "type": "USER_PRESENCE",
+                "roomId": hydrated.room_code,
+                "senderId": "server",
+                "payload": {
+                    "onlineUserIds": room_manager.get_online_user_ids(hydrated.id),
+                    "refreshMembers": True,
+                },
+            },
+        )
     return _to_room_response(hydrated)
 
 
@@ -195,7 +211,7 @@ def list_room_members(
     "/{room_id}/members/{user_id}/permissions",
     response_model=RoomMemberResponse,
 )
-def update_member_permissions(
+async def update_member_permissions(
     room_id: str,
     user_id: str,
     payload: PermissionUpdateRequest,
@@ -224,14 +240,28 @@ def update_member_permissions(
         target.can_highlight = payload.can_highlight
 
     db.commit()
-    db.refresh(target)
     hydrated = _find_room(db, room.id)
     updated = next(m for m in hydrated.members if m.user_id == user_id)
+
+    await room_manager.broadcast_to_room(
+        hydrated.id,
+        {
+            "type": "PERMISSION_CHANGED",
+            "roomId": hydrated.room_code,
+            "senderId": current_user.id,
+            "payload": {
+                "userId": updated.user_id,
+                "canWrite": updated.can_write,
+                "canHighlight": updated.can_highlight,
+                "revokeAll": False,
+            },
+        },
+    )
     return _to_member_response(updated)
 
 
 @router.post("/{room_id}/permissions/revoke-all", response_model=RoomResponse)
-def revoke_all_student_write(
+async def revoke_all_student_write(
     room_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -245,6 +275,21 @@ def revoke_all_student_write(
 
     db.commit()
     hydrated = _find_room(db, room.id)
+
+    await room_manager.broadcast_to_room(
+        hydrated.id,
+        {
+            "type": "PERMISSION_CHANGED",
+            "roomId": hydrated.room_code,
+            "senderId": current_user.id,
+            "payload": {
+                "userId": None,
+                "canWrite": False,
+                "canHighlight": None,
+                "revokeAll": True,
+            },
+        },
+    )
     return _to_room_response(hydrated)
 
 
@@ -252,7 +297,7 @@ def revoke_all_student_write(
     "/{room_id}/members/{user_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-def remove_room_member(
+async def remove_room_member(
     room_id: str,
     user_id: str,
     current_user: User = Depends(get_current_user),
@@ -278,4 +323,17 @@ def remove_room_member(
 
     db.delete(target)
     db.commit()
+
+    await room_manager.broadcast_to_room(
+        room.id,
+        {
+            "type": "USER_PRESENCE",
+            "roomId": room.room_code,
+            "senderId": "server",
+            "payload": {
+                "onlineUserIds": room_manager.get_online_user_ids(room.id),
+                "refreshMembers": True,
+            },
+        },
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
