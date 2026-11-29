@@ -37,6 +37,7 @@ def _find_room(db: Session, room_identifier: str) -> Room:
             selectinload(Room.owner),
             selectinload(Room.members).selectinload(RoomMember.user),
         )
+        .execution_options(populate_existing=True)
         .where(
             or_(
                 Room.id == room_identifier.strip(),
