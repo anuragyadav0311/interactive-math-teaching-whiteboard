@@ -996,18 +996,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }}
       />
 
-      {isEquationEditorOpen ? (
-        <EquationEditor
-          key={editingEquation ? editingEquation.id : 'new-equation'}
-          token={getStoredAuthToken()}
-          initialEquation={editingEquation}
-          onSubmitEquation={handleSaveEquation}
-          onClose={() => {
-            setIsEquationEditorOpen(false)
-            setEditingEquation(null)
-          }}
-        />
-      ) : null}
+      <EquationEditor
+        open={isEquationEditorOpen}
+        token={getStoredAuthToken()}
+        initialEquation={editingEquation}
+        onSubmitEquation={handleSaveEquation}
+        onClose={() => {
+          setIsEquationEditorOpen(false)
+          setEditingEquation(null)
+        }}
+      />
     </div>
   )
 }

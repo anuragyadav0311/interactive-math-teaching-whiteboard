@@ -2,16 +2,17 @@ import { MathfieldElement } from 'mathlive'
 import 'mathlive/fonts.css'
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
-  type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { validateEquation } from '../../services/equations.ts'
 import type { EquationObject } from '../../types/board.ts'
 import { EquationRenderer } from './EquationRenderer.tsx'
 
 interface EquationEditorProps {
+  open: boolean
   token: string | null
   initialEquation: EquationObject | null
   onSubmitEquation: (normalizedLatex: string) => void
@@ -51,44 +52,28 @@ const SYMBOL_PRESETS: SymbolPreset[] = [
 
 const DEFAULT_SAMPLE_LATEX = 'y = mx + c'
 
-export function EquationEditor({
+interface EquationEditorFormProps {
+  titleId: string
+  token: string | null
+  initialEquation: EquationObject | null
+  onSubmitEquation: (normalizedLatex: string) => void
+  onCancel: () => void
+}
+
+function EquationEditorForm({
+  titleId,
   token,
   initialEquation,
   onSubmitEquation,
-  onClose,
-}: EquationEditorProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null)
-  const backdropPointerDownRef = useRef(false)
+  onCancel,
+}: EquationEditorFormProps) {
   const mathHostRef = useRef<HTMLDivElement | null>(null)
   const mathFieldRef = useRef<MathfieldElement | null>(null)
 
-  const [latex, setLatex] = useState(
-    initialEquation ? initialEquation.latex : DEFAULT_SAMPLE_LATEX,
-  )
+  const initialLatex = initialEquation ? initialEquation.latex : DEFAULT_SAMPLE_LATEX
+  const [latex, setLatex] = useState(initialLatex)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [isValidating, setIsValidating] = useState(false)
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-
-    if (!dialog.open) {
-      dialog.showModal()
-    }
-
-    const handleClose = () => {
-      dialog.returnValue = ''
-      onClose()
-    }
-
-    dialog.addEventListener('close', handleClose)
-    return () => {
-      dialog.removeEventListener('close', handleClose)
-      if (dialog.open) {
-        dialog.close()
-      }
-    }
-  }, [onClose])
 
   useEffect(() => {
     const host = mathHostRef.current
@@ -99,7 +84,7 @@ export function EquationEditor({
 
     const mf = new MathfieldElement()
     mf.mathVirtualKeyboardPolicy = 'manual'
-    mf.value = initialEquation ? initialEquation.latex : DEFAULT_SAMPLE_LATEX
+    mf.value = initialLatex
     mf.className = 'equation-mathlive-field'
     mf.setAttribute('aria-label', 'Visual mathematical equation editor')
 
@@ -111,16 +96,20 @@ export function EquationEditor({
     mf.addEventListener('input', handleInput)
     host.replaceChildren(mf)
     mathFieldRef.current = mf
-    mf.focus()
+
+    const focusTimer = window.requestAnimationFrame(() => {
+      mf.focus()
+    })
 
     return () => {
+      window.cancelAnimationFrame(focusTimer)
       mf.removeEventListener('input', handleInput)
       if (mathFieldRef.current === mf) {
         mathFieldRef.current = null
       }
       mf.remove()
     }
-  }, [initialEquation])
+  }, [initialLatex])
 
   const handleInsertSymbol = (templateLatex: string) => {
     const mf = mathFieldRef.current
@@ -142,17 +131,6 @@ export function EquationEditor({
     if (mf && mf.value !== nextValue) {
       mf.value = nextValue
     }
-  }
-
-  const handleBackdropPointerDown = (e: ReactPointerEvent<HTMLDialogElement>) => {
-    backdropPointerDownRef.current = e.target === dialogRef.current
-  }
-
-  const handleBackdropPointerUp = (e: ReactPointerEvent<HTMLDialogElement>) => {
-    if (backdropPointerDownRef.current && e.target === dialogRef.current) {
-      onClose()
-    }
-    backdropPointerDownRef.current = false
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -191,90 +169,181 @@ export function EquationEditor({
   const isEditMode = initialEquation !== null
 
   return (
+    <form className="dialog-surface" onSubmit={handleSubmit}>
+      <div className="dialog-header">
+        <h1 id={titleId}>
+          {isEditMode ? 'Edit Equation' : 'Insert Mathematical Equation'}
+        </h1>
+        <p className="muted-copy">
+          Type naturally or pick notation symbols below, then place it on the board.
+        </p>
+      </div>
+
+      <div className="equation-palette" role="group" aria-label="Math symbols">
+        {SYMBOL_PRESETS.map((preset) => (
+          <button
+            key={preset.title}
+            type="button"
+            className="btn equation-symbol-btn"
+            title={preset.title}
+            onClick={() => handleInsertSymbol(preset.latex)}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="equation-input-block">
+        <span className="equation-field-label">Visual Editor</span>
+        <div ref={mathHostRef} className="equation-mathlive-host" />
+      </div>
+
+      <div className="equation-input-block">
+        <label htmlFor="equation-raw-latex" className="equation-field-label">
+          LaTeX Source
+        </label>
+        <input
+          id="equation-raw-latex"
+          type="text"
+          className="equation-raw-input"
+          value={latex}
+          onChange={(e) => handleRawLatexChange(e.target.value)}
+          placeholder="e.g. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"
+          maxLength={500}
+          autoComplete="off"
+        />
+      </div>
+
+      <div className="equation-preview-box" aria-label="Live KaTeX preview">
+        <span className="equation-preview-caption">Board Preview</span>
+        <div className="equation-preview-math">
+          <EquationRenderer latex={latex} displayMode />
+        </div>
+      </div>
+
+      {errorMsg ? (
+        <p className="error-banner" role="alert">
+          {errorMsg}
+        </p>
+      ) : null}
+
+      <div className="dialog-actions">
+        <button
+          type="button"
+          className="btn"
+          onClick={onCancel}
+          disabled={isValidating}
+        >
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={isValidating}>
+          {isValidating
+            ? 'Validating…'
+            : isEditMode
+              ? 'Save Equation'
+              : 'Add to Board'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export function EquationEditor({
+  open,
+  token,
+  initialEquation,
+  onSubmitEquation,
+  onClose,
+}: EquationEditorProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    if (open) {
+      if (!dialog.open) {
+        dialog.showModal()
+      }
+    } else if (dialog.open) {
+      dialog.close()
+    }
+  }, [open])
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    const handleClose = () => {
+      dialog.returnValue = ''
+      onCloseRef.current()
+    }
+
+    dialog.addEventListener('close', handleClose)
+
+    let pressedOutside = false
+    const isOutside = (event: PointerEvent) => {
+      const rect = dialog.getBoundingClientRect()
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      )
+    }
+
+    const supportsClosedBy = 'closedBy' in HTMLDialogElement.prototype
+    const onPointerDown = (event: PointerEvent) => {
+      if (supportsClosedBy) return
+      pressedOutside = isOutside(event)
+    }
+    const onPointerUp = (event: PointerEvent) => {
+      if (supportsClosedBy) return
+      if (pressedOutside && isOutside(event)) {
+        dialog.close()
+      }
+      pressedOutside = false
+    }
+
+    dialog.addEventListener('pointerdown', onPointerDown)
+    dialog.addEventListener('pointerup', onPointerUp)
+
+    return () => {
+      dialog.removeEventListener('close', handleClose)
+      dialog.removeEventListener('pointerdown', onPointerDown)
+      dialog.removeEventListener('pointerup', onPointerUp)
+    }
+  }, [])
+
+  return (
     <dialog
       ref={dialogRef}
       closedby="any"
-      aria-labelledby="equation-editor-title"
+      aria-labelledby={titleId}
       className="classroom-dialog equation-editor-dialog"
-      onPointerDown={handleBackdropPointerDown}
-      onPointerUp={handleBackdropPointerUp}
     >
-      <form className="dialog-surface" onSubmit={handleSubmit}>
-        <div className="dialog-header">
-          <h1 id="equation-editor-title">
-            {isEditMode ? 'Edit Equation' : 'Insert Mathematical Equation'}
-          </h1>
-          <p className="muted-copy">
-            Type naturally or pick notation symbols below, then place it on the board.
-          </p>
-        </div>
-
-        <div className="equation-palette" role="group" aria-label="Math symbols">
-          {SYMBOL_PRESETS.map((preset) => (
-            <button
-              key={preset.title}
-              type="button"
-              className="btn equation-symbol-btn"
-              title={preset.title}
-              onClick={() => handleInsertSymbol(preset.latex)}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="equation-input-block">
-          <span className="equation-field-label">Visual Editor</span>
-          <div ref={mathHostRef} className="equation-mathlive-host" />
-        </div>
-
-        <div className="equation-input-block">
-          <label htmlFor="equation-raw-latex" className="equation-field-label">
-            LaTeX Source
-          </label>
-          <input
-            id="equation-raw-latex"
-            type="text"
-            className="equation-raw-input"
-            value={latex}
-            onChange={(e) => handleRawLatexChange(e.target.value)}
-            placeholder="e.g. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"
-            maxLength={500}
-            autoComplete="off"
-          />
-        </div>
-
-        <div className="equation-preview-box" aria-label="Live KaTeX preview">
-          <span className="equation-preview-caption">Board Preview</span>
-          <div className="equation-preview-math">
-            <EquationRenderer latex={latex} displayMode />
-          </div>
-        </div>
-
-        {errorMsg ? (
-          <p className="error-banner" role="alert">
-            {errorMsg}
-          </p>
-        ) : null}
-
-        <div className="dialog-actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={onClose}
-            disabled={isValidating}
-          >
-            Cancel
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={isValidating}>
-            {isValidating
-              ? 'Validating…'
-              : isEditMode
-                ? 'Save Equation'
-                : 'Add to Board'}
-          </button>
-        </div>
-      </form>
+      {open ? (
+        <EquationEditorForm
+          key={initialEquation ? initialEquation.id : 'new-equation'}
+          titleId={titleId}
+          token={token}
+          initialEquation={initialEquation}
+          onSubmitEquation={onSubmitEquation}
+          onCancel={() => {
+            if (dialogRef.current?.open) {
+              dialogRef.current.close()
+            } else {
+              onClose()
+            }
+          }}
+        />
+      ) : null}
     </dialog>
   )
 }
