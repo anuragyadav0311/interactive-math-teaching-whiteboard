@@ -68,15 +68,24 @@ def test_room_creation_join_and_permission_enforcement(client: TestClient) -> No
     assert client.get(f"/rooms/{room_code}", headers=student_headers).status_code == 403
     assert client.get(f"/rooms/{room_code}/members", headers=student_headers).status_code == 403
 
-    # Student joins room -> defaults to view + highlight, write = False
+    # Student joins room -> enters waiting room first
     join_res = client.post(f"/rooms/{room_code}/join", headers=student_headers)
     assert join_res.status_code == 200
     joined_room = join_res.json()
     student_member = next(m for m in joined_room["members"] if m["user_id"] == student_id)
     assert student_member["role"] == "STUDENT"
+    assert student_member["admission_status"] == "WAITING"
     assert student_member["can_view"] is True
     assert student_member["can_highlight"] is True
     assert student_member["can_write"] is False
+
+    # Educator admits student into the classroom
+    admit_res = client.post(
+        f"/rooms/{room_code}/members/{student_id}/admit",
+        headers=educator_headers,
+    )
+    assert admit_res.status_code == 200
+    assert admit_res.json()["admission_status"] == "ADMITTED"
 
     # Student cannot grant themselves write access or modify permissions
     self_escalate = client.patch(

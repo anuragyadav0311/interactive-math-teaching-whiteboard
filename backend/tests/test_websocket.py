@@ -90,6 +90,11 @@ def test_realtime_board_sync_presence_and_permission_enforcement(
         headers={"Authorization": f"Bearer {stu_token}"},
     )
     assert join_res.status_code == 200
+    admit_res = client.post(
+        f"/rooms/{room_code}/members/{stu_id}/admit",
+        headers={"Authorization": f"Bearer {edu_token}"},
+    )
+    assert admit_res.status_code == 200
 
     sample_elements = [{"id": "el_1", "type": "rectangle", "x": 10, "y": 20}]
     forged_elements = [{"id": "el_bad", "type": "ellipse", "x": 99, "y": 99}]

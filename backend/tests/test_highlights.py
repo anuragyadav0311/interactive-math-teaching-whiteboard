@@ -58,6 +58,13 @@ def test_student_highlight_layer_isolation_and_permissions(client: TestClient) -
         ).status_code
         == 200
     )
+    assert (
+        client.post(
+            f"/rooms/{room_code}/members/{stu_id}/admit",
+            headers={"Authorization": f"Bearer {edu_token}"},
+        ).status_code
+        == 200
+    )
 
     teacher_elements = [{"id": "eq_box_1", "type": "rectangle", "x": 25, "y": 40}]
     student_strokes = [
