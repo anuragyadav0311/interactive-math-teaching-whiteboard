@@ -683,6 +683,43 @@
   text-align: center;
 }
 
+.board-sync-notice {
+  flex: 0 0 auto;
+  padding: 6px 14px;
+  background: #eef2ff;
+  border-block-end: 1px solid #c7d2fe;
+  color: #3730a3;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.sync-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.sync-dot-live {
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
+}
+
+.sync-dot-warn {
+  background: #d97706;
+}
+
+.sync-dot-off {
+  background: #94a3b8;
+}
+
 .whiteboard-canvas-host {
   flex: 1 1 auto;
   min-block-size: 0;

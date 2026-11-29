@@ -53,6 +53,16 @@ export interface ClassroomContextValue {
   revokeAllStudentWrite: (roomCode: string) => Promise<void>
   addDemoStudent: (roomCode: string) => void
   removeRoomMember: (roomCode: string, userId: string) => Promise<void>
+  applyRoomPresence: (roomCode: string, onlineUserIds: string[]) => void
+  applyPermissionEvent: (
+    roomCode: string,
+    payload: {
+      userId: string | null
+      canWrite: boolean | null
+      canHighlight: boolean | null
+      revokeAll?: boolean
+    },
+  ) => void
   resetDemoWorkspace: () => void
 }
 

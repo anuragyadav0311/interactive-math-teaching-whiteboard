@@ -1,12 +1,22 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { ClassroomHeader } from '../components/Classroom/ClassroomHeader.tsx'
 import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
+import {
+  WhiteboardSyncController,
+  type SceneElements,
+} from '../components/Whiteboard/whiteboardSync.ts'
 import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { RouterLink } from '../router/Link.tsx'
 import { navigateTo } from '../router/routes.ts'
+import { getStoredAuthToken } from '../services/api.ts'
+import {
+  ClassroomWebSocketClient,
+  type SocketConnectionStatus,
+} from '../services/websocket.ts'
 import { normalizeRoomCode } from '../store/classroomStore.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 
@@ -28,6 +38,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     revokeAllStudentWrite,
     addDemoStudent,
     removeRoomMember,
+    applyRoomPresence,
+    applyPermissionEvent,
   } = useClassroom()
 
   const normalizedRoomId = normalizeRoomCode(roomId)
@@ -37,9 +49,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [guestName, setGuestName] = useState(currentUser.name)
   const [workspaceHint, setWorkspaceHint] = useState('')
+  const [syncNotice, setSyncNotice] = useState('')
   const [actionError, setActionError] = useState('')
+  const [connectionStatus, setConnectionStatus] =
+    useState<SocketConnectionStatus>('disconnected')
+
   const sidebarId = useId()
   const joinForm = useAccessibleForm()
+
+  const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null)
+  const [syncController] = useState(() => new WhiteboardSyncController())
+  const wsClientRef = useRef<ClassroomWebSocketClient | null>(null)
+  const pendingSnapshotRef = useRef<unknown[] | null>(null)
+  const activeRoomCode = room?.roomCode ?? null
 
   useEffect(() => {
     if (!authReady || !isAuthenticated) return
@@ -47,6 +69,119 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // Room may require explicit join first
     })
   }, [authReady, isAuthenticated, normalizedRoomId, refreshRoom])
+
+  useEffect(() => {
+    const token = getStoredAuthToken()
+    if (!authReady || !isAuthenticated || !activeRoomCode || !token) {
+      return
+    }
+
+    const roomCode = activeRoomCode
+    const client = new ClassroomWebSocketClient(roomCode, token, {
+      onStatusChange: (nextStatus) => {
+        setConnectionStatus(nextStatus)
+      },
+      onEvent: (event) => {
+        if (event.type === 'BOARD_SNAPSHOT') {
+          applyRoomPresence(roomCode, event.payload.onlineUserIds)
+          if (excalidrawApiRef.current) {
+            syncController.applyRemoteElements(
+              excalidrawApiRef.current,
+              event.payload.elements,
+            )
+          } else {
+            pendingSnapshotRef.current = event.payload.elements
+          }
+          return
+        }
+
+        if (event.type === 'BOARD_UPDATE') {
+          if (event.senderId !== currentUser.id) {
+            syncController.applyRemoteElements(
+              excalidrawApiRef.current,
+              event.payload.elements,
+            )
+          }
+          return
+        }
+
+        if (event.type === 'USER_PRESENCE') {
+          applyRoomPresence(roomCode, event.payload.onlineUserIds)
+          if (event.payload.refreshMembers) {
+            void refreshRoom(roomCode)
+          }
+          return
+        }
+
+        if (event.type === 'PERMISSION_CHANGED') {
+          applyPermissionEvent(roomCode, event.payload)
+          if (event.payload.revokeAll && currentUser.role === 'STUDENT') {
+            setSyncNotice('Educator revoked board write permissions.')
+          } else if (event.payload.userId === currentUser.id) {
+            setSyncNotice(
+              event.payload.canWrite
+                ? 'Educator granted you board write permission.'
+                : 'Your board write permission was revoked (view-only).',
+            )
+          }
+          return
+        }
+
+        if (event.type === 'ERROR') {
+          setSyncNotice(event.payload.message)
+        }
+      },
+    })
+
+    wsClientRef.current = client
+    client.connect()
+
+    return () => {
+      client.disconnect()
+      wsClientRef.current = null
+      syncController.dispose()
+    }
+  }, [
+    authReady,
+    isAuthenticated,
+    activeRoomCode,
+    currentUser.id,
+    currentUser.role,
+    syncController,
+    applyRoomPresence,
+    applyPermissionEvent,
+    refreshRoom,
+  ])
+
+  const handleExcalidrawAPI = useCallback(
+    (api: ExcalidrawImperativeAPI) => {
+      excalidrawApiRef.current = api
+      if (pendingSnapshotRef.current) {
+        syncController.applyRemoteElements(api, pendingSnapshotRef.current)
+        pendingSnapshotRef.current = null
+      }
+    },
+    [syncController],
+  )
+
+  const currentMember = room?.members.find((member) => member.userId === currentUser.id)
+  const effectiveRole = currentMember?.role ?? currentUser.role
+  const isEducatorView = effectiveRole === 'EDUCATOR'
+  const canViewerWrite = isEducatorView || Boolean(currentMember?.permissions.canWrite)
+
+  const handleSceneChange = useCallback(
+    (elements: SceneElements) => {
+      if (!isAuthenticated || !wsClientRef.current) return
+      syncController.scheduleLocalBroadcast(
+        elements,
+        canViewerWrite,
+        (latestElements) => {
+          wsClientRef.current?.sendBoardUpdate([...latestElements])
+        },
+      )
+    },
+    [isAuthenticated, canViewerWrite, syncController],
+  )
 
   if (!room) {
     const nameField = joinForm.getFieldProps(
@@ -147,11 +282,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     )
   }
 
-  const currentMember = room.members.find((member) => member.userId === currentUser.id)
-  const effectiveRole = currentMember?.role ?? currentUser.role
-  const isEducatorView = effectiveRole === 'EDUCATOR'
-  const canViewerWrite = isEducatorView || Boolean(currentMember?.permissions.canWrite)
-
   return (
     <div className="classroom-app">
       <ClassroomHeader
@@ -159,6 +289,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         viewerRole={effectiveRole}
         canViewerWrite={canViewerWrite}
         isAuthenticated={isAuthenticated}
+        connectionStatus={connectionStatus}
         isSidebarOpen={isSidebarOpen}
         sidebarId={sidebarId}
         onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
@@ -169,7 +300,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
       <div className="classroom-workspace">
         <main className="classroom-board-column">
-          <ExcalidrawWrapper viewModeEnabled={!canViewerWrite} roomCode={room.roomCode} />
+          <ExcalidrawWrapper
+            viewModeEnabled={!canViewerWrite}
+            roomCode={room.roomCode}
+            isCollaborating={isAuthenticated && connectionStatus === 'connected'}
+            syncNotice={syncNotice}
+            onExcalidrawAPI={handleExcalidrawAPI}
+            onSceneChange={handleSceneChange}
+          />
 
           <div className="classroom-tools-bar" role="region" aria-label="Classroom tools">
             <div className="tools-bar-group">
@@ -179,7 +317,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 className="tool-pill tool-pill-upcoming"
                 onClick={() =>
                   setWorkspaceHint(
-                    'Equation Editor (MathLive + KaTeX) is scheduled in Phase 9 after real-time sync.',
+                    'Student Personal Highlight Layer is scheduled next in Phase 8.',
+                  )
+                }
+              >
+                Highlights (Phase 8)
+              </button>
+              <button
+                type="button"
+                className="tool-pill tool-pill-upcoming"
+                onClick={() =>
+                  setWorkspaceHint(
+                    'Equation Editor (MathLive + KaTeX) is scheduled in Phase 9.',
                   )
                 }
               >
@@ -205,8 +354,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             ) : (
               <p className="tools-bar-hint">
                 {isAuthenticated
-                  ? 'Authenticated via FastAPI · WebSocket board sync comes next.'
-                  : 'Offline Demo Mode · Sign in to persist rooms & permissions on FastAPI.'}
+                  ? connectionStatus === 'connected'
+                    ? 'Live WebSocket board sync & presence active.'
+                    : 'Connecting to live classroom WebSocket…'
+                  : 'Offline Demo Mode · Sign in for live multi-user WebSocket sync.'}
               </p>
             )}
           </div>

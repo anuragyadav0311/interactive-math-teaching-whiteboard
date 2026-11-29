@@ -33,7 +33,7 @@ function mapMember(member: BackendRoomMember): RoomMember {
     userId: member.user_id,
     name: member.name,
     role: member.role,
-    status: 'online',
+    status: 'away',
     permissions: {
       canView: member.can_view,
       canHighlight: member.can_highlight,

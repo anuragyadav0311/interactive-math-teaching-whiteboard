@@ -1,4 +1,5 @@
 import { RouterLink } from '../../router/Link.tsx'
+import type { SocketConnectionStatus } from '../../services/websocket.ts'
 import type { ClassroomRoom } from '../../types/classroom.ts'
 import type { UserRole } from '../../types/permissions.ts'
 
@@ -7,6 +8,7 @@ interface ClassroomHeaderProps {
   viewerRole: UserRole
   canViewerWrite: boolean
   isAuthenticated: boolean
+  connectionStatus: SocketConnectionStatus
   isSidebarOpen: boolean
   sidebarId: string
   onToggleSidebar: () => void
@@ -15,11 +17,31 @@ interface ClassroomHeaderProps {
   onLeaveRoom: () => void
 }
 
+function getSyncLabel(
+  isAuthenticated: boolean,
+  status: SocketConnectionStatus,
+): { text: string; dotClass: string } {
+  if (!isAuthenticated) {
+    return { text: 'Offline Demo', dotClass: 'sync-dot-off' }
+  }
+  if (status === 'connected') {
+    return { text: 'Live Sync', dotClass: 'sync-dot-live' }
+  }
+  if (status === 'reconnecting' || status === 'connecting') {
+    return {
+      text: status === 'reconnecting' ? 'Reconnecting…' : 'Connecting…',
+      dotClass: 'sync-dot-warn',
+    }
+  }
+  return { text: 'Disconnected', dotClass: 'sync-dot-off' }
+}
+
 export function ClassroomHeader({
   room,
   viewerRole,
   canViewerWrite,
   isAuthenticated,
+  connectionStatus,
   isSidebarOpen,
   sidebarId,
   onToggleSidebar,
@@ -28,6 +50,7 @@ export function ClassroomHeader({
   onLeaveRoom,
 }: ClassroomHeaderProps) {
   const onlineCount = room.members.filter((member) => member.status === 'online').length
+  const syncMeta = getSyncLabel(isAuthenticated, connectionStatus)
 
   return (
     <header className="classroom-header">
@@ -46,6 +69,11 @@ export function ClassroomHeader({
       </div>
 
       <div className="classroom-header-right">
+        <span className="sync-status-pill" role="status">
+          <span className={`status-dot ${syncMeta.dotClass}`} aria-hidden="true" />
+          {syncMeta.text}
+        </span>
+
         <span
           className={
             canViewerWrite ? 'access-badge access-badge-write' : 'access-badge access-badge-view'

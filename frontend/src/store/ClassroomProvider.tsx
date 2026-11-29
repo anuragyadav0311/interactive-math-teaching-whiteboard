@@ -483,6 +483,74 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [isAuthenticated],
   )
 
+  const applyRoomPresence = useCallback(
+    (roomCode: string, onlineUserIds: string[]) => {
+      const onlineSet = new Set(onlineUserIds)
+      setState((prev) => ({
+        ...prev,
+        rooms: prev.rooms.map((room) => {
+          if (room.roomCode !== roomCode) return room
+          return {
+            ...room,
+            members: room.members.map((member) => ({
+              ...member,
+              status: onlineSet.has(member.userId) ? 'online' : 'away',
+            })),
+          }
+        }),
+      }))
+    },
+    [],
+  )
+
+  const applyPermissionEvent = useCallback(
+    (
+      roomCode: string,
+      payload: {
+        userId: string | null
+        canWrite: boolean | null
+        canHighlight: boolean | null
+        revokeAll?: boolean
+      },
+    ) => {
+      setState((prev) => ({
+        ...prev,
+        rooms: prev.rooms.map((room) => {
+          if (room.roomCode !== roomCode) return room
+          return {
+            ...room,
+            members: room.members.map((member) => {
+              if (payload.revokeAll && member.role === 'STUDENT') {
+                return {
+                  ...member,
+                  permissions: { ...member.permissions, canWrite: false },
+                }
+              }
+              if (payload.userId && member.userId === payload.userId) {
+                return {
+                  ...member,
+                  permissions: {
+                    ...member.permissions,
+                    canWrite:
+                      payload.canWrite !== null
+                        ? payload.canWrite
+                        : member.permissions.canWrite,
+                    canHighlight:
+                      payload.canHighlight !== null
+                        ? payload.canHighlight
+                        : member.permissions.canHighlight,
+                  },
+                }
+              }
+              return member
+            }),
+          }
+        }),
+      }))
+    },
+    [],
+  )
+
   const resetDemoWorkspace = useCallback(() => {
     if (isAuthenticated) return
     const fresh = createInitialStoreState()
@@ -510,6 +578,8 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       revokeAllStudentWrite,
       addDemoStudent,
       removeRoomMember,
+      applyRoomPresence,
+      applyPermissionEvent,
       resetDemoWorkspace,
     }),
     [
@@ -532,6 +602,8 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       revokeAllStudentWrite,
       addDemoStudent,
       removeRoomMember,
+      applyRoomPresence,
+      applyPermissionEvent,
       resetDemoWorkspace,
     ],
   )
