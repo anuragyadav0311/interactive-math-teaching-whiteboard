@@ -164,7 +164,10 @@ Broadcasts whether an admitted participant's microphone is active (`{ userId, mi
 ### 14. WebRTC Audio Signaling (`RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE_CANDIDATE`)
 Relayed strictly between admitted online members in the same room using `payload.targetUserId` so peer-to-peer WebRTC audio connections can be negotiated without exposing waiting-room users.
 
-### 15. `ERROR` (Server → Client)
+### 15. Mathematical Equations (`EQUATION_CREATED`, `OBJECT_MOVED`, `OBJECT_DELETED`)
+Synchronizes movable, scalable LaTeX equation objects (`id`, `type: "equation"`, `latex`, `x`, `y`, `scale`, `rotation`) across admitted room members and `BOARD_SNAPSHOT.equations`. Every equation mutation requires `can_write` (`FORBIDDEN_WRITE` if unauthorized) and passes server LaTeX validation.
+
+### 16. `ERROR` (Server → Client)
 Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts `BOARD_UPDATE`, or `FORBIDDEN_HIGHLIGHT` when a student with `can_highlight = false` attempts `HIGHLIGHT_UPDATE`).
 
 ```json

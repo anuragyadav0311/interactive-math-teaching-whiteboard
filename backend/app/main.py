@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.auth.router import router as auth_router
 from app.core.config import settings
 from app.database.session import init_db
+from app.equations.router import router as equations_router
 from app.rooms.router import router as rooms_router
 from app.websocket.router import router as websocket_router
 
@@ -32,6 +33,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(rooms_router)
+app.include_router(equations_router)
 app.include_router(websocket_router)
 
 

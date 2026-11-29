@@ -21,6 +21,8 @@ class RoomConnectionManager:
         self._highlights: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
         # Audio state: room_id -> user_id -> mic_enabled
         self._audio_states: dict[str, dict[str, bool]] = defaultdict(dict)
+        # Equation objects on board: room_id -> list of EquationObject dicts
+        self._equations: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
     async def connect(self, room_id: str, user_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
@@ -107,6 +109,39 @@ class RoomConnectionManager:
 
     def get_audio_states(self, room_id: str) -> dict[str, bool]:
         return dict(self._audio_states.get(room_id, {}))
+
+    def get_equations(self, room_id: str) -> list[dict[str, Any]]:
+        return [dict(eq) for eq in self._equations.get(room_id, [])]
+
+    def add_equation(self, room_id: str, equation: dict[str, Any]) -> dict[str, Any]:
+        items = self._equations[room_id]
+        items = [item for item in items if item.get("id") != equation.get("id")]
+        items.append(equation)
+        self._equations[room_id] = items
+        return equation
+
+    def update_equation(
+        self,
+        room_id: str,
+        equation_id: str,
+        patch: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        items = self._equations.get(room_id, [])
+        for item in items:
+            if item.get("id") == equation_id:
+                for key in ("x", "y", "scale", "rotation", "latex"):
+                    if key in patch and patch[key] is not None:
+                        item[key] = patch[key]
+                return dict(item)
+        return None
+
+    def delete_equation(self, room_id: str, equation_id: str) -> bool:
+        items = self._equations.get(room_id, [])
+        next_items = [item for item in items if item.get("id") != equation_id]
+        if len(next_items) == len(items):
+            return False
+        self._equations[room_id] = next_items
+        return True
 
     def set_audio_state(self, room_id: str, user_id: str, mic_enabled: bool) -> None:
         if mic_enabled:

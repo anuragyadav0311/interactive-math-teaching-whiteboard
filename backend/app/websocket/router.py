@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth.security import decode_access_token
 from app.database.models import Room, RoomMember, User
 from app.database.session import get_db
+from app.equations.router import validate_latex_expression
 from app.permissions.service import (
     can_member_highlight,
     can_member_write,
@@ -158,6 +159,7 @@ async def room_websocket(
             "payload": {
                 "elements": snapshot_elements,
                 "highlights": room_manager.get_highlights(canonical_room_id),
+                "equations": room_manager.get_equations(canonical_room_id),
                 "audioStates": room_manager.get_audio_states(canonical_room_id),
                 "version": snapshot_version,
                 "onlineUserIds": online_ids,
@@ -241,6 +243,7 @@ async def room_websocket(
                         "payload": {
                             "elements": elements,
                             "highlights": room_manager.get_highlights(canonical_room_id),
+                            "equations": room_manager.get_equations(canonical_room_id),
                             "audioStates": room_manager.get_audio_states(canonical_room_id),
                             "version": version,
                             "onlineUserIds": room_manager.get_online_user_ids(canonical_room_id),
@@ -534,6 +537,166 @@ async def room_websocket(
                         "payload": payload,
                     },
                 )
+                continue
+
+            if event_type == "EQUATION_CREATED":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if fresh_member is None or not can_member_write(fresh_member):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_WRITE",
+                                "message": "Write permission is required to add equations.",
+                            },
+                        }
+                    )
+                    continue
+
+                raw_eq = payload.get("equation")
+                if not isinstance(raw_eq, dict) or not isinstance(raw_eq.get("id"), str):
+                    continue
+                valid, normalized_latex, error_msg = validate_latex_expression(
+                    str(raw_eq.get("latex", ""))
+                )
+                if not valid:
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "INVALID_EQUATION",
+                                "message": error_msg or "Invalid equation.",
+                            },
+                        }
+                    )
+                    continue
+
+                equation_obj = {
+                    "id": raw_eq["id"],
+                    "type": "equation",
+                    "latex": normalized_latex,
+                    "x": float(raw_eq.get("x", 200)),
+                    "y": float(raw_eq.get("y", 200)),
+                    "scale": max(0.6, min(3.0, float(raw_eq.get("scale", 1.1)))),
+                    "rotation": float(raw_eq.get("rotation", 0)),
+                }
+                room_manager.add_equation(canonical_room_id, equation_obj)
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "EQUATION_CREATED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {"equation": equation_obj},
+                    },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "OBJECT_MOVED":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if fresh_member is None or not can_member_write(fresh_member):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_WRITE",
+                                "message": "Write permission is required to move or edit equations.",
+                            },
+                        }
+                    )
+                    continue
+
+                eq_id = payload.get("id")
+                if not isinstance(eq_id, str) or not eq_id:
+                    continue
+                patch: dict[str, Any] = {}
+                for coord in ("x", "y", "rotation"):
+                    if coord in payload and isinstance(payload[coord], (int, float)):
+                        patch[coord] = float(payload[coord])
+                if "scale" in payload and isinstance(payload["scale"], (int, float)):
+                    patch["scale"] = max(0.6, min(3.0, float(payload["scale"])))
+                if "latex" in payload and isinstance(payload["latex"], str):
+                    valid, normalized_latex, error_msg = validate_latex_expression(
+                        payload["latex"]
+                    )
+                    if not valid:
+                        await websocket.send_json(
+                            {
+                                "type": "ERROR",
+                                "roomId": room_code,
+                                "senderId": "server",
+                                "payload": {
+                                    "code": "INVALID_EQUATION",
+                                    "message": error_msg or "Invalid equation.",
+                                },
+                            }
+                        )
+                        continue
+                    patch["latex"] = normalized_latex
+
+                updated = room_manager.update_equation(canonical_room_id, eq_id, patch)
+                if updated is not None:
+                    await room_manager.broadcast_to_room(
+                        canonical_room_id,
+                        {
+                            "type": "OBJECT_MOVED",
+                            "roomId": room_code,
+                            "senderId": user_id,
+                            "payload": updated,
+                        },
+                        exclude_websocket=websocket,
+                    )
+                continue
+
+            if event_type == "OBJECT_DELETED":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if fresh_member is None or not can_member_write(fresh_member):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_WRITE",
+                                "message": "Write permission is required to delete equations.",
+                            },
+                        }
+                    )
+                    continue
+
+                eq_id = payload.get("id")
+                if isinstance(eq_id, str) and room_manager.delete_equation(
+                    canonical_room_id, eq_id
+                ):
+                    await room_manager.broadcast_to_room(
+                        canonical_room_id,
+                        {
+                            "type": "OBJECT_DELETED",
+                            "roomId": room_code,
+                            "senderId": user_id,
+                            "payload": {"id": eq_id},
+                        },
+                        exclude_websocket=websocket,
+                    )
 
     except WebSocketDisconnect:
         fully_offline = room_manager.disconnect(canonical_room_id, user_id, websocket)
