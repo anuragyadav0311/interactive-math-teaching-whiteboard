@@ -1,0 +1,127 @@
+# WebSocket Event Protocol
+
+Endpoint: `/ws/rooms/{room_id}?token=<jwt>`
+
+All messages use a strict JSON envelope:
+
+```json
+{
+  "type": "BOARD_UPDATE",
+  "roomId": "MATH-401",
+  "senderId": "usr_123",
+  "payload": {}
+}
+```
+
+## Events
+
+### 1. `JOIN_ROOM` (Server → Room)
+Broadcast when a member connects to a room WebSocket.
+
+```json
+{
+  "type": "JOIN_ROOM",
+  "roomId": "MATH-401",
+  "senderId": "usr_123",
+  "payload": {
+    "userId": "usr_123",
+    "onlineUserIds": ["usr_edu", "usr_123"]
+  }
+}
+```
+
+### 2. `LEAVE_ROOM` (Server → Room)
+Broadcast when a member's last active socket disconnects from the room.
+
+```json
+{
+  "type": "LEAVE_ROOM",
+  "roomId": "MATH-401",
+  "senderId": "usr_123",
+  "payload": {
+    "userId": "usr_123",
+    "onlineUserIds": ["usr_edu"]
+  }
+}
+```
+
+### 3. `USER_PRESENCE` (Server → Room)
+Synchronizes the list of currently online `userId`s (and optionally triggers roster refresh when membership changes).
+
+```json
+{
+  "type": "USER_PRESENCE",
+  "roomId": "MATH-401",
+  "senderId": "server",
+  "payload": {
+    "onlineUserIds": ["usr_edu", "usr_123"],
+    "refreshMembers": false
+  }
+}
+```
+
+### 4. `BOARD_SNAPSHOT` (Server → Client)
+Sent immediately upon WebSocket connection and in response to `BOARD_REQUEST`.
+
+```json
+{
+  "type": "BOARD_SNAPSHOT",
+  "roomId": "MATH-401",
+  "senderId": "server",
+  "payload": {
+    "elements": [],
+    "version": 4,
+    "onlineUserIds": ["usr_edu", "usr_123"]
+  }
+}
+```
+
+### 5. `BOARD_UPDATE` (Client → Server → Other Room Clients)
+Sent by an authorized writer (`EDUCATOR` or `STUDENT` with `can_write = true`) when the Excalidraw scene changes. The backend verifies room membership and `can_write` in the database on every message before updating the snapshot or broadcasting.
+
+```json
+{
+  "type": "BOARD_UPDATE",
+  "roomId": "MATH-401",
+  "senderId": "usr_edu",
+  "payload": {
+    "elements": [],
+    "version": 5
+  }
+}
+```
+
+### 6. `BOARD_REQUEST` (Client → Server)
+Requests the latest `BOARD_SNAPSHOT` from the server.
+
+### 7. `PERMISSION_CHANGED` (Server → Room)
+Broadcast whenever the educator updates student permissions via `PATCH /rooms/{room_id}/members/{user_id}/permissions` or `POST /rooms/{room_id}/permissions/revoke-all`.
+
+```json
+{
+  "type": "PERMISSION_CHANGED",
+  "roomId": "MATH-401",
+  "senderId": "usr_edu",
+  "payload": {
+    "userId": "usr_123",
+    "canWrite": true,
+    "canHighlight": true,
+    "revokeAll": false
+  }
+}
+```
+
+### 8. `ERROR` (Server → Client)
+Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts to send `BOARD_UPDATE`).
+
+```json
+{
+  "type": "ERROR",
+  "roomId": "MATH-401",
+  "senderId": "server",
+  "payload": {
+    "code": "FORBIDDEN_WRITE",
+    "message": "Write permission is required to edit this board."
+  }
+}
+```
