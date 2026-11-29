@@ -17,12 +17,13 @@ A browser-based collaborative mathematics teaching platform built with **React**
   - Live Excalidraw scene synchronization (`BOARD_SNAPSHOT`, `BOARD_UPDATE`), live student online/away presence (`USER_PRESENCE`), real-time permission updates (`PERMISSION_CHANGED`), and database-verified write enforcement on every WebSocket update. See [docs/websocket-events.md](./docs/websocket-events.md).
 - **Separate Student Highlight Layer (`frontend/src/components/Whiteboard/HighlightOverlay.tsx`)**:
   - Non-destructive Layer 2 SVG overlay anchored to Excalidraw scene coordinates (`HIGHLIGHT_UPDATE`, `HIGHLIGHT_CLEAR_ALL`), letting students highlight and point without mutating the teacher's main board.
+- **Mathematical Equation Editor & Movable Board Equations (`frontend/src/components/Equation/`, `backend/app/equations/`)**:
+  - MathLive visual equation editor + quick math symbol palette + server-validated LaTeX (`POST /equations/validate`) + crisp KaTeX rendering anchored to Excalidraw scene coordinates (`EQUATION_CREATED`, `OBJECT_MOVED`, `OBJECT_DELETED`), with drag, arrow-key nudging, scale, edit, and delete controls synced over WebSockets.
 
 ## Roadmap
 
 See [interactive-math-teaching-platform-implementation-plan_1.md](./interactive-math-teaching-platform-implementation-plan_1.md) for the full plan:
 
-- MathLive + KaTeX equation editor and movable board equations
 - Three.js 3D surface graphing & SymPy calculus visualizations (partial derivatives, tangent planes, gradients)
 - Lesson save/load, security/multi-user testing, and deployment
 
