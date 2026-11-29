@@ -19,6 +19,8 @@ class RoomConnectionManager:
         self._versions: dict[str, int] = defaultdict(int)
         # Layer 2: room_id -> user_id -> { userId, userName, strokes }
         self._highlights: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+        # Audio state: room_id -> user_id -> mic_enabled
+        self._audio_states: dict[str, dict[str, bool]] = defaultdict(dict)
 
     async def connect(self, room_id: str, user_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
@@ -102,6 +104,43 @@ class RoomConnectionManager:
         if not room_hl:
             return False
         return room_hl.pop(user_id, None) is not None
+
+    def get_audio_states(self, room_id: str) -> dict[str, bool]:
+        return dict(self._audio_states.get(room_id, {}))
+
+    def set_audio_state(self, room_id: str, user_id: str, mic_enabled: bool) -> None:
+        if mic_enabled:
+            self._audio_states[room_id][user_id] = True
+        else:
+            self._audio_states[room_id].pop(user_id, None)
+
+    def mute_all_audio(self, room_id: str, except_user_id: str | None = None) -> list[str]:
+        room_audio = self._audio_states.get(room_id)
+        if not room_audio:
+            return []
+        muted_ids = [
+            uid
+            for uid, enabled in list(room_audio.items())
+            if enabled and uid != except_user_id
+        ]
+        for uid in muted_ids:
+            room_audio.pop(uid, None)
+        return muted_ids
+
+    async def send_to_admitted_user(
+        self,
+        room_id: str,
+        user_id: str,
+        message: dict[str, Any],
+    ) -> None:
+        room_users = self._rooms.get(room_id)
+        if not room_users or user_id not in room_users:
+            return
+        for ws in list(room_users[user_id]):
+            try:
+                await ws.send_json(message)
+            except Exception:
+                self.disconnect(room_id, user_id, ws)
 
     async def broadcast_to_room(
         self,

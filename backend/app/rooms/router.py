@@ -443,6 +443,7 @@ async def remove_room_member(
     db.delete(target)
     db.commit()
 
+    room_manager.set_audio_state(room.id, user_id, False)
     had_highlights = room_manager.clear_user_highlights(room.id, user_id)
     if had_highlights:
         await room_manager.broadcast_to_room(
