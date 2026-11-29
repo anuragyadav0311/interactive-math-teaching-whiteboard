@@ -9,11 +9,14 @@ dist-ssr/
 .env.*
 !.env.example
 
-# Python / Backend (upcoming)
+# Python / Backend
 __pycache__/
 *.py[cod]
 .venv/
 venv/
+.pytest_cache/
+*.db
+*.sqlite3
 
 # Logs & OS files
 logs/
