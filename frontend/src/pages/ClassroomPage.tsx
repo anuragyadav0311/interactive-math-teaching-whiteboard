@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { AudioSink } from '../components/Classroom/AudioSink.tsx'
 import { ClassroomHeader } from '../components/Classroom/ClassroomHeader.tsx'
 import { EndMeetingDialog } from '../components/Classroom/EndMeetingDialog.tsx'
+import { LessonDialog } from '../components/Classroom/LessonDialog.tsx'
 import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
@@ -74,6 +75,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
+  const [isLessonDialogOpen, setIsLessonDialogOpen] = useState(false)
+  const [hasSyncedGraph, setHasSyncedGraph] = useState(false)
   const [endedByName, setEndedByName] = useState('')
   const [removedByName, setRemovedByName] = useState('')
   const [guestName, setGuestName] = useState(currentUser.name)
@@ -194,6 +197,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           }
           if (event.payload.graphs && event.payload.graphs.length > 0) {
             hasSyncedGraphRef.current = true
+            setHasSyncedGraph(true)
             setGraph3d(event.payload.graphs[0])
           }
           if (excalidrawApiRef.current) {
@@ -264,6 +268,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'GRAPH_3D_CREATED') {
           hasSyncedGraphRef.current = true
+          setHasSyncedGraph(true)
           setGraph3d(event.payload.graph)
           setWorkspaceMode((prev) => (prev === 'board' ? 'split' : prev))
           setSyncNotice('3D graph shared with the classroom.')
@@ -273,6 +278,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         if (event.type === 'GRAPH_TRANSFORM') {
           const { graphId, ...patch } = event.payload
           hasSyncedGraphRef.current = true
+          setHasSyncedGraph(true)
           setGraph3d((prev) =>
             prev.id === graphId ? { ...prev, ...patch } : prev,
           )
@@ -281,6 +287,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'GRAPH_3D_DELETED') {
           hasSyncedGraphRef.current = false
+          setHasSyncedGraph(false)
           setGraph3d(createDefaultGraph3DObject())
           setWorkspaceMode('board')
           return
@@ -570,6 +577,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
     if (!hasSyncedGraphRef.current) {
       hasSyncedGraphRef.current = true
+      setHasSyncedGraph(true)
       wsClientRef.current.sendGraph3DCreated(nextGraph)
     } else {
       wsClientRef.current.sendGraphTransform({
@@ -1028,6 +1036,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               >
                 Split 2D + 3D
               </button>
+              <button
+                type="button"
+                className="tool-pill"
+                onClick={() => {
+                  setWorkspaceHint('')
+                  setIsLessonDialogOpen(true)
+                }}
+              >
+                Lessons
+              </button>
             </div>
 
             {workspaceHint ? (
@@ -1113,6 +1131,38 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           setIsEquationEditorOpen(false)
           setEditingEquation(null)
         }}
+      />
+
+      <LessonDialog
+        open={isLessonDialogOpen}
+        roomCode={room.roomCode}
+        roomName={room.name}
+        isAuthenticated={isAuthenticated}
+        canWrite={canViewerWrite}
+        getBoardElements={() => [
+          ...(excalidrawApiRef.current?.getSceneElements() ?? []),
+        ]}
+        equations={equations}
+        graph3d={graph3d}
+        hasGraph3d={workspaceMode !== 'board' || hasSyncedGraph}
+        onApplyLesson={(lesson) => {
+          if (excalidrawApiRef.current) {
+            syncController.applyRemoteElements(
+              excalidrawApiRef.current,
+              lesson.board_state,
+              { isSnapshot: true },
+            )
+          }
+          setEquations(lesson.equations)
+          if (lesson.graphs.length > 0) {
+            hasSyncedGraphRef.current = true
+            setHasSyncedGraph(true)
+            setGraph3d(lesson.graphs[0])
+            setWorkspaceMode((prev) => (prev === 'board' ? 'split' : prev))
+          }
+          setSyncNotice(`Loaded lesson "${lesson.title}".`)
+        }}
+        onClose={() => setIsLessonDialogOpen(false)}
       />
     </div>
   )

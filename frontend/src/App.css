@@ -1721,6 +1721,80 @@
   line-height: 1.4;
 }
 
+/* Lesson Persistence Dialog (Phases 15-16) */
+.lesson-dialog {
+  inline-size: min(94dvw, 580px);
+}
+
+.lesson-notes-input {
+  min-block-size: 68px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.lesson-save-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lesson-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lesson-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-block-size: 230px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lesson-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.lesson-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-inline-size: 0;
+}
+
+.lesson-item-info strong {
+  font-size: 0.875rem;
+  color: #0f172a;
+}
+
+.lesson-item-meta {
+  font-size: 0.75rem;
+  color: #475569;
+}
+
+.lesson-item-notes {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #334155;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .graph3d-canvas-host {
   position: absolute;
   inset: 0;
