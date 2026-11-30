@@ -23,6 +23,8 @@ class RoomConnectionManager:
         self._audio_states: dict[str, dict[str, bool]] = defaultdict(dict)
         # Equation objects on board: room_id -> list of EquationObject dicts
         self._equations: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        # 3D Graph objects in room: room_id -> list of Graph3DObject dicts
+        self._graphs: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
     async def connect(self, room_id: str, user_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
@@ -142,6 +144,60 @@ class RoomConnectionManager:
             return False
         self._equations[room_id] = next_items
         return True
+
+    def get_graphs(self, room_id: str) -> list[dict[str, Any]]:
+        return [dict(g) for g in self._graphs.get(room_id, [])]
+
+    def upsert_graph(self, room_id: str, graph: dict[str, Any]) -> dict[str, Any]:
+        items = [
+            item
+            for item in self._graphs.get(room_id, [])
+            if item.get("id") != graph.get("id")
+        ]
+        items.append(graph)
+        self._graphs[room_id] = items
+        return dict(graph)
+
+    def update_graph(
+        self,
+        room_id: str,
+        graph_id: str,
+        patch: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        items = self._graphs.get(room_id, [])
+        for item in items:
+            if item.get("id") == graph_id:
+                for key, value in patch.items():
+                    if value is not None or key in (
+                        "selectedPoint",
+                        "vectorFieldP",
+                        "vectorFieldQ",
+                        "camera",
+                    ):
+                        item[key] = value
+                return dict(item)
+        return None
+
+    def delete_graph(self, room_id: str, graph_id: str) -> bool:
+        items = self._graphs.get(room_id, [])
+        next_items = [item for item in items if item.get("id") != graph_id]
+        if len(next_items) == len(items):
+            return False
+        self._graphs[room_id] = next_items
+        return True
+
+    def replace_room_content(
+        self,
+        room_id: str,
+        elements: list[dict[str, Any]],
+        equations: list[dict[str, Any]],
+        graphs: list[dict[str, Any]],
+    ) -> int:
+        self._snapshots[room_id] = list(elements)
+        self._versions[room_id] += 1
+        self._equations[room_id] = [dict(eq) for eq in equations]
+        self._graphs[room_id] = [dict(g) for g in graphs]
+        return self._versions[room_id]
 
     def set_audio_state(self, room_id: str, user_id: str, mic_enabled: bool) -> None:
         if mic_enabled:

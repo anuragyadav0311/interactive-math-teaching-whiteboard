@@ -167,7 +167,10 @@ Relayed strictly between admitted online members in the same room using `payload
 ### 15. Mathematical Equations (`EQUATION_CREATED`, `OBJECT_MOVED`, `OBJECT_DELETED`)
 Synchronizes movable, scalable LaTeX equation objects (`id`, `type: "equation"`, `latex`, `x`, `y`, `scale`, `rotation`) across admitted room members and `BOARD_SNAPSHOT.equations`. Every equation mutation requires `can_write` (`FORBIDDEN_WRITE` if unauthorized) and passes server LaTeX validation.
 
-### 16. `ERROR` (Server → Client)
+### 16. 3D Graphs & Calculus Synchronization (`GRAPH_3D_CREATED`, `GRAPH_TRANSFORM`, `GRAPH_3D_DELETED`)
+Synchronizes Three.js 3D graph state (`id`, `equation`, `domain`, `scale`, `position`, `rotation`, `visible`, `showAxes`, `showGrid`, `wireframe`, `selectedPoint`, `showTangentPlane`, `showGradient`, `showDoubleIntegral`, `showVectorField`, `vectorFieldP`, `vectorFieldQ`, `camera`) across admitted room members and `BOARD_SNAPSHOT.graphs`. Every mutation requires `can_write` (`FORBIDDEN_WRITE` if unauthorized) and passes SymPy parser validation (`INVALID_GRAPH` on invalid formulas).
+
+### 17. `ERROR` (Server → Client)
 Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts `BOARD_UPDATE`, or `FORBIDDEN_HIGHLIGHT` when a student with `can_highlight = false` attempts `HIGHLIGHT_UPDATE`).
 
 ```json
