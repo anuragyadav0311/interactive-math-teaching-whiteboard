@@ -110,6 +110,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const wsClientRef = useRef<ClassroomWebSocketClient | null>(null)
   const audioManagerRef = useRef<ClassroomAudioManager | null>(null)
   const pendingSnapshotRef = useRef<unknown[] | null>(null)
+  const hasSyncedGraphRef = useRef(false)
+  const graph3dRef = useRef(graph3d)
+
+  useEffect(() => {
+    graph3dRef.current = graph3d
+  }, [graph3d])
 
   const currentMember = room?.members.find((member) => member.userId === currentUser.id)
   const activeRoomCode = room?.roomCode ?? null
@@ -186,6 +192,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (event.payload.equations) {
             setEquations(event.payload.equations)
           }
+          if (event.payload.graphs && event.payload.graphs.length > 0) {
+            hasSyncedGraphRef.current = true
+            setGraph3d(event.payload.graphs[0])
+          }
           if (excalidrawApiRef.current) {
             syncController.applyRemoteElements(
               excalidrawApiRef.current,
@@ -249,6 +259,30 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         if (event.type === 'OBJECT_DELETED') {
           const deletedId = event.payload.id
           setEquations((prev) => prev.filter((eq) => eq.id !== deletedId))
+          return
+        }
+
+        if (event.type === 'GRAPH_3D_CREATED') {
+          hasSyncedGraphRef.current = true
+          setGraph3d(event.payload.graph)
+          setWorkspaceMode((prev) => (prev === 'board' ? 'split' : prev))
+          setSyncNotice('3D graph shared with the classroom.')
+          return
+        }
+
+        if (event.type === 'GRAPH_TRANSFORM') {
+          const { graphId, ...patch } = event.payload
+          hasSyncedGraphRef.current = true
+          setGraph3d((prev) =>
+            prev.id === graphId ? { ...prev, ...patch } : prev,
+          )
+          return
+        }
+
+        if (event.type === 'GRAPH_3D_DELETED') {
+          hasSyncedGraphRef.current = false
+          setGraph3d(createDefaultGraph3DObject())
+          setWorkspaceMode('board')
           return
         }
 
@@ -523,6 +557,25 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     setEquations((prev) => prev.filter((eq) => eq.id !== id))
     if (isAuthenticated && wsClientRef.current) {
       wsClientRef.current.sendObjectDeleted(id)
+    }
+  }
+
+  const handleUpdateGraph3D = (patch: Partial<Graph3DObject>) => {
+    const nextGraph: Graph3DObject = { ...graph3dRef.current, ...patch }
+    graph3dRef.current = nextGraph
+    setGraph3d(nextGraph)
+
+    if (!canViewerWrite || !isAuthenticated || !wsClientRef.current) {
+      return
+    }
+    if (!hasSyncedGraphRef.current) {
+      hasSyncedGraphRef.current = true
+      wsClientRef.current.sendGraph3DCreated(nextGraph)
+    } else {
+      wsClientRef.current.sendGraphTransform({
+        graphId: nextGraph.id,
+        ...patch,
+      })
     }
   }
 
@@ -827,9 +880,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 graph={graph3d}
                 isAuthenticated={isAuthenticated}
                 canWrite={canViewerWrite}
-                onUpdateGraph={(patch) => {
-                  setGraph3d((prev) => ({ ...prev, ...patch }))
-                }}
+                onUpdateGraph={handleUpdateGraph3D}
               />
             ) : null}
           </div>

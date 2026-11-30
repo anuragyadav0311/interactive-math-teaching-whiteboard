@@ -116,6 +116,9 @@ export function Graph3DWorkspace({
   const navModeRef = useRef<Graph3DNavigationMode>(navMode)
   const canWriteRef = useRef(canWrite)
   const updateSettingRef = useRef<(patch: Partial<Graph3DObject>) => void>(() => {})
+  const isApplyingRemoteCameraRef = useRef(false)
+  const lastLocalCameraKeyRef = useRef('')
+  const cameraSyncTimerRef = useRef<number | null>(null)
 
   const showAxes = graph.showAxes ?? true
   const showGrid = graph.showGrid ?? true
@@ -422,6 +425,43 @@ export function Graph3DWorkspace({
     renderer.domElement.addEventListener('pointerdown', handlePointerDown)
     renderer.domElement.addEventListener('pointerup', handlePointerUp)
 
+    const emitCameraSnapshot = () => {
+      if (!canWriteRef.current || isApplyingRemoteCameraRef.current) return
+      const pos = {
+        x: Number(camera.position.x.toFixed(3)),
+        y: Number(camera.position.y.toFixed(3)),
+        z: Number(camera.position.z.toFixed(3)),
+      }
+      const target = {
+        x: Number(controls.target.x.toFixed(3)),
+        y: Number(controls.target.y.toFixed(3)),
+        z: Number(controls.target.z.toFixed(3)),
+      }
+      const key = `${pos.x},${pos.y},${pos.z}|${target.x},${target.y},${target.z}`
+      lastLocalCameraKeyRef.current = key
+      updateSettingRef.current({ camera: { position: pos, target } })
+    }
+
+    const handleControlsChange = () => {
+      if (!canWriteRef.current || isApplyingRemoteCameraRef.current) return
+      if (cameraSyncTimerRef.current !== null) return
+      cameraSyncTimerRef.current = window.setTimeout(() => {
+        cameraSyncTimerRef.current = null
+        emitCameraSnapshot()
+      }, 90)
+    }
+
+    const handleControlsEnd = () => {
+      if (cameraSyncTimerRef.current !== null) {
+        window.clearTimeout(cameraSyncTimerRef.current)
+        cameraSyncTimerRef.current = null
+      }
+      emitCameraSnapshot()
+    }
+
+    controls.addEventListener('change', handleControlsChange)
+    controls.addEventListener('end', handleControlsEnd)
+
     const resizeRenderer = () => {
       const w = host.clientWidth
       const h = host.clientHeight
@@ -446,7 +486,13 @@ export function Graph3DWorkspace({
 
     return () => {
       window.cancelAnimationFrame(frameId)
+      if (cameraSyncTimerRef.current !== null) {
+        window.clearTimeout(cameraSyncTimerRef.current)
+        cameraSyncTimerRef.current = null
+      }
       resizeObserver.disconnect()
+      controls.removeEventListener('change', handleControlsChange)
+      controls.removeEventListener('end', handleControlsEnd)
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown)
       renderer.domElement.removeEventListener('pointerup', handlePointerUp)
       controls.dispose()
@@ -480,6 +526,25 @@ export function Graph3DWorkspace({
       }
     }
   }, [navMode])
+
+  // Apply incoming remote camera position/target without echoing back
+  useEffect(() => {
+    const cam = graph.camera
+    const camera = cameraRef.current
+    const controls = controlsRef.current
+    if (!cam || !camera || !controls) return
+
+    const key = `${Number(cam.position.x.toFixed(3))},${Number(cam.position.y.toFixed(3))},${Number(cam.position.z.toFixed(3))}|${Number(cam.target.x.toFixed(3))},${Number(cam.target.y.toFixed(3))},${Number(cam.target.z.toFixed(3))}`
+    if (key === lastLocalCameraKeyRef.current) return
+
+    isApplyingRemoteCameraRef.current = true
+    camera.position.set(cam.position.x, cam.position.y, cam.position.z)
+    controls.target.set(cam.target.x, cam.target.y, cam.target.z)
+    controls.update()
+    window.requestAnimationFrame(() => {
+      isApplyingRemoteCameraRef.current = false
+    })
+  }, [graph.camera])
 
   // Update visibility, scale, position, rotation
   useEffect(() => {

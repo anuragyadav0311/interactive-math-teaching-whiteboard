@@ -54,6 +54,11 @@ export interface Graph3DPoint2D {
   y: number
 }
 
+export interface Graph3DCameraState {
+  position: Graph3DVector3
+  target: Graph3DVector3
+}
+
 export interface Graph3DObject {
   id: string
   equation: string
@@ -72,4 +77,5 @@ export interface Graph3DObject {
   showVectorField?: boolean
   vectorFieldP?: string
   vectorFieldQ?: string
+  camera?: Graph3DCameraState
 }

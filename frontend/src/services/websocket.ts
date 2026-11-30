@@ -1,5 +1,6 @@
 import type {
   EquationObject,
+  Graph3DObject,
   HighlightLayerMap,
   HighlightStroke,
 } from '../types/board.ts'
@@ -20,6 +21,7 @@ export interface BoardSnapshotEvent {
     highlights?: HighlightLayerMap
     audioStates?: Record<string, boolean>
     equations?: EquationObject[]
+    graphs?: Graph3DObject[]
     version: number
     onlineUserIds: string[]
   }
@@ -186,6 +188,31 @@ export interface ObjectDeletedEvent {
   }
 }
 
+export interface Graph3DCreatedEvent {
+  type: 'GRAPH_3D_CREATED'
+  roomId: string
+  senderId: string
+  payload: {
+    graph: Graph3DObject
+  }
+}
+
+export interface GraphTransformEvent {
+  type: 'GRAPH_TRANSFORM'
+  roomId: string
+  senderId: string
+  payload: { graphId: string } & Partial<Omit<Graph3DObject, 'id'>>
+}
+
+export interface Graph3DDeletedEvent {
+  type: 'GRAPH_3D_DELETED'
+  roomId: string
+  senderId: string
+  payload: {
+    graphId: string
+  }
+}
+
 export interface SocketErrorEvent {
   type: 'ERROR'
   roomId: string
@@ -222,6 +249,9 @@ export type ClassroomSocketEvent =
   | EquationCreatedEvent
   | ObjectMovedEvent
   | ObjectDeletedEvent
+  | Graph3DCreatedEvent
+  | GraphTransformEvent
+  | Graph3DDeletedEvent
   | SocketErrorEvent
   | PongEvent
 
@@ -350,6 +380,32 @@ export class ClassroomWebSocketClient {
       type: 'OBJECT_DELETED',
       roomId: this.roomCode,
       payload: { id },
+    })
+  }
+
+  sendGraph3DCreated(graph: Graph3DObject): void {
+    this.send({
+      type: 'GRAPH_3D_CREATED',
+      roomId: this.roomCode,
+      payload: { graph },
+    })
+  }
+
+  sendGraphTransform(
+    payload: { graphId: string } & Partial<Omit<Graph3DObject, 'id'>>,
+  ): void {
+    this.send({
+      type: 'GRAPH_TRANSFORM',
+      roomId: this.roomCode,
+      payload,
+    })
+  }
+
+  sendGraph3DDeleted(graphId: string): void {
+    this.send({
+      type: 'GRAPH_3D_DELETED',
+      roomId: this.roomCode,
+      payload: { graphId },
     })
   }
 
