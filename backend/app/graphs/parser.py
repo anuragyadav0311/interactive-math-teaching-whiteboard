@@ -26,6 +26,9 @@ _DISALLOWED_SYNTAX = re.compile(r"[\[\]{};:\"'`@$\\]|(?<![0-9])\.(?![0-9])|[A-Za
 
 _ALLOWED_GLOBAL_DICT: dict[str, object] = {
     "__builtins__": {},
+    "Add": sp.Add,
+    "Mul": sp.Mul,
+    "Pow": sp.Pow,
     "Integer": sp.Integer,
     "Float": sp.Float,
     "Rational": sp.Rational,
@@ -124,7 +127,7 @@ def normalize_equation_text(raw: str) -> str:
     return text
 
 
-def _validate_sympy_tree(expr: sp.Expr) -> None:
+def _validate_sympy_tree(expr: sp.Basic) -> None:
     node_count = 0
     for node in sp.preorder_traversal(expr):
         node_count += 1
@@ -133,27 +136,51 @@ def _validate_sympy_tree(expr: sp.Expr) -> None:
                 status_code=422,
                 detail="Expression is too complex to evaluate safely.",
             )
-        if isinstance(node, sp.Pow) and isinstance(node.exp, sp.Number):
+        if isinstance(node, sp.Number):
             try:
-                if abs(float(node.exp)) > 20:
+                if abs(float(node)) > 1e6:
                     raise HTTPException(
                         status_code=422,
-                        detail="Exponents larger than 20 are not permitted.",
+                        detail="Numeric constants larger than 1,000,000 are not permitted.",
                     )
-            except (TypeError, ValueError):
-                pass
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Numeric constant is out of range.",
+                ) from exc
+        if isinstance(node, sp.Pow):
+            if node.base != sp.E and (
+                isinstance(node.exp, sp.Pow)
+                or (hasattr(node.exp, "has") and node.exp.has(sp.Pow))
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail="Nested exponents are not permitted.",
+                )
+            if isinstance(node.exp, sp.Number):
+                try:
+                    if abs(float(node.exp)) > 20:
+                        raise HTTPException(
+                            status_code=422,
+                            detail="Exponents larger than 20 are not permitted.",
+                        )
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Exponent is out of range.",
+                    ) from exc
 
 
 def parse_safe_bivariate_expr(raw_equation: str) -> tuple[str, sp.Expr]:
     normalized = normalize_equation_text(raw_equation)
 
     try:
-        parsed = parse_expr(
+        raw_parsed = parse_expr(
             normalized,
             local_dict=_ALLOWED_LOCAL_DICT,
             global_dict=_ALLOWED_GLOBAL_DICT,
             transformations=_TRANSFORMATIONS,
-            evaluate=True,
+            evaluate=False,
         )
     except HTTPException:
         raise
@@ -163,13 +190,14 @@ def parse_safe_bivariate_expr(raw_equation: str) -> tuple[str, sp.Expr]:
             detail=f"Could not parse equation: {exc}",
         ) from exc
 
-    if not isinstance(parsed, sp.Basic):
+    if not isinstance(raw_parsed, sp.Basic):
         raise HTTPException(
             status_code=422,
             detail="Expression did not produce a valid mathematical formula.",
         )
 
-    expr = sp.sympify(parsed)
+    _validate_sympy_tree(raw_parsed)
+    expr = sp.simplify(raw_parsed) if False else raw_parsed.doit()
     unknown_symbols = expr.free_symbols - {X_SYMBOL, Y_SYMBOL}
     if unknown_symbols:
         names = ", ".join(sorted(str(s) for s in unknown_symbols))

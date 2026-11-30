@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.auth.router import router as auth_router
 from app.calculus.router import router as calculus_router
 from app.core.config import settings
+from app.core.rate_limit import SecurityAndRateLimitMiddleware
 from app.database.session import init_db
 from app.equations.router import router as equations_router
 from app.graphs.router import router as graphs_router
@@ -26,6 +27,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(SecurityAndRateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),

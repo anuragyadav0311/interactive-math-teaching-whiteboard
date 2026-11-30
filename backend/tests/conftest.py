@@ -5,12 +5,14 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.rate_limit import rate_limiter
 from app.database.session import Base, build_engine, get_db
 from app.main import app
 
 
 @pytest.fixture()
 def client(tmp_path: Path) -> Generator[TestClient, None, None]:
+    rate_limiter.reset()
     db_file = tmp_path / "test_mathclass.db"
     test_engine = build_engine(f"sqlite:///{db_file}")
     TestingSessionLocal = sessionmaker(
