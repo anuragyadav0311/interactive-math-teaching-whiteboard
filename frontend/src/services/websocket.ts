@@ -261,7 +261,10 @@ export interface ClassroomSocketHandlers {
 }
 
 export function buildClassroomWebSocketUrl(roomCode: string, token: string): string {
-  const base = API_BASE_URL.replace(/^http/i, 'ws')
+  const httpBase =
+    API_BASE_URL ||
+    (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8000')
+  const base = httpBase.replace(/^http/i, 'ws')
   return `${base}/ws/rooms/${encodeURIComponent(roomCode)}?token=${encodeURIComponent(token)}`
 }
 

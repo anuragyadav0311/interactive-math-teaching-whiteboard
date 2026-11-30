@@ -1,6 +1,8 @@
+const RAW_API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.trim()
 export const API_BASE_URL =
-  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ||
-  'http://localhost:8000'
+  RAW_API_URL === '/' || RAW_API_URL === 'same-origin'
+    ? ''
+    : RAW_API_URL?.replace(/\/+$/, '') || 'http://localhost:8000'
 
 const TOKEN_STORAGE_KEY = 'math-classroom-auth-token-v1'
 
