@@ -12,10 +12,12 @@
   "dependencies": {
     "@excalidraw/excalidraw": "file:../../../../../../tmp/excalidraw.tgz",
     "@types/katex": "^0.16.8",
+    "@types/three": "^0.187.0",
     "katex": "^0.19.1",
     "mathlive": "^0.111.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

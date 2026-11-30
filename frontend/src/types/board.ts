@@ -1,4 +1,4 @@
-export type WorkspacePanelMode = 'board' | 'equations' | 'graph3d'
+export type WorkspacePanelMode = 'board' | 'graph3d' | 'split'
 
 export interface BoardPermissionSummary {
   canWrite: boolean
@@ -34,4 +34,42 @@ export interface EquationObject {
   y: number
   scale: number
   rotation: number
+}
+
+export interface Graph3DDomain {
+  xMin: number
+  xMax: number
+  yMin: number
+  yMax: number
+}
+
+export interface Graph3DVector3 {
+  x: number
+  y: number
+  z: number
+}
+
+export interface Graph3DPoint2D {
+  x: number
+  y: number
+}
+
+export interface Graph3DObject {
+  id: string
+  equation: string
+  domain: Graph3DDomain
+  scale: number
+  position: Graph3DVector3
+  rotation: Graph3DVector3
+  visible: boolean
+  showAxes?: boolean
+  showGrid?: boolean
+  wireframe?: boolean
+  selectedPoint?: Graph3DPoint2D | null
+  showTangentPlane?: boolean
+  showGradient?: boolean
+  showDoubleIntegral?: boolean
+  showVectorField?: boolean
+  vectorFieldP?: string
+  vectorFieldQ?: string
 }

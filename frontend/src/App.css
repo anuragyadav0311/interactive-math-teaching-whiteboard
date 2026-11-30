@@ -1466,8 +1466,136 @@
   color: #64748b;
 }
 
+/* 2D / 3D Split & 3D Workspace (Phases 10-14) */
+.classroom-stage-panes {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  display: flex;
+}
+
+.classroom-stage-panes.is-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.classroom-stage-panes.is-split .graph3d-workspace {
+  border-inline-start: 1px solid #e5e7eb;
+}
+
+.is-panel-hidden {
+  display: none !important;
+}
+
+.graph3d-workspace {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f8fafc;
+}
+
+.graph3d-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  background: #ffffff;
+  border-block-end: 1px solid #e5e7eb;
+}
+
+.graph3d-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.graph3d-scale-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.graph3d-scale-control input[type="range"] {
+  inline-size: 92px;
+  accent-color: #4f46e5;
+}
+
+.graph3d-stage {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  position: relative;
+}
+
+.graph3d-canvas-host {
+  position: absolute;
+  inset: 0;
+}
+
+.graph3d-canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  touch-action: none;
+}
+
+.graph3d-hud-badge {
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-start: 12px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #0f172a;
+  pointer-events: none;
+}
+
+.graph3d-hud-sep {
+  color: #94a3b8;
+}
+
+.graph3d-fallback {
+  position: absolute;
+  inset: 16px;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-weight: 600;
+}
+
 /* Responsive adjustments */
 @media (max-width: 900px) {
+  .classroom-stage-panes.is-split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .classroom-stage-panes.is-split .graph3d-workspace {
+    border-inline-start: 0;
+    border-block-start: 1px solid #e5e7eb;
+  }
+
   .brand-text-compact {
     display: none;
   }

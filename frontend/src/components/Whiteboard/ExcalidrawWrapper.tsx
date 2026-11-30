@@ -11,6 +11,7 @@ import { HighlightOverlay } from './HighlightOverlay.tsx'
 import type { SceneElements } from './whiteboardSync.ts'
 
 interface ExcalidrawWrapperProps {
+  className?: string
   viewModeEnabled?: boolean
   roomCode?: string
   isCollaborating?: boolean
@@ -36,6 +37,7 @@ interface ExcalidrawWrapperProps {
 }
 
 export default function ExcalidrawWrapper({
+  className = '',
   viewModeEnabled = false,
   roomCode,
   isCollaborating = false,
@@ -57,7 +59,7 @@ export default function ExcalidrawWrapper({
   onSceneChange,
 }: ExcalidrawWrapperProps) {
   return (
-    <div className="whiteboard">
+    <div className={className ? `whiteboard ${className}` : 'whiteboard'}>
       {viewModeEnabled && !isHighlightActive ? (
         <div className="board-readonly-banner" role="status">
           View-only mode — ask the educator for write permission, or use the Highlight

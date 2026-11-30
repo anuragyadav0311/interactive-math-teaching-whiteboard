@@ -8,6 +8,8 @@ import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { EquationEditor } from '../components/Equation/EquationEditor.tsx'
+import { Graph3DWorkspace } from '../components/Graph3D/Graph3DWorkspace.tsx'
+import { createDefaultGraph3DObject } from '../components/Graph3D/surfaceMath.ts'
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
   WhiteboardSyncController,
@@ -26,8 +28,10 @@ import { normalizeRoomCode } from '../store/classroomStore.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 import type {
   EquationObject,
+  Graph3DObject,
   HighlightLayerMap,
   HighlightStroke,
+  WorkspacePanelMode,
 } from '../types/board.ts'
 
 interface ClassroomPageProps {
@@ -93,6 +97,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [equations, setEquations] = useState<EquationObject[]>([])
   const [isEquationEditorOpen, setIsEquationEditorOpen] = useState(false)
   const [editingEquation, setEditingEquation] = useState<EquationObject | null>(null)
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspacePanelMode>('board')
+  const [graph3d, setGraph3d] = useState<Graph3DObject>(() =>
+    createDefaultGraph3DObject(),
+  )
 
   const sidebarId = useId()
   const joinForm = useAccessibleForm()
@@ -781,48 +789,84 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
       <div className="classroom-workspace">
         <main className="classroom-board-column">
-          <ExcalidrawWrapper
-            viewModeEnabled={!canViewerWrite}
-            roomCode={room.roomCode}
-            isCollaborating={isAuthenticated && connectionStatus === 'connected'}
-            syncNotice={syncNotice}
-            excalidrawAPI={excalidrawAPI}
-            currentUserId={currentUser.id}
-            isHighlightActive={isHighlightMode && canViewerHighlight}
-            canHighlight={canViewerHighlight}
-            showClassHighlights={showClassHighlights}
-            activeHighlightColor={highlightColor}
-            highlightMap={highlightMap}
-            equations={equations}
-            onUpdateMyHighlights={updateMyHighlights}
-            onPreviewEquationMove={handlePreviewEquationMove}
-            onCommitEquationUpdate={handleCommitEquationUpdate}
-            onEditEquation={(eq) => {
-              setEditingEquation(eq)
-              setIsEquationEditorOpen(true)
-            }}
-            onDeleteEquation={handleDeleteEquation}
-            onExcalidrawAPI={handleExcalidrawAPI}
-            onSceneChange={handleSceneChange}
-          />
+          <div
+            className={
+              workspaceMode === 'split'
+                ? 'classroom-stage-panes is-split'
+                : 'classroom-stage-panes'
+            }
+          >
+            <ExcalidrawWrapper
+              className={workspaceMode === 'graph3d' ? 'is-panel-hidden' : ''}
+              viewModeEnabled={!canViewerWrite}
+              roomCode={room.roomCode}
+              isCollaborating={isAuthenticated && connectionStatus === 'connected'}
+              syncNotice={syncNotice}
+              excalidrawAPI={excalidrawAPI}
+              currentUserId={currentUser.id}
+              isHighlightActive={isHighlightMode && canViewerHighlight}
+              canHighlight={canViewerHighlight}
+              showClassHighlights={showClassHighlights}
+              activeHighlightColor={highlightColor}
+              highlightMap={highlightMap}
+              equations={equations}
+              onUpdateMyHighlights={updateMyHighlights}
+              onPreviewEquationMove={handlePreviewEquationMove}
+              onCommitEquationUpdate={handleCommitEquationUpdate}
+              onEditEquation={(eq) => {
+                setEditingEquation(eq)
+                setIsEquationEditorOpen(true)
+              }}
+              onDeleteEquation={handleDeleteEquation}
+              onExcalidrawAPI={handleExcalidrawAPI}
+              onSceneChange={handleSceneChange}
+            />
+
+            {workspaceMode !== 'board' ? (
+              <Graph3DWorkspace
+                graph={graph3d}
+                canWrite={canViewerWrite}
+                onUpdateGraph={(patch) => {
+                  setGraph3d((prev) => ({ ...prev, ...patch }))
+                }}
+              />
+            ) : null}
+          </div>
 
           <div className="classroom-tools-bar" role="region" aria-label="Classroom tools">
             <div className="tools-bar-group">
               <button
                 type="button"
-                className={!isHighlightMode ? 'tool-pill is-current' : 'tool-pill'}
-                aria-pressed={!isHighlightMode}
-                onClick={() => setIsHighlightMode(false)}
+                className={
+                  workspaceMode === 'board' && !isHighlightMode
+                    ? 'tool-pill is-current'
+                    : 'tool-pill'
+                }
+                aria-pressed={workspaceMode === 'board' && !isHighlightMode}
+                onClick={() => {
+                  setWorkspaceMode('board')
+                  setIsHighlightMode(false)
+                  setWorkspaceHint('')
+                }}
               >
                 2D Board
               </button>
 
               <button
                 type="button"
-                className={isHighlightMode ? 'tool-pill is-current' : 'tool-pill'}
-                aria-pressed={isHighlightMode}
+                className={
+                  workspaceMode !== 'graph3d' && isHighlightMode
+                    ? 'tool-pill is-current'
+                    : 'tool-pill'
+                }
+                aria-pressed={workspaceMode !== 'graph3d' && isHighlightMode}
                 disabled={!canViewerHighlight}
-                onClick={() => setIsHighlightMode((prev) => !prev)}
+                onClick={() => {
+                  if (workspaceMode === 'graph3d') {
+                    setWorkspaceMode('board')
+                  }
+                  setIsHighlightMode((prev) => !prev)
+                }}
               >
                 {canViewerHighlight ? 'Highlight Layer' : 'Highlight Disabled'}
               </button>
@@ -911,14 +955,26 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               </button>
               <button
                 type="button"
-                className="tool-pill tool-pill-upcoming"
-                onClick={() =>
-                  setWorkspaceHint(
-                    '3D Calculus Grapher (Three.js + SymPy) is scheduled in Phase 10.',
-                  )
-                }
+                className={workspaceMode === 'graph3d' ? 'tool-pill is-current' : 'tool-pill'}
+                aria-pressed={workspaceMode === 'graph3d'}
+                onClick={() => {
+                  setWorkspaceHint('')
+                  setIsHighlightMode(false)
+                  setWorkspaceMode((prev) => (prev === 'graph3d' ? 'board' : 'graph3d'))
+                }}
               >
-                3D Graph (Phase 10)
+                3D Graph
+              </button>
+              <button
+                type="button"
+                className={workspaceMode === 'split' ? 'tool-pill is-current' : 'tool-pill'}
+                aria-pressed={workspaceMode === 'split'}
+                onClick={() => {
+                  setWorkspaceHint('')
+                  setWorkspaceMode((prev) => (prev === 'split' ? 'board' : 'split'))
+                }}
+              >
+                Split 2D + 3D
               </button>
             </div>
 
