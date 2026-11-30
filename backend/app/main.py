@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.database.session import init_db
 from app.equations.router import router as equations_router
 from app.graphs.router import router as graphs_router
+from app.lessons.router import router as lessons_router
 from app.rooms.router import router as rooms_router
 from app.websocket.router import router as websocket_router
 
@@ -38,6 +39,7 @@ app.include_router(rooms_router)
 app.include_router(equations_router)
 app.include_router(graphs_router)
 app.include_router(calculus_router)
+app.include_router(lessons_router)
 app.include_router(websocket_router)
 
 
