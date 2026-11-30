@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth.router import router as auth_router
+from app.calculus.router import router as calculus_router
 from app.core.config import settings
 from app.database.session import init_db
 from app.equations.router import router as equations_router
@@ -36,6 +37,7 @@ app.include_router(auth_router)
 app.include_router(rooms_router)
 app.include_router(equations_router)
 app.include_router(graphs_router)
+app.include_router(calculus_router)
 app.include_router(websocket_router)
 
 
