@@ -1610,6 +1610,117 @@
   position: relative;
 }
 
+.graph3d-main-split {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  display: flex;
+}
+
+.graph3d-calculus-panel {
+  inline-size: 290px;
+  flex: 0 0 290px;
+  min-block-size: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+  background: #ffffff;
+  border-inline-start: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.calculus-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid #f1f5f9;
+}
+
+.calculus-section:last-child {
+  border-block-end: 0;
+  padding-block-end: 0;
+}
+
+.calculus-heading {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+}
+
+.calculus-point-form,
+.calculus-vf-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.calculus-vf-form .graph3d-bound-field input {
+  inline-size: 86px;
+}
+
+.calculus-toggle-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.calculus-math-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  overflow-x: auto;
+}
+
+.calculus-math-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #4338ca;
+  flex-shrink: 0;
+}
+
+.calculus-math-expr {
+  font-size: 0.875rem;
+  min-inline-size: 0;
+  overflow-x: auto;
+}
+
+.calculus-value-chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #eef2ff;
+  color: #312e81;
+  flex-shrink: 0;
+}
+
+.calculus-metric-line {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #1e293b;
+}
+
+.calculus-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #64748b;
+  line-height: 1.4;
+}
+
 .graph3d-canvas-host {
   position: absolute;
   inset: 0;

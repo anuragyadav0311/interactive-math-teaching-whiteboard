@@ -1,4 +1,9 @@
 import * as THREE from 'three'
+import type {
+  DifferentiateResponse,
+  IntegralCell,
+  VectorSample,
+} from '../../services/calculus.ts'
 import type { Graph3DDomain, Graph3DObject } from '../../types/board.ts'
 
 export function createDefaultGraph3DObject(): Graph3DObject {
@@ -383,4 +388,163 @@ export function buildAxisLabelSprite(text: string, color: string): THREE.Sprite 
   const sprite = new THREE.Sprite(material)
   sprite.scale.set(0.85, 0.85, 0.85)
   return sprite
+}
+
+export function buildTangentPlaneGeometry(
+  x0: number,
+  y0: number,
+  z0: number,
+  fx: number,
+  fy: number,
+  halfSpan = 1.6,
+): THREE.BufferGeometry {
+  const x1 = x0 - halfSpan
+  const x2 = x0 + halfSpan
+  const y1 = y0 - halfSpan
+  const y2 = y0 + halfSpan
+
+  const evalPlane = (x: number, y: number): number =>
+    z0 + fx * (x - x0) + fy * (y - y0)
+
+  const positions = new Float32Array([
+    x1, y1, evalPlane(x1, y1),
+    x2, y1, evalPlane(x2, y1),
+    x2, y2, evalPlane(x2, y2),
+    x1, y2, evalPlane(x1, y2),
+  ])
+  const indices = [0, 1, 2, 0, 2, 3]
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return geo
+}
+
+export function computeLocalCalculus(
+  equation: string,
+  domain: Graph3DDomain,
+  x0: number,
+  y0: number,
+  vectorFieldP?: string | null,
+  vectorFieldQ?: string | null,
+): DifferentiateResponse {
+  const fn = compileLocalMathEvaluator(equation)
+  const h = 1e-4
+
+  const evalFinite = (x: number, y: number): number | null => {
+    const v = fn(x, y)
+    return Number.isFinite(v) ? v : null
+  }
+
+  const z0 = evalFinite(x0, y0)
+  const fxPlus = evalFinite(x0 + h, y0)
+  const fxMinus = evalFinite(x0 - h, y0)
+  const fyPlus = evalFinite(x0, y0 + h)
+  const fyMinus = evalFinite(x0, y0 - h)
+
+  const fxAtPoint =
+    fxPlus !== null && fxMinus !== null ? (fxPlus - fxMinus) / (2 * h) : null
+  const fyAtPoint =
+    fyPlus !== null && fyMinus !== null ? (fyPlus - fyMinus) / (2 * h) : null
+  const gradMag =
+    fxAtPoint !== null && fyAtPoint !== null
+      ? Math.hypot(fxAtPoint, fyAtPoint)
+      : null
+
+  const tangentPlane =
+    z0 !== null && fxAtPoint !== null && fyAtPoint !== null
+      ? {
+          equationText: `z = ${z0.toFixed(2)} + ${fxAtPoint.toFixed(2)}(x - ${x0.toFixed(2)}) + ${fyAtPoint.toFixed(2)}(y - ${y0.toFixed(2)})`,
+          latex: `z = ${z0.toFixed(2)} ${fxAtPoint >= 0 ? '+' : '-'} ${Math.abs(fxAtPoint).toFixed(2)}(x ${x0 >= 0 ? '-' : '+'} ${Math.abs(x0).toFixed(2)}) ${fyAtPoint >= 0 ? '+' : '-'} ${Math.abs(fyAtPoint).toFixed(2)}(y ${y0 >= 0 ? '-' : '+'} ${Math.abs(y0).toFixed(2)})`,
+          z0,
+          fx: fxAtPoint,
+          fy: fyAtPoint,
+        }
+      : null
+
+  const gridN = 8
+  const dx = (domain.xMax - domain.xMin) / gridN
+  const dy = (domain.yMax - domain.yMin) / gridN
+  const cellArea = dx * dy
+  const cells: IntegralCell[] = []
+  let approxValue = 0
+
+  for (let iy = 0; iy < gridN; iy += 1) {
+    const cy = domain.yMin + (iy + 0.5) * dy
+    for (let ix = 0; ix < gridN; ix += 1) {
+      const cx = domain.xMin + (ix + 0.5) * dx
+      const val = evalFinite(cx, cy)
+      if (val === null || Math.abs(val) > 25) continue
+      approxValue += val * cellArea
+      cells.push({
+        x: cx,
+        y: cy,
+        width: dx,
+        depth: dy,
+        height: val,
+      })
+    }
+  }
+
+  const useCustom = Boolean(vectorFieldP?.trim() && vectorFieldQ?.trim())
+  const pFn = useCustom ? compileLocalMathEvaluator(vectorFieldP ?? '') : null
+  const qFn = useCustom ? compileLocalMathEvaluator(vectorFieldQ ?? '') : null
+
+  const vectorGridN = 7
+  const vectors: VectorSample[] = []
+  for (let iy = 0; iy < vectorGridN; iy += 1) {
+    const vy = domain.yMin + (domain.yMax - domain.yMin) * (iy / (vectorGridN - 1))
+    for (let ix = 0; ix < vectorGridN; ix += 1) {
+      const vx = domain.xMin + (domain.xMax - domain.xMin) * (ix / (vectorGridN - 1))
+      let vxVal: number | null = null
+      let vyVal: number | null = null
+      if (pFn && qFn) {
+        const px = pFn(vx, vy)
+        const qy = qFn(vx, vy)
+        vxVal = Number.isFinite(px) ? px : null
+        vyVal = Number.isFinite(qy) ? qy : null
+      } else {
+        const pxp = evalFinite(vx + h, vy)
+        const pxm = evalFinite(vx - h, vy)
+        const pyp = evalFinite(vx, vy + h)
+        const pym = evalFinite(vx, vy - h)
+        vxVal = pxp !== null && pxm !== null ? (pxp - pxm) / (2 * h) : null
+        vyVal = pyp !== null && pym !== null ? (pyp - pym) / (2 * h) : null
+      }
+      if (vxVal === null || vyVal === null) continue
+      const mag = Math.hypot(vxVal, vyVal)
+      if (!Number.isFinite(mag)) continue
+      vectors.push({ x: vx, y: vy, dx: vxVal, dy: vyVal, magnitude: mag })
+    }
+  }
+
+  return {
+    equation,
+    latex: equation,
+    fxExpr: 'numerical ∂f/∂x',
+    fxLatex: '\\text{(sign in for symbolic }\\partial f/\\partial x\\text{)}',
+    fyExpr: 'numerical ∂f/∂y',
+    fyLatex: '\\text{(sign in for symbolic }\\partial f/\\partial y\\text{)}',
+    point: {
+      x0,
+      y0,
+      z0,
+      fxAtPoint,
+      fyAtPoint,
+      gradientMagnitude: gradMag,
+    },
+    tangentPlane,
+    doubleIntegral: {
+      approxValue: Number(approxValue.toFixed(4)),
+      gridN,
+      cellArea,
+      cells,
+    },
+    vectorField: {
+      mode: useCustom ? 'custom' : 'gradient',
+      pExpr: useCustom ? (vectorFieldP ?? '') : '∂f/∂x',
+      qExpr: useCustom ? (vectorFieldQ ?? '') : '∂f/∂y',
+      vectors,
+    },
+  }
 }

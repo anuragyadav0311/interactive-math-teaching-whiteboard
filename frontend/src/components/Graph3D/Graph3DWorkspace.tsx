@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import {
+  differentiateEquation,
+  type DifferentiateResponse,
+} from '../../services/calculus.ts'
 import { generateGraphSurface } from '../../services/graphs.ts'
 import type { Graph3DDomain, Graph3DObject } from '../../types/board.ts'
+import { EquationRenderer } from '../Equation/EquationRenderer.tsx'
 import {
   buildAxisLabelSprite,
   buildSurfaceGeometry,
+  buildTangentPlaneGeometry,
+  computeLocalCalculus,
   sampleFallbackParaboloid,
   sampleSurfaceLocally,
   type SampledSurfaceGrid,
 } from './surfaceMath.ts'
 
-export type Graph3DNavigationMode = 'rotate' | 'pan'
+export type Graph3DNavigationMode = 'rotate' | 'pan' | 'pick'
 
 interface Graph3DWorkspaceProps {
   graph: Graph3DObject
@@ -31,6 +38,26 @@ const FUNCTION_PRESETS = [
   { label: 'Cone', eq: 'sqrt(x^2 + y^2)' },
 ]
 
+function disposeObjectTree(root: THREE.Object3D): void {
+  while (root.children.length > 0) {
+    const child = root.children[0]
+    root.remove(child)
+    child.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+        obj.geometry.dispose()
+        if (Array.isArray(obj.material)) {
+          obj.material.forEach((m) => m.dispose())
+        } else {
+          obj.material.dispose()
+        }
+      } else if (obj instanceof THREE.Sprite) {
+        obj.material.map?.dispose()
+        obj.material.dispose()
+      }
+    })
+  }
+}
+
 export function Graph3DWorkspace({
   graph,
   isAuthenticated,
@@ -39,6 +66,7 @@ export function Graph3DWorkspace({
 }: Graph3DWorkspaceProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const [navMode, setNavMode] = useState<Graph3DNavigationMode>('rotate')
+  const [showCalculusPanel, setShowCalculusPanel] = useState(true)
   const [webglError, setWebglError] = useState<string | null>(null)
 
   const [equationInput, setEquationInput] = useState(graph.equation)
@@ -47,7 +75,13 @@ export function Graph3DWorkspace({
   const [yMinInput, setYMinInput] = useState(String(graph.domain.yMin))
   const [yMaxInput, setYMaxInput] = useState(String(graph.domain.yMax))
 
-  const syncedKey = `${graph.equation}|${graph.domain.xMin}|${graph.domain.xMax}|${graph.domain.yMin}|${graph.domain.yMax}`
+  const activePoint = graph.selectedPoint ?? { x: 1, y: 1 }
+  const [x0Input, setX0Input] = useState(String(activePoint.x))
+  const [y0Input, setY0Input] = useState(String(activePoint.y))
+  const [vfPInput, setVfPInput] = useState(graph.vectorFieldP ?? '')
+  const [vfQInput, setVfQInput] = useState(graph.vectorFieldQ ?? '')
+
+  const syncedKey = `${graph.equation}|${graph.domain.xMin}|${graph.domain.xMax}|${graph.domain.yMin}|${graph.domain.yMax}|${activePoint.x}|${activePoint.y}|${graph.vectorFieldP ?? ''}|${graph.vectorFieldQ ?? ''}`
   const [prevSyncedKey, setPrevSyncedKey] = useState(syncedKey)
   if (prevSyncedKey !== syncedKey) {
     setPrevSyncedKey(syncedKey)
@@ -56,25 +90,41 @@ export function Graph3DWorkspace({
     setXMaxInput(String(graph.domain.xMax))
     setYMinInput(String(graph.domain.yMin))
     setYMaxInput(String(graph.domain.yMax))
+    setX0Input(String(activePoint.x))
+    setY0Input(String(activePoint.y))
+    setVfPInput(graph.vectorFieldP ?? '')
+    setVfQInput(graph.vectorFieldQ ?? '')
   }
 
   const [sampledGrid, setSampledGrid] = useState<SampledSurfaceGrid | null>(() =>
     sampleFallbackParaboloid(graph.domain, 40),
   )
+  const [calculusData, setCalculusData] = useState<DifferentiateResponse | null>(null)
   const [graphError, setGraphError] = useState<string | null>(null)
   const [isGenerating, setIsGenerating] = useState(false)
 
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const mathRootRef = useRef<THREE.Group | null>(null)
   const surfaceGroupRef = useRef<THREE.Group | null>(null)
+  const surfaceMeshRef = useRef<THREE.Mesh | null>(null)
+  const calculusGroupRef = useRef<THREE.Group | null>(null)
   const axesGroupRef = useRef<THREE.Group | null>(null)
   const gridHelperRef = useRef<THREE.GridHelper | null>(null)
+
+  const navModeRef = useRef<Graph3DNavigationMode>(navMode)
+  const canWriteRef = useRef(canWrite)
+  const updateSettingRef = useRef<(patch: Partial<Graph3DObject>) => void>(() => {})
 
   const showAxes = graph.showAxes ?? true
   const showGrid = graph.showGrid ?? true
   const wireframe = graph.wireframe ?? false
   const scale = graph.scale ?? 1
+  const showTangentPlane = graph.showTangentPlane ?? false
+  const showGradient = graph.showGradient ?? false
+  const showDoubleIntegral = graph.showDoubleIntegral ?? false
+  const showVectorField = graph.showVectorField ?? false
 
   const updateSetting = useCallback(
     (patch: Partial<Graph3DObject>) => {
@@ -83,7 +133,19 @@ export function Graph3DWorkspace({
     [onUpdateGraph],
   )
 
-  // Fetch / sample 3D surface whenever graph.equation or graph.domain changes
+  useEffect(() => {
+    navModeRef.current = navMode
+  }, [navMode])
+
+  useEffect(() => {
+    canWriteRef.current = canWrite
+  }, [canWrite])
+
+  useEffect(() => {
+    updateSettingRef.current = updateSetting
+  }, [updateSetting])
+
+  // Fetch / sample 3D surface whenever equation or domain changes
   useEffect(() => {
     let active = true
     const domain: Graph3DDomain = {
@@ -154,6 +216,72 @@ export function Graph3DWorkspace({
     graph.domain.yMax,
   ])
 
+  // Fetch / compute SymPy calculus properties (Levels 3-8)
+  useEffect(() => {
+    let active = true
+    const domain: Graph3DDomain = {
+      xMin: graph.domain.xMin,
+      xMax: graph.domain.xMax,
+      yMin: graph.domain.yMin,
+      yMax: graph.domain.yMax,
+    }
+    const pt = graph.selectedPoint ?? { x: 1, y: 1 }
+
+    const runCalculus = async () => {
+      if (!isAuthenticated) {
+        try {
+          const local = computeLocalCalculus(
+            graph.equation,
+            domain,
+            pt.x,
+            pt.y,
+            graph.vectorFieldP,
+            graph.vectorFieldQ,
+          )
+          if (active) setCalculusData(local)
+        } catch {
+          if (active) setCalculusData(null)
+        }
+        return
+      }
+
+      try {
+        const res = await differentiateEquation({
+          equation: graph.equation,
+          x0: pt.x,
+          y0: pt.y,
+          xMin: domain.xMin,
+          xMax: domain.xMax,
+          yMin: domain.yMin,
+          yMax: domain.yMax,
+          integralGridN: 8,
+          vectorGridN: 7,
+          vectorFieldP: graph.vectorFieldP || null,
+          vectorFieldQ: graph.vectorFieldQ || null,
+        })
+        if (active) setCalculusData(res)
+      } catch {
+        if (active) setCalculusData(null)
+      }
+    }
+
+    void runCalculus()
+    return () => {
+      active = false
+    }
+  }, [
+    isAuthenticated,
+    graph.equation,
+    graph.domain.xMin,
+    graph.domain.xMax,
+    graph.domain.yMin,
+    graph.domain.yMax,
+    graph.selectedPoint,
+    graph.vectorFieldP,
+    graph.vectorFieldQ,
+  ])
+
+  // Initialize Three.js WebGL scene once
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
@@ -176,6 +304,7 @@ export function Graph3DWorkspace({
     renderer.setSize(initialWidth, initialHeight)
     renderer.domElement.className = 'graph3d-canvas'
     host.replaceChildren(renderer.domElement)
+    rendererRef.current = renderer
 
     const scene = new THREE.Scene()
 
@@ -252,6 +381,47 @@ export function Graph3DWorkspace({
     mathRoot.add(surfaceGroup)
     surfaceGroupRef.current = surfaceGroup
 
+    const calculusGroup = new THREE.Group()
+    surfaceGroup.add(calculusGroup)
+    calculusGroupRef.current = calculusGroup
+
+    // Surface point selection via Raycaster (click without dragging)
+    const raycaster = new THREE.Raycaster()
+    const pointerDownPos = { x: 0, y: 0 }
+    const handlePointerDown = (ev: PointerEvent) => {
+      pointerDownPos.x = ev.clientX
+      pointerDownPos.y = ev.clientY
+    }
+    const handlePointerUp = (ev: PointerEvent) => {
+      if (!canWriteRef.current) return
+      const moved = Math.hypot(
+        ev.clientX - pointerDownPos.x,
+        ev.clientY - pointerDownPos.y,
+      )
+      if (moved > 5) return
+      if (navModeRef.current !== 'pick' && ev.button !== 0) return
+      if (navModeRef.current !== 'pick' && !ev.shiftKey) return
+
+      const mesh = surfaceMeshRef.current
+      if (!mesh) return
+      const rect = renderer.domElement.getBoundingClientRect()
+      const ndc = new THREE.Vector2(
+        ((ev.clientX - rect.left) / rect.width) * 2 - 1,
+        -((ev.clientY - rect.top) / rect.height) * 2 + 1,
+      )
+      raycaster.setFromCamera(ndc, camera)
+      const hits = raycaster.intersectObject(mesh, false)
+      if (hits.length === 0) return
+
+      const localHit = surfaceGroup.worldToLocal(hits[0].point.clone())
+      const nextX = Number(localHit.x.toFixed(2))
+      const nextY = Number(localHit.y.toFixed(2))
+      updateSettingRef.current({ selectedPoint: { x: nextX, y: nextY } })
+    }
+
+    renderer.domElement.addEventListener('pointerdown', handlePointerDown)
+    renderer.domElement.addEventListener('pointerup', handlePointerUp)
+
     const resizeRenderer = () => {
       const w = host.clientWidth
       const h = host.clientHeight
@@ -277,34 +447,22 @@ export function Graph3DWorkspace({
     return () => {
       window.cancelAnimationFrame(frameId)
       resizeObserver.disconnect()
+      renderer.domElement.removeEventListener('pointerdown', handlePointerDown)
+      renderer.domElement.removeEventListener('pointerup', handlePointerUp)
       controls.dispose()
       controlsRef.current = null
       cameraRef.current = null
-      surfaceGroup.traverse((obj) => {
-        if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
-          obj.geometry.dispose()
-          if (Array.isArray(obj.material)) {
-            obj.material.forEach((m) => m.dispose())
-          } else {
-            obj.material.dispose()
-          }
-        }
-      })
-      axesGroup.traverse((obj) => {
-        if (obj instanceof THREE.Line) {
-          obj.geometry.dispose()
-          obj.material.dispose()
-        } else if (obj instanceof THREE.Sprite) {
-          obj.material.map?.dispose()
-          obj.material.dispose()
-        }
-      })
+      rendererRef.current = null
+      surfaceMeshRef.current = null
+      disposeObjectTree(surfaceGroup)
+      disposeObjectTree(axesGroup)
       gridHelper.dispose()
       renderer.dispose()
       renderer.domElement.remove()
     }
   }, [])
 
+  // Update OrbitControls mouse mode
   useEffect(() => {
     const controls = controlsRef.current
     if (!controls) return
@@ -323,6 +481,7 @@ export function Graph3DWorkspace({
     }
   }, [navMode])
 
+  // Update visibility, scale, position, rotation
   useEffect(() => {
     if (axesGroupRef.current) {
       axesGroupRef.current.visible = showAxes
@@ -357,21 +516,20 @@ export function Graph3DWorkspace({
     graph.rotation.z,
   ])
 
+  // Rebuild surface mesh whenever sampledGrid, domain, or wireframe changes
   useEffect(() => {
     const surfaceGroup = surfaceGroupRef.current
     if (!surfaceGroup) return
 
-    while (surfaceGroup.children.length > 0) {
-      const child = surfaceGroup.children[0]
-      surfaceGroup.remove(child)
-      if (child instanceof THREE.Mesh) {
-        child.geometry.dispose()
-        if (Array.isArray(child.material)) {
-          child.material.forEach((m) => m.dispose())
-        } else {
-          child.material.dispose()
-        }
+    if (surfaceMeshRef.current) {
+      surfaceGroup.remove(surfaceMeshRef.current)
+      surfaceMeshRef.current.geometry.dispose()
+      if (Array.isArray(surfaceMeshRef.current.material)) {
+        surfaceMeshRef.current.material.forEach((m) => m.dispose())
+      } else {
+        surfaceMeshRef.current.material.dispose()
       }
+      surfaceMeshRef.current = null
     }
 
     const domain: Graph3DDomain = graph.domain
@@ -385,12 +543,230 @@ export function Graph3DWorkspace({
       side: THREE.DoubleSide,
       wireframe,
       transparent: !wireframe,
-      opacity: wireframe ? 1 : 0.92,
+      opacity: wireframe ? 1 : 0.9,
     })
 
     const mesh = new THREE.Mesh(geometry, material)
+    surfaceMeshRef.current = mesh
     surfaceGroup.add(mesh)
   }, [sampledGrid, graph.domain, wireframe])
+
+  // Rebuild calculus overlays (Levels 3-8)
+  useEffect(() => {
+    const group = calculusGroupRef.current
+    if (!group) return
+    disposeObjectTree(group)
+
+    if (!calculusData) return
+
+    const { point, tangentPlane, doubleIntegral, vectorField } = calculusData
+    const hasPoint =
+      point.z0 !== null && Number.isFinite(point.z0) && Math.abs(point.z0) <= 25
+
+    // Level 3: Selected point marker + vertical projection line to z=0
+    if (hasPoint && point.z0 !== null) {
+      const markerGeo = new THREE.SphereGeometry(0.16, 20, 20)
+      const markerMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.45,
+      })
+      const marker = new THREE.Mesh(markerGeo, markerMat)
+      marker.position.set(point.x0, point.y0, point.z0)
+      group.add(marker)
+
+      const dropGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(point.x0, point.y0, 0),
+        new THREE.Vector3(point.x0, point.y0, point.z0),
+      ])
+      const dropMat = new THREE.LineBasicMaterial({ color: 0xf59e0b })
+      group.add(new THREE.Line(dropGeo, dropMat))
+
+      // Level 5: Partial derivative tangent lines along x and y directions
+      if (
+        point.fxAtPoint !== null &&
+        point.fyAtPoint !== null &&
+        (showTangentPlane || showGradient)
+      ) {
+        const span = 1.4
+        const fxLineGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(
+            point.x0 - span,
+            point.y0,
+            point.z0 - span * point.fxAtPoint,
+          ),
+          new THREE.Vector3(
+            point.x0 + span,
+            point.y0,
+            point.z0 + span * point.fxAtPoint,
+          ),
+        ])
+        group.add(
+          new THREE.Line(
+            fxLineGeo,
+            new THREE.LineBasicMaterial({ color: 0xef4444 }),
+          ),
+        )
+
+        const fyLineGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(
+            point.x0,
+            point.y0 - span,
+            point.z0 - span * point.fyAtPoint,
+          ),
+          new THREE.Vector3(
+            point.x0,
+            point.y0 + span,
+            point.z0 + span * point.fyAtPoint,
+          ),
+        ])
+        group.add(
+          new THREE.Line(
+            fyLineGeo,
+            new THREE.LineBasicMaterial({ color: 0x16a34a }),
+          ),
+        )
+      }
+    }
+
+    // Level 4: Tangent Plane
+    if (showTangentPlane && tangentPlane && hasPoint && point.z0 !== null) {
+      const planeGeo = buildTangentPlaneGeometry(
+        point.x0,
+        point.y0,
+        point.z0,
+        tangentPlane.fx,
+        tangentPlane.fy,
+        1.6,
+      )
+      const planeMat = new THREE.MeshStandardMaterial({
+        color: 0x4f46e5,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+        roughness: 0.35,
+      })
+      const planeMesh = new THREE.Mesh(planeGeo, planeMat)
+      group.add(planeMesh)
+
+      const edges = new THREE.EdgesGeometry(planeGeo)
+      const edgeLine = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({ color: 0x312e81 }),
+      )
+      group.add(edgeLine)
+    }
+
+    // Level 6: Gradient Vector Arrow in XY plane + tangent ascent arrow on surface
+    if (
+      showGradient &&
+      point.fxAtPoint !== null &&
+      point.fyAtPoint !== null &&
+      (Math.abs(point.fxAtPoint) > 1e-6 || Math.abs(point.fyAtPoint) > 1e-6)
+    ) {
+      const gradDir = new THREE.Vector3(point.fxAtPoint, point.fyAtPoint, 0)
+      const rawLen = gradDir.length()
+      const displayLen = Math.min(3.2, Math.max(0.7, rawLen * 0.6))
+      gradDir.normalize()
+      const xyArrow = new THREE.ArrowHelper(
+        gradDir,
+        new THREE.Vector3(point.x0, point.y0, 0.04),
+        displayLen,
+        0xdb2777,
+        0.35,
+        0.2,
+      )
+      group.add(xyArrow)
+
+      if (hasPoint && point.z0 !== null) {
+        const slopeDz =
+          point.fxAtPoint * point.fxAtPoint + point.fyAtPoint * point.fyAtPoint
+        const surfDir = new THREE.Vector3(
+          point.fxAtPoint,
+          point.fyAtPoint,
+          slopeDz,
+        ).normalize()
+        const surfArrow = new THREE.ArrowHelper(
+          surfDir,
+          new THREE.Vector3(point.x0, point.y0, point.z0 + 0.05),
+          Math.min(2.6, Math.max(0.8, displayLen)),
+          0xea580c,
+          0.32,
+          0.18,
+        )
+        group.add(surfArrow)
+      }
+    }
+
+    // Level 7: Double Integral Riemann Prisms
+    if (showDoubleIntegral && doubleIntegral.cells.length > 0) {
+      const posMat = new THREE.MeshStandardMaterial({
+        color: 0x06b6d4,
+        transparent: true,
+        opacity: 0.36,
+        roughness: 0.4,
+      })
+      const negMat = new THREE.MeshStandardMaterial({
+        color: 0xf43f5e,
+        transparent: true,
+        opacity: 0.36,
+        roughness: 0.4,
+      })
+      for (const cell of doubleIntegral.cells) {
+        const absH = Math.abs(cell.height)
+        if (absH < 1e-3) continue
+        const boxGeo = new THREE.BoxGeometry(
+          cell.width * 0.9,
+          cell.depth * 0.9,
+          absH,
+        )
+        const boxMesh = new THREE.Mesh(
+          boxGeo,
+          cell.height >= 0 ? posMat.clone() : negMat.clone(),
+        )
+        boxMesh.position.set(cell.x, cell.y, cell.height / 2)
+        group.add(boxMesh)
+      }
+      posMat.dispose()
+      negMat.dispose()
+    }
+
+    // Level 8: Vector Field on z = 0 plane
+    if (showVectorField && vectorField.vectors.length > 0) {
+      const domainSpan = Math.min(
+        graph.domain.xMax - graph.domain.xMin,
+        graph.domain.yMax - graph.domain.yMin,
+      )
+      const maxArrowLen = Math.max(0.45, domainSpan / 9)
+      for (const vec of vectorField.vectors) {
+        if (vec.magnitude < 1e-5) continue
+        const dir = new THREE.Vector3(vec.dx, vec.dy, 0).normalize()
+        const scaledLen = Math.min(
+          maxArrowLen,
+          Math.max(0.28, (vec.magnitude / (vec.magnitude + 2)) * maxArrowLen),
+        )
+        const arrow = new THREE.ArrowHelper(
+          dir,
+          new THREE.Vector3(vec.x, vec.y, 0.05),
+          scaledLen,
+          0x0284c7,
+          0.22,
+          0.14,
+        )
+        group.add(arrow)
+      }
+    }
+  }, [
+    calculusData,
+    showTangentPlane,
+    showGradient,
+    showDoubleIntegral,
+    showVectorField,
+    graph.domain.xMax,
+    graph.domain.xMin,
+    graph.domain.yMax,
+    graph.domain.yMin,
+  ])
 
   const handleGenerateSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -459,6 +835,25 @@ export function Graph3DWorkspace({
     } finally {
       setIsGenerating(false)
     }
+  }
+
+  const handleApplyPoint = (e: FormEvent) => {
+    e.preventDefault()
+    if (!canWrite) return
+    const nextX = Number(x0Input)
+    const nextY = Number(y0Input)
+    if (!Number.isFinite(nextX) || !Number.isFinite(nextY)) return
+    updateSetting({ selectedPoint: { x: nextX, y: nextY } })
+  }
+
+  const handleApplyVectorField = (e: FormEvent) => {
+    e.preventDefault()
+    if (!canWrite) return
+    updateSetting({
+      vectorFieldP: vfPInput.trim(),
+      vectorFieldQ: vfQInput.trim(),
+      showVectorField: true,
+    })
   }
 
   const handleZoom = (factor: number) => {
@@ -592,6 +987,16 @@ export function Graph3DWorkspace({
           </button>
           <button
             type="button"
+            className={navMode === 'pick' ? 'tool-pill is-current' : 'tool-pill'}
+            aria-pressed={navMode === 'pick'}
+            disabled={!canWrite}
+            title="Click on the 3D surface to pick (x0, y0), or Shift+Click anytime"
+            onClick={() => setNavMode((m) => (m === 'pick' ? 'rotate' : 'pick'))}
+          >
+            Pick Point
+          </button>
+          <button
+            type="button"
             className="btn btn-secondary btn-xs"
             aria-label="Zoom in 3D view"
             onClick={() => handleZoom(0.82)}
@@ -653,24 +1058,225 @@ export function Graph3DWorkspace({
           >
             Wireframe
           </button>
+          <button
+            type="button"
+            className={showCalculusPanel ? 'tool-pill is-current' : 'tool-pill'}
+            aria-pressed={showCalculusPanel}
+            onClick={() => setShowCalculusPanel((prev) => !prev)}
+          >
+            Calculus
+          </button>
         </div>
       </div>
 
-      <div className="graph3d-stage">
-        <div ref={hostRef} className="graph3d-canvas-host" />
-        {webglError ? (
-          <div className="graph3d-fallback" role="alert">
-            {webglError}
+      <div className="graph3d-main-split">
+        <div className="graph3d-stage">
+          <div ref={hostRef} className="graph3d-canvas-host" />
+          {webglError ? (
+            <div className="graph3d-fallback" role="alert">
+              {webglError}
+            </div>
+          ) : null}
+          <div className="graph3d-hud-badge" aria-live="polite">
+            <span>z = {graph.equation}</span>
+            <span className="graph3d-hud-sep">·</span>
+            <span>
+              ({activePoint.x}, {activePoint.y})
+              {calculusData?.point.z0 !== null && calculusData?.point.z0 !== undefined
+                ? ` → z = ${calculusData.point.z0.toFixed(2)}`
+                : ''}
+            </span>
           </div>
-        ) : null}
-        <div className="graph3d-hud-badge" aria-live="polite">
-          <span>z = {graph.equation}</span>
-          <span className="graph3d-hud-sep">·</span>
-          <span>
-            x ∈ [{graph.domain.xMin}, {graph.domain.xMax}], y ∈ [{graph.domain.yMin},{' '}
-            {graph.domain.yMax}]
-          </span>
         </div>
+
+        {showCalculusPanel ? (
+          <aside className="graph3d-calculus-panel" aria-label="3D Calculus Controls">
+            <div className="calculus-section">
+              <h2 className="calculus-heading">Point (x₀, y₀)</h2>
+              <form className="calculus-point-form" onSubmit={handleApplyPoint}>
+                <label className="graph3d-bound-field">
+                  <span>x₀</span>
+                  <input
+                    type="number"
+                    step="0.25"
+                    value={x0Input}
+                    onChange={(e) => setX0Input(e.target.value)}
+                    disabled={!canWrite}
+                  />
+                </label>
+                <label className="graph3d-bound-field">
+                  <span>y₀</span>
+                  <input
+                    type="number"
+                    step="0.25"
+                    value={y0Input}
+                    onChange={(e) => setY0Input(e.target.value)}
+                    disabled={!canWrite}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="btn btn-secondary btn-xs"
+                  disabled={!canWrite}
+                >
+                  Set
+                </button>
+              </form>
+              <p className="calculus-note">
+                {canWrite
+                  ? 'Tip: Click Pick Point (or Shift+Click) on the surface.'
+                  : 'Educator controls the active calculus point.'}
+              </p>
+            </div>
+
+            <div className="calculus-section">
+              <h2 className="calculus-heading">Visualizations</h2>
+              <div className="calculus-toggle-grid">
+                <button
+                  type="button"
+                  className={showTangentPlane ? 'tool-pill is-current' : 'tool-pill'}
+                  aria-pressed={showTangentPlane}
+                  disabled={!canWrite}
+                  onClick={() =>
+                    updateSetting({ showTangentPlane: !showTangentPlane })
+                  }
+                >
+                  Tangent Plane
+                </button>
+                <button
+                  type="button"
+                  className={showGradient ? 'tool-pill is-current' : 'tool-pill'}
+                  aria-pressed={showGradient}
+                  disabled={!canWrite}
+                  onClick={() => updateSetting({ showGradient: !showGradient })}
+                >
+                  Gradient ∇f
+                </button>
+                <button
+                  type="button"
+                  className={showDoubleIntegral ? 'tool-pill is-current' : 'tool-pill'}
+                  aria-pressed={showDoubleIntegral}
+                  disabled={!canWrite}
+                  onClick={() =>
+                    updateSetting({ showDoubleIntegral: !showDoubleIntegral })
+                  }
+                >
+                  Double Integral ∬
+                </button>
+                <button
+                  type="button"
+                  className={showVectorField ? 'tool-pill is-current' : 'tool-pill'}
+                  aria-pressed={showVectorField}
+                  disabled={!canWrite}
+                  onClick={() =>
+                    updateSetting({ showVectorField: !showVectorField })
+                  }
+                >
+                  Vector Field
+                </button>
+              </div>
+            </div>
+
+            {calculusData ? (
+              <>
+                <div className="calculus-section">
+                  <h2 className="calculus-heading">Partial Derivatives</h2>
+                  <div className="calculus-math-card">
+                    <span className="calculus-math-label">∂f/∂x</span>
+                    <div className="calculus-math-expr">
+                      <EquationRenderer latex={calculusData.fxLatex} />
+                    </div>
+                    {calculusData.point.fxAtPoint !== null ? (
+                      <span className="calculus-value-chip">
+                        = {calculusData.point.fxAtPoint.toFixed(3)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="calculus-math-card">
+                    <span className="calculus-math-label">∂f/∂y</span>
+                    <div className="calculus-math-expr">
+                      <EquationRenderer latex={calculusData.fyLatex} />
+                    </div>
+                    {calculusData.point.fyAtPoint !== null ? (
+                      <span className="calculus-value-chip">
+                        = {calculusData.point.fyAtPoint.toFixed(3)}
+                      </span>
+                    ) : null}
+                  </div>
+                  {calculusData.point.gradientMagnitude !== null ? (
+                    <p className="calculus-metric-line">
+                      |∇f(x₀, y₀)| ={' '}
+                      <strong>{calculusData.point.gradientMagnitude.toFixed(3)}</strong>
+                    </p>
+                  ) : null}
+                </div>
+
+                {calculusData.tangentPlane ? (
+                  <div className="calculus-section">
+                    <h2 className="calculus-heading">Tangent Plane</h2>
+                    <div className="calculus-math-card">
+                      <div className="calculus-math-expr">
+                        <EquationRenderer latex={calculusData.tangentPlane.latex} />
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="calculus-section">
+                  <h2 className="calculus-heading">Double Integral (Riemann)</h2>
+                  <p className="calculus-metric-line">
+                    ∬ f(x, y) dA ≈{' '}
+                    <strong>{calculusData.doubleIntegral.approxValue.toFixed(3)}</strong>
+                  </p>
+                  <p className="calculus-note">
+                    {calculusData.doubleIntegral.gridN}×
+                    {calculusData.doubleIntegral.gridN} midpoint columns (ΔA ={' '}
+                    {calculusData.doubleIntegral.cellArea.toFixed(3)})
+                  </p>
+                </div>
+
+                <div className="calculus-section">
+                  <h2 className="calculus-heading">Vector Field F(x, y)</h2>
+                  <form className="calculus-vf-form" onSubmit={handleApplyVectorField}>
+                    <label className="graph3d-bound-field">
+                      <span>P:</span>
+                      <input
+                        type="text"
+                        placeholder="∇fx (default)"
+                        value={vfPInput}
+                        onChange={(e) => setVfPInput(e.target.value)}
+                        disabled={!canWrite}
+                      />
+                    </label>
+                    <label className="graph3d-bound-field">
+                      <span>Q:</span>
+                      <input
+                        type="text"
+                        placeholder="∇fy (default)"
+                        value={vfQInput}
+                        onChange={(e) => setVfQInput(e.target.value)}
+                        disabled={!canWrite}
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      className="btn btn-secondary btn-xs"
+                      disabled={!canWrite}
+                    >
+                      Apply
+                    </button>
+                  </form>
+                  <p className="calculus-note">
+                    Mode:{' '}
+                    {calculusData.vectorField.mode === 'custom'
+                      ? `(${calculusData.vectorField.pExpr}, ${calculusData.vectorField.qExpr})`
+                      : 'Gradient field ∇f'}
+                  </p>
+                </div>
+              </>
+            ) : null}
+          </aside>
+        ) : null}
       </div>
     </section>
   )
