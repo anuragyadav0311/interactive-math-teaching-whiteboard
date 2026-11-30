@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { generateGraphSurface } from '../../services/graphs.ts'
 import type { Graph3DDomain, Graph3DObject } from '../../types/board.ts'
 import {
   buildAxisLabelSprite,
   buildSurfaceGeometry,
   sampleFallbackParaboloid,
+  sampleSurfaceLocally,
   type SampledSurfaceGrid,
 } from './surfaceMath.ts'
 
@@ -13,7 +15,7 @@ export type Graph3DNavigationMode = 'rotate' | 'pan'
 
 interface Graph3DWorkspaceProps {
   graph: Graph3DObject
-  sampledGrid?: SampledSurfaceGrid | null
+  isAuthenticated: boolean
   canWrite: boolean
   onUpdateGraph?: (patch: Partial<Graph3DObject>) => void
 }
@@ -21,15 +23,46 @@ interface Graph3DWorkspaceProps {
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(8.5, 6.8, 8.5)
 const DEFAULT_CAMERA_TARGET = new THREE.Vector3(0, 0.8, 0)
 
+const FUNCTION_PRESETS = [
+  { label: 'Paraboloid', eq: '0.2 * (x^2 + y^2)' },
+  { label: 'Saddle', eq: '0.25 * (x^2 - y^2)' },
+  { label: 'Wave', eq: 'sin(x * y)' },
+  { label: 'Gaussian', eq: '3 * e^(-0.2 * (x^2 + y^2))' },
+  { label: 'Cone', eq: 'sqrt(x^2 + y^2)' },
+]
+
 export function Graph3DWorkspace({
   graph,
-  sampledGrid,
+  isAuthenticated,
   canWrite,
   onUpdateGraph,
 }: Graph3DWorkspaceProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const [navMode, setNavMode] = useState<Graph3DNavigationMode>('rotate')
   const [webglError, setWebglError] = useState<string | null>(null)
+
+  const [equationInput, setEquationInput] = useState(graph.equation)
+  const [xMinInput, setXMinInput] = useState(String(graph.domain.xMin))
+  const [xMaxInput, setXMaxInput] = useState(String(graph.domain.xMax))
+  const [yMinInput, setYMinInput] = useState(String(graph.domain.yMin))
+  const [yMaxInput, setYMaxInput] = useState(String(graph.domain.yMax))
+
+  const syncedKey = `${graph.equation}|${graph.domain.xMin}|${graph.domain.xMax}|${graph.domain.yMin}|${graph.domain.yMax}`
+  const [prevSyncedKey, setPrevSyncedKey] = useState(syncedKey)
+  if (prevSyncedKey !== syncedKey) {
+    setPrevSyncedKey(syncedKey)
+    setEquationInput(graph.equation)
+    setXMinInput(String(graph.domain.xMin))
+    setXMaxInput(String(graph.domain.xMax))
+    setYMinInput(String(graph.domain.yMin))
+    setYMaxInput(String(graph.domain.yMax))
+  }
+
+  const [sampledGrid, setSampledGrid] = useState<SampledSurfaceGrid | null>(() =>
+    sampleFallbackParaboloid(graph.domain, 40),
+  )
+  const [graphError, setGraphError] = useState<string | null>(null)
+  const [isGenerating, setIsGenerating] = useState(false)
 
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
@@ -49,6 +82,77 @@ export function Graph3DWorkspace({
     },
     [onUpdateGraph],
   )
+
+  // Fetch / sample 3D surface whenever graph.equation or graph.domain changes
+  useEffect(() => {
+    let active = true
+    const domain: Graph3DDomain = {
+      xMin: graph.domain.xMin,
+      xMax: graph.domain.xMax,
+      yMin: graph.domain.yMin,
+      yMax: graph.domain.yMax,
+    }
+
+    const runSample = async () => {
+      if (!isAuthenticated) {
+        try {
+          const localGrid = sampleSurfaceLocally(graph.equation, domain, 40)
+          if (active) {
+            setSampledGrid(localGrid)
+            setGraphError(null)
+          }
+        } catch (err) {
+          if (active) {
+            setGraphError(
+              err instanceof Error ? err.message : 'Unable to evaluate equation.',
+            )
+          }
+        }
+        return
+      }
+
+      setIsGenerating(true)
+      try {
+        const res = await generateGraphSurface({
+          equation: graph.equation,
+          xMin: domain.xMin,
+          xMax: domain.xMax,
+          yMin: domain.yMin,
+          yMax: domain.yMax,
+          steps: 40,
+          zClip: 20,
+        })
+        if (!active) return
+        setSampledGrid({
+          xs: res.xs,
+          ys: res.ys,
+          zs: res.zs,
+          zMin: res.zMin,
+          zMax: res.zMax,
+        })
+        setGraphError(null)
+      } catch (err) {
+        if (!active) return
+        setGraphError(
+          err instanceof Error ? err.message : 'Failed to generate 3D surface.',
+        )
+      } finally {
+        if (active) setIsGenerating(false)
+      }
+    }
+
+    void runSample()
+    return () => {
+      active = false
+    }
+  }, [
+    isAuthenticated,
+    graph.equation,
+    graph.domain.xMin,
+    graph.domain.xMax,
+    graph.domain.yMin,
+    graph.domain.yMax,
+  ])
 
   useEffect(() => {
     const host = hostRef.current
@@ -104,18 +208,15 @@ export function Graph3DWorkspace({
     fillLight.position.set(-10, -6, -8)
     scene.add(fillLight)
 
-    // Reference grid lies on Three.js XZ plane (which corresponds to math XY plane at z = 0)
     const gridHelper = new THREE.GridHelper(12, 12, 0x94a3b8, 0xe2e8f0)
     scene.add(gridHelper)
     gridHelperRef.current = gridHelper
 
-    // Math root converts math (x, y, z-up) -> Three.js (x, z, -y)
     const mathRoot = new THREE.Group()
     mathRoot.rotation.x = -Math.PI / 2
     scene.add(mathRoot)
     mathRootRef.current = mathRoot
 
-    // Axes group in math coordinates
     const axesGroup = new THREE.Group()
     const xAxisGeo = new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(-6, 0, 0),
@@ -204,7 +305,6 @@ export function Graph3DWorkspace({
     }
   }, [])
 
-  // Update OrbitControls mouse mode (Rotate vs Pan)
   useEffect(() => {
     const controls = controlsRef.current
     if (!controls) return
@@ -223,7 +323,6 @@ export function Graph3DWorkspace({
     }
   }, [navMode])
 
-  // Update visibility, scale, position, rotation
   useEffect(() => {
     if (axesGroupRef.current) {
       axesGroupRef.current.visible = showAxes
@@ -258,7 +357,6 @@ export function Graph3DWorkspace({
     graph.rotation.z,
   ])
 
-  // Rebuild surface mesh whenever sampledGrid, domain, or wireframe changes
   useEffect(() => {
     const surfaceGroup = surfaceGroupRef.current
     if (!surfaceGroup) return
@@ -294,6 +392,75 @@ export function Graph3DWorkspace({
     surfaceGroup.add(mesh)
   }, [sampledGrid, graph.domain, wireframe])
 
+  const handleGenerateSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!canWrite) return
+
+    const xMin = Number(xMinInput)
+    const xMax = Number(xMaxInput)
+    const yMin = Number(yMinInput)
+    const yMax = Number(yMaxInput)
+
+    if (!Number.isFinite(xMin) || !Number.isFinite(xMax) || xMin >= xMax) {
+      setGraphError('xMin must be a number strictly less than xMax.')
+      return
+    }
+    if (!Number.isFinite(yMin) || !Number.isFinite(yMax) || yMin >= yMax) {
+      setGraphError('yMin must be a number strictly less than yMax.')
+      return
+    }
+    const cleanEq = equationInput.trim()
+    if (!cleanEq) {
+      setGraphError('Please enter a function of x and y.')
+      return
+    }
+
+    const nextDomain: Graph3DDomain = { xMin, xMax, yMin, yMax }
+
+    if (!isAuthenticated) {
+      try {
+        const localGrid = sampleSurfaceLocally(cleanEq, nextDomain, 40)
+        setSampledGrid(localGrid)
+        setGraphError(null)
+        updateSetting({
+          equation: cleanEq,
+          domain: nextDomain,
+        })
+      } catch (err) {
+        setGraphError(err instanceof Error ? err.message : 'Invalid equation.')
+      }
+      return
+    }
+
+    setIsGenerating(true)
+    setGraphError(null)
+    try {
+      const res = await generateGraphSurface({
+        equation: cleanEq,
+        ...nextDomain,
+        steps: 40,
+        zClip: 20,
+      })
+      setSampledGrid({
+        xs: res.xs,
+        ys: res.ys,
+        zs: res.zs,
+        zMin: res.zMin,
+        zMax: res.zMax,
+      })
+      updateSetting({
+        equation: res.equation,
+        domain: nextDomain,
+      })
+    } catch (err) {
+      setGraphError(
+        err instanceof Error ? err.message : 'Failed to generate 3D graph.',
+      )
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
   const handleZoom = (factor: number) => {
     const camera = cameraRef.current
     const controls = controlsRef.current
@@ -316,6 +483,95 @@ export function Graph3DWorkspace({
 
   return (
     <section className="graph3d-workspace" aria-label="3D Mathematical Workspace">
+      <form className="graph3d-equation-bar" onSubmit={handleGenerateSubmit}>
+        <label className="graph3d-eq-field">
+          <span>z =</span>
+          <input
+            type="text"
+            value={equationInput}
+            onChange={(e) => setEquationInput(e.target.value)}
+            placeholder="x^2 + y^2"
+            disabled={!canWrite}
+            maxLength={200}
+            aria-label="3D surface equation z equals"
+          />
+        </label>
+
+        <div className="graph3d-domain-inputs" aria-label="Surface domain bounds">
+          <label className="graph3d-bound-field">
+            <span>x:</span>
+            <input
+              type="number"
+              step="0.5"
+              value={xMinInput}
+              onChange={(e) => setXMinInput(e.target.value)}
+              disabled={!canWrite}
+              aria-label="x minimum"
+            />
+            <span>to</span>
+            <input
+              type="number"
+              step="0.5"
+              value={xMaxInput}
+              onChange={(e) => setXMaxInput(e.target.value)}
+              disabled={!canWrite}
+              aria-label="x maximum"
+            />
+          </label>
+          <label className="graph3d-bound-field">
+            <span>y:</span>
+            <input
+              type="number"
+              step="0.5"
+              value={yMinInput}
+              onChange={(e) => setYMinInput(e.target.value)}
+              disabled={!canWrite}
+              aria-label="y minimum"
+            />
+            <span>to</span>
+            <input
+              type="number"
+              step="0.5"
+              value={yMaxInput}
+              onChange={(e) => setYMaxInput(e.target.value)}
+              disabled={!canWrite}
+              aria-label="y maximum"
+            />
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          className="btn btn-primary btn-xs"
+          disabled={!canWrite || isGenerating}
+        >
+          {isGenerating ? 'Sampling…' : 'Generate 3D'}
+        </button>
+
+        <div className="graph3d-presets" role="group" aria-label="3D surface presets">
+          {FUNCTION_PRESETS.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              className="btn btn-ghost btn-xs"
+              disabled={!canWrite || isGenerating}
+              onClick={() => {
+                setEquationInput(preset.eq)
+                updateSetting({ equation: preset.eq })
+              }}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </form>
+
+      {graphError ? (
+        <div className="graph3d-error-strip" role="alert">
+          {graphError}
+        </div>
+      ) : null}
+
       <div className="graph3d-toolbar">
         <div className="graph3d-toolbar-group" role="group" aria-label="3D camera controls">
           <button

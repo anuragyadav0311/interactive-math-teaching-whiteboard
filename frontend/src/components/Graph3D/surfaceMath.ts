@@ -35,17 +35,219 @@ export interface SampledSurfaceGrid {
   zMax: number
 }
 
-const Z_CLIP_LIMIT = 15
+const Z_CLIP_LIMIT = 20
 
-export function sampleFallbackParaboloid(
+type Token =
+  | { kind: 'num'; value: number }
+  | { kind: 'id'; value: string }
+  | { kind: 'op'; value: '+' | '-' | '*' | '/' | '^' }
+  | { kind: 'lparen' }
+  | { kind: 'rparen' }
+
+function tokenizeExpression(raw: string): Token[] {
+  let cleaned = raw
+    .trim()
+    .replace(/^(?:z|f\s*\(\s*x\s*,\s*y\s*\))\s*=\s*/i, '')
+    .replace(/²/g, '^2')
+    .replace(/³/g, '^3')
+    .replace(/[−–]/g, '-')
+    .replace(/[×·]/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/π/g, 'pi')
+
+  if (!cleaned) {
+    throw new Error('Please enter a mathematical function of x and y.')
+  }
+
+  const tokens: Token[] = []
+  let i = 0
+  while (i < cleaned.length) {
+    const ch = cleaned[i]
+    if (/\s/.test(ch)) {
+      i += 1
+      continue
+    }
+    if (/[0-9.]/.test(ch)) {
+      const match = cleaned.slice(i).match(/^(?:\d+(?:\.\d*)?|\.\d+)/)
+      if (!match) throw new Error(`Invalid number near "${cleaned.slice(i, i + 6)}"`)
+      tokens.push({ kind: 'num', value: Number(match[0]) })
+      i += match[0].length
+      continue
+    }
+    if (/[a-zA-Z]/.test(ch)) {
+      const match = cleaned.slice(i).match(/^[a-zA-Z]+/)
+      if (!match) throw new Error(`Invalid identifier near "${ch}"`)
+      tokens.push({ kind: 'id', value: match[0] })
+      i += match[0].length
+      continue
+    }
+    if (ch === '+' || ch === '-' || ch === '*' || ch === '/' || ch === '^') {
+      tokens.push({ kind: 'op', value: ch })
+      i += 1
+      continue
+    }
+    if (ch === '(') {
+      tokens.push({ kind: 'lparen' })
+      i += 1
+      continue
+    }
+    if (ch === ')') {
+      tokens.push({ kind: 'rparen' })
+      i += 1
+      continue
+    }
+    throw new Error(`Unsupported character "${ch}" in equation.`)
+  }
+  return tokens
+}
+
+type EvalFn = (x: number, y: number) => number
+
+const MATH_FUNCTIONS: Record<string, (v: number) => number> = {
+  sin: Math.sin,
+  cos: Math.cos,
+  tan: Math.tan,
+  cot: (v) => 1 / Math.tan(v),
+  sec: (v) => 1 / Math.cos(v),
+  csc: (v) => 1 / Math.sin(v),
+  asin: Math.asin,
+  acos: Math.acos,
+  atan: Math.atan,
+  sinh: Math.sinh,
+  cosh: Math.cosh,
+  tanh: Math.tanh,
+  exp: Math.exp,
+  ln: Math.log,
+  log: Math.log,
+  sqrt: Math.sqrt,
+  abs: Math.abs,
+}
+
+export function compileLocalMathEvaluator(rawEquation: string): EvalFn {
+  const tokens = tokenizeExpression(rawEquation)
+  let pos = 0
+
+  const peek = (): Token | undefined => tokens[pos]
+  const consume = (): Token => {
+    const tok = tokens[pos]
+    pos += 1
+    return tok
+  }
+
+  const parseExpr = (): EvalFn => {
+    let left = parseTerm()
+    while (peek()?.kind === 'op' && (peek() as { value: string }).value.match(/[+-]/)) {
+      const op = (consume() as { value: '+' | '-' }).value
+      const right = parseTerm()
+      const prevLeft = left
+      left =
+        op === '+'
+          ? (x, y) => prevLeft(x, y) + right(x, y)
+          : (x, y) => prevLeft(x, y) - right(x, y)
+    }
+    return left
+  }
+
+  const parseTerm = (): EvalFn => {
+    let left = parseUnary()
+    while (true) {
+      const next = peek()
+      if (next?.kind === 'op' && (next.value === '*' || next.value === '/')) {
+        consume()
+        const right = parseUnary()
+        const prevLeft = left
+        left =
+          next.value === '*'
+            ? (x, y) => prevLeft(x, y) * right(x, y)
+            : (x, y) => prevLeft(x, y) / right(x, y)
+      } else if (next && (next.kind === 'id' || next.kind === 'lparen')) {
+        const right = parseUnary()
+        const prevLeft = left
+        left = (x, y) => prevLeft(x, y) * right(x, y)
+      } else {
+        break
+      }
+    }
+    return left
+  }
+
+  const parseUnary = (): EvalFn => {
+    const next = peek()
+    if (next?.kind === 'op' && (next.value === '+' || next.value === '-')) {
+      consume()
+      const inner = parseUnary()
+      return next.value === '-' ? (x, y) => -inner(x, y) : inner
+    }
+    return parsePower()
+  }
+
+  const parsePower = (): EvalFn => {
+    const base = parsePrimary()
+    const next = peek()
+    if (next?.kind === 'op' && next.value === '^') {
+      consume()
+      const exponent = parseUnary()
+      return (x, y) => Math.pow(base(x, y), exponent(x, y))
+    }
+    return base
+  }
+
+  const parsePrimary = (): EvalFn => {
+    const tok = peek()
+    if (!tok) throw new Error('Unexpected end of expression.')
+    if (tok.kind === 'num') {
+      consume()
+      const val = tok.value
+      return () => val
+    }
+    if (tok.kind === 'lparen') {
+      consume()
+      const inner = parseExpr()
+      if (peek()?.kind !== 'rparen') throw new Error('Unclosed "(" in equation.')
+      consume()
+      return inner
+    }
+    if (tok.kind === 'id') {
+      consume()
+      const name = tok.value
+      if (name === 'x') return (x) => x
+      if (name === 'y') return (_x, y) => y
+      if (name === 'e' || name === 'E') return () => Math.E
+      if (name === 'pi') return () => Math.PI
+
+      const fn = MATH_FUNCTIONS[name]
+      if (fn && peek()?.kind === 'lparen') {
+        consume()
+        const arg = parseExpr()
+        if (peek()?.kind !== 'rparen') throw new Error(`Missing ")" after ${name}(...`)
+        consume()
+        return (x, y) => fn(arg(x, y))
+      }
+      throw new Error(`Unsupported symbol "${name}". Use x, y, and standard functions.`)
+    }
+    throw new Error('Unexpected token in equation.')
+  }
+
+  const evaluator = parseExpr()
+  if (pos < tokens.length) {
+    throw new Error('Unexpected trailing input in equation.')
+  }
+  return evaluator
+}
+
+export function sampleSurfaceLocally(
+  equation: string,
   domain: Graph3DDomain,
   steps = 40,
+  zClip = Z_CLIP_LIMIT,
 ): SampledSurfaceGrid {
+  const fn = compileLocalMathEvaluator(equation)
   const xs: number[] = []
   const ys: number[] = []
   const zs: (number | null)[][] = []
   let zMin = Number.POSITIVE_INFINITY
   let zMax = Number.NEGATIVE_INFINITY
+  let validPoints = 0
 
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps
@@ -58,33 +260,47 @@ export function sampleFallbackParaboloid(
     const row: (number | null)[] = []
     for (let c = 0; c <= steps; c += 1) {
       const x = xs[c]
-      const z = (x * x + y * y) * 0.2
-      const clamped = Math.max(-Z_CLIP_LIMIT, Math.min(Z_CLIP_LIMIT, z))
-      row.push(clamped)
-      if (clamped < zMin) zMin = clamped
-      if (clamped > zMax) zMax = clamped
+      const raw = fn(x, y)
+      if (!Number.isFinite(raw) || Math.abs(raw) > zClip) {
+        row.push(null)
+      } else {
+        row.push(raw)
+        validPoints += 1
+        if (raw < zMin) zMin = raw
+        if (raw > zMax) zMax = raw
+      }
     }
     zs.push(row)
+  }
+
+  if (validPoints === 0) {
+    throw new Error('No finite real-valued points exist in the selected domain.')
   }
 
   return {
     xs,
     ys,
     zs,
-    zMin: Number.isFinite(zMin) ? zMin : 0,
-    zMax: Number.isFinite(zMax) ? zMax : 1,
+    zMin,
+    zMax,
   }
 }
 
+export function sampleFallbackParaboloid(
+  domain: Graph3DDomain,
+  steps = 40,
+): SampledSurfaceGrid {
+  return sampleSurfaceLocally('0.2 * (x^2 + y^2)', domain, steps)
+}
+
 function heightToColor(normalizedT: number): THREE.Color {
-  // Smooth cool-to-warm mathematical colormap: indigo -> cyan -> emerald -> amber -> rose
   const t = Math.max(0, Math.min(1, normalizedT))
   const stops: [number, number, number][] = [
-    [0.24, 0.23, 0.72], // deep indigo
-    [0.06, 0.65, 0.82], // cyan
-    [0.14, 0.77, 0.48], // emerald
-    [0.96, 0.66, 0.14], // amber
-    [0.90, 0.25, 0.34], // rose
+    [0.24, 0.23, 0.72],
+    [0.06, 0.65, 0.82],
+    [0.14, 0.77, 0.48],
+    [0.96, 0.66, 0.14],
+    [0.9, 0.25, 0.34],
   ]
   const scaled = t * (stops.length - 1)
   const idx = Math.min(stops.length - 2, Math.floor(scaled))

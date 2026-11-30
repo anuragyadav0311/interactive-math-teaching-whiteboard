@@ -825,6 +825,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             {workspaceMode !== 'board' ? (
               <Graph3DWorkspace
                 graph={graph3d}
+                isAuthenticated={isAuthenticated}
                 canWrite={canViewerWrite}
                 onUpdateGraph={(patch) => {
                   setGraph3d((prev) => ({ ...prev, ...patch }))

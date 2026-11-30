@@ -1496,6 +1496,80 @@
   background: #f8fafc;
 }
 
+.graph3d-equation-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 14px;
+  background: #f8fafc;
+  border-block-end: 1px solid #e5e7eb;
+}
+
+.graph3d-eq-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.graph3d-eq-field input {
+  inline-size: 190px;
+  padding: 5px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  color: #0f172a;
+}
+
+.graph3d-domain-inputs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.graph3d-bound-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.graph3d-bound-field input {
+  inline-size: 54px;
+  padding: 4px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 0.78rem;
+  color: #0f172a;
+}
+
+.graph3d-presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.graph3d-error-strip {
+  flex: 0 0 auto;
+  padding: 6px 14px;
+  background: #fef2f2;
+  border-block-end: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
 .graph3d-toolbar {
   flex: 0 0 auto;
   display: flex;
