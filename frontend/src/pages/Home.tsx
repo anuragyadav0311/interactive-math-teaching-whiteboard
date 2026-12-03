@@ -111,11 +111,9 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
           <div className="hero-badge-row" aria-label="Platform capabilities">
             <span className="pill-badge pill-active">Excalidraw 2D Board Ready</span>
             <span className="pill-badge pill-active">Classroom &amp; Permissions UI</span>
-            <span className={isAuthenticated ? 'pill-badge pill-active' : 'pill-badge'}>
-              {isAuthenticated
-                ? 'Backend Connected (FastAPI + JWT)'
-                : 'Offline Demo Mode — Sign In for Backend Persistence'}
-            </span>
+            {isAuthenticated ? (
+              <span className="pill-badge pill-active">Signed in</span>
+            ) : null}
           </div>
         </section>
 
@@ -309,11 +307,10 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
           </article>
         </section>
 
+        {rooms.length > 0 ? (
         <section className="rooms-preview-section" aria-labelledby="active-rooms-heading">
           <div className="section-heading-row">
-            <h2 id="active-rooms-heading">
-              {isAuthenticated ? 'Your Classrooms' : 'Sample Classrooms (Offline Demo)'}
-            </h2>
+            <h2 id="active-rooms-heading">Your Classrooms</h2>
             <RouterLink to="/dashboard" className="text-link">
               View all in Dashboard →
             </RouterLink>
@@ -330,6 +327,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
             ))}
           </ul>
         </section>
+        ) : null}
       </main>
 
       <ShareRoomDialog

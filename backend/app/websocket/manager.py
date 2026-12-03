@@ -1,8 +1,13 @@
 from collections import defaultdict
+from datetime import datetime, timezone
 import json
 from typing import Any
 
 from fastapi import WebSocket, status
+
+
+def _utc_iso_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 class RoomConnectionManager:
@@ -22,6 +27,11 @@ class RoomConnectionManager:
         self._highlights: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
         # Equation objects on board: room_id -> list of EquationObject dicts
         self._equations: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        # Hand raises: room_id -> user_id -> { userId, userName, requestedAt }
+        # Ephemeral like presence: a request is a live signal to the teacher, not
+        # a record. Nothing here survives a process restart, and nothing is
+        # written to the database.
+        self._hands: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
 
     async def connect(self, room_id: str, user_id: str, websocket: WebSocket) -> None:
         """Register an already-accepted socket.
@@ -116,6 +126,58 @@ class RoomConnectionManager:
             return False
         return room_hl.pop(user_id, None) is not None
 
+    # --- Hand raises -------------------------------------------------------
+    #
+    # A hand raise is a request for attention, never a permission. Nothing in
+    # this section touches authorization: only the teacher's explicit action
+    # (the permissions endpoint) can change what a student may do.
+
+    def raise_hand(self, room_id: str, user_id: str, user_name: str) -> dict[str, Any]:
+        """Record a pending request. Idempotent: a repeat keeps the original time."""
+        existing = self._hands[room_id].get(user_id)
+        if existing is not None:
+            return dict(existing)
+        entry = {
+            "userId": user_id,
+            "userName": user_name,
+            "requestedAt": _utc_iso_now(),
+        }
+        self._hands[room_id][user_id] = entry
+        return dict(entry)
+
+    def clear_hand(self, room_id: str, user_id: str) -> bool:
+        room_hands = self._hands.get(room_id)
+        if not room_hands:
+            return False
+        return room_hands.pop(user_id, None) is not None
+
+    def get_hands(self, room_id: str) -> list[dict[str, Any]]:
+        """Pending requests, oldest first, so the teacher sees them in order."""
+        entries = self._hands.get(room_id) or {}
+        return [dict(entry) for entry in sorted(entries.values(), key=lambda e: e["requestedAt"])]
+
+    async def broadcast_hand_state(
+        self,
+        room_id: str,
+        room_code: str,
+        *,
+        actor_id: str,
+    ) -> None:
+        """Publish the pending-request list to admitted sockets only.
+
+        ``broadcast_to_room`` targets the admitted bucket, so a waiting-room
+        socket never learns that a request exists or who raised it.
+        """
+        await self.broadcast_to_room(
+            room_id,
+            {
+                "type": "HAND_STATE",
+                "roomId": room_code,
+                "senderId": actor_id,
+                "payload": {"requests": self.get_hands(room_id)},
+            },
+        )
+
     def get_equations(self, room_id: str) -> list[dict[str, Any]]:
         return [dict(eq) for eq in self._equations.get(room_id, [])]
 
@@ -165,6 +227,7 @@ class RoomConnectionManager:
         self._equations.pop(room_id, None)
         self._highlights.pop(room_id, None)
         self._waiting.pop(room_id, None)
+        self._hands.pop(room_id, None)
 
     async def close_room(self, room_id: str, message: dict[str, Any]) -> None:
         """Notify and close every socket in a room, then release its state.

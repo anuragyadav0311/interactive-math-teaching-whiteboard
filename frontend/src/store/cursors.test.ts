@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CURSOR_SEND_INTERVAL_MS,
+  CURSOR_TTL_MS,
+  cursorColorFor,
+  pruneCursors,
+  removeCursor,
+  retainOnlineCursors,
+  shouldSendCursor,
+  upsertCursor,
+  type CursorMap,
+} from './cursors.ts'
+
+const cursor = (userId: string, updatedAt = 1000) => ({
+  userId,
+  userName: userId.toUpperCase(),
+  x: 10,
+  y: 20,
+  updatedAt,
+})
+
+describe('cursor colours', () => {
+  it('are stable for the same participant', () => {
+    expect(cursorColorFor('usr_abc')).toBe(cursorColorFor('usr_abc'))
+  })
+
+  it('are deterministic across clients (pure function of the id)', () => {
+    // Pinned: every client must colour the same participant identically without
+    // the server sending a colour, so a change here is a visible contract change.
+    expect(cursorColorFor('usr_abc')).toBe('#0ea5e9')
+  })
+
+  it('differ between participants', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']
+    const colours = new Set(ids.map(cursorColorFor))
+    expect(colours.size).toBeGreaterThan(1)
+  })
+})
+
+describe('cursor bookkeeping', () => {
+  it('adds and replaces by user id', () => {
+    let map: CursorMap = {}
+    map = upsertCursor(map, cursor('a'))
+    map = upsertCursor(map, { ...cursor('a'), x: 99, updatedAt: 2000 })
+    expect(Object.keys(map)).toEqual(['a'])
+    expect(map.a.x).toBe(99)
+  })
+
+  it('removes only the requested participant', () => {
+    const map = upsertCursor(upsertCursor({}, cursor('a')), cursor('b'))
+    const next = removeCursor(map, 'a')
+    expect(Object.keys(next)).toEqual(['b'])
+    expect(removeCursor(map, 'missing')).toBe(map)
+  })
+
+  it('drops cursors that have gone idle', () => {
+    const map = upsertCursor(upsertCursor({}, cursor('old', 1000)), cursor('fresh', 9000))
+    const next = pruneCursors(map, 10_000, CURSOR_TTL_MS)
+    expect(Object.keys(next)).toEqual(['fresh'])
+  })
+
+  it('returns the same reference when nothing is stale', () => {
+    const map = upsertCursor({}, cursor('a', 10_000))
+    expect(pruneCursors(map, 10_100)).toBe(map)
+  })
+
+  it('drops cursors for participants who are no longer connected', () => {
+    const map = upsertCursor(upsertCursor({}, cursor('a')), cursor('b'))
+    const next = retainOnlineCursors(map, ['b'])
+    expect(Object.keys(next)).toEqual(['b'])
+    expect(retainOnlineCursors(map, ['a', 'b'])).toBe(map)
+  })
+})
+
+describe('cursor throttling', () => {
+  it('allows a frame once the interval has elapsed', () => {
+    expect(shouldSendCursor(1000, 1000 + CURSOR_SEND_INTERVAL_MS)).toBe(true)
+    expect(shouldSendCursor(1000, 1000 + CURSOR_SEND_INTERVAL_MS - 1)).toBe(false)
+  })
+
+  it('sends the first frame immediately', () => {
+    expect(shouldSendCursor(0, Date.now())).toBe(true)
+  })
+})

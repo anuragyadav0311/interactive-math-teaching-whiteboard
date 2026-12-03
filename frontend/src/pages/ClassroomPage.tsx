@@ -1,6 +1,15 @@
 import { viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { ClassroomHeader } from '../components/Classroom/ClassroomHeader.tsx'
 import {
   initialSidebarOpen,
@@ -12,6 +21,7 @@ import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { EquationEditor } from '../components/Equation/EquationEditor.tsx'
+import { BoardToolbar } from '../components/Whiteboard/BoardToolbar.tsx'
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
   WhiteboardSyncController,
@@ -23,10 +33,30 @@ import { navigateTo } from '../router/routes.ts'
 import { getStoredAuthToken } from '../services/api.ts'
 import {
   ClassroomWebSocketClient,
+  type HandRequest,
   type SocketConnectionStatus,
 } from '../services/websocket.ts'
 import { normalizeRoomCode } from '../store/classroomStore.ts'
+import {
+  clampSidebarWidth,
+  parseStoredSidebarWidth,
+  SIDEBAR_DEFAULT_WIDTH,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+  SIDEBAR_WIDTH_STORAGE_KEY,
+  widthFromDrag,
+  widthFromKey,
+} from '../store/classroomLayout.ts'
+import { findOwnRequest, parseHandRequests } from '../store/handRequests.ts'
+import {
+  pruneCursors,
+  retainOnlineCursors,
+  shouldSendCursor,
+  upsertCursor,
+  type CursorMap,
+} from '../store/cursors.ts'
 import { useClassroom } from '../store/useClassroom.ts'
+import { useTheme } from '../store/useTheme.ts'
 import type {
   EquationObject,
   HighlightLayerMap,
@@ -52,9 +82,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     getRoomByCode,
     refreshRoom,
     joinRoom,
-    switchRolePreview,
     setStudentWritePermission,
     setStudentHighlightPermission,
+    grantStudentAccess,
     revokeAllStudentWrite,
     addDemoStudent,
     removeRoomMember,
@@ -67,18 +97,33 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     applyPermissionEvent,
   } = useClassroom()
 
+  const { theme } = useTheme()
   const normalizedRoomId = normalizeRoomCode(roomId)
   const room = getRoomByCode(normalizedRoomId)
 
   // Below 900px the roster becomes an overlay, so opening it by default would
   // hide the board the teacher just created.
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => initialSidebarOpen(isWideViewport()))
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    try {
+      return parseStoredSidebarWidth(window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY))
+    } catch {
+      return SIDEBAR_DEFAULT_WIDTH
+    }
+  })
+  // Distraction-free board: the header is hidden and the toolbar floats.
+  const [isFocusMode, setIsFocusMode] = useState(false)
+  const [isFocusMenuOpen, setIsFocusMenuOpen] = useState(false)
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
   const [endedByName, setEndedByName] = useState('')
   const [removedByName, setRemovedByName] = useState('')
   const [guestName, setGuestName] = useState(currentUser.name)
   const [syncNotice, setSyncNotice] = useState('')
+  // Pending hand raises for this room. Server-owned; this is a mirror only.
+  const [handRequests, setHandRequests] = useState<HandRequest[]>([])
+  // Other participants' cursors. Ephemeral and local: never persisted.
+  const [cursors, setCursors] = useState<CursorMap>({})
   const [connectionStatus, setConnectionStatus] =
     useState<SocketConnectionStatus>('disconnected')
   const [actionError, setActionError] = useState('')
@@ -97,6 +142,93 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const joinForm = useAccessibleForm()
 
   const sidebarToggleRef = useRef<HTMLButtonElement | null>(null)
+  const lastCursorSentRef = useRef(0)
+  const resizeStartRef = useRef<{ startX: number; startWidth: number } | null>(null)
+
+  // Remember the roster width between visits.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(sidebarWidth))
+    } catch {
+      // Private mode: the width still applies for this session.
+    }
+  }, [sidebarWidth])
+
+  const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    resizeStartRef.current = { startX: event.clientX, startWidth: sidebarWidth }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = resizeStartRef.current
+    if (!start) return
+    setSidebarWidth(widthFromDrag(start.startWidth, start.startX, event.clientX))
+  }
+
+  const handleResizePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    resizeStartRef.current = null
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    } catch {
+      // Capture may already be gone if the pointer left the window.
+    }
+  }
+
+  const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const next = widthFromKey(sidebarWidth, event.key)
+    if (next === null) return
+    event.preventDefault()
+    setSidebarWidth(clampSidebarWidth(next))
+  }
+
+  // Deliberately in-page only: requesting browser fullscreen moved the whole
+  // document into a separate macOS Space/window, which is disruptive in a
+  // classroom. Hiding the chrome here gives the same focus without that.
+  const enterFocusMode = useCallback(() => {
+    setIsFocusMode(true)
+    setIsFocusMenuOpen(false)
+    // Start with nothing but the board; the options menu reveals the roster.
+    setIsSidebarOpen(false)
+  }, [setIsFocusMode, setIsFocusMenuOpen, setIsSidebarOpen])
+
+  const exitFocusMode = useCallback(() => {
+    setIsFocusMode(false)
+    setIsFocusMenuOpen(false)
+  }, [setIsFocusMode, setIsFocusMenuOpen])
+
+  useEffect(() => {
+    if (!isFocusMode) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (document.querySelector('dialog[open]')) return
+      exitFocusMode()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [isFocusMode, exitFocusMode])
+
+  /**
+   * Share this participant's pointer. Throttled here rather than in the client
+   * so the interval is visible next to the board code that drives it.
+   */
+  const handlePointerUpdate = (pointer: { x: number; y: number }) => {
+    if (!isAuthenticated || !wsClientRef.current) return
+    if (!Number.isFinite(pointer.x) || !Number.isFinite(pointer.y)) return
+    const now = Date.now()
+    if (!shouldSendCursor(lastCursorSentRef.current, now)) return
+    lastCursorSentRef.current = now
+    wsClientRef.current.sendCursorMove(pointer.x, pointer.y)
+  }
+
+  // Cursors go stale silently when someone closes their laptop, so idle entries
+  // are swept on a timer rather than waiting for a "leave" frame.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setCursors((prev) => pruneCursors(prev, Date.now()))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const closeSidebar = useCallback(() => {
     setIsSidebarOpen(false)
@@ -181,6 +313,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'MEMBER_REMOVED') {
           setRemovedByName(event.payload.removedBy || 'the host')
+          setHandRequests([])
           evictLocalMember(roomCode, currentUser.id)
           client.disconnect()
           return
@@ -289,9 +422,44 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'USER_PRESENCE') {
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
+          // Someone who left should not leave a cursor frozen on the board.
+          setCursors((prev) => retainOnlineCursors(prev, event.payload.onlineUserIds))
           if (event.payload.refreshMembers) {
             void refreshRoom(roomCode)
           }
+          return
+        }
+
+        if (event.type === 'CURSOR_UPDATE') {
+          const { userId, userName, x, y } = event.payload
+          // The server derives identity, but this payload still crossed the
+          // network, so it is validated before it becomes render state.
+          if (
+            typeof userId !== 'string' ||
+            userId.length === 0 ||
+            typeof x !== 'number' ||
+            typeof y !== 'number' ||
+            !Number.isFinite(x) ||
+            !Number.isFinite(y)
+          ) {
+            return
+          }
+          setCursors((prev) =>
+            upsertCursor(prev, {
+              userId,
+              userName: typeof userName === 'string' && userName ? userName : 'Participant',
+              x,
+              y,
+              updatedAt: Date.now(),
+            }),
+          )
+          return
+        }
+
+        if (event.type === 'HAND_STATE') {
+          // Full-list snapshot from the server, so reconnect and duplicate
+          // frames all converge on the same queue.
+          setHandRequests(parseHandRequests(event.payload?.requests))
           return
         }
 
@@ -729,7 +897,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                   ? connectionStatus === 'connected'
                     ? 'Connected to waiting room — awaiting host approval…'
                     : 'Connecting to waiting room…'
-                  : 'Offline Demo Waiting Room'}
+                  : 'Waiting Room'}
               </span>
             </div>
 
@@ -764,7 +932,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }
 
   return (
-    <div className="classroom-app">
+    <div
+      className={`classroom-app${isFocusMode ? ' is-focus-mode' : ''}${
+        isFocusMode && isSidebarOpen ? ' has-roster' : ''
+      }`}
+    >
+      {!isFocusMode ? (
       <ClassroomHeader
         room={room}
         viewerRole={effectiveRole}
@@ -776,18 +949,98 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         sidebarToggleRef={sidebarToggleRef}
         onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
         onOpenShare={() => setIsShareOpen(true)}
-        onSwitchRolePreview={switchRolePreview}
         onLeaveRoom={() => navigateTo('/dashboard')}
         onEndSession={() => setIsEndDialogOpen(true)}
+        canRaiseHand={isAuthenticated && !isEducatorView && myAdmissionStatus === 'ADMITTED'}
+        myRequestPending={findOwnRequest(handRequests, currentUser.id) !== null}
+        onRaiseHand={() => wsClientRef.current?.sendRaiseHand()}
+        onLowerHand={() => wsClientRef.current?.sendLowerHand()}
+        pendingRequestCount={handRequests.length}
       />
+      ) : null}
 
-      <p className="board-scope-note">
-        This board is shared with your class. Voice and video happen in your own
-        meeting app — this page does not host the call.
-      </p>
-
-      <div className="classroom-workspace">
+      <div
+        className="classroom-workspace"
+        style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` } as React.CSSProperties}
+      >
         <main id="main-content" tabIndex={-1} className="classroom-board-column">
+          <BoardToolbar
+            isHighlightMode={isHighlightMode}
+            canHighlight={canViewerHighlight}
+            canWrite={canViewerWrite}
+            isEducatorView={isEducatorView}
+            highlightColor={highlightColor}
+            highlightColors={HIGHLIGHT_COLORS}
+            myStrokeCount={myStrokes.length}
+            showClassHighlights={showClassHighlights}
+            totalHighlightCount={totalHighlightCount}
+            equationCount={equations.length}
+            onSelectBoardMode={() => setIsHighlightMode(false)}
+            onToggleHighlightMode={() => setIsHighlightMode((prev) => !prev)}
+            onSelectHighlightColor={setHighlightColor}
+            onUndoHighlight={() => updateMyHighlights(myStrokes.slice(0, -1))}
+            onClearMyHighlights={() => updateMyHighlights([])}
+            onToggleClassHighlights={() => setShowClassHighlights((prev) => !prev)}
+            onClearAllHighlights={() => {
+              setHighlightMap({})
+              if (isAuthenticated && wsClientRef.current) {
+                wsClientRef.current.sendClearAllHighlights()
+              }
+            }}
+            onAddEquation={() => {
+              setEditingEquation(null)
+              setIsEquationEditorOpen(true)
+            }}
+            isFocusMode={isFocusMode}
+            onToggleFocusMode={() => {
+              if (isFocusMode) exitFocusMode()
+              else enterFocusMode()
+            }}
+            leading={
+              isFocusMode ? (
+                <div className="focus-menu-wrap">
+                  <button
+                    type="button"
+                    className="tool-icon-btn"
+                    aria-expanded={isFocusMenuOpen}
+                    aria-controls={`${sidebarId}-focus-menu`}
+                    aria-label="Board options"
+                    title="Board options"
+                    onClick={() => setIsFocusMenuOpen((open) => !open)}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                      <path
+                        d="M2.5 4h11M2.5 8h11M2.5 12h11"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </button>
+                  {isFocusMenuOpen ? (
+                    <div
+                      id={`${sidebarId}-focus-menu`}
+                      className="focus-menu"
+                      role="group"
+                      aria-label="Board options"
+                    >
+                      <button
+                        type="button"
+                        className="focus-menu-item"
+                        onClick={() => setIsSidebarOpen((open) => !open)}
+                      >
+                        {isSidebarOpen ? 'Hide students' : 'Show students'}
+                      </button>
+                      <button type="button" className="focus-menu-item" onClick={exitFocusMode}>
+                        Exit full screen
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : undefined
+            }
+          />
+
           <ExcalidrawWrapper
             viewModeEnabled={!canViewerWrite}
             roomCode={room.roomCode}
@@ -816,122 +1069,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onDeleteEquation={handleDeleteEquation}
             onExcalidrawAPI={handleExcalidrawAPI}
             onSceneChange={handleSceneChange}
+            cursors={cursors}
+            onPointerUpdate={handlePointerUpdate}
+            theme={theme}
           />
 
-          <div className="classroom-tools-bar" role="region" aria-label="Classroom tools">
-            <div className="tools-bar-group">
-              <button
-                type="button"
-                className={!isHighlightMode ? 'tool-pill is-current' : 'tool-pill'}
-                aria-pressed={!isHighlightMode}
-                onClick={() => setIsHighlightMode(false)}
-              >
-                2D Board
-              </button>
-
-              <button
-                type="button"
-                className={isHighlightMode ? 'tool-pill is-current' : 'tool-pill'}
-                aria-pressed={isHighlightMode}
-                disabled={!canViewerHighlight}
-                onClick={() => setIsHighlightMode((prev) => !prev)}
-              >
-                {canViewerHighlight ? 'Highlight Layer' : 'Highlight Disabled'}
-              </button>
-
-              {isHighlightMode && canViewerHighlight ? (
-                <div className="highlight-controls" role="group" aria-label="Highlight color">
-                  {HIGHLIGHT_COLORS.map((swatch) => (
-                    <button
-                      key={swatch.hex}
-                      type="button"
-                      className={
-                        highlightColor === swatch.hex
-                          ? 'color-swatch-btn is-selected'
-                          : 'color-swatch-btn'
-                      }
-                      aria-label={`Highlight color ${swatch.name}`}
-                      aria-pressed={highlightColor === swatch.hex}
-                      onClick={() => setHighlightColor(swatch.hex)}
-                    >
-                      <span
-                        className="color-swatch-dot"
-                        style={{ backgroundColor: swatch.hex }}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-
-              {myStrokes.length > 0 ? (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-xs"
-                    onClick={() => updateMyHighlights(myStrokes.slice(0, -1))}
-                  >
-                    Undo Highlight
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-xs"
-                    onClick={() => updateMyHighlights([])}
-                  >
-                    Clear Mine ({myStrokes.length})
-                  </button>
-                </>
-              ) : null}
-
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs"
-                aria-pressed={showClassHighlights}
-                onClick={() => setShowClassHighlights((prev) => !prev)}
-              >
-                {showClassHighlights ? 'Hide Class Highlights' : 'Show Class Highlights'}
-              </button>
-
-              {isEducatorView && totalHighlightCount > 0 ? (
-                <button
-                  type="button"
-                  className="btn btn-danger-soft btn-xs"
-                  onClick={() => {
-                    setHighlightMap({})
-                    if (isAuthenticated && wsClientRef.current) {
-                      wsClientRef.current.sendClearAllHighlights()
-                    }
-                  }}
-                >
-                  Clear All ({totalHighlightCount})
-                </button>
-              ) : null}
-
-              <button
-                type="button"
-                className="tool-pill"
-                disabled={!canViewerWrite}
-                onClick={() => {
-                  setEditingEquation(null)
-                  setIsEquationEditorOpen(true)
-                }}
-              >
-                {equations.length > 0
-                  ? `+ Add Equation (${equations.length})`
-                  : '+ Add Equation'}
-              </button>
-            </div>
-
-            <p className="tools-bar-hint">
-              {isHighlightMode
-                ? 'Drawing on personal Layer 2 overlay.'
-                : isAuthenticated
-                  ? connectionStatus === 'connected'
-                    ? 'Live WebSocket board sync & presence active.'
-                    : 'Connecting to live classroom WebSocket…'
-                  : 'Offline Demo Mode · Sign in for live multi-user WebSocket sync.'}
-            </p>
-          </div>
         </main>
 
         {isSidebarOpen ? (
@@ -942,6 +1084,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               className="sidebar-backdrop"
               aria-hidden="true"
               onClick={closeSidebar}
+            />
+            <div
+              className="sidebar-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize participant panel"
+              aria-valuenow={sidebarWidth}
+              aria-valuemin={SIDEBAR_MIN_WIDTH}
+              aria-valuemax={SIDEBAR_MAX_WIDTH}
+              tabIndex={0}
+              onPointerDown={handleResizePointerDown}
+              onPointerMove={handleResizePointerMove}
+              onPointerUp={handleResizePointerUp}
+              onPointerCancel={handleResizePointerUp}
+              onKeyDown={handleResizeKeyDown}
             />
             <PermissionPanel
               id={sidebarId}
@@ -971,6 +1128,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 void removeRoomMember(room.roomCode, userId)
               }}
               onOpenShare={() => setIsShareOpen(true)}
+              handRequests={isEducatorView ? handRequests : []}
+              onGrantWrite={(userId) => {
+                void grantStudentAccess(room.roomCode, userId, 'write')
+              }}
+              onGrantHighlight={(userId) => {
+                void grantStudentAccess(room.roomCode, userId, 'highlight')
+              }}
+              onDismissRequest={(userId) => {
+                wsClientRef.current?.sendResolveHand(userId)
+              }}
             />
           </>
         ) : null}

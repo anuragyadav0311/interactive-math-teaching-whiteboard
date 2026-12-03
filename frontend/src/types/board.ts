@@ -6,6 +6,12 @@ export interface BoardPermissionSummary {
   isEducator: boolean
 }
 
+/** A selectable pen colour for the personal highlight layer. */
+export interface HighlightColorOption {
+  name: string
+  hex: string
+}
+
 export interface HighlightPoint {
   x: number
   y: number

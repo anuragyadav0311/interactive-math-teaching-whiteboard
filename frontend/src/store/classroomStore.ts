@@ -66,111 +66,23 @@ export function buildInviteUrl(token: string): string {
   return `${window.location.origin}/join/${encodeURIComponent(token)}`
 }
 
+/**
+ * The signed-out starting point.
+ *
+ * This used to seed a fake classroom ("Dr. Priya Nair", invented students) so the
+ * app looked populated before sign-in. That demo data was the least professional
+ * thing on the site, so the starting state is simply empty: the product shows real
+ * classrooms or an honest empty state.
+ */
 export function createInitialStoreState(): ClassroomStoreState {
-  const educatorId = 'usr_educator_demo'
-  const now = new Date().toISOString()
-
-  const seededRooms: ClassroomRoom[] = [
-    {
-      id: 'MATH-401',
-      roomCode: 'MATH-401',
-      name: 'Multivariable Calculus — Partial Derivatives',
-      subject: 'Calculus III',
-      ownerId: educatorId,
-      ownerName: 'Dr. Priya Nair',
-      active: true,
-      createdAt: now,
-      members: [
-        {
-          id: 'mem_edu_401',
-          roomId: 'MATH-401',
-          userId: educatorId,
-          name: 'Dr. Priya Nair',
-          role: 'EDUCATOR',
-          admissionStatus: 'ADMITTED',
-          status: 'online',
-          permissions: { ...EDUCATOR_PERMISSIONS },
-          joinedAt: now,
-        },
-        {
-          id: 'mem_stu_1',
-          roomId: 'MATH-401',
-          userId: 'usr_student_1',
-          name: 'Aarav Patel',
-          role: 'STUDENT',
-          admissionStatus: 'ADMITTED',
-          status: 'online',
-          permissions: { ...DEFAULT_STUDENT_PERMISSIONS },
-          joinedAt: now,
-        },
-        {
-          id: 'mem_stu_2',
-          roomId: 'MATH-401',
-          userId: 'usr_student_2',
-          name: 'Maya Lin',
-          role: 'STUDENT',
-          admissionStatus: 'ADMITTED',
-          status: 'online',
-          permissions: { ...DEFAULT_STUDENT_PERMISSIONS, canWrite: true },
-          joinedAt: now,
-        },
-        {
-          id: 'mem_stu_3',
-          roomId: 'MATH-401',
-          userId: 'usr_student_3',
-          name: 'Sofia Garcia',
-          role: 'STUDENT',
-          admissionStatus: 'WAITING',
-          status: 'online',
-          permissions: { ...DEFAULT_STUDENT_PERMISSIONS },
-          joinedAt: now,
-        },
-      ],
-    },
-    {
-      id: 'MATH-215',
-      roomCode: 'MATH-215',
-      name: 'Linear Algebra — Eigenvalues & Eigenvectors',
-      subject: 'Linear Algebra',
-      ownerId: educatorId,
-      ownerName: 'Dr. Priya Nair',
-      active: true,
-      createdAt: now,
-      members: [
-        {
-          id: 'mem_edu_215',
-          roomId: 'MATH-215',
-          userId: educatorId,
-          name: 'Dr. Priya Nair',
-          role: 'EDUCATOR',
-          admissionStatus: 'ADMITTED',
-          status: 'online',
-          permissions: { ...EDUCATOR_PERMISSIONS },
-          joinedAt: now,
-        },
-        {
-          id: 'mem_stu_4',
-          roomId: 'MATH-215',
-          userId: 'usr_student_4',
-          name: 'Noah Kim',
-          role: 'STUDENT',
-          admissionStatus: 'ADMITTED',
-          status: 'online',
-          permissions: { ...DEFAULT_STUDENT_PERMISSIONS },
-          joinedAt: now,
-        },
-      ],
-    },
-  ]
-
   return {
     currentUser: {
-      id: educatorId,
-      name: 'Dr. Priya Nair',
-      email: 'priya.nair@mathclass.edu',
-      role: 'EDUCATOR',
+      id: 'usr_anonymous',
+      name: 'Guest',
+      email: '',
+      role: 'STUDENT',
     },
-    rooms: seededRooms,
+    rooms: [],
   }
 }
 

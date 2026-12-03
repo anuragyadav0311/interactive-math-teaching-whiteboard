@@ -1,15 +1,113 @@
+/* ---------------------------------------------------------------------------
+   Theme tokens
+   ---------------------------------------------------------------------------
+   Every neutral and status colour in this file resolves through these tokens,
+   so the whole site — not just the board — can switch to dark. `data-theme` is
+   set on <html> by ThemeProvider. Light values are the original palette.
+--------------------------------------------------------------------------- */
+:root {
+  --app-bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --surface-muted-2: #f1f5f9;
+  --border: #e5e7eb;
+  --border-soft: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text: #111827;
+  --text-strong: #334155;
+  --text-muted: #475569;
+  --text-subtle: #64748b;
+  --accent: #4f46e5;
+  /* Filled accent surfaces carry white text, so they stay dark in both themes. */
+  --accent-solid: #4f46e5;
+  --accent-soft: #eef2ff;
+  --accent-soft-2: #e0e7ff;
+  --accent-ink: #3730a3;
+  --accent-ink-2: #4338ca;
+  --accent-border: #c7d2fe;
+  --warn-bg: #fffbeb;
+  --warn-chip-bg: #fef3c7;
+  --warn-ink: #92400e;
+  --danger-bg: #fef2f2;
+  --danger-bg-strong: #fee2e2;
+  --danger-ink: #b91c1c;
+  --danger-border: #fecaca;
+  --ok-bg: #ecfdf5;
+  --ok-chip-bg: #d1fae5;
+  --ok-ink: #065f46;
+  --ok-border: #6ee7b7;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-panel: 0 12px 28px rgba(15, 23, 42, 0.14);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --app-bg: #0b1120;
+  --surface: #111827;
+  --surface-muted: #0f172a;
+  --surface-muted-2: #1a2333;
+  --border: #1f2937;
+  --border-soft: #273244;
+  --border-strong: #334155;
+  --text: #e5e7eb;
+  --text-strong: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-subtle: #94a3b8;
+  --accent: #818cf8;
+  --accent-solid: #4f46e5;
+  --accent-soft: #1e1b4b;
+  --accent-soft-2: #312e81;
+  --accent-ink: #c7d2fe;
+  --accent-ink-2: #a5b4fc;
+  --accent-border: #3730a3;
+  --warn-bg: #2a2110;
+  --warn-chip-bg: #3a2d12;
+  --warn-ink: #fbbf24;
+  --danger-bg: #2a1416;
+  --danger-bg-strong: #3a1a1d;
+  --danger-ink: #fca5a5;
+  --danger-border: #7f1d1d;
+  --ok-bg: #0f2419;
+  --ok-chip-bg: #14301f;
+  --ok-ink: #6ee7b7;
+  --ok-border: #14532d;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-panel: 0 12px 28px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+/* Surfaces that were plain white/near-white follow the theme automatically via
+   the tokens above; these rules cover the few places that need a real override. */
+[data-theme='dark'] .whiteboard,
+[data-theme='dark'] .classroom-board-column {
+  background: var(--surface);
+}
+
+[data-theme='dark'] .btn-secondary {
+  background: var(--surface-muted-2);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+[data-theme='dark'] .btn-ghost:hover,
+[data-theme='dark'] .btn-secondary:hover {
+  background: var(--surface-muted);
+}
+
+[data-theme='dark'] .chip-btn.is-active,
+[data-theme='dark'] 
 /* Shared Shell & Navigation */
 .page-shell {
   min-block-size: 100dvh;
   display: flex;
   flex-direction: column;
-  background: #f6f7fb;
-  color: #111827;
+  background: var(--app-bg);
+  color: var(--text);
 }
 
 .site-header {
-  background: #ffffff;
-  border-block-end: 1px solid #e5e7eb;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
   padding-inline: 24px;
   padding-block: 10px;
 }
@@ -28,7 +126,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #111827;
+  color: var(--text);
   text-decoration: none;
   font-weight: 700;
   min-block-size: 40px;
@@ -40,7 +138,7 @@
   block-size: 36px;
   place-items: center;
   border-radius: 10px;
-  background: #4f46e5;
+  background: var(--accent-solid);
   color: #ffffff;
   font-size: 20px;
   flex-shrink: 0;
@@ -69,7 +167,7 @@
   padding-inline: 12px;
   padding-block: 6px;
   border-radius: 8px;
-  color: #475569;
+  color: var(--text-muted);
   text-decoration: none;
   font-weight: 600;
   font-size: 0.9375rem;
@@ -77,14 +175,14 @@
 }
 
 .nav-link:hover {
-  background: #f1f5f9;
-  color: #111827;
+  background: var(--surface-muted-2);
+  color: var(--text);
 }
 
 .nav-link[aria-current="page"] {
-  background: #eef2ff;
-  color: #3730a3;
-  border-block-end-color: #4f46e5;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-block-end-color: var(--accent);
 }
 
 .user-pill {
@@ -94,8 +192,8 @@
   padding-inline: 10px;
   padding-block: 6px;
   border-radius: 999px;
-  border: 1px solid #e5e7eb;
-  background: #f8fafc;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
 }
 
 .user-avatar {
@@ -104,7 +202,7 @@
   inline-size: 28px;
   block-size: 28px;
   border-radius: 50%;
-  background: #4f46e5;
+  background: var(--accent-solid);
   color: #ffffff;
   font-weight: 700;
   font-size: 0.8125rem;
@@ -124,7 +222,7 @@
 .user-role-tag {
   font-size: 0.75rem;
   font-weight: 700;
-  color: #4338ca;
+  color: var(--accent-ink-2);
 }
 
 /* Main Pages */
@@ -143,8 +241,8 @@
 }
 
 .hero-panel {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 28px;
   display: flex;
@@ -158,7 +256,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #4f46e5;
+  color: var(--accent);
 }
 
 .hero-panel h1,
@@ -172,7 +270,7 @@
 .hero-lead,
 .muted-copy {
   margin: 0;
-  color: #475569;
+  color: var(--text-muted);
   line-height: 1.5;
 }
 
@@ -187,15 +285,15 @@
   align-items: center;
   padding: 5px 12px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #334155;
+  background: var(--surface-muted-2);
+  color: var(--text-strong);
   font-size: 0.8125rem;
   font-weight: 600;
 }
 
 .pill-badge.pill-active {
-  background: #eef2ff;
-  color: #3730a3;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .two-col-grid {
@@ -205,8 +303,8 @@
 }
 
 .card {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 24px;
 }
@@ -239,12 +337,12 @@
 .field-group label {
   font-weight: 600;
   font-size: 0.9375rem;
-  color: #111827;
+  color: var(--text);
 }
 
 .field-hint {
   font-size: 0.8125rem;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .field-input {
@@ -253,24 +351,24 @@
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid #94a3b8;
-  background: #ffffff;
-  color: #111827;
+  background: var(--surface);
+  color: var(--text);
   font-size: max(1rem, 1em);
 }
 
 .field-input:is(:user-invalid, .is-invalid-field) {
-  border-color: #dc2626;
-  background: #fef2f2;
+  border-color: var(--danger-ink);
+  background: var(--danger-bg);
 }
 
 .field-input:user-valid {
-  border-color: #16a34a;
+  border-color: var(--ok-ink);
 }
 
 .field-error {
   margin: 2px 0 0;
   font-size: 0.875rem;
-  color: #b91c1c;
+  color: var(--danger-ink);
   font-weight: 500;
 }
 
@@ -284,9 +382,9 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: 10px;
-  background: #ecfdf5;
+  background: var(--ok-bg);
   border: 1px solid #a7f3d0;
-  color: #065f46;
+  color: var(--ok-ink);
   font-weight: 600;
   font-size: 0.9rem;
 }
@@ -295,9 +393,9 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: 10px;
-  background: #fef2f2;
+  background: var(--danger-bg);
   border: 1px solid #fecaca;
-  color: #991b1b;
+  color: var(--danger-ink);
   font-weight: 600;
   font-size: 0.9rem;
 }
@@ -307,8 +405,8 @@
   align-self: flex-start;
   padding: 4px;
   border-radius: 10px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: var(--surface-muted-2);
+  border: 1px solid var(--border-soft);
   gap: 4px;
 }
 
@@ -324,14 +422,14 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #4338ca;
+  color: var(--accent-ink-2);
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .btn-inline-link:hover {
-  background: #eef2ff;
+  background: var(--accent-soft);
 }
 
 /* Buttons */
@@ -370,7 +468,7 @@
 }
 
 .btn-primary {
-  background: #4f46e5;
+  background: var(--accent-solid);
   color: #ffffff;
 }
 
@@ -379,35 +477,35 @@
 }
 
 .btn-secondary {
-  background: #ffffff;
-  color: #1e293b;
-  border-color: #cbd5e1;
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #f8fafc;
+  background: var(--surface-muted);
 }
 
 .btn-ghost {
   background: transparent;
-  color: #334155;
+  color: var(--text-strong);
   border-color: transparent;
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background: #f1f5f9;
+  background: var(--surface-muted-2);
 }
 
 .btn-primary-soft {
-  background: #eef2ff;
-  color: #3730a3;
-  border-color: #c7d2fe;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-color: var(--accent-border);
 }
 
 .btn-danger-soft {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-color: #fecaca;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  border-color: var(--danger-border);
 }
 
 .btn-danger {
@@ -420,13 +518,13 @@
 }
 
 .btn-admit {
-  background: #ecfdf5;
-  color: #065f46;
-  border-color: #6ee7b7;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  border-color: var(--ok-border);
 }
 
 .btn-admit:hover:not(:disabled) {
-  background: #d1fae5;
+  background: var(--ok-chip-bg);
 }
 
 .roster-heading-row {
@@ -442,12 +540,12 @@
 }
 
 .waiting-heading {
-  color: #b45309;
+  color: var(--warn-ink);
 }
 
 .waiting-member-row {
   border-color: #fde68a;
-  background: #fffbeb;
+  background: var(--warn-bg);
 }
 
 .status-dot-waiting {
@@ -460,10 +558,89 @@
   align-items: center;
   padding: 2px 7px;
   border-radius: 999px;
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warn-chip-bg);
+  color: var(--warn-ink);
   font-size: 0.75rem;
   font-weight: 700;
+}
+
+/* M5: pending hand raises. Distinct from waiting-room amber so the educator can
+   tell "wants in" apart from "wants something now". */
+.request-alert-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft-2);
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.request-queue {
+  flex: 0 0 auto;
+  padding: 12px 14px;
+  border-block-end: 1px solid var(--border);
+  background: var(--accent-soft);
+}
+
+.request-queue-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.request-queue-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+
+.request-queue-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--accent-ink-2);
+}
+
+.request-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.request-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #c7d2fe;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.request-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The student's own raised state. */
+.btn-request.is-pending {
+  background: var(--accent-soft-2);
+  border-color: var(--accent-border);
+  color: var(--accent-ink);
 }
 
 .waiting-status-box {
@@ -472,15 +649,15 @@
   gap: 10px;
   padding: 12px 14px;
   border-radius: 10px;
-  background: #fffbeb;
+  background: var(--warn-bg);
   border: 1px solid #fde68a;
-  color: #92400e;
+  color: var(--warn-ink);
   font-weight: 600;
   font-size: 0.9375rem;
 }
 
 .room-status-ended {
-  color: #b91c1c;
+  color: var(--danger-ink);
 }
 
 .dialog-footer-split {
@@ -509,7 +686,7 @@
 }
 
 .text-link {
-  color: #4338ca;
+  color: var(--accent-ink-2);
   font-weight: 600;
   text-decoration: none;
 }
@@ -556,8 +733,8 @@
   align-items: center;
   padding: 3px 9px;
   border-radius: 6px;
-  background: #eef2ff;
-  color: #3730a3;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.8125rem;
   font-weight: 700;
@@ -570,13 +747,13 @@
   gap: 6px;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--text-strong);
 }
 
 .room-stats-line {
   margin: 0;
   font-size: 0.875rem;
-  color: #334155;
+  color: var(--text-strong);
   font-weight: 500;
 }
 
@@ -602,7 +779,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #f6f7fb;
+  background: var(--app-bg);
 }
 
 .classroom-header {
@@ -614,9 +791,9 @@
   justify-content: space-between;
   gap: 10px 16px;
   padding: 8px 18px;
-  border-block-end: 1px solid #e5e7eb;
-  background: #ffffff;
-  color: #111827;
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .classroom-header-left,
@@ -645,9 +822,9 @@
   flex-direction: column;
   gap: 2px;
   padding: 6px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
-  background: #ffffff;
+  background: var(--surface);
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
 }
 
@@ -660,7 +837,7 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #111827;
+  color: var(--text);
   font-size: 0.875rem;
   font-weight: 600;
   text-align: start;
@@ -668,15 +845,15 @@
 }
 
 .header-menu-item:hover {
-  background: #f1f5f9;
+  background: var(--surface-muted-2);
 }
 
 .header-menu-item-danger {
-  color: #b91c1c;
+  color: var(--danger-ink);
 }
 
 .header-menu-item-danger:hover {
-  background: #fef2f2;
+  background: var(--danger-bg);
 }
 
 /* M4: visible keyboard focus on every interactive surface. `:where()` keeps
@@ -696,7 +873,7 @@
   z-index: 100;
   padding: 10px 16px;
   border-radius: 0 0 10px 10px;
-  background: #4f46e5;
+  background: var(--accent-solid);
   color: #ffffff;
   font-weight: 700;
   text-decoration: none;
@@ -737,24 +914,17 @@
 }
 
 .access-badge-write {
-  background: #ecfdf5;
-  color: #065f46;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
   border: 1px solid #a7f3d0;
 }
 
 .access-badge-view {
-  background: #fffbeb;
-  color: #92400e;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
   border: 1px solid #fde68a;
 }
 
-.role-preview-switch {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 10px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-}
 
 .chip-btn {
   min-block-size: 30px;
@@ -762,15 +932,15 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #475569;
+  color: var(--text-muted);
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .chip-btn.is-active {
-  background: #ffffff;
-  color: #111827;
+  background: var(--surface);
+  color: var(--text);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
@@ -787,7 +957,7 @@
   min-block-size: 0;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .whiteboard {
@@ -795,15 +965,15 @@
   min-block-size: 0;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .board-readonly-banner {
   flex: 0 0 auto;
   padding: 6px 14px;
-  background: #fffbeb;
+  background: var(--warn-bg);
   border-block-end: 1px solid #fde68a;
-  color: #92400e;
+  color: var(--warn-ink);
   font-size: 0.8125rem;
   font-weight: 600;
   text-align: center;
@@ -812,32 +982,69 @@
 .board-sync-notice {
   flex: 0 0 auto;
   padding: 6px 14px;
-  background: #eef2ff;
+  background: var(--accent-soft);
   border-block-end: 1px solid #c7d2fe;
-  color: #3730a3;
+  color: var(--accent-ink);
   font-size: 0.8125rem;
   font-weight: 600;
   text-align: center;
 }
 
-.board-highlight-banner {
-  flex: 0 0 auto;
-  padding: 6px 14px;
-  background: #fefce8;
-  border-block-end: 1px solid #fde047;
-  color: #854d0e;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-align: center;
+
+/* M5: named cursors. Same stacking band as the highlight layer — above the
+   drawing canvas, below Excalidraw's own floating UI — so a cursor can never
+   cover the toolbar or any application chrome. Observation only. */
+.cursor-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
 }
 
+.remote-cursor {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: flex-start;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.remote-cursor-name {
+  margin-block-start: 12px;
+  margin-inline-start: -2px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* M5 fix: the highlight layer covers the board surface only.
+ *
+ * Excalidraw's own stacking inside the canvas host is:
+ *   canvas 1 · interactive canvas 2 · canvas buttons 3 · layer UI 4.
+ * The overlay used to sit at 5, i.e. above the drawing toolbar, so while it was
+ * capturing pointer events (highlight mode) it swallowed every click aimed at
+ * Excalidraw's tools. At 2 it stays above the canvas but below every vendor
+ * control, so those islands win hit-testing no matter what the overlay does.
+ *
+ * It is also confined to the canvas host, which contains no app chrome — the
+ * header, board toolbar, roster sidebar and dialogs are all outside this box —
+ * and `overflow: hidden` keeps strokes clipped to the board surface.
+ */
 .highlight-overlay-svg {
   position: absolute;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
-  z-index: 5;
+  z-index: 2;
   pointer-events: none;
+  overflow: hidden;
 }
 
 .highlight-overlay-svg.is-interactive {
@@ -870,13 +1077,13 @@
   block-size: 28px;
   border-radius: 999px;
   border: 2px solid transparent;
-  background: #ffffff;
+  background: var(--surface);
   cursor: pointer;
   padding: 0;
 }
 
 .color-swatch-btn.is-selected {
-  border-color: #111827;
+  border-color: var(--text);
 }
 
 .color-swatch-dot {
@@ -891,9 +1098,9 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  color: #334155;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-soft);
+  color: var(--text-strong);
   font-size: 0.8125rem;
   font-weight: 600;
 }
@@ -922,75 +1129,65 @@
   inset: 0;
 }
 
-.classroom-tools-bar {
+/* M5: one grouped toolbar for board controls, at the top of the board column
+   and adjacent to Excalidraw's own (non-relocatable) drawing island. It is in
+   normal flow, so it can never cover the board at any width. */
+.board-toolbar {
   flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 8px 16px;
-  border-block-start: 1px solid #e5e7eb;
-  background: #f8fafc;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  border-block-end: 1px solid var(--border);
+  background: var(--surface-muted);
 }
 
-.tools-bar-group {
+.board-toolbar-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.tool-pill {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 32px;
-  padding-inline: 12px;
-  border-radius: 8px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #334155;
+/* Thin separators keep the groups legible without extra chrome. */
+.board-toolbar-group + .board-toolbar-group {
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--border-soft);
 }
 
+
+
 .tool-pill.is-current {
-  background: #4f46e5;
-  border-color: #4f46e5;
+  background: var(--accent-solid);
+  border-color: var(--accent);
   color: #ffffff;
 }
 
-.tools-bar-hint {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: #475569;
+/* At narrow widths the status text is the first thing to go: the header's sync
+   pill already reports connection state, and the buttons must keep the row. */
+@media (max-width: 900px) {
+  .board-toolbar-group + .board-toolbar-group {
+    padding-inline-start: 10px;
+  }
 }
 
 /* Persistent scope note: the board is not the call. */
-.board-scope-note {
-  margin: 0;
-  padding: 6px 16px;
-  border-block-end: 1px solid #e2e8f0;
-  background: #f8fafc;
-  font-size: 0.8125rem;
-  color: #475569;
-  text-align: center;
-}
 
 /* Classroom Sidebar & Roster */
 .classroom-sidebar {
-  inline-size: 320px;
-  flex: 0 0 320px;
+  inline-size: var(--sidebar-width, 320px);
+  flex: 0 0 var(--sidebar-width, 320px);
   min-block-size: 0;
   display: flex;
   flex-direction: column;
-  border-inline-start: 1px solid #e5e7eb;
-  background: #ffffff;
+  border-inline-start: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .sidebar-header {
   padding: 14px 16px;
-  border-block-end: 1px solid #e5e7eb;
+  border-block-end: 1px solid var(--border);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1006,17 +1203,17 @@
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+  color: var(--text-muted);
   font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
 }
 
 .sidebar-close-btn:hover {
-  background: #f1f5f9;
-  color: #111827;
+  background: var(--surface-muted-2);
+  color: var(--text);
 }
 
 /* Backdrop for the roster overlay. Hidden while the panel is docked. */
@@ -1032,15 +1229,15 @@
 .sidebar-subtitle {
   margin: 0;
   font-size: 0.8125rem;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .self-permission-card {
   margin: 12px 16px 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-soft);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1074,7 +1271,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .member-list {
@@ -1089,8 +1286,8 @@
 .member-row {
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid #e5e7eb;
-  background: #ffffff;
+  border: 1px solid var(--border);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1100,7 +1297,7 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  background: #f8fafc;
+  background: var(--surface-muted);
 }
 
 .member-identity {
@@ -1142,7 +1339,7 @@
 
 .member-subtext {
   font-size: 0.75rem;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .member-perms-row {
@@ -1161,23 +1358,23 @@
 }
 
 .perm-tag-educator {
-  background: #eef2ff;
-  color: #3730a3;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .perm-tag-highlight {
-  background: #fefce8;
-  color: #854d0e;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
 }
 
 .perm-tag-write {
-  background: #ecfdf5;
-  color: #065f46;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
 }
 
 .perm-tag-muted {
-  background: #f8fafc;
-  color: #64748b;
+  background: var(--surface-muted);
+  color: var(--text-subtle);
 }
 
 .member-control-actions {
@@ -1189,14 +1386,14 @@
 .empty-roster-copy {
   margin: 0;
   font-size: 0.875rem;
-  color: #475569;
+  color: var(--text-muted);
   line-height: 1.45;
 }
 
 .sidebar-footer {
   padding: 12px 16px;
-  border-block-start: 1px solid #e5e7eb;
-  background: #f8fafc;
+  border-block-start: 1px solid var(--border);
+  background: var(--surface-muted);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1211,13 +1408,13 @@
 /* Native Modal Dialog */
 .classroom-dialog {
   padding: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-soft);
   border-radius: 16px;
   inline-size: min(92dvw, 480px);
   max-block-size: 90dvh;
   box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
-  background: #ffffff;
-  color: #111827;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .classroom-dialog[open] {
@@ -1258,20 +1455,20 @@
   justify-content: space-between;
   padding: 12px 14px;
   border-radius: 10px;
-  background: #eef2ff;
+  background: var(--accent-soft);
   border: 1px solid #c7d2fe;
 }
 
 .share-code-label {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #3730a3;
+  color: var(--accent-ink);
 }
 
 .share-code-value {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 1.125rem;
-  color: #312e81;
+  color: var(--accent-ink);
 }
 
 .copy-input-row {
@@ -1289,7 +1486,7 @@
   min-block-size: 20px;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #065f46;
+  color: var(--ok-ink);
 }
 
 .dialog-footer,
@@ -1337,9 +1534,9 @@
   padding: 8px 14px 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.94);
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong);
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
-  color: #0f172a;
+  color: var(--text);
 }
 
 .equation-card.is-readonly {
@@ -1349,7 +1546,7 @@
 }
 
 .equation-card.is-dragging {
-  border-color: #4f46e5;
+  border-color: var(--accent);
   box-shadow: 0 12px 28px rgba(79, 70, 229, 0.22);
 }
 
@@ -1362,9 +1559,9 @@
 
 .equation-drag-handle {
   appearance: none;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
-  color: #334155;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-muted);
+  color: var(--text-strong);
   border-radius: 6px;
   padding: 2px 8px;
   font-size: 0.72rem;
@@ -1378,9 +1575,9 @@
 
 .equation-card.is-dragging .equation-drag-handle {
   cursor: grabbing;
-  background: #eef2ff;
-  border-color: #6366f1;
-  color: #312e81;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .equation-card-actions {
@@ -1391,9 +1588,9 @@
 
 .equation-mini-btn {
   appearance: none;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #334155;
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+  color: var(--text-strong);
   border-radius: 6px;
   padding: 2px 7px;
   font-size: 0.72rem;
@@ -1402,13 +1599,13 @@
 }
 
 .equation-mini-btn:hover {
-  background: #f1f5f9;
+  background: var(--surface-muted-2);
 }
 
 .equation-mini-btn.is-danger:hover {
-  background: #fee2e2;
-  border-color: #fecaca;
-  color: #991b1b;
+  background: var(--danger-bg-strong);
+  border-color: var(--danger-border);
+  color: var(--danger-ink);
 }
 
 .equation-card-body {
@@ -1447,14 +1644,14 @@
 .equation-field-label {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--text-strong);
 }
 
 .equation-mathlive-host {
-  border: 1.5px solid #cbd5e1;
+  border: 1.5px solid var(--border-strong);
   border-radius: 10px;
   padding: 8px 12px;
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .equation-mathlive-field {
@@ -1468,18 +1665,18 @@
   inline-size: 100%;
   padding: 9px 12px;
   border-radius: 8px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.875rem;
-  background: #f8fafc;
-  color: #0f172a;
+  background: var(--surface-muted);
+  color: var(--text);
 }
 
 .equation-preview-box {
   padding: 12px 16px;
   border-radius: 10px;
-  background: #f8fafc;
-  border: 1px dashed #cbd5e1;
+  background: var(--surface-muted);
+  border: 1px dashed var(--border-strong);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1490,7 +1687,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #64748b;
+  color: var(--text-subtle);
 }
 
 .equation-preview-math {
@@ -1504,7 +1701,7 @@
 
 .equation-katex-empty {
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--text-subtle);
 }
 
 /* Responsive adjustments */
@@ -1530,6 +1727,8 @@
     inset-inline-end: 0;
     z-index: 20;
     inline-size: min(88dvw, 320px);
+    flex: 0 0 auto;
+    flex: 0 0 auto;
     box-shadow: -8px 0 24px rgba(15, 23, 42, 0.14);
   }
 }
@@ -1552,8 +1751,8 @@
   padding: 0.85rem 1rem;
   border-radius: 0.75rem;
   border: 1px solid #d97706;
-  background: #fffbeb;
-  color: #78350f;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
 }
 
@@ -1586,8 +1785,8 @@
   padding: 0.85rem 1rem;
   border-radius: 0.75rem;
   border: 1px solid #d97706;
-  background: #fffbeb;
-  color: #78350f;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
 }
 
@@ -1607,4 +1806,311 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+
+/* ---------------------------------------------------------------------------
+   Roster resizing
+   ---------------------------------------------------------------------------
+   The handle sits on the roster's leading edge. It is a real separator widget:
+   focusable, arrow-key resizable, and only shown when the panel is docked.
+--------------------------------------------------------------------------- */
+.sidebar-resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--sidebar-width, 320px);
+  inline-size: 12px;
+  margin-inline-end: -6px;
+  z-index: 21;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 5px;
+  inline-size: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer:focus-visible::after {
+  background: var(--accent-solid);
+}
+
+@media (max-width: 900px) {
+  .sidebar-resizer {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Focus (full screen) board mode
+   ---------------------------------------------------------------------------
+   The header and scope note are removed from the flow by the page, and the board
+   fills the viewport. Only the floating toolbar, the top-left options button,
+   and the roster (when opened) remain.
+--------------------------------------------------------------------------- */
+.classroom-app.is-focus-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--app-bg);
+}
+
+.is-focus-mode .classroom-workspace {
+  block-size: 100%;
+}
+
+.is-focus-mode .classroom-board-column {
+  position: relative;
+}
+
+.is-focus-mode .classroom-sidebar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 20;
+  inline-size: min(88dvw, var(--sidebar-width, 320px));
+  flex: 0 0 auto;
+  box-shadow: -8px 0 24px rgba(15, 23, 42, 0.18);
+}
+
+.is-focus-mode .sidebar-resizer,
+.is-focus-mode .sidebar-backdrop {
+  display: none;
+}
+
+
+
+.focus-menu-btn:hover {
+  background: var(--surface-muted-2);
+}
+
+.focus-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-start: 0;
+  min-inline-size: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+
+.focus-menu-item {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.focus-menu-item:hover {
+  background: var(--surface-muted-2);
+}
+
+.theme-toggle-label {
+  margin-inline-start: 6px;
+}
+
+
+/* ---------------------------------------------------------------------------
+   Roster resizing
+   ---------------------------------------------------------------------------
+   The handle sits on the roster's leading edge. It is a real separator widget:
+   focusable, arrow-key resizable, and only shown when the panel is docked.
+--------------------------------------------------------------------------- */
+.sidebar-resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--sidebar-width, 320px);
+  inline-size: 12px;
+  margin-inline-end: -6px;
+  z-index: 21;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 5px;
+  inline-size: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer:focus-visible::after {
+  background: var(--accent-solid);
+}
+
+@media (max-width: 900px) {
+  .sidebar-resizer {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Focus (full screen) board mode
+   ---------------------------------------------------------------------------
+   The header and scope note are removed from the flow by the page, and the board
+   fills the viewport. Only the floating toolbar, the top-left options button,
+   and the roster (when opened) remain.
+--------------------------------------------------------------------------- */
+.classroom-app.is-focus-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--app-bg);
+}
+
+.is-focus-mode .classroom-workspace {
+  block-size: 100%;
+}
+
+.is-focus-mode .classroom-board-column {
+  position: relative;
+}
+
+.is-focus-mode .classroom-sidebar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 20;
+  inline-size: min(88dvw, var(--sidebar-width, 320px));
+  flex: 0 0 auto;
+  box-shadow: -8px 0 24px rgba(15, 23, 42, 0.18);
+}
+
+.is-focus-mode .sidebar-resizer,
+.is-focus-mode .sidebar-backdrop {
+  display: none;
+}
+
+.focus-controls {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-start: 14px;
+  z-index: 32;
+}
+
+.focus-menu-btn {
+  inline-size: 40px;
+  block-size: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+}
+
+.focus-menu-btn:hover {
+  background: var(--surface-muted-2);
+}
+
+.focus-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-start: 0;
+  min-inline-size: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+
+.focus-menu-item {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.focus-menu-item:hover {
+  background: var(--surface-muted-2);
+}
+
+.theme-toggle-label {
+  margin-inline-start: 6px;
+}
+
+/* Icon-first tool buttons, so the board tools read like tools rather than
+   labelled modes. */
+.tool-icon-btn {
+  inline-size: 32px;
+  block-size: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tool-icon-btn:hover:not(:disabled) {
+  background: var(--surface-muted-2);
+  color: var(--text);
+}
+
+.tool-icon-btn.is-current {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: #ffffff;
+}
+
+.tool-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.board-toolbar-end {
+  margin-inline-start: auto;
+}
+
+.focus-menu-wrap {
+  position: relative;
+  display: inline-flex;
 }

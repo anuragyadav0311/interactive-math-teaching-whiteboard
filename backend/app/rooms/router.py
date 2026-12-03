@@ -692,6 +692,15 @@ async def update_member_permissions(
             },
         },
     )
+
+    # Any permission change answers a pending request, whether or not the teacher
+    # arrived there from the request card. Clearing it here keeps the queue from
+    # showing a student who has already been dealt with.
+    if room_manager.clear_hand(hydrated.id, user_id):
+        await room_manager.broadcast_hand_state(
+            hydrated.id, hydrated.room_code, actor_id="server"
+        )
+
     return _to_member_response(updated)
 
 
@@ -784,6 +793,12 @@ async def remove_room_member(
                     "strokes": [],
                 },
             },
+        )
+
+    # A removed student's request dies with their membership.
+    if room_manager.clear_hand(room.id, user_id):
+        await room_manager.broadcast_hand_state(
+            room.id, room.room_code, actor_id="server"
         )
 
     if not is_self:

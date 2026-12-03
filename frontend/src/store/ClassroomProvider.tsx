@@ -478,6 +478,35 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [isAuthenticated, reconcileRoom],
   )
 
+  const grantStudentAccess = useCallback(
+    async (roomCode: string, userId: string, level: 'write' | 'highlight') => {
+      if (!isAuthenticated) return
+      // "Highlight only" is sent as an explicit pair (write off, highlight on) so
+      // there is never a window where the student has neither.
+      const updatedMember = await updateBackendMemberPermissions(
+        roomCode,
+        userId,
+        level === 'write'
+          ? { canWrite: true }
+          : { canWrite: false, canHighlight: true },
+      )
+      setState((prev) => ({
+        ...prev,
+        rooms: prev.rooms.map((room) =>
+          room.roomCode === roomCode
+            ? reconcileRoom({
+                ...room,
+                members: room.members.map((m) =>
+                  m.userId === userId ? updatedMember : m,
+                ),
+              })
+            : room,
+        ),
+      }))
+    },
+    [isAuthenticated, reconcileRoom],
+  )
+
   const revokeAllStudentWrite = useCallback(
     async (roomCode: string) => {
       if (isAuthenticated) {
@@ -730,6 +759,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       joinRoom,
       setStudentWritePermission,
       setStudentHighlightPermission,
+      grantStudentAccess,
       revokeAllStudentWrite,
       addDemoStudent,
       removeRoomMember,
@@ -759,6 +789,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       joinRoom,
       setStudentWritePermission,
       setStudentHighlightPermission,
+      grantStudentAccess,
       revokeAllStudentWrite,
       addDemoStudent,
       removeRoomMember,

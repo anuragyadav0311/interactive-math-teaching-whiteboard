@@ -1,3 +1,4 @@
+import type { HandRequest } from '../../services/websocket.ts'
 import type { ClassroomRoom, RoomMember, UserSession } from '../../types/classroom.ts'
 import { StudentList } from './StudentList.tsx'
 
@@ -18,6 +19,11 @@ interface PermissionPanelProps {
   onOpenShare: () => void
   /** Dismiss the panel. Required so the roster is never a dead end on narrow screens. */
   onClose: () => void
+  /** Pending hand raises, oldest first. Empty for students. */
+  handRequests: readonly HandRequest[]
+  onGrantWrite: (userId: string) => void
+  onGrantHighlight: (userId: string) => void
+  onDismissRequest: (userId: string) => void
 }
 
 export function PermissionPanel({
@@ -36,6 +42,10 @@ export function PermissionPanel({
   onRemoveMember,
   onOpenShare,
   onClose,
+  handRequests,
+  onGrantWrite,
+  onGrantHighlight,
+  onDismissRequest,
 }: PermissionPanelProps) {
   const activeWritersCount = room.members.filter(
     (m) =>
@@ -64,6 +74,58 @@ export function PermissionPanel({
           <span aria-hidden="true">×</span>
         </button>
       </div>
+
+      {/* Pending requests sit above the roster so the educator cannot miss them.
+          Granting is explicit: nothing here changes access on its own. */}
+      {isEducatorView && handRequests.length > 0 ? (
+        <section className="request-queue" aria-labelledby={`${id}-requests`}>
+          <div className="request-queue-header">
+            <h3 id={`${id}-requests`} className="request-queue-title">
+              Requests ({handRequests.length})
+            </h3>
+            <p className="request-queue-hint">Asking for help or board access</p>
+          </div>
+          <ul className="request-list">
+            {handRequests.map((request) => (
+              <li key={request.userId} className="request-card">
+                <div className="request-identity">
+                  <span className="status-dot status-dot-waiting" aria-hidden="true" />
+                  <div className="member-text">
+                    <span className="member-name">{request.userName}</span>
+                    <span className="member-subtext">Wants to write or highlight</span>
+                  </div>
+                </div>
+                <div className="request-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-xs"
+                    onClick={() => onGrantWrite(request.userId)}
+                  >
+                    Allow writing
+                    <span className="visually-hidden"> for {request.userName}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-xs"
+                    onClick={() => onGrantHighlight(request.userId)}
+                  >
+                    Highlight only
+                    <span className="visually-hidden"> for {request.userName}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    onClick={() => onDismissRequest(request.userId)}
+                  >
+                    Dismiss
+                    <span className="visually-hidden"> request from {request.userName}</span>
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {!isEducatorView && currentMember ? (
         <section className="self-permission-card" aria-label="Your board permissions">

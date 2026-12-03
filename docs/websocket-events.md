@@ -273,7 +273,66 @@ Sent to a participant when removed or declined from the waiting room by the host
 ### 13. Mathematical Equations (`EQUATION_CREATED`, `OBJECT_MOVED`, `OBJECT_DELETED`)
 Synchronizes movable, scalable LaTeX equation objects (`id`, `type: "equation"`, `latex`, `x`, `y`, `scale`, `rotation`) across admitted room members and `BOARD_SNAPSHOT.equations`. Every equation mutation requires `can_write` (`FORBIDDEN_WRITE` if unauthorized) and passes server LaTeX validation.
 
-### 14. `ERROR` (Server → Client)
+### 14. Hand raise / access request (`RAISE_HAND`, `LOWER_HAND`, `RESOLVE_HAND`, `HAND_STATE`)
+
+A student can ask the educator for help or board access. **A raise is a signal, never a
+permission change** — only the educator's explicit action moves `can_write` /
+`can_highlight`.
+
+| Direction | Event | Payload | Who |
+| --- | --- | --- | --- |
+| Client → Server | `RAISE_HAND` | `{}` | Admitted student (owner rejected) |
+| Client → Server | `LOWER_HAND` | `{}` | Admitted student (own request only) |
+| Client → Server | `RESOLVE_HAND` | `{ "userId": "<id>" }` | Room owner only |
+| Server → Room | `HAND_STATE` | `{ "requests": [{ "userId", "userName", "requestedAt" }] }` | Admitted sockets only |
+
+Rules:
+
+- **Ownership only.** `RESOLVE_HAND` re-checks membership in a fresh session and requires
+  `Room.owner_id == user.id`; anyone else gets `FORBIDDEN_ACTION`. A malformed `userId`
+  gets `INVALID_PAYLOAD`.
+- **Idempotent.** Repeated `RAISE_HAND` frames collapse to one entry and keep the original
+  `requestedAt`.
+- **Ephemeral.** Requests live in the room manager beside presence and highlights. They are
+  never written to the database, and they disappear on process restart.
+- **Cleared automatically** when the student disconnects, is removed, or the session ends,
+  and whenever the educator changes that student's permissions (a grant answers the request).
+- **Converged on connect.** `HAND_STATE` is sent right after `BOARD_SNAPSHOT`, so a
+  reconnecting student still sees their pending request and a reloading educator still sees
+  the queue.
+- **Waiting-room privacy.** `HAND_STATE` goes through `broadcast_to_room`, which targets the
+  admitted bucket only. A waiting socket never learns that a request exists or who raised it,
+  and cannot raise one.
+
+### 15. Named cursors (`CURSOR_MOVE`, `CURSOR_UPDATE`)
+
+Live pointer positions for admitted participants. A cursor is a signal, never
+state: it is relayed, rendered, and dropped. It is never stored, never included in
+a snapshot, and never written to the database.
+
+| Direction | Event | Payload |
+| --- | --- | --- |
+| Client → Server | `CURSOR_MOVE` | `{ "x": <number>, "y": <number> }` — **scene** coordinates |
+| Server → Room | `CURSOR_UPDATE` | `{ "userId", "userName", "x", "y" }` |
+
+Rules:
+
+- **Identity is server-derived.** `userId` and `userName` are taken from the
+  authenticated socket; any `userId`/`userName` in the client payload is ignored,
+  so a client cannot impersonate another participant.
+- **Admitted only.** The relay uses `broadcast_to_room`, so waiting-room sockets
+  never receive a cursor. A waiting socket cannot send one either — its handler
+  answers `WAITING_ADMISSION`.
+- **Validated.** Non-finite, missing, or absurd coordinates (beyond ±1e6) are
+  rejected with `INVALID_PAYLOAD` rather than reaching the room.
+- **Paced.** Frames arriving faster than 40 ms are dropped server-side; the client
+  throttles to 80 ms.
+- **Ephemeral.** The sender is excluded from the broadcast, and no cursor state
+  survives the connection. Clients drop a cursor after 5 s of silence and when the
+  participant leaves presence.
+- **Scene coordinates** mean the position survives zoom and pan on every client.
+
+### 16. `ERROR` (Server → Client)
 Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts `BOARD_UPDATE`, or `FORBIDDEN_HIGHLIGHT` when a student with `can_highlight = false` attempts `HIGHLIGHT_UPDATE`).
 
 ```json
@@ -304,6 +363,35 @@ Error codes currently emitted:
 | `BOARD_LIMIT_EXCEEDED` | Board update exceeded the per-update byte or element budget |
 | `ROOM_STATE_LIMIT_EXCEEDED` | Room aggregate state (board + equations + highlights) is at its ceiling |
 | `WAITING_ADMISSION` | Waiting-room socket attempted anything other than `PING` |
+
+### Connection health and reconnection
+
+The server answers `PING` with `PONG` on both admitted and waiting sockets. The
+client uses that as a liveness probe:
+
+| Parameter | Value | Meaning |
+| --- | --- | --- |
+| `PING_INTERVAL_MS` | 25 s | How often a connected client probes the server |
+| `PONG_TIMEOUT_MS` | 60 s | How long an unanswered probe is tolerated |
+| `MAX_RECONNECT_ATTEMPTS` | 10 | Hard cap before the client stops retrying |
+| `MAX_RECONNECT_DELAY_MS` | 8 s | Backoff ceiling (1, 2, 4, 8, 8, …) |
+
+Behaviour:
+
+- A **half-open socket** keeps `readyState === OPEN`, so it cannot be detected from
+  the socket state alone. If a probe goes unanswered past the tolerance the client
+  abandons the socket and reconnects; without this the UI reported "Live Sync"
+  while nothing was being delivered.
+- Reconnection is **bounded**: at most 10 attempts (≈63 s of backoff), then the
+  client settles on `disconnected` instead of retrying forever in the background.
+- Only **one** retry timer may be pending at a time, so a late close event after a
+  heartbeat drop cannot queue a duplicate attempt.
+- Every attempt fetches a **fresh single-use ticket**; a ticket is never replayed.
+- On reconnect the server sends a full `BOARD_SNAPSHOT`, and the client applies it
+  only if it is not older than the last version it applied (see
+  `frontend/src/components/Whiteboard/snapshotAuthority.ts`). An older snapshot is
+  discarded rather than overwriting newer content.
+- Close codes `1000` (normal) and `1008` (policy/auth) stop retrying immediately.
 
 ### Resource limits
 

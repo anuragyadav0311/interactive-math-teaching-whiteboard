@@ -8,6 +8,8 @@ import type {
   HighlightStroke,
 } from '../../types/board.ts'
 import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
+import { CursorLayer } from './CursorLayer.tsx'
+import type { CursorMap } from '../../store/cursors.ts'
 import { HighlightOverlay } from './HighlightOverlay.tsx'
 import type { SceneElements } from './whiteboardSync.ts'
 
@@ -43,6 +45,12 @@ interface ExcalidrawWrapperProps {
   onDeleteEquation: (id: string) => void
   onExcalidrawAPI?: (api: ExcalidrawImperativeAPI) => void
   onSceneChange?: (elements: SceneElements) => void
+  /** Other participants' cursors, already filtered and idle-pruned. */
+  cursors: CursorMap
+  /** Scene-coordinate pointer position, for sharing this participant's cursor. */
+  onPointerUpdate?: (pointer: { x: number; y: number }) => void
+  /** Board colour scheme; follows the app theme so the board is not a bright island. */
+  theme?: 'light' | 'dark'
 }
 
 export default function ExcalidrawWrapper({
@@ -70,6 +78,9 @@ export default function ExcalidrawWrapper({
   onDeleteEquation,
   onExcalidrawAPI,
   onSceneChange,
+  cursors,
+  onPointerUpdate,
+  theme = 'light',
 }: ExcalidrawWrapperProps) {
   // Discarding local work is destructive and sits next to two safe buttons, so
   // it takes a second, explicitly labelled click. Arming is keyed to the exact
@@ -81,14 +92,7 @@ export default function ExcalidrawWrapper({
     <div className="whiteboard">
       {viewModeEnabled && !isHighlightActive ? (
         <div className="board-readonly-banner" role="status">
-          View-only mode — ask the educator for write permission, or use the Highlight
-          Layer below.
-        </div>
-      ) : null}
-      {isHighlightActive ? (
-        <div className="board-highlight-banner" role="status">
-          Personal highlight overlay active — strokes stay on Layer 2 without altering the
-          main board.
+          View only — ask your teacher for write access, or use the highlighter.
         </div>
       ) : null}
       {desync ? (
@@ -138,11 +142,15 @@ export default function ExcalidrawWrapper({
         <div className="whiteboard-canvas-inner">
           <Excalidraw
             key={roomCode ?? 'default'}
+            theme={theme}
             viewModeEnabled={viewModeEnabled}
             isCollaborating={isCollaborating}
             excalidrawAPI={onExcalidrawAPI}
             onChange={(elements) => {
               onSceneChange?.(elements)
+            }}
+            onPointerUpdate={(payload) => {
+              onPointerUpdate?.(payload.pointer)
             }}
           />
         </div>
@@ -156,6 +164,12 @@ export default function ExcalidrawWrapper({
           activeColor={activeHighlightColor}
           highlightMap={highlightMap}
           onUpdateMyStrokes={onUpdateMyHighlights}
+        />
+
+        <CursorLayer
+          cursors={cursors}
+          excalidrawAPI={excalidrawAPI}
+          currentUserId={currentUserId}
         />
 
         <EquationBoardLayer

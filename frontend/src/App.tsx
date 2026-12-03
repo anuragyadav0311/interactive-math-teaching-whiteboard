@@ -6,10 +6,11 @@ import { HomePage } from './pages/Home.tsx'
 import { LoginPage } from './pages/Login.tsx'
 import { useRouter } from './router/useRouter.ts'
 import { normalizeRoomCode } from './store/classroomStore.ts'
+import { ThemeProvider } from './store/ThemeProvider.tsx'
 import { useClassroom } from './store/useClassroom.ts'
 import './App.css'
 
-function App() {
+function AppRoutes() {
   const route = useRouter()
   const { getRoomByCode } = useClassroom()
 
@@ -80,4 +81,10 @@ function App() {
   )
 }
 
-export default App
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AppRoutes />
+    </ThemeProvider>
+  )
+}

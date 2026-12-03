@@ -4,6 +4,7 @@ import type { SocketConnectionStatus } from '../../services/websocket.ts'
 import { countOnlineAdmittedMembers } from '../../store/presence.ts'
 import type { ClassroomRoom } from '../../types/classroom.ts'
 import type { UserRole } from '../../types/permissions.ts'
+import { ThemeToggle } from '../ThemeToggle.tsx'
 import { buildSessionActions } from './classroomChrome.ts'
 
 interface ClassroomHeaderProps {
@@ -18,9 +19,15 @@ interface ClassroomHeaderProps {
   sidebarToggleRef?: RefObject<HTMLButtonElement | null>
   onToggleSidebar: () => void
   onOpenShare: () => void
-  onSwitchRolePreview: (role: UserRole) => void
   onLeaveRoom: () => void
   onEndSession: () => void
+  /** Students only: raise or cancel a request for help / board access. */
+  canRaiseHand: boolean
+  myRequestPending: boolean
+  onRaiseHand: () => void
+  onLowerHand: () => void
+  /** Educators only: how many students are waiting on a decision. */
+  pendingRequestCount: number
 }
 
 function getSyncLabel(
@@ -28,7 +35,7 @@ function getSyncLabel(
   status: SocketConnectionStatus,
 ): { text: string; dotClass: string } {
   if (!isAuthenticated) {
-    return { text: 'Offline Demo', dotClass: 'sync-dot-off' }
+    return { text: 'Not signed in', dotClass: 'sync-dot-off' }
   }
   if (status === 'connected') {
     return { text: 'Live Sync', dotClass: 'sync-dot-live' }
@@ -53,9 +60,13 @@ export function ClassroomHeader({
   sidebarToggleRef,
   onToggleSidebar,
   onOpenShare,
-  onSwitchRolePreview,
   onLeaveRoom,
   onEndSession,
+  canRaiseHand,
+  myRequestPending,
+  onRaiseHand,
+  onLowerHand,
+  pendingRequestCount,
 }: ClassroomHeaderProps) {
   const admittedMembers = room.members.filter(
     (member) => member.admissionStatus === 'ADMITTED',
@@ -145,25 +156,20 @@ export function ClassroomHeader({
               : 'Student · View Only'}
         </span>
 
-        {!isAuthenticated ? (
-          <div className="role-preview-switch" role="group" aria-label="Preview classroom as">
-            <button
-              type="button"
-              className={viewerRole === 'EDUCATOR' ? 'chip-btn is-active' : 'chip-btn'}
-              aria-pressed={viewerRole === 'EDUCATOR'}
-              onClick={() => onSwitchRolePreview('EDUCATOR')}
-            >
-              Educator
-            </button>
-            <button
-              type="button"
-              className={viewerRole === 'STUDENT' ? 'chip-btn is-active' : 'chip-btn'}
-              aria-pressed={viewerRole === 'STUDENT'}
-              onClick={() => onSwitchRolePreview('STUDENT')}
-            >
-              Student
-            </button>
-          </div>
+
+        {canRaiseHand ? (
+          <button
+            type="button"
+            className={
+              myRequestPending
+                ? 'btn btn-request is-pending btn-sm'
+                : 'btn btn-secondary btn-sm'
+            }
+            aria-pressed={myRequestPending}
+            onClick={myRequestPending ? onLowerHand : onRaiseHand}
+          >
+            {myRequestPending ? 'Hand raised · Cancel' : 'Raise hand'}
+          </button>
         ) : null}
 
         <button
@@ -175,6 +181,11 @@ export function ClassroomHeader({
           onClick={onToggleSidebar}
         >
           Students ({onlineCount}/{admittedMembers.length})
+          {viewerRole === 'EDUCATOR' && pendingRequestCount > 0 ? (
+            <span className="request-alert-chip">
+              {pendingRequestCount} request{pendingRequestCount === 1 ? '' : 's'}
+            </span>
+          ) : null}
           {viewerRole === 'EDUCATOR' && waitingCount > 0 ? (
             <span className="waiting-alert-chip">{waitingCount} waiting</span>
           ) : null}
@@ -218,6 +229,8 @@ export function ClassroomHeader({
             ) : null}
           </div>
         ) : null}
+
+        <ThemeToggle />
 
         <button type="button" className="btn btn-ghost btn-sm" onClick={onLeaveRoom}>
           Leave

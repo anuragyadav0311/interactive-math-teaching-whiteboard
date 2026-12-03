@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import math
+import time
 import uuid
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -77,8 +78,21 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "EQUATION_CREATED",
         "OBJECT_MOVED",
         "OBJECT_DELETED",
+        "RAISE_HAND",
+        "LOWER_HAND",
+        "RESOLVE_HAND",
+        "CURSOR_MOVE",
     }
 )
+
+# Cursors are a live signal, not data: they are relayed and dropped, never stored
+# and never included in a snapshot. This floor stops one client from turning the
+# room socket into a broadcast amplifier; the client throttles well above it.
+CURSOR_MIN_INTERVAL_SECONDS = 0.04
+
+# Scene coordinates are unbounded, so a hostile value could produce absurd SVG
+# geometry on every other client. Anything beyond this is rejected outright.
+CURSOR_MAX_ABS_COORDINATE = 1_000_000.0
 
 
 async def _read_auth_ticket(websocket: WebSocket) -> str | None:
@@ -247,6 +261,11 @@ async def _cleanup_admitted_connection(
             "payload": {"onlineUserIds": remaining_ids, "refreshMembers": False},
         },
     )
+
+    # A student who has gone offline cannot be waiting for help. Drop the request
+    # so the teacher's queue does not accumulate ghosts.
+    if room_manager.clear_hand(room_id, user_id):
+        await room_manager.broadcast_hand_state(room_id, room_code, actor_id="server")
 
 
 def _finite_float(value: Any, default: float) -> float | None:
@@ -453,6 +472,18 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
         }
     )
 
+    # Converge a reconnecting client on the current request list. A student who
+    # raised a hand and dropped must still see it pending; a teacher who reloads
+    # must still see the queue.
+    await websocket.send_json(
+        {
+            "type": "HAND_STATE",
+            "roomId": room_code,
+            "senderId": "server",
+            "payload": {"requests": room_manager.get_hands(canonical_room_id)},
+        }
+    )
+
     await room_manager.broadcast_to_room(
         canonical_room_id,
         {
@@ -480,6 +511,9 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
     )
 
     try:
+        # Per-socket cursor pacing. Cursors are ephemeral, so this is the only
+        # state the relay keeps, and it dies with the connection.
+        last_cursor_at = 0.0
         while True:
             raw_text = await websocket.receive_text()
             if not await _admit_inbound_frame(
@@ -795,6 +829,163 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         "senderId": user_id,
                         "payload": {},
                     },
+                )
+                continue
+
+            if event_type in {"RAISE_HAND", "LOWER_HAND"}:
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                # Students only: the owner has nothing to request, and a member
+                # who is no longer admitted must not be able to signal at all.
+                if (
+                    fresh_member is None
+                    or fresh_member.admission_status != "ADMITTED"
+                    or is_host
+                ):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_ACTION",
+                                "message": "Only an admitted student can raise or lower a hand.",
+                            },
+                        }
+                    )
+                    continue
+
+                if event_type == "RAISE_HAND":
+                    room_manager.raise_hand(canonical_room_id, user_id, user_name)
+                else:
+                    room_manager.clear_hand(canonical_room_id, user_id)
+
+                # Raising a hand never changes permissions: this only republishes
+                # the queue so the teacher can act on it explicitly.
+                await room_manager.broadcast_hand_state(
+                    canonical_room_id,
+                    room_code,
+                    actor_id=user_id,
+                )
+                continue
+
+            if event_type == "RESOLVE_HAND":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if (
+                    fresh_member is None
+                    or fresh_member.admission_status != "ADMITTED"
+                    or not is_host
+                ):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_ACTION",
+                                "message": "Only the educator can resolve a request.",
+                            },
+                        }
+                    )
+                    continue
+
+                target_id = payload.get("userId")
+                if not isinstance(target_id, str) or not target_id:
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "INVALID_PAYLOAD",
+                                "message": "RESOLVE_HAND requires a userId string.",
+                            },
+                        }
+                    )
+                    continue
+
+                room_manager.clear_hand(canonical_room_id, target_id)
+                await room_manager.broadcast_hand_state(
+                    canonical_room_id,
+                    room_code,
+                    actor_id=user_id,
+                )
+                continue
+
+            if event_type == "CURSOR_MOVE":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if fresh_member is None or fresh_member.admission_status != "ADMITTED":
+                    # Waiting sockets cannot even reach this loop, but a member
+                    # can be un-admitted mid-session.
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_ACTION",
+                                "message": "Only admitted participants can share a cursor.",
+                            },
+                        }
+                    )
+                    continue
+
+                raw_x = payload.get("x")
+                raw_y = payload.get("y")
+                x = None if raw_x is None else _finite_float(raw_x, 0.0)
+                y = None if raw_y is None else _finite_float(raw_y, 0.0)
+                if (
+                    x is None
+                    or y is None
+                    or abs(x) > CURSOR_MAX_ABS_COORDINATE
+                    or abs(y) > CURSOR_MAX_ABS_COORDINATE
+                ):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "INVALID_PAYLOAD",
+                                "message": "CURSOR_MOVE requires finite x and y coordinates.",
+                            },
+                        }
+                    )
+                    continue
+
+                # Drop frames that arrive faster than a human pointer can move.
+                now_monotonic = time.monotonic()
+                if now_monotonic - last_cursor_at < CURSOR_MIN_INTERVAL_SECONDS:
+                    continue
+                last_cursor_at = now_monotonic
+
+                # Identity comes from the authenticated socket, never the payload,
+                # and the sender does not need its own cursor echoed back.
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "CURSOR_UPDATE",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {
+                            "userId": user_id,
+                            "userName": user_name,
+                            "x": x,
+                            "y": y,
+                        },
+                    },
+                    exclude_websocket=websocket,
                 )
                 continue
 

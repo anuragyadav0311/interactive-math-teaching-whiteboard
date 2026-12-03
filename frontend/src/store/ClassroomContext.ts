@@ -50,6 +50,15 @@ export interface ClassroomContextValue {
     canHighlight: boolean,
   ) => Promise<void>
   revokeAllStudentWrite: (roomCode: string) => Promise<void>
+  /**
+   * Answer a pending hand raise with one of the two access levels. Both map onto
+   * the existing can_write / can_highlight flags — no new permission model.
+   */
+  grantStudentAccess: (
+    roomCode: string,
+    userId: string,
+    level: 'write' | 'highlight',
+  ) => Promise<void>
   addDemoStudent: (roomCode: string) => void
   removeRoomMember: (roomCode: string, userId: string) => Promise<void>
   admitMember: (roomCode: string, userId: string) => Promise<void>

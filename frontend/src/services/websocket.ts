@@ -4,6 +4,12 @@ import type {
   HighlightStroke,
 } from '../types/board.ts'
 import { API_BASE_URL, ApiError } from './api.ts'
+import {
+  canRetryReconnect,
+  isHeartbeatStale,
+  nextReconnectDelay,
+  PING_INTERVAL_MS,
+} from './socketHealth.ts'
 
 /** First frame sent on every connection; carries the single-use ticket. */
 export const AUTH_FRAME_TYPE = 'AUTH'
@@ -91,8 +97,36 @@ export interface HighlightClearAllEvent {
   payload: Record<string, never>
 }
 
-export interface MeetingEndedEvent {
-  type: 'MEETING_ENDED'
+/** One student's pending request for help or board access. */
+export interface HandRequest {
+  userId: string
+  userName: string
+  requestedAt: string
+}
+
+export interface HandStateEvent {
+  type: 'HAND_STATE'
+  roomId: string
+  senderId: string
+  payload: {
+    requests: HandRequest[]
+  }
+}
+
+/** One participant's live pointer, in scene coordinates. Ephemeral. */
+export interface CursorUpdateEvent {
+  type: 'CURSOR_UPDATE'
+  roomId: string
+  senderId: string
+  payload: {
+    userId: string
+    userName: string
+    x: number
+    y: number
+  }
+}
+
+export interface MeetingEndedEvent {  type: 'MEETING_ENDED'
   roomId: string
   senderId: string
   payload: {
@@ -178,6 +212,8 @@ export type ClassroomSocketEvent =
   | PermissionChangedEvent
   | HighlightUpdateEvent
   | HighlightClearAllEvent
+  | HandStateEvent
+  | CursorUpdateEvent
   | MeetingEndedEvent
   | WaitingStatusEvent
   | AdmissionDecisionEvent
@@ -243,6 +279,8 @@ export class ClassroomWebSocketClient {
   private intentionallyClosed = false
   private reconnectAttempt = 0
   private reconnectTimer: number | null = null
+  private heartbeatTimer: number | null = null
+  private awaitingPongSince: number | null = null
 
   constructor(roomCode: string, token: string, handlers: ClassroomSocketHandlers) {
     this.roomCode = roomCode
@@ -257,6 +295,7 @@ export class ClassroomWebSocketClient {
 
   disconnect(): void {
     this.intentionallyClosed = true
+    this.stopHeartbeat()
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer)
       this.reconnectTimer = null
@@ -292,6 +331,32 @@ export class ClassroomWebSocketClient {
     })
   }
 
+  /** Ask the educator for help. Sends no permissions and grants nothing. */
+  sendRaiseHand(): void {
+    this.send({
+      type: 'RAISE_HAND',
+      roomId: this.roomCode,
+      payload: {},
+    })
+  }
+
+  sendLowerHand(): void {
+    this.send({
+      type: 'LOWER_HAND',
+      roomId: this.roomCode,
+      payload: {},
+    })
+  }
+
+  /** Educator-only on the server; a student sending this is rejected. */
+  sendResolveHand(userId: string): void {
+    this.send({
+      type: 'RESOLVE_HAND',
+      roomId: this.roomCode,
+      payload: { userId },
+    })
+  }
+
   sendEquationCreated(equation: EquationObject): void {
     this.send({
       type: 'EQUATION_CREATED',
@@ -323,6 +388,18 @@ export class ClassroomWebSocketClient {
       type: 'BOARD_REQUEST',
       roomId: this.roomCode,
       payload: {},
+    })
+  }
+
+  /**
+   * Share this participant's pointer position. The server derives identity from
+   * the authenticated socket, so nothing here is trusted as a claim.
+   */
+  sendCursorMove(x: number, y: number): void {
+    this.send({
+      type: 'CURSOR_MOVE',
+      roomId: this.roomCode,
+      payload: { x, y },
     })
   }
 
@@ -373,12 +450,16 @@ export class ClassroomWebSocketClient {
       // doing anything else with this socket.
       ws.send(JSON.stringify({ type: AUTH_FRAME_TYPE, ticket }))
       this.handlers.onStatusChange?.('connected')
+      this.startHeartbeat(ws)
     }
 
     ws.onmessage = (messageEvent) => {
       try {
         const parsed = JSON.parse(String(messageEvent.data)) as ClassroomSocketEvent
         if (parsed && typeof parsed.type === 'string') {
+          // Any server frame proves the link is alive, but only PONG is the
+          // explicit answer to our probe.
+          if (parsed.type === 'PONG') this.awaitingPongSince = null
           this.handlers.onEvent(parsed)
         }
       } catch {
@@ -387,6 +468,7 @@ export class ClassroomWebSocketClient {
     }
 
     ws.onclose = (closeEvent) => {
+      this.stopHeartbeat()
       if (this.socket === ws) {
         this.socket = null
       }
@@ -407,9 +489,64 @@ export class ClassroomWebSocketClient {
     }
   }
 
+  /**
+   * Ask the server for a PONG every interval, and give up on the socket if the
+   * answer stops coming. Without this a half-open connection looks connected
+   * forever while nothing is actually being delivered.
+   */
+  private startHeartbeat(ws: WebSocket): void {
+    this.stopHeartbeat()
+    this.awaitingPongSince = null
+    this.heartbeatTimer = window.setInterval(() => {
+      if (this.socket !== ws || ws.readyState !== WebSocket.OPEN) return
+
+      if (isHeartbeatStale({ now: Date.now(), awaitingPongSince: this.awaitingPongSince })) {
+        this.dropDeadSocket(ws)
+        return
+      }
+
+      if (this.awaitingPongSince === null) this.awaitingPongSince = Date.now()
+      ws.send(JSON.stringify({ type: 'PING', roomId: this.roomCode, payload: {} }))
+    }, PING_INTERVAL_MS)
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimer !== null) {
+      window.clearInterval(this.heartbeatTimer)
+      this.heartbeatTimer = null
+    }
+    this.awaitingPongSince = null
+  }
+
+  /**
+   * Abandon a socket that stopped answering. `close()` on a half-open socket may
+   * never fire `onclose`, so the reconnect is scheduled here and
+   * `scheduleReconnect` is idempotent to absorb a late close event.
+   */
+  private dropDeadSocket(ws: WebSocket): void {
+    this.stopHeartbeat()
+    if (this.socket === ws) this.socket = null
+    try {
+      ws.close(4001, 'Heartbeat timeout')
+    } catch {
+      // Closing an already-broken socket is not an error worth surfacing.
+    }
+    this.scheduleReconnect()
+  }
+
   private scheduleReconnect(): void {
     if (this.intentionallyClosed) return
-    const delayMs = Math.min(1000 * 2 ** this.reconnectAttempt, 8000)
+    // One pending attempt at a time: a close event arriving after a heartbeat
+    // drop must not queue a second timer.
+    if (this.reconnectTimer !== null) return
+
+    if (!canRetryReconnect(this.reconnectAttempt)) {
+      // Bounded: stop and say so rather than retrying forever in the background.
+      this.handlers.onStatusChange?.('disconnected')
+      return
+    }
+
+    const delayMs = nextReconnectDelay(this.reconnectAttempt)
     this.reconnectAttempt += 1
     this.handlers.onStatusChange?.('reconnecting')
     this.reconnectTimer = window.setTimeout(() => {

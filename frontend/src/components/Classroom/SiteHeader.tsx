@@ -1,4 +1,5 @@
 import { RouterLink } from '../../router/Link.tsx'
+import { ThemeToggle } from '../ThemeToggle.tsx'
 import { useClassroom } from '../../store/useClassroom.ts'
 
 interface SiteHeaderProps {
@@ -49,6 +50,8 @@ export function SiteHeader({ currentPage }: SiteHeaderProps) {
             </li>
           </ul>
         </nav>
+
+        <ThemeToggle />
 
         <div className="user-pill" aria-label="Signed in user">
           <span className="user-avatar" aria-hidden="true">

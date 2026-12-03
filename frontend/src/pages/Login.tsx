@@ -11,8 +11,7 @@ export function LoginPage() {
     registerAccount,
     loginAccount,
     logoutAccount,
-    resetDemoWorkspace,
-  } = useClassroom()
+    } = useClassroom()
 
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
@@ -67,7 +66,7 @@ export function LoginPage() {
     setIsSubmitting(true)
     try {
       await logoutAccount()
-      setStatusMessage('Signed out. Switched back to offline demo mode.')
+      setStatusMessage('Signed out.')
     } finally {
       setIsSubmitting(false)
     }
@@ -287,16 +286,6 @@ export function LoginPage() {
                     : mode === 'login'
                       ? 'Sign In'
                       : 'Create Account'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => {
-                    resetDemoWorkspace()
-                    setStatusMessage('Offline demo rooms restored.')
-                  }}
-                >
-                  Reset Offline Demo
                 </button>
               </div>
 
