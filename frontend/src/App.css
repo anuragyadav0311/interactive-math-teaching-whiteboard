@@ -2114,3 +2114,104 @@
   position: relative;
   display: inline-flex;
 }
+
+/* ---------------------------------------------------------------------------
+   First-run, loading and empty-board states
+   ---------------------------------------------------------------------------
+   A brand-new teacher used to land on a blank grid with no explanation, and the
+   dashboard rendered nothing at all while rooms were loading.
+--------------------------------------------------------------------------- */
+.first-run-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.first-run-steps {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.room-card-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-block-size: 168px;
+}
+
+.skeleton-line {
+  display: block;
+  block-size: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-muted-2) 25%, var(--surface-muted) 50%, var(--surface-muted-2) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.4s ease-in-out infinite;
+}
+
+.skeleton-line-sm {
+  inline-size: 38%;
+}
+
+.skeleton-line-lg {
+  block-size: 20px;
+  inline-size: 72%;
+}
+
+@keyframes skeleton-sweep {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* First-run hint on an empty board. Non-interactive so it never intercepts a
+   stroke, and it sits inside the canvas host so it cannot affect page layout. */
+.board-empty-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: var(--text-subtle);
+  font-size: 0.9375rem;
+  letter-spacing: 0.01em;
+}
+
+/* ---------------------------------------------------------------------------
+   Phone layout
+   ---------------------------------------------------------------------------
+   At 390px the header wrapped to three rows and ate a third of the board. The
+   badge is redundant with the roster, and the sync pill can drop its label.
+--------------------------------------------------------------------------- */
+@media (max-width: 600px) {
+  .classroom-header {
+    padding: 6px 12px;
+    gap: 8px;
+  }
+
+  .access-badge {
+    display: none;
+  }
+
+  .sync-status-pill {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .sync-status-pill .status-dot {
+    margin: 0;
+  }
+
+  .room-header-title {
+    font-size: 1rem;
+  }
+}

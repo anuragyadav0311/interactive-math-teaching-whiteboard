@@ -1,7 +1,7 @@
 import { Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type {
   EquationObject,
   HighlightLayerMap,
@@ -87,6 +87,23 @@ export default function ExcalidrawWrapper({
   // conflict being shown, so a new banner can never inherit a stale "confirm".
   const [armedFor, setArmedFor] = useState<typeof desync>(null)
   const confirmReload = desync !== null && armedFor === desync
+  // Drives the first-run hint; it disappears for good once anything is on the board.
+  const [hasContent, setHasContent] = useState(false)
+
+  /**
+   * Read-only participants get the laser.
+   *
+   * Excalidraw allows the laser while `viewModeEnabled` (it is the one tool that
+   * draws a transient trail instead of an element), so a student can point at
+   * the part they have a doubt about without being able to change the board.
+   * The rest of the toolbar is hidden in view mode, so they cannot switch away.
+   */
+  useEffect(() => {
+    if (!excalidrawAPI || !viewModeEnabled) return
+    excalidrawAPI.setActiveTool({ type: 'laser' })
+  }, [excalidrawAPI, viewModeEnabled])
+
+  const showEmptyHint = !hasContent && equations.length === 0 && !desync
 
   return (
     <div className="whiteboard">
@@ -147,6 +164,7 @@ export default function ExcalidrawWrapper({
             isCollaborating={isCollaborating}
             excalidrawAPI={onExcalidrawAPI}
             onChange={(elements) => {
+              if (elements.length > 0) setHasContent(true)
               onSceneChange?.(elements)
             }}
             onPointerUpdate={(payload) => {
@@ -165,6 +183,12 @@ export default function ExcalidrawWrapper({
           highlightMap={highlightMap}
           onUpdateMyStrokes={onUpdateMyHighlights}
         />
+
+        {showEmptyHint ? (
+          <div className="board-empty-hint" aria-hidden="true">
+            <span>Draw something, or add an equation</span>
+          </div>
+        ) : null}
 
         <CursorLayer
           cursors={cursors}

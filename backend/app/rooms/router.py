@@ -3,7 +3,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth.dependencies import get_current_user
@@ -193,7 +193,7 @@ def create_room(
     room = Room(
         room_code=room_code,
         name=payload.name.strip(),
-        subject=payload.subject.strip() or "Mathematics",
+        subject=payload.subject.strip(),
         owner_id=current_user.id,
         active=True,
     )
@@ -828,6 +828,37 @@ async def remove_room_member(
             },
         },
     )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_room(
+    room_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Remove an ended classroom for good.
+
+    Only the owner may delete, and only once the session has ended: deleting a
+    live room would disconnect a class mid-lesson. Denials have no relationship
+    back to the room, so they are removed explicitly rather than relying on the
+    database's cascade behaviour.
+    """
+    room = _find_room(db, room_id)
+    require_room_educator(db, room, current_user)
+
+    if room.active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="End the session before deleting this classroom.",
+        )
+
+    db.execute(delete(RoomJoinDenial).where(RoomJoinDenial.room_id == room.id))
+    db.delete(room)
+    db.commit()
+
+    room_manager.clear_room(room.id)
+    audit("room_deleted", room_id=room.id, actor_id=current_user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

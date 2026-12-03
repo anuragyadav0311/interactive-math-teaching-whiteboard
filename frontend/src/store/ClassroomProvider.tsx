@@ -15,6 +15,7 @@ import {
 } from '../services/auth.ts'
 import {
   admitAllBackendWaiting,
+  deleteBackendRoom,
   admitBackendMember,
   createBackendRoom,
   endBackendRoom,
@@ -288,7 +289,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         id: roomCode,
         roomCode,
         name: input.name.trim(),
-        subject: input.subject.trim() || 'Mathematics',
+        subject: input.subject?.trim() ?? '',
         ownerId: educatorUser.id,
         ownerName: educatorUser.name,
         active: true,
@@ -476,6 +477,19 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       }))
     },
     [isAuthenticated, reconcileRoom],
+  )
+
+  const deleteRoom = useCallback(
+    async (roomCode: string) => {
+      if (isAuthenticated) {
+        await deleteBackendRoom(roomCode)
+      }
+      setState((prev) => ({
+        ...prev,
+        rooms: prev.rooms.filter((room) => room.roomCode !== roomCode),
+      }))
+    },
+    [isAuthenticated],
   )
 
   const grantStudentAccess = useCallback(
@@ -761,6 +775,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       setStudentHighlightPermission,
       grantStudentAccess,
       revokeAllStudentWrite,
+      deleteRoom,
       addDemoStudent,
       removeRoomMember,
       admitMember,
@@ -791,6 +806,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       setStudentHighlightPermission,
       grantStudentAccess,
       revokeAllStudentWrite,
+      deleteRoom,
       addDemoStudent,
       removeRoomMember,
       admitMember,

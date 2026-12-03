@@ -5,9 +5,19 @@ interface RoomCardProps {
   room: ClassroomRoom
   headingLevel?: 2 | 3
   onShare: (roomCode: string) => void
+  /** Only offered for an ended room the viewer owns. */
+  onDelete?: (roomCode: string) => void
+  /** True once the first click has armed deletion. */
+  deleteArmed?: boolean
 }
 
-export function RoomCard({ room, headingLevel = 2, onShare }: RoomCardProps) {
+export function RoomCard({
+  room,
+  headingLevel = 2,
+  onShare,
+  onDelete,
+  deleteArmed = false,
+}: RoomCardProps) {
   const studentCount = room.members.filter(
     (m) => m.role === 'STUDENT' && m.admissionStatus === 'ADMITTED',
   ).length
@@ -39,7 +49,7 @@ export function RoomCard({ room, headingLevel = 2, onShare }: RoomCardProps) {
       <HeadingTag>{room.name}</HeadingTag>
 
       <p className="muted-copy">
-        {room.subject} · Host: {room.ownerName}
+        {room.subject ? `${room.subject} · ` : ''}Host: {room.ownerName}
       </p>
 
       <p className="room-stats-line">
@@ -65,7 +75,23 @@ export function RoomCard({ room, headingLevel = 2, onShare }: RoomCardProps) {
             </button>
           </>
         ) : (
-          <span className="muted-copy">Session ended by educator</span>
+          <>
+            <span className="muted-copy">Session ended</span>
+            {onDelete ? (
+              <button
+                type="button"
+                className={deleteArmed ? 'btn btn-danger btn-sm' : 'btn btn-danger-soft btn-sm'}
+                onClick={() => onDelete(room.roomCode)}
+                aria-label={
+                  deleteArmed
+                    ? `Confirm deleting ${room.name}`
+                    : `Delete ${room.name}`
+                }
+              >
+                {deleteArmed ? 'Confirm delete' : 'Delete'}
+              </button>
+            ) : null}
+          </>
         )}
       </div>
     </li>

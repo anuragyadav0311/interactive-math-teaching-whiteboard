@@ -16,7 +16,6 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
   const { currentUser, isAuthenticated, rooms, createRoom, joinRoom } = useClassroom()
 
   const [roomTitle, setRoomTitle] = useState('')
-  const [subject, setSubject] = useState('Multivariable Calculus')
   const [joinCodeInput, setJoinCodeInput] = useState(prefillJoinCode)
   const [joinName, setJoinName] = useState(currentUser.name)
   const [createError, setCreateError] = useState('')
@@ -53,7 +52,8 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
 
     setIsCreating(true)
     try {
-      const created = await createRoom({ name: roomTitle, subject })
+      // No subject field: a classroom name is enough.
+      const created = await createRoom({ name: roomTitle })
       navigateTo(`/classroom/${encodeURIComponent(created.roomCode)}`)
     } catch (err) {
       setCreateError(
@@ -173,19 +173,6 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                       {titleProps.error}
                     </p>
                   ) : null}
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="room-subject">Topic or course</label>
-                  <input
-                    id="room-subject"
-                    name="subject"
-                    type="text"
-                    maxLength={50}
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    className="field-input"
-                  />
                 </div>
 
                 <div className="form-actions">

@@ -4,7 +4,8 @@ import type { UserRole } from '../types/permissions.ts'
 
 export interface CreateRoomInput {
   name: string
-  subject: string
+  /** Optional: classrooms are identified by name alone. */
+  subject?: string
 }
 
 export interface JoinRoomInput {
@@ -50,6 +51,8 @@ export interface ClassroomContextValue {
     canHighlight: boolean,
   ) => Promise<void>
   revokeAllStudentWrite: (roomCode: string) => Promise<void>
+  /** Permanently remove an ended classroom the caller owns. */
+  deleteRoom: (roomCode: string) => Promise<void>
   /**
    * Answer a pending hand raise with one of the two access levels. Both map onto
    * the existing can_write / can_highlight flags — no new permission model.

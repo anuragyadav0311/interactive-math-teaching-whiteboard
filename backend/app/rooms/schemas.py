@@ -10,7 +10,8 @@ AdmissionStatus = Literal["WAITING", "ADMITTED"]
 
 class CreateRoomRequest(BaseModel):
     name: str = Field(min_length=3, max_length=120)
-    subject: str = Field(default="Mathematics", max_length=80)
+    # Optional: a classroom name alone is enough. No invented default subject.
+    subject: str = Field(default="", max_length=80)
 
 
 class JoinRoomRequest(BaseModel):

@@ -1,11 +1,10 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import type { RefObject } from 'react'
 import { RouterLink } from '../../router/Link.tsx'
 import type { SocketConnectionStatus } from '../../services/websocket.ts'
 import { countOnlineAdmittedMembers } from '../../store/presence.ts'
 import type { ClassroomRoom } from '../../types/classroom.ts'
 import type { UserRole } from '../../types/permissions.ts'
 import { ThemeToggle } from '../ThemeToggle.tsx'
-import { buildSessionActions } from './classroomChrome.ts'
 
 interface ClassroomHeaderProps {
   room: ClassroomRoom
@@ -18,9 +17,7 @@ interface ClassroomHeaderProps {
   /** Lets the page return focus here after the roster panel is dismissed. */
   sidebarToggleRef?: RefObject<HTMLButtonElement | null>
   onToggleSidebar: () => void
-  onOpenShare: () => void
   onLeaveRoom: () => void
-  onEndSession: () => void
   /** Students only: raise or cancel a request for help / board access. */
   canRaiseHand: boolean
   myRequestPending: boolean
@@ -59,9 +56,7 @@ export function ClassroomHeader({
   sidebarId,
   sidebarToggleRef,
   onToggleSidebar,
-  onOpenShare,
   onLeaveRoom,
-  onEndSession,
   canRaiseHand,
   myRequestPending,
   onRaiseHand,
@@ -78,49 +73,6 @@ export function ClassroomHeader({
   // same one the regression tests assert on.
   const onlineCount = countOnlineAdmittedMembers(room)
   const syncMeta = getSyncLabel(isAuthenticated, connectionStatus)
-
-  // Session controls are teacher-only and disclosed from a labelled panel rather
-  // than sitting as peers of the primary classroom controls (roadmap M4:
-  // progressive disclosure, teacher-only controls visibly distinct).
-  const sessionActions = buildSessionActions({ viewerRole, roomActive: room.active })
-  const [isSessionMenuOpen, setIsSessionMenuOpen] = useState(false)
-  const menuWrapperRef = useRef<HTMLDivElement>(null)
-  const menuButtonRef = useRef<HTMLButtonElement>(null)
-  const sessionMenuId = useId()
-
-  useEffect(() => {
-    if (!isSessionMenuOpen) return
-
-    const close = (returnFocus: boolean) => {
-      setIsSessionMenuOpen(false)
-      if (returnFocus) menuButtonRef.current?.focus()
-    }
-
-    const onPointerDown = (event: PointerEvent) => {
-      if (menuWrapperRef.current?.contains(event.target as Node)) return
-      close(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      // A modal dialog owns Escape while it is open.
-      if (document.querySelector('dialog[open]')) return
-      event.stopPropagation()
-      close(true)
-    }
-
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [isSessionMenuOpen])
-
-  const runSessionAction = (id: string) => {
-    setIsSessionMenuOpen(false)
-    if (id === 'share') onOpenShare()
-    else if (id === 'end-session') onEndSession()
-  }
 
   return (
     <header className="classroom-header">
@@ -190,45 +142,6 @@ export function ClassroomHeader({
             <span className="waiting-alert-chip">{waitingCount} waiting</span>
           ) : null}
         </button>
-
-        {sessionActions.length > 0 ? (
-          <div className="header-menu" ref={menuWrapperRef}>
-            <button
-              ref={menuButtonRef}
-              type="button"
-              className="btn btn-secondary btn-sm"
-              aria-expanded={isSessionMenuOpen}
-              aria-controls={sessionMenuId}
-              aria-haspopup="true"
-              onClick={() => setIsSessionMenuOpen((open) => !open)}
-            >
-              Session
-            </button>
-            {isSessionMenuOpen ? (
-              <div
-                id={sessionMenuId}
-                className="header-menu-panel"
-                role="group"
-                aria-label="Session actions"
-              >
-                {sessionActions.map((action) => (
-                  <button
-                    key={action.id}
-                    type="button"
-                    className={
-                      action.id === 'end-session'
-                        ? 'header-menu-item header-menu-item-danger'
-                        : 'header-menu-item'
-                    }
-                    onClick={() => runSessionAction(action.id)}
-                  >
-                    {action.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
 
         <ThemeToggle />
 

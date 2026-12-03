@@ -24,6 +24,8 @@ interface PermissionPanelProps {
   onGrantWrite: (userId: string) => void
   onGrantHighlight: (userId: string) => void
   onDismissRequest: (userId: string) => void
+  /** Educators only: end the live session (the confirmation lives in a dialog). */
+  onEndSession: () => void
 }
 
 export function PermissionPanel({
@@ -46,6 +48,7 @@ export function PermissionPanel({
   onGrantWrite,
   onGrantHighlight,
   onDismissRequest,
+  onEndSession,
 }: PermissionPanelProps) {
   const activeWritersCount = room.members.filter(
     (m) =>
@@ -71,7 +74,14 @@ export function PermissionPanel({
           onClick={onClose}
           aria-label="Close participant panel"
         >
-          <span aria-hidden="true">×</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+            <path
+              d="M2.5 2.5l9 9M11.5 2.5l-9 9"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+          </svg>
         </button>
       </div>
 
@@ -177,6 +187,15 @@ export function PermissionPanel({
             >
               Revoke All Write ({activeWritersCount})
             </button>
+            {room.active ? (
+              <button
+                type="button"
+                className="btn btn-danger-soft btn-sm"
+                onClick={onEndSession}
+              >
+                End session
+              </button>
+            ) : null}
           </div>
         ) : null}
 

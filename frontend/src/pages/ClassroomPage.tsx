@@ -948,9 +948,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         sidebarId={sidebarId}
         sidebarToggleRef={sidebarToggleRef}
         onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
-        onOpenShare={() => setIsShareOpen(true)}
         onLeaveRoom={() => navigateTo('/dashboard')}
-        onEndSession={() => setIsEndDialogOpen(true)}
         canRaiseHand={isAuthenticated && !isEducatorView && myAdmissionStatus === 'ADMITTED'}
         myRequestPending={findOwnRequest(handRequests, currentUser.id) !== null}
         onRaiseHand={() => wsClientRef.current?.sendRaiseHand()}
@@ -1128,6 +1126,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 void removeRoomMember(room.roomCode, userId)
               }}
               onOpenShare={() => setIsShareOpen(true)}
+              onEndSession={() => setIsEndDialogOpen(true)}
               handRequests={isEducatorView ? handRequests : []}
               onGrantWrite={(userId) => {
                 void grantStudentAccess(room.roomCode, userId, 'write')

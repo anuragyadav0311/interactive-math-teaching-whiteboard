@@ -66,7 +66,7 @@ export async function fetchMyRooms(): Promise<ClassroomRoom[]> {
 
 export async function createBackendRoom(input: {
   name: string
-  subject: string
+  subject?: string
 }): Promise<ClassroomRoom> {
   const data = await apiRequest<BackendRoom>('/rooms', {
     method: 'POST',
@@ -103,6 +103,10 @@ export async function revokeRoomInvitations(roomId: string): Promise<void> {
   await apiRequest<void>(`/rooms/${encodeURIComponent(roomId)}/invitations`, {
     method: 'DELETE',
   })
+}
+
+export async function deleteBackendRoom(roomId: string): Promise<void> {
+  await apiRequest<void>(`/rooms/${encodeURIComponent(roomId)}`, { method: 'DELETE' })
 }
 
 export async function updateBackendMemberPermissions(
