@@ -1,0 +1,67 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * Source guards for the M4 accessibility baseline.
+ *
+ * These are structural, not behavioural: the repo has no DOM test environment,
+ * so "is there a skip link and does every page expose its target" is checked by
+ * reading the tree, and the rendered behaviour is verified in a real browser.
+ */
+
+const SRC = resolve(dirname(fileURLToPath(import.meta.url)))
+const read = (p: string) => readFileSync(join(SRC, p), 'utf8')
+
+describe('keyboard bypass', () => {
+  it('ships a skip link component', () => {
+    expect(existsSync(join(SRC, 'components/SkipLink.tsx'))).toBe(true)
+    expect(read('components/SkipLink.tsx')).toContain('href="#main-content"')
+  })
+
+  it('renders the skip link on every route', () => {
+    const app = read('App.tsx')
+    // One render per route branch: login, dashboard, classroom, join, home.
+    expect(app.match(/<SkipLink \/>/g)?.length ?? 0).toBe(5)
+  })
+
+  it('gives every page a focusable main landmark to skip to', () => {
+    for (const page of [
+      'pages/Home.tsx',
+      'pages/Dashboard.tsx',
+      'pages/Login.tsx',
+      'pages/ClassroomPage.tsx',
+    ]) {
+      const source = read(page)
+      const mains = source.match(/<main /g)?.length ?? 0
+      const targets = source.match(/<main id="main-content" tabIndex=\{-1\}/g)?.length ?? 0
+      expect(targets, `${page} should tag every <main>`).toBe(mains)
+      expect(mains, `${page} should render at least one <main>`).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('focus visibility', () => {
+  const css = read('App.css')
+
+  it('styles keyboard focus globally rather than per component', () => {
+    const flat = css.replace(/\s+/g, ' ')
+    expect(flat).toContain(
+      ":where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible",
+    )
+    expect(css).toContain('outline: 3px solid #4f46e5')
+  })
+
+  it('keeps the skip link off-screen until it is focused', () => {
+    expect(css).toContain('.skip-link:focus')
+    expect(css).toMatch(/\.skip-link \{[^}]*inset-block-start: -100%/)
+  })
+
+  it('suppresses the focus ring only on the programmatic landmark target', () => {
+    const suppressions = [...css.matchAll(/([^{}]+)\{[^}]*outline:\s*none/g)]
+      .map((m) => m[1].trim().split('\n').pop()!.trim())
+      .sort()
+    expect(suppressions).toEqual(['#main-content:focus', '.equation-mathlive-field'])
+  })
+})

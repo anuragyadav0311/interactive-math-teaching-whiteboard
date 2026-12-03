@@ -201,5 +201,22 @@ no longer ships `AudioSink`, `audioRTC.ts`, the mic/speaker buttons, roster mic
 badges, or the mute controls. The session control was also renamed to
 `EndSessionDialog` / "End Session" so the UI no longer implies the app hosts a
 call, and a persistent note states that calls happen in the user's own meeting
-app. One follow-up remains outside this removal: adding `microphone=()` to
-`Permissions-Policy`.
+app. The `microphone=()` follow-up listed below has since been closed.
+
+---
+
+## 7. Post-M3 follow-up closure (pre-M4)
+
+The residuals recorded in §1.3 and §4 were verified against the tree and closed
+without starting M4 work.
+
+| Residual | Outcome |
+| --- | --- |
+| `Permissions-Policy` omitted `microphone` | Now `camera=(), microphone=(), geolocation=(), payment=()` (`backend/app/core/http_hardening.py`). `tests/test_security_hardening.py` asserts the exact value, so a dropped or relaxed directive fails. |
+| `send_to_admitted_user` dead code | Removed from `RoomConnectionManager`; it had no call sites. `backend/tests/test_websocket_manager.py` keeps it from returning and checks the live send paths survive. |
+| Orphaned CSS | `radio-row`, `radio-option`, `role-fieldset`, `icon-remove-btn`, `member-row-header`, `perm-tag-neutral`, `presence-chip` deleted from `App.css` after confirming no static, dynamic, or test reference. `.room-status-pill` shared a selector with `presence-chip` and was kept. |
+| Stale header presence count | Presence moved out of `RoomMember.status` into `frontend/src/store/presence.ts`. Roster payloads carry `status: 'away'` for everyone, so any refresh, permission toggle, or admission used to reset live students. Presence is now re-applied whenever roster data enters state. |
+| `MEETING_ENDED` name | **Unchanged.** Renaming it is a wire-protocol change and no approved migration plan exists; the event still ends the session. |
+
+`MEETING_ENDED` therefore remains the only intentional leftover from this list.
+

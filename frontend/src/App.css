@@ -274,40 +274,6 @@
   font-weight: 500;
 }
 
-.role-fieldset {
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 14px 16px;
-  margin: 0;
-}
-
-.role-fieldset legend {
-  padding-inline: 6px;
-  font-weight: 700;
-  font-size: 0.875rem;
-}
-
-.radio-row {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-block-start: 6px;
-}
-
-.radio-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.radio-option input {
-  margin-block-start: 4px;
-  accent-color: #4f46e5;
-  inline-size: 18px;
-  block-size: 18px;
-  flex-shrink: 0;
-}
-
 .form-actions {
   display: flex;
   flex-wrap: wrap;
@@ -598,7 +564,6 @@
   flex-shrink: 0;
 }
 
-.presence-chip,
 .room-status-pill {
   display: inline-flex;
   align-items: center;
@@ -661,6 +626,88 @@
   align-items: center;
   gap: 10px;
   min-inline-size: 0;
+}
+
+/* M4: session controls sit behind a labelled disclosure instead of competing
+   with the primary classroom controls (roadmap: progressive disclosure). */
+.header-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.header-menu-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 30;
+  min-inline-size: 208px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.header-menu-item {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #111827;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.header-menu-item:hover {
+  background: #f1f5f9;
+}
+
+.header-menu-item-danger {
+  color: #b91c1c;
+}
+
+.header-menu-item-danger:hover {
+  background: #fef2f2;
+}
+
+/* M4: visible keyboard focus on every interactive surface. `:where()` keeps
+   specificity at zero so component rules can still override it. */
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 3px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+/* Skip link: hidden until focused, then pinned where a sighted keyboard user
+   can see it. The <main> target is a landmark, not a control, so it does not
+   draw its own ring when it receives programmatic focus. */
+.skip-link {
+  position: absolute;
+  inset-block-start: -100%;
+  inset-inline-start: 12px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 0 0 10px 10px;
+  background: #4f46e5;
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  inset-block-start: 0;
+}
+
+#main-content:focus {
+  outline: none;
 }
 
 .room-title-meta {
@@ -913,12 +960,6 @@
   color: #ffffff;
 }
 
-.tool-pill-upcoming {
-  cursor: pointer;
-  color: #475569;
-  border-style: dashed;
-}
-
 .tools-bar-hint {
   margin: 0;
   font-size: 0.8125rem;
@@ -950,6 +991,37 @@
 .sidebar-header {
   padding: 14px 16px;
   border-block-end: 1px solid #e5e7eb;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* M4: the roster must never be a dead end, including on narrow screens. */
+.sidebar-close-btn {
+  flex: 0 0 auto;
+  inline-size: 32px;
+  block-size: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sidebar-close-btn:hover {
+  background: #f1f5f9;
+  color: #111827;
+}
+
+/* Backdrop for the roster overlay. Hidden while the panel is docked. */
+.sidebar-backdrop {
+  display: none;
 }
 
 .sidebar-header h2 {
@@ -1031,13 +1103,6 @@
   background: #f8fafc;
 }
 
-.member-row-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .member-identity {
   display: flex;
   align-items: center;
@@ -1080,23 +1145,6 @@
   color: #475569;
 }
 
-.icon-remove-btn {
-  min-inline-size: 28px;
-  min-block-size: 28px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #64748b;
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.icon-remove-btn:hover {
-  background: #fef2f2;
-  color: #b91c1c;
-}
-
 .member-perms-row {
   display: flex;
   flex-wrap: wrap;
@@ -1115,11 +1163,6 @@
 .perm-tag-educator {
   background: #eef2ff;
   color: #3730a3;
-}
-
-.perm-tag-neutral {
-  background: #f1f5f9;
-  color: #334155;
 }
 
 .perm-tag-highlight {
@@ -1468,6 +1511,17 @@
 @media (max-width: 900px) {
   .brand-text-compact {
     display: none;
+  }
+
+  /* Below this width the roster overlays the board, so it needs a dismissal
+     surface that does not require finding the header toggle again. */
+  .sidebar-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    background: rgba(15, 23, 42, 0.32);
+    border: 0;
   }
 
   .classroom-sidebar {

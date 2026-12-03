@@ -16,6 +16,8 @@ interface PermissionPanelProps {
   onAddDemoStudent: () => void
   onRemoveMember: (userId: string) => void
   onOpenShare: () => void
+  /** Dismiss the panel. Required so the roster is never a dead end on narrow screens. */
+  onClose: () => void
 }
 
 export function PermissionPanel({
@@ -33,6 +35,7 @@ export function PermissionPanel({
   onAddDemoStudent,
   onRemoveMember,
   onOpenShare,
+  onClose,
 }: PermissionPanelProps) {
   const activeWritersCount = room.members.filter(
     (m) =>
@@ -52,6 +55,14 @@ export function PermissionPanel({
               : 'Live participant list & your access'}
           </p>
         </div>
+        <button
+          type="button"
+          className="sidebar-close-btn"
+          onClick={onClose}
+          aria-label="Close participant panel"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
       </div>
 
       {!isEducatorView && currentMember ? (

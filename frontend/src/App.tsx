@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { SkipLink } from './components/SkipLink.tsx'
 import { ClassroomPage } from './pages/ClassroomPage.tsx'
 import { DashboardPage } from './pages/Dashboard.tsx'
 import { HomePage } from './pages/Home.tsx'
@@ -36,22 +37,47 @@ function App() {
   }, [route, activeClassroomTitle])
 
   if (route.name === 'login') {
-    return <LoginPage />
+    return (
+      <>
+        <SkipLink />
+        <LoginPage />
+      </>
+    )
   }
 
   if (route.name === 'dashboard') {
-    return <DashboardPage />
+    return (
+      <>
+        <SkipLink />
+        <DashboardPage />
+      </>
+    )
   }
 
   if (route.name === 'classroom') {
-    return <ClassroomPage roomId={route.roomId} />
+    return (
+      <>
+        <SkipLink />
+        <ClassroomPage roomId={route.roomId} />
+      </>
+    )
   }
 
   if (route.name === 'join') {
-    return <HomePage prefillJoinCode={route.roomId} isJoinLanding />
+    return (
+      <>
+        <SkipLink />
+        <HomePage prefillJoinCode={route.roomId} isJoinLanding />
+      </>
+    )
   }
 
-  return <HomePage prefillJoinCode={route.prefillJoinCode} />
+  return (
+    <>
+      <SkipLink />
+      <HomePage prefillJoinCode={route.prefillJoinCode} />
+    </>
+  )
 }
 
 export default App

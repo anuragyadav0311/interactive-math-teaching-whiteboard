@@ -77,7 +77,7 @@ export function LoginPage() {
     <div className="page-shell">
       <SiteHeader currentPage="login" />
 
-      <main className="page-main narrow-main">
+      <main id="main-content" tabIndex={-1} className="page-main narrow-main">
         {isAuthenticated ? (
           <section className="card surface-card">
             <div className="card-header">

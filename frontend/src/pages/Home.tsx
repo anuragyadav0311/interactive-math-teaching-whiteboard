@@ -93,7 +93,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
     <div className="page-shell">
       <SiteHeader currentPage={isJoinLanding ? 'join' : 'home'} />
 
-      <main className="page-main">
+      <main id="main-content" tabIndex={-1} className="page-main">
         <section className="hero-panel">
           <div className="hero-copy">
             <p className="eyebrow">Interactive Mathematics Teaching Platform</p>

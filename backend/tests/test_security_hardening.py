@@ -39,9 +39,25 @@ def test_api_responses_carry_security_headers(client: TestClient) -> None:
     assert res.headers["X-Frame-Options"] == "DENY"
     assert res.headers["Referrer-Policy"] == "no-referrer"
     assert res.headers["Cross-Origin-Opener-Policy"] == "same-origin"
-    assert "camera=()" in res.headers["Permissions-Policy"]
     assert res.headers["Content-Security-Policy"] == API_CSP
     assert res.headers["X-Request-ID"]
+
+
+def test_permissions_policy_denies_camera_and_microphone(client: TestClient) -> None:
+    """Both device-media features are denied, and no other directive is weakened.
+
+    M3 deleted the audio/video feature, so `microphone` must be closed the same
+    way `camera` already was. The exact-string assertion is deliberate: it fails
+    if a directive is dropped *or* relaxed to allow an origin.
+    """
+    policy = client.get("/health").headers["Permissions-Policy"]
+
+    assert policy == "camera=(), microphone=(), geolocation=(), payment=()"
+    # Belt and braces: an empty allowlist denies everyone, including self.
+    assert "camera=()" in policy
+    assert "microphone=()" in policy
+    assert "self" not in policy
+    assert "*" not in policy
 
 
 def test_api_csp_forbids_frames_and_scripts(client: TestClient) -> None:

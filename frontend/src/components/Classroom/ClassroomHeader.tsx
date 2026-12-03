@@ -1,7 +1,10 @@
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { RouterLink } from '../../router/Link.tsx'
 import type { SocketConnectionStatus } from '../../services/websocket.ts'
+import { countOnlineAdmittedMembers } from '../../store/presence.ts'
 import type { ClassroomRoom } from '../../types/classroom.ts'
 import type { UserRole } from '../../types/permissions.ts'
+import { buildSessionActions } from './classroomChrome.ts'
 
 interface ClassroomHeaderProps {
   room: ClassroomRoom
@@ -11,6 +14,8 @@ interface ClassroomHeaderProps {
   connectionStatus: SocketConnectionStatus
   isSidebarOpen: boolean
   sidebarId: string
+  /** Lets the page return focus here after the roster panel is dismissed. */
+  sidebarToggleRef?: RefObject<HTMLButtonElement | null>
   onToggleSidebar: () => void
   onOpenShare: () => void
   onSwitchRolePreview: (role: UserRole) => void
@@ -45,6 +50,7 @@ export function ClassroomHeader({
   connectionStatus,
   isSidebarOpen,
   sidebarId,
+  sidebarToggleRef,
   onToggleSidebar,
   onOpenShare,
   onSwitchRolePreview,
@@ -57,10 +63,53 @@ export function ClassroomHeader({
   const waitingCount = room.members.filter(
     (member) => member.admissionStatus !== 'ADMITTED',
   ).length
-  const onlineCount = admittedMembers.filter(
-    (member) => member.status === 'online',
-  ).length
+  // Shared with the presence reducer so the number the educator reads is the
+  // same one the regression tests assert on.
+  const onlineCount = countOnlineAdmittedMembers(room)
   const syncMeta = getSyncLabel(isAuthenticated, connectionStatus)
+
+  // Session controls are teacher-only and disclosed from a labelled panel rather
+  // than sitting as peers of the primary classroom controls (roadmap M4:
+  // progressive disclosure, teacher-only controls visibly distinct).
+  const sessionActions = buildSessionActions({ viewerRole, roomActive: room.active })
+  const [isSessionMenuOpen, setIsSessionMenuOpen] = useState(false)
+  const menuWrapperRef = useRef<HTMLDivElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const sessionMenuId = useId()
+
+  useEffect(() => {
+    if (!isSessionMenuOpen) return
+
+    const close = (returnFocus: boolean) => {
+      setIsSessionMenuOpen(false)
+      if (returnFocus) menuButtonRef.current?.focus()
+    }
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (menuWrapperRef.current?.contains(event.target as Node)) return
+      close(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      // A modal dialog owns Escape while it is open.
+      if (document.querySelector('dialog[open]')) return
+      event.stopPropagation()
+      close(true)
+    }
+
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [isSessionMenuOpen])
+
+  const runSessionAction = (id: string) => {
+    setIsSessionMenuOpen(false)
+    if (id === 'share') onOpenShare()
+    else if (id === 'end-session') onEndSession()
+  }
 
   return (
     <header className="classroom-header">
@@ -117,11 +166,8 @@ export function ClassroomHeader({
           </div>
         ) : null}
 
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenShare}>
-          Share Link
-        </button>
-
         <button
+          ref={sidebarToggleRef}
           type="button"
           className="btn btn-secondary btn-sm"
           aria-expanded={isSidebarOpen}
@@ -134,19 +180,48 @@ export function ClassroomHeader({
           ) : null}
         </button>
 
+        {sessionActions.length > 0 ? (
+          <div className="header-menu" ref={menuWrapperRef}>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="btn btn-secondary btn-sm"
+              aria-expanded={isSessionMenuOpen}
+              aria-controls={sessionMenuId}
+              aria-haspopup="true"
+              onClick={() => setIsSessionMenuOpen((open) => !open)}
+            >
+              Session
+            </button>
+            {isSessionMenuOpen ? (
+              <div
+                id={sessionMenuId}
+                className="header-menu-panel"
+                role="group"
+                aria-label="Session actions"
+              >
+                {sessionActions.map((action) => (
+                  <button
+                    key={action.id}
+                    type="button"
+                    className={
+                      action.id === 'end-session'
+                        ? 'header-menu-item header-menu-item-danger'
+                        : 'header-menu-item'
+                    }
+                    onClick={() => runSessionAction(action.id)}
+                  >
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <button type="button" className="btn btn-ghost btn-sm" onClick={onLeaveRoom}>
           Leave
         </button>
-
-        {viewerRole === 'EDUCATOR' && room.active ? (
-          <button
-            type="button"
-            className="btn btn-danger-soft btn-sm"
-            onClick={onEndSession}
-          >
-            End Session
-          </button>
-        ) : null}
       </div>
     </header>
   )

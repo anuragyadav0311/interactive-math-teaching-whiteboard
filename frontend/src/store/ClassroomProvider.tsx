@@ -51,12 +51,23 @@ import {
   saveStoreState,
   type ClassroomStoreState,
 } from './classroomStore.ts'
+import {
+  applyPresenceToRoom,
+  forgetRoomPresence,
+  recordPresence,
+  reconcileRoomPresence,
+  type PresenceByRoom,
+} from './presence.ts'
 
 export function ClassroomProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ClassroomStoreState>(() => loadStoreState())
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [authReady, setAuthReady] = useState(() => !getStoredAuthToken())
   const roomsRef = useRef(state.rooms)
+  // Presence outlives any single roster fetch. It is deliberately not part of
+  // `state`: it is transient, must never be written to localStorage, and must
+  // not be clobbered when roster data replaces `members`.
+  const presenceRef = useRef<PresenceByRoom>({})
 
   useEffect(() => {
     roomsRef.current = state.rooms
@@ -93,35 +104,49 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const upsertRoom = useCallback((updatedRoom: ClassroomRoom) => {
-    setState((prev) => {
-      const existingRoom = prev.rooms.find((r) => r.roomCode === updatedRoom.roomCode)
-      if (!existingRoom) {
+  // Single choke point for "roster data just entered state". Anything built from
+  // an HTTP payload passes through here, so the API's `status: 'away'` can never
+  // overwrite a fresher presence frame.
+  const reconcileRoom = useCallback(
+    (room: ClassroomRoom): ClassroomRoom =>
+      reconcileRoomPresence(room, presenceRef.current),
+    [],
+  )
+
+  const upsertRoom = useCallback(
+    (updatedRoom: ClassroomRoom) => {
+      setState((prev) => {
+        const existingRoom = prev.rooms.find((r) => r.roomCode === updatedRoom.roomCode)
+        if (!existingRoom) {
+          return {
+            ...prev,
+            rooms: [reconcileRoom(updatedRoom), ...prev.rooms],
+          }
+        }
+
+        // Fallback for members with no presence entry yet (offline demo mode):
+        // keep whatever status they already had rather than resetting to away.
+        const previousStatusByUserId = new Map(
+          existingRoom.members.map((m) => [m.userId, m.status]),
+        )
+        const mergedRoom: ClassroomRoom = {
+          ...updatedRoom,
+          members: updatedRoom.members.map((member) => ({
+            ...member,
+            status: previousStatusByUserId.get(member.userId) ?? member.status,
+          })),
+        }
+
         return {
           ...prev,
-          rooms: [updatedRoom, ...prev.rooms],
+          rooms: prev.rooms.map((r) =>
+            r.roomCode === updatedRoom.roomCode ? reconcileRoom(mergedRoom) : r,
+          ),
         }
-      }
-
-      const previousStatusByUserId = new Map(
-        existingRoom.members.map((m) => [m.userId, m.status]),
-      )
-      const mergedRoom: ClassroomRoom = {
-        ...updatedRoom,
-        members: updatedRoom.members.map((member) => ({
-          ...member,
-          status: previousStatusByUserId.get(member.userId) ?? member.status,
-        })),
-      }
-
-      return {
-        ...prev,
-        rooms: prev.rooms.map((r) =>
-          r.roomCode === updatedRoom.roomCode ? mergedRoom : r,
-        ),
-      }
-    })
-  }, [])
+      })
+    },
+    [reconcileRoom],
+  )
 
   const getRoomByCode = useCallback(
     (roomCode: string) => {
@@ -134,8 +159,11 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const refreshRooms = useCallback(async () => {
     if (!isAuthenticated) return
     const backendRooms = await fetchMyRooms()
-    setState((prev) => ({ ...prev, rooms: backendRooms }))
-  }, [isAuthenticated])
+    setState((prev) => ({
+      ...prev,
+      rooms: backendRooms.map(reconcileRoom),
+    }))
+  }, [isAuthenticated, reconcileRoom])
 
   const refreshRoom = useCallback(
     async (roomCode: string): Promise<ClassroomRoom | null> => {
@@ -147,9 +175,11 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       }
       const room = await fetchBackendRoom(normalized)
       upsertRoom(room)
-      return room
+      // Return the reconciled room, not the raw payload, so callers never read
+      // the API's stale "away" statuses.
+      return reconcileRoom(room)
     },
-    [isAuthenticated, upsertRoom],
+    [isAuthenticated, reconcileRoom, upsertRoom],
   )
 
   const registerAccount = useCallback(async (input: RegisterAccountInput) => {
@@ -171,6 +201,8 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const logoutAccount = useCallback(async () => {
     await logoutUser()
     setIsAuthenticated(false)
+    // Presence belongs to the socket session that just ended.
+    presenceRef.current = {}
     setState(loadStoreState())
   }, [])
 
@@ -370,12 +402,12 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
           ...prev,
           rooms: prev.rooms.map((room) =>
             room.roomCode === roomCode
-              ? {
+              ? reconcileRoom({
                   ...room,
                   members: room.members.map((m) =>
                     m.userId === userId ? updatedMember : m,
                   ),
-                }
+                })
               : room,
           ),
         }))
@@ -400,7 +432,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         }),
       }))
     },
-    [isAuthenticated],
+    [isAuthenticated, reconcileRoom],
   )
 
   const setStudentHighlightPermission = useCallback(
@@ -413,12 +445,12 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
           ...prev,
           rooms: prev.rooms.map((room) =>
             room.roomCode === roomCode
-              ? {
+              ? reconcileRoom({
                   ...room,
                   members: room.members.map((m) =>
                     m.userId === userId ? updatedMember : m,
                   ),
-                }
+                })
               : room,
           ),
         }))
@@ -443,7 +475,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         }),
       }))
     },
-    [isAuthenticated],
+    [isAuthenticated, reconcileRoom],
   )
 
   const revokeAllStudentWrite = useCallback(
@@ -529,12 +561,12 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
           ...prev,
           rooms: prev.rooms.map((room) =>
             room.roomCode === roomCode
-              ? {
+              ? reconcileRoom({
                   ...room,
                   members: room.members.map((m) =>
                     m.userId === userId ? updatedMember : m,
                   ),
-                }
+                })
               : room,
           ),
         }))
@@ -555,7 +587,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         ),
       }))
     },
-    [isAuthenticated],
+    [isAuthenticated, reconcileRoom],
   )
 
   const admitAllWaiting = useCallback(
@@ -595,6 +627,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const endRoom = useCallback(
     async (roomCode: string) => {
+      // Ending a session closes every socket, so nobody is online afterwards.
+      // Drop presence before the roster lands, otherwise the ended room would
+      // keep showing live participants.
+      presenceRef.current = forgetRoomPresence(presenceRef.current, roomCode)
       if (isAuthenticated) {
         const updated = await endBackendRoom(roomCode)
         upsertRoom(updated)
@@ -607,19 +643,15 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const applyRoomPresence = useCallback(
     (roomCode: string, onlineUserIds: string[]) => {
-      const onlineSet = new Set(onlineUserIds)
+      // Record first: any roster fetch that resolves from here on re-applies
+      // this frame instead of the API's "away" placeholders.
+      presenceRef.current = recordPresence(presenceRef.current, roomCode, onlineUserIds)
+      const latest = presenceRef.current[roomCode] ?? []
       setState((prev) => ({
         ...prev,
-        rooms: prev.rooms.map((room) => {
-          if (room.roomCode !== roomCode) return room
-          return {
-            ...room,
-            members: room.members.map((member) => ({
-              ...member,
-              status: onlineSet.has(member.userId) ? 'online' : 'away',
-            })),
-          }
-        }),
+        rooms: prev.rooms.map((room) =>
+          room.roomCode === roomCode ? applyPresenceToRoom(room, latest) : room,
+        ),
       }))
     },
     [],
@@ -675,6 +707,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const resetDemoWorkspace = useCallback(() => {
     if (isAuthenticated) return
+    presenceRef.current = {}
     const fresh = createInitialStoreState()
     setState(fresh)
   }, [isAuthenticated])

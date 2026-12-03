@@ -26,7 +26,7 @@ export function DashboardPage() {
     <div className="page-shell">
       <SiteHeader currentPage="dashboard" />
 
-      <main className="page-main">
+      <main id="main-content" tabIndex={-1} className="page-main">
         <div className="dashboard-header-row">
           <div>
             <p className="eyebrow">Classroom Directory</p>

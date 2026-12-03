@@ -156,7 +156,7 @@ Every response carries:
 - `Referrer-Policy: no-referrer`
 - `Cross-Origin-Opener-Policy: same-origin`
 - `Cross-Origin-Resource-Policy: same-origin`
-- `Permissions-Policy: camera=(), geolocation=(), payment=()`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`
 - `Content-Security-Policy` — `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` for API routes
 - `Strict-Transport-Security` only when `ENABLE_HSTS=true`
 

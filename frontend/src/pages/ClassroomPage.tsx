@@ -2,6 +2,11 @@ import { viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ClassroomHeader } from '../components/Classroom/ClassroomHeader.tsx'
+import {
+  initialSidebarOpen,
+  isWideViewport,
+  SIDEBAR_DOCKED_MIN_WIDTH,
+} from '../components/Classroom/classroomChrome.ts'
 import { EndSessionDialog } from '../components/Classroom/EndSessionDialog.tsx'
 import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
@@ -65,13 +70,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const normalizedRoomId = normalizeRoomCode(roomId)
   const room = getRoomByCode(normalizedRoomId)
 
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+  // Below 900px the roster becomes an overlay, so opening it by default would
+  // hide the board the teacher just created.
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => initialSidebarOpen(isWideViewport()))
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
   const [endedByName, setEndedByName] = useState('')
   const [removedByName, setRemovedByName] = useState('')
   const [guestName, setGuestName] = useState(currentUser.name)
-  const [workspaceHint, setWorkspaceHint] = useState('')
   const [syncNotice, setSyncNotice] = useState('')
   const [connectionStatus, setConnectionStatus] =
     useState<SocketConnectionStatus>('disconnected')
@@ -89,6 +95,30 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const sidebarId = useId()
   const joinForm = useAccessibleForm()
+
+  const sidebarToggleRef = useRef<HTMLButtonElement | null>(null)
+
+  const closeSidebar = useCallback(() => {
+    setIsSidebarOpen(false)
+    // Return focus to the control that opened it, so dismissing the panel never
+    // strands a keyboard user.
+    sidebarToggleRef.current?.focus()
+  }, [setIsSidebarOpen])
+
+  // Escape dismisses the roster only when it is an overlay. On wide screens the
+  // panel is docked, and Escape belongs to Excalidraw (cancel the current draw).
+  useEffect(() => {
+    if (!isSidebarOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (document.querySelector('dialog[open]')) return
+      if (window.matchMedia(`(min-width: ${SIDEBAR_DOCKED_MIN_WIDTH}px)`).matches) return
+      event.preventDefault()
+      closeSidebar()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [isSidebarOpen, closeSidebar])
 
   const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null)
   const [syncController] = useState(() => new WhiteboardSyncController())
@@ -500,7 +530,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     return (
       <div className="page-shell">
         <SiteHeader currentPage="dashboard" />
-        <main className="page-main narrow-main">
+        <main id="main-content" tabIndex={-1} className="page-main narrow-main">
           <section className="card surface-card">
             <div className="card-header">
               <p className="eyebrow">Room {normalizedRoomId}</p>
@@ -573,7 +603,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     return (
       <div className="page-shell">
         <SiteHeader currentPage="dashboard" />
-        <main className="page-main narrow-main">
+        <main id="main-content" tabIndex={-1} className="page-main narrow-main">
           <section className="card surface-card">
             <div className="card-header">
               <p className="eyebrow">Room {normalizedRoomId}</p>
@@ -651,7 +681,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     return (
       <div className="page-shell">
         <SiteHeader currentPage="dashboard" />
-        <main className="page-main narrow-main">
+        <main id="main-content" tabIndex={-1} className="page-main narrow-main">
           <section className="card surface-card">
             <div className="card-header">
               <p className="eyebrow">Room {room.roomCode}</p>
@@ -680,7 +710,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     return (
       <div className="page-shell">
         <SiteHeader currentPage="dashboard" />
-        <main className="page-main narrow-main">
+        <main id="main-content" tabIndex={-1} className="page-main narrow-main">
           <section className="card surface-card">
             <div className="card-header">
               <p className="eyebrow">Waiting Room · {room.roomCode}</p>
@@ -743,6 +773,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         connectionStatus={connectionStatus}
         isSidebarOpen={isSidebarOpen}
         sidebarId={sidebarId}
+        sidebarToggleRef={sidebarToggleRef}
         onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
         onOpenShare={() => setIsShareOpen(true)}
         onSwitchRolePreview={switchRolePreview}
@@ -756,7 +787,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       </p>
 
       <div className="classroom-workspace">
-        <main className="classroom-board-column">
+        <main id="main-content" tabIndex={-1} className="classroom-board-column">
           <ExcalidrawWrapper
             viewModeEnabled={!canViewerWrite}
             roomCode={room.roomCode}
@@ -881,7 +912,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 className="tool-pill"
                 disabled={!canViewerWrite}
                 onClick={() => {
-                  setWorkspaceHint('')
                   setEditingEquation(null)
                   setIsEquationEditorOpen(true)
                 }}
@@ -890,66 +920,59 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                   ? `+ Add Equation (${equations.length})`
                   : '+ Add Equation'}
               </button>
-              <button
-                type="button"
-                className="tool-pill tool-pill-upcoming"
-                onClick={() =>
-                  setWorkspaceHint(
-                    '3D Calculus Grapher (Three.js + SymPy) is scheduled in Phase 10.',
-                  )
-                }
-              >
-                3D Graph (Phase 10)
-              </button>
             </div>
 
-            {workspaceHint ? (
-              <p role="status" className="tools-bar-hint">
-                {workspaceHint}
-              </p>
-            ) : (
-              <p className="tools-bar-hint">
-                {isHighlightMode
-                  ? 'Drawing on personal Layer 2 overlay.'
-                  : isAuthenticated
-                    ? connectionStatus === 'connected'
-                      ? 'Live WebSocket board sync & presence active.'
-                      : 'Connecting to live classroom WebSocket…'
-                    : 'Offline Demo Mode · Sign in for live multi-user WebSocket sync.'}
-              </p>
-            )}
+            <p className="tools-bar-hint">
+              {isHighlightMode
+                ? 'Drawing on personal Layer 2 overlay.'
+                : isAuthenticated
+                  ? connectionStatus === 'connected'
+                    ? 'Live WebSocket board sync & presence active.'
+                    : 'Connecting to live classroom WebSocket…'
+                  : 'Offline Demo Mode · Sign in for live multi-user WebSocket sync.'}
+            </p>
           </div>
         </main>
 
         {isSidebarOpen ? (
-          <PermissionPanel
-            id={sidebarId}
-            room={room}
-            currentUser={currentUser}
-            currentMember={currentMember}
-            isEducatorView={isEducatorView}
-            isAuthenticated={isAuthenticated}
-            onAdmitMember={(userId) => {
-              void admitMember(room.roomCode, userId)
-            }}
-            onAdmitAllWaiting={() => {
-              void admitAllWaiting(room.roomCode)
-            }}
-            onToggleWrite={(userId, canWrite) => {
-              void setStudentWritePermission(room.roomCode, userId, canWrite)
-            }}
-            onToggleHighlight={(userId, canHighlight) => {
-              void setStudentHighlightPermission(room.roomCode, userId, canHighlight)
-            }}
-            onRevokeAllWrite={() => {
-              void revokeAllStudentWrite(room.roomCode)
-            }}
-            onAddDemoStudent={() => addDemoStudent(room.roomCode)}
-            onRemoveMember={(userId) => {
-              void removeRoomMember(room.roomCode, userId)
-            }}
-            onOpenShare={() => setIsShareOpen(true)}
-          />
+          <>
+            {/* Mouse dismissal for the narrow-screen overlay. Keyboard users get
+                Escape and the panel's own close button, so this is decorative. */}
+            <div
+              className="sidebar-backdrop"
+              aria-hidden="true"
+              onClick={closeSidebar}
+            />
+            <PermissionPanel
+              id={sidebarId}
+              room={room}
+              currentUser={currentUser}
+              currentMember={currentMember}
+              isEducatorView={isEducatorView}
+              isAuthenticated={isAuthenticated}
+              onClose={closeSidebar}
+              onAdmitMember={(userId) => {
+                void admitMember(room.roomCode, userId)
+              }}
+              onAdmitAllWaiting={() => {
+                void admitAllWaiting(room.roomCode)
+              }}
+              onToggleWrite={(userId, canWrite) => {
+                void setStudentWritePermission(room.roomCode, userId, canWrite)
+              }}
+              onToggleHighlight={(userId, canHighlight) => {
+                void setStudentHighlightPermission(room.roomCode, userId, canHighlight)
+              }}
+              onRevokeAllWrite={() => {
+                void revokeAllStudentWrite(room.roomCode)
+              }}
+              onAddDemoStudent={() => addDemoStudent(room.roomCode)}
+              onRemoveMember={(userId) => {
+                void removeRoomMember(room.roomCode, userId)
+              }}
+              onOpenShare={() => setIsShareOpen(true)}
+            />
+          </>
         ) : null}
       </div>
 

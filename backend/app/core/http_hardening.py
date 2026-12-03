@@ -146,8 +146,12 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        # Every directive is an empty allowlist: the API serves JSON and the SPA
+        # needs no device access. `microphone` is denied explicitly because the
+        # media feature was removed in M3 and nothing may silently re-enable it.
         response.headers.setdefault(
-            "Permissions-Policy", "camera=(), geolocation=(), payment=()"
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=(), payment=()",
         )
         response.headers.setdefault(
             "Content-Security-Policy",

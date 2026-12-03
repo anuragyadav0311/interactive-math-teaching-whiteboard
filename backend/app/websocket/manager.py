@@ -238,21 +238,6 @@ class RoomConnectionManager:
 
         return total
 
-    async def send_to_admitted_user(
-        self,
-        room_id: str,
-        user_id: str,
-        message: dict[str, Any],
-    ) -> None:
-        room_users = self._rooms.get(room_id)
-        if not room_users or user_id not in room_users:
-            return
-        for ws in list(room_users[user_id]):
-            try:
-                await ws.send_json(message)
-            except Exception:
-                self.disconnect(room_id, user_id, ws)
-
     async def broadcast_to_room(
         self,
         room_id: str,
