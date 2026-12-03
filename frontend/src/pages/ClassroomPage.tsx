@@ -704,6 +704,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const handleSceneChange = useCallback(
     (elements: SceneElements) => {
+      // A non-writer has no editing surface, but a stray shortcut or a paste can
+      // still mutate the local scene. Put the authoritative scene back instead
+      // of leaving edits on screen that will never be shared or saved.
+      if (!canViewerWrite && !syncController.isApplyingRemoteNow) {
+        const accepted = syncController.getAcceptedElements()
+        if (getSceneVersion(elements) !== getSceneVersion(accepted)) {
+          syncController.forceApply(excalidrawApiRef.current, accepted)
+          return
+        }
+      }
+
       // Saving does not depend on the socket: a dropped connection must not stop
       // the durable copy from being written.
       notifyLessonChange()
@@ -1277,7 +1288,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           ) : null}
 
           <ExcalidrawWrapper
-            viewModeEnabled={!canViewerWrite}
+            // Excalidraw pans on every drag while `viewModeEnabled`, so the laser
+            // tool can be selected but never drawn. A student who may point runs
+            // in pointer mode instead: no view mode, no editing tools, laser on.
+            viewModeEnabled={!canViewerWrite && !canViewerHighlight}
+            canEdit={canViewerWrite}
+            // The laser rides on the laser/highlighting permission: a student who
+            // lost it keeps pan and zoom but gets no pointer trail.
+            canUseLaser={canViewerHighlight}
             roomCode={room.roomCode}
             isCollaborating={isAuthenticated && connectionStatus === 'connected'}
             syncNotice={syncNotice}

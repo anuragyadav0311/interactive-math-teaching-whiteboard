@@ -1,4 +1,5 @@
 import type { RoomMember, UserSession } from '../../types/classroom.ts'
+import { StudentRowMenu } from './StudentRowMenu.tsx'
 
 interface StudentListProps {
   members: RoomMember[]
@@ -39,6 +40,10 @@ export function StudentList({
             <h3 id="waiting-roster-heading" className="roster-heading waiting-heading">
               Waiting Room ({waitingStudents.length})
             </h3>
+            <p className="roster-hint">
+              Admitted students can point with the laser but cannot edit until you
+              allow writing. You can turn the laser off from the row menu.
+            </p>
             {waitingStudents.length > 1 ? (
               <button
                 type="button"
@@ -165,8 +170,9 @@ export function StudentList({
                           ? 'perm-tag perm-tag-highlight'
                           : 'perm-tag perm-tag-muted'
                       }
+                      title="Laser and highlighting permission"
                     >
-                      Highlight: {student.permissions.canHighlight ? 'On' : 'Off'}
+                      Laser: {student.permissions.canHighlight ? 'On' : 'Off'}
                     </span>
                     <span
                       className={
@@ -180,54 +186,18 @@ export function StudentList({
                   </div>
 
                   {isEducatorView ? (
-                    <div className="member-control-actions">
-                      <button
-                        type="button"
-                        className={
-                          student.permissions.canWrite
-                            ? 'btn btn-danger-soft btn-xs'
-                            : 'btn btn-primary-soft btn-xs'
-                        }
-                        aria-pressed={student.permissions.canWrite}
-                        onClick={() =>
-                          onToggleWrite(student.userId, !student.permissions.canWrite)
-                        }
-                      >
-                        {student.permissions.canWrite ? 'Revoke Write' : 'Allow Write'}
-                        <span className="visually-hidden"> for {student.name}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-xs"
-                        aria-pressed={student.permissions.canHighlight}
-                        onClick={() =>
-                          onToggleHighlight(
-                            student.userId,
-                            !student.permissions.canHighlight,
-                          )
-                        }
-                      >
-                        {student.permissions.canHighlight
-                          ? 'Disable Highlight'
-                          : 'Allow Highlight'}
-                        <span className="visually-hidden"> for {student.name}</span>
-                      </button>
-
-                      {!isSelf ? (
-                        <button
-                          type="button"
-                          className="btn btn-danger-soft btn-xs"
-                          onClick={() => onRemoveMember(student.userId)}
-                        >
-                          Remove
-                          <span className="visually-hidden">
-                            {' '}
-                            {student.name} from session
-                          </span>
-                        </button>
-                      ) : null}
-                    </div>
+                    <StudentRowMenu
+                      studentName={student.name}
+                      canWrite={student.permissions.canWrite}
+                      canHighlight={student.permissions.canHighlight}
+                      onToggleWrite={() =>
+                        onToggleWrite(student.userId, !student.permissions.canWrite)
+                      }
+                      onToggleHighlight={() =>
+                        onToggleHighlight(student.userId, !student.permissions.canHighlight)
+                      }
+                      onRemove={() => onRemoveMember(student.userId)}
+                    />
                   ) : null}
                 </li>
               )

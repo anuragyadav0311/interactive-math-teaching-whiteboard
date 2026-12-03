@@ -141,10 +141,11 @@ describe('transient collaboration state stays out of the lesson', () => {
     expect(body).not.toMatch(/handRequests|cursors|presence|onlineUserIds/)
   })
 
-  it('keeps the student laser-only default untouched', () => {
+  it('keeps the student laser-only default, still gated by the permission', () => {
     const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
-    expect(wrapper).toContain("excalidrawAPI.setActiveTool({ type: 'laser' })")
-    expect(wrapper).toContain('if (!excalidrawAPI || !viewModeEnabled) return')
+    expect(wrapper).toContain('if (viewModeEnabled || canEdit) return')
+    expect(wrapper).toContain("const tool = canUseLaser ? 'laser' : 'hand'")
+    expect(read('pages/ClassroomPage.tsx')).toContain('canUseLaser={canViewerHighlight}')
   })
 })
 

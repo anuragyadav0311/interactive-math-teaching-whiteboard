@@ -52,7 +52,10 @@ export function LoginPage() {
       } else {
         await loginAccount({ email, password })
       }
-      navigateTo('/dashboard')
+      // Honour a pending invite (or any other deep link) captured by ?next=.
+      const next = new URLSearchParams(window.location.search).get('next')
+      const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard'
+      navigateTo(safeNext)
     } catch (err) {
       setApiError(
         err instanceof Error ? err.message : 'Unable to authenticate. Please try again.',

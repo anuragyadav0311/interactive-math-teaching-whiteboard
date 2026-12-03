@@ -35,6 +35,12 @@ export class WhiteboardSyncController {
   private lastAppliedServerVersion = -1
   private lastEpoch: string | null = null
   private isApplyingRemote = false
+  /**
+   * The scene this client treats as authoritative: the last snapshot, restore or
+   * explicit recovery it applied. A non-writer is compared against it so a stray
+   * local edit can be undone instead of being left on screen unsent.
+   */
+  private acceptedElements: SceneElements = []
   private pendingTimer: number | null = null
   private pendingElements: SceneElements | null = null
 
@@ -123,6 +129,7 @@ export class WhiteboardSyncController {
     if (!api) return
     const elements = rawElements as SceneElements
     const sceneVersion = getSceneVersion(elements)
+    this.acceptedElements = elements
 
     this.isApplyingRemote = true
     this.lastBroadcastVersion = sceneVersion
@@ -139,6 +146,16 @@ export class WhiteboardSyncController {
         this.isApplyingRemote = false
       }, 0)
     }
+  }
+
+  /** True while a remote scene is being written into the board. */
+  get isApplyingRemoteNow(): boolean {
+    return this.isApplyingRemote
+  }
+
+  /** The last scene this client accepted from the server or a saved lesson. */
+  getAcceptedElements(): SceneElements {
+    return this.acceptedElements
   }
 
   scheduleLocalBroadcast(

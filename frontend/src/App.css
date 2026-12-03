@@ -499,12 +499,6 @@
   background: var(--surface-muted-2);
 }
 
-.btn-primary-soft {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  border-color: var(--accent-border);
-}
-
 .btn-danger-soft {
   background: var(--danger-bg);
   color: var(--danger-ink);
@@ -2221,6 +2215,116 @@
     font-size: 1rem;
   }
 }
+
+/* Per-student actions live behind a three-dot button so the roster stays a
+   roster. The panel is fixed-positioned because the list scrolls. */
+.row-menu {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.row-menu-btn {
+  inline-size: 30px;
+  block-size: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-subtle);
+  cursor: pointer;
+}
+
+.row-menu-btn:hover,
+.row-menu-btn[aria-expanded='true'] {
+  background: var(--surface-muted-2);
+  color: var(--text);
+}
+
+.row-menu-panel {
+  position: fixed;
+  z-index: 60;
+  min-inline-size: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+
+.row-menu-title {
+  margin: 2px 0 4px;
+  padding-inline: 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.row-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 34px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The chip is the state, so the teacher never has to infer it from a verb. */
+.row-menu-state {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-subtle);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.row-menu-state.is-on {
+  border-color: var(--ok-border);
+  background: var(--ok-chip-bg);
+  color: var(--ok-ink);
+}
+
+/* Admission default, stated where the teacher decides it. */
+.roster-hint {
+  margin: 2px 0 8px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-subtle);
+}
+
+.row-menu-item:hover {
+  background: var(--surface-muted-2);
+}
+
+.row-menu-item-danger {
+  color: var(--danger-ink);
+}
+
+.row-menu-item-danger.is-armed {
+  background: var(--danger-bg-strong);
+}
+
 /* ---------------------------------------------------------------------------
    Durable lesson status, recovery banner, and saved-lesson list (M6)
    ---------------------------------------------------------------------------
@@ -2470,4 +2574,17 @@
   display: block;
   margin-block-start: 2px;
   color: var(--warn-ink);
+}
+
+/* ---------------------------------------------------------------------------
+   Pointer mode (read-only student with the laser)
+   ---------------------------------------------------------------------------
+   Excalidraw pans on every drag in `viewModeEnabled`, so the laser tool can be
+   selected but never drawn. A student who may point therefore runs with view
+   mode off and its editing UI removed: no shape toolbar, no app menu, laser
+   forced by the wrapper, and the page reverts any stray local scene change.
+--------------------------------------------------------------------------- */
+.whiteboard.is-pointer-mode .App-toolbar-container,
+.whiteboard.is-pointer-mode .App-menu_top {
+  display: none;
 }

@@ -123,7 +123,7 @@ export function PermissionPanel({
                     className="btn btn-secondary btn-xs"
                     onClick={() => onGrantHighlight(request.userId)}
                   >
-                    Highlight only
+                    Laser/highlight only
                     <span className="visually-hidden"> for {request.userName}</span>
                   </button>
                   <button

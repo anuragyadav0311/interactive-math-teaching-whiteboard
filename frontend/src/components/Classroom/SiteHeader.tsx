@@ -64,7 +64,7 @@ export function SiteHeader({ currentPage }: SiteHeaderProps) {
                 ? currentUser.role === 'EDUCATOR'
                   ? 'Educator'
                   : 'Student'
-                : 'Demo Mode'}
+                : 'Not signed in'}
             </span>
           </span>
         </div>

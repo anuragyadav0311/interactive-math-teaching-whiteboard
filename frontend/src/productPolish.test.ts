@@ -17,15 +17,22 @@ const read = (p: string) => readFileSync(join(SRC, p), 'utf8')
 describe('read-only students get the laser', () => {
   const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
 
-  it('activates the laser whenever the board is view-only', () => {
-    // Excalidraw permits the laser in view mode; it draws a trail, not elements,
-    // so a student can point at their doubt without changing the board.
-    expect(wrapper).toContain("setActiveTool({ type: 'laser' })")
-    expect(wrapper).toMatch(/if \(!excalidrawAPI \|\| !viewModeEnabled\) return/)
+  it('activates the laser for a non-writer only while the permission is on', () => {
+    // Excalidraw draws a laser trail, not elements, so a student can point at
+    // their doubt without changing the board. The teacher can take that away,
+    // and then the tool falls back to the hand.
+    expect(wrapper).toContain("const tool = canUseLaser ? 'laser' : 'hand'")
+    expect(wrapper).toContain('setActiveTool({ type: tool })')
+    expect(wrapper).toContain('if (viewModeEnabled || canEdit) return')
+    expect(wrapper).toContain('[excalidrawAPI, viewModeEnabled, canEdit, canUseLaser]')
   })
 
   it('keeps the board read-only for students who cannot write', () => {
-    expect(read('pages/ClassroomPage.tsx')).toContain('viewModeEnabled={!canViewerWrite}')
+    const page = read('pages/ClassroomPage.tsx')
+    // View mode when there is no laser to hand out; pointer mode (no editing UI,
+    // guarded scene) when there is.
+    expect(page).toContain('viewModeEnabled={!canViewerWrite && !canViewerHighlight}')
+    expect(page).toContain('canEdit={canViewerWrite}')
   })
 })
 

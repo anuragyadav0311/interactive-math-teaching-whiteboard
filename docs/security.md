@@ -56,6 +56,34 @@ Unknown, expired, revoked, and session-ended invitations all return the same
 generic `404`. Absent rooms and rooms the caller cannot see also return the same
 `404`, so responses cannot be used to enumerate sessions.
 
+### Board permissions
+
+Two flags, both owned by the server row (`room_members`), never by the client:
+
+| Flag | Default on join | Meaning |
+| --- | --- | --- |
+| `can_write` | `false` | May replace the shared board. Enforced on `BOARD_UPDATE`, `OBJECT_MOVED`, `OBJECT_DELETED` and `EQUATION_CREATED`; the durable lesson stays owner-only. |
+| `can_highlight` | **`true`** | May **point with the laser** and draw on the highlight layer. Enforced on `HIGHLIGHT_UPDATE`. |
+
+`can_highlight` is the laser/highlighting permission: there is no separate
+`can_laser` field. The laser is the one Excalidraw tool that draws a transient
+trail instead of an element, so it is the only interaction a non-writer gets, and
+one flag covering "pointer + highlight" keeps the model to a single concept.
+
+**Admission default.** `POST /rooms/join` seeds `can_highlight = true`; admitting
+a member only flips `admission_status` and never touches the flags, so an
+admitted student can point immediately and still cannot edit. A teacher can turn
+the laser off per student (`PATCH …/permissions {can_highlight:false}`); the value
+survives re-admission and is not changed by granting or revoking writing. Raising
+a hand only publishes the request queue and never changes either flag.
+
+**Client rendering.** A writer gets the normal board. A non-writer with the laser
+runs in *pointer mode*: Excalidraw's `viewModeEnabled` pans on every drag (so the
+laser tool could be selected but never draw in 0.18.1), therefore pointer mode
+keeps view mode off, hides the editing UI, forces the laser tool, and the page
+reverts any local scene change it did not receive from the server. A non-writer
+whose laser was revoked gets plain `viewModeEnabled` — pan and zoom only.
+
 ## 3. Real-time channel
 
 - The WebSocket URL carries **no credential**. The client exchanges its bearer

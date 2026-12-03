@@ -43,7 +43,7 @@ describe('request queue placement', () => {
 
   it('offers both grant levels plus dismissal, in the request card', () => {
     expect(panel).toContain('Allow writing')
-    expect(panel).toContain('Highlight only')
+    expect(panel).toContain('Laser/highlight only')
     expect(panel).toContain('Dismiss')
     expect(panel).toContain('onGrantWrite(request.userId)')
     expect(panel).toContain('onGrantHighlight(request.userId)')

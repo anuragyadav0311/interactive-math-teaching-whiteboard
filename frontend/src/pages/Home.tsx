@@ -5,6 +5,7 @@ import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { RouterLink } from '../router/Link.tsx'
 import { navigateTo } from '../router/routes.ts'
+import { extractInviteToken } from '../store/classroomStore.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 
 interface HomePageProps {
@@ -50,6 +51,13 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
     setCreateError('')
     if (!createForm.validateFormOnSubmit(event.currentTarget)) return
 
+    // Creating a classroom needs a real account: without one this used to fall
+    // through to a local-only stub room that existed nowhere.
+    if (!isAuthenticated) {
+      navigateTo('/login?next=%2F')
+      return
+    }
+
     setIsCreating(true)
     try {
       // No subject field: a classroom name is enough.
@@ -68,6 +76,15 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
     event.preventDefault()
     setJoinError('')
     if (!joinForm.validateFormOnSubmit(event.currentTarget)) return
+
+    // An invited student who is not signed in must authenticate first. Sending
+    // them straight into joinRoom() used to create a local stub classroom
+    // instead of joining the real one, which is the broken invite link.
+    if (!isAuthenticated) {
+      const token = extractInviteToken(joinCodeInput.trim())
+      navigateTo(`/login?next=${encodeURIComponent(`/join/${token}`)}`)
+      return
+    }
 
     setIsJoining(true)
     try {

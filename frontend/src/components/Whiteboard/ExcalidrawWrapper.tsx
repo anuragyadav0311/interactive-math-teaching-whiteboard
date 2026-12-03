@@ -15,6 +15,22 @@ import type { SceneElements } from './whiteboardSync.ts'
 
 interface ExcalidrawWrapperProps {
   viewModeEnabled?: boolean
+  /**
+   * Whether a read-only participant may point with the laser.
+   *
+   * The laser is the one Excalidraw tool that draws a transient trail instead of
+   * an element, so it is the only interaction a non-writer gets. The teacher can
+   * take it away per student; `can_highlight` is the permission that carries it.
+   */
+  canUseLaser?: boolean
+  /**
+   * Whether this participant may change the board.
+   *
+   * A non-writer with the laser still needs a live tool, and Excalidraw's view
+   * mode swallows every drag for panning, so the board runs in "pointer mode":
+   * no view mode, no editing UI, laser forced.
+   */
+  canEdit?: boolean
   roomCode?: string
   isCollaborating?: boolean
   syncNotice?: string
@@ -55,6 +71,8 @@ interface ExcalidrawWrapperProps {
 
 export default function ExcalidrawWrapper({
   viewModeEnabled = false,
+  canUseLaser = true,
+  canEdit = true,
   roomCode,
   isCollaborating = false,
   syncNotice = '',
@@ -91,23 +109,39 @@ export default function ExcalidrawWrapper({
   const [hasContent, setHasContent] = useState(false)
 
   /**
-   * Read-only participants get the laser.
+   * Read-only participants get the laser *if the teacher left it on*.
    *
    * Excalidraw allows the laser while `viewModeEnabled` (it is the one tool that
    * draws a transient trail instead of an element), so a student can point at
    * the part they have a doubt about without being able to change the board.
    * The rest of the toolbar is hidden in view mode, so they cannot switch away.
+   *
+   * With the permission off the tool is reset to the hand: panning only, no
+   * trail. Re-running on `canUseLaser` also takes the tool away the moment a
+   * teacher revokes it, without waiting for a reload.
    */
   useEffect(() => {
-    if (!excalidrawAPI || !viewModeEnabled) return
-    excalidrawAPI.setActiveTool({ type: 'laser' })
-  }, [excalidrawAPI, viewModeEnabled])
+    if (!excalidrawAPI) return
+    // View mode has no tool to arm (every drag pans), and a writer keeps their
+    // own tool.
+    if (viewModeEnabled || canEdit) return
+    const tool = canUseLaser ? 'laser' : 'hand'
+    excalidrawAPI.setActiveTool({ type: tool })
+    // Excalidraw finishes mounting after the API callback fires, so the tool can
+    // be reset to selection on the first frame; re-assert it once the board is up.
+    const timer = window.setTimeout(() => {
+      excalidrawAPI.setActiveTool({ type: tool })
+    }, 400)
+    return () => window.clearTimeout(timer)
+  }, [excalidrawAPI, viewModeEnabled, canEdit, canUseLaser])
 
   const showEmptyHint = !hasContent && equations.length === 0 && !desync
 
+  const pointerMode = !canEdit && !viewModeEnabled
+
   return (
-    <div className="whiteboard">
-      {viewModeEnabled && !isHighlightActive ? (
+    <div className={pointerMode ? 'whiteboard is-pointer-mode' : 'whiteboard'}>
+      {!canEdit && !isHighlightActive ? (
         <div className="board-readonly-banner" role="status">
           View only — ask your teacher for write access, or use the highlighter.
         </div>
