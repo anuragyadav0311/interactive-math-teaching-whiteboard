@@ -8,14 +8,11 @@ interface PermissionPanelProps {
   currentMember: RoomMember | undefined
   isEducatorView: boolean
   isAuthenticated: boolean
-  audioStates: Record<string, boolean>
   onAdmitMember: (userId: string) => void
   onAdmitAllWaiting: () => void
   onToggleWrite: (userId: string, canWrite: boolean) => void
   onToggleHighlight: (userId: string, canHighlight: boolean) => void
   onRevokeAllWrite: () => void
-  onMuteMember: (userId: string) => void
-  onMuteAllStudents: () => void
   onAddDemoStudent: () => void
   onRemoveMember: (userId: string) => void
   onOpenShare: () => void
@@ -28,14 +25,11 @@ export function PermissionPanel({
   currentMember,
   isEducatorView,
   isAuthenticated,
-  audioStates,
   onAdmitMember,
   onAdmitAllWaiting,
   onToggleWrite,
   onToggleHighlight,
   onRevokeAllWrite,
-  onMuteMember,
-  onMuteAllStudents,
   onAddDemoStudent,
   onRemoveMember,
   onOpenShare,
@@ -47,13 +41,6 @@ export function PermissionPanel({
       m.permissions.canWrite,
   ).length
 
-  const activeStudentMicsCount = room.members.filter(
-    (m) =>
-      m.role === 'STUDENT' &&
-      m.admissionStatus === 'ADMITTED' &&
-      Boolean(audioStates[m.userId]),
-  ).length
-
   return (
     <aside id={id} className="classroom-sidebar" aria-label="Classroom participants and permissions">
       <div className="sidebar-header">
@@ -61,7 +48,7 @@ export function PermissionPanel({
           <h2>Classroom Roster</h2>
           <p className="sidebar-subtitle">
             {isEducatorView
-              ? 'Admit waiting students & manage board or mic permissions'
+              ? 'Admit waiting students & manage board permissions'
               : 'Live participant list & your access'}
           </p>
         </div>
@@ -89,12 +76,10 @@ export function PermissionPanel({
           members={room.members}
           currentUser={currentUser}
           isEducatorView={isEducatorView}
-          audioStates={audioStates}
           onAdmitMember={onAdmitMember}
           onAdmitAllWaiting={onAdmitAllWaiting}
           onToggleWrite={onToggleWrite}
           onToggleHighlight={onToggleHighlight}
-          onMuteMember={onMuteMember}
           onRemoveMember={onRemoveMember}
         />
       </div>
@@ -119,15 +104,6 @@ export function PermissionPanel({
             >
               Revoke All Write ({activeWritersCount})
             </button>
-            {activeStudentMicsCount > 0 ? (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={onMuteAllStudents}
-              >
-                Mute All ({activeStudentMicsCount})
-              </button>
-            ) : null}
           </div>
         ) : null}
 

@@ -75,7 +75,7 @@ generic `404`. Absent rooms and rooms the caller cannot see also return the same
 - A fault inside a connection handler is logged as `ws_connection_fault` /
   `ws_waiting_fault` with the exception type and identifiers - never the frame.
 - Ending a session notifies and closes every admitted and waiting socket, then
-  releases the room's board, equations, highlights, and audio flags.
+  releases the room's board, equations, and highlights.
 
 ## 4. Payload budgets
 
@@ -231,7 +231,7 @@ milestone it belongs to. None is silently marked as resolved.
 | No durable lessons | **Accepted, deferred.** Board content is lost on restart; the UI reports the loss instead of hiding it. `Room.board_had_content` and the `lessons` table are the integration points. | M6 |
 | No email delivery | **Accepted.** Invitations are links the teacher shares manually. | M3 |
 | Room codes are labels | **Accepted.** They no longer grant access; old `/classroom/MATH-####` links cannot join. | M2 (by design) |
-| Audio/WebRTC still present | **Accepted, deferred.** Still subject to the same authorization checks; removal is its own milestone. | M3 |
+| Audio/WebRTC | **Removed in Milestone 3.** Calls are handled by Google Meet. The server no longer accepts `AUDIO_STATE`, `HOST_MUTE_USER`, `HOST_MUTE_ALL`, `RTC_OFFER`, `RTC_ANSWER`, or `RTC_ICE_CANDIDATE`; each is answered with `UNSUPPORTED_EVENT` and the socket stays open. Snapshot payloads no longer carry `audioStates`, no media state is retained in memory, and the client no longer renders microphone, speaker, or mute controls. | M3 (done) |
 
 ## 9. Verification commands
 

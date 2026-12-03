@@ -114,4 +114,3 @@ def test_ending_a_session_releases_the_room_state(client: TestClient) -> None:
     assert version == 0
     assert room_manager.get_equations(room_id) == []
     assert room_manager.get_highlights(room_id) == {}
-    assert room_manager.get_audio_states(room_id) == {}

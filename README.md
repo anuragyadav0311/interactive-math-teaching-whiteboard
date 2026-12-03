@@ -1,6 +1,6 @@
 # Interactive Mathematics Teaching Whiteboard
 
-A real-time collaborative mathematics teaching platform built with **React**, **TypeScript**, **Excalidraw**, **MathLive**, **KaTeX**, and **FastAPI**. It combines an educator-controlled 2D whiteboard with live mathematical equation editing, non-destructive student highlighting, classroom waiting rooms, and WebRTC voice audio.
+A real-time collaborative mathematics teaching platform built with **React**, **TypeScript**, **Excalidraw**, **MathLive**, **KaTeX**, and **FastAPI**. It combines an educator-controlled 2D whiteboard with live mathematical equation editing, non-destructive student highlighting, and classroom waiting rooms. Calls are handled separately in Google Meet; this app is the shared board.
 
 ---
 
@@ -16,7 +16,7 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 - **Waiting Room Flow**: Joining students wait in a dedicated waiting room screen until admitted individually (`admit`) or in bulk (`Admit All`) by the educator host.
 - **Student Removal & Rejoin**: Educators can remove a student from the active classroom (`MEMBER_REMOVED`); removed students can request to rejoin and re-enter the waiting room queue.
 - **Per-Student Write & Highlight Permissions** (`PermissionPanel`): Educators can grant/revoke `Write` access per student or run `Revoke All Write` globally. Every HTTP and WebSocket write operation is re-verified against the database (`FORBIDDEN_WRITE` on unauthorized writes).
-- **End Meeting Control** (`EndMeetingDialog`): Educators can explicitly end an active session, broadcasting `MEETING_ENDED` to connected clients and updating cards across Home and Dashboard to the ended state.
+- **End Session Control** (`EndSessionDialog`): Educators can explicitly end an active session, broadcasting `MEETING_ENDED` to connected clients and updating cards across Home and Dashboard to the ended state.
 
 ### Mathematics & Annotation Tools
 - **MathLive Equation Editor & KaTeX Rendering** (`frontend/src/components/Equation/`):
@@ -28,9 +28,9 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 - **Non-Destructive Student Highlight Layer (Layer 2)** (`HighlightOverlay.tsx`):
   - Separate SVG overlay anchored to Excalidraw scene coordinates so students can annotate/point with color swatches (`HIGHLIGHT_UPDATE`) without modifying the educator's main board elements. Includes `Undo Highlight`, `Clear Mine`, `Show/Hide Class Highlights`, and educator `Clear All` (`HIGHLIGHT_CLEAR_ALL`).
 
-### Live Voice Audio (WebRTC)
-- **Classroom Audio Controls** (`ClassroomHeader.tsx`, `AudioSink.tsx`, `services/audioRTC.ts`):
-  - Microphone toggle, local speaker mute toggle, live mic-active badges in the participant roster, peer-to-peer WebRTC offer/answer/ICE relay over WebSockets, and educator host mute controls (`Mute` student or `Mute All`).
+### Calls (handled outside the app)
+- The classroom uses **Google Meet** for voice and video. This application does not provide audio, video, or WebRTC calling.
+- The server no longer accepts media events: `AUDIO_STATE`, `HOST_MUTE_USER`, `HOST_MUTE_ALL`, `RTC_OFFER`, `RTC_ANSWER`, and `RTC_ICE_CANDIDATE` are rejected with `UNSUPPORTED_EVENT`, and `BOARD_SNAPSHOT` no longer carries `audioStates`. See [docs/websocket-events.md](./docs/websocket-events.md).
 
 ---
 
@@ -48,18 +48,18 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 │   │   ├── rooms/         # Room CRUD, join, waiting room, moderation routes
 │   │   ├── websocket/     # WebSocket connection manager & event router
 │   │   └── main.py        # FastAPI app entrypoint & router wiring
-│   ├── tests/             # Pytest suite (auth, rooms, WS, highlights, audio, equations)
+│   ├── tests/             # Pytest suite (auth, rooms, WS, highlights, equations, media removal)
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── Classroom/ # Header, Roster, PermissionPanel, RoomCard, Dialogs, AudioSink
+│   │   │   ├── Classroom/ # Header, Roster, PermissionPanel, RoomCard, Dialogs
 │   │   │   ├── Equation/  # EquationEditor (MathLive), EquationRenderer (KaTeX), EquationBoardLayer
 │   │   │   └── Whiteboard/# ExcalidrawWrapper, HighlightOverlay, whiteboardSync
 │   │   ├── pages/         # Home, Dashboard, Login, ClassroomPage
 │   │   ├── router/        # Client-side router & links
-│   │   ├── services/      # REST API clients, WebSocket client, WebRTC audio manager
+│   │   ├── services/      # REST API clients, WebSocket client
 │   │   ├── store/         # Classroom context & state management
 │   │   └── types/         # TypeScript board & classroom models
 │   └── package.json

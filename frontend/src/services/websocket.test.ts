@@ -182,3 +182,72 @@ describe('ClassroomWebSocketClient handshake', () => {
     expect(FakeWebSocket.instances).toHaveLength(1)
   })
 })
+
+describe('media removal (Milestone 3)', () => {
+  const REMOVED_EVENT_TYPES = [
+    'AUDIO_STATE',
+    'HOST_MUTE_USER',
+    'HOST_MUTE_ALL',
+    'HOST_MUTED',
+    'RTC_OFFER',
+    'RTC_ANSWER',
+    'RTC_ICE_CANDIDATE',
+  ]
+
+  it('exposes no audio/WebRTC senders on the client', () => {
+    const client = new ClassroomWebSocketClient('MATH-401', JWT, { onEvent: vi.fn() })
+    const surface = client as unknown as Record<string, unknown>
+
+    for (const name of [
+      'sendAudioState',
+      'sendHostMuteUser',
+      'sendHostMuteAll',
+      'sendRtcSignal',
+    ]) {
+      expect(surface[name]).toBeUndefined()
+    }
+  })
+
+  it('still sends every whiteboard frame and no media frame', async () => {
+    const client = new ClassroomWebSocketClient('MATH-401', JWT, { onEvent: vi.fn() })
+    client.connect()
+    await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1))
+
+    const socket = FakeWebSocket.instances[0]
+    socket.open()
+    socket.sent = [] // drop the AUTH frame
+
+    client.sendBoardUpdate([{ id: 'el-1' }])
+    client.sendHighlightUpdate([
+      { id: 'stroke-1', color: '#2563eb', width: 2, points: [{ x: 0, y: 0 }] },
+    ])
+    client.sendClearAllHighlights()
+    client.requestSnapshot()
+    client.sendEquationCreated({
+      id: 'eq-1',
+      type: 'equation',
+      latex: 'x^2',
+      x: 0,
+      y: 0,
+      scale: 1,
+      rotation: 0,
+    })
+    client.sendObjectMoved({ id: 'eq-1', x: 12 })
+    client.sendObjectDeleted('eq-1')
+
+    const types = socket.sent.map((frame) => JSON.parse(frame).type)
+
+    expect(types).toEqual([
+      'BOARD_UPDATE',
+      'HIGHLIGHT_UPDATE',
+      'HIGHLIGHT_CLEAR_ALL',
+      'BOARD_REQUEST',
+      'EQUATION_CREATED',
+      'OBJECT_MOVED',
+      'OBJECT_DELETED',
+    ])
+    for (const type of types) {
+      expect(REMOVED_EVENT_TYPES).not.toContain(type)
+    }
+  })
+})

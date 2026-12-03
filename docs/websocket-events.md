@@ -69,11 +69,15 @@ one malformed message can never tear down presence state.
 Supported client → server event types:
 
 `PING`, `BOARD_REQUEST`, `BOARD_UPDATE`, `HIGHLIGHT_UPDATE`,
-`HIGHLIGHT_CLEAR_ALL`, `AUDIO_STATE`, `HOST_MUTE_USER`, `HOST_MUTE_ALL`,
-`RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE_CANDIDATE`, `EQUATION_CREATED`,
-`OBJECT_MOVED`, `OBJECT_DELETED`.
+`HIGHLIGHT_CLEAR_ALL`, `EQUATION_CREATED`, `OBJECT_MOVED`, `OBJECT_DELETED`.
 
-Teardown is unconditional. Connection removal, audio-state reset, `LEAVE_ROOM`,
+Audio, video, and WebRTC signalling were removed in Milestone 3: calls happen in
+Google Meet, not in this application. The former media event types
+(`AUDIO_STATE`, `HOST_MUTE_USER`, `HOST_MUTE_ALL`, `RTC_OFFER`, `RTC_ANSWER`,
+`RTC_ICE_CANDIDATE`) are no longer accepted and are answered with
+`UNSUPPORTED_EVENT`, leaving the socket open.
+
+Teardown is unconditional. Connection removal, `LEAVE_ROOM`,
 and the final `USER_PRESENCE` broadcast run from a shielded `finally` block, so
 they execute on clean disconnects, protocol faults, and unexpected exceptions
 alike - including when the server cancels the handler because the client
@@ -247,7 +251,7 @@ Clears all Layer 2 highlights across the room (educator-only).
 ### 10. `MEETING_ENDED` (Server → Room & Waiting)
 Broadcast when the host/educator ends the classroom via `POST /rooms/{room_id}/end`. Connected clients should stop reconnecting and display a meeting-ended state.
 
-The server then closes every admitted and waiting socket in the room (code `1000`) and releases the room's in-memory board, equations, highlights, and audio flags. The session cannot be rejoined.
+The server then closes every admitted and waiting socket in the room (code `1000`) and releases the room's in-memory board, equations, and highlights. The session cannot be rejoined.
 
 ```json
 {
@@ -266,16 +270,10 @@ Sent to users in the quarantined waiting-room connection bucket before they are 
 ### 12. `MEMBER_REMOVED` (Server → Removed Client)
 Sent to a participant when removed or declined from the waiting room by the host (`DELETE /rooms/{room_id}/members/{user_id}`), immediately closing their room/waiting socket. Removing deletes the membership row so they can request to join again through the waiting room.
 
-### 13. `AUDIO_STATE` & Host Mute Events (`HOST_MUTE_USER`, `HOST_MUTE_ALL`, `HOST_MUTED`)
-Broadcasts whether an admitted participant's microphone is active (`{ userId, micEnabled }`), included in `BOARD_SNAPSHOT.audioStates`. Educators can also mute individual students or all students via `HOST_MUTE_USER` / `HOST_MUTE_ALL`.
-
-### 14. WebRTC Audio Signaling (`RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE_CANDIDATE`)
-Relayed strictly between admitted online members in the same room using `payload.targetUserId` so peer-to-peer WebRTC audio connections can be negotiated without exposing waiting-room users.
-
-### 15. Mathematical Equations (`EQUATION_CREATED`, `OBJECT_MOVED`, `OBJECT_DELETED`)
+### 13. Mathematical Equations (`EQUATION_CREATED`, `OBJECT_MOVED`, `OBJECT_DELETED`)
 Synchronizes movable, scalable LaTeX equation objects (`id`, `type: "equation"`, `latex`, `x`, `y`, `scale`, `rotation`) across admitted room members and `BOARD_SNAPSHOT.equations`. Every equation mutation requires `can_write` (`FORBIDDEN_WRITE` if unauthorized) and passes server LaTeX validation.
 
-### 16. `ERROR` (Server → Client)
+### 14. `ERROR` (Server → Client)
 Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts `BOARD_UPDATE`, or `FORBIDDEN_HIGHLIGHT` when a student with `can_highlight = false` attempts `HIGHLIGHT_UPDATE`).
 
 ```json

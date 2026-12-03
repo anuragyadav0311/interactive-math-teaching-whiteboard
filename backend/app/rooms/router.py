@@ -770,7 +770,6 @@ async def remove_room_member(
         self_removal=is_self,
     )
 
-    room_manager.set_audio_state(room.id, user_id, False)
     had_highlights = room_manager.clear_user_highlights(room.id, user_id)
     if had_highlights:
         await room_manager.broadcast_to_room(
@@ -843,7 +842,7 @@ async def end_room_meeting(
         },
     }
     # One teardown path for admitted and waiting sockets, and it releases the
-    # room's in-memory board, equations, highlights, and audio flags. Leaving
+    # room's in-memory board, equations, and highlights. Leaving
     # them resident leaked a room's worth of state per ended session.
     await room_manager.close_room(hydrated.id, ended_message)
     return _to_room_response(hydrated)

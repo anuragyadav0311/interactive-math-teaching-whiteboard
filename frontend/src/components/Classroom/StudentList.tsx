@@ -4,12 +4,10 @@ interface StudentListProps {
   members: RoomMember[]
   currentUser: UserSession
   isEducatorView: boolean
-  audioStates: Record<string, boolean>
   onAdmitMember: (userId: string) => void
   onAdmitAllWaiting: () => void
   onToggleWrite: (userId: string, canWrite: boolean) => void
   onToggleHighlight: (userId: string, canHighlight: boolean) => void
-  onMuteMember: (userId: string) => void
   onRemoveMember: (userId: string) => void
 }
 
@@ -17,12 +15,10 @@ export function StudentList({
   members,
   currentUser,
   isEducatorView,
-  audioStates,
   onAdmitMember,
   onAdmitAllWaiting,
   onToggleWrite,
   onToggleHighlight,
-  onMuteMember,
   onRemoveMember,
 }: StudentListProps) {
   const educators = members.filter(
@@ -95,7 +91,6 @@ export function StudentList({
         </h3>
         <ul className="member-list">
           {educators.map((educator) => {
-            const micLive = Boolean(audioStates[educator.userId])
             return (
               <li key={educator.id} className="member-row member-row-educator">
                 <div className="member-identity">
@@ -113,17 +108,11 @@ export function StudentList({
                       {educator.userId === currentUser.id ? ' (You)' : ''}
                     </span>
                     <span className="member-subtext">
-                      Host · {micLive ? 'Mic On' : 'Mic Off'}
+                      {educator.status === 'online' ? 'Online' : 'Away'}
                     </span>
                   </div>
                 </div>
-                <span
-                  className={
-                    micLive ? 'perm-tag perm-tag-mic-live' : 'perm-tag perm-tag-educator'
-                  }
-                >
-                  {micLive ? 'Mic Live' : 'Host'}
-                </span>
+                <span className="perm-tag perm-tag-educator">Host</span>
               </li>
             )
           })}
@@ -137,14 +126,13 @@ export function StudentList({
 
         {admittedStudents.length === 0 ? (
           <p className="empty-roster-copy">
-            No students inside the meeting yet. Share the invite link or admit waiting
+            No students in this session yet. Share the invite link or admit waiting
             students above.
           </p>
         ) : (
           <ul className="member-list">
             {admittedStudents.map((student) => {
               const isSelf = student.userId === currentUser.id
-              const micLive = Boolean(audioStates[student.userId])
               return (
                 <li key={student.id} className="member-row">
                   <div className="member-identity">
@@ -163,7 +151,6 @@ export function StudentList({
                       </span>
                       <span className="member-subtext">
                         {student.status === 'online' ? 'Online' : 'Away'} ·{' '}
-                        {micLive ? 'Speaking' : 'Muted'} ·{' '}
                         {student.permissions.canWrite
                           ? 'Can write on board'
                           : 'View only'}
@@ -172,13 +159,6 @@ export function StudentList({
                   </div>
 
                   <div className="member-perms-row">
-                    <span
-                      className={
-                        micLive ? 'perm-tag perm-tag-mic-live' : 'perm-tag perm-tag-muted'
-                      }
-                    >
-                      {micLive ? 'Mic On' : 'Muted'}
-                    </span>
                     <span
                       className={
                         student.permissions.canHighlight
@@ -234,17 +214,6 @@ export function StudentList({
                         <span className="visually-hidden"> for {student.name}</span>
                       </button>
 
-                      {micLive && !isSelf ? (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-xs"
-                          onClick={() => onMuteMember(student.userId)}
-                        >
-                          Mute Mic
-                          <span className="visually-hidden"> for {student.name}</span>
-                        </button>
-                      ) : null}
-
                       {!isSelf ? (
                         <button
                           type="button"
@@ -254,7 +223,7 @@ export function StudentList({
                           Remove
                           <span className="visually-hidden">
                             {' '}
-                            {student.name} from meeting
+                            {student.name} from session
                           </span>
                         </button>
                       ) : null}

@@ -74,12 +74,6 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "BOARD_UPDATE",
         "HIGHLIGHT_UPDATE",
         "HIGHLIGHT_CLEAR_ALL",
-        "AUDIO_STATE",
-        "HOST_MUTE_USER",
-        "HOST_MUTE_ALL",
-        "RTC_OFFER",
-        "RTC_ANSWER",
-        "RTC_ICE_CANDIDATE",
         "EQUATION_CREATED",
         "OBJECT_MOVED",
         "OBJECT_DELETED",
@@ -234,17 +228,7 @@ async def _cleanup_admitted_connection(
     if not fully_offline:
         return
 
-    room_manager.set_audio_state(room_id, user_id, False)
     remaining_ids = room_manager.get_online_user_ids(room_id)
-    await room_manager.broadcast_to_room(
-        room_id,
-        {
-            "type": "AUDIO_STATE",
-            "roomId": room_code,
-            "senderId": user_id,
-            "payload": {"userId": user_id, "micEnabled": False},
-        },
-    )
     await room_manager.broadcast_to_room(
         room_id,
         {
@@ -462,7 +446,6 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 "elements": snapshot_elements,
                 "highlights": room_manager.get_highlights(canonical_room_id),
                 "equations": room_manager.get_equations(canonical_room_id),
-                "audioStates": room_manager.get_audio_states(canonical_room_id),
                 "version": snapshot_version,
                 "onlineUserIds": online_ids,
                 **_snapshot_metadata(had_content, snapshot_elements),
@@ -578,7 +561,6 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "elements": elements,
                             "highlights": room_manager.get_highlights(canonical_room_id),
                             "equations": room_manager.get_equations(canonical_room_id),
-                            "audioStates": room_manager.get_audio_states(canonical_room_id),
                             "version": version,
                             "onlineUserIds": room_manager.get_online_user_ids(canonical_room_id),
                             **_snapshot_metadata(
@@ -812,153 +794,6 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         "roomId": room_code,
                         "senderId": user_id,
                         "payload": {},
-                    },
-                )
-                continue
-
-            if event_type == "AUDIO_STATE":
-                fresh_member = _check_member_in_fresh_session(
-                    websocket,
-                    canonical_room_id,
-                    user_id,
-                )
-                if fresh_member is None or fresh_member.admission_status != "ADMITTED":
-                    continue
-                mic_enabled = bool(payload.get("micEnabled"))
-                room_manager.set_audio_state(canonical_room_id, user_id, mic_enabled)
-                await room_manager.broadcast_to_room(
-                    canonical_room_id,
-                    {
-                        "type": "AUDIO_STATE",
-                        "roomId": room_code,
-                        "senderId": user_id,
-                        "payload": {
-                            "userId": user_id,
-                            "micEnabled": mic_enabled,
-                        },
-                    },
-                )
-                continue
-
-            if event_type == "HOST_MUTE_USER":
-                fresh_member = _check_member_in_fresh_session(
-                    websocket,
-                    canonical_room_id,
-                    user_id,
-                )
-                if (
-                    fresh_member is None
-                    or fresh_member.admission_status != "ADMITTED"
-                    or not is_host
-                ):
-                    await websocket.send_json(
-                        {
-                            "type": "ERROR",
-                            "roomId": room_code,
-                            "senderId": "server",
-                            "payload": {
-                                "code": "FORBIDDEN_ACTION",
-                                "message": "Only the educator can mute participants.",
-                            },
-                        }
-                    )
-                    continue
-                target_user_id = payload.get("targetUserId")
-                if not isinstance(target_user_id, str) or not target_user_id:
-                    continue
-                room_manager.set_audio_state(canonical_room_id, target_user_id, False)
-                await room_manager.broadcast_to_room(
-                    canonical_room_id,
-                    {
-                        "type": "AUDIO_STATE",
-                        "roomId": room_code,
-                        "senderId": user_id,
-                        "payload": {
-                            "userId": target_user_id,
-                            "micEnabled": False,
-                        },
-                    },
-                )
-                await room_manager.send_to_admitted_user(
-                    canonical_room_id,
-                    target_user_id,
-                    {
-                        "type": "HOST_MUTED",
-                        "roomId": room_code,
-                        "senderId": user_id,
-                        "payload": {"mutedBy": user_name},
-                    },
-                )
-                continue
-
-            if event_type == "HOST_MUTE_ALL":
-                fresh_member = _check_member_in_fresh_session(
-                    websocket,
-                    canonical_room_id,
-                    user_id,
-                )
-                if (
-                    fresh_member is None
-                    or fresh_member.admission_status != "ADMITTED"
-                    or not is_host
-                ):
-                    await websocket.send_json(
-                        {
-                            "type": "ERROR",
-                            "roomId": room_code,
-                            "senderId": "server",
-                            "payload": {
-                                "code": "FORBIDDEN_ACTION",
-                                "message": "Only the educator can mute all participants.",
-                            },
-                        }
-                    )
-                    continue
-                muted_ids = room_manager.mute_all_audio(
-                    canonical_room_id,
-                    except_user_id=user_id,
-                )
-                for uid in muted_ids:
-                    await room_manager.broadcast_to_room(
-                        canonical_room_id,
-                        {
-                            "type": "AUDIO_STATE",
-                            "roomId": room_code,
-                            "senderId": user_id,
-                            "payload": {"userId": uid, "micEnabled": False},
-                        },
-                    )
-                    await room_manager.send_to_admitted_user(
-                        canonical_room_id,
-                        uid,
-                        {
-                            "type": "HOST_MUTED",
-                            "roomId": room_code,
-                            "senderId": user_id,
-                            "payload": {"mutedBy": user_name},
-                        },
-                    )
-                continue
-
-            if event_type in ("RTC_OFFER", "RTC_ANSWER", "RTC_ICE_CANDIDATE"):
-                fresh_member = _check_member_in_fresh_session(
-                    websocket,
-                    canonical_room_id,
-                    user_id,
-                )
-                if fresh_member is None or fresh_member.admission_status != "ADMITTED":
-                    continue
-                target_user_id = payload.get("targetUserId")
-                if not isinstance(target_user_id, str) or not target_user_id:
-                    continue
-                await room_manager.send_to_admitted_user(
-                    canonical_room_id,
-                    target_user_id,
-                    {
-                        "type": event_type,
-                        "roomId": room_code,
-                        "senderId": user_id,
-                        "payload": payload,
                     },
                 )
                 continue

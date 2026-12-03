@@ -20,8 +20,6 @@ class RoomConnectionManager:
         self._versions: dict[str, int] = defaultdict(int)
         # Layer 2: room_id -> user_id -> { userId, userName, strokes }
         self._highlights: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
-        # Audio state: room_id -> user_id -> mic_enabled
-        self._audio_states: dict[str, dict[str, bool]] = defaultdict(dict)
         # Equation objects on board: room_id -> list of EquationObject dicts
         self._equations: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
@@ -118,9 +116,6 @@ class RoomConnectionManager:
             return False
         return room_hl.pop(user_id, None) is not None
 
-    def get_audio_states(self, room_id: str) -> dict[str, bool]:
-        return dict(self._audio_states.get(room_id, {}))
-
     def get_equations(self, room_id: str) -> list[dict[str, Any]]:
         return [dict(eq) for eq in self._equations.get(room_id, [])]
 
@@ -154,30 +149,11 @@ class RoomConnectionManager:
         self._equations[room_id] = next_items
         return True
 
-    def set_audio_state(self, room_id: str, user_id: str, mic_enabled: bool) -> None:
-        if mic_enabled:
-            self._audio_states[room_id][user_id] = True
-        else:
-            self._audio_states[room_id].pop(user_id, None)
-
-    def mute_all_audio(self, room_id: str, except_user_id: str | None = None) -> list[str]:
-        room_audio = self._audio_states.get(room_id)
-        if not room_audio:
-            return []
-        muted_ids = [
-            uid
-            for uid, enabled in list(room_audio.items())
-            if enabled and uid != except_user_id
-        ]
-        for uid in muted_ids:
-            room_audio.pop(uid, None)
-        return muted_ids
-
     def clear_room(self, room_id: str) -> None:
         """Drop in-memory state for a room.
 
         Mirrors what a process restart does to a room's board, equations,
-        highlights, and audio flags. Used by ``close_room`` when a session ends
+        highlights, and waiting entries. Used by ``close_room`` when a session ends
         and by tests to exercise the state-loss path honestly.
 
         Sockets are *not* detached here: callers that still hold connections
@@ -188,14 +164,13 @@ class RoomConnectionManager:
         self._versions.pop(room_id, None)
         self._equations.pop(room_id, None)
         self._highlights.pop(room_id, None)
-        self._audio_states.pop(room_id, None)
         self._waiting.pop(room_id, None)
 
     async def close_room(self, room_id: str, message: dict[str, Any]) -> None:
         """Notify and close every socket in a room, then release its state.
 
-        Ending a session used to leave the board, equations, highlights, and
-        audio flags resident for the lifetime of the process, and left sockets
+        Ending a session used to leave the board, equations, and highlights
+        resident for the lifetime of the process, and left sockets
         open against a room that could no longer be joined. Both are fixed here:
         the room is torn down once, in one place.
         """

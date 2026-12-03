@@ -1,19 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ClassroomRoom } from '../../types/classroom.ts'
 
-interface EndMeetingDialogProps {
+interface EndSessionDialogProps {
   room: ClassroomRoom | null
   open: boolean
   onClose: () => void
   onConfirmEnd: () => Promise<void>
 }
 
-export function EndMeetingDialog({
+export function EndSessionDialog({
   room,
   open,
   onClose,
   onConfirmEnd,
-}: EndMeetingDialogProps) {
+}: EndSessionDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [isEnding, setIsEnding] = useState(false)
@@ -86,7 +86,7 @@ export function EndMeetingDialog({
       await onConfirmEnd()
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Unable to end the classroom meeting.',
+        err instanceof Error ? err.message : 'Unable to end this session.',
       )
       setIsEnding(false)
     }
@@ -101,7 +101,7 @@ export function EndMeetingDialog({
     >
       <div className="dialog-surface">
         <div className="dialog-header">
-          <h1 id={titleId}>End Classroom Meeting?</h1>
+          <h1 id={titleId}>End this session?</h1>
           <p className="muted-copy">
             Ending <strong>{room?.name ?? 'this classroom'}</strong> closes the live
             session for all participants and prevents new students from joining.
@@ -133,7 +133,7 @@ export function EndMeetingDialog({
             disabled={isEnding}
             onClick={() => void handleConfirm()}
           >
-            {isEnding ? 'Ending…' : 'End Meeting'}
+            {isEnding ? 'Ending…' : 'End Session'}
           </button>
         </div>
       </div>

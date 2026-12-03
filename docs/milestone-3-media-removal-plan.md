@@ -1,8 +1,9 @@
 # Milestone 3 — Media Removal Audit and Plan
 
-**Status:** audit and plan only. **No audio/video/WebRTC code has been removed.**
-The application still ships the microphone, speaker, host-mute, and WebRTC
-signalling paths described below.
+**Status:** executed.
+**Backend removal (M3-02) and frontend removal (M3-03) are complete.** The server
+accepts no media event and stores no media state; the client no longer renders or
+sends any media control. Calls happen in Google Meet.
 
 **Goal:** remove the app's built-in audio/video/WebRTC functionality. Calls happen
 in Google Meet; this app is the shared whiteboard. Whiteboard collaboration,
@@ -194,5 +195,11 @@ invitation issue/revoke, ownership-based authorization (`require_room_educator`)
 
 ## 6. What this document does not claim
 
-Audio/video/WebRTC is **not** removed. Every item in §1.1 and §1.2 is still
-present and reachable in the running application.
+Both halves are gone. The six event types are rejected with `UNSUPPORTED_EVENT`,
+`audioStates` is absent from snapshots, no audio state is retained, and the client
+no longer ships `AudioSink`, `audioRTC.ts`, the mic/speaker buttons, roster mic
+badges, or the mute controls. The session control was also renamed to
+`EndSessionDialog` / "End Session" so the UI no longer implies the app hosts a
+call, and a persistent note states that calls happen in the user's own meeting
+app. One follow-up remains outside this removal: adding `microphone=()` to
+`Permissions-Policy`.
