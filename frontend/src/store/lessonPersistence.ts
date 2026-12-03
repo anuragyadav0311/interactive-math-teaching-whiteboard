@@ -1,0 +1,325 @@
+import type { EquationObject } from '../types/board.ts'
+import type { LessonSavePayload } from '../types/lesson.ts'
+import type { UserRole } from '../types/permissions.ts'
+
+/**
+ * Save-state policy for durable lessons.
+ *
+ * Kept free of React and Excalidraw so the transitions can be tested directly.
+ * The one rule that matters most: `saved` is only ever produced by a confirmed
+ * server write. Nothing here optimistically claims success.
+ */
+export type LessonSaveStatus =
+  | 'idle'
+  | 'loaded'
+  | 'pending'
+  | 'saving'
+  | 'saved'
+  | 'failed'
+  | 'conflict'
+
+export interface LessonSaveState {
+  status: LessonSaveStatus
+  /** Revision of the stored lesson this client is building on. */
+  revision: number
+  /** Server timestamp of the last confirmed write (or of the loaded copy). */
+  lastSavedAt: string | null
+  /** Human-readable reason for `failed` / `conflict`. Empty otherwise. */
+  message: string
+  /** Revision the server reported in a 409; `null` when there is no conflict. */
+  conflictRevision: number | null
+}
+
+export function initialLessonSaveState(): LessonSaveState {
+  return {
+    status: 'idle',
+    revision: 0,
+    lastSavedAt: null,
+    message: '',
+    conflictRevision: null,
+  }
+}
+
+export function markLessonLoaded(
+  state: LessonSaveState,
+  revision: number,
+  updatedAt: string | null,
+): LessonSaveState {
+  return {
+    ...state,
+    status: 'loaded',
+    revision,
+    lastSavedAt: updatedAt,
+    message: '',
+    conflictRevision: null,
+  }
+}
+
+export function markLessonPending(state: LessonSaveState): LessonSaveState {
+  // A conflict stays visible until the user resolves it: pretending the board is
+  // merely "pending" would hide the fact that saving is blocked.
+  if (state.status === 'conflict') return state
+  // Returning the same object keeps a repeated notification from re-rendering:
+  // Excalidraw calls onChange on every prop sync, so this runs often.
+  if (state.status === 'pending') return state
+  return { ...state, status: 'pending', message: '' }
+}
+
+export function markLessonSaving(state: LessonSaveState): LessonSaveState {
+  return { ...state, status: 'saving', message: '' }
+}
+
+export function markLessonSaved(
+  state: LessonSaveState,
+  revision: number,
+  savedAt: string | null,
+): LessonSaveState {
+  return {
+    ...state,
+    status: 'saved',
+    revision,
+    lastSavedAt: savedAt,
+    message: '',
+    conflictRevision: null,
+  }
+}
+
+export function markLessonFailed(
+  state: LessonSaveState,
+  message: string,
+): LessonSaveState {
+  return { ...state, status: 'failed', message }
+}
+
+export function markLessonConflict(
+  state: LessonSaveState,
+  currentRevision: number,
+  message: string,
+): LessonSaveState {
+  return {
+    ...state,
+    status: 'conflict',
+    message,
+    conflictRevision: currentRevision,
+  }
+}
+
+export type LessonSaveTone = 'neutral' | 'ok' | 'warn' | 'danger'
+
+export interface LessonSaveDescription {
+  label: string
+  detail: string
+  tone: LessonSaveTone
+  /** True while a request is on the wire. */
+  isBusy: boolean
+  /** Whether the "Save now" control should be offered. */
+  canSaveNow: boolean
+  /** Whether local work exists that the server does not have. */
+  hasUnsavedChanges: boolean
+}
+
+/**
+ * What the teacher reads.
+ *
+ * `saved` is deliberately the only label that says "Saved", and it is only
+ * reachable through :func:`markLessonSaved` after a 200 from the server.
+ */
+export function describeLessonSave(state: LessonSaveState): LessonSaveDescription {
+  switch (state.status) {
+    case 'loaded':
+      return {
+        label: 'Loaded saved lesson',
+        detail:
+          state.lastSavedAt !== null
+            ? `Revision ${state.revision} · ${state.lastSavedAt}`
+            : `Revision ${state.revision}`,
+        tone: 'neutral',
+        isBusy: false,
+        canSaveNow: false,
+        hasUnsavedChanges: false,
+      }
+    case 'pending':
+      return {
+        label: 'Unsaved changes',
+        detail: 'Saving shortly…',
+        tone: 'warn',
+        isBusy: false,
+        canSaveNow: true,
+        hasUnsavedChanges: true,
+      }
+    case 'saving':
+      return {
+        label: 'Saving…',
+        detail: 'Waiting for the server to confirm.',
+        tone: 'neutral',
+        isBusy: true,
+        canSaveNow: false,
+        hasUnsavedChanges: true,
+      }
+    case 'saved':
+      return {
+        label: 'Saved',
+        detail:
+          state.lastSavedAt !== null
+            ? `Revision ${state.revision} · ${state.lastSavedAt}`
+            : `Revision ${state.revision}`,
+        tone: 'ok',
+        isBusy: false,
+        canSaveNow: false,
+        hasUnsavedChanges: false,
+      }
+    case 'failed':
+      return {
+        label: 'Save failed',
+        detail: state.message || 'The server did not accept the save.',
+        tone: 'danger',
+        isBusy: false,
+        canSaveNow: true,
+        hasUnsavedChanges: true,
+      }
+    case 'conflict':
+      return {
+        label: 'Save conflict',
+        detail:
+          state.message ||
+          'A newer saved copy exists. Choose which copy to keep.',
+        tone: 'danger',
+        isBusy: false,
+        canSaveNow: false,
+        hasUnsavedChanges: true,
+      }
+    case 'idle':
+    default:
+      return {
+        label: 'Not saved yet',
+        detail: 'Changes save automatically.',
+        tone: 'neutral',
+        isBusy: false,
+        canSaveNow: false,
+        hasUnsavedChanges: false,
+      }
+  }
+}
+
+/**
+ * Who may write the durable copy.
+ *
+ * The backend is the authority (owner-only, 403 for an admitted student), so
+ * this gate exists to avoid offering a control that can only fail — and to keep
+ * a student's board from ever entering the save path.
+ */
+export function canPersistLesson(input: {
+  isAuthenticated: boolean
+  role: UserRole
+  isOwner: boolean
+}): boolean {
+  return input.isAuthenticated && input.role === 'EDUCATOR' && input.isOwner
+}
+
+/**
+ * Build the save payload.
+ *
+ * Only these four fields exist, by construction: cursors, hand raises and
+ * presence are separate React state and have no way in. The elements are sent
+ * verbatim — the renderer owns their shape, and filtering fields would corrupt
+ * a restored board.
+ */
+export function buildLessonPayload(input: {
+  elements: readonly unknown[]
+  equations: readonly EquationObject[]
+  notes?: string
+  baseRevision: number
+}): LessonSavePayload {
+  return {
+    elements: [...input.elements],
+    equations: input.equations.map((equation) => ({ ...equation })),
+    notes: input.notes ?? '',
+    baseRevision: input.baseRevision,
+  }
+}
+
+export type LessonRestoreDecision = 'restore' | 'keep-live'
+
+/**
+ * Whether to load the saved copy onto the board.
+ *
+ * The live board wins when it already has content: it is the newer state, and
+ * replacing it with the saved copy would erase work the teacher just did. Only
+ * an empty live board — the cold-start case this milestone exists for — is
+ * restored from the durable copy.
+ */
+export function decideLessonRestore(input: {
+  liveItemCount: number
+  lessonItemCount: number
+}): LessonRestoreDecision {
+  if (input.lessonItemCount === 0) return 'keep-live'
+  if (input.liveItemCount > 0) return 'keep-live'
+  return 'restore'
+}
+
+/**
+ * Content identity of a board for "did anything change since the last save?".
+ *
+ * `sceneVersion` comes from Excalidraw (the caller computes it), equations are
+ * small enough to serialise directly. This is a change detector, not an
+ * ordering mechanism — the server's `revision` orders saves.
+ */
+export function sceneSignature(
+  sceneVersion: number,
+  equations: readonly EquationObject[],
+): string {
+  const equationKey = equations
+    .map(
+      (equation) =>
+        `${equation.id}:${equation.latex}:${equation.x}:${equation.y}:${equation.scale}:${equation.rotation}`,
+    )
+    .join(';')
+  return `${sceneVersion}|${equationKey}`
+}
+
+/**
+ * Whether a reported scene should enter the save queue.
+ *
+ * `queuedSignature` is what was last scheduled, not what was last saved, and it
+ * survives a failed attempt on purpose: Excalidraw reports the same scene on
+ * every prop sync, so without this a failed save would be re-queued by the very
+ * render that displayed "Save failed", and the message would flicker away.
+ * New content always queues; retrying identical content is an explicit action.
+ */
+export function shouldQueueSave(input: {
+  signature: string
+  lastSavedSignature: string | null
+  queuedSignature: string | null
+}): boolean {
+  if (input.signature === input.lastSavedSignature) return false
+  if (input.signature === input.queuedSignature) return false
+  return true
+}
+
+/**
+ * Whether an incoming live snapshot must be ignored.
+ *
+ * Right after a saved lesson is restored, the live room can still report the
+ * empty board it had before the restore reached it. Applying that snapshot would
+ * wipe the work that was just recovered, so empty snapshots are ignored for a
+ * bounded window. A snapshot with content always ends the window — that is the
+ * live room catching up, not a loss.
+ */
+export function shouldIgnoreSnapshot(input: {
+  incomingCount: number
+  restoreGuardUntil: number
+  now: number
+}): boolean {
+  return input.incomingCount === 0 && input.restoreGuardUntil > input.now
+}
+
+/** Boards larger than this are not sent with `keepalive` on page unload. */
+export const MAX_KEEPALIVE_PAYLOAD_BYTES = 60_000
+
+export function canSendKeepalive(payload: LessonSavePayload): boolean {
+  try {
+    return JSON.stringify(payload).length <= MAX_KEEPALIVE_PAYLOAD_BYTES
+  } catch {
+    return false
+  }
+}

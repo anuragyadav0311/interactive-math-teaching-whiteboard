@@ -1,4 +1,4 @@
-import { viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
+import { viewportCoordsToSceneCoords, getSceneVersion } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import {
   useCallback,
@@ -17,6 +17,8 @@ import {
   SIDEBAR_DOCKED_MIN_WIDTH,
 } from '../components/Classroom/classroomChrome.ts'
 import { EndSessionDialog } from '../components/Classroom/EndSessionDialog.tsx'
+import { ExportLessonButton } from '../components/Classroom/ExportLessonButton.tsx'
+import { LessonSaveBanner } from '../components/Classroom/LessonSaveBanner.tsx'
 import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
@@ -36,6 +38,12 @@ import {
   type HandRequest,
   type SocketConnectionStatus,
 } from '../services/websocket.ts'
+import {
+  downloadPdf,
+  exportLessonToPdf,
+  LessonExportError,
+  type ExportScope,
+} from '../services/exportLesson.ts'
 import { normalizeRoomCode } from '../store/classroomStore.ts'
 import {
   clampSidebarWidth,
@@ -48,6 +56,11 @@ import {
   widthFromKey,
 } from '../store/classroomLayout.ts'
 import { findOwnRequest, parseHandRequests } from '../store/handRequests.ts'
+import {
+  canPersistLesson,
+  sceneSignature,
+} from '../store/lessonPersistence.ts'
+import { useLessonSync, type LessonScene } from '../store/useLessonSync.ts'
 import {
   pruneCursors,
   retainOnlineCursors,
@@ -272,6 +285,135 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const isRoomActive = room?.active ?? false
   const myAdmissionStatus = currentMember?.admissionStatus ?? null
 
+  const effectiveRole = currentMember?.role ?? currentUser.role
+  const isEducatorView = effectiveRole === 'EDUCATOR'
+  const canViewerWrite = isEducatorView || Boolean(currentMember?.permissions.canWrite)
+  const canViewerHighlight =
+    isEducatorView || (currentMember ? currentMember.permissions.canHighlight : true)
+
+  // Durable lessons are owner-only (`docs/lessons.md`). A student never enters
+  // this path: the gate is the same fact the server checks, so no control is
+  // offered that could only be refused.
+  const canPersist = canPersistLesson({
+    isAuthenticated,
+    role: effectiveRole,
+    isOwner: Boolean(room && room.ownerId === currentUser.id),
+  })
+
+  /**
+   * Wait for the live board before deciding whether to restore the saved copy.
+   *
+   * The server sends BOARD_SNAPSHOT as the first frame, so this settles almost
+   * immediately. Restoring earlier would mean pushing a possibly older saved
+   * board over a live room that another tab is still drawing on. The timer is
+   * only a fallback for a socket that never delivers a snapshot.
+   */
+  const [liveStateSettled, setLiveStateSettled] = useState(false)
+  useEffect(() => {
+    if (liveStateSettled) return
+    const timer = window.setTimeout(() => setLiveStateSettled(true), 5000)
+    return () => window.clearTimeout(timer)
+  }, [liveStateSettled])
+
+  // Equations are React state but autosave runs from timers, so the latest value
+  // has to be readable outside the render that produced it.
+  const equationsRef = useRef<EquationObject[]>(equations)
+  const pendingLessonRestoreRef = useRef<LessonScene | null>(null)
+
+  const applyRestoredSceneToBoard = useCallback(
+    (api: ExcalidrawImperativeAPI, scene: LessonScene) => {
+      // The equations mirror is updated *before* the scene: `forceApply` fires
+      // Excalidraw's onChange synchronously, and a signature computed from the
+      // pre-restore equations would schedule a save that drops them from the
+      // lesson.
+      equationsRef.current = [...scene.equations]
+      // `forceApply` adopts the scene version too, so the restore is not echoed
+      // back as a local broadcast and is not re-saved as a change.
+      syncController.forceApply(api, scene.elements)
+      setEquations([...scene.equations])
+      // Push the recovered board to the live room: students see it, and the
+      // server stops reporting an empty board, which would otherwise look like
+      // state loss on the next snapshot.
+      wsClientRef.current?.sendBoardUpdate([...scene.elements])
+      // Equations live in their own server-side list, so elements alone leave
+      // the live room equation-less. A client that later "keeps the live board"
+      // would then save a copy with no equations and destroy the saved ones.
+      for (const equation of scene.equations) {
+        wsClientRef.current?.sendEquationCreated(equation)
+      }
+    },
+    [syncController, setEquations],
+  )
+
+  const handleRestoredLesson = useCallback(
+    (scene: LessonScene) => {
+      const api = excalidrawApiRef.current
+      if (!api) {
+        // Excalidraw has not mounted yet; `handleExcalidrawAPI` applies it.
+        pendingLessonRestoreRef.current = scene
+        return
+      }
+      applyRestoredSceneToBoard(api, scene)
+    },
+    [applyRestoredSceneToBoard],
+  )
+
+  const handleRestoredEquations = useCallback(
+    (equations: readonly EquationObject[]) => {
+      // Same ordering rule as a full restore: the mirror first, so the onChange
+      // triggered by the state update cannot compute a stale signature.
+      equationsRef.current = [...equations]
+      setEquations([...equations])
+      for (const equation of equations) {
+        wsClientRef.current?.sendEquationCreated(equation)
+      }
+    },
+    [setEquations],
+  )
+
+  const lessonSync = useLessonSync({
+    roomCode: activeRoomCode,
+    // Wait for the board to exist as well as the live snapshot: restoring into a
+    // page whose Excalidraw has not mounted yet leaves the restore queued, and a
+    // save taken before it lands would write an empty board over the lesson.
+    enabled: canPersist && liveStateSettled && excalidrawAPI !== null,
+    getScene: () => ({
+      elements: excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? [],
+      equations: equationsRef.current,
+    }),
+    signatureOf: (scene) =>
+      sceneSignature(
+        getSceneVersion(scene.elements as SceneElements),
+        scene.equations,
+      ),
+    onRestore: handleRestoredLesson,
+    onRestoreEquations: handleRestoredEquations,
+    hasLiveContent: () => {
+      const live =
+        excalidrawApiRef.current?.getSceneElementsIncludingDeleted().length ?? 0
+      // A snapshot that arrived before Excalidraw mounted has not been applied
+      // yet, but it is still real live content and must not be replaced.
+      const pending = pendingSnapshotRef.current?.length ?? 0
+      return live + pending > 0
+    },
+    onNotice: (message) => setSyncNotice(message),
+  })
+
+  // The socket effect must not re-run when save state changes, so it reads the
+  // controller through a ref that is synced after render.
+  const lessonSyncRef = useRef(lessonSync)
+  useEffect(() => {
+    lessonSyncRef.current = lessonSync
+  }, [lessonSync])
+  const { notifyChange: notifyLessonChange, flush: flushLesson } = lessonSync
+
+  // Equation edits are board edits: they belong in the saved lesson too.
+  useEffect(() => {
+    equationsRef.current = equations
+    notifyLessonChange()
+  }, [equations, notifyLessonChange])
+
+
   useEffect(() => {
     if (!authReady || !isAuthenticated) return
     void refreshRoom(normalizedRoomId).catch(() => {
@@ -321,9 +463,22 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'BOARD_SNAPSHOT') {
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
+          // The live board is now known, so the saved-copy decision is safe.
+          setLiveStateSettled(true)
           if (event.payload.highlights) {
             setHighlightMap(event.payload.highlights)
           }
+          // A saved lesson was just restored onto this board and the live room
+          // has not caught up yet. Applying its empty snapshot here would erase
+          // the work that was just recovered, so it is ignored while the
+          // restore is still unacknowledged. Bounded by a timer in the hook.
+          if (
+            event.payload.elements.length === 0 &&
+            lessonSyncRef.current.shouldIgnoreEmptySnapshot()
+          ) {
+            return
+          }
+          lessonSyncRef.current.noteSnapshotContent(event.payload.elements.length)
           if (event.payload.equations) {
             setEquations(event.payload.equations)
           }
@@ -536,18 +691,22 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         pendingSnapshotRef.current = null
         pendingSnapshotMetaRef.current = null
       }
+      // The saved copy is applied after any live snapshot, because it was
+      // chosen precisely because the live board was empty.
+      if (pendingLessonRestoreRef.current) {
+        const scene = pendingLessonRestoreRef.current
+        pendingLessonRestoreRef.current = null
+        applyRestoredSceneToBoard(api, scene)
+      }
     },
-    [syncController, setExcalidrawAPI, setDesync],
+    [applyRestoredSceneToBoard, syncController, setExcalidrawAPI, setDesync],
   )
-
-  const effectiveRole = currentMember?.role ?? currentUser.role
-  const isEducatorView = effectiveRole === 'EDUCATOR'
-  const canViewerWrite = isEducatorView || Boolean(currentMember?.permissions.canWrite)
-  const canViewerHighlight =
-    isEducatorView || (currentMember ? currentMember.permissions.canHighlight : true)
 
   const handleSceneChange = useCallback(
     (elements: SceneElements) => {
+      // Saving does not depend on the socket: a dropped connection must not stop
+      // the durable copy from being written.
+      notifyLessonChange()
       if (!isAuthenticated || !wsClientRef.current) return
       syncController.scheduleLocalBroadcast(
         elements,
@@ -557,7 +716,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         },
       )
     },
-    [isAuthenticated, canViewerWrite, syncController],
+    [isAuthenticated, canViewerWrite, notifyLessonChange, syncController],
   )
 
 
@@ -685,6 +844,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const api = excalidrawApiRef.current
     if (!api || !wsClientRef.current || !canViewerWrite) return
     wsClientRef.current.sendBoardUpdate([...api.getSceneElementsIncludingDeleted()])
+    // The live equation list is process-local too: recovery has to re-publish it
+    // or the room stays equation-less after a restart.
+    for (const equation of equationsRef.current) {
+      wsClientRef.current.sendEquationCreated(equation)
+    }
     setDesync(null)
     setSyncNotice('Uploaded this board to the classroom.')
   }
@@ -693,6 +857,57 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     wsClientRef.current?.requestSnapshot()
     setSyncNotice('Requested a fresh snapshot from the server.')
   }
+
+  /**
+   * Deliberate navigation: give the pending save a bounded chance to land
+   * before the board is torn down. Waiting forever would trap the teacher on a
+   * dead server, so the wait is capped.
+   */
+  const handleLeaveRoom = useCallback(async () => {
+    await Promise.race([
+      flushLesson(),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ])
+    navigateTo('/dashboard')
+  }, [flushLesson])
+
+  /**
+   * Export the board as a PDF.
+   *
+   * The scene is read from the live Excalidraw instance at click time — not from
+   * React state and not from the last saved snapshot — so the file matches what
+   * the teacher is looking at. Reading is all it does: the scene is not mutated,
+   * so no autosave is triggered and the saved lesson is untouched.
+   */
+  const handleExportLesson = useCallback(
+    async (scope: ExportScope) => {
+      const api = excalidrawApiRef.current
+      if (!api) {
+        throw new LessonExportError('RENDER_FAILED', 'The board is still loading.')
+      }
+      const appState = api.getAppState()
+      const zoom = appState.zoom?.value ?? 1
+      const result = await exportLessonToPdf({
+        elements: api.getSceneElementsIncludingDeleted().filter((el) => !el.isDeleted),
+        appState,
+        files: api.getFiles(),
+        equations: equationsRef.current,
+        title: room?.name ?? 'Lesson',
+        roomCode: room?.roomCode ?? '',
+        exportedAt: new Date(),
+        scope,
+        viewport: {
+          x: -appState.scrollX,
+          y: -appState.scrollY,
+          width: appState.width / zoom,
+          height: appState.height / zoom,
+        },
+      })
+      downloadPdf(result.bytes, result.fileName)
+      return result
+    },
+    [room?.name, room?.roomCode],
+  )
 
   if (removedByName) {
     return (
@@ -948,7 +1163,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         sidebarId={sidebarId}
         sidebarToggleRef={sidebarToggleRef}
         onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
-        onLeaveRoom={() => navigateTo('/dashboard')}
+        onLeaveRoom={() => void handleLeaveRoom()}
+        lessonSave={
+          canPersist && lessonSync.loadStatus === 'ready'
+            ? { state: lessonSync.state, onSaveNow: () => void lessonSync.saveNow() }
+            : null
+        }
         canRaiseHand={isAuthenticated && !isEducatorView && myAdmissionStatus === 'ADMITTED'}
         myRequestPending={findOwnRequest(handRequests, currentUser.id) !== null}
         onRaiseHand={() => wsClientRef.current?.sendRaiseHand()}
@@ -1038,6 +1258,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               ) : undefined
             }
           />
+
+          {canPersist ? (
+            <LessonSaveBanner
+              state={lessonSync.state}
+              loadError={
+                lessonSync.loadStatus === 'error'
+                  ? {
+                      message: lessonSync.loadError,
+                      onRetry: lessonSync.retryLoad,
+                    }
+                  : null
+              }
+              onRetrySave={() => void lessonSync.saveNow()}
+              onReloadSaved={() => void lessonSync.reloadSaved()}
+              onOverwriteSaved={() => void lessonSync.overwriteSaved()}
+            />
+          ) : null}
 
           <ExcalidrawWrapper
             viewModeEnabled={!canViewerWrite}
@@ -1137,6 +1374,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               onDismissRequest={(userId) => {
                 wsClientRef.current?.sendResolveHand(userId)
               }}
+              exportAction={
+                canPersist ? <ExportLessonButton onExport={handleExportLesson} /> : null
+              }
             />
           </>
         ) : null}
@@ -1153,6 +1393,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         open={isEndDialogOpen}
         onClose={() => setIsEndDialogOpen(false)}
         onConfirmEnd={async () => {
+          // Save first: ending the session closes every socket, and the durable
+          // copy is the only thing that survives it.
+          await flushLesson()
           await endRoom(room.roomCode)
           setIsEndDialogOpen(false)
           navigateTo('/dashboard')

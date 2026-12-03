@@ -1,14 +1,18 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth.router import router as auth_router
 from app.core.config import settings
 from app.core.http_hardening import SecurityHeadersMiddleware
 from app.core.logging import configure_logging
+from app.core.validation import sanitized_errors
 from app.database.session import init_db
 from app.equations.router import router as equations_router
+from app.lessons.router import router as lessons_router
 from app.rooms.router import router as rooms_router
 from app.websocket.router import router as websocket_router
 
@@ -47,7 +51,21 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(rooms_router)
 app.include_router(equations_router)
+app.include_router(lessons_router)
 app.include_router(websocket_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error_handler(request: Request, exc: RequestValidationError):
+    """Answer 422 even when the offending input cannot be serialised.
+
+    A body containing ``NaN`` is rejected by the model, but the default handler
+    echoes that value back and the JSON encoder raises — turning a clean
+    rejection into a 500.
+    """
+    return await request_validation_exception_handler(
+        request, RequestValidationError(sanitized_errors(exc))
+    )
 
 
 @app.get("/health")

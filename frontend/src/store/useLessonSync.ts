@@ -1,0 +1,456 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  fetchRoomLesson,
+  isLessonConflict,
+  saveRoomLesson,
+} from '../services/lessons.ts'
+import type { EquationObject } from '../types/board.ts'
+import type { LessonRecord } from '../types/lesson.ts'
+import { LessonAutosave } from './lessonAutosave.ts'
+import {
+  buildLessonPayload,
+  canSendKeepalive,
+  decideLessonRestore,
+  initialLessonSaveState,
+  markLessonConflict,
+  markLessonFailed,
+  markLessonLoaded,
+  markLessonPending,
+  markLessonSaved,
+  markLessonSaving,
+  shouldIgnoreSnapshot,
+  shouldQueueSave,
+  type LessonSaveState,
+} from './lessonPersistence.ts'
+
+/** How long an empty live snapshot is ignored after restoring a saved lesson. */
+const RESTORE_GUARD_MS = 10_000
+
+export interface LessonScene {
+  elements: readonly unknown[]
+  equations: readonly EquationObject[]
+}
+
+export type LessonLoadStatus = 'idle' | 'loading' | 'ready' | 'error'
+
+export interface UseLessonSyncOptions {
+  /** Room whose lesson is saved; `null` disables everything. */
+  roomCode: string | null
+  /** Only an authenticated educator who owns the room may persist. */
+  enabled: boolean
+  getScene: () => LessonScene
+  /**
+   * Content signature of a scene. Injected so this hook stays free of the
+   * Excalidraw import and the rules stay unit-testable.
+   */
+  signatureOf: (scene: LessonScene) => string
+  /** Apply a saved copy to the board. Must be synchronous. */
+  onRestore: (scene: LessonScene, lesson: LessonRecord) => void
+  /**
+   * Adopt the stored equations without touching the scene.
+   *
+   * The live board can outlive the equation layer (equations are process-local),
+   * so "keep the live board" must still take the stored equations rather than
+   * saving a copy that silently drops them.
+   */
+  onRestoreEquations: (equations: readonly EquationObject[]) => void
+  /**
+   * Whether the live board (or a snapshot that has not been applied yet)
+   * already holds content. Used to avoid replacing newer live work.
+   */
+  hasLiveContent: () => boolean
+  onNotice?: (message: string) => void
+}
+
+export interface LessonSync {
+  state: LessonSaveState
+  loadStatus: LessonLoadStatus
+  loadError: string
+  retryLoad: () => void
+  saveNow: () => Promise<void>
+  /** Replace the board with the stored copy. Caller must confirm first. */
+  reloadSaved: () => Promise<void>
+  /** Keep this board and write over the newer stored copy. Caller confirms. */
+  overwriteSaved: () => Promise<void>
+  notifyChange: () => void
+  /** Awaitable flush, used before deliberate navigation. */
+  flush: () => Promise<void>
+  /** Best-effort flush during page unload. */
+  flushForExit: () => void
+  /** True while a just-restored board has not reached the live server yet. */
+  shouldIgnoreEmptySnapshot: () => boolean
+  /** Tell the hook a snapshot with content arrived, ending the guard. */
+  noteSnapshotContent: (elementCount: number) => void
+}
+
+interface SaveSnapshot {
+  scene: LessonScene
+  signature: string
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message
+  return 'The server did not accept the save.'
+}
+
+/**
+ * Save/restore workflow for the durable lesson.
+ *
+ * Ownership of the pieces:
+ * - `services/lessons.ts` speaks HTTP.
+ * - `lessonPersistence.ts` decides states, labels and who may save.
+ * - `lessonAutosave.ts` decides *when*.
+ * - this hook wires them to the page, and never claims success before the
+ *   server answers.
+ */
+export function useLessonSync({
+  roomCode,
+  enabled,
+  getScene,
+  signatureOf,
+  onRestore,
+  onRestoreEquations,
+  hasLiveContent,
+  onNotice,
+}: UseLessonSyncOptions): LessonSync {
+  const [state, setState] = useState<LessonSaveState>(initialLessonSaveState)
+  const [loadStatus, setLoadStatus] = useState<LessonLoadStatus>('idle')
+  const [loadError, setLoadError] = useState('')
+  const [reloadToken, setReloadToken] = useState(0)
+
+  const stateRef = useRef(state)
+  const baseRevisionRef = useRef(0)
+  const lastSignatureRef = useRef<string | null>(null)
+  /** Signature already queued for autosave, to keep notifications idempotent. */
+  const scheduledSignatureRef = useRef<string | null>(null)
+  const loadStatusRef = useRef<LessonLoadStatus>('idle')
+  const restoreGuardUntilRef = useRef(0)
+  const enabledRef = useRef(enabled)
+  const roomCodeRef = useRef(roomCode)
+  const disposedRef = useRef(false)
+
+  const getSceneRef = useRef(getScene)
+  const signatureOfRef = useRef(signatureOf)
+  const onRestoreRef = useRef(onRestore)
+  const onRestoreEquationsRef = useRef(onRestoreEquations)
+  const hasLiveContentRef = useRef(hasLiveContent)
+  const onNoticeRef = useRef(onNotice)
+  const performSaveRef = useRef<(snapshot: SaveSnapshot, force: boolean) => Promise<void>>(
+    async () => {},
+  )
+
+  getSceneRef.current = getScene
+  signatureOfRef.current = signatureOf
+  onRestoreRef.current = onRestore
+  onRestoreEquationsRef.current = onRestoreEquations
+  hasLiveContentRef.current = hasLiveContent
+  onNoticeRef.current = onNotice
+  enabledRef.current = enabled
+  roomCodeRef.current = roomCode
+
+  const updateState = useCallback(
+    (updater: (previous: LessonSaveState) => LessonSaveState) => {
+      setState((previous) => {
+        const next = updater(previous)
+        stateRef.current = next
+        return next
+      })
+    },
+    [],
+  )
+
+  const [autosave] = useState(
+    () =>
+      new LessonAutosave<SaveSnapshot>({
+        save: (snapshot) => performSaveRef.current(snapshot, false),
+        // performSave reports failures through state; the controller must not
+        // reject, or a failed save would stop the next one from being armed.
+        onError: () => {},
+      }),
+  )
+
+  useEffect(() => {
+    disposedRef.current = false
+    return () => {
+      disposedRef.current = true
+      // `cancel`, not `dispose`: React StrictMode runs setup → cleanup → setup
+      // on the same hook instance, and a disposed controller would never save
+      // again in development.
+      autosave.cancel()
+    }
+  }, [autosave])
+
+  performSaveRef.current = async (snapshot, force) => {
+    const code = roomCodeRef.current
+    if (!code || !enabledRef.current || disposedRef.current) return
+    if (!force && snapshot.signature === lastSignatureRef.current) return
+
+    updateState(markLessonSaving)
+    try {
+      const saved = await saveRoomLesson(
+        code,
+        buildLessonPayload({
+          elements: snapshot.scene.elements,
+          equations: snapshot.scene.equations,
+          baseRevision: baseRevisionRef.current,
+        }),
+      )
+      baseRevisionRef.current = saved.revision
+      lastSignatureRef.current = snapshot.signature
+      updateState((previous) =>
+        markLessonSaved(previous, saved.revision, saved.updatedAt),
+      )
+    } catch (error) {
+      if (isLessonConflict(error)) {
+        // Retrying the same payload can only produce another 409. Stop the
+        // timer and let the user choose reload or overwrite.
+        autosave.cancel()
+        updateState((previous) =>
+          markLessonConflict(previous, error.currentRevision, error.message),
+        )
+        return
+      }
+      updateState((previous) => markLessonFailed(previous, describeError(error)))
+    }
+  }
+
+  // Load (or re-load) the stored copy for this room.
+  useEffect(() => {
+    if (!enabled || !roomCode) {
+      loadStatusRef.current = 'idle'
+      setLoadStatus('idle')
+      return
+    }
+
+    let active = true
+    baseRevisionRef.current = 0
+    lastSignatureRef.current = null
+    scheduledSignatureRef.current = null
+    restoreGuardUntilRef.current = 0
+    stateRef.current = initialLessonSaveState()
+    setState(initialLessonSaveState())
+    loadStatusRef.current = 'loading'
+    setLoadStatus('loading')
+    setLoadError('')
+
+    void (async () => {
+      try {
+        const lesson = await fetchRoomLesson(roomCode)
+        if (!active || disposedRef.current) return
+
+        if (!lesson) {
+          // No saved copy yet: the first change creates one from revision 0.
+          baseRevisionRef.current = 0
+          lastSignatureRef.current = signatureOfRef.current(getSceneRef.current())
+          loadStatusRef.current = 'ready'
+          setLoadStatus('ready')
+          return
+        }
+
+        baseRevisionRef.current = lesson.revision
+        const lessonScene: LessonScene = {
+          elements: lesson.elements,
+          equations: lesson.equations,
+        }
+        const decision = decideLessonRestore({
+          liveItemCount: hasLiveContentRef.current() ? 1 : 0,
+          lessonItemCount: lesson.elements.length + lesson.equations.length,
+        })
+
+        if (decision === 'restore') {
+          // Adopt the signature before applying the scene: `onRestore` sets
+          // React state, and the resulting render must not queue a save for
+          // content the server already has.
+          lastSignatureRef.current = signatureOfRef.current(lessonScene)
+          scheduledSignatureRef.current = null
+          onRestoreRef.current(lessonScene, lesson)
+          restoreGuardUntilRef.current = Date.now() + RESTORE_GUARD_MS
+          updateState((previous) =>
+            markLessonLoaded(previous, lesson.revision, lesson.updatedAt),
+          )
+          onNoticeRef.current?.('Restored your saved lesson for this classroom.')
+          loadStatusRef.current = 'ready'
+          setLoadStatus('ready')
+          return
+        }
+
+        // The live board already has content and is therefore newer than the
+        // stored copy. Keep it, and save it rather than leaving it unsaved.
+        const liveScene = getSceneRef.current()
+        updateState((previous) =>
+          markLessonLoaded(previous, lesson.revision, lesson.updatedAt),
+        )
+
+        if (liveScene.equations.length === 0 && lesson.equations.length > 0) {
+          // The board survived a process restart but the equation layer did not:
+          // the live room never had them. Adopting the stored equations is safer
+          // than saving a board that erases them.
+          onRestoreEquationsRef.current(lesson.equations)
+          lastSignatureRef.current = signatureOfRef.current({
+            elements: liveScene.elements,
+            equations: lesson.equations,
+          })
+          loadStatusRef.current = 'ready'
+          setLoadStatus('ready')
+          return
+        }
+
+        const liveSignature = signatureOfRef.current(liveScene)
+        const lessonSignature = signatureOfRef.current(lessonScene)
+        if (hasLiveContentRef.current() && liveSignature !== lessonSignature) {
+          lastSignatureRef.current = lessonSignature
+          updateState(markLessonPending)
+          autosave.schedule({ scene: liveScene, signature: liveSignature })
+        } else {
+          lastSignatureRef.current = liveSignature
+        }
+        loadStatusRef.current = 'ready'
+        setLoadStatus('ready')
+      } catch (error) {
+        if (!active || disposedRef.current) return
+        loadStatusRef.current = 'error'
+        setLoadStatus('error')
+        setLoadError(describeError(error))
+      }
+    })()
+
+    return () => {
+      active = false
+    }
+  }, [autosave, enabled, roomCode, reloadToken, updateState])
+
+  const notifyChange = useCallback(() => {
+    if (!enabledRef.current || !roomCodeRef.current) return
+    // Until the stored revision is known, saving would either guess a base
+    // revision or overwrite a newer copy. Wait for the load to settle.
+    if (loadStatusRef.current !== 'ready') return
+    if (stateRef.current.status === 'conflict') return
+
+    const scene = getSceneRef.current()
+    const signature = signatureOfRef.current(scene)
+    if (
+      !shouldQueueSave({
+        signature,
+        lastSavedSignature: lastSignatureRef.current,
+        queuedSignature: scheduledSignatureRef.current,
+      })
+    ) {
+      return
+    }
+    scheduledSignatureRef.current = signature
+    updateState(markLessonPending)
+    autosave.schedule({ scene, signature })
+  }, [autosave, updateState])
+
+  const saveNow = useCallback(async () => {
+    const scene = getSceneRef.current()
+    await performSaveRef.current(
+      { scene, signature: signatureOfRef.current(scene) },
+      true,
+    )
+  }, [])
+
+  const reloadSaved = useCallback(async () => {
+    const code = roomCodeRef.current
+    if (!code) return
+    const lesson = await fetchRoomLesson(code)
+    if (!lesson) {
+      updateState(initialLessonSaveState)
+      baseRevisionRef.current = 0
+      lastSignatureRef.current = signatureOfRef.current(getSceneRef.current())
+      return
+    }
+    const scene: LessonScene = {
+      elements: lesson.elements,
+      equations: lesson.equations,
+    }
+    autosave.cancel()
+    lastSignatureRef.current = signatureOfRef.current(scene)
+    scheduledSignatureRef.current = null
+    onRestoreRef.current(scene, lesson)
+    baseRevisionRef.current = lesson.revision
+    restoreGuardUntilRef.current = Date.now() + RESTORE_GUARD_MS
+    updateState((previous) =>
+      markLessonLoaded(previous, lesson.revision, lesson.updatedAt),
+    )
+  }, [autosave, updateState])
+
+  const overwriteSaved = useCallback(async () => {
+    const revision = stateRef.current.conflictRevision
+    if (revision === null || revision < 0) return
+    // Adopt the revision the server reported, then write this board over it.
+    baseRevisionRef.current = revision
+    const scene = getSceneRef.current()
+    await performSaveRef.current(
+      { scene, signature: signatureOfRef.current(scene) },
+      true,
+    )
+  }, [])
+
+  const flush = useCallback(async () => {
+    await autosave.flush()
+  }, [autosave])
+
+  const flushForExit = useCallback(() => {
+    const code = roomCodeRef.current
+    if (!code || !enabledRef.current) return
+    if (loadStatusRef.current !== 'ready') return
+    if (stateRef.current.status === 'conflict') return
+    const scene = getSceneRef.current()
+    const signature = signatureOfRef.current(scene)
+    if (signature === lastSignatureRef.current) return
+
+    const payload = buildLessonPayload({
+      elements: scene.elements,
+      equations: scene.equations,
+      baseRevision: baseRevisionRef.current,
+    })
+    // `keepalive` bodies are capped by browsers; a large board would throw
+    // instead of saving, so it is left to the next session rather than risking
+    // an exception during unload.
+    if (!canSendKeepalive(payload)) return
+    void saveRoomLesson(code, payload, { keepalive: true }).catch(() => {
+      // Unload-time saves are best effort by definition.
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!enabled) return
+    const onPageHide = () => flushForExit()
+    window.addEventListener('pagehide', onPageHide)
+    return () => window.removeEventListener('pagehide', onPageHide)
+  }, [enabled, flushForExit])
+
+  const shouldIgnoreEmptySnapshot = useCallback(
+    () =>
+      shouldIgnoreSnapshot({
+        incomingCount: 0,
+        restoreGuardUntil: restoreGuardUntilRef.current,
+        now: Date.now(),
+      }),
+    [],
+  )
+
+  const noteSnapshotContent = useCallback((elementCount: number) => {
+    if (elementCount > 0) restoreGuardUntilRef.current = 0
+  }, [])
+
+  const retryLoad = useCallback(() => {
+    setReloadToken((token) => token + 1)
+  }, [])
+
+  return {
+    state,
+    loadStatus,
+    loadError,
+    retryLoad,
+    saveNow,
+    reloadSaved,
+    overwriteSaved,
+    notifyChange,
+    flush,
+    flushForExit,
+    shouldIgnoreEmptySnapshot,
+    noteSnapshotContent,
+  }
+}

@@ -1,7 +1,16 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
@@ -154,16 +163,46 @@ class RoomMember(Base):
 
 
 class Lesson(Base):
+    """The durable copy of one classroom's board.
+
+    One lesson per room (enforced by ``uq_lessons_room``): a room *is* a lesson,
+    and ``archived`` hides it without destroying the row. Until M6 this table
+    existed but nothing wrote to it, so a restart lost the board entirely.
+    """
+
     __tablename__ = "lessons"
+    __table_args__ = (Index("uq_lessons_room", "room_id", unique=True),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+
+    # Payload contract version. Independent of the database schema: it lets the
+    # stored JSON gain fields (graphs, later) without another migration, and lets
+    # the loader refuse a payload it does not understand.
+    schema_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
+    # Optimistic-concurrency token: the revision this payload represents. A save
+    # must name the revision it started from, or it is refused with 409.
+    revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+
     board_state_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     equations_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     graphs_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+    archived: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+    # Nullable so the additive migration can add it to an existing table without
+    # a non-constant default; the ORM always sets it on write.
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, onupdate=_utc_now, nullable=True
+    )
 
     room: Mapped["Room"] = relationship(back_populates="lessons")

@@ -6,11 +6,20 @@ const TOKEN_STORAGE_KEY = 'math-classroom-auth-token-v1'
 
 export class ApiError extends Error {
   status: number
+  /**
+   * The raw `detail` field from the response body, when there was one.
+   *
+   * Some endpoints answer with a structured detail (`STALE_LESSON` carries
+   * `current_revision`), so callers need more than the human-readable message.
+   * Untyped on purpose: each caller narrows it to the shape it expects.
+   */
+  detail: unknown
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, detail: unknown = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.detail = detail
   }
 }
 
@@ -45,11 +54,22 @@ function extractErrorMessage(body: unknown, fallback: string): string {
   if (!body || typeof body !== 'object') return fallback
   const detail = (body as { detail?: unknown }).detail
   if (typeof detail === 'string') return detail
+  // Structured details carry their own message; falling back to "status 409"
+  // would hide the one sentence that explains the conflict.
+  if (detail && typeof detail === 'object') {
+    const message = (detail as { message?: unknown }).message
+    if (typeof message === 'string' && message) return message
+  }
   if (Array.isArray(detail) && detail.length > 0) {
     const first = detail[0] as { msg?: unknown }
     if (typeof first?.msg === 'string') return first.msg
   }
   return fallback
+}
+
+function extractErrorDetail(body: unknown): unknown {
+  if (!body || typeof body !== 'object') return null
+  return (body as { detail?: unknown }).detail ?? null
 }
 
 export async function apiRequest<T>(
@@ -95,7 +115,7 @@ export async function apiRequest<T>(
       parsedBody,
       `Request failed with status ${response.status}`,
     )
-    throw new ApiError(response.status, message)
+    throw new ApiError(response.status, message, extractErrorDetail(parsedBody))
   }
 
   return parsedBody as T

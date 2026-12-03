@@ -121,7 +121,7 @@ export default function ExcalidrawWrapper({
           </strong>
           <p>
             {desync.kind === 'lost'
-              ? 'The server restarted and no longer holds the board. Lesson saving is not implemented yet, so the content was not recovered. Your local copy is still here — nothing has been erased.'
+              ? 'The server restarted and no longer holds the live board. Your local copy is still here — nothing has been erased. Upload it, or reload from the saved lesson.'
               : 'The server has an empty board while your copy has content. Choose which one to keep.'}
           </p>
           <div className="board-desync-actions">

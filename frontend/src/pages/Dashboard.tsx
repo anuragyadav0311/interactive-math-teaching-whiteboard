@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { RoomCard } from '../components/Classroom/RoomCard.tsx'
+import { SavedLessonsPanel } from '../components/Classroom/SavedLessonsPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
 import { useClassroom } from '../store/useClassroom.ts'
 
 export function DashboardPage() {
-  const { rooms, currentUser, authReady, deleteRoom } = useClassroom()
+  const { rooms, currentUser, authReady, isAuthenticated, deleteRoom } = useClassroom()
   const [shareRoomCode, setShareRoomCode] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   // Deleting is irreversible, so the button arms first and acts on a second click.
@@ -26,6 +27,9 @@ export function DashboardPage() {
   const selectedShareRoom = rooms.find((r) => r.roomCode === shareRoomCode) ?? null
   const loading = !authReady
   const isEducator = currentUser.role === 'EDUCATOR'
+  // Only a signed-in educator owns classrooms, and only owners have a durable
+  // lesson to list (the API returns nothing for students).
+  const showSavedLessons = authReady && isAuthenticated && isEducator
 
   const handleDelete = async (roomCode: string) => {
     if (armedDelete !== roomCode) {
@@ -71,6 +75,8 @@ export function DashboardPage() {
             {deleteError}
           </p>
         ) : null}
+
+        {!loading && showSavedLessons ? <SavedLessonsPanel /> : null}
 
         {loading ? (
           <ul className="room-cards-grid" aria-hidden="true">

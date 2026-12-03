@@ -2,9 +2,11 @@ import type { RefObject } from 'react'
 import { RouterLink } from '../../router/Link.tsx'
 import type { SocketConnectionStatus } from '../../services/websocket.ts'
 import { countOnlineAdmittedMembers } from '../../store/presence.ts'
+import type { LessonSaveState } from '../../store/lessonPersistence.ts'
 import type { ClassroomRoom } from '../../types/classroom.ts'
 import type { UserRole } from '../../types/permissions.ts'
 import { ThemeToggle } from '../ThemeToggle.tsx'
+import { LessonSaveStatus } from './LessonSaveStatus.tsx'
 
 interface ClassroomHeaderProps {
   room: ClassroomRoom
@@ -25,6 +27,11 @@ interface ClassroomHeaderProps {
   onLowerHand: () => void
   /** Educators only: how many students are waiting on a decision. */
   pendingRequestCount: number
+  /**
+   * Owner-educators only: the durable-copy status. Absent for students and for
+   * anyone who cannot write the saved lesson.
+   */
+  lessonSave?: { state: LessonSaveState; onSaveNow: () => void } | null
 }
 
 function getSyncLabel(
@@ -62,6 +69,7 @@ export function ClassroomHeader({
   onRaiseHand,
   onLowerHand,
   pendingRequestCount,
+  lessonSave = null,
 }: ClassroomHeaderProps) {
   const admittedMembers = room.members.filter(
     (member) => member.admissionStatus === 'ADMITTED',
@@ -91,6 +99,13 @@ export function ClassroomHeader({
       </div>
 
       <div className="classroom-header-right">
+        {lessonSave ? (
+          <LessonSaveStatus
+            state={lessonSave.state}
+            onSaveNow={lessonSave.onSaveNow}
+          />
+        ) : null}
+
         <span className="sync-status-pill" role="status">
           <span className={`status-dot ${syncMeta.dotClass}`} aria-hidden="true" />
           {syncMeta.text}

@@ -36,6 +36,9 @@
   --ok-chip-bg: #d1fae5;
   --ok-ink: #065f46;
   --ok-border: #6ee7b7;
+  /* Equation cards are "paper": the same surface and ink in both themes. */
+  --equation-paper: rgba(255, 255, 255, 0.94);
+  --equation-ink: #111827;
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow-panel: 0 12px 28px rgba(15, 23, 42, 0.14);
   color-scheme: light;
@@ -1533,10 +1536,13 @@
   gap: 6px;
   padding: 8px 14px 12px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--equation-paper);
+  /* The card is a paper surface in both themes, so its ink stays dark. Without
+     an explicit colour it inherited the theme's light text and the math was
+     invisible in dark mode (contrast ~1.2:1). */
+  color: var(--equation-ink);
   border: 1px solid var(--border-strong);
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
-  color: var(--text);
 }
 
 .equation-card.is-readonly {
@@ -2214,4 +2220,254 @@
   .room-header-title {
     font-size: 1rem;
   }
+}
+/* ---------------------------------------------------------------------------
+   Durable lesson status, recovery banner, and saved-lesson list (M6)
+   ---------------------------------------------------------------------------
+   The pill answers one question honestly: did the server confirm the write?
+   Tones reuse the existing status tokens so both themes stay legible.
+--------------------------------------------------------------------------- */
+.lesson-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lesson-save-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-muted);
+  color: var(--text-strong);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lesson-save-pill.tone-ok {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+
+.lesson-save-pill.tone-warn {
+  border-color: #d97706;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.lesson-save-pill.tone-danger {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.lesson-save-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.lesson-save-dot.dot-pending {
+  background: #d97706;
+}
+
+.lesson-save-dot.dot-saving {
+  background: #6366f1;
+  animation: lesson-save-pulse 1s ease-in-out infinite;
+}
+
+.lesson-save-dot.dot-saved {
+  background: #16a34a;
+}
+
+.lesson-save-dot.dot-failed,
+.lesson-save-dot.dot-conflict {
+  background: #dc2626;
+}
+
+@keyframes lesson-save-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-save-dot.dot-saving {
+    animation: none;
+  }
+}
+
+/* In-flow strip above the board: it must never cover Excalidraw's own toolbar. */
+.lesson-save-banner {
+  flex: 0 0 auto;
+  margin: 8px 12px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.lesson-save-banner.tone-warn {
+  border-color: #d97706;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.lesson-save-banner strong {
+  display: block;
+  font-size: 0.95rem;
+  margin-block-end: 2px;
+}
+
+.lesson-save-banner p {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.saved-lessons {
+  margin-block: 18px 22px;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.saved-lessons-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 12px;
+}
+
+.saved-lessons-header h2 {
+  margin: 0 0 2px;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.saved-lessons-header .muted-copy {
+  margin: 0;
+}
+
+.lesson-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.lesson-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.lesson-row-main {
+  min-inline-size: 0;
+}
+
+.lesson-row-title {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.lesson-row-meta {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-subtle);
+}
+
+.lesson-row-skeleton {
+  display: grid;
+  gap: 6px;
+}
+
+.lesson-list-message {
+  padding: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  color: var(--text-muted);
+}
+
+.lesson-list-message p {
+  margin: 0 0 8px;
+}
+
+@media (max-width: 600px) {
+  /* Same treatment as the sync pill: the dot keeps the state visible while the
+     header stays one row. The label stays in the accessibility tree. */
+  .lesson-save-pill {
+    font-size: 0;
+    gap: 0;
+    padding: 6px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   PDF export control (M6.6)
+   ---------------------------------------------------------------------------
+   A secondary teacher action in the roster footer, next to the other session
+   controls. The status line is part of the control: an export that skipped
+   content says so rather than looking complete.
+--------------------------------------------------------------------------- */
+.export-lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-block-start: 8px;
+  border-block-start: 1px dashed var(--border);
+}
+
+.export-lesson-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-subtle);
+}
+
+.export-lesson-scope {
+  inline-size: 100%;
+  min-block-size: 32px;
+  padding-block: 4px;
+  font-size: 0.8125rem;
+}
+
+.export-lesson-status {
+  margin: 0;
+  min-block-size: 1em;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.export-lesson-status.is-error {
+  color: var(--danger-ink);
+  font-weight: 600;
+}
+
+.export-lesson-warning {
+  display: block;
+  margin-block-start: 2px;
+  color: var(--warn-ink);
 }

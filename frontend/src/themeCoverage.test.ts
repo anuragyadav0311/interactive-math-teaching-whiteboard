@@ -39,6 +39,20 @@ describe('theme tokens cover the whole site', () => {
     expect(page).toContain('theme={theme}')
   })
 
+  it('keeps equation cards readable in both themes', () => {
+    // The card is a paper surface; inheriting the theme's light text made the
+    // math invisible in dark mode.
+    // The standalone rule, not the compound `.is-passthru .equation-card` one.
+    const index = css.indexOf('\n.equation-card {')
+    expect(index).toBeGreaterThan(-1)
+    const body = css.slice(index, css.indexOf('}', index))
+    expect(body).toMatch(/color:\s*var\(--equation-ink\)/)
+    // A later `color: var(--text)` in the same block silently won the cascade
+    // and put light ink back on the white card.
+    expect(body).not.toMatch(/color:\s*var\(--text\)/)
+    expect(css).toMatch(/--equation-ink:\s*#[0-9a-f]{6}/i)
+  })
+
   it('exposes the toggle on every page shell', () => {
     expect(read('components/Classroom/SiteHeader.tsx')).toContain('<ThemeToggle />')
     expect(read('components/Classroom/ClassroomHeader.tsx')).toContain('<ThemeToggle />')

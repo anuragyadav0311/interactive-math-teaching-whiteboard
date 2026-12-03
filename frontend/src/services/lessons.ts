@@ -1,0 +1,168 @@
+import type {
+  LessonRecord,
+  LessonSavePayload,
+  LessonSummary,
+} from '../types/lesson.ts'
+import type { EquationObject } from '../types/board.ts'
+import { ApiError, apiRequest } from './api.ts'
+
+/**
+ * Client for the durable-lesson endpoints in `docs/lessons.md`.
+ *
+ * The server contract is the source of truth; nothing here re-implements its
+ * validation, revision check, or access policy. In particular a 409 is never
+ * retried automatically — the caller must decide between reloading and
+ * overwriting, and the server would reject a blind retry anyway.
+ */
+
+interface BackendLessonSummary {
+  id: string
+  room_id: string
+  room_code: string
+  title: string
+  revision: number
+  archived: boolean
+  element_count: number
+  updated_at: string | null
+}
+
+interface BackendLesson {
+  id: string
+  room_id: string
+  room_code: string
+  title: string
+  schema_version: number
+  revision: number
+  archived: boolean
+  elements: unknown[]
+  equations: EquationObject[]
+  notes: string
+  created_at: string
+  updated_at: string | null
+}
+
+/** A save rejected because the stored copy moved on (`STALE_LESSON`). */
+export class LessonConflictError extends ApiError {
+  currentRevision: number
+
+  constructor(message: string, currentRevision: number) {
+    super(409, message)
+    this.name = 'LessonConflictError'
+    this.currentRevision = currentRevision
+  }
+}
+
+function mapSummary(lesson: BackendLessonSummary): LessonSummary {
+  return {
+    id: lesson.id,
+    roomId: lesson.room_id,
+    roomCode: lesson.room_code,
+    title: lesson.title,
+    revision: lesson.revision,
+    archived: lesson.archived,
+    elementCount: lesson.element_count,
+    updatedAt: lesson.updated_at,
+  }
+}
+
+function mapLesson(lesson: BackendLesson): LessonRecord {
+  return {
+    id: lesson.id,
+    roomId: lesson.room_id,
+    roomCode: lesson.room_code,
+    title: lesson.title,
+    schemaVersion: lesson.schema_version,
+    revision: lesson.revision,
+    archived: lesson.archived,
+    elements: Array.isArray(lesson.elements) ? lesson.elements : [],
+    equations: Array.isArray(lesson.equations) ? lesson.equations : [],
+    notes: typeof lesson.notes === 'string' ? lesson.notes : '',
+    createdAt: lesson.created_at,
+    updatedAt: lesson.updated_at,
+  }
+}
+
+function conflictFrom(error: ApiError): LessonConflictError | null {
+  if (error.status !== 409) return null
+  const detail = error.detail as
+    | { code?: unknown; message?: unknown; current_revision?: unknown }
+    | null
+  if (!detail || detail.code !== 'STALE_LESSON') return null
+  const currentRevision =
+    typeof detail.current_revision === 'number' ? detail.current_revision : -1
+  const message =
+    typeof detail.message === 'string' && detail.message
+      ? detail.message
+      : error.message
+  return new LessonConflictError(message, currentRevision)
+}
+
+export function isLessonConflict(error: unknown): error is LessonConflictError {
+  return error instanceof LessonConflictError
+}
+
+/** 404 means "nothing saved yet", which is a normal state, not a failure. */
+export function isLessonMissing(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
+export async function fetchMyLessons(
+  includeArchived = false,
+): Promise<LessonSummary[]> {
+  const query = includeArchived ? '?include_archived=true' : ''
+  const data = await apiRequest<BackendLessonSummary[]>(`/lessons${query}`)
+  return data.map(mapSummary)
+}
+
+export async function fetchRoomLesson(roomId: string): Promise<LessonRecord | null> {
+  try {
+    const data = await apiRequest<BackendLesson>(
+      `/rooms/${encodeURIComponent(roomId)}/lesson`,
+    )
+    return mapLesson(data)
+  } catch (error) {
+    if (isLessonMissing(error)) return null
+    throw error
+  }
+}
+
+export interface SaveLessonOptions {
+  /**
+   * Best-effort delivery during page unload. Only used for small payloads:
+   * `keepalive` requests are capped (~64 KB) by browsers, and a large board
+   * would throw instead of saving.
+   */
+  keepalive?: boolean
+}
+
+export async function saveRoomLesson(
+  roomId: string,
+  payload: LessonSavePayload,
+  options: SaveLessonOptions = {},
+): Promise<LessonRecord> {
+  const body = {
+    elements: payload.elements,
+    equations: payload.equations,
+    notes: payload.notes,
+    schema_version: 1,
+    base_revision: payload.baseRevision,
+  }
+
+  try {
+    const data = await apiRequest<BackendLesson>(
+      `/rooms/${encodeURIComponent(roomId)}/lesson`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(body),
+        keepalive: options.keepalive,
+      },
+    )
+    return mapLesson(data)
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const conflict = conflictFrom(error)
+      if (conflict) throw conflict
+    }
+    throw error
+  }
+}

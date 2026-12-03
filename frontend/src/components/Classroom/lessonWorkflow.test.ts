@@ -1,0 +1,186 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const SRC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const read = (path: string) => readFileSync(join(SRC_ROOT, path), 'utf8')
+
+const classroomPage = read('pages/ClassroomPage.tsx')
+const dashboard = read('pages/Dashboard.tsx')
+const hook = read('store/useLessonSync.ts')
+const payloadModule = read('store/lessonPersistence.ts')
+const banner = read('components/Classroom/LessonSaveBanner.tsx')
+const lessonsPanel = read('components/Classroom/SavedLessonsPanel.tsx')
+
+describe('durable lessons are owner-only in the UI', () => {
+  it('gates the save workflow on the same rule the server enforces', () => {
+    expect(classroomPage).toContain('canPersistLesson({')
+    expect(classroomPage).toContain('enabled: canPersist')
+  })
+
+  it('never writes a lesson from the page itself', () => {
+    // The page must not bypass the hook's revision and permission handling.
+    expect(classroomPage).not.toContain('saveRoomLesson')
+    expect(classroomPage).not.toContain('fetchRoomLesson')
+  })
+
+  it('only offers the save status and recovery banner to a room owner', () => {
+    expect(classroomPage).toMatch(/canPersist && lessonSync\.loadStatus === 'ready'/)
+    expect(classroomPage).toMatch(/\{canPersist \? \(\s*<LessonSaveBanner/)
+  })
+
+  it('decides restore only after the live board is known', () => {
+    // Otherwise a second tab could push an older saved copy over a live room.
+    expect(classroomPage).toContain('liveStateSettled')
+    expect(classroomPage).toContain('enabled: canPersist && liveStateSettled')
+    expect(classroomPage).toContain('setLiveStateSettled(true)')
+  })
+
+  it('keeps students off the saved-lesson list', () => {
+    expect(dashboard).toContain('showSavedLessons')
+    expect(dashboard).toContain('isAuthenticated && isEducator')
+    expect(dashboard).toContain('{!loading && showSavedLessons ? <SavedLessonsPanel /> : null}')
+  })
+})
+
+describe('the save workflow is honest about failure', () => {
+  it('waits for the server before it can say "Saved"', () => {
+    // `saved` is only produced by the reducer, never by the request starting.
+    expect(hook).toContain('markLessonSaved')
+    expect(hook).toContain('markLessonSaving')
+    expect(payloadModule).toContain("case 'saved':")
+  })
+
+  it('asks twice before discarding local work or overwriting a newer copy', () => {
+    expect(banner).toContain('Confirm: discard my board')
+    expect(banner).toContain('Confirm: overwrite saved copy')
+    // A fresh failure cannot inherit a half-pressed confirmation.
+    expect(banner).toContain('stateKey')
+  })
+
+  it('stops the autosave loop when the base revision is stale', () => {
+    expect(hook).toContain('autosave.cancel()')
+    expect(hook).toContain('markLessonConflict')
+  })
+
+  it('pauses autosave until the stored revision is known', () => {
+    expect(hook).toContain("if (loadStatusRef.current !== 'ready') return")
+  })
+})
+
+describe('restoring a saved lesson', () => {
+  it('applies the canonical copy instead of waiting for an empty live snapshot', () => {
+    expect(classroomPage).toContain('pendingLessonRestoreRef')
+    expect(classroomPage).toContain('syncController.forceApply(api, scene.elements)')
+  })
+
+  it('ignores an empty live snapshot right after a restore', () => {
+    expect(classroomPage).toContain('shouldIgnoreEmptySnapshot()')
+    expect(classroomPage).toContain('noteSnapshotContent(')
+  })
+
+  it('re-seeds the live room from the restored board', () => {
+    expect(classroomPage).toContain('sendBoardUpdate([...scene.elements])')
+  })
+
+  it('adopts the restored signature so the restore is not saved again', () => {
+    expect(hook).toContain('lastSignatureRef.current = signatureOfRef.current(lessonScene)')
+  })
+
+  it('updates the equations mirror before the scene is applied', () => {
+    // `forceApply` fires Excalidraw's onChange synchronously. If the mirror still
+    // held the pre-restore equations, that notification would schedule a save
+    // without them — reopening a lesson used to write a board with 0 equations.
+    const start = classroomPage.indexOf('const applyRestoredSceneToBoard')
+    const body = classroomPage.slice(start, classroomPage.indexOf('const handleRestoredLesson', start))
+    const mirror = body.indexOf('equationsRef.current =')
+    const apply = body.indexOf('syncController.forceApply(')
+    expect(mirror).toBeGreaterThan(-1)
+    expect(apply).toBeGreaterThan(-1)
+    expect(mirror).toBeLessThan(apply)
+  })
+
+  it('publishes restored equations to the live room', () => {
+    // Equations are a separate server-side list. Pushing only the elements left
+    // the live room equation-less, and the next "keep live board" save erased
+    // them from the lesson.
+    const start = classroomPage.indexOf('const applyRestoredSceneToBoard')
+    const body = classroomPage.slice(start, classroomPage.indexOf('const handleRestoredLesson', start))
+    expect(body).toContain('sendEquationCreated')
+
+    const upload = classroomPage.slice(
+      classroomPage.indexOf('const handleUploadLocalBoard'),
+      classroomPage.indexOf('const handleRetrySync'),
+    )
+    expect(upload).toContain('sendEquationCreated')
+  })
+
+  it('adopts stored equations when the live board outlived the equation layer', () => {
+    expect(hook).toContain('onRestoreEquations')
+    expect(hook).toContain('liveScene.equations.length === 0 && lesson.equations.length > 0')
+  })
+
+  it('does not start saving until the board itself is mounted', () => {
+    // A restore queued behind an unmounted board would otherwise be preceded by
+    // a save of the empty scene.
+    expect(classroomPage).toContain('enabled: canPersist && liveStateSettled && excalidrawAPI !== null')
+  })
+})
+
+describe('transient collaboration state stays out of the lesson', () => {
+  it('builds the payload from board content only', () => {
+    const start = payloadModule.indexOf('export function buildLessonPayload')
+    const body = payloadModule.slice(start, payloadModule.indexOf('export type', start))
+    expect(start).toBeGreaterThan(-1)
+    expect(body).toContain('elements')
+    expect(body).toContain('equations')
+    expect(body).toContain('notes')
+    expect(body).toContain('baseRevision')
+    // No route for cursors, hand raises or presence into a stored lesson.
+    expect(body).not.toMatch(/handRequests|cursors|presence|onlineUserIds/)
+  })
+
+  it('keeps the student laser-only default untouched', () => {
+    const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
+    expect(wrapper).toContain("excalidrawAPI.setActiveTool({ type: 'laser' })")
+    expect(wrapper).toContain('if (!excalidrawAPI || !viewModeEnabled) return')
+  })
+})
+
+describe('the lessons list has every state', () => {
+  it('covers loading, empty, error and retry', () => {
+    expect(lessonsPanel).toContain("status === 'loading'")
+    expect(lessonsPanel).toContain("status === 'error'")
+    expect(lessonsPanel).toContain('lessons.length === 0')
+    expect(lessonsPanel).toContain('Retry')
+  })
+
+  it('links each saved lesson to its classroom for reopening', () => {
+    expect(lessonsPanel).toContain('/classroom/${encodeURIComponent(lesson.roomCode)}')
+  })
+})
+
+describe('autosave is wired to real board changes', () => {
+  it('notifies on scene changes even when the socket is down', () => {
+    const sceneHandler = classroomPage.slice(
+      classroomPage.indexOf('const handleSceneChange'),
+      classroomPage.indexOf('const updateMyHighlights'),
+    )
+    const notifyIndex = sceneHandler.indexOf('notifyLessonChange()')
+    const socketGuardIndex = sceneHandler.indexOf('!wsClientRef.current')
+    expect(notifyIndex).toBeGreaterThan(-1)
+    expect(notifyIndex).toBeLessThan(socketGuardIndex)
+  })
+
+  it('notifies when equations change', () => {
+    expect(classroomPage).toContain('notifyLessonChange()')
+    expect(classroomPage).toMatch(/\[equations, notifyLessonChange\]/)
+  })
+
+  it('flushes before deliberate navigation and before ending a session', () => {
+    expect(classroomPage).toContain('flushLesson()')
+    expect(classroomPage).toContain('await Promise.race([')
+    expect(hook).toContain("window.addEventListener('pagehide'")
+  })
+})

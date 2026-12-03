@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { HandRequest } from '../../services/websocket.ts'
 import type { ClassroomRoom, RoomMember, UserSession } from '../../types/classroom.ts'
 import { StudentList } from './StudentList.tsx'
@@ -26,6 +27,8 @@ interface PermissionPanelProps {
   onDismissRequest: (userId: string) => void
   /** Educators only: end the live session (the confirmation lives in a dialog). */
   onEndSession: () => void
+  /** Owner-educators only: the PDF export control, rendered by the page. */
+  exportAction?: ReactNode
 }
 
 export function PermissionPanel({
@@ -49,6 +52,7 @@ export function PermissionPanel({
   onGrantHighlight,
   onDismissRequest,
   onEndSession,
+  exportAction = null,
 }: PermissionPanelProps) {
   const activeWritersCount = room.members.filter(
     (m) =>
@@ -206,6 +210,8 @@ export function PermissionPanel({
         >
           Share Invite Link ({room.roomCode})
         </button>
+
+        {exportAction}
       </div>
     </aside>
   )
