@@ -114,6 +114,23 @@ export async function fetchMyLessons(
   return data.map(mapSummary)
 }
 
+/**
+ * Copy a lesson into a new classroom owned by the caller.
+ *
+ * A lesson *is* a room here, so the server creates a new room and a new lesson
+ * with its own revision; the original is untouched. The response carries the new
+ * room code, which is how the teacher opens the copy.
+ */
+export async function duplicateRoomLesson(
+  roomId: string,
+): Promise<{ roomCode: string; lesson: LessonRecord }> {
+  const data = await apiRequest<{ room_code: string; lesson: BackendLesson }>(
+    `/rooms/${encodeURIComponent(roomId)}/lesson/duplicate`,
+    { method: 'POST' },
+  )
+  return { roomCode: data.room_code, lesson: mapLesson(data.lesson) }
+}
+
 export async function fetchRoomLesson(roomId: string): Promise<LessonRecord | null> {
   try {
     const data = await apiRequest<BackendLesson>(

@@ -146,6 +146,34 @@ export function computeExportLayout(options: ExportLayoutOptions): ExportLayout 
   }
 }
 
+export interface PageRange {
+  /** 1-based, inclusive. */
+  from: number
+  /** 1-based, inclusive. */
+  to: number
+}
+
+/**
+ * Which pages a request covers.
+ *
+ * Returns every page when no range is given, and an empty list for a range that
+ * is empty, reversed, or outside the board — the caller turns that into a clear
+ * refusal rather than exporting a silently different document.
+ */
+export function selectPageIndices(
+  layout: ExportLayout,
+  range?: PageRange | null,
+): number[] {
+  const all = Array.from({ length: layout.pageCount }, (_, index) => index)
+  if (!range) return all
+
+  const from = Math.trunc(range.from)
+  const to = Math.trunc(range.to)
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return []
+  if (from < 1 || to < from || to > layout.pageCount) return []
+  return all.slice(from - 1, to)
+}
+
 export interface PagePlacement {
   /** Crop in raster pixels. */
   source: { x: number; y: number; width: number; height: number }

@@ -2489,6 +2489,20 @@
   min-inline-size: 0;
 }
 
+.lesson-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.lesson-list-error {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--danger-ink);
+}
+
 .lesson-row-title {
   margin: 0;
   font-size: 0.95rem;
@@ -2587,4 +2601,38 @@
 .whiteboard.is-pointer-mode .App-toolbar-container,
 .whiteboard.is-pointer-mode .App-menu_top {
   display: none;
+}
+
+/* Page-range picker inside the export control (M6.6 selection scope). */
+.export-lesson-range {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.export-lesson-range-fields {
+  display: flex;
+  gap: 8px;
+}
+
+.export-lesson-range-fields label {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+}
+
+.export-lesson-range-fields .field-input {
+  min-block-size: 30px;
+  padding-block: 2px;
+  font-size: 0.8125rem;
+}
+
+.export-lesson-range-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-subtle);
 }

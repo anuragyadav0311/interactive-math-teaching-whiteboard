@@ -241,7 +241,21 @@ export function useLessonSync({
         if (!lesson) {
           // No saved copy yet: the first change creates one from revision 0.
           baseRevisionRef.current = 0
-          lastSignatureRef.current = signatureOfRef.current(getSceneRef.current())
+          const liveScene = getSceneRef.current()
+          if (hasLiveContentRef.current()) {
+            // The board already has content but nothing was ever saved: a
+            // student drew before this page opened, or the first autosave never
+            // landed. Recording the current signature as "saved" would strand
+            // that content until someone happened to edit again, so queue the
+            // write instead and let the status show it is unsaved.
+            updateState(markLessonPending)
+            autosave.schedule({
+              scene: liveScene,
+              signature: signatureOfRef.current(liveScene),
+            })
+          } else {
+            lastSignatureRef.current = signatureOfRef.current(liveScene)
+          }
           loadStatusRef.current = 'ready'
           setLoadStatus('ready')
           return

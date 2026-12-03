@@ -13,9 +13,12 @@ from app.auth.dependencies import get_current_user
 from app.core.logging import audit
 from app.database.models import Lesson, Room, User
 from app.database.session import get_db
-from app.lessons import service
+from app.lessons import files, service
 from app.lessons.schemas import (
     LessonArchiveRequest,
+    LessonDuplicateResponse,
+    LessonFileSummary,
+    LessonFileUploadRequest,
     LessonRenameRequest,
     LessonResponse,
     LessonSaveRequest,
@@ -100,6 +103,10 @@ def save_lesson(
     lesson = service.save_lesson(
         db, room, current_user.id, payload, default_title=room.name
     )
+    # An image deleted from the board should not keep its bytes (or the quota).
+    files.prune_orphans(
+        db, lesson, files.referenced_file_ids([item.model_dump() for item in payload.elements])
+    )
     audit(
         "lesson_saved",
         room_id=room.id,
@@ -107,6 +114,38 @@ def save_lesson(
         revision=lesson.revision,
     )
     return LessonResponse(**service.to_response(lesson, room))
+
+
+@router.post(
+    "/rooms/{room_id}/lesson/duplicate",
+    response_model=LessonDuplicateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def duplicate_lesson(
+    room_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> LessonDuplicateResponse:
+    """Copy this lesson into a new classroom owned by the caller.
+
+    The original is not touched, and the copy carries no membership, invitations
+    or live state — only the board, equations, graphs, notes and image files.
+    """
+    room = _find_room(db, room_id)
+    _require_owner(db, room, current_user)
+    source = service.require_lesson(db, room)
+
+    new_room, lesson = service.duplicate_lesson(db, source, room, current_user.id)
+    audit(
+        "lesson_duplicated",
+        room_id=room.id,
+        actor_id=current_user.id,
+        new_room_id=new_room.id,
+    )
+    return LessonDuplicateResponse(
+        room_code=new_room.room_code,
+        lesson=LessonResponse(**service.to_response(lesson, new_room)),
+    )
 
 
 @router.patch("/rooms/{room_id}/lesson", response_model=LessonResponse)
@@ -158,6 +197,75 @@ def delete_lesson(
     _require_owner(db, room, current_user)
     lesson = service.require_lesson(db, room)
 
+    files.delete_files_for_lesson(db, lesson.id)
     service.delete_lesson(db, lesson)
     audit("lesson_deleted", room_id=room.id, actor_id=current_user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/rooms/{room_id}/lesson/files",
+    response_model=LessonFileSummary,
+    status_code=status.HTTP_201_CREATED,
+)
+def upload_lesson_file(
+    room_id: str,
+    payload: LessonFileUploadRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> LessonFileSummary:
+    """Store one image for this lesson.
+
+    Owner-only, like every other lesson operation: an admitted student cannot
+    read or write a lesson, so they cannot upload to one either.
+    """
+    room = _find_room(db, room_id)
+    _require_owner(db, room, current_user)
+    lesson = service.require_lesson(db, room)
+
+    upload = files.parse_data_url(payload.file_id, payload.data_url)
+    record = files.put_file(db, lesson, payload.file_id, upload)
+    audit(
+        "lesson_file_stored",
+        room_id=room.id,
+        actor_id=current_user.id,
+        file_id=payload.file_id,
+        byte_size=record.byte_size,
+    )
+    return LessonFileSummary(
+        file_id=record.file_id,
+        mime_type=record.mime_type,
+        byte_size=record.byte_size,
+    )
+
+
+@router.get("/rooms/{room_id}/lesson/files/{file_id}")
+def download_lesson_file(
+    room_id: str,
+    file_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Return the bytes of one stored image.
+
+    A caller who is not the owner gets the same 404/403 the lesson itself gives,
+    so a file id cannot be used to probe another teacher's lesson.
+    """
+    room = _find_room(db, room_id)
+    _require_owner(db, room, current_user)
+    lesson = service.require_lesson(db, room)
+
+    record = files.get_file(db, lesson.id, file_id)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="This lesson has no such file.",
+        )
+    return Response(
+        content=record.content,
+        media_type=record.mime_type,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

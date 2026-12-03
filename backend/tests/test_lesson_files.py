@@ -1,0 +1,206 @@
+"""Image binaries: stored with the lesson, bounded, owner-only, cleaned up.
+
+The board carries a ``fileId``; the bytes live in ``lesson_files``. These tests
+cover the whole path — upload, reference, reload, quota, validation, access,
+pruning and deletion — because a half-working version silently drops images.
+"""
+
+from __future__ import annotations
+
+import base64
+
+from fastapi.testclient import TestClient
+
+from api_helpers import auth_headers, create_room, join_with_invite, register_account
+from app.lessons import files
+
+# A real 1x1 transparent PNG.
+PNG_1X1 = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+)
+PNG_DATA_URL = "data:image/png;base64," + base64.b64encode(PNG_1X1).decode()
+
+
+def _room(client: TestClient):
+    owner = register_account(
+        client, name="Owner", email="files_owner@mathclass.edu", role="EDUCATOR"
+    )
+    room = create_room(client, owner["access_token"], name="Files")
+    return owner, room
+
+
+def _save(client, code, token, elements, *, base_revision=0):
+    return client.put(
+        f"/rooms/{code}/lesson",
+        json={"elements": elements, "equations": [], "notes": "", "base_revision": base_revision},
+        headers=auth_headers(token),
+    )
+
+
+def _upload(client, code, token, file_id="file-1", data_url=PNG_DATA_URL):
+    return client.post(
+        f"/rooms/{code}/lesson/files",
+        json={"file_id": file_id, "data_url": data_url},
+        headers=auth_headers(token),
+    )
+
+
+def _image_element(file_id: str, element_id: str = "img-1") -> dict:
+    return {
+        "id": element_id,
+        "type": "image",
+        "fileId": file_id,
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10,
+    }
+
+
+def test_a_stored_file_round_trips_with_its_lesson(client: TestClient) -> None:
+    owner, room = _room(client)
+    token = owner["access_token"]
+    code = room["room_code"]
+
+    assert _save(client, code, token, [_image_element("file-1")]).status_code == 200
+
+    stored = _upload(client, code, token)
+    assert stored.status_code == 201, stored.text
+    assert stored.json() == {"file_id": "file-1", "mime_type": "image/png", "byte_size": len(PNG_1X1)}
+
+    download = client.get(
+        f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(token)
+    )
+    assert download.status_code == 200
+    assert download.content == PNG_1X1
+    assert download.headers["content-type"] == "image/png"
+    assert download.headers["cache-control"] == "private, no-store"
+
+    # The element still references it after a reload.
+    lesson = client.get(f"/rooms/{code}/lesson", headers=auth_headers(token)).json()
+    assert lesson["elements"][0]["fileId"] == "file-1"
+
+
+def test_unsupported_types_and_bad_signatures_are_refused(client: TestClient) -> None:
+    owner, room = _room(client)
+    token = owner["access_token"]
+    code = room["room_code"]
+    _save(client, code, token, [])
+
+    text = "data:text/plain;base64," + base64.b64encode(b"hello").decode()
+    assert _upload(client, code, token, "t1", text).status_code == 422
+
+    # PNG bytes declared as a JPEG.
+    lying = "data:image/jpeg;base64," + base64.b64encode(PNG_1X1).decode()
+    assert _upload(client, code, token, "t2", lying).status_code == 422
+
+    svg = "data:image/svg+xml;base64," + base64.b64encode(b"<svg/>").decode()
+    assert _upload(client, code, token, "t3", svg).status_code == 422
+
+
+def test_a_file_id_can_never_be_a_path(client: TestClient) -> None:
+    owner, room = _room(client)
+    token = owner["access_token"]
+    code = room["room_code"]
+    _save(client, code, token, [])
+
+    for file_id in ("../escape", "a/b", "..", "x" * 65, ""):
+        response = _upload(client, code, token, file_id)
+        assert response.status_code == 422, (file_id, response.status_code)
+
+
+def test_the_per_file_ceiling_is_enforced(client: TestClient) -> None:
+    owner, room = _room(client)
+    token = owner["access_token"]
+    code = room["room_code"]
+    _save(client, code, token, [])
+
+    oversized = b"\x89PNG\r\n\x1a\n" + b"x" * (files.MAX_FILE_BYTES + 1)
+    data_url = "data:image/png;base64," + base64.b64encode(oversized).decode()
+    response = _upload(client, code, token, "big", data_url)
+    assert response.status_code in (413, 422), response.status_code
+
+
+def test_the_per_lesson_ceiling_is_enforced(client: TestClient, monkeypatch) -> None:
+    owner, room = _room(client)
+    token = owner["access_token"]
+    code = room["room_code"]
+    _save(client, code, token, [])
+
+    monkeypatch.setattr(files, "MAX_LESSON_FILE_BYTES", 200_000)
+    payload = b"\x89PNG\r\n\x1a\n" + b"y" * 120_000
+    data_url = "data:image/png;base64," + base64.b64encode(payload).decode()
+
+    assert _upload(client, code, token, "one", data_url).status_code == 201
+    second = _upload(client, code, token, "two", data_url)
+    assert second.status_code == 413, second.text
+
+
+def test_a_student_cannot_read_or_write_lesson_files(client: TestClient) -> None:
+    owner, room = _room(client)
+    token = owner["access_token"]
+    code = room["room_code"]
+    _save(client, code, token, [_image_element("file-1")])
+    _upload(client, code, token)
+
+    student = register_account(client, name="Sam", email="files_student@mathclass.edu")
+    join_with_invite(client, code, token, student["access_token"])
+    client.post(
+        f"/rooms/{code}/members/{student['user']['id']}/admit",
+        headers=auth_headers(token),
+    )
+
+    assert (
+        client.get(
+            f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(student["access_token"])
+        ).status_code
+        == 403
+    )
+    assert _upload(client, code, student["access_token"], "x").status_code == 403
+
+    stranger = register_account(client, name="Out", email="files_stranger@mathclass.edu")
+    assert (
+        client.get(
+            f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(stranger["access_token"])
+        ).status_code
+        == 404
+    )
+
+
+def test_unreferenced_files_are_pruned_on_save(client: TestClient) -> None:
+    owner, room = _room(client)
+    token = owner["access_token"]
+    code = room["room_code"]
+
+    _save(client, code, token, [_image_element("file-1")])
+    _upload(client, code, token)
+    assert client.get(f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(token)).status_code == 200
+
+    # The image is deleted from the board: the bytes go with it.
+    assert _save(client, code, token, [], base_revision=1).status_code == 200
+    assert client.get(f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(token)).status_code == 404
+
+
+def test_deleting_a_lesson_deletes_its_files(client: TestClient) -> None:
+    owner, room = _room(client)
+    token = owner["access_token"]
+    code = room["room_code"]
+
+    _save(client, code, token, [_image_element("file-1")])
+    _upload(client, code, token)
+
+    assert client.delete(f"/rooms/{code}/lesson", headers=auth_headers(token)).status_code == 204
+    assert client.get(f"/rooms/{code}/lesson", headers=auth_headers(token)).status_code == 404
+    assert client.get(f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(token)).status_code == 404
+
+
+def test_replacing_a_file_does_not_double_count_the_quota(client: TestClient, monkeypatch) -> None:
+    owner, room = _room(client)
+    token = owner["access_token"]
+    code = room["room_code"]
+    _save(client, code, token, [_image_element("file-1")])
+
+    monkeypatch.setattr(files, "MAX_LESSON_FILE_BYTES", len(PNG_1X1) + 10)
+    assert _upload(client, code, token, "file-1").status_code == 201
+    # Same id again: replaced, not added.
+    assert _upload(client, code, token, "file-1").status_code == 201

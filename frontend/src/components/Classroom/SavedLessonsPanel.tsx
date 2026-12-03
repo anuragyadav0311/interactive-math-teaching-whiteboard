@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RouterLink } from '../../router/Link.tsx'
-import { fetchMyLessons } from '../../services/lessons.ts'
+import { duplicateRoomLesson, fetchMyLessons } from '../../services/lessons.ts'
 import type { LessonSummary } from '../../types/lesson.ts'
 
 type PanelStatus = 'loading' | 'ready' | 'error'
@@ -25,6 +25,8 @@ export function SavedLessonsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
   const [lessons, setLessons] = useState<LessonSummary[]>([])
   const [error, setError] = useState('')
   const [reloadToken, setReloadToken] = useState(0)
+  const [duplicating, setDuplicating] = useState<string | null>(null)
+  const [duplicateError, setDuplicateError] = useState('')
 
   const load = useCallback(() => {
     // Status is set by the action that starts a load, not inside the effect:
@@ -55,6 +57,24 @@ export function SavedLessonsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
       active = false
     }
   }, [refreshKey, reloadToken])
+
+  const duplicate = async (lesson: LessonSummary) => {
+    setDuplicating(lesson.roomCode)
+    setDuplicateError('')
+    try {
+      await duplicateRoomLesson(lesson.roomCode)
+      // The copy is a new room, so the list is the honest way to show it.
+      setReloadToken((token) => token + 1)
+    } catch (cause) {
+      setDuplicateError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : 'Could not copy this lesson.',
+      )
+    } finally {
+      setDuplicating(null)
+    }
+  }
 
   return (
     <section className="saved-lessons" aria-labelledby="saved-lessons-heading">
@@ -105,6 +125,12 @@ export function SavedLessonsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
         </div>
       ) : null}
 
+      {duplicateError ? (
+        <p className="lesson-list-error" role="alert">
+          {duplicateError}
+        </p>
+      ) : null}
+
       {status === 'ready' && lessons.length > 0 ? (
         <ul className="lesson-list">
           {lessons.map((lesson) => (
@@ -118,13 +144,25 @@ export function SavedLessonsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
                   {formatSavedAt(lesson.updatedAt)}
                 </p>
               </div>
-              <RouterLink
-                to={`/classroom/${encodeURIComponent(lesson.roomCode)}`}
-                className="btn btn-secondary btn-xs"
-                aria-label={`Open saved lesson ${lesson.title}`}
-              >
-                Open
-              </RouterLink>
+              <div className="lesson-row-actions">
+                <RouterLink
+                  to={`/classroom/${encodeURIComponent(lesson.roomCode)}`}
+                  className="btn btn-secondary btn-xs"
+                  aria-label={`Open saved lesson ${lesson.title}`}
+                >
+                  Open
+                </RouterLink>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => void duplicate(lesson)}
+                  disabled={duplicating !== null}
+                  aria-busy={duplicating === lesson.roomCode}
+                  aria-label={`Duplicate saved lesson ${lesson.title}`}
+                >
+                  {duplicating === lesson.roomCode ? 'Copying…' : 'Duplicate'}
+                </button>
+              </div>
             </li>
           ))}
         </ul>

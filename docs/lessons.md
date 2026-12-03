@@ -13,14 +13,17 @@ board and the UI reported `stateLost`.
 | --- | --- |
 | Excalidraw elements (`board_state_json`) | cursor positions |
 | Equation objects (`equations_json`) | hand raises |
-| Free-form `notes` | presence / sockets |
-| `schema_version`, `revision`, timestamps | WebSocket tickets, rate-limit buckets |
+| Image bytes (`lesson_files`, one row per file) | presence / sockets |
+| Free-form `notes` | WebSocket tickets, rate-limit buckets |
+| `schema_version`, `revision`, timestamps | |
 
 Transient collaboration state stays in the process and dies with it, as before.
 
-**Images are not persisted yet.** The client never sends Excalidraw's
-`BinaryFiles`, so an element referencing a pasted image has no binary behind it.
-This is a known M6 limitation (see "Not done" below).
+**Images are persisted, bounded, and owner-only.** An image element references a
+`fileId`; the bytes live in `lesson_files` and are fetched when the lesson is
+restored, so a screenshot survives a refresh, a reopen, a backend restart and a
+PDF export. The board payload keeps only the reference, so a 1 MB image is
+uploaded once rather than on every autosave tick. See "Images and files" below.
 
 ## Database setup
 
@@ -36,39 +39,60 @@ the backend at PostgreSQL.
 
 ## Schema and migration
 
-There is no Alembic yet. The repository's established approach is
-`create_all()` plus an idempotent additive migration list in
-`app/database/session.py`:
+Alembic owns the schema. Nothing in the application issues DDL; `create_all()`
+survives only in the test fixture.
 
-- `_ADDITIVE_COLUMNS` — `(table, column, DDL)`; applied only when the inspector
-  reports the column missing.
-- `_ADDITIVE_INDEXES` — `CREATE ... IF NOT EXISTS`, idempotent by itself.
+```
+backend/
+  alembic.ini                 # no URL: env.py takes it from settings/DATABASE_URL
+  alembic/env.py              # imports Base.metadata, batch mode on SQLite
+  alembic/versions/
+    0001_pre_m6               # baseline: the schema before M6
+    0002_lessons_durable      # revision / schema_version / archived / updated_at
+    0003_lesson_files         # image bytes, one row per (lesson, file_id)
+  app/database/migrations.py  # detection + upgrade, used by the app and the CLI
+```
 
-Both run from `init_db()` at application startup (the FastAPI lifespan) and from
-`python -m app.cli provision-teacher`. **Starting the app migrates the database.**
-To run it deliberately:
+### Commands
 
 ```bash
 cd backend
-python -c "from app.database.session import init_db; init_db()"
+alembic upgrade head                 # apply everything
+alembic downgrade -1                 # step back one revision
+alembic current                      # where this database is
+alembic history --verbose            # what exists
 ```
 
-M6 added to `lessons`: `schema_version` (default 1), `revision` (default 0),
-`archived` (default false), `updated_at` (nullable), plus the unique index
-`uq_lessons_room`.
+The API calls the same code on start (`app/database/session.py::init_db`), so
+`uvicorn app.main:app` migrates an empty database and upgrades an existing one.
 
-Notes for anyone editing that list:
+### Adopting an existing database
 
-- Use `DEFAULT FALSE`, not `DEFAULT 0`, for booleans — a bare integer default is
-  invalid for `BOOLEAN` on PostgreSQL.
-- `ADD COLUMN` cannot take a non-constant default on SQLite, which is why
-  `updated_at` is nullable and set by the ORM instead.
-- This mechanism only handles **additive** changes. A rename, type change or
-  backfill needs a real migration tool; that is the recommended next step before
-  the schema grows further.
+`init_db` never runs a blind `stamp`. It inspects the schema, decides which
+revision the database *is*, and only then records that revision:
 
-Verified by `tests/test_lesson_restart.py::test_migration_upgrades_an_existing_lessons_table`,
-which builds the pre-M6 table, migrates it, and asserts the rows survive.
+| Detected | Meaning | Action |
+| --- | --- | --- |
+| no tables | fresh | `upgrade head` |
+| `lessons` without `revision` | pre-M6 | stamp `0001_pre_m6`, upgrade |
+| `lessons` with `revision`, no `lesson_files` | M6 | stamp `0002`, upgrade |
+| `lesson_files` present | current | no-op at head |
+| anything else | unknown | **refused** with the difference, database untouched |
+
+A database that matches nothing — or one whose `alembic_version` disagrees with
+its schema — raises `SchemaMismatch` and the API refuses to start. That is
+deliberate: a wrong stamp would make every later migration run against the wrong
+assumptions, which is worse than a loud failure.
+
+If you hit it, compare `alembic current` with the table list, fix the database by
+hand, and re-run. `tests/test_migrations.py` covers all five rows above, plus a
+downgrade to the baseline.
+
+### Model/metadata consistency
+
+`tests/test_migrations.py::test_fresh_database_reaches_head_and_matches_the_models`
+runs Alembic's own `compare_metadata` between a migrated database and
+`Base.metadata`. A model change without a migration fails that test.
 
 ## API
 
@@ -81,9 +105,12 @@ who is not the owner gets **403**.
 | `GET` | `/lessons` | Lessons for rooms the caller owns, newest save first. `?include_archived=true` to include archived. |
 | `GET` | `/rooms/{id}/lesson` | 404 when nothing has been saved yet. |
 | `PUT` | `/rooms/{id}/lesson` | Full replacement. Requires `base_revision`. |
+| `POST` | `/rooms/{id}/lesson/duplicate` | Copies the lesson into a new classroom owned by the caller; 201 with `{room_code, lesson}`. |
 | `PATCH` | `/rooms/{id}/lesson` | Rename. |
 | `POST` | `/rooms/{id}/lesson/archive` | `{"archived": true|false}`. |
-| `DELETE` | `/rooms/{id}/lesson` | Deletes the lesson; the room is untouched. |
+| `DELETE` | `/rooms/{id}/lesson` | Deletes the lesson and its files; the room is untouched. |
+| `POST` | `/rooms/{id}/lesson/files` | `{"file_id", "data_url"}`; 201 with `{file_id, mime_type, byte_size}`. |
+| `GET` | `/rooms/{id}/lesson/files/{file_id}` | The bytes, with the stored content type. |
 
 ### Conflict semantics
 
@@ -109,12 +136,82 @@ previous snapshot:
 | --- | --- |
 | `schema_version` other than 1 | 422 |
 | element/equation without a usable `id` | 422 |
-| non-finite number (`NaN`, `Infinity`) | 422 |
+| non-finite number **anywhere** (`NaN`, `±Infinity`, nested in arrays or objects) | 422 |
+| nesting deeper than 24 levels | 422 |
+| more than 200 000 values in one payload | 422 |
+| a value that is not JSON (bytes, sets, objects) | 422 |
 | more than 5 000 elements or equations | 413 |
 | serialised payload over 4 MB | 413 |
 
+The walk is recursive (`assert_json_safe`). A top-level check was not enough:
+`points: [[0, NaN]]` used to be accepted and stored as the literal `NaN`, which
+is not JSON — the browser's `JSON.parse` then threw and the lesson could not be
+opened at all. Storage also serialises with `allow_nan=False` as a second line of
+defence.
+
 The 422 body is sanitised (`app/core/validation.py`): echoing a `NaN` back
 crashed the JSON encoder, turning a clean rejection into a 500.
+
+### Concurrency
+
+The revision guard is the write, not a read followed by a write:
+
+```sql
+UPDATE lessons SET revision = revision + 1, ...
+ WHERE id = :id AND revision = :base_revision
+```
+
+Two requests that both read revision N cannot both advance it — the second sees
+`rowcount = 0` and gets the 409 above without touching a single field. Creating
+the first lesson races the same way: the unique index on `room_id` makes the
+loser's insert fail, reported as the same conflict. `tests/test_lesson_concurrency.py`
+puts two writers inside the handler at once (a barrier in `validate_payload`) and
+asserts one 200, one 409, and a revision that moved exactly once.
+
+## Images and files
+
+| Rule | Value |
+| --- | --- |
+| Types | `image/png`, `image/jpeg`, `image/gif`, `image/webp` (SVG refused: it is a document that can carry script) |
+| Signature check | PNG/JPEG/GIF/WEBP magic bytes must match the declared type |
+| Per file | 2 MB |
+| Per lesson | 10 MB total |
+| File id | `[A-Za-z0-9_-]{1,64}` — never used as a path, so traversal is impossible |
+| Access | Owner only, exactly like the lesson (student 403, stranger 404) |
+
+Uploads happen after a successful save (a file needs a lesson to belong to), and
+are skipped for files the server already returned. Unreferenced files are pruned
+on the next save, and deleting a lesson deletes its files.
+
+A restored image the server no longer has stays a placeholder, and the PDF export
+counts it and says so rather than pretending the page is complete.
+
+## Duplicating a lesson
+
+`POST /rooms/{id}/lesson/duplicate` creates a **new classroom with a new lesson**,
+not a second pointer at the same record. A lesson *is* a room here — the unique
+index on `lessons.room_id` is what makes "one lesson per room" true — so a
+duplicate is:
+
+1. a new `Room` with a fresh code, owned by the caller, name `"<original> (copy)"`;
+2. an owner-only membership row (the caller);
+3. a new `Lesson` at revision 1, title `"Copy of <original>"`, with the board,
+   equations, `graphs_json` and notes copied verbatim;
+4. a copy of each `lesson_files` row (same `file_id`, same bytes), so the two
+   lessons share no storage.
+
+**Copied:** board elements, equations, graph specifications (when present),
+notes, schema version, image files.
+
+**Not copied:** members, invitations, join denials, permissions, live board
+state, cursors, hands, sockets, and any revision history. The copy starts with
+exactly one member — the teacher who asked for it — because carrying another
+person's access into a new room would be a privilege leak.
+
+The original is never touched: editing or deleting the copy leaves its revision,
+elements and files intact (`tests/test_lesson_duplicate.py`). The dashboard's
+"Duplicate" action refreshes the saved-lessons list, where the copy appears under
+its own room code and can be renamed.
 
 ## Access policy
 
@@ -280,9 +377,27 @@ Every page repeats a header (`lesson title`, `Room CODE · exported YYYY-MM-DD
 HH:MM UTC`) and a footer (`Page n of N`). That satisfies "identifies the lesson
 and export date" without listing participants.
 
-Two scopes are offered: **Whole board** (default) and **Current view** (the
-visible rectangle, clipped to the board). An explicit rectangle selection is
-deferred — the roadmap's "defined page/selection" is served by the view scope.
+Three scopes are offered: **Whole board** (default), **Current view** (the
+visible rectangle, clipped to the board), and **Page range**.
+
+A page range is expressed against the layout the exporter already computed, so
+the teacher sees "This board needs 3 pages" and picks, say, pages 2–3. Pages are
+1-based and inclusive; an empty, reversed or out-of-range selection is refused
+(`EMPTY_SELECTION`) and the button stays disabled while the range is impossible.
+
+Page numbering stays honest in both directions: the footer reads
+`Page 1 of 2 · board page 2 of 3` for a subset and `Page 2 of 3` for the whole
+board, so a two-page extract can never be mistaken for a two-page lesson. The
+file name carries the range (`…-pages-2-3.pdf`) so it cannot overwrite a
+whole-board export.
+
+**A free rectangle selection is deliberately deferred.** The pagination model is
+page-based: pages are cut from one raster at fixed page boundaries, which is why
+equations and images stay whole within a page. An arbitrary rectangle would cut
+through an element or an equation card, and doing it honestly needs its own
+layout pass (expand to element bounds, recompute the grid). Page range plus
+current view covers the roadmap's "whole board or a defined page/selection"
+without shipping a crop that silently loses content.
 
 **Background and theme.** The page background is the board's own
 `viewBackgroundColor`, and the scene is rendered with `exportWithDarkMode:
@@ -385,8 +500,11 @@ Chrome (headless, CDP) drove the actual UI and the downloaded files were opened:
 
 ## Known limitations
 
-- **Images are still not persisted** (no `BinaryFiles` are sent), so they cannot
-  be exported from a restored lesson; the export counts them and says so.
+- **Students see image placeholders.** Image bytes are owner-only, like the
+  lesson itself, so a student viewing the live board gets the element without its
+  pixels. Sharing pixels with students would be a separate product decision.
+- Images are stored in the database, not object storage. That is deliberate at
+  this size (10 MB per lesson); moving to object storage is a deployment concern.
 - Export geometry is fixed (A4, 150 DPI). A paper-size choice is a later
   enhancement; the layout module takes the constants as parameters.
 - The React Compiler lint declines to optimize `ClassroomPage` (one warning, no
@@ -401,3 +519,38 @@ Chrome (headless, CDP) drove the actual UI and the downloaded files were opened:
 - Image (PNG/SVG) export, graph objects (M7), and any format other than PDF.
 - A user-selectable paper size or explicit rectangle selection for export.
 
+## M6 closure — Phase 4 work packages
+
+Status against the master roadmap's Phase 4 ("Lesson persistence and recovery").
+Nothing here changes the roadmap's requirements; it records what is done, what is
+deferred, and the evidence.
+
+| # | Work package | Status | Evidence |
+| --- | --- | --- | --- |
+| 1 | Versioned lesson schema: board, equations, graph specs, notes, metadata, owner/access policy | **Done** | `schema_version` on the row and in the payload; `graphs_json` reserved; owner-only access in `lessons/router.py` |
+| 2 | Create, save, load, rename, duplicate, delete/archive semantics | **Done** | `tests/test_lessons.py`, `tests/test_lesson_duplicate.py` |
+| 3 | Autosave with debouncing, visible status, conflict/error handling | **Done** | `store/lessonAutosave.test.ts`, `store/lessonPersistence.test.ts`, `tests/test_lesson_concurrency.py` |
+| 4 | Recovery after refresh, reconnect, backend restart, interrupted save | **Done** | `tests/test_lesson_restart.py`; browser: reopen and restart restore the canvas at 0.000 % difference |
+| 5 | Keep transient cursor/presence state out of durable data | **Done** | `components/Classroom/lessonWorkflow.test.ts` ("transient collaboration state stays out of the lesson") |
+| 6 | Migrations and schema-version compatibility | **Done** | Alembic `0001`–`0003`; `tests/test_migrations.py` (fresh, pre-M6, M6, head, mismatch, downgrade) |
+| 7 | Export/import or PDF/image export once saved state is reliable | **PDF done; image export deferred** | `services/pdf.test.ts`, `services/exportLayout.test.ts`, browser export checks. PNG/SVG export is not required by the roadmap and was not added. |
+| 8 | Retention and access policy documentation | **Access policy done; retention deferred** | `docs/security.md` §2 and "Board permissions"; retention/backup belongs to M11 deployment |
+
+### PDF export acceptance
+
+| Requirement | Status |
+| --- | --- |
+| Teacher-initiated from the saved board | Done (roster footer, owner-only) |
+| Board content with equations rendered legibly | Done; graph objects are N/A until M7 |
+| Whole board **or a defined page/selection** | Done: whole board, current view, page range. A free rectangle is deferred (see "Page size, orientation and pagination") |
+| Identifies lesson/session and export date, no participant data | Done: title, room code, UTC export time, page numbers |
+| Failed or partial export reports it and can be retried | Done: `Save failed`/`EMPTY_SELECTION`/missing-image warnings; nothing claims success early |
+| Tests for empty, multi-page, equations, long content, unsupported objects | Done except graph objects (M7) |
+| Permissions enforced | Done: owner-only client gate and server endpoints |
+
+### Remaining deferrals, and why
+
+- **Free rectangle export** — needs its own layout pass to avoid cutting elements; page range and current view cover the roadmap wording.
+- **Image (PNG/SVG) export** — the roadmap asks for "export/import or PDF/image export"; PDF satisfies it.
+- **Retention policy** — a deployment concern (M11), not a persistence gap.
+- **Student access to image bytes** — the lesson and its files are owner-only; sharing pixels with students is a product decision.

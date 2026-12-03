@@ -23,11 +23,60 @@ MAX_NOTES_LENGTH = 20_000
 MAX_TITLE_LENGTH = 160
 
 
+# Bounds that stop a hostile payload from exhausting the parser or the database.
+# 24 levels is far deeper than any Excalidraw element; a free-draw ``points``
+# array is 3.
+MAX_JSON_DEPTH = 24
+MAX_JSON_VALUES = 200_000
+
+
+def assert_json_safe(
+    value: Any,
+    path: str,
+    *,
+    depth: int = 0,
+    counter: list[int] | None = None,
+) -> None:
+    """Reject anything that is not a finite, bounded JSON value.
+
+    The check has to recurse: ``x: NaN`` at the top level was caught before, but
+    ``points: [[0, NaN]]`` and ``customData: {"scale": Infinity}`` were not, and
+    Python's encoder writes those as the bare literals ``NaN`` / ``Infinity`` —
+    JSON that the browser's ``JSON.parse`` refuses, making the lesson unreadable.
+    """
+    if counter is None:
+        counter = [0]
+    if depth > MAX_JSON_DEPTH:
+        raise ValueError(f"{path} is nested more than {MAX_JSON_DEPTH} levels deep")
+    counter[0] += 1
+    if counter[0] > MAX_JSON_VALUES:
+        raise ValueError(f"payload holds more than {MAX_JSON_VALUES} values")
+
+    if isinstance(value, float):
+        if not isfinite(value):
+            raise ValueError(f"{path} must be a finite number")
+        return
+    if value is None or isinstance(value, (bool, int, str)):
+        return
+    if isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            assert_json_safe(item, f"{path}[{index}]", depth=depth + 1, counter=counter)
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError(f"{path} has a non-string key")
+            assert_json_safe(item, f"{path}.{key}", depth=depth + 1, counter=counter)
+        return
+    raise ValueError(f"{path} is not a JSON value ({type(value).__name__})")
+
+
 class SceneItem(BaseModel):
     """One Excalidraw element or one equation object.
 
     Extra keys are preserved: the renderer owns the element shape, and pinning it
-    here would mean a new Excalidraw field breaks saving.
+    here would mean a new Excalidraw field breaks saving. What is *not* delegated
+    is safety: every value is walked for finiteness, depth and count.
     """
 
     model_config = ConfigDict(extra="allow")
@@ -41,12 +90,8 @@ class SceneItem(BaseModel):
             raise ValueError("id must not be blank")
         return value
 
-    def _check_finite(self) -> None:
-        for key, value in self.model_extra.items() if self.model_extra else ():
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                continue
-            if not isfinite(float(value)):
-                raise ValueError(f"{key} must be a finite number")
+    def check_values(self) -> None:
+        assert_json_safe(self.model_dump(), "element")
 
 
 class LessonSaveRequest(BaseModel):
@@ -68,8 +113,11 @@ class LessonSaveRequest(BaseModel):
     @field_validator("elements", "equations")
     @classmethod
     def _check_items(cls, items: list[SceneItem]) -> list[SceneItem]:
-        for item in items:
-            item._check_finite()
+        for index, item in enumerate(items):
+            try:
+                item.check_values()
+            except ValueError as error:
+                raise ValueError(f"item {index}: {error}") from error
         return items
 
 
@@ -105,3 +153,27 @@ class LessonSummary(BaseModel):
     archived: bool
     element_count: int
     updated_at: datetime | None
+
+
+class LessonFileUploadRequest(BaseModel):
+    """One image, sent as a data URL.
+
+    The bytes travel separately from the board so a 1 MB screenshot is uploaded
+    once instead of on every autosave tick.
+    """
+
+    file_id: str = Field(min_length=1, max_length=64)
+    data_url: str = Field(min_length=1)
+
+
+class LessonFileSummary(BaseModel):
+    file_id: str
+    mime_type: str
+    byte_size: int
+
+
+class LessonDuplicateResponse(BaseModel):
+    """A duplicate is a new classroom, so the caller needs its code."""
+
+    room_code: str
+    lesson: LessonResponse

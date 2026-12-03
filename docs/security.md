@@ -77,12 +77,42 @@ the laser off per student (`PATCH …/permissions {can_highlight:false}`); the v
 survives re-admission and is not changed by granting or revoking writing. Raising
 a hand only publishes the request queue and never changes either flag.
 
+### M5 traceability
+
+Every row below is backed by a test that would fail if the behaviour regressed;
+"browser" means the two-profile Chrome suite, not a source assertion.
+
+| Requirement | Implementation | Test | Browser evidence |
+| --- | --- | --- | --- |
+| Teacher-only three-dot menu, no permanent buttons on every row | `StudentRowMenu.tsx`, `StudentList.tsx` | `frontend/src/permissionMenu.test.ts` | "row menu states both permissions and is keyboard operable" |
+| Menu dismissible by keyboard and outside click, focus returned | same | `permissionMenu.test.ts` | same check (Escape + outside click) |
+| Raise-hand queue, teacher-only resolution | `PermissionPanel.tsx`, `RESOLVE_HAND` | `handRequestPanel.test.ts`, `test_permission_authority.py::test_raising_a_hand_grants_nothing` | "a hand raise grants nothing and the two views stay in sync" |
+| Admission enables the laser by default | `POST /rooms/join` seeds `can_highlight` | `test_admission_turns_on_the_laser_but_not_writing` | "the waiting room states the laser default, and admission grants it" |
+| Admission does **not** enable writing | same | same test | same check ("Student · View Only") |
+| Teacher can disable the laser explicitly, and it stays off | `PATCH …/permissions {can_highlight:false}` | `test_disabling_the_laser_survives_re_admission_and_write_changes` | "the teacher can turn the laser off, and it stops immediately" |
+| Writing permission independent of the laser | separate `can_write` | `test_revoking_writing_keeps_the_default_laser` | "writing is granted and revoked without touching the laser" |
+| Revoked writing returns to a non-writing state | `viewModeEnabled`/pointer mode | `test_grant_affects_one_student_and_revoke_restores_read_only` | same browser check |
+| Students cannot grant themselves or a peer | `require_room_educator` on the PATCH | `test_only_the_owner_may_change_permissions` | student UI has no controls (M6 suite "the student UI offers no save or export controls") |
+| Signed-out invite signs in and returns to the invite | `Home.tsx`, `Login.tsx` | `permissionMenu.test.ts` | "a signed-out invite visitor signs in and returns to the invite" |
+| No demo/local stub fallback | join requires authentication | same | same check (waiting room, not a stub room) |
+| Laser tool really draws, and leaves nothing behind | pointer mode, `canUseLaser` | `productPolish.test.ts`, `lessonWorkflow.test.ts` | "the admitted student actually sees a laser trail" (fades to 0.000 %), "laser use creates no elements and triggers no save" |
+
 **Client rendering.** A writer gets the normal board. A non-writer with the laser
 runs in *pointer mode*: Excalidraw's `viewModeEnabled` pans on every drag (so the
 laser tool could be selected but never draw in 0.18.1), therefore pointer mode
 keeps view mode off, hides the editing UI, forces the laser tool, and the page
 reverts any local scene change it did not receive from the server. A non-writer
 whose laser was revoked gets plain `viewModeEnabled` — pan and zoom only.
+
+### Lesson files
+
+Image bytes are stored in `lesson_files`, one row per `(lesson, file_id)`, and
+served by `GET /rooms/{id}/lesson/files/{file_id}` with the same owner-only rule
+as the lesson: an admitted student gets 403, a stranger 404. Uploads accept only
+PNG/JPEG/GIF/WEBP, verify the magic bytes against the declared type, cap a file
+at 2 MB and a lesson at 10 MB, and restrict the file id to `[A-Za-z0-9_-]{1,64}`
+so it can never be a path. SVG is refused because it is a document that can carry
+script. Responses carry `Cache-Control: private, no-store` and `nosniff`.
 
 ## 3. Real-time channel
 

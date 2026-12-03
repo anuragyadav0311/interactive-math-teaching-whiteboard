@@ -1,0 +1,76 @@
+import type { BinaryFileData } from '@excalidraw/excalidraw/types'
+import { API_BASE_URL, apiRequest, getStoredAuthToken } from './api.ts'
+
+/**
+ * Lesson image files.
+ *
+ * The board references images by `fileId`; the bytes are stored once per lesson
+ * instead of riding along in every autosave payload. Uploads and downloads are
+ * owner-only, exactly like the lesson itself.
+ */
+
+/** Mirrors the server's per-file ceiling so the client fails fast. */
+export const LESSON_FILE_MAX_BYTES = 2 * 1024 * 1024
+
+export async function uploadLessonFile(
+  roomCode: string,
+  fileId: string,
+  dataUrl: string,
+): Promise<void> {
+  await apiRequest(`/rooms/${encodeURIComponent(roomCode)}/lesson/files`, {
+    method: 'POST',
+    body: JSON.stringify({ file_id: fileId, data_url: dataUrl }),
+  })
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(new Error('Could not read the stored image.'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+/**
+ * Fetch one stored file as an Excalidraw `BinaryFileData`.
+ *
+ * Returns null for anything that is not a usable file (missing, not the owner,
+ * network failure) so a restore can continue with a placeholder instead of
+ * failing the whole lesson.
+ */
+export async function fetchLessonFile(
+  roomCode: string,
+  fileId: string,
+): Promise<BinaryFileData | null> {
+  const token = getStoredAuthToken()
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/rooms/${encodeURIComponent(roomCode)}/lesson/files/${encodeURIComponent(
+        fileId,
+      )}`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+    )
+    if (!response.ok) return null
+    const blob = await response.blob()
+    return {
+      id: fileId as BinaryFileData['id'],
+      dataURL: (await blobToDataUrl(blob)) as BinaryFileData['dataURL'],
+      mimeType: (blob.type || 'image/png') as BinaryFileData['mimeType'],
+      created: Date.now(),
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Image `fileId`s referenced by a scene, in the order they appear. */
+export function imageFileIds(elements: readonly { type?: string; fileId?: unknown }[]): string[] {
+  const ids: string[] = []
+  for (const element of elements) {
+    if (element.type !== 'image') continue
+    const fileId = element.fileId
+    if (typeof fileId === 'string' && fileId && !ids.includes(fileId)) ids.push(fileId)
+  }
+  return ids
+}

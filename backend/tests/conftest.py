@@ -8,6 +8,15 @@ from pathlib import Path
 # random per run and never reused outside the test process.
 os.environ.setdefault("JWT_SECRET_KEY", secrets.token_urlsafe(48))
 
+# The application migrates its configured database on start. Point that at a
+# throwaway file so running the suite never touches the developer's database.
+import tempfile  # noqa: E402
+
+os.environ.setdefault(
+    "DATABASE_URL",
+    f"sqlite:///{Path(tempfile.gettempdir()) / 'mathclass-test-engine.db'}",
+)
+
 from fastapi.testclient import TestClient  # noqa: E402
 import pytest  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402

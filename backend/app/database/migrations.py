@@ -1,0 +1,152 @@
+"""Schema migrations.
+
+Alembic owns the schema. Nothing in the application issues DDL: the API calls
+:func:`ensure_current` on start, which either upgrades a known database or refuses
+to touch one it cannot identify.
+
+Why the detection step exists: adopting an existing database with a blind
+``alembic stamp head`` would record a revision that the schema may not actually
+match, and every later migration would then run against the wrong assumptions.
+Instead the schema is inspected, matched against the revisions this project
+knows, and only then stamped. A database that matches nothing is reported with
+its differences and left untouched.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
+from sqlalchemy import Engine, inspect
+
+logger = logging.getLogger(__name__)
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+ALEMBIC_INI = BACKEND_DIR / "alembic.ini"
+ALEMBIC_DIR = BACKEND_DIR / "alembic"
+
+# The tables every known revision has. Their absence means this is not a
+# database this project created.
+BASE_TABLES = frozenset(
+    {
+        "users",
+        "rooms",
+        "room_invitations",
+        "room_join_denials",
+        "room_members",
+        "lessons",
+    }
+)
+
+# Added by 0002.
+LESSON_DURABLE_COLUMNS = frozenset({"schema_version", "revision", "archived", "updated_at"})
+
+# Added by 0003.
+LESSON_FILE_COLUMNS = frozenset({"id", "lesson_id", "file_id", "mime_type", "byte_size", "content"})
+
+
+class SchemaMismatch(RuntimeError):
+    """The database matches no revision this project knows how to migrate."""
+
+
+def config_for(url: str) -> Config:
+    """Alembic config pointed at this checkout and this database URL."""
+    config = Config(str(ALEMBIC_INI))
+    config.set_main_option("script_location", str(ALEMBIC_DIR))
+    config.set_main_option("sqlalchemy.url", url)
+    return config
+
+
+def head_revision(config: Config) -> str:
+    return ScriptDirectory.from_config(config).get_current_head()
+
+
+def current_revision(engine: Engine) -> str | None:
+    """The revision recorded in the database, or None if Alembic never ran."""
+    with engine.connect() as connection:
+        context = MigrationContext.configure(connection)
+        return context.get_current_revision()
+
+
+def detect_revision(engine: Engine) -> str | None:
+    """Which revision this schema *is*, judged from the schema itself.
+
+    Returns ``None`` for an empty database (nothing has been created yet).
+    Raises :class:`SchemaMismatch` for a database that matches no revision, or
+    that looks half-migrated.
+    """
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    if not tables:
+        return None
+
+    missing = BASE_TABLES - tables
+    if missing:
+        raise SchemaMismatch(
+            "database is missing base tables: " + ", ".join(sorted(missing))
+        )
+
+    lesson_columns = {column["name"] for column in inspector.get_columns("lessons")}
+    durable_present = LESSON_DURABLE_COLUMNS & lesson_columns
+    if durable_present != LESSON_DURABLE_COLUMNS:
+        if durable_present:
+            raise SchemaMismatch(
+                "lessons table is partially migrated: has "
+                + ", ".join(sorted(durable_present))
+                + "; missing "
+                + ", ".join(sorted(LESSON_DURABLE_COLUMNS - durable_present))
+            )
+        if "lesson_files" in tables:
+            raise SchemaMismatch("lesson_files exists but the lessons table is pre-M6")
+        return "0001_pre_m6"
+
+    if "lesson_files" not in tables:
+        return "0002_lessons_durable"
+
+    file_columns = {column["name"] for column in inspector.get_columns("lesson_files")}
+    if not LESSON_FILE_COLUMNS <= file_columns:
+        raise SchemaMismatch(
+            "lesson_files is missing columns: "
+            + ", ".join(sorted(LESSON_FILE_COLUMNS - file_columns))
+        )
+    return "0003_lesson_files"
+
+
+def ensure_current(engine: Engine) -> str:
+    """Bring the database to head, adopting it first if it predates Alembic.
+
+    Returns the revision the database is at afterwards. Never drops data: the
+    only writes are the ``alembic_version`` row and the migrations themselves.
+    """
+    config = config_for(str(engine.url))
+    head = head_revision(config)
+
+    detected = detect_revision(engine)
+    stamped = current_revision(engine)
+
+    if detected is None:
+        logger.info("migrations: empty database, creating schema at %s", head)
+        command.upgrade(config, "head")
+        return head
+
+    if stamped is None:
+        logger.info("migrations: adopting existing database at %s", detected)
+        command.stamp(config, detected)
+        stamped = detected
+    elif stamped != detected:
+        # Someone stamped a revision the schema does not match. Do not guess.
+        raise SchemaMismatch(
+            f"alembic_version says {stamped} but the schema matches {detected}; "
+            "resolve this by hand before starting the API"
+        )
+
+    if stamped != head:
+        logger.info("migrations: upgrading %s -> %s", stamped, head)
+        command.upgrade(config, "head")
+    else:
+        logger.info("migrations: already at head (%s)", head)
+    return head

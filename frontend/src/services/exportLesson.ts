@@ -8,7 +8,9 @@ import {
   pagePlacement,
   pageTextLayout,
   PX_PER_PT,
+  selectPageIndices,
   type ExportLayout,
+  type PageRange,
 } from './exportLayout.ts'
 import { buildPdf, type PdfPage, type PdfTextLine } from './pdf.ts'
 
@@ -23,10 +25,15 @@ import { buildPdf, type PdfPage, type PdfTextLine } from './pdf.ts'
 
 export const EXPORT_PADDING = 24
 
-export type ExportScope = 'board' | 'view'
+export type ExportScope = 'board' | 'view' | 'pages'
 
 export class LessonExportError extends Error {
-  code: 'EMPTY_BOARD' | 'NOTHING_IN_VIEW' | 'RENDER_FAILED' | 'PDF_FAILED'
+  code:
+    | 'EMPTY_BOARD'
+    | 'NOTHING_IN_VIEW'
+    | 'EMPTY_SELECTION'
+    | 'RENDER_FAILED'
+    | 'PDF_FAILED'
 
   constructor(code: LessonExportError['code'], message: string) {
     super(message)
@@ -47,12 +54,19 @@ export interface LessonExportInput {
   scope: ExportScope
   /** Visible scene rectangle for `scope: 'view'`. */
   viewport?: { x: number; y: number; width: number; height: number }
+  /** 1-based inclusive page range for `scope: 'pages'`. */
+  pageRange?: PageRange
 }
 
 export interface LessonExportResult {
   bytes: Uint8Array
   fileName: string
+  /** Pages in the file. */
   pageCount: number
+  /** Pages the whole board would need, so the UI can describe a subset. */
+  boardPageCount: number
+  /** 1-based range covered by this file, or null for the whole board. */
+  pageRange: PageRange | null
   equationsIncluded: number
   /** Equations that could not be drawn; the caller must surface this. */
   equationsSkipped: number
@@ -106,7 +120,7 @@ function equationBounds(
 }
 
 function sceneBounds(
-  input: LessonExportInput,
+  input: Pick<LessonExportInput, 'elements' | 'equations'>,
   sizes: Map<string, { width: number; height: number }>,
 ): SceneRect {
   const elements = input.elements.filter((element) => !element.isDeleted)
@@ -173,10 +187,12 @@ export function exportFileName(
   roomCode: string,
   date: Date,
   scope: ExportScope = 'board',
+  pageRange: PageRange | null = null,
 ): string {
   // The scope is part of the name so exporting the whole board and then the
-  // current view does not silently replace the first file.
-  return `lesson-${safeFilePart(roomCode)}-${date.toISOString().slice(0, 10)}-${scope}.pdf`
+  // current view (or a page range) does not silently replace the first file.
+  const suffix = pageRange ? `pages-${pageRange.from}-${pageRange.to}` : scope
+  return `lesson-${safeFilePart(roomCode)}-${date.toISOString().slice(0, 10)}-${suffix}.pdf`
 }
 
 function truncate(value: string, max: number): string {
@@ -194,7 +210,14 @@ async function canvasToJpeg(canvas: HTMLCanvasElement, quality: number): Promise
 
 function pageTexts(
   layout: ExportLayout,
-  meta: { title: string; roomCode: string; exportedAt: Date; pageIndex: number },
+  meta: {
+    title: string
+    roomCode: string
+    exportedAt: Date
+    position: number
+    exportCount: number
+    boardPage: number
+  },
 ): PdfTextLine[] {
   const text = pageTextLayout(layout.pageHeightPx)
   const toPt = (px: number) => px / PX_PER_PT
@@ -216,7 +239,10 @@ function pageTexts(
       grey: 0.35,
     },
     {
-      text: `Page ${meta.pageIndex + 1} of ${layout.pageCount}`,
+      text:
+        meta.exportCount === layout.pageCount
+          ? `Page ${meta.position + 1} of ${layout.pageCount}`
+          : `Page ${meta.position + 1} of ${meta.exportCount} · board page ${meta.boardPage} of ${layout.pageCount}`,
       x: toPt(text.footer.x),
       y: baseline(text.footer.baselineFromTop),
       size: toPt(text.footer.size),
@@ -231,18 +257,24 @@ function pageTexts(
  * Throws `LessonExportError` with a code the UI can turn into a specific
  * message; nothing is claimed as exported unless every page encoded.
  */
-export async function exportLessonToPdf(
-  input: LessonExportInput,
-): Promise<LessonExportResult> {
-  const elements = input.elements.filter((element) => !element.isDeleted)
-  if (elements.length === 0 && input.equations.length === 0) {
-    throw new LessonExportError(
-      'EMPTY_BOARD',
-      'This board is empty, so there is nothing to export yet.',
-    )
-  }
+export interface ExportTarget {
+  target: SceneRect
+  layout: ExportLayout
+}
 
-  const content = sceneBounds(input, measureEquationCards(input.equations))
+/**
+ * Which rectangle of the board is being exported, and how it paginates.
+ *
+ * Shared by the export itself and by the page-count preview the UI needs before
+ * the teacher picks a page range, so the two can never disagree.
+ */
+export function resolveExportTarget(
+  input: Pick<LessonExportInput, 'elements' | 'equations' | 'scope' | 'viewport'>,
+): ExportTarget {
+  const content = sceneBounds(
+    { elements: input.elements.filter((element) => !element.isDeleted), equations: input.equations },
+    measureEquationCards(input.equations),
+  )
   const padded: SceneRect = {
     minX: content.minX - EXPORT_PADDING,
     minY: content.minY - EXPORT_PADDING,
@@ -274,6 +306,47 @@ export async function exportLessonToPdf(
     boardWidth: target.width,
     boardHeight: target.height,
   })
+  return { target, layout }
+}
+
+/** How many pages the board would need, for the page-range control. */
+export function estimateBoardPageCount(
+  input: Pick<LessonExportInput, 'elements' | 'equations' | 'scope' | 'viewport'>,
+): number {
+  try {
+    return resolveExportTarget(input).layout.pageCount
+  } catch {
+    return 0
+  }
+}
+
+export async function exportLessonToPdf(
+  input: LessonExportInput,
+): Promise<LessonExportResult> {
+  const elements = input.elements.filter((element) => !element.isDeleted)
+  if (elements.length === 0 && input.equations.length === 0) {
+    throw new LessonExportError(
+      'EMPTY_BOARD',
+      'This board is empty, so there is nothing to export yet.',
+    )
+  }
+
+  const { target, layout } = resolveExportTarget({ ...input, elements })
+
+  const pageIndices = selectPageIndices(
+    layout,
+    input.scope === 'pages' ? input.pageRange : null,
+  )
+  if (pageIndices.length === 0) {
+    throw new LessonExportError(
+      'EMPTY_SELECTION',
+      `Choose a page range between 1 and ${layout.pageCount}.`,
+    )
+  }
+  const pageRange: PageRange | null =
+    pageIndices.length === layout.pageCount
+      ? null
+      : { from: pageIndices[0] + 1, to: pageIndices[pageIndices.length - 1] + 1 }
 
   let sceneCanvas: HTMLCanvasElement
   try {
@@ -335,7 +408,7 @@ export async function exportLessonToPdf(
 
   const pages: PdfPage[] = []
   try {
-    for (let index = 0; index < layout.pageCount; index += 1) {
+    for (const [position, index] of pageIndices.entries()) {
       const { source, destination } = pagePlacement(layout, index)
       context.save()
       context.fillStyle = '#ffffff'
@@ -374,7 +447,11 @@ export async function exportLessonToPdf(
           title: input.title,
           roomCode: input.roomCode,
           exportedAt: input.exportedAt,
-          pageIndex: index,
+          // Numbered within the file, and labelled with the board pages it came
+          // from so a subset is never mistaken for the whole board.
+          position,
+          exportCount: pageIndices.length,
+          boardPage: index + 1,
         }),
       })
     }
@@ -392,8 +469,10 @@ export async function exportLessonToPdf(
 
   return {
     bytes,
-    fileName: exportFileName(input.roomCode, input.exportedAt, input.scope),
-    pageCount: layout.pageCount,
+    fileName: exportFileName(input.roomCode, input.exportedAt, input.scope, pageRange),
+    pageCount: pageIndices.length,
+    boardPageCount: layout.pageCount,
+    pageRange,
     equationsIncluded: equationsOk ? equationsIncluded : 0,
     equationsSkipped: equationsOk ? 0 : equationsIncluded,
     missingImages: countMissingImages(elements, input.files),

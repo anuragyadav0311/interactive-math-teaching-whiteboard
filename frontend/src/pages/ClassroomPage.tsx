@@ -39,6 +39,13 @@ import {
   type SocketConnectionStatus,
 } from '../services/websocket.ts'
 import {
+  fetchLessonFile,
+  imageFileIds,
+  uploadLessonFile,
+} from '../services/lessonFiles.ts'
+import { estimateBoardPageCount } from '../services/exportLesson.ts'
+import type { PageRange } from '../services/exportLayout.ts'
+import {
   downloadPdf,
   exportLessonToPdf,
   LessonExportError,
@@ -318,7 +325,37 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // Equations are React state but autosave runs from timers, so the latest value
   // has to be readable outside the render that produced it.
   const equationsRef = useRef<EquationObject[]>(equations)
+  /**
+   * Files the server already holds. Hydrated files are recorded so a restore
+   * does not immediately re-upload what it just downloaded.
+   */
+  const storedLessonFilesRef = useRef<Set<string>>(new Set())
   const pendingLessonRestoreRef = useRef<LessonScene | null>(null)
+
+  const hydrateLessonFiles = useCallback(
+    async (
+      api: ExcalidrawImperativeAPI,
+      elements: readonly { type?: string; fileId?: unknown }[],
+    ) => {
+      if (!activeRoomCode || !canPersist) return
+      const present = api.getFiles()
+      const missing = imageFileIds(elements).filter(
+        (fileId) => !present[fileId] && !storedLessonFilesRef.current.has(fileId),
+      )
+      if (missing.length === 0) return
+
+      const loaded = []
+      for (const fileId of missing) {
+        const file = await fetchLessonFile(activeRoomCode, fileId)
+        if (file) {
+          storedLessonFilesRef.current.add(fileId)
+          loaded.push(file)
+        }
+      }
+      if (loaded.length > 0) api.addFiles(loaded)
+    },
+    [activeRoomCode, canPersist],
+  )
 
   const applyRestoredSceneToBoard = useCallback(
     (api: ExcalidrawImperativeAPI, scene: LessonScene) => {
@@ -331,6 +368,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // back as a local broadcast and is not re-saved as a change.
       syncController.forceApply(api, scene.elements)
       setEquations([...scene.equations])
+      // Image bytes live in their own store; fetch any the board references so
+      // the restored board renders instead of showing empty frames.
+      void hydrateLessonFiles(api, scene.elements as readonly { type?: string; fileId?: unknown }[])
       // Push the recovered board to the live room: students see it, and the
       // server stops reporting an empty board, which would otherwise look like
       // state loss on the next snapshot.
@@ -342,7 +382,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         wsClientRef.current?.sendEquationCreated(equation)
       }
     },
-    [syncController, setEquations],
+    [syncController, setEquations, hydrateLessonFiles],
   )
 
   const handleRestoredLesson = useCallback(
@@ -401,6 +441,32 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   // The socket effect must not re-run when save state changes, so it reads the
   // controller through a ref that is synced after render.
+  // A saved lesson is the anchor a file needs (it is stored per lesson). Upload
+  // anything the board references that the server does not have yet.
+  const lessonSaveStatus = lessonSync.state.status
+  useEffect(() => {
+    if (!canPersist || !activeRoomCode || lessonSaveStatus !== 'saved') return
+    const api = excalidrawApiRef.current
+    if (!api) return
+
+    const pending = Object.values(api.getFiles()).filter(
+      (file) => file.dataURL && !storedLessonFilesRef.current.has(file.id),
+    )
+    if (pending.length === 0) return
+
+    for (const file of pending) storedLessonFilesRef.current.add(file.id)
+    void (async () => {
+      for (const file of pending) {
+        try {
+          await uploadLessonFile(activeRoomCode, file.id, file.dataURL as string)
+        } catch {
+          // Let the next save retry it rather than losing the reference.
+          storedLessonFilesRef.current.delete(file.id)
+        }
+      }
+    })()
+  }, [canPersist, activeRoomCode, lessonSaveStatus])
+
   const lessonSyncRef = useRef(lessonSync)
   useEffect(() => {
     lessonSyncRef.current = lessonSync
@@ -502,6 +568,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               })
             } else if (decision === 'apply' || decision === 'apply-empty') {
               setDesync(null)
+              // The live board can carry images whose bytes this client has
+              // never seen (a reconnect, or another tab's drop). Hydrate on
+              // every applied scene, not only on a lesson restore.
+              void hydrateLessonFiles(
+                excalidrawApiRef.current,
+                event.payload.elements as readonly { type?: string; fileId?: unknown }[],
+              )
             }
           } else {
             pendingSnapshotRef.current = event.payload.elements
@@ -520,6 +593,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               excalidrawApiRef.current,
               event.payload.elements,
             )
+            const liveApi = excalidrawApiRef.current
+            if (liveApi) {
+              void hydrateLessonFiles(
+                liveApi,
+                event.payload.elements as readonly { type?: string; fileId?: unknown }[],
+              )
+            }
           }
           return
         }
@@ -658,6 +738,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     currentUser.id,
     currentUser.role,
     syncController,
+    hydrateLessonFiles,
     evictLocalMember,
     markRoomEnded,
     applyRoomPresence,
@@ -891,7 +972,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * so no autosave is triggered and the saved lesson is untouched.
    */
   const handleExportLesson = useCallback(
-    async (scope: ExportScope) => {
+    async (scope: ExportScope, pageRange?: PageRange) => {
       const api = excalidrawApiRef.current
       if (!api) {
         throw new LessonExportError('RENDER_FAILED', 'The board is still loading.')
@@ -907,6 +988,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         roomCode: room?.roomCode ?? '',
         exportedAt: new Date(),
         scope,
+        pageRange,
         viewport: {
           x: -appState.scrollX,
           y: -appState.scrollY,
@@ -1393,7 +1475,30 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 wsClientRef.current?.sendResolveHand(userId)
               }}
               exportAction={
-                canPersist ? <ExportLessonButton onExport={handleExportLesson} /> : null
+                canPersist ? (
+                  <ExportLessonButton
+                    onExport={handleExportLesson}
+                    getBoardPageCount={() => {
+                      const api = excalidrawApiRef.current
+                      if (!api) return 1
+                      const appState = api.getAppState()
+                      const zoom = appState.zoom?.value ?? 1
+                      return estimateBoardPageCount({
+                        elements: api
+                          .getSceneElementsIncludingDeleted()
+                          .filter((element) => !element.isDeleted),
+                        equations: equationsRef.current,
+                        scope: 'board',
+                        viewport: {
+                          x: -appState.scrollX,
+                          y: -appState.scrollY,
+                          width: appState.width / zoom,
+                          height: appState.height / zoom,
+                        },
+                      })
+                    }}
+                  />
+                ) : null
               }
             />
           </>

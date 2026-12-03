@@ -6,6 +6,7 @@ import {
   DEFAULT_MAX_RASTER_EDGE,
   pagePlacement,
   pageTextLayout,
+  selectPageIndices,
   PAGE_HEADER_PX,
   PAGE_MARGIN_X_PX,
 } from './exportLayout.ts'
@@ -156,5 +157,35 @@ describe('page text layout', () => {
       layout.pageHeightPx - 44,
     )
     expect(text.title.x).toBe(PAGE_MARGIN_X_PX)
+  })
+})
+
+describe('page selection', () => {
+  const layout = computeExportLayout({ boardWidth: 6000, boardHeight: 4000 })
+
+  it('covers every page when no range is asked for', () => {
+    expect(selectPageIndices(layout, null)).toEqual(
+      Array.from({ length: layout.pageCount }, (_, index) => index),
+    )
+  })
+
+  it('returns the pages of a 1-based inclusive range', () => {
+    const selected = selectPageIndices(layout, { from: 2, to: 3 })
+    expect(selected).toEqual([1, 2])
+  })
+
+  it('accepts a single page', () => {
+    expect(selectPageIndices(layout, { from: 2, to: 2 })).toEqual([1])
+  })
+
+  it('rejects an empty, reversed or out-of-range selection', () => {
+    expect(selectPageIndices(layout, { from: 3, to: 2 })).toEqual([])
+    expect(selectPageIndices(layout, { from: 0, to: 1 })).toEqual([])
+    expect(selectPageIndices(layout, { from: 1, to: layout.pageCount + 1 })).toEqual([])
+    expect(selectPageIndices(layout, { from: Number.NaN, to: 2 })).toEqual([])
+  })
+
+  it('truncates fractional input rather than exporting a surprise page', () => {
+    expect(selectPageIndices(layout, { from: 1.9, to: 2.9 })).toEqual([0, 1])
   })
 })

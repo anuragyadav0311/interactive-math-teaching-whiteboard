@@ -9,6 +9,7 @@ dictionary. Invoked as::
 It prints a single JSON line on stdout and exits non-zero on failure.
 """
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -25,7 +26,15 @@ ROOM_NAME = "Restart Room"
 ELEMENTS = [
     {"id": "rect-1", "type": "rectangle", "x": 40, "y": 60, "width": 180, "height": 90},
     {"id": "text-1", "type": "text", "x": 80, "y": 200, "text": "f(x) = x^2"},
+    {"id": "img-1", "type": "image", "fileId": "probe-file", "x": 10, "y": 10, "width": 4, "height": 4},
 ]
+
+# A real 1x1 PNG: the probe proves the *bytes* survive a process restart, not
+# just the element that references them.
+PNG_1X1 = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+)
+PNG_DATA_URL = "data:image/png;base64," + base64.b64encode(PNG_1X1).decode()
 
 
 def main() -> int:
@@ -64,12 +73,18 @@ def main() -> int:
                 json={"elements": ELEMENTS, "equations": [], "notes": "", "base_revision": 0},
                 headers=headers,
             )
+            uploaded = client.post(
+                f"/rooms/{code}/lesson/files",
+                json={"file_id": "probe-file", "data_url": PNG_DATA_URL},
+                headers=headers,
+            )
             print(
                 json.dumps(
                     {
                         "room_code": code,
                         "revision": saved.json().get("revision"),
                         "status": saved.status_code,
+                        "file_status": uploaded.status_code,
                     }
                 ),
                 flush=True,
@@ -89,12 +104,18 @@ def main() -> int:
 
             lesson = client.get(f"/rooms/{match['room_code']}/lesson", headers=headers)
             body = lesson.json()
+            stored = client.get(
+                f"/rooms/{match['room_code']}/lesson/files/probe-file", headers=headers
+            )
             print(
                 json.dumps(
                     {
                         "status": lesson.status_code,
                         "revision": body.get("revision"),
                         "elements": body.get("elements"),
+                        "file_status": stored.status_code,
+                        "file_bytes": len(stored.content),
+                        "file_mime": stored.headers.get("content-type"),
                     }
                 ),
                 flush=True,

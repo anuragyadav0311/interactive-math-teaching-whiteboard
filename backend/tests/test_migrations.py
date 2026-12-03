@@ -1,0 +1,153 @@
+"""The migration path, from every starting point this project has shipped.
+
+Three kinds of database exist in the wild: one created before M6, one created by
+M6's additive DDL, and a fresh one. All three must reach head without losing
+rows, and a database that matches nothing must be refused rather than stamped.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import inspect, text
+
+from app.database.migrations import (
+    SchemaMismatch,
+    config_for,
+    current_revision,
+    detect_revision,
+    ensure_current,
+    head_revision,
+)
+from app.database.models import Base
+from app.database.session import build_engine
+
+LEGACY_ROWS = (
+    "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"
+    " VALUES ('u1','Teacher','t@example.edu','h','EDUCATOR',0,'2026-01-01 00:00:00')",
+    "INSERT INTO rooms (id,room_code,name,subject,owner_id,active,board_had_content,created_at)"
+    " VALUES ('r1','MATH-OLD','Legacy','Mathematics','u1',1,0,'2026-01-01 00:00:00')",
+    "INSERT INTO lessons (id,room_id,title,created_by,board_state_json,equations_json,"
+    "graphs_json,notes,created_at) VALUES ('l1','r1','Legacy lesson','u1',"
+    "'[{\"id\":\"rect-1\"}]','[{\"id\":\"eq-1\"}]','[]','note','2026-01-01 00:00:00')",
+)
+
+
+def _engine(tmp_path: Path, name: str = "migrate.db"):
+    return build_engine(f"sqlite:///{tmp_path / name}")
+
+
+def _at(engine, revision: str) -> None:
+    command.upgrade(config_for(str(engine.url)), revision)
+
+
+def _insert_legacy_rows(engine) -> None:
+    with engine.begin() as connection:
+        for statement in LEGACY_ROWS:
+            connection.execute(text(statement))
+
+
+def test_fresh_database_reaches_head_and_matches_the_models(tmp_path: Path) -> None:
+    engine = _engine(tmp_path)
+
+    assert ensure_current(engine) == "0003_lesson_files"
+    assert current_revision(engine) == "0003_lesson_files"
+
+    # Alembic's own comparison: the migrated schema and the model metadata must
+    # describe the same tables, columns, types and indexes.
+    with engine.connect() as connection:
+        context = MigrationContext.configure(connection, opts={"compare_type": True})
+        assert compare_metadata(context, Base.metadata) == []
+
+
+def test_rerunning_at_head_is_a_no_op(tmp_path: Path) -> None:
+    engine = _engine(tmp_path)
+    ensure_current(engine)
+    ensure_current(engine)
+    assert current_revision(engine) == "0003_lesson_files"
+
+
+def test_pre_m6_database_is_adopted_and_upgraded(tmp_path: Path) -> None:
+    engine = _engine(tmp_path, "pre_m6.db")
+    _at(engine, "0001_pre_m6")
+    _insert_legacy_rows(engine)
+
+    assert detect_revision(engine) == "0001_pre_m6"
+    assert current_revision(engine) == "0001_pre_m6"
+
+    ensure_current(engine)
+
+    assert current_revision(engine) == "0003_lesson_files"
+    with engine.connect() as connection:
+        row = connection.execute(
+            text(
+                "SELECT title, board_state_json, equations_json, notes, revision, archived "
+                "FROM lessons WHERE id='l1'"
+            )
+        ).one()
+    # The row survives and gains the M6 defaults.
+    assert row[0] == "Legacy lesson"
+    assert row[1] == '[{"id":"rect-1"}]'
+    assert row[2] == '[{"id":"eq-1"}]'
+    assert row[3] == "note"
+    assert row[4] == 0
+    assert bool(row[5]) is False
+
+
+def test_m6_database_gains_only_the_file_table(tmp_path: Path) -> None:
+    engine = _engine(tmp_path, "m6.db")
+    _at(engine, "0002_lessons_durable")
+    _insert_legacy_rows(engine)
+
+    assert detect_revision(engine) == "0002_lessons_durable"
+    ensure_current(engine)
+
+    assert current_revision(engine) == "0003_lesson_files"
+    assert "lesson_files" in inspect(engine).get_table_names()
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT COUNT(*) FROM lessons")).scalar() == 1
+
+
+def test_an_unrecognised_database_is_refused_not_stamped(tmp_path: Path) -> None:
+    engine = _engine(tmp_path, "bad.db")
+    _at(engine, "0001_pre_m6")
+    # Someone recorded head against a schema that is still pre-M6.
+    command.stamp(config_for(str(engine.url)), "0003_lesson_files")
+
+    with pytest.raises(SchemaMismatch) as error:
+        ensure_current(engine)
+    assert "0003_lesson_files" in str(error.value)
+    assert "0001_pre_m6" in str(error.value)
+
+
+def test_a_database_missing_base_tables_is_refused(tmp_path: Path) -> None:
+    engine = _engine(tmp_path, "foreign.db")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE unrelated (id INTEGER PRIMARY KEY)"))
+
+    with pytest.raises(SchemaMismatch) as error:
+        detect_revision(engine)
+    assert "missing base tables" in str(error.value)
+
+
+def test_downgrade_to_the_baseline_keeps_the_lesson_row(tmp_path: Path) -> None:
+    engine = _engine(tmp_path, "down.db")
+    ensure_current(engine)
+    _insert_legacy_rows(engine)
+
+    command.downgrade(config_for(str(engine.url)), "0001_pre_m6")
+
+    columns = {column["name"] for column in inspect(engine).get_columns("lessons")}
+    assert "revision" not in columns
+    assert "lesson_files" not in inspect(engine).get_table_names()
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT COUNT(*) FROM lessons")).scalar() == 1
+
+
+def test_head_revision_is_what_the_config_reports(tmp_path: Path) -> None:
+    engine = _engine(tmp_path)
+    assert head_revision(config_for(str(engine.url))) == "0003_lesson_files"

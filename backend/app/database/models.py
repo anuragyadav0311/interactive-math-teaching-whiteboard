@@ -7,6 +7,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -206,3 +207,31 @@ class Lesson(Base):
     )
 
     room: Mapped["Room"] = relationship(back_populates="lessons")
+
+
+class LessonFile(Base):
+    """One binary file referenced by a lesson's board.
+
+    Excalidraw image elements carry a ``fileId``; the bytes live here rather than
+    inside every autosave payload, so a board with a screenshot does not re-upload
+    it on each debounce tick. Bounded by the lesson service (per-file and
+    per-lesson ceilings) and removed with its lesson by the foreign key.
+    """
+
+    __tablename__ = "lesson_files"
+    __table_args__ = (
+        UniqueConstraint("lesson_id", "file_id", name="uq_lesson_files_lesson_file"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
+    lesson_id: Mapped[str] = mapped_column(
+        ForeignKey("lessons.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # The renderer's own id (base62-ish), never used as a path.
+    file_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    byte_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
+    )

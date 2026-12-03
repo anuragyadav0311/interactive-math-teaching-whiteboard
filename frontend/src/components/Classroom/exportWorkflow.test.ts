@@ -14,7 +14,7 @@ const panel = read('components/Classroom/PermissionPanel.tsx')
 
 describe('export is a teacher-only action', () => {
   it('is only rendered for the room owner', () => {
-    expect(classroomPage).toContain('canPersist ? <ExportLessonButton')
+    expect(classroomPage).toMatch(/canPersist \? \(?\s*<ExportLessonButton/)
     // Students keep the live board and nothing else.
     expect(classroomPage).not.toContain('canViewerWrite ? <ExportLessonButton')
   })
@@ -68,6 +68,40 @@ describe('export stays on this machine', () => {
     // The fonts are the app's own bundled assets, resolved from the stylesheet.
     expect(raster).toContain('document.styleSheets')
     expect(raster).toContain("url.includes('.woff2')")
+  })
+})
+
+describe('a board larger than one page can be exported page by page', () => {
+  const button = read('components/Classroom/ExportLessonButton.tsx')
+  const service = read('services/exportLesson.ts')
+  const layout = read('services/exportLayout.ts')
+
+  it('offers a page range next to whole board and current view', () => {
+    expect(button).toContain('Whole board')
+    expect(button).toContain('Current view')
+    expect(button).toContain('Page range')
+    expect(button).toContain("scope === 'pages'")
+  })
+
+  it('reads the real page count from the live scene instead of guessing', () => {
+    expect(classroomPage).toContain('getBoardPageCount')
+    expect(classroomPage).toContain('estimateBoardPageCount')
+    expect(service).toContain('resolveExportTarget')
+  })
+
+  it('refuses an empty or out-of-range selection', () => {
+    expect(layout).toContain('selectPageIndices')
+    expect(layout).toContain('if (from < 1 || to < from || to > layout.pageCount) return []')
+    expect(service).toContain("'EMPTY_SELECTION'")
+  })
+
+  it('numbers pages within the file and names the board pages it came from', () => {
+    expect(service).toContain('board page ${meta.boardPage} of ${layout.pageCount}')
+    expect(service).toContain('Page ${meta.position + 1} of ${meta.exportCount}')
+  })
+
+  it('does not collide with a whole-board export on disk', () => {
+    expect(service).toContain('pages-${pageRange.from}-${pageRange.to}')
   })
 })
 

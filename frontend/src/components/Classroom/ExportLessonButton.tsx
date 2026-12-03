@@ -1,10 +1,13 @@
 import { useId, useState } from 'react'
 import type { ExportScope, LessonExportResult } from '../../services/exportLesson.ts'
 import { LessonExportError } from '../../services/exportLesson.ts'
+import type { PageRange } from '../../services/exportLayout.ts'
 
 interface ExportLessonButtonProps {
   /** Performs the export and returns what was produced. */
-  onExport: (scope: ExportScope) => Promise<LessonExportResult>
+  onExport: (scope: ExportScope, pageRange?: PageRange) => Promise<LessonExportResult>
+  /** How many pages the board needs, for the page-range control. */
+  getBoardPageCount: () => number
   /** Blocked while the board is not ready (no lesson context yet). */
   disabled?: boolean
 }
@@ -23,7 +26,10 @@ function summarise(result: LessonExportResult): string {
           result.equationsIncluded === 1 ? '' : 's'
         }`
       : ''
-  return `Exported ${pages}${equations}.`
+  const range = result.pageRange
+    ? ` (board pages ${result.pageRange.from}–${result.pageRange.to} of ${result.boardPageCount})`
+    : ''
+  return `Exported ${pages}${equations}${range}.`
 }
 
 /**
@@ -34,16 +40,42 @@ function summarise(result: LessonExportResult): string {
  * reports what the file actually contains, including anything that could not be
  * drawn, and never claims success after a failure.
  */
-export function ExportLessonButton({ onExport, disabled = false }: ExportLessonButtonProps) {
+export function ExportLessonButton({
+  onExport,
+  getBoardPageCount,
+  disabled = false,
+}: ExportLessonButtonProps) {
   const [scope, setScope] = useState<ExportScope>('board')
   const [state, setState] = useState<ExportState>({ status: 'idle' })
+  const [boardPages, setBoardPages] = useState(1)
+  const [from, setFrom] = useState(1)
+  const [to, setTo] = useState(1)
   const selectId = useId()
+  const fromId = useId()
+  const toId = useId()
   const busy = state.status === 'working'
+
+  const chooseScope = (next: ExportScope) => {
+    setScope(next)
+    setState({ status: 'idle' })
+    if (next !== 'pages') return
+    // The count is only knowable from the live scene, so it is read when the
+    // teacher asks for a range rather than guessed.
+    const count = Math.max(1, Math.trunc(getBoardPageCount()) || 1)
+    setBoardPages(count)
+    setFrom(1)
+    setTo(count)
+  }
+
+  const rangeInvalid = scope === 'pages' && (from < 1 || to < from || to > boardPages)
 
   const run = async () => {
     setState({ status: 'working' })
     try {
-      const result = await onExport(scope)
+      const result = await onExport(
+        scope,
+        scope === 'pages' ? { from, to } : undefined,
+      )
       setState({ status: 'done', result })
     } catch (error) {
       setState({
@@ -89,20 +121,56 @@ export function ExportLessonButton({ onExport, disabled = false }: ExportLessonB
         className="field-input export-lesson-scope"
         value={scope}
         disabled={busy || disabled}
-        onChange={(event) => {
-          setScope(event.target.value as ExportScope)
-          setState({ status: 'idle' })
-        }}
+        onChange={(event) => chooseScope(event.target.value as ExportScope)}
       >
         <option value="board">Whole board</option>
         <option value="view">Current view</option>
+        <option value="pages">Page range…</option>
       </select>
+
+      {scope === 'pages' ? (
+        <div className="export-lesson-range">
+          <div className="export-lesson-range-fields">
+            <label htmlFor={fromId}>
+              From
+              <input
+                id={fromId}
+                className="field-input"
+                type="number"
+                min={1}
+                max={boardPages}
+                value={from}
+                disabled={busy}
+                onChange={(event) => setFrom(Math.trunc(Number(event.target.value)) || 1)}
+              />
+            </label>
+            <label htmlFor={toId}>
+              To
+              <input
+                id={toId}
+                className="field-input"
+                type="number"
+                min={1}
+                max={boardPages}
+                value={to}
+                disabled={busy}
+                onChange={(event) => setTo(Math.trunc(Number(event.target.value)) || 1)}
+              />
+            </label>
+          </div>
+          <p className="export-lesson-range-hint">
+            {boardPages === 1
+              ? 'This board fits on one page.'
+              : `This board needs ${boardPages} pages.`}
+          </p>
+        </div>
+      ) : null}
 
       <button
         type="button"
         className="btn btn-secondary btn-sm full-width-btn"
         onClick={() => void run()}
-        disabled={busy || disabled}
+        disabled={busy || disabled || rangeInvalid}
         aria-busy={busy}
       >
         {busy ? 'Preparing PDF…' : 'Download board as PDF'}
