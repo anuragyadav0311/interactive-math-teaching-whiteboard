@@ -2,6 +2,9 @@ from fastapi.testclient import TestClient
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
+from api_helpers import join_with_invite, register_account
+from ws_helpers import issue_ticket, room_socket
+
 
 def _register_user(
     client: TestClient,
@@ -10,17 +13,8 @@ def _register_user(
     email: str,
     role: str,
 ) -> tuple[str, str]:
-    res = client.post(
-        "/auth/register",
-        json={
-            "name": name,
-            "email": email,
-            "password": "StrongPassword123!",
-            "role": role,
-        },
-    )
-    assert res.status_code == 201
-    data = res.json()
+    # Public registration yields a STUDENT; teachers are provisioned separately.
+    data = register_account(client, name=name, email=email, role=role)
     return data["user"]["id"], data["access_token"]
 
 
@@ -53,13 +47,19 @@ def test_websocket_rejects_unauthenticated_and_non_members(client: TestClient) -
     ).json()
     room_code = room["room_code"]
 
+    # No valid credential: the socket is accepted, then closed as soon as the
+    # handshake fails.
     with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect(f"/ws/rooms/{room_code}"):
-            pass
+        with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
+            ws.send_json({"type": "AUTH", "ticket": "not-a-real-ticket"})
+            ws.receive_json()
 
+    # A valid ticket for a non-member is rejected just the same.
+    outsider_ticket = issue_ticket(client, outsider_token)
     with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect(f"/ws/rooms/{room_code}?token={outsider_token}"):
-            pass
+        with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
+            ws.send_json({"type": "AUTH", "ticket": outsider_ticket})
+            ws.receive_json()
 
 
 def test_realtime_board_sync_presence_and_permission_enforcement(
@@ -85,10 +85,7 @@ def test_realtime_board_sync_presence_and_permission_enforcement(
     ).json()
     room_code = room["room_code"]
 
-    join_res = client.post(
-        f"/rooms/{room_code}/join",
-        headers={"Authorization": f"Bearer {stu_token}"},
-    )
+    join_res = join_with_invite(client, room_code, edu_token, stu_token)
     assert join_res.status_code == 200
     admit_res = client.post(
         f"/rooms/{room_code}/members/{stu_id}/admit",
@@ -100,16 +97,14 @@ def test_realtime_board_sync_presence_and_permission_enforcement(
     forged_elements = [{"id": "el_bad", "type": "ellipse", "x": 99, "y": 99}]
     student_elements = [{"id": "el_stu", "type": "freedraw", "x": 40, "y": 50}]
 
-    with client.websocket_connect(f"/ws/rooms/{room_code}?token={edu_token}") as edu_ws:
+    with room_socket(client, room_code, edu_token) as edu_ws:
         snapshot = _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
         assert snapshot["payload"]["elements"] == []
         assert edu_id in snapshot["payload"]["onlineUserIds"]
         initial_presence = _receive_until_type(edu_ws, "USER_PRESENCE")
         assert initial_presence["payload"]["onlineUserIds"] == [edu_id]
 
-        with client.websocket_connect(
-            f"/ws/rooms/{room_code}?token={stu_token}"
-        ) as stu_ws:
+        with room_socket(client, room_code, stu_token) as stu_ws:
             stu_snapshot = _receive_until_type(stu_ws, "BOARD_SNAPSHOT")
             assert stu_id in stu_snapshot["payload"]["onlineUserIds"]
             assert edu_id in stu_snapshot["payload"]["onlineUserIds"]

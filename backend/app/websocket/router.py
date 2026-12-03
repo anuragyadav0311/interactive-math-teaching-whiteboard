@@ -1,13 +1,19 @@
+import asyncio
+import json
+import logging
+import math
+import uuid
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
-from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect, status
-import jwt
+import anyio
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.auth.security import decode_access_token
+from app.auth.ws_tickets import ticket_store
+from app.core import limits
 from app.database.models import Room, RoomMember, User
 from app.database.session import get_db
 from app.equations.router import validate_latex_expression
@@ -19,6 +25,26 @@ from app.permissions.service import (
 from app.websocket.manager import room_manager
 
 router = APIRouter(tags=["websocket"])
+
+_protocol_logger = logging.getLogger("mathclass.protocol")
+
+# Identifies this server process. A client that sees the epoch change knows the
+# server restarted and that any in-memory board state is gone.
+SERVER_EPOCH = uuid.uuid4().hex
+
+
+def _snapshot_metadata(had_content: bool, elements: list[Any]) -> dict[str, Any]:
+    """Authority metadata attached to every snapshot.
+
+    ``stateLost`` is the honest signal: the room previously held content
+    (recorded in the database) but this process has none, so the board was lost
+    with the previous process. Clients must surface this, not paper over it.
+    """
+    return {
+        "authority": "server",
+        "epoch": SERVER_EPOCH,
+        "stateLost": bool(had_content) and len(elements) == 0,
+    }
 
 
 @contextmanager
@@ -35,17 +61,227 @@ def _open_db(websocket: WebSocket) -> Generator[Session, None, None]:
             pass
 
 
-def _authenticate_ws_user(db: Session, token: str | None) -> User | None:
-    if not token:
-        return None
+# How long a freshly accepted socket may wait for its AUTH frame. A client that
+# connects and says nothing must not hold a slot indefinitely.
+AUTH_FRAME_TIMEOUT_SECONDS = 10.0
+
+# Client -> server events we accept on an admitted classroom socket. Anything
+# else is answered with a protocol error instead of being silently ignored.
+SUPPORTED_CLIENT_EVENTS = frozenset(
+    {
+        "PING",
+        "BOARD_REQUEST",
+        "BOARD_UPDATE",
+        "HIGHLIGHT_UPDATE",
+        "HIGHLIGHT_CLEAR_ALL",
+        "AUDIO_STATE",
+        "HOST_MUTE_USER",
+        "HOST_MUTE_ALL",
+        "RTC_OFFER",
+        "RTC_ANSWER",
+        "RTC_ICE_CANDIDATE",
+        "EQUATION_CREATED",
+        "OBJECT_MOVED",
+        "OBJECT_DELETED",
+    }
+)
+
+
+async def _read_auth_ticket(websocket: WebSocket) -> str | None:
+    """Read the first frame and return its ticket, or None if it is not valid AUTH.
+
+    The ticket arrives here rather than in the URL so it never lands in an access
+    log or proxy record.
+    """
     try:
-        payload = decode_access_token(token)
-        user_id = payload.get("sub")
-        if not isinstance(user_id, str):
-            return None
-    except jwt.PyJWTError:
+        raw_text = await asyncio.wait_for(
+            websocket.receive_text(), timeout=AUTH_FRAME_TIMEOUT_SECONDS
+        )
+    except (asyncio.TimeoutError, WebSocketDisconnect, RuntimeError):
         return None
-    return db.get(User, user_id)
+
+    try:
+        message = json.loads(raw_text)
+    except (TypeError, ValueError):
+        return None
+
+    if not isinstance(message, dict) or message.get("type") != "AUTH":
+        return None
+    ticket = message.get("ticket")
+    if not isinstance(ticket, str) or not ticket:
+        return None
+    return ticket
+
+
+async def _reject_connection(websocket: WebSocket) -> None:
+    """Close without disclosing which check failed.
+
+    Authentication, room lookup, and membership all produce the same reason so a
+    socket cannot be used to probe which classroom codes exist.
+    """
+    try:
+        await websocket.close(
+            code=status.WS_1008_POLICY_VIOLATION, reason="Unauthorized"
+        )
+    except Exception:
+        pass
+
+
+async def _send_protocol_error(
+    websocket: WebSocket, room_code: str, code: str, message: str
+) -> None:
+    """Report a protocol problem without breaking the connection.
+
+    Documented policy: malformed or unsupported frames get an ERROR event and the
+    socket stays open, so a single bad message cannot tear down presence state.
+    """
+    try:
+        await websocket.send_json(
+            {
+                "type": "ERROR",
+                "roomId": room_code,
+                "senderId": "server",
+                "payload": {"code": code, "message": message},
+            }
+        )
+    except Exception:
+        pass
+
+
+async def _reject_event(
+    websocket: WebSocket,
+    room_code: str,
+    *,
+    code: str,
+    message: str,
+    event: str,
+    user_id: str,
+    room_id: str,
+    size_bytes: int | None = None,
+) -> None:
+    """Reject a frame and record safe metadata only.
+
+    Logs the event type, measured size, and identifiers - never the payload, which
+    can contain student work or an entire board scene.
+    """
+    _protocol_logger.info(
+        "ws_event_rejected code=%s event=%s bytes=%s user_id=%s room_id=%s",
+        code,
+        event,
+        size_bytes if size_bytes is not None else "-",
+        user_id,
+        room_id,
+    )
+    await _send_protocol_error(websocket, room_code, code, message)
+
+
+async def _admit_inbound_frame(
+    websocket: WebSocket,
+    room_code: str,
+    limit_key: str,
+    raw_text: str,
+) -> bool:
+    """Apply the payload ceiling and per-connection rate limit.
+
+    Returns False when the frame was rejected and the caller should skip it. Both
+    checks are non-fatal by design: a single oversized or rapid frame must not
+    drop a participant's session, so the socket stays open and only the offending
+    frame is discarded.
+    """
+    if len(raw_text.encode("utf-8")) > limits.WS_MAX_MESSAGE_BYTES:
+        _protocol_logger.info(
+            "ws_frame_rejected code=MESSAGE_TOO_LARGE scope=%s", limit_key
+        )
+        await _send_protocol_error(
+            websocket,
+            room_code,
+            "MESSAGE_TOO_LARGE",
+            "Message exceeds the maximum allowed size.",
+        )
+        return False
+
+    if not limits.limiter.check(
+        limit_key,
+        capacity=limits.WS_MESSAGE_BURST,
+        refill_per_second=limits.WS_MESSAGE_RATE_PER_SECOND,
+    ):
+        _protocol_logger.info("ws_frame_rejected code=RATE_LIMITED scope=%s", limit_key)
+        await _send_protocol_error(
+            websocket,
+            room_code,
+            "RATE_LIMITED",
+            "Too many messages; slow down.",
+        )
+        return False
+
+    return True
+
+
+async def _cleanup_admitted_connection(
+    room_id: str,
+    room_code: str,
+    user_id: str,
+    websocket: WebSocket,
+) -> None:
+    """Remove the socket and announce departure exactly once.
+
+    Runs from a ``finally`` block, so it executes for disconnects, protocol
+    faults, and unexpected exceptions alike. ``disconnect`` returns True only
+    when this call removed the user's last socket, which keeps the broadcasts
+    idempotent when a host has already evicted the participant.
+    """
+    fully_offline = room_manager.disconnect(room_id, user_id, websocket)
+    if not fully_offline:
+        return
+
+    room_manager.set_audio_state(room_id, user_id, False)
+    remaining_ids = room_manager.get_online_user_ids(room_id)
+    await room_manager.broadcast_to_room(
+        room_id,
+        {
+            "type": "AUDIO_STATE",
+            "roomId": room_code,
+            "senderId": user_id,
+            "payload": {"userId": user_id, "micEnabled": False},
+        },
+    )
+    await room_manager.broadcast_to_room(
+        room_id,
+        {
+            "type": "LEAVE_ROOM",
+            "roomId": room_code,
+            "senderId": user_id,
+            "payload": {"userId": user_id, "onlineUserIds": remaining_ids},
+        },
+    )
+    await room_manager.broadcast_to_room(
+        room_id,
+        {
+            "type": "USER_PRESENCE",
+            "roomId": room_code,
+            "senderId": "server",
+            "payload": {"onlineUserIds": remaining_ids, "refreshMembers": False},
+        },
+    )
+
+
+def _finite_float(value: Any, default: float) -> float | None:
+    """Coerce a client-supplied number, rejecting anything not finite.
+
+    ``float("abc")`` raises, and JSON permits ``NaN``/``Infinity``, which Python
+    parses happily but cannot serialise back to strict JSON. Both used to reach
+    the broadcast path, where a bad value either tore the sender's socket down or
+    poisoned every other client's state. Returning ``None`` lets the caller
+    answer with a protocol error instead.
+    """
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    if not math.isfinite(number):
+        return None
+    return number
 
 
 def _find_ws_room(db: Session, room_identifier: str) -> Room | None:
@@ -58,6 +294,22 @@ def _find_ws_room(db: Session, room_identifier: str) -> Room | None:
             )
         )
     )
+
+
+def _room_had_content(websocket: WebSocket, room_id: str) -> bool:
+    """Read the persisted "this room once had a board" marker."""
+    with _open_db(websocket) as db:
+        room = db.get(Room, room_id)
+        return bool(room.board_had_content) if room is not None else False
+
+
+def _mark_room_had_content(websocket: WebSocket, room_id: str) -> None:
+    """Persist the marker once, so a later restart is recognisable as a loss."""
+    with _open_db(websocket) as db:
+        room = db.get(Room, room_id)
+        if room is not None and not room.board_had_content:
+            room.board_had_content = True
+            db.commit()
 
 
 def _check_member_in_fresh_session(
@@ -87,8 +339,28 @@ async def _handle_waiting_socket(
 
     try:
         while True:
-            raw_message: Any = await websocket.receive_json()
+            raw_text = await websocket.receive_text()
+            if not await _admit_inbound_frame(
+                websocket, room_code, f"ws-wait:{canonical_room_id}:{user_id}", raw_text
+            ):
+                continue
+            try:
+                raw_message = json.loads(raw_text)
+            except (TypeError, ValueError):
+                await _send_protocol_error(
+                    websocket,
+                    room_code,
+                    "INVALID_MESSAGE",
+                    "Message must be valid JSON.",
+                )
+                continue
             if not isinstance(raw_message, dict):
+                await _send_protocol_error(
+                    websocket,
+                    room_code,
+                    "INVALID_MESSAGE",
+                    "Message must be a JSON object.",
+                )
                 continue
             if raw_message.get("type") == "PING":
                 await websocket.send_json(
@@ -100,41 +372,67 @@ async def _handle_waiting_socket(
                     }
                 )
                 continue
-            await websocket.send_json(
-                {
-                    "type": "ERROR",
-                    "roomId": room_code,
-                    "senderId": "server",
-                    "payload": {
-                        "code": "WAITING_ADMISSION",
-                        "message": "Waiting for the host to admit you to the classroom.",
-                    },
-                }
+            # Waiting-room sockets remain restricted: anything other than PING is
+            # refused, so an unadmitted participant cannot read board state.
+            await _send_protocol_error(
+                websocket,
+                room_code,
+                "WAITING_ADMISSION",
+                "Waiting for the host to admit you to the classroom.",
             )
     except WebSocketDisconnect:
+        pass
+    except Exception as exc:
+        # Same rule as the admitted loop: a malformed frame must never escape and
+        # leave the socket registered, but the fault must be visible in logs.
+        _protocol_logger.warning(
+            "ws_waiting_fault error=%s user_id=%s room_id=%s",
+            type(exc).__name__,
+            user_id,
+            canonical_room_id,
+        )
+    finally:
         room_manager.disconnect_waiting(canonical_room_id, user_id, websocket)
 
 
 @router.websocket("/ws/rooms/{room_id}")
-async def room_websocket(
-    websocket: WebSocket,
-    room_id: str,
-    token: str | None = Query(default=None),
-) -> None:
+async def room_websocket(websocket: WebSocket, room_id: str) -> None:
+    """Open a classroom socket.
+
+    Handshake (breaking change from the old ``?token=<jwt>`` form):
+
+    1. The server accepts the connection.
+    2. The client must send ``{"type": "AUTH", "ticket": "<ticket>"}`` as its very
+       first frame, within ``AUTH_FRAME_TIMEOUT_SECONDS``.
+    3. The ticket is redeemed once; unknown, expired, reused, or signed-out
+       tickets are rejected with a generic 1008 close.
+
+    No credential appears in the request URL, so nothing sensitive is written to
+    access logs.
+    """
+    await websocket.accept()
+
+    ticket = await _read_auth_ticket(websocket)
+    grant = ticket_store.consume(ticket) if ticket else None
+    if grant is None:
+        await _reject_connection(websocket)
+        return
+
     with _open_db(websocket) as db:
-        user = _authenticate_ws_user(db, token)
-        if user is None:
-            await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Unauthorized")
+        user = db.get(User, grant.user_id)
+        if user is None or user.token_version != grant.token_version:
+            # The session was signed out after the ticket was issued.
+            await _reject_connection(websocket)
             return
 
         room = _find_ws_room(db, room_id)
         if room is None or not room.active:
-            await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Room not found")
+            await _reject_connection(websocket)
             return
 
         member = get_room_member(db, room.id, user.id)
         if member is None:
-            await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Forbidden")
+            await _reject_connection(websocket)
             return
 
         canonical_room_id = room.id
@@ -142,6 +440,10 @@ async def room_websocket(
         user_id = user.id
         user_name = user.name
         admission_status = member.admission_status
+        # Host-only actions are authorized by ownership, never by the member's
+        # role label. Ownership is immutable in this application.
+        is_host = room.owner_id == user.id
+        had_content = bool(room.board_had_content)
 
     if admission_status != "ADMITTED":
         await _handle_waiting_socket(websocket, canonical_room_id, room_code, user_id)
@@ -163,6 +465,7 @@ async def room_websocket(
                 "audioStates": room_manager.get_audio_states(canonical_room_id),
                 "version": snapshot_version,
                 "onlineUserIds": online_ids,
+                **_snapshot_metadata(had_content, snapshot_elements),
             },
         }
     )
@@ -195,11 +498,42 @@ async def room_websocket(
 
     try:
         while True:
-            raw_message: Any = await websocket.receive_json()
+            raw_text = await websocket.receive_text()
+            if not await _admit_inbound_frame(
+                websocket,
+                room_code,
+                f"ws:{canonical_room_id}:{user_id}",
+                raw_text,
+            ):
+                continue
+            try:
+                raw_message = json.loads(raw_text)
+            except (TypeError, ValueError):
+                await _send_protocol_error(
+                    websocket,
+                    room_code,
+                    "INVALID_MESSAGE",
+                    "Message must be valid JSON.",
+                )
+                continue
             if not isinstance(raw_message, dict):
+                await _send_protocol_error(
+                    websocket,
+                    room_code,
+                    "INVALID_MESSAGE",
+                    "Message must be a JSON object.",
+                )
                 continue
 
             event_type = raw_message.get("type")
+            if event_type not in SUPPORTED_CLIENT_EVENTS:
+                await _send_protocol_error(
+                    websocket,
+                    room_code,
+                    "UNSUPPORTED_EVENT",
+                    "Unsupported event type.",
+                )
+                continue
             payload = raw_message.get("payload")
             if not isinstance(payload, dict):
                 payload = {}
@@ -247,6 +581,9 @@ async def room_websocket(
                             "audioStates": room_manager.get_audio_states(canonical_room_id),
                             "version": version,
                             "onlineUserIds": room_manager.get_online_user_ids(canonical_room_id),
+                            **_snapshot_metadata(
+                                _room_had_content(websocket, canonical_room_id), elements
+                            ),
                         },
                     }
                 )
@@ -274,20 +611,85 @@ async def room_websocket(
 
                 elements = payload.get("elements")
                 if not isinstance(elements, list):
-                    await websocket.send_json(
-                        {
-                            "type": "ERROR",
-                            "roomId": room_code,
-                            "senderId": "server",
-                            "payload": {
-                                "code": "INVALID_PAYLOAD",
-                                "message": "BOARD_UPDATE requires an elements list.",
-                            },
-                        }
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="BOARD_UPDATE requires an elements list.",
+                        event="BOARD_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                # Structural validation before any mutation: a board update either
+                # applies in full or is refused, never partially applied.
+                if len(elements) > limits.BOARD_MAX_ELEMENTS:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="BOARD_LIMIT_EXCEEDED",
+                        message=(
+                            f"Board exceeds the {limits.BOARD_MAX_ELEMENTS} element limit."
+                        ),
+                        event="BOARD_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        size_bytes=len(elements),
+                    )
+                    continue
+
+                if not all(
+                    isinstance(element, dict) and isinstance(element.get("id"), str)
+                    for element in elements
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="Every board element must be an object with a string id.",
+                        event="BOARD_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                board_bytes = room_manager.serialized_size(elements)
+                if board_bytes > limits.BOARD_UPDATE_MAX_BYTES:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="BOARD_LIMIT_EXCEEDED",
+                        message="Board update exceeds the maximum payload size.",
+                        event="BOARD_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        size_bytes=board_bytes,
+                    )
+                    continue
+
+                prospective_bytes = room_manager.projected_state_bytes(
+                    canonical_room_id, board=elements
+                )
+                if prospective_bytes > limits.ROOM_SNAPSHOT_MAX_BYTES:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="ROOM_STATE_LIMIT_EXCEEDED",
+                        message="Room state limit reached. Remove some content to continue.",
+                        event="BOARD_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        size_bytes=prospective_bytes,
                     )
                     continue
 
                 version = room_manager.update_snapshot(canonical_room_id, elements)
+                if elements and not had_content:
+                    # Record once that this room has held content, so a later
+                    # restart reports a loss instead of "legitimately empty".
+                    _mark_room_had_content(websocket, canonical_room_id)
+                    had_content = True
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
                     {
@@ -325,16 +727,38 @@ async def room_websocket(
 
                 strokes = payload.get("strokes")
                 if not isinstance(strokes, list):
-                    await websocket.send_json(
-                        {
-                            "type": "ERROR",
-                            "roomId": room_code,
-                            "senderId": "server",
-                            "payload": {
-                                "code": "INVALID_PAYLOAD",
-                                "message": "HIGHLIGHT_UPDATE requires a strokes list.",
-                            },
-                        }
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="HIGHLIGHT_UPDATE requires a strokes list.",
+                        event="HIGHLIGHT_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                prospective_layer = (
+                    {"userId": user_id, "userName": user_name, "strokes": strokes}
+                    if strokes
+                    else None
+                )
+                if (
+                    room_manager.projected_state_bytes(
+                        canonical_room_id,
+                        highlight_for=(user_id, prospective_layer),
+                    )
+                    > limits.ROOM_SNAPSHOT_MAX_BYTES
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="ROOM_STATE_LIMIT_EXCEEDED",
+                        message="Room state limit reached. Clear some highlights to continue.",
+                        event="HIGHLIGHT_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        size_bytes=room_manager.serialized_size(strokes),
                     )
                     continue
 
@@ -365,7 +789,7 @@ async def room_websocket(
                 if (
                     fresh_member is None
                     or fresh_member.admission_status != "ADMITTED"
-                    or fresh_member.role != "EDUCATOR"
+                    or not is_host
                 ):
                     await websocket.send_json(
                         {
@@ -425,7 +849,7 @@ async def room_websocket(
                 if (
                     fresh_member is None
                     or fresh_member.admission_status != "ADMITTED"
-                    or fresh_member.role != "EDUCATOR"
+                    or not is_host
                 ):
                     await websocket.send_json(
                         {
@@ -476,7 +900,7 @@ async def room_websocket(
                 if (
                     fresh_member is None
                     or fresh_member.admission_status != "ADMITTED"
-                    or fresh_member.role != "EDUCATOR"
+                    or not is_host
                 ):
                     await websocket.send_json(
                         {
@@ -583,11 +1007,52 @@ async def room_websocket(
                     "id": raw_eq["id"],
                     "type": "equation",
                     "latex": normalized_latex,
-                    "x": float(raw_eq.get("x", 200)),
-                    "y": float(raw_eq.get("y", 200)),
-                    "scale": max(0.6, min(3.0, float(raw_eq.get("scale", 1.1)))),
-                    "rotation": float(raw_eq.get("rotation", 0)),
                 }
+                x = _finite_float(raw_eq.get("x"), 200.0)
+                y = _finite_float(raw_eq.get("y"), 200.0)
+                scale = _finite_float(raw_eq.get("scale"), 1.1)
+                rotation = _finite_float(raw_eq.get("rotation"), 0.0)
+                if x is None or y is None or scale is None or rotation is None:
+                    # Documented policy: a bad payload gets an ERROR and the
+                    # socket stays open. Coercing inline raised ValueError, which
+                    # escaped to the connection handler and dropped the sender.
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="Equation position, scale, and rotation must be finite numbers.",
+                        event="EQUATION_CREATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                equation_obj.update(
+                    {
+                        "x": x,
+                        "y": y,
+                        "scale": max(0.6, min(3.0, scale)),
+                        "rotation": rotation,
+                    }
+                )
+                if (
+                    room_manager.projected_state_bytes(
+                        canonical_room_id, extra_equation=equation_obj
+                    )
+                    > limits.ROOM_SNAPSHOT_MAX_BYTES
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="ROOM_STATE_LIMIT_EXCEEDED",
+                        message="Room state limit reached. Remove some equations to continue.",
+                        event="EQUATION_CREATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        size_bytes=room_manager.serialized_size(equation_obj),
+                    )
+                    continue
+
                 room_manager.add_equation(canonical_room_id, equation_obj)
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
@@ -625,11 +1090,32 @@ async def room_websocket(
                 if not isinstance(eq_id, str) or not eq_id:
                     continue
                 patch: dict[str, Any] = {}
+                invalid_numeric = False
                 for coord in ("x", "y", "rotation"):
-                    if coord in payload and isinstance(payload[coord], (int, float)):
-                        patch[coord] = float(payload[coord])
-                if "scale" in payload and isinstance(payload["scale"], (int, float)):
-                    patch["scale"] = max(0.6, min(3.0, float(payload["scale"])))
+                    if coord not in payload:
+                        continue
+                    number = _finite_float(payload[coord], 0.0)
+                    if number is None:
+                        invalid_numeric = True
+                        break
+                    patch[coord] = number
+                if "scale" in payload and not invalid_numeric:
+                    scale = _finite_float(payload["scale"], 1.0)
+                    if scale is None:
+                        invalid_numeric = True
+                    else:
+                        patch["scale"] = max(0.6, min(3.0, scale))
+                if invalid_numeric:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="Object position, scale, and rotation must be finite numbers.",
+                        event="OBJECT_MOVED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
                 if "latex" in payload and isinstance(payload["latex"], str):
                     valid, normalized_latex, error_msg = validate_latex_expression(
                         payload["latex"]
@@ -699,43 +1185,24 @@ async def room_websocket(
                     )
 
     except WebSocketDisconnect:
-        fully_offline = room_manager.disconnect(canonical_room_id, user_id, websocket)
-        if fully_offline:
-            room_manager.set_audio_state(canonical_room_id, user_id, False)
-            remaining_ids = room_manager.get_online_user_ids(canonical_room_id)
-            await room_manager.broadcast_to_room(
-                canonical_room_id,
-                {
-                    "type": "AUDIO_STATE",
-                    "roomId": room_code,
-                    "senderId": user_id,
-                    "payload": {
-                        "userId": user_id,
-                        "micEnabled": False,
-                    },
-                },
-            )
-            await room_manager.broadcast_to_room(
-                canonical_room_id,
-                {
-                    "type": "LEAVE_ROOM",
-                    "roomId": room_code,
-                    "senderId": user_id,
-                    "payload": {
-                        "userId": user_id,
-                        "onlineUserIds": remaining_ids,
-                    },
-                },
-            )
-            await room_manager.broadcast_to_room(
-                canonical_room_id,
-                {
-                    "type": "USER_PRESENCE",
-                    "roomId": room_code,
-                    "senderId": "server",
-                    "payload": {
-                        "onlineUserIds": remaining_ids,
-                        "refreshMembers": False,
-                    },
-                },
+        pass
+    except Exception as exc:
+        # A defect on a single connection must not propagate into the server
+        # loop. It must not vanish either: this handler used to `pass` silently,
+        # so a dropped participant left no trace anywhere. Log the exception
+        # *type* and identifiers only - never the frame or its payload.
+        _protocol_logger.warning(
+            "ws_connection_fault error=%s user_id=%s room_id=%s",
+            type(exc).__name__,
+            user_id,
+            canonical_room_id,
+        )
+    finally:
+        # Unconditional: covers clean disconnects, protocol faults, and crashes.
+        # The shield matters: when a client vanishes, the server cancels this
+        # task, and an unshielded await here would be aborted mid-cleanup,
+        # leaving the user permanently "online" and never sending LEAVE_ROOM.
+        with anyio.CancelScope(shield=True):
+            await _cleanup_admitted_connection(
+                canonical_room_id, room_code, user_id, websocket
             )

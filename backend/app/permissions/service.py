@@ -35,11 +35,19 @@ def require_admitted_member(db: Session, room_id: str, user_id: str) -> RoomMemb
 
 
 def require_room_educator(db: Session, room: Room, user: User) -> RoomMember:
+    """Require that the caller owns the classroom.
+
+    Authorization is based on ``Room.owner_id`` only. The previous version also
+    accepted any member whose row said ``role == "EDUCATOR"``, which would grant
+    host powers to a non-owner the moment co-teachers or role editing existed.
+    There is no co-host concept in the data model today, so ownership is the
+    only correct signal.
+    """
     member = require_admitted_member(db, room.id, user.id)
-    if room.owner_id != user.id and member.role != "EDUCATOR":
+    if room.owner_id != user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only the classroom educator can perform this action.",
+            detail="Only the classroom owner can perform this action.",
         )
     return member
 

@@ -1,0 +1,275 @@
+# Security and Configuration Model
+
+This document describes the controls implemented across Milestone 2, the
+reasoning behind them, and what is deliberately still missing.
+
+## 1. Identity and sessions
+
+| Control | Implementation |
+| --- | --- |
+| Password storage | scrypt, per-user 16-byte salt, `n=2^14, r=8, p=1`, constant-time comparison |
+| Access tokens | HS256 JWT with `sub`, `role`, `ver`, `iat`, `exp` |
+| Token lifetime | `JWT_EXPIRE_MINUTES` (default 480 = 8 hours); no refresh tokens |
+| Revocation | `POST /auth/logout` increments `users.token_version`; every token carries the version it was issued with, so all outstanding tokens die immediately |
+| Signing secret | **Required.** Startup fails if `JWT_SECRET_KEY` is missing, shorter than 32 characters, or equal to a previously published default |
+| Unknown-account login | Always performs one scrypt derivation, so a missing account does not answer measurably faster |
+
+Public registration always creates a **student**. Teacher accounts are
+provisioned out of band:
+
+```bash
+cd backend
+export JWT_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+.venv/bin/python -m app.cli provision-teacher \
+  --email teacher@school.edu --name "A. Teacher"
+```
+
+The command creates the account, or promotes an existing student and bumps their
+token version so old sessions must re-authenticate.
+
+## 2. Session access policy
+
+- A teacher creates a **session** (room). `room_code` is a human-readable label
+  (`MATH-1234`) and is **not** a credential.
+- Entry requires an **invitation token**: 32 bytes of entropy
+  (`secrets.token_urlsafe(32)`), stored only as a SHA-256 hash.
+- `POST /rooms/{id}/invitations` issues a new token and revokes the previous one.
+  The plaintext is returned exactly once.
+- `DELETE /rooms/{id}/invitations` revokes all active invitations.
+- Invitations expire after `INVITATION_TTL_HOURS` (default 24) and stop working
+  when the session ends.
+- A valid invitation only places the student in the **waiting room**. Board
+  content requires the owner to admit them.
+- Waiting entries are pruned after `WAITING_ENTRY_TTL_MINUTES` (default 30), and
+  the queue is capped at `WAITING_ROOM_CAPACITY` (default 50).
+- **Denial is persistent.** A denial is written to `room_join_denials` before the
+  member row is deleted, and `POST /rooms/join` consults it. Without that record
+  the next join with a still-valid invitation re-created a WAITING entry, so the
+  host had to deny the same student repeatedly. Denial is scoped to the room and
+  lasts for its lifetime; a teacher who changes their mind starts a new session.
+  Rejoining after *removal* (rather than denial) still works, and returns the
+  student to the waiting room.
+- Host actions (admit, deny, remove, end, permissions, invitations) require
+  `Room.owner_id == user.id`. Membership role labels are never trusted for this.
+
+Unknown, expired, revoked, and session-ended invitations all return the same
+generic `404`. Absent rooms and rooms the caller cannot see also return the same
+`404`, so responses cannot be used to enumerate sessions.
+
+## 3. Real-time channel
+
+- The WebSocket URL carries **no credential**. The client exchanges its bearer
+  token for a single-use ticket (`POST /auth/ws-ticket`), then sends
+  `{"type":"AUTH","ticket":"…"}` as the first frame within 10 seconds.
+- Tickets are opaque, expire after 60 seconds, are redeemed atomically, and are
+  bound to the user's `token_version`, so logout invalidates unused tickets.
+- Authorization is re-read from the database for **every** inbound message.
+- Waiting-room sockets only accept `PING`; anything else returns
+  `WAITING_ADMISSION`, so an unadmitted participant cannot read board state.
+- Malformed frames produce an `ERROR` and keep the socket open; teardown runs in
+  a cancellation-shielded `finally`, so presence cannot be left stale.
+- Client-supplied numbers (`x`, `y`, `scale`, `rotation` on equations and object
+  moves) must be finite. `NaN`/`Infinity` and non-numeric values are rejected
+  with `INVALID_PAYLOAD` rather than coerced, because `float("abc")` used to
+  raise out of the receive loop and drop the sender's connection silently.
+- A fault inside a connection handler is logged as `ws_connection_fault` /
+  `ws_waiting_fault` with the exception type and identifiers - never the frame.
+- Ending a session notifies and closes every admitted and waiting socket, then
+  releases the room's board, equations, highlights, and audio flags.
+
+## 4. Payload budgets
+
+| Limit | Default | Variable |
+| --- | --- | --- |
+| Frame size | 2,000,000 B | `WS_MAX_MESSAGE_BYTES` |
+| Board update | 1,000,000 B | `BOARD_UPDATE_MAX_BYTES` |
+| Board elements | 5,000 | `BOARD_MAX_ELEMENTS` |
+| Aggregate room state | 4,000,000 B | `ROOM_SNAPSHOT_MAX_BYTES` |
+| Message rate | 30/s, burst 60 | `WS_MESSAGE_RATE_PER_SECOND`, `WS_MESSAGE_BURST` |
+
+Budgets are checked **before** shared state is touched, so a rejected message is
+discarded whole. Board budgets were derived from measured payloads: a typical
+100-element board is ~57 KB, a heavy 606-element board (with freehand strokes)
+~363 KB, and an extreme 1,510-element board ~890 KB.
+
+## 5. Snapshot authority and state loss
+
+The server holds board state in memory only. Snapshots therefore carry explicit
+authority metadata:
+
+```json
+{ "authority": "server", "epoch": "<process id>", "version": 7, "stateLost": false }
+```
+
+- `epoch` changes when the server process restarts.
+- `stateLost` is true when the database says the room once held content but this
+  process has none — i.e. the board was lost with the previous process.
+- `version` is only comparable **within one epoch**. A restart resets the counter,
+  so the client compares versions only inside an epoch; across epochs it treats
+  the incoming snapshot as authoritative: empty means loss, different content
+  means a conflict for the user to resolve, identical content applies silently.
+  (Comparing across epochs marked every post-restart snapshot "stale" and froze
+  clients on outdated content.)
+- Ordering uses **this server counter**, never Excalidraw's `getSceneVersion`.
+  The scene version is a hash of element versions and drops when elements are
+  deleted, so ordering on it mis-classified legitimate snapshots as stale. The
+  scene version is still used for the one question it answers correctly: "are
+  these two boards the same content?" during conflict resolution.
+
+The client never silently ignores an empty authoritative snapshot. When the
+server is empty and the local board has content it raises a visible banner with
+three explicit choices: **Upload my board**, **Reload from server**, **Retry
+sync**. Nothing is erased or overwritten without the user choosing.
+
+**Durable lesson storage is not implemented.** A restart loses the board, and the
+UI says so rather than implying recovery. The `Room.board_had_content` marker and
+the `lessons` table are the integration points for Milestone 6.
+
+## 6. Logging and redaction
+
+- `mathclass.request` logs method, path (never the query string), status,
+  duration, and a request id.
+- `mathclass.audit` records security-relevant actions: `session_created`,
+  `join_requested`, `member_admitted`, `member_denied`, `member_removed`,
+  `permissions_changed`, `write_revoked_all`, `meeting_ended`,
+  `invitation_created`, `invitations_revoked`, `login_succeeded`,
+  `login_failed`, `logout`, `account_registered`, `teacher_provisioned`.
+- `mathclass.protocol` records rejected frames with the code, event type,
+  measured size, and identifiers — never the payload.
+- Redaction is attached to log **handlers**, not to loggers. Python applies a
+  logger filter only to records emitted by that logger directly, so every named
+  logger in this app bypassed a root-logger filter. Handlers (including uvicorn's,
+  which are created before the app starts) now carry the filter.
+- A `RedactingFormatter` scrubs the fully rendered record, so credentials inside
+  exception tracebacks are removed as well — a filter alone only sees
+  `record.getMessage()`, before the traceback is appended.
+- Rules cover `Bearer …` headers, JWT-shaped strings, `token=`/`password=`/
+  `secret=`/`ticket=`/`authorization=` pairs, and JSON credential fields.
+- Request logs contain the **path only**, never the query string.
+
+## 7. HTTP headers and documentation exposure
+
+Every response carries:
+
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: no-referrer`
+- `Cross-Origin-Opener-Policy: same-origin`
+- `Cross-Origin-Resource-Policy: same-origin`
+- `Permissions-Policy: camera=(), geolocation=(), payment=()`
+- `Content-Security-Policy` — `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` for API routes
+- `Strict-Transport-Security` only when `ENABLE_HSTS=true`
+
+`/docs`, `/redoc`, and `/openapi.json` are **enabled in development and disabled
+when `APP_ENV=production`**, unless `ENABLE_API_DOCS=true` explicitly opts back
+in. Documentation routes use a separate CSP that allows the Swagger CDN and
+inline styles, which those UIs require; the API CSP allows neither.
+
+### Content-Security-Policy for the frontend
+
+The SPA is served separately from the API, so its CSP belongs on the static host,
+not on these responses. The policy is generated by
+`frontend/src/security/csp.ts` and injected into the production HTML by a Vite
+plugin when `VITE_CSP=1`:
+
+```
+default-src 'self';
+script-src 'self' blob: 'wasm-unsafe-eval';
+worker-src 'self' blob: data:;
+style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob:;
+font-src 'self' data: https://esm.sh;
+connect-src 'self' <api-origin> <ws-origin>;
+object-src 'none';
+base-uri 'none';
+form-action 'self'
+```
+
+Each allowance was measured against the production bundle, not assumed:
+
+| Allowance | Evidence |
+| --- | --- |
+| `worker-src blob: data:` | `image-blob-reduce` builds workers from `data:text/javascript;base64,…` and blob URLs |
+| `script-src blob:` | the main bundle calls `new Worker(e, {type:'module'})` |
+| `script-src 'wasm-unsafe-eval'` | Excalidraw compiles a WASM codec while decoding a pasted image; without it the console logs `script-src blocked wasm-eval`. Permits WASM only — `eval`/`new Function` remain blocked |
+| `style-src 'unsafe-inline'` | 5 × `createElement('style')` — Excalidraw injects styles at runtime |
+| `font-src data:` | MathLive embeds `data:font/woff2;base64,…` faces |
+| `font-src https://esm.sh` | Excalidraw 0.18 resolves its handwriting/UI fonts to `https://esm.sh/@excalidraw/excalidraw@<ver>/dist/prod/fonts/…` and always appends that CDN as a fallback. Blocking it made every font request fail (460 blocked requests, text in a fallback face). Self-hosting was tried first: `EXCALIDRAW_ASSET_PATH` is ignored for these URLs, so the CDN has to be allowed |
+| `img-src blob: data:` | pasted images and canvas exports |
+| no `'unsafe-eval'` | the bundle contains zero `eval(` / `new Function` |
+
+`frame-ancestors` cannot be delivered by a `<meta>` tag, so it must come from the
+HTTP response header at the edge (the API already sends it).
+
+**Browser-verified, still opt-in.** The policy was exercised in headless Chrome
+against a `VITE_CSP=1` production build with the real backend: load, teacher
+login, session creation, invitation issue, classroom load, student registration,
+invitation join, waiting room, admission, drawing with cross-client sync, LaTeX
+rendering on both clients, and an image paste through the real system clipboard.
+Result: **0 CSP violations, 0 page errors, 0 failed requests**. It stays opt-in
+because `connect-src` is baked from `VITE_API_URL` at build time, so each
+environment must build with its own API origin; enabling it by default would ship
+a policy pointing at `localhost`. The policy itself is also covered by unit tests
+(`src/security/csp.test.ts`).
+
+## 8. Decisions on known limitations
+
+Each item below is either fixed in Milestone 2 or explicitly deferred, with the
+milestone it belongs to. None is silently marked as resolved.
+
+| Issue | Decision | Where |
+| --- | --- | --- |
+| Malformed equation/object numbers dropped the sender's socket | **Fixed.** Finite-number validation with an `INVALID_PAYLOAD` error; the socket survives. | M2 |
+| Connection faults were swallowed with no log | **Fixed.** `ws_connection_fault` / `ws_waiting_fault` records exception type and ids only. | M2 |
+| Ending a session leaked its in-memory state and left sockets open | **Fixed.** `close_room` notifies, closes, and clears the room. | M2 |
+| Denial was not sticky | **Fixed.** `room_join_denials` outlives the member row and blocks re-entry for the room's lifetime. | M2 |
+| Snapshot ordering used the Excalidraw scene hash | **Fixed.** Ordering uses the server counter; the scene hash is used only for content equality. | M2 |
+| "Reload from server" discarded local work on a single click | **Fixed (mitigated).** The action now needs a second, explicitly labelled confirmation click; the banner still explains both choices. Richer recovery UX (side-by-side preview, undo) is deferred. | M2 (guard) / M5 (UX) |
+| CSP is opt-in | **Accepted, browser-verified.** A `VITE_CSP=1` production build was driven in headless Chrome through load, login, session creation, invitation join, waiting room, admission, drawing with cross-client sync, LaTeX rendering, and a real-clipboard image paste: 0 violations, 0 page errors. Two allowances were added as a result (`font-src https://esm.sh`, `script-src 'wasm-unsafe-eval'`); self-hosting the fonts was attempted and does not work because the library ignores `EXCALIDRAW_ASSET_PATH`. It stays opt-in because `connect-src` is baked from `VITE_API_URL` at build time, so each deployment must build with its own API origin. Enabling it per environment is a deployment step. | M11 |
+| Single-process in-memory rooms, tickets, and rate-limit buckets | **Accepted, deferred.** Correct for the current single-process deployment; `uvicorn --workers N` would partition rooms and multiply limits by N. Moving to a shared store is a scaling decision that belongs with deployment. | M11 |
+| Proxy address handling / trusted forwarded IPs | **Accepted, deferred.** Rate limiting keys on `request.client.host`. Behind a proxy, operators must run uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`; the app deliberately does not trust `X-Forwarded-For` on its own, because trusting it without a known proxy lets any client forge its own bucket key. Requires a real proxy topology to verify. | M11 |
+| No durable lessons | **Accepted, deferred.** Board content is lost on restart; the UI reports the loss instead of hiding it. `Room.board_had_content` and the `lessons` table are the integration points. | M6 |
+| No email delivery | **Accepted.** Invitations are links the teacher shares manually. | M3 |
+| Room codes are labels | **Accepted.** They no longer grant access; old `/classroom/MATH-####` links cannot join. | M2 (by design) |
+| Audio/WebRTC still present | **Accepted, deferred.** Still subject to the same authorization checks; removal is its own milestone. | M3 |
+
+## 9. Verification commands
+
+Run these from the repository root. They are the commands CI runs.
+
+```bash
+# Backend: locked install + full suite
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install --require-hashes -r requirements.lock
+.venv/bin/python -m pytest -q
+
+# Frontend: clean install, lint, tests, production build
+cd ../frontend
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
+```bash
+# CSP injection (opt-in) and inspection of the built HTML
+VITE_CSP=1 VITE_API_URL=https://api.example.edu npm run build
+grep -o 'Content-Security-Policy[^>]*' dist/index.html | head -1
+```
+
+```bash
+# Production-mode smoke test: headers present, docs closed
+cd ../backend
+APP_ENV=production \
+JWT_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+  .venv/bin/uvicorn app.main:app --port 8000
+
+curl -sI localhost:8000/health | grep -iE 'x-frame-options|content-security-policy|x-content-type-options'
+curl -s -o /dev/null -w '%{http_code}\n' localhost:8000/docs      # expect 404
+curl -s -o /dev/null -w '%{http_code}\n' localhost:8000/openapi.json  # expect 404
+```
+
+Expected: `pytest` reports 117 passed, `vitest` reports 44 passed, `/docs` and
+`/openapi.json` return 404 under `APP_ENV=production` unless
+`ENABLE_API_DOCS=true` is set explicitly.

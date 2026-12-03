@@ -1,0 +1,161 @@
+"""HTTP hardening: request correlation, security headers, and log redaction.
+
+Three concerns live here because they share one middleware pass:
+
+1. **Correlation.** Every request gets an id (client-supplied or generated) that
+   is attached to log records and echoed in ``X-Request-ID``.
+2. **Headers.** A restrictive default policy plus an explicitly relaxed one for
+   the interactive docs, which load assets from a CDN.
+3. **Redaction.** A logging filter that scrubs bearer tokens, JWTs, and
+   ``token=``/``password=`` style pairs before any handler writes them.
+
+Request paths are logged **without query strings**: a legacy client can still put
+a credential in a URL, and we must not copy it into the log.
+"""
+
+from contextvars import ContextVar
+import logging
+import re
+import time
+import uuid
+
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+
+from app.core.config import settings
+
+request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
+
+# API responses are JSON: they need no scripts, styles, frames, or forms.
+API_CSP = (
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
+    "form-action 'none'"
+)
+
+# Swagger UI / ReDoc ship their JS and CSS from jsDelivr and use inline styles.
+# This policy applies only to the documentation routes.
+DOCS_CSP = (
+    "default-src 'none'; "
+    "script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; "
+    "style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; "
+    "img-src 'self' data: https://fastapi.tiangolo.com; "
+    "font-src 'self' https://cdn.jsdelivr.net data:; "
+    "frame-ancestors 'none'; base-uri 'none'"
+)
+
+_DOC_PATHS = ("/docs", "/redoc", "/openapi.json")
+
+_REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
+    # Authorization: Bearer <jwt>
+    (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{8,}"), "Bearer [REDACTED]"),
+    # Any JWT-shaped string, even outside a header.
+    (
+        re.compile(r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
+        "[REDACTED_JWT]",
+    ),
+    # token=..., password=..., secret=..., ticket=... in query strings or logs
+    (
+        re.compile(
+            r"(?i)\b(token|password|secret|ticket|authorization|api[_-]?key)"
+            r"=([^&\s\"',}]+)"
+        ),
+        r"\1=[REDACTED]",
+    ),
+    # JSON bodies that echo a credential field
+    (
+        re.compile(
+            r'(?i)"(token|password|secret|ticket)"\s*:\s*"[^"]*"'
+        ),
+        r'"\1":"[REDACTED]"',
+    ),
+)
+
+
+def redact(text: str) -> str:
+    """Apply every redaction rule to a log line."""
+    for pattern, replacement in _REDACTIONS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+class RedactingFormatter(logging.Formatter):
+    """Formatter that redacts the *rendered* record.
+
+    A logger filter only sees ``record.getMessage()``; tracebacks and stack info
+    are added later by the formatter, so a token inside an exception message
+    would otherwise slip through. Redacting after formatting closes that gap.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        return redact(super().format(record))
+
+
+class RedactionFilter(logging.Filter):
+    """Scrub credentials from every record before it reaches a handler."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:  # pragma: no cover - defensive
+            return True
+        cleaned = redact(message)
+        if cleaned != message:
+            record.msg = cleaned
+            record.args = ()
+        return True
+
+
+class RequestContextFilter(logging.Filter):
+    """Attach the current request id to each record."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.request_id = request_id_var.get()
+        return True
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Add security headers and a correlation id to every HTTP response."""
+
+    async def dispatch(self, request: Request, call_next):
+        request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
+        token = request_id_var.set(request_id)
+        started = time.perf_counter()
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            self.apply(response, request.url.path)
+            return response
+        finally:
+            duration_ms = (time.perf_counter() - started) * 1000
+            # Path only: never the query string.
+            logging.getLogger("mathclass.request").info(
+                "request method=%s path=%s status=%s duration_ms=%.1f request_id=%s",
+                request.method,
+                request.url.path,
+                status_code,
+                duration_ms,
+                request_id,
+            )
+            request_id_var.reset(token)
+
+    @staticmethod
+    def apply(response, path: str) -> None:
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), geolocation=(), payment=()"
+        )
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            DOCS_CSP if path in _DOC_PATHS else API_CSP,
+        )
+        if settings.hsts_enabled:
+            response.headers.setdefault(
+                "Strict-Transport-Security",
+                "max-age=31536000; includeSubDomains",
+            )
+        response.headers.setdefault("X-Request-ID", request_id_var.get())

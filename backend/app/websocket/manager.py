@@ -1,4 +1,5 @@
 from collections import defaultdict
+import json
 from typing import Any
 
 from fastapi import WebSocket, status
@@ -25,13 +26,16 @@ class RoomConnectionManager:
         self._equations: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
     async def connect(self, room_id: str, user_id: str, websocket: WebSocket) -> None:
-        await websocket.accept()
+        """Register an already-accepted socket.
+
+        The route accepts the connection first so it can read the AUTH frame that
+        carries the ticket; accepting again here would raise.
+        """
         self._rooms[room_id][user_id].add(websocket)
 
     async def connect_waiting(
         self, room_id: str, user_id: str, websocket: WebSocket
     ) -> None:
-        await websocket.accept()
         self._waiting[room_id][user_id].add(websocket)
 
     def disconnect(self, room_id: str, user_id: str, websocket: WebSocket) -> bool:
@@ -50,13 +54,20 @@ class RoomConnectionManager:
         user_id: str,
         websocket: WebSocket,
     ) -> bool:
+        """Return True only when this call removed the user's last socket.
+
+        Returning False for an already-removed socket keeps cleanup idempotent:
+        a host-initiated removal followed by the handler's own teardown must not
+        broadcast LEAVE_ROOM twice.
+        """
         room_users = bucket.get(room_id)
         if not room_users:
-            return True
+            return False
         sockets = room_users.get(user_id)
-        if sockets and websocket in sockets:
-            sockets.remove(websocket)
-        if sockets is not None and len(sockets) == 0:
+        if not sockets or websocket not in sockets:
+            return False
+        sockets.remove(websocket)
+        if len(sockets) == 0:
             room_users.pop(user_id, None)
             if len(room_users) == 0:
                 bucket.pop(room_id, None)
@@ -161,6 +172,96 @@ class RoomConnectionManager:
         for uid in muted_ids:
             room_audio.pop(uid, None)
         return muted_ids
+
+    def clear_room(self, room_id: str) -> None:
+        """Drop in-memory state for a room.
+
+        Mirrors what a process restart does to a room's board, equations,
+        highlights, and audio flags. Used by ``close_room`` when a session ends
+        and by tests to exercise the state-loss path honestly.
+
+        Sockets are *not* detached here: callers that still hold connections
+        must close them first (``close_room`` does), otherwise presence
+        bookkeeping would be dropped while the sockets stay open.
+        """
+        self._snapshots.pop(room_id, None)
+        self._versions.pop(room_id, None)
+        self._equations.pop(room_id, None)
+        self._highlights.pop(room_id, None)
+        self._audio_states.pop(room_id, None)
+        self._waiting.pop(room_id, None)
+
+    async def close_room(self, room_id: str, message: dict[str, Any]) -> None:
+        """Notify and close every socket in a room, then release its state.
+
+        Ending a session used to leave the board, equations, highlights, and
+        audio flags resident for the lifetime of the process, and left sockets
+        open against a room that could no longer be joined. Both are fixed here:
+        the room is torn down once, in one place.
+        """
+        for bucket, disconnect in (
+            (self._rooms, self.disconnect),
+            (self._waiting, self.disconnect_waiting),
+        ):
+            for user_id, sockets in list((bucket.get(room_id) or {}).items()):
+                for websocket in list(sockets):
+                    try:
+                        await websocket.send_json(message)
+                        await websocket.close(code=status.WS_1000_NORMAL_CLOSURE)
+                    except Exception:
+                        pass
+                    disconnect(room_id, user_id, websocket)
+
+        self.clear_room(room_id)
+
+    @staticmethod
+    def serialized_size(value: Any) -> int:
+        """Size of a value as it would be stored, in bytes.
+
+        Used to enforce room budgets. Compact separators keep the estimate close
+        to what a client actually sends.
+        """
+        return len(json.dumps(value, separators=(",", ":"), default=str))
+
+    def projected_state_bytes(
+        self,
+        room_id: str,
+        *,
+        board: list[Any] | None = None,
+        extra_equation: dict[str, Any] | None = None,
+        highlight_for: tuple[str, dict[str, Any] | None] | None = None,
+    ) -> int:
+        """Size the room *would* have after the proposed change.
+
+        Callers check this against the aggregate budget **before** mutating, so a
+        rejected message leaves shared state untouched. Each argument describes a
+        replacement, not an addition, mirroring how the handlers behave.
+        """
+        total = 0
+
+        if board is not None:
+            total += self.serialized_size(board)
+        else:
+            total += self.serialized_size(self._snapshots.get(room_id, []))
+
+        equations = list(self._equations.get(room_id, []))
+        if extra_equation is not None:
+            equations = [
+                eq for eq in equations if eq.get("id") != extra_equation.get("id")
+            ]
+            equations.append(extra_equation)
+        total += self.serialized_size(equations)
+
+        highlights = dict(self._highlights.get(room_id, {}))
+        if highlight_for is not None:
+            user_id, layer = highlight_for
+            if layer is None:
+                highlights.pop(user_id, None)
+            else:
+                highlights[user_id] = layer
+        total += self.serialized_size(highlights)
+
+        return total
 
     async def send_to_admitted_user(
         self,

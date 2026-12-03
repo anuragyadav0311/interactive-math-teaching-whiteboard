@@ -43,6 +43,7 @@ import {
   buildMember,
   createInitialStoreState,
   createUserId,
+  extractInviteToken,
   generateRoomCode,
   loadStoreState,
   normalizeRoomCode,
@@ -277,13 +278,15 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     async (
       input: JoinRoomInput,
     ): Promise<{ room: ClassroomRoom; createdStub: boolean }> => {
-      const normalizedCode = normalizeRoomCode(input.roomCodeOrLink)
-
+      // Backend joins use the invitation token; the offline demo path still
+      // works on a local pseudo-code.
       if (isAuthenticated) {
-        const joined = await joinBackendRoom(normalizedCode)
+        const joined = await joinBackendRoom(extractInviteToken(input.roomCodeOrLink))
         upsertRoom(joined)
         return { room: joined, createdStub: false }
       }
+
+      const normalizedCode = normalizeRoomCode(input.roomCodeOrLink)
 
       const existing = state.rooms.find(
         (room) => room.roomCode.toUpperCase() === normalizedCode,

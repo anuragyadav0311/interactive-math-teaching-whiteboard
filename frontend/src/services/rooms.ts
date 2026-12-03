@@ -80,12 +80,29 @@ export async function fetchBackendRoom(roomId: string): Promise<ClassroomRoom> {
   return mapRoom(data)
 }
 
-export async function joinBackendRoom(roomId: string): Promise<ClassroomRoom> {
-  const data = await apiRequest<BackendRoom>(
-    `/rooms/${encodeURIComponent(roomId)}/join`,
+export async function joinBackendRoom(invitationToken: string): Promise<ClassroomRoom> {
+  // The invitation token is the credential; the room code is only a label.
+  const data = await apiRequest<BackendRoom>('/rooms/join', {
+    method: 'POST',
+    body: JSON.stringify({ token: invitationToken }),
+  })
+  return mapRoom(data)
+}
+
+export async function createRoomInvitation(
+  roomId: string,
+): Promise<{ token: string; expiresAt: string }> {
+  const data = await apiRequest<{ token: string; expires_at: string }>(
+    `/rooms/${encodeURIComponent(roomId)}/invitations`,
     { method: 'POST' },
   )
-  return mapRoom(data)
+  return { token: data.token, expiresAt: data.expires_at }
+}
+
+export async function revokeRoomInvitations(roomId: string): Promise<void> {
+  await apiRequest<void>(`/rooms/${encodeURIComponent(roomId)}/invitations`, {
+    method: 'DELETE',
+  })
 }
 
 export async function updateBackendMemberPermissions(

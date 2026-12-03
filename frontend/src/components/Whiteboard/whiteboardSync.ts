@@ -3,40 +3,132 @@ import {
   getSceneVersion,
 } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import {
+  adoptAuthorityState,
+  resolveSnapshotDecision,
+  type SnapshotDecision,
+} from './snapshotAuthority.ts'
+
+export { decideSnapshotAction } from './snapshotAuthority.ts'
+export type { SnapshotDecision } from './snapshotAuthority.ts'
 
 export type SceneElements = NonNullable<
   Parameters<ExcalidrawImperativeAPI['updateScene']>[0]['elements']
 >
 
+export interface SnapshotOptions {
+  isSnapshot?: boolean
+  stateLost?: boolean
+  epoch?: string
+  /**
+   * The server's monotonic board version for this snapshot.
+   *
+   * Omitted for live `BOARD_UPDATE` broadcasts, which the server has already
+   * ordered on the socket. Present for `BOARD_SNAPSHOT`, where it is the only
+   * correct basis for "is this older than what I already applied?".
+   */
+  serverVersion?: number
+}
+
 export class WhiteboardSyncController {
   private lastBroadcastVersion = -1
+  private lastAppliedServerVersion = -1
+  private lastEpoch: string | null = null
   private isApplyingRemote = false
   private pendingTimer: number | null = null
   private pendingElements: SceneElements | null = null
 
+  /**
+   * Apply an authoritative snapshot when it is safe to do so.
+   *
+   * Returns the decision taken so callers can surface conflicts instead of
+   * silently ignoring them (the previous behaviour).
+   */
   applyRemoteElements(
     api: ExcalidrawImperativeAPI | null,
-    rawElements: unknown[],
-    options: { isSnapshot?: boolean } = {},
+    rawElements: readonly unknown[],
+    options: SnapshotOptions = {},
+  ): SnapshotDecision {
+    const elements = rawElements as SceneElements
+
+    if (!api) {
+      return elements.length === 0 ? 'apply-empty' : 'apply'
+    }
+
+    // A live update carries no server version: it arrives on an ordered socket
+    // and the server has already accepted it as the new board. Mirroring it is
+    // the only way to stay converged - treating a remote clear as a "conflict"
+    // silently diverged this client from everyone else.
+    if (options.serverVersion === undefined) {
+      this.forceApply(api, elements)
+      return elements.length === 0 ? 'apply-empty' : 'apply'
+    }
+
+    const localElements = api.getSceneElementsIncludingDeleted()
+
+    const { decision } = resolveSnapshotDecision(
+      {
+        lastAppliedServerVersion: this.lastAppliedServerVersion,
+        lastEpoch: this.lastEpoch,
+      },
+      {
+        localCount: localElements.length,
+        localSceneVersion: getSceneVersion(localElements),
+        incomingCount: elements.length,
+        incomingSceneVersion: getSceneVersion(elements),
+        serverVersion: options.serverVersion,
+        stateLost: Boolean(options.stateLost),
+        epoch: options.epoch,
+      },
+    )
+
+    if (
+      decision === 'stale' ||
+      decision === 'state-lost' ||
+      decision === 'conflict-local-content'
+    ) {
+      // Keep the previous baseline: an unresolved conflict must stay visible on
+      // the next snapshot rather than being reclassified as "stale".
+      return decision
+    }
+
+    this.forceApply(api, elements)
+
+    const nextState = adoptAuthorityState(
+      {
+        lastAppliedServerVersion: this.lastAppliedServerVersion,
+        lastEpoch: this.lastEpoch,
+      },
+      decision,
+      options.epoch,
+      options.serverVersion,
+    )
+    this.lastAppliedServerVersion = nextState.lastAppliedServerVersion
+    this.lastEpoch = nextState.lastEpoch
+
+    return decision
+  }
+
+  /**
+   * Apply a snapshot regardless of local content. Used by explicit recovery.
+   *
+   * When `serverVersion` is supplied the authority baseline is adopted too, so
+   * the next snapshot is ordered against the board the user just accepted.
+   */
+  forceApply(
+    api: ExcalidrawImperativeAPI | null,
+    rawElements: readonly unknown[],
+    serverVersion?: number,
   ): void {
     if (!api) return
     const elements = rawElements as SceneElements
-    const localElements = api.getSceneElementsIncludingDeleted()
-
-    // An empty server snapshot must not erase strokes drawn before socket handshake finished
-    if (options.isSnapshot && elements.length === 0 && localElements.length > 0) {
-      return
-    }
-
-    const incomingVersion = getSceneVersion(elements)
-    const currentVersion = getSceneVersion(localElements)
-
-    if (incomingVersion === currentVersion && elements.length === localElements.length) {
-      return
-    }
+    const sceneVersion = getSceneVersion(elements)
 
     this.isApplyingRemote = true
-    this.lastBroadcastVersion = incomingVersion
+    this.lastBroadcastVersion = sceneVersion
+    if (serverVersion !== undefined) {
+      this.lastAppliedServerVersion = serverVersion
+    }
     try {
       api.updateScene({
         elements,

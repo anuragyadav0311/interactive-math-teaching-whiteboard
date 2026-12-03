@@ -1,7 +1,9 @@
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 import hashlib
 import hmac
 import os
+import secrets
 
 import jwt
 
@@ -39,11 +41,30 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return hmac.compare_digest(candidate, expected)
 
 
-def create_access_token(user_id: str, role: str) -> str:
+@lru_cache(maxsize=1)
+def _dummy_password_hash() -> str:
+    """A throwaway hash used only to equalise work for unknown-account logins."""
+    return hash_password(secrets.token_urlsafe(32))
+
+
+def verify_password_with_timing_parity(password: str, stored_hash: str | None) -> bool:
+    """Verify a password, or burn an equivalent derivation when no account exists.
+
+    Always performs exactly one scrypt derivation, so that "no such email" and
+    "wrong password" do not differ by a full hash computation.
+    """
+    if stored_hash is None:
+        verify_password(password, _dummy_password_hash())
+        return False
+    return verify_password(password, stored_hash)
+
+
+def create_access_token(user_id: str, role: str, token_version: int = 0) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user_id,
         "role": role,
+        "ver": token_version,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=settings.jwt_expire_minutes)).timestamp()),
     }

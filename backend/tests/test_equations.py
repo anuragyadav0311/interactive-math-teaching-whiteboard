@@ -1,5 +1,8 @@
 from fastapi.testclient import TestClient
 
+from api_helpers import join_with_invite, register_account
+from ws_helpers import room_socket
+
 
 def _register_user(
     client: TestClient,
@@ -8,17 +11,8 @@ def _register_user(
     email: str,
     role: str,
 ) -> tuple[str, str]:
-    res = client.post(
-        "/auth/register",
-        json={
-            "name": name,
-            "email": email,
-            "password": "StrongPassword123!",
-            "role": role,
-        },
-    )
-    assert res.status_code == 201
-    data = res.json()
+    # Public registration yields a STUDENT; teachers are provisioned separately.
+    data = register_account(client, name=name, email=email, role=role)
     return data["user"]["id"], data["access_token"]
 
 
@@ -106,11 +100,7 @@ def test_equation_realtime_sync_and_write_permissions(client: TestClient) -> Non
 
     for sid, stoken in ((stu1_id, stu1_token), (stu2_id, stu2_token)):
         assert (
-            client.post(
-                f"/rooms/{room_code}/join",
-                headers={"Authorization": f"Bearer {stoken}"},
-            ).status_code
-            == 200
+            join_with_invite(client, room_code, edu_token, stoken).status_code == 200
         )
         assert (
             client.post(
@@ -120,13 +110,11 @@ def test_equation_realtime_sync_and_write_permissions(client: TestClient) -> Non
             == 200
         )
 
-    with client.websocket_connect(f"/ws/rooms/{room_code}?token={edu_token}") as edu_ws:
+    with room_socket(client, room_code, edu_token) as edu_ws:
         _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
         _receive_until_type(edu_ws, "USER_PRESENCE")
 
-        with client.websocket_connect(
-            f"/ws/rooms/{room_code}?token={stu1_token}"
-        ) as stu1_ws:
+        with room_socket(client, room_code, stu1_token) as stu1_ws:
             stu1_snap = _receive_until_type(stu1_ws, "BOARD_SNAPSHOT")
             assert stu1_snap["payload"]["equations"] == []
             _receive_until_type(edu_ws, "USER_PRESENCE")
@@ -243,9 +231,7 @@ def test_equation_realtime_sync_and_write_permissions(client: TestClient) -> Non
             assert moved_evt["payload"]["latex"] == "E = mc^2"
 
             # Late joiner receives persisted equation in BOARD_SNAPSHOT
-            with client.websocket_connect(
-                f"/ws/rooms/{room_code}?token={stu2_token}"
-            ) as stu2_ws:
+            with room_socket(client, room_code, stu2_token) as stu2_ws:
                 stu2_snap = _receive_until_type(stu2_ws, "BOARD_SNAPSHOT")
                 assert len(stu2_snap["payload"]["equations"]) == 1
                 assert stu2_snap["payload"]["equations"][0]["latex"] == "E = mc^2"

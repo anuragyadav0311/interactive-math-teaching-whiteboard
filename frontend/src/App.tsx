@@ -27,7 +27,9 @@ function App() {
     } else if (route.name === 'dashboard') {
       document.title = `Classrooms | ${baseTitle}`
     } else if (route.name === 'join') {
-      document.title = `Join ${normalizeRoomCode(route.roomId)} | ${baseTitle}`
+      // Never put the invitation token in the document title: titles leak into
+      // history, tab strips, and screenshots.
+      document.title = `Join | ${baseTitle}`
     } else if (route.name === 'classroom') {
       document.title = `${activeClassroomTitle} | ${baseTitle}`
     }

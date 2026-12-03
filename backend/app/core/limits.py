@@ -1,0 +1,213 @@
+"""In-process rate limiting and payload budgets.
+
+## Why these numbers
+
+Board budgets are derived from measured Excalidraw payloads, not guessed. A
+representative `BOARD_UPDATE` (the full element array, as this app sends it)
+serialises to roughly:
+
+| Scenario | Elements | JSON bytes |
+| --- | --- | --- |
+| Quick sketch | 10 | 5.8 KB |
+| Typical board | 100 | 57 KB |
+| Busy lesson | 300 | 171 KB |
+| Heavy lesson (incl. freehand) | 606 | 363 KB |
+| Extreme (incl. 10 freehand strokes) | 1,510 | 890 KB |
+
+The per-update budget is therefore 1 MB - about 12% above the extreme case - and
+the frame budget is 2 MB so a legal board update always fits inside one frame.
+
+## Scope limitation
+
+All counters live in this process, exactly like room state. This is safe for the
+current single-process deployment and **must be revisited before running
+multiple workers**: with N workers each limit becomes effectively N times larger,
+because every worker keeps its own buckets. Moving to a shared store (Redis or
+equivalent) is deliberately deferred; the architecture does not justify it yet.
+"""
+
+from dataclasses import dataclass
+import math
+import os
+import threading
+import time
+
+from fastapi import HTTPException, status
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
+# --- WebSocket transport -------------------------------------------------------
+
+WS_MAX_MESSAGE_BYTES = _env_int("WS_MAX_MESSAGE_BYTES", 2_000_000)
+WS_MESSAGE_BURST = _env_int("WS_MESSAGE_BURST", 60)
+WS_MESSAGE_RATE_PER_SECOND = _env_float("WS_MESSAGE_RATE_PER_SECOND", 30.0)
+
+# --- Board payloads ------------------------------------------------------------
+
+# One BOARD_UPDATE carries the whole scene, so this is both the per-update and
+# the practical per-board budget. 1 MB covers the measured 890 KB extreme case.
+BOARD_UPDATE_MAX_BYTES = _env_int("BOARD_UPDATE_MAX_BYTES", 1_000_000)
+BOARD_MAX_ELEMENTS = _env_int("BOARD_MAX_ELEMENTS", 5_000)
+
+# Aggregate ceiling for everything a room holds in memory: board + equations +
+# highlight layers. Repeated small writes must not grow a room without bound.
+ROOM_SNAPSHOT_MAX_BYTES = _env_int("ROOM_SNAPSHOT_MAX_BYTES", 4_000_000)
+
+# --- HTTP ----------------------------------------------------------------------
+
+LOGIN_ATTEMPTS = _env_int("LOGIN_ATTEMPTS_PER_WINDOW", 10)
+LOGIN_WINDOW_SECONDS = _env_float("LOGIN_WINDOW_SECONDS", 60.0)
+
+# Per-account limits alone are bypassable by rotating the email on each attempt,
+# and every attempt costs one scrypt derivation. This address-wide ceiling caps
+# that work regardless of which accounts are targeted.
+LOGIN_IP_ATTEMPTS = _env_int("LOGIN_IP_ATTEMPTS_PER_WINDOW", 30)
+LOGIN_IP_WINDOW_SECONDS = _env_float("LOGIN_IP_WINDOW_SECONDS", 60.0)
+
+REGISTER_ATTEMPTS = _env_int("REGISTER_ATTEMPTS_PER_WINDOW", 10)
+REGISTER_WINDOW_SECONDS = _env_float("REGISTER_WINDOW_SECONDS", 60.0)
+
+JOIN_ATTEMPTS = _env_int("JOIN_ATTEMPTS_PER_WINDOW", 20)
+JOIN_WINDOW_SECONDS = _env_float("JOIN_WINDOW_SECONDS", 60.0)
+
+# Single-room reads back the roster and are the enumeration-sensitive lookup.
+ROOM_LOOKUP_ATTEMPTS = _env_int("ROOM_LOOKUP_ATTEMPTS_PER_WINDOW", 120)
+ROOM_LOOKUP_WINDOW_SECONDS = _env_float("ROOM_LOOKUP_WINDOW_SECONDS", 60.0)
+
+WS_TICKET_ATTEMPTS = _env_int("WS_TICKET_ATTEMPTS_PER_WINDOW", 30)
+WS_TICKET_WINDOW_SECONDS = _env_float("WS_TICKET_WINDOW_SECONDS", 60.0)
+
+# --- Access policy -------------------------------------------------------------
+
+# Invitation links are meant to be shared for one lesson, not kept forever.
+INVITATION_TTL_HOURS = _env_int("INVITATION_TTL_HOURS", 24)
+
+# Waiting-room guard rails. Entries older than the TTL are pruned so an
+# abandoned join request cannot hold a slot indefinitely.
+WAITING_ROOM_CAPACITY = _env_int("WAITING_ROOM_CAPACITY", 50)
+WAITING_ENTRY_TTL_MINUTES = _env_int("WAITING_ENTRY_TTL_MINUTES", 30)
+
+# Bound memory if many distinct keys appear (e.g. spoofed client addresses).
+_MAX_TRACKED_KEYS = 20_000
+_STALE_AFTER_SECONDS = 600.0
+
+
+@dataclass
+class _Bucket:
+    tokens: float
+    updated_at: float
+
+
+class RateLimiter:
+    """Token bucket keyed by an arbitrary string.
+
+    ``consume`` returns ``None`` when the caller may proceed, or the number of
+    seconds until a token is available. Buckets refill continuously, so a client
+    that stays under the sustained rate is never blocked, while bursts are capped
+    by ``capacity``.
+    """
+
+    def __init__(self) -> None:
+        self._buckets: dict[str, _Bucket] = {}
+        self._lock = threading.Lock()
+
+    def consume(
+        self, key: str, *, capacity: int, refill_per_second: float
+    ) -> float | None:
+        if capacity <= 0:
+            return 1.0
+        now = time.monotonic()
+        with self._lock:
+            bucket = self._buckets.get(key)
+            if bucket is None:
+                bucket = _Bucket(tokens=float(capacity), updated_at=now)
+                self._buckets[key] = bucket
+            else:
+                elapsed = max(0.0, now - bucket.updated_at)
+                bucket.tokens = min(
+                    float(capacity), bucket.tokens + elapsed * refill_per_second
+                )
+                bucket.updated_at = now
+
+            if bucket.tokens >= 1.0:
+                bucket.tokens -= 1.0
+                allowed = True
+                retry_after = None
+            else:
+                allowed = False
+                if refill_per_second > 0:
+                    retry_after = (1.0 - bucket.tokens) / refill_per_second
+                else:
+                    retry_after = 60.0
+
+            if len(self._buckets) > _MAX_TRACKED_KEYS:
+                self._prune_locked(now)
+
+        if allowed:
+            return None
+        return retry_after
+
+    def check(self, key: str, *, capacity: int, refill_per_second: float) -> bool:
+        return self.consume(
+            key, capacity=capacity, refill_per_second=refill_per_second
+        ) is None
+
+    def reset(self) -> None:
+        """Clear all buckets. Used by tests to isolate rate-limit state."""
+        with self._lock:
+            self._buckets.clear()
+
+    def _prune_locked(self, now: float) -> None:
+        cutoff = now - _STALE_AFTER_SECONDS
+        for key in [k for k, b in self._buckets.items() if b.updated_at < cutoff]:
+            self._buckets.pop(key, None)
+
+
+limiter = RateLimiter()
+
+
+def client_key(request, suffix: str) -> str:
+    """Build a rate-limit key from the caller's address.
+
+    Note: this trusts ``request.client``. Behind a reverse proxy that does not
+    rewrite the peer address, every user would share one bucket, so deployments
+    must set ``--proxy-headers`` and a trusted ``--forwarded-allow-ips``.
+    """
+    host = request.client.host if request.client else "unknown"
+    return f"{suffix}:{host}"
+
+
+def enforce_http_limit(
+    key: str,
+    *,
+    capacity: int,
+    window_seconds: float,
+    detail: str = "Too many requests. Please wait and try again.",
+) -> None:
+    refill = capacity / window_seconds if window_seconds > 0 else capacity
+    retry_after = limiter.consume(key, capacity=capacity, refill_per_second=refill)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=detail,
+            headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
+        )

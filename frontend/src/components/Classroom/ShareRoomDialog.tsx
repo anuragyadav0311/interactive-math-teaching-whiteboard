@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { buildShareableRoomUrl } from '../../store/classroomStore.ts'
+import { createRoomInvitation } from '../../services/rooms.ts'
+import { buildInviteUrl } from '../../store/classroomStore.ts'
 import type { ClassroomRoom } from '../../types/classroom.ts'
 
 interface ShareRoomDialogProps {
@@ -13,6 +14,31 @@ export function ShareRoomDialog({ room, open, onClose }: ShareRoomDialogProps) {
   const titleId = useId()
   const inputId = useId()
   const [copyStatus, setCopyStatus] = useState('')
+  const [shareUrl, setShareUrl] = useState('')
+  const [inviteError, setInviteError] = useState('')
+
+  // Invitation tokens are only ever returned once, at creation time, so opening
+  // this dialog issues a fresh link. Previous links for the room stop working.
+  useEffect(() => {
+    if (!open || !room) return
+    let active = true
+    createRoomInvitation(room.id)
+      .then(({ token }) => {
+        if (!active) return
+        setShareUrl(buildInviteUrl(token))
+        setInviteError('')
+      })
+      .catch(() => {
+        if (!active) return
+        setShareUrl('')
+        setInviteError(
+          'Could not create an invitation. Sign in as the room owner and try again.',
+        )
+      })
+    return () => {
+      active = false
+    }
+  }, [open, room])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -34,6 +60,8 @@ export function ShareRoomDialog({ room, open, onClose }: ShareRoomDialogProps) {
     const handleClose = () => {
       dialog.returnValue = ''
       setCopyStatus('')
+      setShareUrl('')
+      setInviteError('')
       onClose()
     }
 
@@ -74,8 +102,6 @@ export function ShareRoomDialog({ room, open, onClose }: ShareRoomDialogProps) {
     }
   }, [onClose])
 
-  const shareUrl = room ? buildShareableRoomUrl(room.roomCode) : ''
-
   const handleCopyLink = async () => {
     if (!shareUrl) return
     try {
@@ -105,9 +131,19 @@ export function ShareRoomDialog({ room, open, onClose }: ShareRoomDialogProps) {
 
         <div className="dialog-body">
           <div className="share-code-box">
-            <span className="share-code-label">Room Code</span>
-            <strong className="share-code-value">{room?.roomCode ?? ''}</strong>
+            <span className="share-code-label">Session</span>
+            <strong className="share-code-value">{room?.name ?? ''}</strong>
+            <p className="field-hint">
+              The room code ({room?.roomCode ?? ''}) is only a label. Students join
+              with the invitation link below, which is required and expires.
+            </p>
           </div>
+
+          {inviteError ? (
+            <p role="alert" className="error-banner">
+              {inviteError}
+            </p>
+          ) : null}
 
           <div className="field-group">
             <label htmlFor={inputId}>Shareable invite URL</label>

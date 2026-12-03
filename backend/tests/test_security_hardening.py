@@ -1,0 +1,270 @@
+"""Operational hardening tests (Batch 2.7): headers, docs gating, redaction."""
+
+import importlib
+import logging
+
+from fastapi.testclient import TestClient
+import pytest
+
+from app.core.config import load_settings
+from app.core.http_hardening import DOCS_CSP, API_CSP, redact
+from app.main import app
+
+from api_helpers import (
+    PASSWORD,
+    auth_headers,
+    create_room,
+    join_with_invite,
+    register_account,
+)
+
+
+def _teacher(client: TestClient, name: str, email: str) -> dict:
+    return register_account(client, name=name, email=email, role="EDUCATOR")
+
+
+def _student(client: TestClient, name: str, email: str) -> dict:
+    return register_account(client, name=name, email=email)
+
+
+# ---------------------------------------------------------------------------
+# Security headers
+# ---------------------------------------------------------------------------
+
+
+def test_api_responses_carry_security_headers(client: TestClient) -> None:
+    res = client.get("/health")
+
+    assert res.headers["X-Content-Type-Options"] == "nosniff"
+    assert res.headers["X-Frame-Options"] == "DENY"
+    assert res.headers["Referrer-Policy"] == "no-referrer"
+    assert res.headers["Cross-Origin-Opener-Policy"] == "same-origin"
+    assert "camera=()" in res.headers["Permissions-Policy"]
+    assert res.headers["Content-Security-Policy"] == API_CSP
+    assert res.headers["X-Request-ID"]
+
+
+def test_api_csp_forbids_frames_and_scripts(client: TestClient) -> None:
+    csp = client.get("/health").headers["Content-Security-Policy"]
+    assert "default-src 'none'" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "unsafe-inline" not in csp
+    assert "unsafe-eval" not in csp
+
+
+def test_docs_get_a_relaxed_but_scoped_csp(client: TestClient) -> None:
+    res = client.get("/docs")
+    assert res.status_code == 200
+    csp = res.headers["Content-Security-Policy"]
+    assert csp == DOCS_CSP
+    # Relaxed only where the documentation UI needs it.
+    assert "cdn.jsdelivr.net" in csp
+    assert "frame-ancestors 'none'" in csp
+
+
+def test_hsts_is_off_unless_explicitly_enabled(client: TestClient) -> None:
+    assert "Strict-Transport-Security" not in client.get("/health").headers
+
+
+def test_request_id_is_echoed(client: TestClient) -> None:
+    res = client.get("/health", headers={"X-Request-ID": "abc123"})
+    assert res.headers["X-Request-ID"] == "abc123"
+
+
+# ---------------------------------------------------------------------------
+# Documentation gating
+# ---------------------------------------------------------------------------
+
+
+def test_docs_enabled_in_development(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.delenv("ENABLE_API_DOCS", raising=False)
+    assert load_settings().docs_enabled is True
+
+
+def test_docs_disabled_by_default_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("ENABLE_API_DOCS", raising=False)
+    assert load_settings().docs_enabled is False
+
+
+def test_docs_can_be_forced_on_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("ENABLE_API_DOCS", "true")
+    assert load_settings().docs_enabled is True
+
+
+def test_production_app_does_not_serve_docs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reload config and app under production settings, then inspect the routes."""
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("ENABLE_API_DOCS", raising=False)
+
+    import app.core.config as config_module
+    import app.main as main_module
+
+    try:
+        # config must be reloaded first: main re-imports `settings` from it.
+        importlib.reload(config_module)
+        importlib.reload(main_module)
+
+        assert main_module.app.docs_url is None
+        assert main_module.app.redoc_url is None
+        assert main_module.app.openapi_url is None
+    finally:
+        monkeypatch.undo()
+        importlib.reload(config_module)
+        importlib.reload(main_module)
+
+
+# ---------------------------------------------------------------------------
+# Log redaction
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "Authorization: Bearer abc.def.ghi",
+        "connecting with eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N",
+        "GET /ws/rooms/MATH-1?token=supersecrettokenvalue",
+        '{"password": "hunter2", "token": "abc123"}',
+        "ticket=abcdef123456",
+    ],
+)
+def test_redaction_removes_credentials(raw: str) -> None:
+    cleaned = redact(raw)
+    assert "hunter2" not in cleaned
+    assert "supersecrettokenvalue" not in cleaned
+    assert "abc.def.ghi" not in cleaned
+    assert "abcdef123456" not in cleaned
+    assert "REDACTED" in cleaned
+
+
+def test_request_logging_never_includes_the_query_string(
+    client: TestClient, caplog
+) -> None:
+    with caplog.at_level(logging.INFO, logger="mathclass.request"):
+        client.get("/health?token=should-not-be-logged")
+
+    # Only our own access records matter here; the test HTTP client logs its own
+    # full URL, which is not part of the application's logging.
+    ours = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "mathclass.request"
+    ]
+    assert ours, "expected an application access log line"
+    assert all("should-not-be-logged" not in line for line in ours)
+    assert any("/health" in line for line in ours)
+
+
+def test_redaction_filter_scrubs_records() -> None:
+    from app.core.http_hardening import RedactionFilter
+
+    record = logging.LogRecord(
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="login attempt password=%s token=%s",
+        args=("hunter2", "abc123"),
+        exc_info=None,
+    )
+    RedactionFilter().filter(record)
+
+    rendered = record.getMessage()
+    assert "hunter2" not in rendered
+    assert "abc123" not in rendered
+
+
+# ---------------------------------------------------------------------------
+# Denial audit
+# ---------------------------------------------------------------------------
+
+
+def test_owner_can_deny_a_waiting_student(client: TestClient, caplog) -> None:
+    teacher = _teacher(client, "Deny Owner", "denyowner@mathclass.edu")
+    student = _student(client, "Deny Student", "denystudent@mathclass.edu")
+    room = create_room(client, teacher["access_token"])
+    code = room["room_code"]
+
+    join_with_invite(client, code, teacher["access_token"], student["access_token"])
+
+    with caplog.at_level(logging.INFO, logger="mathclass.audit"):
+        res = client.post(
+            f"/rooms/{code}/members/{student['user']['id']}/deny",
+            headers=auth_headers(teacher["access_token"]),
+        )
+    assert res.status_code == 204
+
+    assert any(
+        "action=member_denied" in r.getMessage() for r in caplog.records
+    )
+
+    members = client.get(
+        f"/rooms/{code}/members", headers=auth_headers(teacher["access_token"])
+    ).json()
+    assert all(m["user_id"] != student["user"]["id"] for m in members)
+
+
+def test_non_owner_cannot_deny(client: TestClient) -> None:
+    teacher = _teacher(client, "Deny Owner Two", "denyowner2@mathclass.edu")
+    first = _student(client, "Deny Student Two", "denystudent2@mathclass.edu")
+    second = _student(client, "Deny Student Three", "denystudent3@mathclass.edu")
+    room = create_room(client, teacher["access_token"])
+    code = room["room_code"]
+
+    join_with_invite(client, code, teacher["access_token"], first["access_token"])
+    join_with_invite(client, code, teacher["access_token"], second["access_token"])
+
+    res = client.post(
+        f"/rooms/{code}/members/{second['user']['id']}/deny",
+        headers=auth_headers(first["access_token"]),
+    )
+    assert res.status_code == 403
+
+
+def test_session_creation_is_audited(client: TestClient, caplog) -> None:
+    teacher = _teacher(client, "Audit Creator", "auditcreator@mathclass.edu")
+    with caplog.at_level(logging.INFO, logger="mathclass.audit"):
+        create_room(client, teacher["access_token"], "Audited Room")
+
+    assert any(
+        "action=session_created" in r.getMessage() for r in caplog.records
+    )
+
+
+# ---------------------------------------------------------------------------
+# Milestone 1 positive controls still hold
+# ---------------------------------------------------------------------------
+
+
+def test_passwords_are_salted_scrypt_hashes(client: TestClient) -> None:
+    from app.database.models import User
+
+    account = register_account(client, name="Hash Check", email="hashcheck@mathclass.edu")
+
+    with app.state.testing_session_factory() as db:
+        user = db.get(User, account["user"]["id"])
+        assert user is not None
+        stored = user.password_hash
+        assert stored != PASSWORD
+        assert stored.startswith("scrypt$")
+        parts = stored.split("$")
+        assert len(parts) == 3
+        # 16-byte salt and the 64-byte scrypt output, both hex encoded
+        assert len(parts[1]) == 32
+        assert len(parts[2]) == 128
+
+
+def test_roster_is_hidden_from_waiting_students(client: TestClient) -> None:
+    teacher = _teacher(client, "Roster Owner", "rosterowner@mathclass.edu")
+    student = _student(client, "Roster Student", "rosterstudent@mathclass.edu")
+    room = create_room(client, teacher["access_token"])
+    code = room["room_code"]
+
+    join = join_with_invite(client, code, teacher["access_token"], student["access_token"])
+    assert len(join.json()["members"]) == 1
+
+    res = client.get(f"/rooms/{code}/members", headers=auth_headers(student["access_token"]))
+    assert res.status_code == 403

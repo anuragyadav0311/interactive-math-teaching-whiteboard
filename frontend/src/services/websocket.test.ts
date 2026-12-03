@@ -1,0 +1,184 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  AUTH_FRAME_TYPE,
+  ClassroomWebSocketClient,
+  buildClassroomWebSocketUrl,
+  requestWebSocketTicket,
+} from './websocket.ts'
+
+/**
+ * Minimal stand-in for the browser WebSocket. Records what the client sends so
+ * the tests can assert the AUTH frame is the first thing on the wire.
+ */
+class FakeWebSocket {
+  static readonly OPEN = 1
+  static instances: FakeWebSocket[] = []
+
+  url: string
+  readyState = 0
+  sent: string[] = []
+  onopen: (() => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  onclose: ((event: { code: number }) => void) | null = null
+  onerror: (() => void) | null = null
+
+  constructor(url: string) {
+    this.url = url
+    FakeWebSocket.instances.push(this)
+  }
+
+  send(data: string): void {
+    this.sent.push(data)
+  }
+
+  close(code = 1000): void {
+    this.readyState = 3
+    this.onclose?.({ code })
+  }
+
+  /** Simulate the server accepting the connection. */
+  open(): void {
+    this.readyState = FakeWebSocket.OPEN
+    this.onopen?.()
+  }
+
+  /** Simulate the server dropping the connection with a given close code. */
+  drop(code: number): void {
+    this.readyState = 3
+    this.onclose?.({ code })
+  }
+}
+
+function jsonResponse(body: unknown, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+  }
+}
+
+const JWT = 'header.payload.signature-that-must-never-leak'
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+beforeEach(() => {
+  FakeWebSocket.instances = []
+  vi.stubGlobal('WebSocket', FakeWebSocket)
+  // The client uses window.setTimeout for reconnect backoff; alias window to the
+  // global object so vi's fake timers apply.
+  vi.stubGlobal('window', globalThis)
+  fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ticket: 'ticket-1', expires_in: 60 }))
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('buildClassroomWebSocketUrl', () => {
+  it('never carries a credential', () => {
+    const url = buildClassroomWebSocketUrl('MATH-401')
+    expect(url).toContain('/ws/rooms/MATH-401')
+    expect(url).not.toContain('token')
+    expect(url).not.toContain(JWT)
+    expect(url.startsWith('ws')).toBe(true)
+  })
+
+  it('encodes the room code', () => {
+    expect(buildClassroomWebSocketUrl('MATH 401')).toContain('MATH%20401')
+  })
+})
+
+describe('requestWebSocketTicket', () => {
+  it('posts to the ticket endpoint with the bearer token', async () => {
+    const ticket = await requestWebSocketTicket(JWT)
+
+    expect(ticket).toBe('ticket-1')
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain('/auth/ws-ticket')
+    expect(init.method).toBe('POST')
+    expect(init.headers.Authorization).toBe(`Bearer ${JWT}`)
+  })
+
+  it('surfaces a revoked session as a 401 ApiError', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ detail: 'nope' }, 401))
+    await expect(requestWebSocketTicket(JWT)).rejects.toMatchObject({ status: 401 })
+  })
+
+  it('rejects a malformed ticket response', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}))
+    await expect(requestWebSocketTicket(JWT)).rejects.toThrow()
+  })
+})
+
+describe('ClassroomWebSocketClient handshake', () => {
+  it('sends AUTH as the first frame and keeps the JWT out of the URL', async () => {
+    const onEvent = vi.fn()
+    const client = new ClassroomWebSocketClient('MATH-401', JWT, { onEvent })
+
+    client.connect()
+    await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1))
+
+    const socket = FakeWebSocket.instances[0]
+    expect(socket.url).not.toContain(JWT)
+    expect(socket.url).not.toContain('token')
+
+    socket.open()
+
+    expect(socket.sent).toHaveLength(1)
+    expect(JSON.parse(socket.sent[0])).toEqual({
+      type: AUTH_FRAME_TYPE,
+      ticket: 'ticket-1',
+    })
+  })
+
+  it('requests a fresh ticket for each reconnect attempt', async () => {
+    vi.useFakeTimers()
+    const client = new ClassroomWebSocketClient('MATH-401', JWT, { onEvent: vi.fn() })
+
+    client.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(FakeWebSocket.instances).toHaveLength(1)
+    FakeWebSocket.instances[0].open()
+
+    // Abnormal close (1006) triggers the backoff path.
+    FakeWebSocket.instances[0].drop(1006)
+    await vi.advanceTimersByTimeAsync(1500)
+
+    expect(FakeWebSocket.instances).toHaveLength(2)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[1][0]).toContain('/auth/ws-ticket')
+  })
+
+  it('stops retrying when the session is no longer valid', async () => {
+    vi.useFakeTimers()
+    const onStatusChange = vi.fn()
+    fetchMock.mockResolvedValue(jsonResponse({ detail: 'revoked' }, 401))
+
+    const client = new ClassroomWebSocketClient('MATH-401', JWT, {
+      onEvent: vi.fn(),
+      onStatusChange,
+    })
+
+    client.connect()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(FakeWebSocket.instances).toHaveLength(0)
+    expect(onStatusChange).toHaveBeenLastCalledWith('disconnected')
+  })
+
+  it('does not retry after an intentional disconnect', async () => {
+    vi.useFakeTimers()
+    const client = new ClassroomWebSocketClient('MATH-401', JWT, { onEvent: vi.fn() })
+
+    client.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    FakeWebSocket.instances[0].open()
+
+    client.disconnect()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(FakeWebSocket.instances).toHaveLength(1)
+  })
+})

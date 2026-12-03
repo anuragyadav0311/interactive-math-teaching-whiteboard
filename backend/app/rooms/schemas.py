@@ -13,6 +13,27 @@ class CreateRoomRequest(BaseModel):
     subject: str = Field(default="Mathematics", max_length=80)
 
 
+class JoinRoomRequest(BaseModel):
+    """Joining requires an invitation token; the room code is only a label."""
+
+    token: str = Field(min_length=8, max_length=200)
+
+
+class InvitationResponse(BaseModel):
+    """Returned once, at creation time. The token is never stored in plaintext."""
+
+    token: str
+    room_id: str
+    expires_at: datetime
+
+
+class InvitationStatusResponse(BaseModel):
+    room_id: str
+    active: bool
+    expires_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+
 class RoomMemberResponse(BaseModel):
     id: str
     room_id: str

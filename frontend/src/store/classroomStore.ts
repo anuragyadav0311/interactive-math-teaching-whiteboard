@@ -48,6 +48,24 @@ export function buildShareableRoomUrl(roomCode: string): string {
   return `${window.location.origin}/join/${encodeURIComponent(roomCode)}`
 }
 
+/**
+ * Accepts either a raw invitation token or a pasted invitation link and returns
+ * the token. Tokens are case-sensitive, so this deliberately does not normalise
+ * them the way room codes are normalised.
+ */
+export function extractInviteToken(input: string): string {
+  const trimmed = input.trim()
+  const urlMatch = trimmed.match(/\/(?:join|classroom)\/([A-Za-z0-9_-]+)/i)
+  return (urlMatch?.[1] ?? trimmed).trim()
+}
+
+export function buildInviteUrl(token: string): string {
+  if (typeof window === 'undefined') {
+    return `/join/${encodeURIComponent(token)}`
+  }
+  return `${window.location.origin}/join/${encodeURIComponent(token)}`
+}
+
 export function createInitialStoreState(): ClassroomStoreState {
   const educatorId = 'usr_educator_demo'
   const now = new Date().toISOString()

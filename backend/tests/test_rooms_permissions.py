@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from api_helpers import join_with_invite, register_account
+
 
 def _register_and_headers(
     client: TestClient,
@@ -8,17 +10,7 @@ def _register_and_headers(
     email: str,
     role: str,
 ) -> tuple[str, dict[str, str]]:
-    res = client.post(
-        "/auth/register",
-        json={
-            "name": name,
-            "email": email,
-            "password": "StrongPassword123!",
-            "role": role,
-        },
-    )
-    assert res.status_code == 201
-    data = res.json()
+    data = register_account(client, name=name, email=email, role=role)
     return data["user"]["id"], {"Authorization": f"Bearer {data['access_token']}"}
 
 
@@ -64,12 +56,14 @@ def test_room_creation_join_and_permission_enforcement(client: TestClient) -> No
     assert room["members"][0]["user_id"] == educator_id
     assert room["members"][0]["can_write"] is True
 
-    # Non-member cannot read room details or member roster
-    assert client.get(f"/rooms/{room_code}", headers=student_headers).status_code == 403
-    assert client.get(f"/rooms/{room_code}/members", headers=student_headers).status_code == 403
+    # Non-member cannot read room details or the roster, and cannot tell whether
+    # the room exists: both cases answer 404.
+    assert client.get(f"/rooms/{room_code}", headers=student_headers).status_code == 404
+    assert client.get(f"/rooms/{room_code}/members", headers=student_headers).status_code == 404
+    assert client.get("/rooms/MATH-0000", headers=student_headers).status_code == 404
 
     # Student joins room -> enters waiting room first
-    join_res = client.post(f"/rooms/{room_code}/join", headers=student_headers)
+    join_res = join_with_invite(client, room_code, educator_headers, student_headers)
     assert join_res.status_code == 200
     joined_room = join_res.json()
     student_member = next(m for m in joined_room["members"] if m["user_id"] == student_id)
@@ -140,5 +134,7 @@ def test_room_creation_join_and_permission_enforcement(client: TestClient) -> No
     assert end_res.status_code == 200
     assert end_res.json()["active"] is False
 
-    late_join = client.post(f"/rooms/{room_code}/join", headers=outsider_headers)
-    assert late_join.status_code == 400
+    late_join = join_with_invite(client, room_code, educator_headers, outsider_headers)
+    # An ended session's invitation is no longer usable, and the response is the
+    # same generic 404 used for unknown/expired tokens.
+    assert late_join.status_code == 404

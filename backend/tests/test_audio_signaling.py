@@ -1,5 +1,8 @@
 from fastapi.testclient import TestClient
 
+from api_helpers import join_with_invite, register_account
+from ws_helpers import room_socket
+
 
 def _register_user(
     client: TestClient,
@@ -8,17 +11,8 @@ def _register_user(
     email: str,
     role: str,
 ) -> tuple[str, str]:
-    res = client.post(
-        "/auth/register",
-        json={
-            "name": name,
-            "email": email,
-            "password": "StrongPassword123!",
-            "role": role,
-        },
-    )
-    assert res.status_code == 201
-    data = res.json()
+    # Public registration yields a STUDENT; teachers are provisioned separately.
+    data = register_account(client, name=name, email=email, role=role)
     return data["user"]["id"], data["access_token"]
 
 
@@ -54,7 +48,7 @@ def test_audio_state_webrtc_signaling_and_host_mute(client: TestClient) -> None:
     ).json()
     room_code = room["room_code"]
 
-    assert client.post(f"/rooms/{room_code}/join", headers=stu_headers).status_code == 200
+    assert join_with_invite(client, room_code, edu_headers, stu_headers).status_code == 200
     assert (
         client.post(
             f"/rooms/{room_code}/members/{stu_id}/admit",
@@ -63,13 +57,11 @@ def test_audio_state_webrtc_signaling_and_host_mute(client: TestClient) -> None:
         == 200
     )
 
-    with client.websocket_connect(f"/ws/rooms/{room_code}?token={edu_token}") as edu_ws:
+    with room_socket(client, room_code, edu_token) as edu_ws:
         _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
         _receive_until_type(edu_ws, "USER_PRESENCE")
 
-        with client.websocket_connect(
-            f"/ws/rooms/{room_code}?token={stu_token}"
-        ) as stu_ws:
+        with room_socket(client, room_code, stu_token) as stu_ws:
             _receive_until_type(stu_ws, "BOARD_SNAPSHOT")
             _receive_until_type(stu_ws, "USER_PRESENCE")
 

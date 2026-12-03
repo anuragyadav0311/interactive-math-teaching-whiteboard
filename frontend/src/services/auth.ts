@@ -33,8 +33,9 @@ export async function registerUser(input: {
   name: string
   email: string
   password: string
-  role: UserRole
 }): Promise<UserSession> {
+  // Public registration always creates a STUDENT; teachers are provisioned
+  // by an administrator, never by the client.
   const data = await apiRequest<BackendAuthResponse>('/auth/register', {
     method: 'POST',
     body: JSON.stringify(input),

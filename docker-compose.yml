@@ -21,7 +21,10 @@ services:
       - "8000:8000"
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/mathclass
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-local-secret-change-in-production}
+      # Required. There is deliberately no fallback: compose aborts with this
+      # message rather than starting the API with a public signing key.
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set to a cryptographically random value of at least 32 characters}"
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
     depends_on:
       postgres:

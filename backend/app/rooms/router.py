@@ -1,23 +1,84 @@
+import hashlib
 import secrets
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth.dependencies import get_current_user
-from app.database.models import Room, RoomMember, User
+from app.core import limits
+from app.core.logging import audit
+from app.database.models import Room, RoomInvitation, RoomJoinDenial, RoomMember, User
 from app.database.session import get_db
 from app.permissions.schemas import PermissionUpdateRequest
-from app.permissions.service import (
-    get_room_member,
-    require_admitted_member,
-    require_room_educator,
-    require_room_member,
+from app.permissions.service import get_room_member, require_room_educator
+from app.rooms.schemas import (
+    CreateRoomRequest,
+    InvitationResponse,
+    InvitationStatusResponse,
+    JoinRoomRequest,
+    RoomMemberResponse,
+    RoomResponse,
 )
-from app.rooms.schemas import CreateRoomRequest, RoomMemberResponse, RoomResponse
 from app.websocket.manager import room_manager
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
+
+
+def _as_utc(value: datetime) -> datetime:
+    """SQLite returns naive datetimes; normalise before comparing."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _hash_invitation_token(token: str) -> str:
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+
+
+def _room_not_found() -> HTTPException:
+    """Uniform 404 for both "no such room" and "not allowed to see it".
+
+    A 403 for an existing room would confirm its existence, which is exactly the
+    enumeration signal this policy removes.
+    """
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Classroom room not found.",
+    )
+
+
+def _invalid_invitation() -> HTTPException:
+    """One response for unknown, expired, and revoked tokens alike."""
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="This invitation is invalid or has expired.",
+    )
+
+
+def _prune_stale_waiting(db: Session, room: Room) -> int:
+    """Drop waiting entries older than the configured TTL.
+
+    Without this an abandoned join request would hold a waiting-room slot for the
+    lifetime of the room.
+    """
+    cutoff = datetime.now(timezone.utc) - timedelta(
+        minutes=limits.WAITING_ENTRY_TTL_MINUTES
+    )
+    removed = 0
+    for member in list(room.members):
+        if member.admission_status == "ADMITTED":
+            continue
+        if _as_utc(member.joined_at) < cutoff:
+            db.delete(member)
+            removed += 1
+    if removed:
+        db.commit()
+        # Drop the deleted rows from the loaded relationship so capacity maths
+        # and the response reflect the pruned state immediately.
+        db.expire(room, ["members"])
+    return removed
 
 
 def _generate_unique_room_code(db: Session) -> str:
@@ -152,44 +213,113 @@ def create_room(
     db.commit()
 
     hydrated = _find_room(db, room.id)
+    audit("session_created", room_id=room.id, actor_id=current_user.id)
     return _to_room_response(hydrated)
 
 
 @router.get("/{room_id}", response_model=RoomResponse)
 def get_room(
     room_id: str,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RoomResponse:
+    # Single-room reads are the enumeration-sensitive lookup: bound them per
+    # account so a code-guessing loop cannot run at full speed.
+    limits.enforce_http_limit(
+        limits.client_key(request, f"room-lookup:{current_user.id}"),
+        capacity=limits.ROOM_LOOKUP_ATTEMPTS,
+        window_seconds=limits.ROOM_LOOKUP_WINDOW_SECONDS,
+        detail="Too many room lookups. Please wait and try again.",
+    )
     room = _find_room(db, room_id)
-    member = require_room_member(db, room.id, current_user.id)
+    member = get_room_member(db, room.id, current_user.id)
+    if member is None:
+        # Same response as a room that does not exist.
+        raise _room_not_found()
     return _to_room_response(room, member)
 
 
-@router.post("/{room_id}/join", response_model=RoomResponse)
-async def join_room(
-    room_id: str,
+@router.post("/join", response_model=RoomResponse)
+async def join_with_invitation(
+    payload: JoinRoomRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RoomResponse:
-    room = _find_room(db, room_id)
-    if not room.active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This classroom is no longer active.",
+    """Request entry using an invitation token.
+
+    The token - not the room code - is the credential. A valid token only puts the
+    caller in the waiting room; board access still requires the owner to admit
+    them.
+    """
+    limits.enforce_http_limit(
+        limits.client_key(request, f"join:{current_user.id}"),
+        capacity=limits.JOIN_ATTEMPTS,
+        window_seconds=limits.JOIN_WINDOW_SECONDS,
+        detail="Too many join attempts. Please wait and try again.",
+    )
+
+    invitation = db.scalar(
+        select(RoomInvitation).where(
+            RoomInvitation.token_hash == _hash_invitation_token(payload.token)
         )
+    )
+    now = datetime.now(timezone.utc)
+    if (
+        invitation is None
+        or invitation.revoked_at is not None
+        or _as_utc(invitation.expires_at) <= now
+    ):
+        raise _invalid_invitation()
+
+    room = db.scalar(
+        select(Room)
+        .options(
+            selectinload(Room.owner),
+            selectinload(Room.members).selectinload(RoomMember.user),
+        )
+        .execution_options(populate_existing=True)
+        .where(Room.id == invitation.room_id)
+    )
+    if room is None or not room.active:
+        raise _invalid_invitation()
+
+    # A denial must outlive the member row it removed. Without this check the
+    # next join with the same invitation re-created a WAITING entry, so the host
+    # had to deny the same student repeatedly.
+    denial = db.scalar(
+        select(RoomJoinDenial).where(
+            RoomJoinDenial.room_id == room.id,
+            RoomJoinDenial.user_id == current_user.id,
+        )
+    )
+    if denial is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your request to join this classroom was declined.",
+        )
+
+    _prune_stale_waiting(db, room)
 
     existing = get_room_member(db, room.id, current_user.id)
     added_new = False
     if existing is None:
-        is_owner = room.owner_id == current_user.id
+        waiting_count = sum(
+            1 for m in room.members if m.admission_status != "ADMITTED"
+        )
+        if waiting_count >= limits.WAITING_ROOM_CAPACITY:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The waiting room is full. Please try again shortly.",
+            )
         member = RoomMember(
             room_id=room.id,
             user_id=current_user.id,
-            role="EDUCATOR" if is_owner else "STUDENT",
-            admission_status="ADMITTED" if is_owner else "WAITING",
+            role="STUDENT",
+            admission_status="WAITING",
             can_view=True,
-            can_write=is_owner,
+            can_write=False,
             can_highlight=True,
         )
         db.add(member)
@@ -201,6 +331,7 @@ async def join_room(
     hydrated = _find_room(db, room.id)
     viewer = next((m for m in hydrated.members if m.user_id == current_user.id), member)
     if added_new:
+        audit("join_requested", room_id=hydrated.id, user_id=current_user.id)
         await room_manager.broadcast_to_room(
             hydrated.id,
             {
@@ -216,6 +347,93 @@ async def join_room(
     return _to_room_response(hydrated, viewer)
 
 
+@router.post(
+    "/{room_id}/invitations",
+    response_model=InvitationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_invitation(
+    room_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> InvitationResponse:
+    """Issue a fresh invitation, revoking any previous one for this room.
+
+    The plaintext token is returned exactly once; only its hash is persisted.
+    """
+    room = _find_room(db, room_id)
+    require_room_educator(db, room, current_user)
+
+    now = datetime.now(timezone.utc)
+    for existing_invitation in room.invitations:
+        if existing_invitation.revoked_at is None:
+            existing_invitation.revoked_at = now
+
+    token = secrets.token_urlsafe(32)
+    invitation = RoomInvitation(
+        room_id=room.id,
+        token_hash=_hash_invitation_token(token),
+        created_by=current_user.id,
+        expires_at=now + timedelta(hours=limits.INVITATION_TTL_HOURS),
+    )
+    db.add(invitation)
+    db.commit()
+
+    audit("invitation_created", room_id=room.id, actor_id=current_user.id)
+    return InvitationResponse(
+        token=token,
+        room_id=room.id,
+        expires_at=invitation.expires_at,
+    )
+
+
+@router.delete("/{room_id}/invitations", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_invitations(
+    room_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    room = _find_room(db, room_id)
+    require_room_educator(db, room, current_user)
+
+    now = datetime.now(timezone.utc)
+    revoked = 0
+    for invitation in room.invitations:
+        if invitation.revoked_at is None:
+            invitation.revoked_at = now
+            revoked += 1
+    db.commit()
+
+    audit("invitations_revoked", room_id=room.id, actor_id=current_user.id, count=revoked)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{room_id}/invitations", response_model=InvitationStatusResponse)
+def get_invitation_status(
+    room_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> InvitationStatusResponse:
+    room = _find_room(db, room_id)
+    require_room_educator(db, room, current_user)
+
+    now = datetime.now(timezone.utc)
+    active = [
+        invitation
+        for invitation in room.invitations
+        if invitation.revoked_at is None and _as_utc(invitation.expires_at) > now
+    ]
+    if not active:
+        return InvitationStatusResponse(room_id=room.id, active=False)
+    latest = max(active, key=lambda invitation: _as_utc(invitation.created_at))
+    return InvitationStatusResponse(
+        room_id=room.id,
+        active=True,
+        expires_at=latest.expires_at,
+        revoked_at=None,
+    )
+
+
 @router.get("/{room_id}/members", response_model=list[RoomMemberResponse])
 def list_room_members(
     room_id: str,
@@ -223,8 +441,86 @@ def list_room_members(
     db: Session = Depends(get_db),
 ) -> list[RoomMemberResponse]:
     room = _find_room(db, room_id)
-    require_admitted_member(db, room.id, current_user.id)
-    return [_to_member_response(member) for member in room.members]
+    member = get_room_member(db, room.id, current_user.id)
+    if member is None:
+        # Same response as an absent room: the roster must not confirm existence.
+        raise _room_not_found()
+    if member.admission_status != "ADMITTED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Waiting for the host to admit you to this classroom.",
+        )
+    return [_to_member_response(member_row) for member_row in room.members]
+
+
+@router.post("/{room_id}/members/{user_id}/deny", status_code=status.HTTP_204_NO_CONTENT)
+async def deny_room_member(
+    room_id: str,
+    user_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Refuse a waiting participant and close their waiting-room socket."""
+    room = _find_room(db, room_id)
+    require_room_educator(db, room, current_user)
+
+    target = get_room_member(db, room.id, user_id)
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User is not in this classroom or waiting room.",
+        )
+    if target.admission_status == "ADMITTED":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Use removal to eject an admitted participant.",
+        )
+
+    # Persist the decision *before* deleting the member row, so there is no
+    # window in which the student can slip a join request through.
+    existing_denial = db.scalar(
+        select(RoomJoinDenial).where(
+            RoomJoinDenial.room_id == room.id,
+            RoomJoinDenial.user_id == user_id,
+        )
+    )
+    if existing_denial is None:
+        db.add(
+            RoomJoinDenial(
+                room_id=room.id,
+                user_id=user_id,
+                denied_by=current_user.id,
+            )
+        )
+
+    db.delete(target)
+    db.commit()
+
+    audit("member_denied", room_id=room.id, actor_id=current_user.id, target_id=user_id)
+    await room_manager.send_to_waiting_user(
+        room.id,
+        user_id,
+        {
+            "type": "ADMISSION_DECISION",
+            "roomId": room.room_code,
+            "senderId": current_user.id,
+            "payload": {"status": "DENIED"},
+        },
+        close_after=True,
+    )
+    await room_manager.broadcast_to_room(
+        room.id,
+        {
+            "type": "USER_PRESENCE",
+            "roomId": room.room_code,
+            "senderId": "server",
+            "payload": {
+                "onlineUserIds": room_manager.get_online_user_ids(room.id),
+                "refreshMembers": True,
+            },
+        },
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{room_id}/members/{user_id}/admit", response_model=RoomMemberResponse)
@@ -247,6 +543,12 @@ async def admit_room_member(
     if target.admission_status != "ADMITTED":
         target.admission_status = "ADMITTED"
         db.commit()
+        audit(
+            "member_admitted",
+            room_id=room.id,
+            actor_id=current_user.id,
+            target_id=user_id,
+        )
 
     hydrated = _find_room(db, room.id)
     updated = next(m for m in hydrated.members if m.user_id == user_id)
@@ -294,6 +596,12 @@ async def admit_all_waiting_members(
 
     if admitted_ids:
         db.commit()
+        audit(
+            "members_admitted_all",
+            room_id=room.id,
+            actor_id=current_user.id,
+            count=len(admitted_ids),
+        )
 
     hydrated = _find_room(db, room.id)
     for uid in admitted_ids:
@@ -361,6 +669,15 @@ async def update_member_permissions(
     hydrated = _find_room(db, room.id)
     updated = next(m for m in hydrated.members if m.user_id == user_id)
 
+    audit(
+        "permissions_changed",
+        room_id=room.id,
+        actor_id=current_user.id,
+        target_id=user_id,
+        can_write=updated.can_write,
+        can_highlight=updated.can_highlight,
+    )
+
     await room_manager.broadcast_to_room(
         hydrated.id,
         {
@@ -393,6 +710,8 @@ async def revoke_all_student_write(
 
     db.commit()
     hydrated = _find_room(db, room.id)
+
+    audit("write_revoked_all", room_id=room.id, actor_id=current_user.id)
 
     await room_manager.broadcast_to_room(
         hydrated.id,
@@ -442,6 +761,14 @@ async def remove_room_member(
     target_name = target.user.name if target.user else "Participant"
     db.delete(target)
     db.commit()
+
+    audit(
+        "member_removed",
+        room_id=room.id,
+        actor_id=current_user.id,
+        target_id=user_id,
+        self_removal=is_self,
+    )
 
     room_manager.set_audio_state(room.id, user_id, False)
     had_highlights = room_manager.clear_user_highlights(room.id, user_id)
@@ -499,14 +826,14 @@ async def end_room_meeting(
     room = _find_room(db, room_id)
     require_room_educator(db, room, current_user)
 
-    waiting_ids = [
-        m.user_id for m in room.members if m.admission_status != "ADMITTED"
-    ]
     if room.active:
         room.active = False
         db.commit()
 
     hydrated = _find_room(db, room.id)
+
+    audit("meeting_ended", room_id=room.id, actor_id=current_user.id)
+
     ended_message = {
         "type": "MEETING_ENDED",
         "roomId": hydrated.room_code,
@@ -515,12 +842,8 @@ async def end_room_meeting(
             "endedBy": current_user.name,
         },
     }
-    await room_manager.broadcast_to_room(hydrated.id, ended_message)
-    for uid in waiting_ids:
-        await room_manager.send_to_waiting_user(
-            hydrated.id,
-            uid,
-            ended_message,
-            close_after=True,
-        )
+    # One teardown path for admitted and waiting sockets, and it releases the
+    # room's in-memory board, equations, highlights, and audio flags. Leaving
+    # them resident leaked a room's worth of state per ended session.
+    await room_manager.close_room(hydrated.id, ended_message)
     return _to_room_response(hydrated)

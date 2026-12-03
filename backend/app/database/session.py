@@ -31,21 +31,42 @@ engine = build_engine(settings.database_url)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
+# Columns added after the initial schema. This project has no migration
+# framework yet, so startup applies idempotent additive migrations instead.
+_ADDITIVE_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    (
+        "room_members",
+        "admission_status",
+        "ALTER TABLE room_members ADD COLUMN admission_status "
+        "VARCHAR(20) NOT NULL DEFAULT 'ADMITTED'",
+    ),
+    (
+        "users",
+        "token_version",
+        "ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0",
+    ),
+    (
+        "rooms",
+        "board_had_content",
+        "ALTER TABLE rooms ADD COLUMN board_had_content BOOLEAN NOT NULL DEFAULT 0",
+    ),
+)
+
+
 def init_db() -> None:
     from app.database import models as _models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+
     inspector = inspect(engine)
-    if inspector.has_table("room_members"):
-        cols = {col["name"] for col in inspector.get_columns("room_members")}
-        if "admission_status" not in cols:
-            with engine.begin() as conn:
-                conn.execute(
-                    text(
-                        "ALTER TABLE room_members "
-                        "ADD COLUMN admission_status VARCHAR(20) NOT NULL DEFAULT 'ADMITTED'"
-                    )
-                )
+    for table, column, ddl in _ADDITIVE_COLUMNS:
+        if not inspector.has_table(table):
+            continue
+        existing = {col["name"] for col in inspector.get_columns(table)}
+        if column in existing:
+            continue
+        with engine.begin() as conn:
+            conn.execute(text(ddl))
 
 
 def get_db() -> Generator[Session, None, None]:

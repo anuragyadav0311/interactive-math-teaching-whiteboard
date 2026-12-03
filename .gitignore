@@ -23,3 +23,6 @@ logs/
 *.log
 .DS_Store
 Thumbs.db
+
+# Agent workspace data (never commit)
+.workbuddy-ai/

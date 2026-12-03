@@ -3,7 +3,10 @@ import type {
   HighlightLayerMap,
   HighlightStroke,
 } from '../types/board.ts'
-import { API_BASE_URL } from './api.ts'
+import { API_BASE_URL, ApiError } from './api.ts'
+
+/** First frame sent on every connection; carries the single-use ticket. */
+export const AUTH_FRAME_TYPE = 'AUTH'
 
 export type SocketConnectionStatus =
   | 'disconnected'
@@ -22,6 +25,10 @@ export interface BoardSnapshotEvent {
     equations?: EquationObject[]
     version: number
     onlineUserIds: string[]
+    /** Snapshot authority metadata (Batch 2.6). */
+    authority?: 'server'
+    epoch?: string
+    stateLost?: boolean
   }
 }
 
@@ -230,9 +237,46 @@ export interface ClassroomSocketHandlers {
   onEvent: (event: ClassroomSocketEvent) => void
 }
 
-export function buildClassroomWebSocketUrl(roomCode: string, token: string): string {
+/**
+ * The classroom socket URL carries no credential. Authentication happens in the
+ * first frame, so a JWT never appears in the request line or in access logs.
+ */
+export function buildClassroomWebSocketUrl(roomCode: string): string {
   const base = API_BASE_URL.replace(/^http/i, 'ws')
-  return `${base}/ws/rooms/${encodeURIComponent(roomCode)}?token=${encodeURIComponent(token)}`
+  return `${base}/ws/rooms/${encodeURIComponent(roomCode)}`
+}
+
+/**
+ * Exchange the bearer token for a short-lived, single-use socket ticket.
+ * Throws `ApiError` when the session is no longer valid.
+ */
+export async function requestWebSocketTicket(token: string): Promise<string> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/ws-ticket`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the classroom backend server.')
+  }
+
+  if (!response.ok) {
+    throw new ApiError(response.status, 'Unable to obtain a WebSocket ticket.')
+  }
+
+  let body: unknown = null
+  try {
+    body = await response.json()
+  } catch {
+    body = null
+  }
+
+  const ticket = (body as { ticket?: unknown } | null)?.ticket
+  if (typeof ticket !== 'string' || !ticket) {
+    throw new ApiError(response.status, 'Ticket response was malformed.')
+  }
+  return ticket
 }
 
 export class ClassroomWebSocketClient {
@@ -368,15 +412,45 @@ export class ClassroomWebSocketClient {
   }
 
   private openSocket(isReconnect: boolean): void {
+    void this.openSocketWithTicket(isReconnect)
+  }
+
+  /**
+   * Fetch a fresh ticket, then open the socket. Reconnects go through here too,
+   * so every attempt uses a new single-use ticket rather than replaying one.
+   */
+  private async openSocketWithTicket(isReconnect: boolean): Promise<void> {
     if (this.intentionallyClosed) return
     this.handlers.onStatusChange?.(isReconnect ? 'reconnecting' : 'connecting')
 
-    const url = buildClassroomWebSocketUrl(this.roomCode, this.token)
-    const ws = new WebSocket(url)
+    let ticket: string
+    try {
+      ticket = await requestWebSocketTicket(this.token)
+    } catch (error) {
+      if (this.intentionallyClosed) return
+      // A signed-out or forbidden session cannot be fixed by retrying.
+      if (
+        error instanceof ApiError &&
+        (error.status === 401 || error.status === 403)
+      ) {
+        this.intentionallyClosed = true
+        this.handlers.onStatusChange?.('disconnected')
+        return
+      }
+      this.scheduleReconnect()
+      return
+    }
+
+    if (this.intentionallyClosed) return
+
+    const ws = new WebSocket(buildClassroomWebSocketUrl(this.roomCode))
     this.socket = ws
 
     ws.onopen = () => {
       this.reconnectAttempt = 0
+      // Must be the first frame on the wire: the server waits for it before
+      // doing anything else with this socket.
+      ws.send(JSON.stringify({ type: AUTH_FRAME_TYPE, ticket }))
       this.handlers.onStatusChange?.('connected')
     }
 

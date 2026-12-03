@@ -5,7 +5,6 @@ import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { RouterLink } from '../router/Link.tsx'
 import { navigateTo } from '../router/routes.ts'
-import { normalizeRoomCode } from '../store/classroomStore.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 
 interface HomePageProps {
@@ -72,9 +71,13 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
 
     setIsJoining(true)
     try {
-      const normalized = normalizeRoomCode(joinCodeInput)
+      // Invitation tokens are case-sensitive secrets. They must never pass
+      // through normalizeRoomCode(), which upper-cases its input and would
+      // corrupt every token. joinRoom() extracts the token from a raw value or
+      // a pasted link.
+      const credential = joinCodeInput.trim()
       const { room } = await joinRoom({
-        roomCodeOrLink: normalized,
+        roomCodeOrLink: credential,
         displayName: joinName,
         role: isJoinLanding ? 'STUDENT' : currentUser.role,
       })
@@ -96,7 +99,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
             <p className="eyebrow">Interactive Mathematics Teaching Platform</p>
             <h1>
               {isJoinLanding
-                ? `Join Classroom ${normalizeRoomCode(prefillJoinCode)}`
+                ? 'Join Classroom'
                 : 'Teach Mathematics Live on a Controlled Board'}
             </h1>
             <p className="hero-lead">

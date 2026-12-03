@@ -1,5 +1,8 @@
 from fastapi.testclient import TestClient
 
+from api_helpers import join_with_invite, register_account
+from ws_helpers import room_socket
+
 
 def _register_user(
     client: TestClient,
@@ -8,17 +11,8 @@ def _register_user(
     email: str,
     role: str,
 ) -> tuple[str, str]:
-    res = client.post(
-        "/auth/register",
-        json={
-            "name": name,
-            "email": email,
-            "password": "StrongPassword123!",
-            "role": role,
-        },
-    )
-    assert res.status_code == 201
-    data = res.json()
+    # Public registration yields a STUDENT; teachers are provisioned separately.
+    data = register_account(client, name=name, email=email, role=role)
     return data["user"]["id"], data["access_token"]
 
 
@@ -55,7 +49,7 @@ def test_waiting_room_admission_removal_and_rejoin_cycle(client: TestClient) -> 
     room_code = room["room_code"]
 
     # Student joins -> enters WAITING state and cannot inspect class roster
-    join_res = client.post(f"/rooms/{room_code}/join", headers=stu_headers)
+    join_res = join_with_invite(client, room_code, edu_headers, stu_headers)
     assert join_res.status_code == 200
     join_data = join_res.json()
     assert len(join_data["members"]) == 1
@@ -72,7 +66,7 @@ def test_waiting_room_admission_removal_and_rejoin_cycle(client: TestClient) -> 
     )
 
     # Waiting student's WebSocket is quarantined in waiting bucket (no BOARD_SNAPSHOT)
-    with client.websocket_connect(f"/ws/rooms/{room_code}?token={stu_token}") as wait_ws:
+    with room_socket(client, room_code, stu_token) as wait_ws:
         waiting_msg = wait_ws.receive_json()
         assert waiting_msg["type"] == "WAITING_STATUS"
         assert waiting_msg["payload"]["status"] == "WAITING"
@@ -102,7 +96,7 @@ def test_waiting_room_admission_removal_and_rejoin_cycle(client: TestClient) -> 
 
     # Now admitted, student connects to live room and sees roster
     assert client.get(f"/rooms/{room_code}/members", headers=stu_headers).status_code == 200
-    with client.websocket_connect(f"/ws/rooms/{room_code}?token={stu_token}") as live_ws:
+    with room_socket(client, room_code, stu_token) as live_ws:
         snap = _receive_until_type(live_ws, "BOARD_SNAPSHOT")
         assert edu_id or stu_id in snap["payload"]["onlineUserIds"]
 
@@ -116,7 +110,7 @@ def test_waiting_room_admission_removal_and_rejoin_cycle(client: TestClient) -> 
         assert removed_msg["payload"]["userId"] == stu_id
 
     # Removed student can join again, and enters WAITING again (not auto-admitted)
-    rejoin_res = client.post(f"/rooms/{room_code}/join", headers=stu_headers)
+    rejoin_res = join_with_invite(client, room_code, edu_headers, stu_headers)
     assert rejoin_res.status_code == 200
     rejoin_data = rejoin_res.json()
     assert len(rejoin_data["members"]) == 1

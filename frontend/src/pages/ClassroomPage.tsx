@@ -102,6 +102,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const wsClientRef = useRef<ClassroomWebSocketClient | null>(null)
   const audioManagerRef = useRef<ClassroomAudioManager | null>(null)
   const pendingSnapshotRef = useRef<unknown[] | null>(null)
+  const pendingSnapshotMetaRef = useRef<{
+    stateLost: boolean
+    epoch?: string
+    serverVersion?: number
+  } | null>(null)
+  const [desync, setDesync] = useState<{
+    kind: 'lost' | 'conflict'
+    serverElements: unknown[]
+    serverVersion: number
+  } | null>(null)
 
   const currentMember = room?.members.find((member) => member.userId === currentUser.id)
   const activeRoomCode = room?.roomCode ?? null
@@ -178,14 +188,34 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (event.payload.equations) {
             setEquations(event.payload.equations)
           }
+          const snapshotOptions = {
+            isSnapshot: true,
+            stateLost: Boolean(event.payload.stateLost),
+            epoch: event.payload.epoch,
+            serverVersion: event.payload.version,
+          }
           if (excalidrawApiRef.current) {
-            syncController.applyRemoteElements(
+            const decision = syncController.applyRemoteElements(
               excalidrawApiRef.current,
               event.payload.elements,
-              { isSnapshot: true },
+              snapshotOptions,
             )
+            if (decision === 'state-lost' || decision === 'conflict-local-content') {
+              setDesync({
+                kind: decision === 'state-lost' ? 'lost' : 'conflict',
+                serverElements: event.payload.elements,
+                serverVersion: event.payload.version,
+              })
+            } else if (decision === 'apply' || decision === 'apply-empty') {
+              setDesync(null)
+            }
           } else {
             pendingSnapshotRef.current = event.payload.elements
+            pendingSnapshotMetaRef.current = {
+              stateLost: Boolean(event.payload.stateLost),
+              epoch: event.payload.epoch,
+              serverVersion: event.payload.version,
+            }
           }
           return
         }
@@ -347,13 +377,29 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       excalidrawApiRef.current = api
       setExcalidrawAPI(api)
       if (pendingSnapshotRef.current) {
-        syncController.applyRemoteElements(api, pendingSnapshotRef.current, {
-          isSnapshot: true,
-        })
+        const meta = pendingSnapshotMetaRef.current
+        const decision = syncController.applyRemoteElements(
+          api,
+          pendingSnapshotRef.current,
+          {
+            isSnapshot: true,
+            stateLost: meta?.stateLost ?? false,
+            epoch: meta?.epoch,
+            serverVersion: meta?.serverVersion,
+          },
+        )
+        if (decision === 'state-lost' || decision === 'conflict-local-content') {
+          setDesync({
+            kind: decision === 'state-lost' ? 'lost' : 'conflict',
+            serverElements: pendingSnapshotRef.current,
+            serverVersion: meta?.serverVersion ?? -1,
+          })
+        }
         pendingSnapshotRef.current = null
+        pendingSnapshotMetaRef.current = null
       }
     },
-    [syncController, setExcalidrawAPI],
+    [syncController, setExcalidrawAPI, setDesync],
   )
 
   const effectiveRole = currentMember?.role ?? currentUser.role
@@ -516,6 +562,34 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (isAuthenticated && wsClientRef.current) {
       wsClientRef.current.sendObjectDeleted(id)
     }
+  }
+
+  // Explicit recovery actions for a desynchronised board. Nothing is applied or
+  // discarded without the user choosing it.
+  const handleReloadFromServer = () => {
+    if (!desync) return
+    // Adopt the server's version too, otherwise the next snapshot is ordered
+    // against a stale baseline and can be wrongly ignored as "older".
+    syncController.forceApply(
+      excalidrawApiRef.current,
+      desync.serverElements,
+      desync.serverVersion >= 0 ? desync.serverVersion : undefined,
+    )
+    setDesync(null)
+    setSyncNotice('Reloaded the board from the server.')
+  }
+
+  const handleUploadLocalBoard = () => {
+    const api = excalidrawApiRef.current
+    if (!api || !wsClientRef.current || !canViewerWrite) return
+    wsClientRef.current.sendBoardUpdate([...api.getSceneElementsIncludingDeleted()])
+    setDesync(null)
+    setSyncNotice('Uploaded this board to the classroom.')
+  }
+
+  const handleRetrySync = () => {
+    wsClientRef.current?.requestSnapshot()
+    setSyncNotice('Requested a fresh snapshot from the server.')
   }
 
   if (removedByName) {
@@ -786,6 +860,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             roomCode={room.roomCode}
             isCollaborating={isAuthenticated && connectionStatus === 'connected'}
             syncNotice={syncNotice}
+            desync={desync}
+            canRecoverDesync={canViewerWrite}
+            onReloadFromServer={handleReloadFromServer}
+            onUploadLocalBoard={handleUploadLocalBoard}
+            onRetrySync={handleRetrySync}
             excalidrawAPI={excalidrawAPI}
             currentUserId={currentUser.id}
             isHighlightActive={isHighlightMode && canViewerHighlight}

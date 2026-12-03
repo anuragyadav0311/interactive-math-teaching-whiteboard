@@ -1,6 +1,7 @@
 import { Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { useState } from 'react'
 import type {
   EquationObject,
   HighlightLayerMap,
@@ -15,6 +16,15 @@ interface ExcalidrawWrapperProps {
   roomCode?: string
   isCollaborating?: boolean
   syncNotice?: string
+  desync?: {
+    kind: 'lost' | 'conflict'
+    serverElements: unknown[]
+    serverVersion?: number
+  } | null
+  canRecoverDesync?: boolean
+  onReloadFromServer?: () => void
+  onUploadLocalBoard?: () => void
+  onRetrySync?: () => void
   excalidrawAPI: ExcalidrawImperativeAPI | null
   currentUserId: string
   isHighlightActive: boolean
@@ -40,6 +50,11 @@ export default function ExcalidrawWrapper({
   roomCode,
   isCollaborating = false,
   syncNotice = '',
+  desync = null,
+  canRecoverDesync = false,
+  onReloadFromServer,
+  onUploadLocalBoard,
+  onRetrySync,
   excalidrawAPI,
   currentUserId,
   isHighlightActive,
@@ -56,6 +71,12 @@ export default function ExcalidrawWrapper({
   onExcalidrawAPI,
   onSceneChange,
 }: ExcalidrawWrapperProps) {
+  // Discarding local work is destructive and sits next to two safe buttons, so
+  // it takes a second, explicitly labelled click. Arming is keyed to the exact
+  // conflict being shown, so a new banner can never inherit a stale "confirm".
+  const [armedFor, setArmedFor] = useState<typeof desync>(null)
+  const confirmReload = desync !== null && armedFor === desync
+
   return (
     <div className="whiteboard">
       {viewModeEnabled && !isHighlightActive ? (
@@ -68,6 +89,44 @@ export default function ExcalidrawWrapper({
         <div className="board-highlight-banner" role="status">
           Personal highlight overlay active — strokes stay on Layer 2 without altering the
           main board.
+        </div>
+      ) : null}
+      {desync ? (
+        <div className="board-desync-banner" role="alert">
+          <strong>
+            {desync.kind === 'lost'
+              ? 'The classroom server lost this board'
+              : 'This board is out of sync'}
+          </strong>
+          <p>
+            {desync.kind === 'lost'
+              ? 'The server restarted and no longer holds the board. Lesson saving is not implemented yet, so the content was not recovered. Your local copy is still here — nothing has been erased.'
+              : 'The server has an empty board while your copy has content. Choose which one to keep.'}
+          </p>
+          <div className="board-desync-actions">
+            {canRecoverDesync ? (
+              <button type="button" className="btn btn-primary btn-xs" onClick={onUploadLocalBoard}>
+                Upload my board
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={confirmReload ? 'btn btn-danger btn-xs' : 'btn btn-secondary btn-xs'}
+              onClick={() => {
+                if (!confirmReload) {
+                  setArmedFor(desync)
+                  return
+                }
+                setArmedFor(null)
+                onReloadFromServer?.()
+              }}
+            >
+              {confirmReload ? 'Confirm: discard my board' : 'Reload from server'}
+            </button>
+            <button type="button" className="btn btn-ghost btn-xs" onClick={onRetrySync}>
+              Retry sync
+            </button>
+          </div>
         </div>
       ) : null}
       {syncNotice ? (

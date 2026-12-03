@@ -8,8 +8,8 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 
 ### Collaborative Whiteboard & Accounts
 - **Embedded 2D Excalidraw Board** (`frontend/src/components/Whiteboard/ExcalidrawWrapper.tsx`): Freehand drawing, shapes, arrows, text, pan/zoom, undo/redo, and automatic view-only locking when write permission is disabled.
-- **Role-Based JWT Authentication** (`/login`, `backend/app/auth/`): Register and sign in as an **Educator** or **Student** with JWT bearer tokens (`/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me`), plus an offline Demo Mode when unauthenticated.
-- **Classroom Directory & Invite Links** (`/`, `/dashboard`, `/join/:roomId`): Create rooms (educators only), search classrooms, inspect active writer/student counts via shared `RoomCard` tiles across Home and Dashboard, and share copyable invite codes/links (`ShareRoomDialog`).
+- **Role-Based JWT Authentication** (`/login`, `backend/app/auth/`): Public registration always creates a **Student**; teacher accounts are provisioned by an administrator (`python -m app.cli provision-teacher`). JWT bearer tokens (`/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me`), plus an offline Demo Mode when unauthenticated.
+- **Classroom Directory & Invitation Links** (`/`, `/dashboard`, `/join/:token`): Create rooms (teachers only), search classrooms, inspect active writer/student counts via shared `RoomCard` tiles across Home and Dashboard, and issue a revocable invitation link (`ShareRoomDialog`). The room code shown in the UI is a label, never a credential.
 - **Real-Time WebSocket Sync & Presence** (`/ws/rooms/{room_id}`): Live Excalidraw scene snapshots and incremental updates (`BOARD_SNAPSHOT`, `BOARD_UPDATE`), live online/offline member indicators (`USER_PRESENCE`), and real-time permission broadcasts (`PERMISSION_CHANGED`). See [docs/websocket-events.md](./docs/websocket-events.md).
 
 ### Classroom Moderation & Permissions
@@ -76,7 +76,11 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 - **Python** 3.12+
 - **Docker & Docker Compose** *(optional — needed only if running PostgreSQL + backend via containers; local Python uses SQLite automatically if `DATABASE_URL` is unset)*
 
-> **Note on `@excalidraw/excalidraw`**: [frontend/package.json](./frontend/package.json) currently points `@excalidraw/excalidraw` to `file:../../../../../../tmp/excalidraw.tgz`. On a fresh machine without that local tarball, run `npm install @excalidraw/excalidraw` inside `frontend/` before running `npm install`.
+> **Dependency pinning.** The frontend installs `@excalidraw/excalidraw` at the
+> exact version `0.18.1` from the public npm registry — no local archive or
+> machine-specific path is used. Backend dependencies are fully pinned with
+> hashes in [`backend/requirements.lock`](./backend/requirements.lock). See
+> [Dependency management](#dependency-management) for how to update either lock.
 
 ---
 
@@ -89,7 +93,10 @@ A real-time collaborative mathematics teaching platform built with **React**, **
    ```bash
    cd backend
    python3 -m venv .venv
-   .venv/bin/pip install -r requirements.txt
+   .venv/bin/pip install --require-hashes -r requirements.lock
+   # The API refuses to start without a signing secret. Generate one per
+   # environment and never commit it.
+   export JWT_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
    CORS_ORIGINS="http://localhost:5173,http://127.0.0.1:5173" \
      .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
    ```
@@ -104,7 +111,19 @@ A real-time collaborative mathematics teaching platform built with **React**, **
    npm run dev -- --host 127.0.0.1 --port 5173
    ```
 
-3. Open [http://localhost:5173](http://localhost:5173) in your browser, register an **Educator** account (and a **Student** account in an incognito/second browser window to test live collaboration).
+3. **Create a teacher account.** Public registration only produces students, so
+   the first teacher is provisioned from the command line (same shell as the
+   backend, with `JWT_SECRET_KEY` still exported):
+
+   ```bash
+   cd backend
+   .venv/bin/python -m app.cli provision-teacher \
+     --email teacher@school.edu --name "A. Teacher"
+   ```
+
+4. Open [http://localhost:5173](http://localhost:5173) in your browser, sign in as
+   that teacher, and register a **Student** account in an incognito/second window
+   to test the join flow.
 
 ---
 
@@ -113,6 +132,8 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 1. **Start PostgreSQL and FastAPI Backend**:
 
    ```bash
+   # Docker Compose requires JWT_SECRET_KEY; there is no fallback value.
+   export JWT_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
    docker compose up -d --build
    ```
 
@@ -133,28 +154,164 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 | Scope | Variable | Default | Purpose |
 | --- | --- | --- | --- |
 | Backend | `DATABASE_URL` | `sqlite:///./mathclass_dev.db` | SQLAlchemy DB URL (PostgreSQL in Docker Compose) |
-| Backend | `JWT_SECRET_KEY` | dev fallback string | Signing key for JWT tokens (set a strong secret in prod) |
-| Backend | `JWT_EXPIRE_MINUTES` | `1440` | Token expiration in minutes |
+| Backend | `JWT_SECRET_KEY` | **required — no default** | HMAC signing key. Must be at least 32 characters and cryptographically random. The API refuses to start if it is missing, too short, or set to a previously published default. |
+| Backend | `JWT_EXPIRE_MINUTES` | `480` | Access-token lifetime in minutes (8 hours). |
 | Backend | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed browser origins |
+| Backend | `APP_ENV` | `development` | Set to `production` to disable API docs by default |
+| Backend | `ENABLE_API_DOCS` | on in dev, off in production | Explicit opt-in for `/docs`, `/redoc`, `/openapi.json` |
+| Backend | `ENABLE_HSTS` | `false` | Emit `Strict-Transport-Security` (only enable behind HTTPS) |
+| Backend | `INVITATION_TTL_HOURS` | `24` | Invitation link lifetime |
+| Backend | `WAITING_ROOM_CAPACITY` | `50` | Maximum students queued for admission |
+| Backend | `WAITING_ENTRY_TTL_MINUTES` | `30` | How long a waiting entry survives |
 | Frontend | `VITE_API_URL` | `http://localhost:8000` | Backend HTTP/WS base URL |
+| Frontend | `VITE_CSP` | unset | Set to `1` to inject the SPA Content-Security-Policy into the production build (see [docs/security.md](./docs/security.md)) |
+
+> **Session behaviour.** Access tokens are bearer JWTs carrying a `ver` claim that
+> must match the user's `token_version` column. `POST /auth/logout` increments
+> that version, which immediately invalidates every outstanding token for that
+> user on both the HTTP and WebSocket paths. There are no refresh tokens: a
+> session lasts at most `JWT_EXPIRE_MINUTES` (8 hours by default, long enough for
+> a teaching day) and signing out ends it early. Token version bumps also happen
+> on any future password-change feature.
+
+### Payload budgets, rate limits, and audit logging
+
+Every threshold is an environment variable, so limits can be tuned per deployment
+without code changes.
+
+**Board payload budgets** (WebSocket):
+
+| Variable | Default | Applies to |
+| --- | --- | --- |
+| `WS_MAX_MESSAGE_BYTES` | `2000000` | Largest accepted WebSocket frame |
+| `BOARD_UPDATE_MAX_BYTES` | `1000000` | Largest single `BOARD_UPDATE` |
+| `BOARD_MAX_ELEMENTS` | `5000` | Element count per board update |
+| `ROOM_SNAPSHOT_MAX_BYTES` | `4000000` | Aggregate room state (board + equations + highlights) |
+| `WS_MESSAGE_RATE_PER_SECOND` | `30` | Sustained messages per socket |
+| `WS_MESSAGE_BURST` | `60` | Burst allowance per socket |
+
+These numbers come from measured payloads, not guesswork: a typical 100-element
+board is ~57 KB, a heavy lesson board (606 elements including six freehand
+strokes) is ~363 KB, and an extreme 1,510-element board is ~890 KB. The 1 MB
+per-update budget sits ~12% above that extreme case, and the 2 MB frame budget
+guarantees a legal board update always fits inside one frame.
+
+**Request throttling** (HTTP, token buckets returning `429` with `Retry-After`):
+
+| Variable | Default | Applies to |
+| --- | --- | --- |
+| `LOGIN_ATTEMPTS_PER_WINDOW` | `10` | Sign-in attempts per address + account |
+| `LOGIN_IP_ATTEMPTS_PER_WINDOW` | `30` | Sign-in attempts per address, any account |
+| `REGISTER_ATTEMPTS_PER_WINDOW` | `10` | Registrations per address |
+| `JOIN_ATTEMPTS_PER_WINDOW` | `20` | Room joins per account |
+| `ROOM_LOOKUP_ATTEMPTS_PER_WINDOW` | `120` | Single-room reads per account |
+| `WS_TICKET_ATTEMPTS_PER_WINDOW` | `30` | Socket ticket requests per account |
+
+Throttle responses are identical whether or not the account exists, so they leak
+no account-existence signal.
+
+Exceeding a WebSocket limit returns an `ERROR` event and **keeps the socket
+open**, so one oversized or rapid frame never drops a participant. Budgets are
+checked *before* shared state is touched: a rejected frame is discarded whole and
+never partially applied. Rejections are logged to `mathclass.protocol` with the
+code, event type, measured size, and identifiers — never the payload.
+
+> **Single-process limitation.** Counters and budget checks use in-process state,
+> exactly like room state. That is correct for the current single-worker
+> deployment, but under `uvicorn --workers N` each worker keeps its own buckets,
+> so effective limits become roughly N times larger and rooms are partitioned.
+> Multi-worker scaling requires a shared store and must be revisited first.
+
+Security-relevant actions emit structured audit records on the `mathclass.audit`
+logger, for example `action=member_admitted room_id=… actor_id=… target_id=…`.
+The audit path accepts identifiers and actions only — never tokens, passwords, or
+request headers. Set `LOG_LEVEL` to change verbosity.
 
 ---
 
+## Access Model
+
+A teacher owns a **session**; students join through an **invitation**, then wait
+to be admitted.
+
+1. The teacher creates a session. `room_code` (`MATH-1234`) is a label, **not** a
+   credential.
+2. `Share` issues a fresh invitation link. The token is 32 random bytes, stored
+   only as a SHA-256 hash, valid for `INVITATION_TTL_HOURS` (default 24).
+   Issuing a new link revokes the previous one; `Revoke` kills them all.
+3. A student opening the link lands in the **waiting room**. They cannot read the
+   board, roster, or equations until admitted.
+4. The teacher admits or denies. Denied students leave the queue **and stay
+   denied for the life of the session**, even if they request entry again with a
+   still-valid invitation. Removing an admitted student is different: they may
+   rejoin and wait again.
+5. The teacher can remove admitted students and end the session; ending it
+   invalidates any outstanding invitations, closes every connected socket, and
+   releases the session's in-memory board.
+
+Waiting entries expire after `WAITING_ENTRY_TTL_MINUTES` (default 30) and the
+queue is capped at `WAITING_ROOM_CAPACITY` (default 50).
+
+Absent rooms and rooms you cannot see both answer `404`, so responses cannot be
+used to discover which sessions exist.
+
+Full detail, including the threat model and known limitations, is in
+[docs/security.md](./docs/security.md).
+
 ## Testing & Verification
 
-Run the backend pytest suite (uses isolated temporary SQLite databases):
+Both halves are verified from a clean checkout. CI
+([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs exactly these
+commands and needs no repository secrets or local files.
+
+### Backend
 
 ```bash
 cd backend
+python3 -m venv .venv
+.venv/bin/pip install --require-hashes -r requirements.lock
 .venv/bin/pytest -v
 ```
 
-Run frontend linting (`oxlint`), TypeScript type-checking (`tsc -b`), and production bundling (`vite build`):
+`--require-hashes` verifies every downloaded artifact against
+`requirements.lock`, so a tampered or incomplete lock fails the install. The
+test suite generates its own throwaway JWT signing secret, so no environment
+variables are required.
+
+### Frontend
 
 ```bash
 cd frontend
-npm run lint && npm run build
+npm ci          # strict install from package-lock.json
+npm run lint    # oxlint
+npm test        # vitest (WebSocket handshake and client behaviour)
+npm run build   # tsc -b && vite build
 ```
+
+`npm ci` refuses to run when `package.json` and `package-lock.json` disagree, so
+a stale lockfile fails loudly instead of being silently regenerated.
+
+### Dependency management
+
+| File | Role | How to update |
+| --- | --- | --- |
+| `frontend/package.json` | Direct frontend dependencies. `@excalidraw/excalidraw` is pinned to an exact version. | Edit, then run `npm install` to refresh the lockfile |
+| `frontend/package-lock.json` | Exact frontend dependency tree. Committed. | Generated by npm — do not hand-edit |
+| `backend/requirements.txt` | Direct backend dependencies, as readable ranges | Edit this file |
+| `backend/requirements.lock` | Fully pinned backend tree with per-artifact hashes. Committed. | Regenerate (below) |
+
+Regenerate the backend lock after changing `requirements.txt`:
+
+```bash
+cd backend
+uv pip compile --universal --generate-hashes --python-version 3.12 \
+  --output-file requirements.lock requirements.txt
+```
+
+`--universal` resolves markers and hashes for every platform, so the same lock
+installs on macOS during development and on the Linux CI runner. The lock is
+generated with `uv`; install it with `pip install uv` if it is not already
+available.
 
 ---
 
@@ -162,14 +319,22 @@ npm run lint && npm run build
 
 - **Health**: `GET /health`
 - **Auth**: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`
+- **WebSocket ticket**: `POST /auth/ws-ticket` — exchanges the bearer token for a
+  short-lived, single-use ticket. The socket presents it in its first frame, so no
+  credential appears in a WebSocket URL or access log. See
+  [docs/websocket-events.md](./docs/websocket-events.md).
 - **Rooms & Moderation**:
-  - `GET /rooms`, `POST /rooms`, `GET /rooms/{room_id}`, `POST /rooms/{room_id}/join`
+  - `GET /rooms`, `POST /rooms`, `GET /rooms/{room_id}`
+  - `POST /rooms/join` — join with an invitation token (waiting room)
+  - `POST /rooms/{room_id}/invitations`, `DELETE /rooms/{room_id}/invitations`, `GET /rooms/{room_id}/invitations`
   - `GET /rooms/{room_id}/members`, `DELETE /rooms/{room_id}/members/{user_id}`
-  - `POST /rooms/{room_id}/members/{user_id}/admit`, `POST /rooms/{room_id}/waiting/admit-all`
+  - `POST /rooms/{room_id}/members/{user_id}/admit`, `POST /rooms/{room_id}/members/{user_id}/deny`, `POST /rooms/{room_id}/waiting/admit-all`
   - `PATCH /rooms/{room_id}/members/{user_id}/permissions`, `POST /rooms/{room_id}/permissions/revoke-all`
   - `POST /rooms/{room_id}/end`
 - **Equations**: `POST /equations/validate`
-- **WebSocket**: `WS /ws/rooms/{room_id}?token=<jwt>` — protocol documented in [docs/websocket-events.md](./docs/websocket-events.md)
+- **WebSocket**: `WS /ws/rooms/{room_id}` — authenticate by sending
+  `{"type":"AUTH","ticket":"…"}` as the first frame (ticket from `POST /auth/ws-ticket`);
+  protocol documented in [docs/websocket-events.md](./docs/websocket-events.md)
 
 ---
 

@@ -3,7 +3,6 @@ import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { navigateTo } from '../router/routes.ts'
 import { useClassroom } from '../store/useClassroom.ts'
-import type { UserRole } from '../types/permissions.ts'
 
 export function LoginPage() {
   const {
@@ -20,7 +19,6 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [role, setRole] = useState<UserRole>('EDUCATOR')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
@@ -51,7 +49,7 @@ export function LoginPage() {
     setIsSubmitting(true)
     try {
       if (mode === 'register') {
-        await registerAccount({ name, email, password, role })
+        await registerAccount({ name, email, password })
       } else {
         await loginAccount({ email, password })
       }
@@ -276,39 +274,10 @@ export function LoginPage() {
               </div>
 
               {mode === 'register' ? (
-                <fieldset className="role-fieldset">
-                  <legend>Account role</legend>
-                  <div className="radio-row">
-                    <div className="radio-option">
-                      <input
-                        id="role-educator"
-                        name="role"
-                        type="radio"
-                        value="EDUCATOR"
-                        checked={role === 'EDUCATOR'}
-                        onChange={() => setRole('EDUCATOR')}
-                      />
-                      <label htmlFor="role-educator">
-                        <strong>Educator</strong> — create classrooms &amp; manage student
-                        write permissions
-                      </label>
-                    </div>
-
-                    <div className="radio-option">
-                      <input
-                        id="role-student"
-                        name="role"
-                        type="radio"
-                        value="STUDENT"
-                        checked={role === 'STUDENT'}
-                        onChange={() => setRole('STUDENT')}
-                      />
-                      <label htmlFor="role-student">
-                        <strong>Student</strong> — join rooms in view-only mode by default
-                      </label>
-                    </div>
-                  </div>
-                </fieldset>
+                <p className="field-hint">
+                  New accounts are students. Teacher accounts are provisioned by an
+                  administrator.
+                </p>
               ) : null}
 
               <div className="form-actions">

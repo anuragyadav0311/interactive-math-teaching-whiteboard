@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
@@ -23,6 +23,11 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="STUDENT")
+    # Incremented on logout. Access tokens carry the version they were issued
+    # with, so bumping this invalidates every outstanding token for the user.
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
 
     owned_rooms: Mapped[list["Room"]] = relationship(back_populates="owner")
@@ -38,6 +43,13 @@ class Room(Base):
     subject: Mapped[str] = mapped_column(String(80), nullable=False, default="Mathematics")
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Survives restarts and tells clients whether this room ever had board
+    # content. Without it an empty in-memory snapshot is indistinguishable from
+    # "the server lost the board", which is exactly the ambiguity we must not
+    # hide. The real board payload arrives with durable lessons (Milestone 6).
+    board_had_content: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
 
     owner: Mapped["User"] = relationship(back_populates="owned_rooms")
@@ -49,6 +61,77 @@ class Room(Base):
     lessons: Mapped[list["Lesson"]] = relationship(
         back_populates="room",
         cascade="all, delete-orphan",
+    )
+    invitations: Mapped[list["RoomInvitation"]] = relationship(
+        back_populates="room",
+        cascade="all, delete-orphan",
+    )
+
+
+class RoomInvitation(Base):
+    """A revocable, expiring credential that lets a student request entry.
+
+    Only the SHA-256 of the token is stored, so a database leak does not hand out
+    working invitation links. ``room_code`` is a human-readable label and is
+    deliberately *not* an access secret.
+    """
+
+    __tablename__ = "room_invitations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
+    room_id: Mapped[str] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash: Mapped[str] = mapped_column(
+        String(64), unique=True, index=True, nullable=False
+    )
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    room: Mapped["Room"] = relationship(back_populates="invitations")
+
+
+class RoomJoinDenial(Base):
+    """Records that the owner declined a specific user's request to join.
+
+    Deleting the ``RoomMember`` row alone made denial meaningless: the next
+    ``POST /rooms/join`` with a still-valid invitation recreated a WAITING row
+    immediately, so the host's decision was discarded within seconds. This row
+    survives member deletion and is what ``join`` consults.
+
+    Denial is scoped to the room, not to an invitation token, because a member
+    row never recorded which invitation was used. It lasts for the lifetime of
+    the room: each lesson gets its own room, and a teacher who wants to admit a
+    previously declined student creates a new session.
+    """
+
+    __tablename__ = "room_join_denials"
+    __table_args__ = (
+        UniqueConstraint("room_id", "user_id", name="uq_room_denial_room_user"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
+    room_id: Mapped[str] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    denied_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    denied_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
     )
 
 

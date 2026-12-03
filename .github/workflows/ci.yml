@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "abhijai"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (install from lock, run tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies from hashed lock
+        working-directory: backend
+        # --require-hashes both pins and verifies every artifact, so a tampered
+        # or incomplete lockfile fails the build instead of silently resolving.
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes -r requirements.lock
+
+      - name: Run backend tests
+        working-directory: backend
+        # The test suite generates its own throwaway JWT secret, so CI needs no
+        # repository secrets, local files, or environment variables.
+        run: pytest -v
+
+  frontend:
+    name: Frontend (npm ci, lint, type-check, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install from lockfile
+        working-directory: frontend
+        # `npm ci` fails if package.json and package-lock.json disagree, which is
+        # what verifies the committed lockfile.
+        run: npm ci
+
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Unit tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Type-check and production build
+        working-directory: frontend
+        run: npm run build
+
+  dependency-drift:
+    name: Dependency drift report (non-blocking)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Recompile lock and report differences
+        working-directory: backend
+        # Informational only: requirements.txt uses ranges, so a newly published
+        # upstream release legitimately changes resolution. This job reports that
+        # drift rather than failing the build on someone else's release.
+        run: |
+          pip install "uv==0.13.12"
+          uv pip compile --universal --generate-hashes \
+            --python-version 3.12 \
+            --output-file /tmp/requirements.recompiled.lock requirements.txt
+          echo "--- drift (empty means lock matches current resolution) ---"
+          diff -u <(grep -v '^#' requirements.lock) \
+                  <(grep -v '^#' /tmp/requirements.recompiled.lock) || true
