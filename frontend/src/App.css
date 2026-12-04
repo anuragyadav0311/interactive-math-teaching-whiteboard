@@ -25,6 +25,12 @@
   --accent-ink: #3730a3;
   --accent-ink-2: #4338ca;
   --accent-border: #c7d2fe;
+  /* Backdrop: the CSS gradient under the canvas, and the veil over it. */
+  --backdrop-tint-1: #eaf0ff;
+  --backdrop-tint-2: #dbe6ff;
+  --backdrop-tint-3: #e8eefc;
+  --backdrop-veil: rgba(246, 247, 251, 0.2);
+  --backdrop-veil-strong: rgba(246, 247, 251, 0.8);
   --warn-bg: #fffbeb;
   --warn-chip-bg: #fef3c7;
   --warn-ink: #92400e;
@@ -63,6 +69,11 @@
   --accent-ink: #c7d2fe;
   --accent-ink-2: #a5b4fc;
   --accent-border: #3730a3;
+  --backdrop-tint-1: #1b2450;
+  --backdrop-tint-2: #141c3d;
+  --backdrop-tint-3: #0e1428;
+  --backdrop-veil: rgba(11, 17, 32, 0.28);
+  --backdrop-veil-strong: rgba(11, 17, 32, 0.8);
   --warn-bg: #2a2110;
   --warn-chip-bg: #3a2d12;
   --warn-ink: #fbbf24;
@@ -108,8 +119,12 @@
   min-block-size: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--app-bg);
+  /* The app backdrop paints the page colour now; the shell only lifts the
+     content above it. Keeping the opaque colour here would hide the backdrop. */
+  background: transparent;
   color: var(--text);
+  position: relative;
+  z-index: 1;
 }
 
 .site-header {
@@ -959,6 +974,12 @@
   display: flex;
   flex-direction: column;
   background: var(--surface);
+  /* Own stacking context: the graph and equation layers use their own z-index
+     (7 and 6) and would otherwise paint over the roster, which is a static
+     sibling. `isolate` keeps them inside the board. */
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
 }
 
 .whiteboard {
@@ -995,10 +1016,20 @@
 /* M5: named cursors. Same stacking band as the highlight layer — above the
    drawing canvas, below Excalidraw's own floating UI — so a cursor can never
    cover the toolbar or any application chrome. Observation only. */
+/* Excalidraw draws its floating toolbar and panels at z-index 4, which is below
+ * the graph (7) and equation (6) layers — so a card dragged upwards covered the
+ * tools. Lift the UI wrapper above them; its children keep pointer-events, so the
+ * card is still usable everywhere the UI is not. */
+.whiteboard-canvas-host .layer-ui__wrapper {
+  z-index: 8;
+}
+
 .cursor-layer {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  /* Above the graph (7) and equation (6) layers: the laser is what a teacher
+   * points at a curve with, so it has to be visible over one. */
+  z-index: 9;
   pointer-events: none;
   overflow: hidden;
 }
@@ -1043,6 +1074,9 @@
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
+  /* Above the graph layer (1) so a student can highlight over a card, but still
+   * below Excalidraw's own controls (3, 4) so its toolbar keeps winning clicks —
+   * the M5 regression guard pins that ordering. */
   z-index: 2;
   pointer-events: none;
   overflow: hidden;
@@ -1142,6 +1176,10 @@
   padding: 8px 14px;
   border-block-end: 1px solid var(--border);
   background: var(--surface-muted);
+  /* Above the graph (7) and equation (6) layers, so a card dragged upwards
+     slides under the toolbar instead of over it. */
+  position: relative;
+  z-index: 10;
 }
 
 .board-toolbar-group {
@@ -1184,6 +1222,8 @@
   flex-direction: column;
   border-inline-start: 1px solid var(--border);
   background: var(--surface);
+  position: relative;
+  z-index: 2;
 }
 
 .sidebar-header {
@@ -2649,7 +2689,9 @@
 .graph-board-layer {
   position: absolute;
   inset: 0;
-  /* Above equations: a graph is the larger object and must not be buried. */
+  /* Above equations (6) and the drawing canvas, below Excalidraw's own controls
+   * (lifted to 8) and the laser (9). Lowering this under the interactive canvas
+   * makes the card unclickable — the canvas takes the hit instead. */
   z-index: 7;
   pointer-events: none;
   overflow: hidden;
@@ -2773,6 +2815,7 @@
   border-color: var(--danger);
   color: var(--danger);
 }
+
 
 .graph-card-body {
   position: relative;

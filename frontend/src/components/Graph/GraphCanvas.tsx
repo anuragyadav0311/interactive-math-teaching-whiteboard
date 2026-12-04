@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { buildScene } from '../../graph/scene.ts'
@@ -53,16 +54,56 @@ export function GraphCanvas({
   onViewPreview,
   onViewCommit,
 }: GraphCanvasProps) {
+  const [probe, setProbe] = useState<{ x: number; y: number; px: number; py: number } | null>(null)
+
+  /**
+   * The scene must be built at the size the SVG is actually rendered at.
+   *
+   * It used to be built from `placement` minus a guessed chrome height, which did
+   * not match the real box (480x284 assumed, 460x299 rendered). Because the SVG
+   * stretches to its container (`preserveAspectRatio="none"`), that mismatch
+   * squashed the plot horizontally and stretched it vertically — a line came out
+   * at the wrong angle, which is what "the graph looks slanted" was.
+   */
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const element = rootRef.current
+    if (!element || typeof ResizeObserver === 'undefined') return undefined
+    const measure = () => {
+      const rect = element.getBoundingClientRect()
+      const scale = boardZoom > 0 ? boardZoom : 1
+      if (rect.width === 0 || rect.height === 0) return
+      const next = { width: rect.width / scale, height: rect.height / scale }
+      setBox((previous) =>
+        previous &&
+        Math.abs(previous.width - next.width) < 0.5 &&
+        Math.abs(previous.height - next.height) < 0.5
+          ? previous
+          : next,
+      )
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [boardZoom])
+
+  const sceneWidth = box?.width ?? width
+  const sceneHeight = box?.height ?? height
+
+
   const sampled = useMemo(
-    () => sampleGraph(spec, width),
+    () => sampleGraph(spec, sceneWidth),
     // Re-sample when the mathematics or the window changes. `spec` identity
     // changes on every edit, which is exactly the trigger we want.
-    [spec, width],
+    [spec, sceneWidth],
   )
 
   const scene = useMemo(
-    () => buildScene(spec, sampled, { width, height }),
-    [spec, sampled, width, height],
+    () => buildScene(spec, sampled, { width: sceneWidth, height: sceneHeight }),
+    [spec, sampled, sceneWidth, sceneHeight],
   )
 
   const dragRef = useRef<{ x: number; y: number; view: GraphView } | null>(null)
@@ -154,6 +195,50 @@ export function GraphCanvas({
     dragRef.current = { x: event.clientX, y: event.clientY, view: spec.view }
   }
 
+  /**
+   * The read-out only appears when the pointer is near a drawn curve, not
+   * anywhere in the plot: a value on empty graph paper is a lie about where the
+   * function is.
+   */
+  const handleProbe = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (dragRef.current) {
+      if (probe) setProbe(null)
+      return
+    }
+    const rect = event.currentTarget.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return
+    const px = ((event.clientX - rect.left) / rect.width) * scene.width
+    const py = ((event.clientY - rect.top) / rect.height) * scene.height
+    const view = spec.view
+    const xSpan = view.xMax - view.xMin
+    const ySpan = view.yMax - view.yMin
+    const toX = (x: number) => scene.plot.x + ((x - view.xMin) / xSpan) * scene.plot.width
+    const toY = (y: number) => scene.plot.y + ((view.yMax - y) / ySpan) * scene.plot.height
+
+    // Tolerance in screen pixels, converted to scene units at the current zoom.
+    const tolerance = 14 / (boardZoom > 0 ? boardZoom : 1)
+    let best: { x: number; y: number; distance: number } | null = null
+    for (const series of sampled.curves) {
+      for (const run of series.runs) {
+        for (const point of run.points) {
+          if (point.x < view.xMin || point.x > view.xMax) continue
+          const dx = toX(point.x) - px
+          const dy = toY(point.y) - py
+          const distance = Math.hypot(dx, dy)
+          if (distance > tolerance) continue
+          if (!best || distance < best.distance) {
+            best = { x: point.x, y: point.y, distance }
+          }
+        }
+      }
+    }
+    if (!best) {
+      if (probe) setProbe(null)
+      return
+    }
+    setProbe({ x: best.x, y: best.y, px: toX(best.x), py: toY(best.y) })
+  }
+
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
     if (!drag || !onViewPreview) return
@@ -191,10 +276,15 @@ export function GraphCanvas({
 
   return (
     <div
+      ref={rootRef}
       className={`graph-canvas${interactive ? ' is-interactive' : ''}`}
       onWheel={handleWheel}
       onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
+      onPointerMove={(event) => {
+        handlePointerMove(event)
+        handleProbe(event)
+      }}
+      onPointerLeave={() => setProbe(null)}
       onPointerUp={finishPan}
       onPointerCancel={finishPan}
       onLostPointerCapture={finishPan}
@@ -207,6 +297,7 @@ export function GraphCanvas({
         aria-label={describeGraph(spec, empty)}
       >
         <rect x={0} y={0} width={scene.width} height={scene.height} fill="#ffffff" />
+
 
         <defs>
           <clipPath id={`graph-clip-${spec.id}`}>
@@ -271,6 +362,38 @@ export function GraphCanvas({
             />
           ))}
         </g>
+
+        {probe ? (
+          <g className="graph-probe" aria-hidden="true">
+            <line
+              x1={probe.px}
+              y1={scene.plot.y}
+              x2={probe.px}
+              y2={scene.plot.y + scene.plot.height}
+              stroke="#94a3b8"
+              strokeWidth={0.75}
+              strokeDasharray="3 3"
+            />
+            <circle cx={probe.px} cy={probe.py} r={3.2} fill="#4f46e5" stroke="#ffffff" strokeWidth={1.2} />
+            <rect
+              x={Math.min(Math.max(probe.px + 8, scene.plot.x), scene.plot.x + scene.plot.width - 96)}
+              y={Math.min(Math.max(probe.py - 22, scene.plot.y), scene.plot.y + scene.plot.height - 20)}
+              width={92}
+              height={18}
+              rx={4}
+              fill="rgba(15, 23, 42, 0.88)"
+            />
+            <text
+              x={Math.min(Math.max(probe.px + 8, scene.plot.x), scene.plot.x + scene.plot.width - 96) + 6}
+              y={Math.min(Math.max(probe.py - 22, scene.plot.y), scene.plot.y + scene.plot.height - 20) + 12.5}
+              fill="#f8fafc"
+              fontSize={10}
+              fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+            >
+              {`(${probe.x.toFixed(2)}, ${probe.y.toFixed(2)})`}
+            </text>
+          </g>
+        ) : null}
       </svg>
 
       {empty ? (

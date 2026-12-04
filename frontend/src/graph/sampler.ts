@@ -128,6 +128,20 @@ export function sampleGraph(spec: { definition: GraphDefinition; view: GraphView
     bindings[parameter.name] = parameter.value
   }
 
+  // Sample across the declared domain *and* whatever the window shows, so a line
+  // runs to the edges of the plot instead of stopping at the domain. The domain
+  // stays a floor: narrowing it cannot hide part of the curve, widening it does
+  // not sample more than the window needs.
+  const declared = spec.definition.domain
+  const widened = {
+    min: Math.min(declared.min, spec.view.xMin),
+    max: Math.max(declared.max, spec.view.xMax),
+  }
+  const domain =
+    Number.isFinite(widened.min) && Number.isFinite(widened.max) && widened.max > widened.min
+      ? widened
+      : declared
+
   const visible = spec.definition.curves.filter((curve) => curve.visible)
   const samples = sampleCountFor(widthUnits, visible.length)
   const parameterNames = Object.keys(bindings)
@@ -148,7 +162,7 @@ export function sampleGraph(spec: { definition: GraphDefinition; view: GraphView
       })
       continue
     }
-    const sampled = sampleCurve(curve, ast, bindings, spec.definition.domain, spec.view, samples)
+    const sampled = sampleCurve(curve, ast, bindings, domain, spec.view, samples)
     sampleCount += sampled.samples
     curves.push(sampled)
   }

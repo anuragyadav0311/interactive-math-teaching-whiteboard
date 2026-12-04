@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { PageBackdrop } from './components/Backdrop/PageBackdrop.tsx'
 import { SkipLink } from './components/SkipLink.tsx'
 import { ClassroomPage } from './pages/ClassroomPage.tsx'
 import { DashboardPage } from './pages/Dashboard.tsx'
@@ -84,6 +85,9 @@ function AppRoutes() {
 export default function App() {
   return (
     <ThemeProvider>
+      {/* One backdrop for every page. Mounting it per page would mean several
+          WebGL contexts and several animation loops, and the pages would drift. */}
+      <PageBackdrop />
       <AppRoutes />
     </ThemeProvider>
   )

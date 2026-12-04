@@ -1,0 +1,54 @@
+/* The app's single backdrop layer.
+ *
+ * The CSS gradient here is not a fallback that only shows on failure — it is the
+ * base of the design. It paints on the first frame, before any WebGL work, so the
+ * page never opens on a flat colour and never "pops" once the canvas starts. The
+ * canvas then adds the ASCII texture on top of it.
+ */
+
+.page-backdrop {
+  position: fixed;
+  inset: 0;
+  /* Behind everything, not merely behind *positioned* siblings. At `z-index: 0`
+     this painted over the background of static blocks — it hid the classroom
+     header. `-1` puts it under all in-flow content while staying above the
+     canvas background, so a page with its own opaque surface still looks right. */
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  /* Matches the field: a cool wash from the top, settling into the page colour
+   * so the bottom quarter reads as a clean strip. */
+  background: linear-gradient(
+    180deg,
+    var(--backdrop-tint-1) 0%,
+    var(--backdrop-tint-2) 34%,
+    var(--backdrop-tint-3) 58%,
+    var(--app-bg) 76%,
+    var(--app-bg) 100%
+  );
+}
+
+.page-backdrop > .gradient-ascii-container {
+  position: absolute;
+  inset: 0;
+}
+
+/* Sits above the canvas and does two jobs: dims the field enough for body copy to
+ * keep its contrast, and settles into the page colour at the bottom so the last
+ * ~quarter of the screen is a clean strip rather than a bright wash. */
+.page-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--backdrop-veil) 0%,
+    var(--backdrop-veil) 52%,
+    var(--app-bg) 78%,
+    var(--app-bg) 100%
+  );
+}
+
+/* The `.page-shell` transparency and stacking live in App.css, next to the rule
+ * they override: a later stylesheet would otherwise win and hide the backdrop.
+ */

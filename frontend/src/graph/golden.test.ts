@@ -93,30 +93,49 @@ describe('domain behaviour', () => {
     }
   })
 
-  it('sampled points never leave the declared domain', () => {
+  it('samples the window, not just the declared domain', () => {
+    // A narrower domain must not clip the curve: a line should run to the edges
+    // of the plot, which is what a reader expects from "y = x".
+    const spec = specWith('x')
+    spec.definition.domain = { min: -3, max: 3 }
+    spec.view = { ...spec.view, xMin: -10, xMax: 10 }
+    const points = sampleGraph(spec, 480).curves[0].runs.flatMap((run) => run.points)
+    expect(points[0].x).toBeCloseTo(-10, 6)
+    expect(points[points.length - 1].x).toBeCloseTo(10, 6)
+  })
+
+  it('a wider domain is still honoured', () => {
+    const spec = specWith('x')
+    spec.definition.domain = { min: -40, max: 40 }
+    spec.view = { ...spec.view, xMin: -5, xMax: 5 }
+    const points = sampleGraph(spec, 480).curves[0].runs.flatMap((run) => run.points)
+    expect(points[0].x).toBeCloseTo(-40, 6)
+    expect(points[points.length - 1].x).toBeCloseTo(40, 6)
+  })
+
+  it('sampled points stay inside the sampled window', () => {
     const spec = specWith('sin(x)')
     spec.definition.domain = { min: -3, max: 7 }
-    const sampled = sampleGraph(spec, 480)
-    for (const point of sampled.curves[0].runs.flatMap((run) => run.points)) {
-      expect(point.x).toBeGreaterThanOrEqual(-3 - 1e-9)
-      expect(point.x).toBeLessThanOrEqual(7 + 1e-9)
+    spec.view = { ...spec.view, xMin: -10, xMax: 10 }
+    for (const point of sampleGraph(spec, 480).curves[0].runs.flatMap((run) => run.points)) {
+      expect(point.x).toBeGreaterThanOrEqual(-10 - 1e-9)
+      expect(point.x).toBeLessThanOrEqual(10 + 1e-9)
     }
   })
 
-  it('a curve is sampled across the whole domain, endpoints included', () => {
-    const spec = specWith('x')
-    spec.definition.domain = { min: -5, max: 5 }
-    const points = sampleGraph(spec, 480).curves[0].runs.flatMap((run) => run.points)
-    expect(points[0].x).toBeCloseTo(-5, 9)
-    expect(points[points.length - 1].x).toBeCloseTo(5, 9)
-  })
-
-  it('an undefined region produces no points rather than zeros', () => {
-    // sqrt over a domain that is entirely negative: every sample is undefined.
+  it('an undefined region produces a gap, not zeros', () => {
+    // sqrt(x) has no real values below zero. Across a window that includes both
+    // sides, the left half must be absent rather than drawn at y = 0.
     const spec = specWith('sqrt(x)')
-    spec.definition.domain = { min: -10, max: -1 }
+    spec.definition.domain = { min: -10, max: 10 }
+    spec.view = { ...spec.view, xMin: -10, xMax: 10 }
     const sampled = sampleGraph(spec, 480)
-    expect(sampled.curves[0].runs).toHaveLength(0)
+    const points = sampled.curves[0].runs.flatMap((run) => run.points)
+    expect(points.length).toBeGreaterThan(0)
+    for (const point of points) {
+      expect(point.x).toBeGreaterThanOrEqual(-1e-9)
+      expect(point.y).toBeGreaterThanOrEqual(0)
+    }
     expect(sampled.curves[0].dropped).toBeGreaterThan(0)
   })
 })
