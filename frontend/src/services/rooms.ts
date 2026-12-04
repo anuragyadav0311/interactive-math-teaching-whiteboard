@@ -1,5 +1,5 @@
 import type { ClassroomRoom, RoomMember } from '../types/classroom.ts'
-import type { AdmissionStatus, UserRole } from '../types/permissions.ts'
+import type { AdmissionStatus } from '../types/permissions.ts'
 import { apiRequest } from './api.ts'
 
 interface BackendRoomMember {
@@ -7,7 +7,7 @@ interface BackendRoomMember {
   room_id: string
   user_id: string
   name: string
-  role: UserRole
+  is_host: boolean
   admission_status: AdmissionStatus
   can_view: boolean
   can_write: boolean
@@ -33,7 +33,7 @@ function mapMember(member: BackendRoomMember): RoomMember {
     roomId: member.room_id,
     userId: member.user_id,
     name: member.name,
-    role: member.role,
+    isHost: member.is_host,
     admissionStatus: member.admission_status,
     status: 'away',
     permissions: {
@@ -127,7 +127,7 @@ export async function updateBackendMemberPermissions(
   return mapMember(data)
 }
 
-export async function revokeAllBackendStudentWrite(
+export async function revokeAllBackendParticipantWrite(
   roomId: string,
 ): Promise<ClassroomRoom> {
   const data = await apiRequest<BackendRoom>(

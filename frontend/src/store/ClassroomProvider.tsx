@@ -23,15 +23,10 @@ import {
   fetchMyRooms,
   joinBackendRoom,
   removeBackendRoomMember,
-  revokeAllBackendStudentWrite,
+  revokeAllBackendParticipantWrite,
   updateBackendMemberPermissions,
 } from '../services/rooms.ts'
 import type { ClassroomRoom, UserSession } from '../types/classroom.ts'
-import {
-  DEFAULT_STUDENT_PERMISSIONS,
-  EDUCATOR_PERMISSIONS,
-  type UserRole,
-} from '../types/permissions.ts'
 import {
   ClassroomContext,
   type ClassroomContextValue,
@@ -41,6 +36,7 @@ import {
   type RegisterAccountInput,
 } from './ClassroomContext.ts'
 import {
+  applyViewerToRoom,
   buildMember,
   createInitialStoreState,
   createUserId,
@@ -48,7 +44,7 @@ import {
   generateRoomCode,
   loadStoreState,
   normalizeRoomCode,
-  pickNextDemoStudentName,
+  pickNextDemoParticipantName,
   saveStoreState,
   type ClassroomStoreState,
 } from './classroomStore.ts'
@@ -208,7 +204,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const updateSession = useCallback(
-    (session: { name: string; email?: string; role: UserRole }) => {
+    (session: { name: string; email?: string }) => {
       if (isAuthenticated) return
       const cleanName = session.name.trim() || 'Guest User'
       const cleanEmail = session.email?.trim() ?? ''
@@ -217,53 +213,14 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
           id: prev.currentUser.id,
           name: cleanName,
           email: cleanEmail,
-          role: session.role,
         }
         const nextRooms = prev.rooms.map((room) => ({
           ...room,
           members: room.members.map((member) =>
             member.userId === nextUser.id
-              ? {
-                  ...member,
-                  name: cleanName,
-                  role: session.role,
-                  permissions:
-                    session.role === 'EDUCATOR'
-                      ? { ...EDUCATOR_PERMISSIONS }
-                      : member.role === 'STUDENT'
-                        ? member.permissions
-                        : { ...DEFAULT_STUDENT_PERMISSIONS },
-                }
+              ? { ...member, name: cleanName }
               : member,
           ),
-        }))
-        return { currentUser: nextUser, rooms: nextRooms }
-      })
-    },
-    [isAuthenticated],
-  )
-
-  const switchRolePreview = useCallback(
-    (role: UserRole) => {
-      if (isAuthenticated) return
-      setState((prev) => {
-        const nextUser: UserSession = {
-          ...prev.currentUser,
-          role,
-        }
-        const nextRooms = prev.rooms.map((room) => ({
-          ...room,
-          members: room.members.map((member) => {
-            if (member.userId !== prev.currentUser.id) return member
-            return {
-              ...member,
-              role,
-              permissions:
-                role === 'EDUCATOR'
-                  ? { ...EDUCATOR_PERMISSIONS }
-                  : { ...DEFAULT_STUDENT_PERMISSIONS },
-            }
-          }),
         }))
         return { currentUser: nextUser, rooms: nextRooms }
       })
@@ -281,24 +238,23 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
       const roomCode = generateRoomCode()
       const now = new Date().toISOString()
-      const educatorUser: UserSession = {
-        ...state.currentUser,
-        role: 'EDUCATOR',
-      }
+      const hostUser: UserSession = { ...state.currentUser }
       const newRoom: ClassroomRoom = {
         id: roomCode,
         roomCode,
         name: input.name.trim(),
         subject: input.subject?.trim() ?? '',
-        ownerId: educatorUser.id,
-        ownerName: educatorUser.name,
+        ownerId: hostUser.id,
+        ownerName: hostUser.name,
         active: true,
         createdAt: now,
-        members: [buildMember(roomCode, educatorUser)],
+        // Whoever creates a room hosts it. There is no role to preview or
+        // switch: hosting is this membership, in this room.
+        members: [buildMember(roomCode, hostUser, { isHost: true })],
       }
 
       setState((prev) => ({
-        currentUser: { ...prev.currentUser, role: 'EDUCATOR' },
+        currentUser: prev.currentUser,
         rooms: [newRoom, ...prev.rooms],
       }))
 
@@ -324,12 +280,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       const existing = state.rooms.find(
         (room) => room.roomCode.toUpperCase() === normalizedCode,
       )
-      const nextRole = input.role ?? state.currentUser.role
       const nextName = input.displayName?.trim() || state.currentUser.name
       const nextUser: UserSession = {
         ...state.currentUser,
         name: nextName,
-        role: nextRole,
       }
 
       if (existing) {
@@ -344,7 +298,6 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
                   ? {
                       ...member,
                       name: nextName,
-                      role: nextRole,
                       status: 'online',
                     }
                   : member,
@@ -368,18 +321,18 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       const stubRoom: ClassroomRoom = {
         id: normalizedCode,
         roomCode: normalizedCode,
-        name: `Classroom ${normalizedCode}`,
+        name: `Room ${normalizedCode}`,
         subject: 'Live Mathematics Session',
         ownerId: 'usr_host_remote',
         ownerName: 'Room Host',
         active: true,
         createdAt: now,
         members: [
-          buildMember(normalizedCode, {
-            id: 'usr_host_remote',
-            name: 'Room Host',
-            role: 'EDUCATOR',
-          }),
+          buildMember(
+            normalizedCode,
+            { id: 'usr_host_remote', name: 'Room Host' },
+            { isHost: true },
+          ),
           buildMember(normalizedCode, nextUser),
         ],
       }
@@ -393,7 +346,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [isAuthenticated, state.currentUser, state.rooms, upsertRoom],
   )
 
-  const setStudentWritePermission = useCallback(
+  const setParticipantWritePermission = useCallback(
     async (roomCode: string, userId: string, canWrite: boolean) => {
       if (isAuthenticated) {
         const updatedMember = await updateBackendMemberPermissions(roomCode, userId, {
@@ -436,7 +389,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [isAuthenticated, reconcileRoom],
   )
 
-  const setStudentHighlightPermission = useCallback(
+  const setParticipantHighlightPermission = useCallback(
     async (roomCode: string, userId: string, canHighlight: boolean) => {
       if (isAuthenticated) {
         const updatedMember = await updateBackendMemberPermissions(roomCode, userId, {
@@ -492,7 +445,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [isAuthenticated],
   )
 
-  const grantStudentAccess = useCallback(
+  const grantParticipantAccess = useCallback(
     async (roomCode: string, userId: string, level: 'write' | 'highlight') => {
       if (!isAuthenticated) return
       // "Highlight only" is sent as an explicit pair (write off, highlight on) so
@@ -521,10 +474,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [isAuthenticated, reconcileRoom],
   )
 
-  const revokeAllStudentWrite = useCallback(
+  const revokeAllParticipantWrite = useCallback(
     async (roomCode: string) => {
       if (isAuthenticated) {
-        const updated = await revokeAllBackendStudentWrite(roomCode)
+        const updated = await revokeAllBackendParticipantWrite(roomCode)
         upsertRoom(updated)
         return
       }
@@ -536,12 +489,14 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
           return {
             ...room,
             members: room.members.map((member) =>
-              member.role === 'STUDENT'
-                ? {
+              // The host keeps editing rights in their own room; everyone else
+              // loses them. This used to filter on the old role label.
+              member.isHost
+                ? member
+                : {
                     ...member,
                     permissions: { ...member.permissions, canWrite: false },
-                  }
-                : member,
+                  },
             ),
           }
         }),
@@ -550,18 +505,17 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [isAuthenticated, upsertRoom],
   )
 
-  const addDemoStudent = useCallback(
+  const addDemoParticipant = useCallback(
     (roomCode: string) => {
       if (isAuthenticated) return
       setState((prev) => ({
         ...prev,
         rooms: prev.rooms.map((room) => {
           if (room.roomCode !== roomCode) return room
-          const name = pickNextDemoStudentName(room.members)
+          const name = pickNextDemoParticipantName(room.members)
           const demoMember = buildMember(room.roomCode, {
             id: createUserId(),
             name,
-            role: 'STUDENT',
           })
           return {
             ...room,
@@ -717,7 +671,9 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
           return {
             ...room,
             members: room.members.map((member) => {
-              if (payload.revokeAll && member.role === 'STUDENT') {
+              // A blanket revoke never touches the host: locking the host out of
+              // their own board would leave a room nobody can edit.
+              if (payload.revokeAll && !member.isHost) {
                 return {
                   ...member,
                   permissions: { ...member.permissions, canWrite: false },
@@ -748,6 +704,34 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  /**
+   * Adopt the server's answer about this connection's standing.
+   *
+   * The snapshot is sent on every connect and always precedes any frame that
+   * follows it, so this cannot be overtaken by an older value. It is the path
+   * back to the truth for a client that was offline when its permission
+   * changed.
+   */
+  const applyViewerSnapshot = useCallback(
+    (
+      roomCode: string,
+      viewer: {
+        userId: string
+        isHost: boolean
+        canWrite: boolean
+        canHighlight: boolean
+      },
+    ) => {
+      setState((prev) => ({
+        ...prev,
+        rooms: prev.rooms.map((room) =>
+          room.roomCode === roomCode ? applyViewerToRoom(room, viewer) : room,
+        ),
+      }))
+    },
+    [],
+  )
+
   const resetDemoWorkspace = useCallback(() => {
     if (isAuthenticated) return
     presenceRef.current = {}
@@ -768,15 +752,14 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       refreshRooms,
       refreshRoom,
       updateSession,
-      switchRolePreview,
       createRoom,
       joinRoom,
-      setStudentWritePermission,
-      setStudentHighlightPermission,
-      grantStudentAccess,
-      revokeAllStudentWrite,
+      setParticipantWritePermission,
+      setParticipantHighlightPermission,
+      grantParticipantAccess,
+      revokeAllParticipantWrite,
       deleteRoom,
-      addDemoStudent,
+      addDemoParticipant,
       removeRoomMember,
       admitMember,
       admitAllWaiting,
@@ -785,6 +768,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       markRoomEnded,
       applyRoomPresence,
       applyPermissionEvent,
+      applyViewerSnapshot,
       resetDemoWorkspace,
     }),
     [
@@ -799,15 +783,14 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       refreshRooms,
       refreshRoom,
       updateSession,
-      switchRolePreview,
       createRoom,
       joinRoom,
-      setStudentWritePermission,
-      setStudentHighlightPermission,
-      grantStudentAccess,
-      revokeAllStudentWrite,
+      setParticipantWritePermission,
+      setParticipantHighlightPermission,
+      grantParticipantAccess,
+      revokeAllParticipantWrite,
       deleteRoom,
-      addDemoStudent,
+      addDemoParticipant,
       removeRoomMember,
       admitMember,
       admitAllWaiting,
@@ -816,6 +799,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       markRoomEnded,
       applyRoomPresence,
       applyPermissionEvent,
+      applyViewerSnapshot,
       resetDemoWorkspace,
     ],
   )

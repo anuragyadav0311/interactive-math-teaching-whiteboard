@@ -40,8 +40,6 @@ PNG_DATA_URL = "data:image/png;base64," + base64.b64encode(PNG_1X1).decode()
 def main() -> int:
     from fastapi.testclient import TestClient
 
-    from app.database.models import User
-    from app.database.session import SessionLocal
     from app.main import app
 
     with TestClient(app) as client:
@@ -54,13 +52,8 @@ def main() -> int:
                 print(json.dumps({"error": registered.text}), flush=True)
                 return 1
 
-            # Public registration only yields students; promote directly, which is
-            # what the admin CLI does in a real deployment.
-            with SessionLocal() as db:
-                user = db.query(User).filter(User.email == EMAIL).one()
-                user.role = "EDUCATOR"
-                db.commit()
-
+            # No promotion step: any account may create a room, and creating it
+            # makes this account the host.
             login = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD})
             token = login.json()["access_token"]
             headers = {"Authorization": f"Bearer {token}"}

@@ -12,7 +12,7 @@ from app.core.logging import audit
 from app.database.models import Room, RoomInvitation, RoomJoinDenial, RoomMember, User
 from app.database.session import get_db
 from app.permissions.schemas import PermissionUpdateRequest
-from app.permissions.service import get_room_member, require_room_educator
+from app.permissions.service import get_room_member, require_room_host
 from app.rooms.schemas import (
     CreateRoomRequest,
     InvitationResponse,
@@ -45,7 +45,7 @@ def _room_not_found() -> HTTPException:
     """
     return HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
-        detail="Classroom room not found.",
+        detail="Room not found.",
     )
 
 
@@ -111,20 +111,22 @@ def _find_room(db: Session, room_identifier: str) -> Room:
     if room is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Classroom room not found.",
+            detail="Room not found.",
         )
     return room
 
 
 def _to_member_response(member: RoomMember) -> RoomMemberResponse:
-    role = "EDUCATOR" if member.role == "EDUCATOR" else "STUDENT"
     admission = "ADMITTED" if member.admission_status == "ADMITTED" else "WAITING"
     return RoomMemberResponse(
         id=member.id,
         room_id=member.room_id,
         user_id=member.user_id,
         name=member.user.name if member.user else "Unknown User",
-        role=role,
+        # Host is a fact about this membership, derived from ownership of this
+        # room - never from the account and never from the legacy ``role``
+        # column, which no longer carries authority.
+        is_host=member.room.owner_id == member.user_id,
         admission_status=admission,
         can_view=member.can_view,
         can_write=member.can_write,
@@ -183,12 +185,12 @@ def create_room(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RoomResponse:
-    if current_user.role != "EDUCATOR":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only educators can create new classrooms.",
-        )
+    """Create a room. Any signed-in account may do this, and becomes its host.
 
+    There is no account-level permission to check. Hosting is created here, per
+    room, by writing ``owner_id`` and an admitted owner membership - which is the
+    only thing that grants host authority anywhere in the app.
+    """
     room_code = _generate_unique_room_code(db)
     room = Room(
         room_code=room_code,
@@ -203,7 +205,7 @@ def create_room(
     owner_member = RoomMember(
         room_id=room.id,
         user_id=current_user.id,
-        role="EDUCATOR",
+        role="MEMBER",
         admission_status="ADMITTED",
         can_view=True,
         can_write=True,
@@ -297,7 +299,7 @@ async def join_with_invitation(
     if denial is not None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Your request to join this classroom was declined.",
+            detail="Your request to join this room was declined.",
         )
 
     _prune_stale_waiting(db, room)
@@ -316,7 +318,7 @@ async def join_with_invitation(
         member = RoomMember(
             room_id=room.id,
             user_id=current_user.id,
-            role="STUDENT",
+            role="MEMBER",
             admission_status="WAITING",
             can_view=True,
             can_write=False,
@@ -362,7 +364,7 @@ def create_invitation(
     The plaintext token is returned exactly once; only its hash is persisted.
     """
     room = _find_room(db, room_id)
-    require_room_educator(db, room, current_user)
+    require_room_host(db, room, current_user)
 
     now = datetime.now(timezone.utc)
     for existing_invitation in room.invitations:
@@ -394,7 +396,7 @@ def revoke_invitations(
     db: Session = Depends(get_db),
 ) -> Response:
     room = _find_room(db, room_id)
-    require_room_educator(db, room, current_user)
+    require_room_host(db, room, current_user)
 
     now = datetime.now(timezone.utc)
     revoked = 0
@@ -415,7 +417,7 @@ def get_invitation_status(
     db: Session = Depends(get_db),
 ) -> InvitationStatusResponse:
     room = _find_room(db, room_id)
-    require_room_educator(db, room, current_user)
+    require_room_host(db, room, current_user)
 
     now = datetime.now(timezone.utc)
     active = [
@@ -448,7 +450,7 @@ def list_room_members(
     if member.admission_status != "ADMITTED":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Waiting for the host to admit you to this classroom.",
+            detail="Waiting for the host to admit you to this room.",
         )
     return [_to_member_response(member_row) for member_row in room.members]
 
@@ -462,13 +464,13 @@ async def deny_room_member(
 ) -> Response:
     """Refuse a waiting participant and close their waiting-room socket."""
     room = _find_room(db, room_id)
-    require_room_educator(db, room, current_user)
+    require_room_host(db, room, current_user)
 
     target = get_room_member(db, room.id, user_id)
     if target is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="User is not in this classroom or waiting room.",
+            detail="User is not in this room or its waiting room.",
         )
     if target.admission_status == "ADMITTED":
         raise HTTPException(
@@ -531,13 +533,13 @@ async def admit_room_member(
     db: Session = Depends(get_db),
 ) -> RoomMemberResponse:
     room = _find_room(db, room_id)
-    require_room_educator(db, room, current_user)
+    require_room_host(db, room, current_user)
 
     target = get_room_member(db, room.id, user_id)
     if target is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="User is not in this classroom or waiting room.",
+            detail="User is not in this room or its waiting room.",
         )
 
     if target.admission_status != "ADMITTED":
@@ -586,7 +588,7 @@ async def admit_all_waiting_members(
     db: Session = Depends(get_db),
 ) -> RoomResponse:
     room = _find_room(db, room_id)
-    require_room_educator(db, room, current_user)
+    require_room_host(db, room, current_user)
 
     admitted_ids: list[str] = []
     for member in room.members:
@@ -645,19 +647,28 @@ async def update_member_permissions(
     db: Session = Depends(get_db),
 ) -> RoomMemberResponse:
     room = _find_room(db, room_id)
-    require_room_educator(db, room, current_user)
+    require_room_host(db, room, current_user)
 
     target = get_room_member(db, room.id, user_id)
     if target is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="User is not a member of this classroom.",
+            detail="User is not a member of this room.",
         )
 
     if target.user_id == room.owner_id and payload.can_write is False:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot revoke write access from the classroom owner.",
+            detail="Cannot revoke write access from the room host.",
+        )
+
+    # Same guard for highlighting. Without it a host could revoke their own
+    # highlight and, now that nothing short-circuits on a role, lose the laser in
+    # the room they own.
+    if target.user_id == room.owner_id and payload.can_highlight is False:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot revoke highlight access from the room host.",
         )
 
     if payload.can_write is not None:
@@ -705,16 +716,23 @@ async def update_member_permissions(
 
 
 @router.post("/{room_id}/permissions/revoke-all", response_model=RoomResponse)
-async def revoke_all_student_write(
+async def revoke_all_participant_write(
     room_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RoomResponse:
+    """Turn off board editing for every participant in this room.
+
+    The host's own membership is skipped explicitly. It used to be skipped only
+    by accident - the loop filtered on ``role == "STUDENT"``, and the owner's row
+    happened to say "EDUCATOR". With role-neutral accounts that filter would
+    either do nothing or lock the host out, so ownership is now the condition.
+    """
     room = _find_room(db, room_id)
-    require_room_educator(db, room, current_user)
+    require_room_host(db, room, current_user)
 
     for member in room.members:
-        if member.role == "STUDENT" and member.can_write:
+        if member.user_id != room.owner_id and member.can_write:
             member.can_write = False
 
     db.commit()
@@ -752,7 +770,7 @@ async def remove_room_member(
     room = _find_room(db, room_id)
     is_self = current_user.id == user_id
     if not is_self:
-        require_room_educator(db, room, current_user)
+        require_room_host(db, room, current_user)
 
     if user_id == room.owner_id:
         raise HTTPException(
@@ -764,7 +782,7 @@ async def remove_room_member(
     if target is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="User is not a member of this classroom.",
+            detail="User is not a member of this room.",
         )
 
     target_name = target.user.name if target.user else "Participant"
@@ -845,12 +863,12 @@ async def delete_room(
     database's cascade behaviour.
     """
     room = _find_room(db, room_id)
-    require_room_educator(db, room, current_user)
+    require_room_host(db, room, current_user)
 
     if room.active:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="End the session before deleting this classroom.",
+            detail="End the session before deleting this room.",
         )
 
     db.execute(delete(RoomJoinDenial).where(RoomJoinDenial.room_id == room.id))
@@ -869,7 +887,7 @@ async def end_room_meeting(
     db: Session = Depends(get_db),
 ) -> RoomResponse:
     room = _find_room(db, room_id)
-    require_room_educator(db, room, current_user)
+    require_room_host(db, room, current_user)
 
     if room.active:
         room.active = False

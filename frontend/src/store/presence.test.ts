@@ -86,7 +86,7 @@ describe('presence is authoritative over the roster', () => {
     let presence: PresenceByRoom = recordPresence({}, ROOM_CODE, [EDUCATOR, STUDENT])
     let current = applyPresenceToRoom(room([member(EDUCATOR), member(STUDENT)]), presence[ROOM_CODE])
 
-    // `setStudentWritePermission` replaces the member with the API response,
+    // `setParticipantWritePermission` replaces the member with the API response,
     // which carries status "away". The room is then reconciled.
     const apiMember = { ...member(STUDENT), status: 'away' as const, permissions: { canView: true, canWrite: true, canHighlight: true } }
     current = reconcileRoomPresence(

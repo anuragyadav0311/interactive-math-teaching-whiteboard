@@ -96,32 +96,18 @@ describe('save-state transitions', () => {
 })
 
 describe('who may persist a lesson', () => {
-  it('allows only an authenticated educator who owns the room', () => {
-    expect(
-      canPersistLesson({ isAuthenticated: true, role: 'EDUCATOR', isOwner: true }),
-    ).toBe(true)
+  it('allows only an authenticated account that hosts the room', () => {
+    expect(canPersistLesson({ isAuthenticated: true, isOwner: true })).toBe(true)
   })
 
-  it('refuses students even when they can write on the live board', () => {
-    expect(
-      canPersistLesson({ isAuthenticated: true, role: 'STUDENT', isOwner: false }),
-    ).toBe(false)
-    // A student can never own a room, but the role check alone must be enough.
-    expect(
-      canPersistLesson({ isAuthenticated: true, role: 'STUDENT', isOwner: true }),
-    ).toBe(false)
-  })
-
-  it('refuses an educator viewing someone else\'s room', () => {
-    expect(
-      canPersistLesson({ isAuthenticated: true, role: 'EDUCATOR', isOwner: false }),
-    ).toBe(false)
+  it('refuses a participant, even one who can write on the live board', () => {
+    // can_write is a board permission, not ownership: the durable copy stays
+    // with the host. The server enforces the same rule.
+    expect(canPersistLesson({ isAuthenticated: true, isOwner: false })).toBe(false)
   })
 
   it('refuses a signed-out visitor', () => {
-    expect(
-      canPersistLesson({ isAuthenticated: false, role: 'EDUCATOR', isOwner: true }),
-    ).toBe(false)
+    expect(canPersistLesson({ isAuthenticated: false, isOwner: true })).toBe(false)
   })
 })
 

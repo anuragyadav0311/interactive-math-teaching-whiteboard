@@ -8,29 +8,42 @@ reasoning behind them, and what is deliberately still missing.
 | Control | Implementation |
 | --- | --- |
 | Password storage | scrypt, per-user 16-byte salt, `n=2^14, r=8, p=1`, constant-time comparison |
-| Access tokens | HS256 JWT with `sub`, `role`, `ver`, `iat`, `exp` |
+| Access tokens | HS256 JWT with `sub`, `ver`, `iat`, `exp` — deliberately no role claim |
 | Token lifetime | `JWT_EXPIRE_MINUTES` (default 480 = 8 hours); no refresh tokens |
 | Revocation | `POST /auth/logout` increments `users.token_version`; every token carries the version it was issued with, so all outstanding tokens die immediately |
 | Signing secret | **Required.** Startup fails if `JWT_SECRET_KEY` is missing, shorter than 32 characters, or equal to a previously published default |
 | Unknown-account login | Always performs one scrypt derivation, so a missing account does not answer measurably faster |
 
-Public registration always creates a **student**. Teacher accounts are
-provisioned out of band:
+### Accounts are role-neutral
+
+There is no teacher account and no student account. Registration takes a name,
+any syntactically valid email address and a password; it asks for no role and
+imposes no domain restriction. Authority is never a property of the account — it
+is resolved per room on every request, so a stale token cannot encode a privilege
+that has since changed.
+
+An account may be provisioned out of band when a deployment needs to set a
+password without public registration:
 
 ```bash
 cd backend
 export JWT_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
-.venv/bin/python -m app.cli provision-teacher \
-  --email teacher@school.edu --name "A. Teacher"
+.venv/bin/python -m app.cli provision-account \
+  --email someone@example.com --name "A. Person"
 ```
 
-The command creates the account, or promotes an existing student and bumps their
-token version so old sessions must re-authenticate.
+This creates the account, or resets an existing account's password and bumps its
+token version so old sessions must re-authenticate. It confers no role, because
+there is none to confer. `provision-teacher` remains accepted as an alias so
+older scripts keep working; it behaves identically.
 
 ## 2. Session access policy
 
-- A teacher creates a **session** (room). `room_code` is a human-readable label
-  (`MATH-1234`) and is **not** a credential.
+- Any authenticated account may create a **room**, and becomes its **host**. Host
+  authority belongs to that room only: hosting one room grants nothing in
+  anyone else's, and the same account can host one room while participating in
+  another. `room_code` is a human-readable label (`MATH-1234`) and is **not** a
+  credential.
 - Entry requires an **invitation token**: 32 bytes of entropy
   (`secrets.token_urlsafe(32)`), stored only as a SHA-256 hash.
 - `POST /rooms/{id}/invitations` issues a new token and revokes the previous one.
@@ -38,19 +51,23 @@ token version so old sessions must re-authenticate.
 - `DELETE /rooms/{id}/invitations` revokes all active invitations.
 - Invitations expire after `INVITATION_TTL_HOURS` (default 24) and stop working
   when the session ends.
-- A valid invitation only places the student in the **waiting room**. Board
-  content requires the owner to admit them.
+- A valid invitation only places the person in the **waiting room**. Board
+  content requires the host to admit them.
 - Waiting entries are pruned after `WAITING_ENTRY_TTL_MINUTES` (default 30), and
   the queue is capped at `WAITING_ROOM_CAPACITY` (default 50).
 - **Denial is persistent.** A denial is written to `room_join_denials` before the
   member row is deleted, and `POST /rooms/join` consults it. Without that record
   the next join with a still-valid invitation re-created a WAITING entry, so the
-  host had to deny the same student repeatedly. Denial is scoped to the room and
-  lasts for its lifetime; a teacher who changes their mind starts a new session.
+  host had to deny the same person repeatedly. Denial is scoped to the room and
+  lasts for its lifetime; a host who changes their mind starts a new room.
   Rejoining after *removal* (rather than denial) still works, and returns the
-  student to the waiting room.
+  person to the waiting room.
 - Host actions (admit, deny, remove, end, permissions, invitations) require
-  `Room.owner_id == user.id`. Membership role labels are never trusted for this.
+  `Room.owner_id == user.id` via `require_room_host()`. Nothing else is trusted
+  for this — not the account, and not the legacy `room_members.role` column,
+  which the migration in `0004_role_neutral_accounts` rewrites to `MEMBER` and
+  which no code may read. A test writes the old `EDUCATOR` label onto a
+  non-owner's row and asserts the API still refuses them.
 
 Unknown, expired, revoked, and session-ended invitations all return the same
 generic `404`. Absent rooms and rooms the caller cannot see also return the same
@@ -72,10 +89,36 @@ one flag covering "pointer + highlight" keeps the model to a single concept.
 
 **Admission default.** `POST /rooms/join` seeds `can_highlight = true`; admitting
 a member only flips `admission_status` and never touches the flags, so an
-admitted student can point immediately and still cannot edit. A teacher can turn
-the laser off per student (`PATCH …/permissions {can_highlight:false}`); the value
-survives re-admission and is not changed by granting or revoking writing. Raising
-a hand only publishes the request queue and never changes either flag.
+admitted participant can point immediately and still cannot edit. The host can
+turn the laser off per participant (`PATCH …/permissions {can_highlight:false}`);
+the value survives re-admission and is not changed by granting or revoking
+writing. Raising a hand only publishes the request queue and never changes either
+flag.
+
+The host always keeps both flags in their own room. Because nothing short-circuits
+on a role label any more, ownership itself guarantees this: `can_member_write()`
+and `can_member_highlight()` take the room and return true for the host
+unconditionally, and `PATCH …/permissions` refuses to revoke either flag from the
+host (400). A blanket revoke skips the host explicitly.
+
+**The client never infers a permission.** Every `BOARD_SNAPSHOT` carries a
+`viewer` block — the server's own answer about the connection that is receiving
+it, computed by the same `can_member_write()` / `can_member_highlight()` that
+authorise the events. The client adopts it verbatim; it is not merged with
+anything local. Two reasons:
+
+- **Recovery.** A participant's board appears as soon as the REST response says
+  they were admitted, which can be a moment before their new socket is
+  registered. A `PERMISSION_CHANGED` broadcast inside that gap reaches nobody.
+  The snapshot is what puts that client back on the truth.
+- **Ordering.** The snapshot is sent *before* the socket joins the broadcast set,
+  so any frame that arrives afterwards is strictly newer and wins. Registering
+  first would let a `PERMISSION_CHANGED` overtake the snapshot and be overwritten
+  by stale data.
+
+`test_websocket.py::test_reconnect_snapshot_recovers_a_permission_granted_while_offline`
+pins this: it grants writing with no participant socket open, then connects and
+asserts both the snapshot and a real accepted `BOARD_UPDATE`.
 
 ### M5 traceability
 
@@ -84,15 +127,15 @@ Every row below is backed by a test that would fail if the behaviour regressed;
 
 | Requirement | Implementation | Test | Browser evidence |
 | --- | --- | --- | --- |
-| Teacher-only three-dot menu, no permanent buttons on every row | `StudentRowMenu.tsx`, `StudentList.tsx` | `frontend/src/permissionMenu.test.ts` | "row menu states both permissions and is keyboard operable" |
+| Host-only three-dot menu, no permanent buttons on every row | `StudentRowMenu.tsx`, `StudentList.tsx` | `frontend/src/permissionMenu.test.ts` | "row menu states both permissions and is keyboard operable" |
 | Menu dismissible by keyboard and outside click, focus returned | same | `permissionMenu.test.ts` | same check (Escape + outside click) |
-| Raise-hand queue, teacher-only resolution | `PermissionPanel.tsx`, `RESOLVE_HAND` | `handRequestPanel.test.ts`, `test_permission_authority.py::test_raising_a_hand_grants_nothing` | "a hand raise grants nothing and the two views stay in sync" |
+| Raise-hand queue, host-only resolution | `PermissionPanel.tsx`, `RESOLVE_HAND` | `handRequestPanel.test.ts`, `test_permission_authority.py::test_raising_a_hand_grants_nothing` | "a hand raise grants nothing and the two views stay in sync" |
 | Admission enables the laser by default | `POST /rooms/join` seeds `can_highlight` | `test_admission_turns_on_the_laser_but_not_writing` | "the waiting room states the laser default, and admission grants it" |
-| Admission does **not** enable writing | same | same test | same check ("Student · View Only") |
-| Teacher can disable the laser explicitly, and it stays off | `PATCH …/permissions {can_highlight:false}` | `test_disabling_the_laser_survives_re_admission_and_write_changes` | "the teacher can turn the laser off, and it stops immediately" |
+| Admission does **not** enable writing | same | same test | same check ("Participant · View only") |
+| The host can disable the laser explicitly, and it stays off | `PATCH …/permissions {can_highlight:false}` | `test_disabling_the_laser_survives_re_admission_and_write_changes` | "the host can turn the laser off, and it stops immediately" |
 | Writing permission independent of the laser | separate `can_write` | `test_revoking_writing_keeps_the_default_laser` | "writing is granted and revoked without touching the laser" |
 | Revoked writing returns to a non-writing state | `viewModeEnabled`/pointer mode | `test_grant_affects_one_student_and_revoke_restores_read_only` | same browser check |
-| Students cannot grant themselves or a peer | `require_room_educator` on the PATCH | `test_only_the_owner_may_change_permissions` | student UI has no controls (M6 suite "the student UI offers no save or export controls") |
+| Participants cannot grant themselves or a peer | `require_room_host` on the PATCH | `test_only_the_owner_may_change_permissions` | participant UI has no controls (M6 suite "the student UI offers no save or export controls") |
 | Signed-out invite signs in and returns to the invite | `Home.tsx`, `Login.tsx` | `permissionMenu.test.ts` | "a signed-out invite visitor signs in and returns to the invite" |
 | No demo/local stub fallback | join requires authentication | same | same check (waiting room, not a stub room) |
 | Laser tool really draws, and leaves nothing behind | pointer mode, `canUseLaser` | `productPolish.test.ts`, `lessonWorkflow.test.ts` | "the admitted student actually sees a laser trail" (fades to 0.000 %), "laser use creates no elements and triggers no save" |
@@ -108,7 +151,7 @@ whose laser was revoked gets plain `viewModeEnabled` — pan and zoom only.
 
 Image bytes are stored in `lesson_files`, one row per `(lesson, file_id)`, and
 served by `GET /rooms/{id}/lesson/files/{file_id}` with the same owner-only rule
-as the lesson: an admitted student gets 403, a stranger 404. Uploads accept only
+as the lesson: an admitted participant who is not the host gets 403, a stranger 404. Uploads accept only
 PNG/JPEG/GIF/WEBP, verify the magic bytes against the declared type, cap a file
 at 2 MB and a lesson at 10 MB, and restrict the file id to `[A-Za-z0-9_-]{1,64}`
 so it can never be a path. SVG is refused because it is a document that can carry
@@ -214,7 +257,7 @@ the `lessons` table are the integration points for Milestone 6.
   `join_requested`, `member_admitted`, `member_denied`, `member_removed`,
   `permissions_changed`, `write_revoked_all`, `meeting_ended`,
   `invitation_created`, `invitations_revoked`, `login_succeeded`,
-  `login_failed`, `logout`, `account_registered`, `teacher_provisioned`.
+  `login_failed`, `logout`, `account_registered`, `account_provisioned`.
 - `mathclass.protocol` records rejected frames with the code, event type,
   measured size, and identifiers — never the payload.
 - Redaction is attached to log **handlers**, not to loggers. Python applies a
@@ -283,8 +326,8 @@ Each allowance was measured against the production bundle, not assumed:
 HTTP response header at the edge (the API already sends it).
 
 **Browser-verified, still opt-in.** The policy was exercised in headless Chrome
-against a `VITE_CSP=1` production build with the real backend: load, teacher
-login, session creation, invitation issue, classroom load, student registration,
+against a `VITE_CSP=1` production build with the real backend: load, host login,
+room creation, invitation issue, board load, second-account registration,
 invitation join, waiting room, admission, drawing with cross-client sync, LaTeX
 rendering on both clients, and an image paste through the real system clipboard.
 Result: **0 CSP violations, 0 page errors, 0 failed requests**. It stays opt-in
@@ -309,9 +352,9 @@ milestone it belongs to. None is silently marked as resolved.
 | CSP is opt-in | **Accepted, browser-verified.** A `VITE_CSP=1` production build was driven in headless Chrome through load, login, session creation, invitation join, waiting room, admission, drawing with cross-client sync, LaTeX rendering, and a real-clipboard image paste: 0 violations, 0 page errors. Two allowances were added as a result (`font-src https://esm.sh`, `script-src 'wasm-unsafe-eval'`); self-hosting the fonts was attempted and does not work because the library ignores `EXCALIDRAW_ASSET_PATH`. It stays opt-in because `connect-src` is baked from `VITE_API_URL` at build time, so each deployment must build with its own API origin. Enabling it per environment is a deployment step. | M11 |
 | Single-process in-memory rooms, tickets, and rate-limit buckets | **Accepted, deferred.** Correct for the current single-process deployment; `uvicorn --workers N` would partition rooms and multiply limits by N. Moving to a shared store is a scaling decision that belongs with deployment. | M11 |
 | Proxy address handling / trusted forwarded IPs | **Accepted, deferred.** Rate limiting keys on `request.client.host`. Behind a proxy, operators must run uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>`; the app deliberately does not trust `X-Forwarded-For` on its own, because trusting it without a known proxy lets any client forge its own bucket key. Requires a real proxy topology to verify. | M11 |
-| No durable lessons | **Done (M6.1–M6.4).** Lessons are stored, versioned and owner-gated; the classroom autosaves them and restores them on open, and a backend restart is recovered instead of being reported as `stateLost`. See `docs/lessons.md`. Students still have live-only access: every lesson endpoint answers 403 to an admitted member who is not the owner and 404 to a stranger, so a student cannot overwrite a teacher's saved copy even with board write permission. Images are not persisted. | M6 (done) |
-| PDF export authorization | **Client-side and owner-only.** Export runs in the teacher's own browser from the scene that page already holds, so no endpoint is added and no server-side read is bypassed. The control is gated by `canPersist` (authenticated educator **and** room owner), the same rule the lesson endpoints enforce; students have neither the control nor the lesson data. Nothing is sent to a third party: the only requests are for the app's own KaTeX font files. | M6 |
-| No email delivery | **Accepted.** Invitations are links the teacher shares manually. | M3 |
+| No durable lessons | **Done (M6.1–M6.4).** Lessons are stored, versioned and owner-gated; the classroom autosaves them and restores them on open, and a backend restart is recovered instead of being reported as `stateLost`. See `docs/lessons.md`. Participants still have live-only access: every lesson endpoint answers 403 to an admitted member who is not the host and 404 to a stranger, so a participant cannot overwrite the host.s saved copy even with board write permission. Images are not persisted. | M6 (done) |
+| PDF export authorization | **Client-side and owner-only.** Export runs in the host.s own browser from the scene that page already holds, so no endpoint is added and no server-side read is bypassed. The control is gated by `canPersist` (authenticated **and** the room host), the same rule the lesson endpoints enforce; participants have neither the control nor the lesson data. Nothing is sent to a third party: the only requests are for the app's own KaTeX font files. | M6 |
+| No email delivery | **Accepted.** Invitations are links the host shares manually. | M3 |
 | Room codes are labels | **Accepted.** They no longer grant access; old `/classroom/MATH-####` links cannot join. | M2 (by design) |
 | Audio/WebRTC | **Removed in Milestone 3.** Calls are handled by Google Meet. The server no longer accepts `AUDIO_STATE`, `HOST_MUTE_USER`, `HOST_MUTE_ALL`, `RTC_OFFER`, `RTC_ANSWER`, or `RTC_ICE_CANDIDATE`; each is answered with `UNSUPPORTED_EVENT` and the socket stays open. Snapshot payloads no longer carry `audioStates`, no media state is retained in memory, and the client no longer renders microphone, speaker, or mute controls. | M3 (done) |
 

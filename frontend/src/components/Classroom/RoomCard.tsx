@@ -18,15 +18,15 @@ export function RoomCard({
   onDelete,
   deleteArmed = false,
 }: RoomCardProps) {
-  const studentCount = room.members.filter(
-    (m) => m.role === 'STUDENT' && m.admissionStatus === 'ADMITTED',
+  const participantCount = room.members.filter(
+    (m) => !m.isHost && m.admissionStatus === 'ADMITTED',
   ).length
   const waitingCount = room.members.filter(
-    (m) => m.role === 'STUDENT' && m.admissionStatus !== 'ADMITTED',
+    (m) => !m.isHost && m.admissionStatus !== 'ADMITTED',
   ).length
   const writersCount = room.members.filter(
     (m) =>
-      m.role === 'STUDENT' &&
+      !m.isHost &&
       m.admissionStatus === 'ADMITTED' &&
       m.permissions.canWrite,
   ).length
@@ -53,7 +53,7 @@ export function RoomCard({
       </p>
 
       <p className="room-stats-line">
-        {studentCount} {studentCount === 1 ? 'student' : 'students'} · {writersCount} with
+        {participantCount} {participantCount === 1 ? 'participant' : 'participants'} · {writersCount} with
         write access{waitingCount > 0 ? ` · ${waitingCount} waiting` : ''}
       </p>
 

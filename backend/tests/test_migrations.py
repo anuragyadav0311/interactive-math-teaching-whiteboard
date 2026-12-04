@@ -1,8 +1,9 @@
 """The migration path, from every starting point this project has shipped.
 
-Three kinds of database exist in the wild: one created before M6, one created by
-M6's additive DDL, and a fresh one. All three must reach head without losing
-rows, and a database that matches nothing must be refused rather than stamped.
+Four kinds of database exist in the wild: one created before M6, one created by
+M6's additive DDL, one created by M7's file table, and a fresh one. All must
+reach head without losing rows, and a database that matches nothing must be
+refused rather than stamped.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from app.database.migrations import (
 from app.database.models import Base
 from app.database.session import build_engine
 
+HEAD = "0004_role_neutral_accounts"
+
 LEGACY_ROWS = (
     "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"
     " VALUES ('u1','Teacher','t@example.edu','h','EDUCATOR',0,'2026-01-01 00:00:00')",
@@ -34,6 +37,12 @@ LEGACY_ROWS = (
     "INSERT INTO lessons (id,room_id,title,created_by,board_state_json,equations_json,"
     "graphs_json,notes,created_at) VALUES ('l1','r1','Legacy lesson','u1',"
     "'[{\"id\":\"rect-1\"}]','[{\"id\":\"eq-1\"}]','[]','note','2026-01-01 00:00:00')",
+)
+
+MEMBER_ROW = (
+    "INSERT INTO room_members (id,room_id,user_id,role,admission_status,"
+    "can_view,can_write,can_highlight,joined_at)"
+    " VALUES ('m1','r1','u1','EDUCATOR','ADMITTED',1,1,1,'2026-01-01 00:00:00')"
 )
 
 
@@ -54,8 +63,8 @@ def _insert_legacy_rows(engine) -> None:
 def test_fresh_database_reaches_head_and_matches_the_models(tmp_path: Path) -> None:
     engine = _engine(tmp_path)
 
-    assert ensure_current(engine) == "0003_lesson_files"
-    assert current_revision(engine) == "0003_lesson_files"
+    assert ensure_current(engine) == HEAD
+    assert current_revision(engine) == HEAD
 
     # Alembic's own comparison: the migrated schema and the model metadata must
     # describe the same tables, columns, types and indexes.
@@ -68,7 +77,7 @@ def test_rerunning_at_head_is_a_no_op(tmp_path: Path) -> None:
     engine = _engine(tmp_path)
     ensure_current(engine)
     ensure_current(engine)
-    assert current_revision(engine) == "0003_lesson_files"
+    assert current_revision(engine) == HEAD
 
 
 def test_pre_m6_database_is_adopted_and_upgraded(tmp_path: Path) -> None:
@@ -81,7 +90,7 @@ def test_pre_m6_database_is_adopted_and_upgraded(tmp_path: Path) -> None:
 
     ensure_current(engine)
 
-    assert current_revision(engine) == "0003_lesson_files"
+    assert current_revision(engine) == HEAD
     with engine.connect() as connection:
         row = connection.execute(
             text(
@@ -106,7 +115,7 @@ def test_m6_database_gains_only_the_file_table(tmp_path: Path) -> None:
     assert detect_revision(engine) == "0002_lessons_durable"
     ensure_current(engine)
 
-    assert current_revision(engine) == "0003_lesson_files"
+    assert current_revision(engine) == HEAD
     assert "lesson_files" in inspect(engine).get_table_names()
     with engine.connect() as connection:
         assert connection.execute(text("SELECT COUNT(*) FROM lessons")).scalar() == 1
@@ -148,6 +157,112 @@ def test_downgrade_to_the_baseline_keeps_the_lesson_row(tmp_path: Path) -> None:
         assert connection.execute(text("SELECT COUNT(*) FROM lessons")).scalar() == 1
 
 
+def test_role_neutral_migration_keeps_every_row(tmp_path: Path) -> None:
+    """0004 retires the role labels without touching rooms, members or lessons.
+
+    This is the migration that had to be written carefully: dropping ``users.role``
+    on SQLite rebuilds the table, and rebuilding ``users`` cascades through
+    ``rooms.owner_id`` and ``room_members.user_id``, deleting every room and
+    membership. So the test seeds a host, a room, a membership and a lesson, then
+    asserts all four survive and that no label still claims authority.
+    """
+    engine = _engine(tmp_path, "roles.db")
+    _at(engine, "0003_lesson_files")
+    _insert_legacy_rows(engine)
+    with engine.begin() as connection:
+        connection.execute(text(MEMBER_ROW))
+
+    assert detect_revision(engine) == "0003_lesson_files"
+    ensure_current(engine)
+
+    assert current_revision(engine) == HEAD
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar() == 1
+        assert connection.execute(text("SELECT COUNT(*) FROM rooms")).scalar() == 1
+        assert connection.execute(text("SELECT COUNT(*) FROM room_members")).scalar() == 1
+        assert connection.execute(text("SELECT COUNT(*) FROM lessons")).scalar() == 1
+        # Ownership is what carries authority, and it is untouched.
+        assert (
+            connection.execute(
+                text("SELECT owner_id FROM rooms WHERE id='r1'")
+            ).scalar()
+            == "u1"
+        )
+        # No label survives that a reader could mistake for a role.
+        assert (
+            connection.execute(text("SELECT role FROM users")).scalar() == "MEMBER"
+        )
+        assert (
+            connection.execute(text("SELECT role FROM room_members")).scalar() == "MEMBER"
+        )
+
+
+def test_role_neutral_migration_downgrade_reconstructs_labels_from_ownership(
+    tmp_path: Path,
+) -> None:
+    engine = _engine(tmp_path, "roles_down.db")
+    _at(engine, "0003_lesson_files")
+    _insert_legacy_rows(engine)
+    with engine.begin() as connection:
+        connection.execute(text(MEMBER_ROW))
+    ensure_current(engine)
+
+    command.downgrade(config_for(str(engine.url)), "0003_lesson_files")
+
+    with engine.connect() as connection:
+        # The owner gets the host label back; nobody else does.
+        assert connection.execute(text("SELECT role FROM room_members")).scalar() == (
+            "EDUCATOR"
+        )
+        assert connection.execute(text("SELECT role FROM users")).scalar() == "EDUCATOR"
+        assert connection.execute(text("SELECT COUNT(*) FROM rooms")).scalar() == 1
+
+
+def test_existing_accounts_can_still_sign_in_after_the_migration(
+    tmp_path: Path,
+) -> None:
+    """The migration must not disturb credentials.
+
+    A pre-existing account keeps its scrypt hash, its ``token_version`` and its
+    identity. The role column is rewritten, but nothing else on the row changes,
+    so the same password still authenticates and already-issued sessions keep
+    their validity rule.
+    """
+    from sqlalchemy.orm import sessionmaker
+
+    from app.auth.security import hash_password, verify_password
+
+    password = "StrongPassword123!"
+    engine = _engine(tmp_path, "credentials.db")
+    _at(engine, "0003_lesson_files")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"
+                " VALUES ('u1','Existing','existing@example.com',:hash,'EDUCATOR',4,"
+                "'2026-01-01 00:00:00')"
+            ),
+            {"hash": hash_password(password)},
+        )
+
+    ensure_current(engine)
+
+    with sessionmaker(bind=engine)() as db:
+        row = db.execute(
+            text("SELECT name, email, password_hash, token_version, role FROM users")
+        ).one()
+    name, email, stored_hash, token_version, role = row
+
+    assert name == "Existing"
+    assert email == "existing@example.com"
+    # The credential is untouched: the same password still verifies.
+    assert verify_password(password, stored_hash) is True
+    assert verify_password("wrong password", stored_hash) is False
+    # Signing out before the migration must not be forgotten by it.
+    assert token_version == 4
+    assert role == "MEMBER"
+
+
 def test_head_revision_is_what_the_config_reports(tmp_path: Path) -> None:
     engine = _engine(tmp_path)
-    assert head_revision(config_for(str(engine.url))) == "0003_lesson_files"
+    assert head_revision(config_for(str(engine.url))) == HEAD

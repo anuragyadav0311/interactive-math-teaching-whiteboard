@@ -3,8 +3,6 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.auth.schemas import UserRole
-
 AdmissionStatus = Literal["WAITING", "ADMITTED"]
 
 
@@ -36,11 +34,18 @@ class InvitationStatusResponse(BaseModel):
 
 
 class RoomMemberResponse(BaseModel):
+    """One person's membership of one room.
+
+    ``is_host`` replaces the old ``role`` field. Whether someone is a host is a
+    property of this membership, not of their account, so the same account can be
+    a host in one room and an ordinary participant in another.
+    """
+
     id: str
     room_id: str
     user_id: str
     name: str
-    role: UserRole
+    is_host: bool
     admission_status: AdmissionStatus
     can_view: bool
     can_write: bool

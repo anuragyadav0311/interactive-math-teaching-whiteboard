@@ -32,7 +32,18 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    role: Mapped[str] = mapped_column(String(20), nullable=False, default="STUDENT")
+    role: Mapped[str] = mapped_column(String(20), nullable=False, default="MEMBER")
+    # LEGACY, NOT AUTHORIZATION. Retained because dropping a column on SQLite
+    # rebuilds the table, and rebuilding ``users`` cascades through
+    # ``rooms.owner_id`` and ``room_members.user_id`` - deleting every room and
+    # membership in the database (observed, see migration 0004). Migration 0004
+    # rewrites every value to "MEMBER"; nothing may read this column.
+    #
+    # Accounts are not teachers or students: any account may host a room, and
+    # hosting is expressed per room by ``Room.owner_id``. A global role would be a
+    # second source of authority that could disagree with ownership - exactly the
+    # bug that let a member row claiming "EDUCATOR" act as a host in someone
+    # else's room.
     # Incremented on logout. Access tokens carry the version they were issued
     # with, so bumping this invalidates every outstanding token for the user.
     token_version: Mapped[int] = mapped_column(
@@ -152,7 +163,12 @@ class RoomMember(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    role: Mapped[str] = mapped_column(String(20), nullable=False, default="STUDENT")
+    role: Mapped[str] = mapped_column(String(20), nullable=False, default="MEMBER")
+    # LEGACY, NOT AUTHORIZATION. This column predates role-neutral accounts and
+    # is retained only so existing rows keep loading; the migration that removed
+    # ``users.role`` normalizes every value to "MEMBER". Nothing may read it to
+    # decide access. Host authority is ``Room.owner_id == user_id``; participant
+    # permissions are ``admission_status`` plus the three ``can_*`` flags below.
     admission_status: Mapped[str] = mapped_column(String(20), nullable=False, default="WAITING")
     can_view: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     can_write: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

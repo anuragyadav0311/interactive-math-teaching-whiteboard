@@ -1,7 +1,7 @@
 """Durable lesson endpoints.
 
 Access follows the existing model rather than inventing one: every operation is
-owner-only via :func:`require_room_educator`, and a room the caller does not own
+owner-only via :func:`require_room_host`, and a room the caller does not own
 answers 404 (not 403) so a lesson cannot be probed by guessing identifiers.
 """
 
@@ -24,7 +24,7 @@ from app.lessons.schemas import (
     LessonSaveRequest,
     LessonSummary,
 )
-from app.permissions.service import get_room_member, require_room_educator
+from app.permissions.service import get_room_member, require_room_host
 # Reuses the rooms module's lookup so a lesson request answers exactly like the
 # room endpoints (404 for an unknown room, id or code accepted).
 # Reuses the rooms module's lookup so a lesson request answers exactly like the
@@ -46,7 +46,7 @@ def _require_owner(db: Session, room, user: User) -> None:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Classroom not found.",
         )
-    require_room_educator(db, room, user)
+    require_room_host(db, room, user)
 
 
 @router.get("/lessons", response_model=list[LessonSummary])

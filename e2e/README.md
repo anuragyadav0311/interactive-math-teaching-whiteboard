@@ -1,13 +1,15 @@
 # Browser verification
 
-The critical M7 graph scenarios, run against a real stack in a real browser.
+The critical graph and room-hosting scenarios, run against a real stack in a real
+browser.
 
 ```bash
 node e2e/run.mjs
 ```
 
-That is the whole interface. The suite starts everything it needs, runs fourteen
-checks, prints a PASS/FAIL line per check, and exits non-zero if any check fails.
+That is the whole interface. The suite starts everything it needs, runs
+twenty-six checks (fourteen graph, twelve hosting), prints a PASS/FAIL line per
+check, and exits non-zero if any check fails.
 
 ## Why this exists
 
@@ -24,8 +26,8 @@ committed instead, and it owns its own state so it runs from a clean checkout.
 | Backend | `uvicorn` on an OS-assigned free port, migrated on start |
 | Frontend | `vite` on an OS-assigned free port, pointed at that backend |
 | Browser | headless Chrome with a fresh `--user-data-dir` and `--remote-debugging-port=0` |
-| Teacher | `python -m app.cli provision-teacher` (public signup only makes students) |
-| Student | `POST /auth/register`, then invitation + admission |
+| Host | `POST /auth/register` through the real form - no role, no CLI |
+| Participant | a second `POST /auth/register` in its own browser context, then invitation + admission |
 | Classroom | `POST /rooms`, `POST /rooms/{id}/invitations`, `POST /rooms/join`, admit |
 
 Nothing is reused between runs: no server you already had running, no database
@@ -55,7 +57,7 @@ not be installed in the environment this work was done in: `npm install
 path rename, then with `EIO` on a `node_modules/.bin` rename) and left
 `node_modules` incomplete, which broke the production build until `npm ci`
 restored it. Adding a 300 MB browser download on top of a dependency that cannot
-be installed reliably is not a trade worth making for fourteen checks.
+be installed reliably is not a trade worth making for twenty-six checks.
 
 What is left is ~200 lines of CDP client (`lib/cdp.mjs`) using only Node
 built-ins. It is smaller than a Playwright config plus fixtures, and it needs no
@@ -81,6 +83,22 @@ runner with reporting, that is the moment to revisit Playwright — not before.
 13. exporting does not mutate the lesson
 14. a stale graph update shows a visible conflict
 
+`hosting.spec.mjs` covers the room model end to end, in two isolated Chrome
+browser contexts so nothing is shared through the harness:
+
+1. a brand-new account registers with no role and no institutional email
+2. the account that creates a room is its host
+3. the host can issue an invitation link (from the real share dialog)
+4. a second account registers independently
+5. an invitation puts the participant in the waiting room, with no board
+6. the host sees the access request
+7. only the host can admit, and the roster reflects it
+8. admission opens the board for the participant, without a reload
+9. admission grants the laser but not writing
+10. the host can grant writing permission
+11. the participant receives the grant live
+12. the participant is not offered host controls
+
 ### How the conflict check works
 
 Two tabs hold the same graph revision. The second tab's socket is instrumented to
@@ -90,6 +108,16 @@ first tab moved the graph on. When it then saves, it sends a base revision the
 server has passed, the server answers `STALE_GRAPH`, and the card must show the
 conflict strip. That is the simultaneous-editing case, made deterministic instead
 of raced.
+
+### Why the grant check is not a race
+
+The participant's board appears as soon as the REST response says they were
+admitted, which can be a moment before their new socket is registered. A grant
+broadcast inside that gap is delivered to nobody. Rather than sleep, the server
+sends the caller's own standing with every `BOARD_SNAPSHOT`, and sends that
+snapshot *before* registering the socket - so a client that missed the frame
+converges on the next snapshot, and a frame that does arrive can never be
+overwritten by an older one. The check asserts the outcome, not the timing.
 
 ## Not covered here
 

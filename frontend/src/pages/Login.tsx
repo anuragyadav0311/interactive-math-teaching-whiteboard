@@ -86,9 +86,8 @@ export function LoginPage() {
               <p className="eyebrow">Authenticated Session</p>
               <h1>{currentUser.name}</h1>
               <p className="muted-copy">
-                Signed in as <strong>{currentUser.email}</strong> (
-                {currentUser.role === 'EDUCATOR' ? 'Educator' : 'Student'}) with live
-                FastAPI + JWT verification.
+                Signed in as <strong>{currentUser.email}</strong> with live FastAPI + JWT
+                verification.
               </p>
             </div>
 

@@ -43,7 +43,15 @@ def _session() -> object:
 # ---------------------------------------------------------------------------
 
 
-def test_public_registration_cannot_create_a_teacher(client: TestClient) -> None:
+def test_registration_ignores_a_role_field(client: TestClient) -> None:
+    """A self-declared role in the registration body must buy nothing.
+
+    Before role-neutral accounts this asserted that the account came back as a
+    STUDENT and could not create a room. There is no account role any more, so
+    the field is simply ignored - and any account may create a room. What must
+    still hold is that the account ends up with authority over exactly the room
+    it created and nothing else.
+    """
     res = client.post(
         "/auth/register",
         json={
@@ -54,14 +62,27 @@ def test_public_registration_cannot_create_a_teacher(client: TestClient) -> None
         },
     )
     assert res.status_code == 201
-    assert res.json()["user"]["role"] == "STUDENT"
+    assert "role" not in res.json()["user"]
 
-    # And a student cannot create a session.
     token = res.json()["access_token"]
-    blocked = client.post(
+
+    # Creating a room is allowed, and makes this account the host of that room.
+    created = client.post(
         "/rooms", json={"name": "Nope Room", "subject": "Math"}, headers=auth_headers(token)
     )
-    assert blocked.status_code == 403
+    assert created.status_code == 201
+    members = created.json()["members"]
+    assert len(members) == 1
+    assert members[0]["is_host"] is True
+    assert members[0]["user_id"] == res.json()["user"]["id"]
+
+    # Hosting that room confers nothing in anyone else's room.
+    other_owner = _teacher(client, "Real Host", "realhost@mathclass.edu")
+    other_room = create_room(client, other_owner["access_token"], name="Other Room")
+    intrude = client.post(
+        f"/rooms/{other_room['id']}/end", headers=auth_headers(token)
+    )
+    assert intrude.status_code == 403
 
 
 def test_provisioned_teacher_can_create_a_session(client: TestClient) -> None:

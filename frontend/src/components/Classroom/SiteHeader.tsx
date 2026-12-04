@@ -60,11 +60,7 @@ export function SiteHeader({ currentPage }: SiteHeaderProps) {
           <span className="user-meta">
             <span className="user-name">{currentUser.name}</span>
             <span className="user-role-tag">
-              {isAuthenticated
-                ? currentUser.role === 'EDUCATOR'
-                  ? 'Educator'
-                  : 'Student'
-                : 'Not signed in'}
+              {isAuthenticated ? currentUser.email || 'Signed in' : 'Not signed in'}
             </span>
           </span>
         </div>

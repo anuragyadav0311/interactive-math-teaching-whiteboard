@@ -6,7 +6,7 @@ import time
 import uuid
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, NamedTuple
 
 import anyio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
@@ -403,13 +403,38 @@ def _mark_room_had_content(websocket: WebSocket, room_id: str) -> None:
             db.commit()
 
 
+class _FreshMember(NamedTuple):
+    """A membership re-read from the database, together with its room.
+
+    The room travels with the membership because whether someone may write or
+    highlight is a question about ownership of *that room*, not a property of the
+    person. Both rows are loaded in one session so the check costs one round trip.
+    The room is detached afterwards but only its already-loaded ``owner_id`` is
+    read, so no lazy load is triggered.
+    """
+
+    member: RoomMember
+    room: Room
+
+
 def _check_member_in_fresh_session(
     websocket: WebSocket,
     room_id: str,
     user_id: str,
-) -> RoomMember | None:
+) -> _FreshMember | None:
+    """Re-read the caller's membership on every privileged event.
+
+    Permissions can change mid-session, so nothing about the connection handshake
+    is trusted here.
+    """
     with _open_db(websocket) as db:
-        return get_room_member(db, room_id, user_id)
+        member = get_room_member(db, room_id, user_id)
+        if member is None:
+            return None
+        room = db.get(Room, room_id)
+        if room is None:
+            return None
+        return _FreshMember(member=member, room=room)
 
 
 async def _handle_waiting_socket(
@@ -534,16 +559,26 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
         # Host-only actions are authorized by ownership, never by the member's
         # role label. Ownership is immutable in this application.
         is_host = room.owner_id == user.id
+        # The caller's *effective* permissions, ownership included. These travel
+        # with the snapshot because a client that reconnects may have missed a
+        # PERMISSION_CHANGED frame while it had no socket. Without them the badge
+        # would stay stale until some unrelated presence frame refreshed the
+        # roster.
+        viewer_can_write = can_member_write(room, member)
+        viewer_can_highlight = can_member_highlight(room, member)
         had_content = bool(room.board_had_content)
 
     if admission_status != "ADMITTED":
         await _handle_waiting_socket(websocket, canonical_room_id, room_code, user_id)
         return
 
-    await room_manager.connect(canonical_room_id, user_id, websocket)
-    online_ids = room_manager.get_online_user_ids(canonical_room_id)
-
+    # The snapshot goes out *before* the socket joins the broadcast set. That
+    # ordering is the whole point: a permission change committed after the read
+    # above reaches the client as a PERMISSION_CHANGED frame that arrives after
+    # this snapshot, so the later frame always wins. Registering first would let
+    # a frame overtake the snapshot and be overwritten by stale data.
     snapshot_elements, snapshot_version = room_manager.get_snapshot(canonical_room_id)
+    online_ids = sorted({*room_manager.get_online_user_ids(canonical_room_id), user_id})
     await websocket.send_json(
         {
             "type": "BOARD_SNAPSHOT",
@@ -557,6 +592,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 "graphRevision": room_manager.get_graph_revision(canonical_room_id),
                 "version": snapshot_version,
                 "onlineUserIds": online_ids,
+                "viewer": {
+                    "userId": user_id,
+                    "isHost": is_host,
+                    "canWrite": viewer_can_write,
+                    "canHighlight": viewer_can_highlight,
+                },
                 **_snapshot_metadata(had_content, snapshot_elements),
             },
         }
@@ -573,6 +614,11 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
             "payload": {"requests": room_manager.get_hands(canonical_room_id)},
         }
     )
+
+    # Only now does this socket join the broadcast set, so everything below
+    # reaches it in order and nothing it has already been told can be reordered
+    # ahead of the snapshot above.
+    await room_manager.connect(canonical_room_id, user_id, websocket)
 
     await room_manager.broadcast_to_room(
         canonical_room_id,
@@ -657,12 +703,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "BOARD_REQUEST":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or fresh_member.admission_status != "ADMITTED":
+                if checked is None or checked.member.admission_status != "ADMITTED":
                     await websocket.send_json(
                         {
                             "type": "ERROR",
@@ -700,12 +746,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "BOARD_UPDATE":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or not can_member_write(fresh_member):
+                if checked is None or not can_member_write(checked.room, checked.member):
                     await websocket.send_json(
                         {
                             "type": "ERROR",
@@ -816,12 +862,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "HIGHLIGHT_UPDATE":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or not can_member_highlight(fresh_member):
+                if checked is None or not can_member_highlight(checked.room, checked.member):
                     await websocket.send_json(
                         {
                             "type": "ERROR",
@@ -891,14 +937,14 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "HIGHLIGHT_CLEAR_ALL":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
                 if (
-                    fresh_member is None
-                    or fresh_member.admission_status != "ADMITTED"
+                    checked is None
+                    or checked.member.admission_status != "ADMITTED"
                     or not is_host
                 ):
                     await websocket.send_json(
@@ -927,7 +973,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type in {"RAISE_HAND", "LOWER_HAND"}:
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
@@ -935,8 +981,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 # Students only: the owner has nothing to request, and a member
                 # who is no longer admitted must not be able to signal at all.
                 if (
-                    fresh_member is None
-                    or fresh_member.admission_status != "ADMITTED"
+                    checked is None
+                    or checked.member.admission_status != "ADMITTED"
                     or is_host
                 ):
                     await websocket.send_json(
@@ -967,14 +1013,14 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "RESOLVE_HAND":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
                 if (
-                    fresh_member is None
-                    or fresh_member.admission_status != "ADMITTED"
+                    checked is None
+                    or checked.member.admission_status != "ADMITTED"
                     or not is_host
                 ):
                     await websocket.send_json(
@@ -1014,12 +1060,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "CURSOR_MOVE":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or fresh_member.admission_status != "ADMITTED":
+                if checked is None or checked.member.admission_status != "ADMITTED":
                     # Waiting sockets cannot even reach this loop, but a member
                     # can be un-admitted mid-session.
                     await websocket.send_json(
@@ -1084,12 +1130,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "GRAPH_CREATED":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or not can_member_write(fresh_member):
+                if checked is None or not can_member_write(checked.room, checked.member):
                     await websocket.send_json(
                         {
                             "type": "ERROR",
@@ -1131,7 +1177,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         websocket,
                         room_code,
                         code="GRAPH_EXISTS",
-                        message="A graph with this id already exists in this classroom.",
+                        message="A graph with this id already exists in this room.",
                         event="GRAPH_CREATED",
                         user_id=user_id,
                         room_id=canonical_room_id,
@@ -1204,12 +1250,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "GRAPH_UPDATED":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or not can_member_write(fresh_member):
+                if checked is None or not can_member_write(checked.room, checked.member):
                     await websocket.send_json(
                         {
                             "type": "ERROR",
@@ -1256,7 +1302,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         websocket,
                         room_code,
                         code="GRAPH_NOT_FOUND",
-                        message="That graph is no longer in this classroom.",
+                        message="That graph is no longer in this room.",
                         event="GRAPH_UPDATED",
                         user_id=user_id,
                         room_id=canonical_room_id,
@@ -1352,12 +1398,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "GRAPH_DELETED":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or not can_member_write(fresh_member):
+                if checked is None or not can_member_write(checked.room, checked.member):
                     await websocket.send_json(
                         {
                             "type": "ERROR",
@@ -1406,7 +1452,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         websocket,
                         room_code,
                         code="GRAPH_NOT_FOUND",
-                        message="That graph is no longer in this classroom.",
+                        message="That graph is no longer in this room.",
                         event="GRAPH_DELETED",
                         user_id=user_id,
                         room_id=canonical_room_id,
@@ -1454,7 +1500,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "GRAPH_VIEW_PUSH":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
@@ -1462,8 +1508,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 # Sharing a view is a teaching action, not a board edit: it is
                 # owner-only even when a student holds write permission.
                 if (
-                    fresh_member is None
-                    or fresh_member.admission_status != "ADMITTED"
+                    checked is None
+                    or checked.member.admission_status != "ADMITTED"
                     or not is_host
                 ):
                     await websocket.send_json(
@@ -1509,7 +1555,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         websocket,
                         room_code,
                         code="GRAPH_NOT_FOUND",
-                        message="That graph is no longer in this classroom.",
+                        message="That graph is no longer in this room.",
                         event="GRAPH_VIEW_PUSH",
                         user_id=user_id,
                         room_id=canonical_room_id,
@@ -1586,12 +1632,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "EQUATION_CREATED":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or not can_member_write(fresh_member):
+                if checked is None or not can_member_write(checked.room, checked.member):
                     await websocket.send_json(
                         {
                             "type": "ERROR",
@@ -1689,12 +1735,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "OBJECT_MOVED":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or not can_member_write(fresh_member):
+                if checked is None or not can_member_write(checked.room, checked.member):
                     await websocket.send_json(
                         {
                             "type": "ERROR",
@@ -1772,12 +1818,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             if event_type == "OBJECT_DELETED":
-                fresh_member = _check_member_in_fresh_session(
+                checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
                     user_id,
                 )
-                if fresh_member is None or not can_member_write(fresh_member):
+                if checked is None or not can_member_write(checked.room, checked.member):
                     await websocket.send_json(
                         {
                             "type": "ERROR",

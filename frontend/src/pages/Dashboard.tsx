@@ -26,10 +26,9 @@ export function DashboardPage() {
 
   const selectedShareRoom = rooms.find((r) => r.roomCode === shareRoomCode) ?? null
   const loading = !authReady
-  const isEducator = currentUser.role === 'EDUCATOR'
-  // Only a signed-in educator owns classrooms, and only owners have a durable
-  // lesson to list (the API returns nothing for students).
-  const showSavedLessons = authReady && isAuthenticated && isEducator
+  // Any signed-in account can host rooms, and only hosts have a durable lesson
+  // to list (the API returns nothing for rooms the caller does not own).
+  const showSavedLessons = authReady && isAuthenticated
 
   const handleDelete = async (roomCode: string) => {
     if (armedDelete !== roomCode) {
@@ -41,7 +40,7 @@ export function DashboardPage() {
     try {
       await deleteRoom(roomCode)
     } catch {
-      setDeleteError('Could not delete that classroom. Try again.')
+      setDeleteError('Could not delete that room. Try again.')
     }
   }
 
@@ -52,19 +51,16 @@ export function DashboardPage() {
       <main id="main-content" tabIndex={-1} className="page-main">
         <div className="dashboard-header-row">
           <div>
-            <p className="eyebrow">Classroom Directory</p>
-            <h1>Your Classrooms</h1>
+            <p className="eyebrow">Room Directory</p>
+            <h1>Your Rooms</h1>
             <p className="muted-copy">
-              Signed in as <strong>{currentUser.name}</strong> (
-              {currentUser.role === 'EDUCATOR' ? 'Educator' : 'Student'}).
+              Signed in as <strong>{currentUser.name}</strong>.
             </p>
           </div>
           {rooms.length > 0 ? (
             <div className="dashboard-actions">
               <RouterLink to="/" className="btn btn-primary">
-                {currentUser.role === 'EDUCATOR'
-                  ? '+ Create or Join Room'
-                  : 'Join a Classroom'}
+                + Create or Join a Room
               </RouterLink>
             </div>
           ) : null}
@@ -90,37 +86,26 @@ export function DashboardPage() {
           </ul>
         ) : rooms.length === 0 ? (
           <section className="card empty-state-card first-run-card" aria-labelledby="first-run-heading">
-            {isEducator ? (
-              <>
-                <h2 id="first-run-heading">Create your first classroom</h2>
-                <p className="muted-copy">
-                  A classroom is one live board with one invite link. Students join through
-                  the link and wait until you admit them.
-                </p>
-                <ol className="first-run-steps">
-                  <li>Create a classroom and give it a name.</li>
-                  <li>Share the invite link with your class.</li>
-                  <li>Admit students from the roster and hand out write access.</li>
-                </ol>
-                <div className="form-actions">
-                  <RouterLink to="/" className="btn btn-primary">
-                    Create a classroom
-                  </RouterLink>
-                </div>
-              </>
-            ) : (
-              <>
-                <h2 id="first-run-heading">No classrooms yet</h2>
-                <p className="muted-copy">
-                  Ask your teacher for the invite link, then open it to join the session.
-                </p>
-                <div className="form-actions">
-                  <RouterLink to="/" className="btn btn-primary">
-                    Join a classroom
-                  </RouterLink>
-                </div>
-              </>
-            )}
+            {/* One empty state for everyone: creating a room is open to any
+                account, so there is no separate "ask your teacher" path. */}
+            <h2 id="first-run-heading">Create or join a room</h2>
+            <p className="muted-copy">
+              A room is one live board with one invite link. Anyone you invite joins
+              through the link and waits until you let them in.
+            </p>
+            <ol className="first-run-steps">
+              <li>Create a room and give it a name.</li>
+              <li>Share the invite link with the people you want in it.</li>
+              <li>Let people in from the roster and decide who can edit the board.</li>
+            </ol>
+            <div className="form-actions">
+              <RouterLink to="/" className="btn btn-primary">
+                Create a room
+              </RouterLink>
+            </div>
+            <p className="muted-copy">
+              Joining someone else&rsquo;s room? Open the invite link they sent you.
+            </p>
           </section>
         ) : (
           <>
@@ -140,7 +125,7 @@ export function DashboardPage() {
 
             {filteredRooms.length === 0 ? (
               <section className="card empty-state-card">
-                <h2>No matching classrooms</h2>
+                <h2>No matching rooms</h2>
                 <p className="muted-copy">Try clearing the filter.</p>
                 <button
                   type="button"

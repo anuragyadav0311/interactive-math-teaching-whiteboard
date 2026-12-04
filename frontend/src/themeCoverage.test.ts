@@ -101,7 +101,7 @@ describe('focus (full screen) mode', () => {
   it('offers the three-lines options button, exit, and roster toggle', () => {
     expect(page).toContain('aria-label="Board options"')
     expect(page).toContain('Exit full screen')
-    expect(page).toMatch(/isSidebarOpen \? 'Hide students' : 'Show students'/)
+    expect(page).toMatch(/isSidebarOpen \? 'Hide roster' : 'Show roster'/)
     // The menu lives inside the toolbar row, not floating over the board.
     expect(page).toContain('leading={')
   })

@@ -65,7 +65,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
       navigateTo(`/classroom/${encodeURIComponent(created.roomCode)}`)
     } catch (err) {
       setCreateError(
-        err instanceof Error ? err.message : 'Unable to create classroom.',
+        err instanceof Error ? err.message : 'Unable to create room.',
       )
     } finally {
       setIsCreating(false)
@@ -96,11 +96,10 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
       const { room } = await joinRoom({
         roomCodeOrLink: credential,
         displayName: joinName,
-        role: isJoinLanding ? 'STUDENT' : currentUser.role,
       })
       navigateTo(`/classroom/${encodeURIComponent(room.roomCode)}`)
     } catch (err) {
-      setJoinError(err instanceof Error ? err.message : 'Unable to join classroom.')
+      setJoinError(err instanceof Error ? err.message : 'Unable to join room.')
     } finally {
       setIsJoining(false)
     }
@@ -116,33 +115,31 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
             <p className="eyebrow">Interactive Mathematics Teaching Platform</p>
             <h1>
               {isJoinLanding
-                ? 'Join Classroom'
-                : 'Teach Mathematics Live on a Controlled Board'}
+                ? 'Join a Room'
+                : 'Do Mathematics Together on a Controlled Board'}
             </h1>
             <p className="hero-lead">
-              Create a classroom room, share an invite link with students, manage
-              read-only vs. write permissions, and teach on an embedded Excalidraw
-              canvas.
+              Create a room, share an invite link, decide who can edit the board,
+              and work together on an embedded Excalidraw canvas.
             </p>
           </div>
           <div className="hero-badge-row" aria-label="Platform capabilities">
             <span className="pill-badge pill-active">Excalidraw 2D Board Ready</span>
-            <span className="pill-badge pill-active">Classroom &amp; Permissions UI</span>
+            <span className="pill-badge pill-active">Rooms &amp; Permissions UI</span>
             {isAuthenticated ? (
               <span className="pill-badge pill-active">Signed in</span>
             ) : null}
           </div>
         </section>
 
-        <section className="two-col-grid" aria-label="Create or join a classroom">
-          {!isJoinLanding && currentUser.role === 'EDUCATOR' ? (
+        <section className="two-col-grid" aria-label="Create or join a room">
+          {!isJoinLanding ? (
             <article className="card surface-card">
               <div className="card-header">
-                <h2 id="create-room-heading">Create a Classroom</h2>
+                <h2 id="create-room-heading">Create a Room</h2>
                 <p className="muted-copy">
-                  {isAuthenticated && currentUser.role !== 'EDUCATOR'
-                    ? 'Only educator accounts can create rooms on the backend.'
-                    : 'Start a new teaching room as an educator and receive a shareable room code and invite link.'}
+                  Anyone with an account can host. You get a room code and an invite
+                  link to share.
                 </p>
               </div>
 
@@ -160,7 +157,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
               >
                 <div className="field-group">
                   <label htmlFor="room-title">
-                    Classroom title <span aria-hidden="true">*</span>
+                    Room name <span aria-hidden="true">*</span>
                   </label>
                   <span id="create-title-hint" className="field-hint">
                     Example: Calculus III — Tangent Planes
@@ -194,7 +191,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
 
                 <div className="form-actions">
                   <button type="submit" className="btn btn-primary" disabled={isCreating}>
-                    {isCreating ? 'Creating…' : 'Create & Enter Classroom'}
+                    {isCreating ? 'Creating…' : 'Create & Enter Room'}
                   </button>
                 </div>
               </form>
@@ -203,10 +200,10 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
 
           <article className="card surface-card">
             <div className="card-header">
-              <h2 id="join-room-heading">Join a Classroom</h2>
+              <h2 id="join-room-heading">Join a Room</h2>
               <p className="muted-copy">
                 Enter a room code (like <code>MATH-401</code>) or paste a full invite
-                link shared by your educator.
+                link shared by the host.
               </p>
             </div>
 
@@ -265,7 +262,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                     Your display name <span aria-hidden="true">*</span>
                   </label>
                   <span id="join-name-hint" className="field-hint">
-                    Visible in the classroom student list.
+                    Shown on the room roster.
                   </span>
                   <input
                     id="join-display-name"
@@ -278,7 +275,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                     enterKeyHint="done"
                     value={joinName}
                     onChange={(e) => setJoinName(e.target.value)}
-                    data-missing-msg="Enter your name before joining the classroom."
+                    data-missing-msg="Enter your name before joining the room."
                     data-short-msg="Enter at least 2 characters for your name."
                     aria-invalid={joinNameProps['aria-invalid']}
                     aria-describedby={joinNameProps['aria-describedby']}
@@ -299,7 +296,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
 
               <div className="form-actions">
                 <button type="submit" className="btn btn-primary" disabled={isJoining}>
-                  {isJoining ? 'Joining…' : 'Join Classroom'}
+                  {isJoining ? 'Joining…' : 'Join Room'}
                 </button>
                 {isJoinLanding ? (
                   <RouterLink to="/" className="btn btn-secondary">

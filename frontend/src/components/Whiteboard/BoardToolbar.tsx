@@ -21,7 +21,7 @@ interface BoardToolbarProps {
   isHighlightMode: boolean
   canHighlight: boolean
   canWrite: boolean
-  isEducatorView: boolean
+  isHostView: boolean
   highlightColor: string
   highlightColors: readonly HighlightColorOption[]
   myStrokeCount: number
@@ -66,7 +66,7 @@ export function BoardToolbar({
   isHighlightMode,
   canHighlight,
   canWrite,
-  isEducatorView,
+  isHostView,
   highlightColor,
   highlightColors,
   myStrokeCount,
@@ -162,7 +162,7 @@ export function BoardToolbar({
           {showClassHighlights ? 'Hide class highlights' : 'Show class highlights'}
         </button>
 
-        {isEducatorView && totalHighlightCount > 0 ? (
+        {isHostView && totalHighlightCount > 0 ? (
           <button type="button" className="btn btn-danger-soft btn-xs" onClick={onClearAllHighlights}>
             Clear all ({totalHighlightCount})
           </button>

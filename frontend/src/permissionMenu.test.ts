@@ -26,7 +26,7 @@ describe('student rows carry a menu, not a wall of buttons', () => {
 
   it('renders the three-dot menu for educators only', () => {
     expect(list).toContain('<StudentRowMenu')
-    expect(list).toMatch(/isEducatorView \? \(\s*<StudentRowMenu/)
+    expect(list).toMatch(/isHostView \? \(\s*<StudentRowMenu/)
   })
 })
 
@@ -111,7 +111,7 @@ describe('the laser rides on the laser/highlighting permission', () => {
   it('passes the permission from the room state, not a local default', () => {
     expect(page).toContain('canUseLaser={canViewerHighlight}')
     expect(page).toContain(
-      'const canViewerHighlight =\n    isEducatorView || (currentMember ? currentMember.permissions.canHighlight : true)',
+      'const canViewerHighlight =\n    isHostView || (currentMember ? currentMember.permissions.canHighlight : true)',
     )
   })
 

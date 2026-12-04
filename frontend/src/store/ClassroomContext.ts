@@ -1,6 +1,5 @@
 import { createContext } from 'react'
 import type { ClassroomRoom, UserSession } from '../types/classroom.ts'
-import type { UserRole } from '../types/permissions.ts'
 
 export interface CreateRoomInput {
   name: string
@@ -11,7 +10,6 @@ export interface CreateRoomInput {
 export interface JoinRoomInput {
   roomCodeOrLink: string
   displayName?: string
-  role?: UserRole
 }
 
 export interface RegisterAccountInput {
@@ -36,33 +34,32 @@ export interface ClassroomContextValue {
   logoutAccount: () => Promise<void>
   refreshRooms: () => Promise<void>
   refreshRoom: (roomCode: string) => Promise<ClassroomRoom | null>
-  updateSession: (session: { name: string; email?: string; role: UserRole }) => void
-  switchRolePreview: (role: UserRole) => void
+  updateSession: (session: { name: string; email?: string }) => void
   createRoom: (input: CreateRoomInput) => Promise<ClassroomRoom>
   joinRoom: (input: JoinRoomInput) => Promise<{ room: ClassroomRoom; createdStub: boolean }>
-  setStudentWritePermission: (
+  setParticipantWritePermission: (
     roomCode: string,
     userId: string,
     canWrite: boolean,
   ) => Promise<void>
-  setStudentHighlightPermission: (
+  setParticipantHighlightPermission: (
     roomCode: string,
     userId: string,
     canHighlight: boolean,
   ) => Promise<void>
-  revokeAllStudentWrite: (roomCode: string) => Promise<void>
+  revokeAllParticipantWrite: (roomCode: string) => Promise<void>
   /** Permanently remove an ended classroom the caller owns. */
   deleteRoom: (roomCode: string) => Promise<void>
   /**
    * Answer a pending hand raise with one of the two access levels. Both map onto
    * the existing can_write / can_highlight flags — no new permission model.
    */
-  grantStudentAccess: (
+  grantParticipantAccess: (
     roomCode: string,
     userId: string,
     level: 'write' | 'highlight',
   ) => Promise<void>
-  addDemoStudent: (roomCode: string) => void
+  addDemoParticipant: (roomCode: string) => void
   removeRoomMember: (roomCode: string, userId: string) => Promise<void>
   admitMember: (roomCode: string, userId: string) => Promise<void>
   admitAllWaiting: (roomCode: string) => Promise<void>
@@ -77,6 +74,15 @@ export interface ClassroomContextValue {
       canWrite: boolean | null
       canHighlight: boolean | null
       revokeAll?: boolean
+    },
+  ) => void
+  applyViewerSnapshot: (
+    roomCode: string,
+    viewer: {
+      userId: string
+      isHost: boolean
+      canWrite: boolean
+      canHighlight: boolean
     },
   ) => void
   resetDemoWorkspace: () => void

@@ -16,8 +16,9 @@ def test_register_login_and_me(client: TestClient) -> None:
     reg_data = register_res.json()
     assert reg_data["token_type"] == "bearer"
     assert reg_data["user"]["email"] == "priya.nair@mathclass.edu"
-    # Public registration can never self-assign the teacher role.
-    assert reg_data["user"]["role"] == "STUDENT"
+    # Accounts have no role at all, so a stale client's field is dropped rather
+    # than honoured.
+    assert "role" not in reg_data["user"]
     assert "password_hash" not in reg_data["user"]
 
     duplicate_res = client.post(

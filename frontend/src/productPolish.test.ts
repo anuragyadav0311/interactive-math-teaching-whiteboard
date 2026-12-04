@@ -67,7 +67,7 @@ describe('classroom lifecycle', () => {
 
   it('explains the first run instead of showing an empty grid', () => {
     expect(dashboard).toContain('first-run-card')
-    expect(dashboard).toContain('Create your first classroom')
+    expect(dashboard).toContain('Create or join a room')
   })
 
   it('shows a loading skeleton instead of a blank flash', () => {

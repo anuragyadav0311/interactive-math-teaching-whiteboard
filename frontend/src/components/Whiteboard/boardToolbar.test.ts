@@ -72,7 +72,7 @@ describe('board toolbar inventory', () => {
     // Highlight is gated on permission, equations on write, Clear All on educator.
     expect(toolbar).toContain('disabled={!canHighlight}')
     expect(toolbar).toContain('disabled={!canWrite}')
-    expect(toolbar).toMatch(/isEducatorView && totalHighlightCount > 0/)
+    expect(toolbar).toMatch(/isHostView && totalHighlightCount > 0/)
   })
 
   it('offers the full-screen view control', () => {

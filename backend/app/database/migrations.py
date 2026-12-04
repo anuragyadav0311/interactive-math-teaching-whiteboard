@@ -48,6 +48,18 @@ LESSON_DURABLE_COLUMNS = frozenset({"schema_version", "revision", "archived", "u
 # Added by 0003.
 LESSON_FILE_COLUMNS = frozenset({"id", "lesson_id", "file_id", "mime_type", "byte_size", "content"})
 
+# Revisions that change data but no DDL. Their schema is indistinguishable from
+# the revision they follow, so detection cannot tell them apart and must not
+# report a mismatch when the recorded revision is one of these.
+#
+# 0004 retires the role labels and deliberately performs no DDL: dropping a
+# column on SQLite rebuilds the table, and rebuilding ``users`` cascades through
+# ``rooms.owner_id`` and ``room_members.user_id``, which would delete every room
+# and membership in the database.
+DATA_ONLY_REVISIONS: dict[str, str] = {
+    "0004_role_neutral_accounts": "0003_lesson_files",
+}
+
 
 class SchemaMismatch(RuntimeError):
     """The database matches no revision this project knows how to migrate."""
@@ -113,6 +125,8 @@ def detect_revision(engine: Engine) -> str | None:
             "lesson_files is missing columns: "
             + ", ".join(sorted(LESSON_FILE_COLUMNS - file_columns))
         )
+    # 0004 adds no DDL, so this is also the shape of a database at 0004.
+    # ensure_current() knows that and does not treat it as a mismatch.
     return "0003_lesson_files"
 
 
@@ -137,8 +151,11 @@ def ensure_current(engine: Engine) -> str:
         logger.info("migrations: adopting existing database at %s", detected)
         command.stamp(config, detected)
         stamped = detected
-    elif stamped != detected:
+    elif stamped != detected and DATA_ONLY_REVISIONS.get(stamped) != detected:
         # Someone stamped a revision the schema does not match. Do not guess.
+        # The exception above is a revision that adds no DDL: it shares its
+        # parent's schema by construction, so matching the parent is the
+        # expected state rather than evidence of tampering.
         raise SchemaMismatch(
             f"alembic_version says {stamped} but the schema matches {detected}; "
             "resolve this by hand before starting the API"

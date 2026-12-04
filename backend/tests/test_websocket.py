@@ -13,7 +13,9 @@ def _register_user(
     email: str,
     role: str,
 ) -> tuple[str, str]:
-    # Public registration yields a STUDENT; teachers are provisioned separately.
+    # Accounts carry no role: whoever creates a room hosts it. ``role`` is kept
+    # in the signature so the existing call sites read naturally, and
+    # ``register_account`` ignores it.
     data = register_account(client, name=name, email=email, role=role)
     return data["user"]["id"], data["access_token"]
 
@@ -101,6 +103,13 @@ def test_realtime_board_sync_presence_and_permission_enforcement(
         snapshot = _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
         assert snapshot["payload"]["elements"] == []
         assert edu_id in snapshot["payload"]["onlineUserIds"]
+        # The snapshot states the caller's own standing, ownership included.
+        assert snapshot["payload"]["viewer"] == {
+            "userId": edu_id,
+            "isHost": True,
+            "canWrite": True,
+            "canHighlight": True,
+        }
         initial_presence = _receive_until_type(edu_ws, "USER_PRESENCE")
         assert initial_presence["payload"]["onlineUserIds"] == [edu_id]
 
@@ -108,6 +117,13 @@ def test_realtime_board_sync_presence_and_permission_enforcement(
             stu_snapshot = _receive_until_type(stu_ws, "BOARD_SNAPSHOT")
             assert stu_id in stu_snapshot["payload"]["onlineUserIds"]
             assert edu_id in stu_snapshot["payload"]["onlineUserIds"]
+            # Admitted participants get the laser and not the pen by default.
+            assert stu_snapshot["payload"]["viewer"] == {
+                "userId": stu_id,
+                "isHost": False,
+                "canWrite": False,
+                "canHighlight": True,
+            }
 
             edu_presence = _receive_until_type(edu_ws, "USER_PRESENCE")
             assert set(edu_presence["payload"]["onlineUserIds"]) == {edu_id, stu_id}
@@ -191,3 +207,81 @@ def test_realtime_board_sync_presence_and_permission_enforcement(
             )
             err_after_revoke = _receive_until_type(stu_ws, "ERROR")
             assert err_after_revoke["payload"]["code"] == "FORBIDDEN_WRITE"
+
+
+def test_reconnect_snapshot_recovers_a_permission_granted_while_offline(
+    client: TestClient,
+) -> None:
+    """A permission change made while a participant had no socket must not be lost.
+
+    The real sequence: the participant is admitted, the server closes their
+    waiting socket, and the browser reconnects a moment later. A host who grants
+    writing inside that gap broadcasts to a room that no longer contains them, so
+    the frame is simply never delivered. The next snapshot has to carry the
+    answer, otherwise the participant sits on a stale "view only" badge until
+    some unrelated presence frame happens to refresh the roster.
+    """
+    host_id, host_token = _register_user(
+        client, name="Hana Host", email="ws_gap_host@example.com", role=""
+    )
+    guest_id, guest_token = _register_user(
+        client, name="Gus Guest", email="ws_gap_guest@example.com", role=""
+    )
+
+    room = client.post(
+        "/rooms",
+        json={"name": "Gap Room", "subject": "Algebra"},
+        headers={"Authorization": f"Bearer {host_token}"},
+    ).json()
+    room_code = room["room_code"]
+    assert join_with_invite(client, room_code, host_token, guest_token).status_code == 200
+    admit = client.post(
+        f"/rooms/{room_code}/members/{guest_id}/admit",
+        headers={"Authorization": f"Bearer {host_token}"},
+    )
+    assert admit.status_code == 200
+
+    # No participant socket is open at this point: this is the gap.
+    grant = client.patch(
+        f"/rooms/{room_code}/members/{guest_id}/permissions",
+        json={"can_write": True},
+        headers={"Authorization": f"Bearer {host_token}"},
+    )
+    assert grant.status_code == 200
+
+    # The host connects first so the participant's later write has somewhere to
+    # land; the host's own standing is asserted from this snapshot.
+    with room_socket(client, room_code, host_token) as host_ws:
+        host_snapshot = _receive_until_type(host_ws, "BOARD_SNAPSHOT")
+        # Ownership, not the member row, decides the host's standing, so it can
+        # never be downgraded.
+        assert host_snapshot["payload"]["viewer"] == {
+            "userId": host_id,
+            "isHost": True,
+            "canWrite": True,
+            "canHighlight": True,
+        }
+
+        with room_socket(client, room_code, guest_token) as guest_ws:
+            snapshot = _receive_until_type(guest_ws, "BOARD_SNAPSHOT")
+            # The grant made while nobody was listening is in the snapshot.
+            assert snapshot["payload"]["viewer"] == {
+                "userId": guest_id,
+                "isHost": False,
+                "canWrite": True,
+                "canHighlight": True,
+            }
+
+            # And it is a real permission, not just a label on the snapshot.
+            guest_ws.send_json(
+                {
+                    "type": "BOARD_UPDATE",
+                    "roomId": room_code,
+                    "senderId": guest_id,
+                    "payload": {"elements": [{"id": "el_after", "type": "freedraw"}]},
+                }
+            )
+            update = _receive_until_type(host_ws, "BOARD_UPDATE")
+            assert update["payload"]["elements"] == [
+                {"id": "el_after", "type": "freedraw"}
+            ]

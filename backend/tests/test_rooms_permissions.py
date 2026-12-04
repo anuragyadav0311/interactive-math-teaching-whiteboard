@@ -34,13 +34,20 @@ def test_room_creation_join_and_permission_enforcement(client: TestClient) -> No
         role="STUDENT",
     )
 
-    # Students cannot create classrooms
+    # Any account may create a room, and becomes the host of the room it made.
+    # That is not a privilege over anyone else's room, which the rest of this
+    # test checks: this account still joins the other room as a waiting
+    # participant and is refused every host action there.
     student_create = client.post(
         "/rooms",
         json={"name": "Unauthorized Room", "subject": "Algebra"},
         headers=student_headers,
     )
-    assert student_create.status_code == 403
+    assert student_create.status_code == 201
+    own_room = student_create.json()
+    assert len(own_room["members"]) == 1
+    assert own_room["members"][0]["user_id"] == student_id
+    assert own_room["members"][0]["is_host"] is True
 
     # Educator creates classroom
     create_res = client.post(
@@ -54,6 +61,7 @@ def test_room_creation_join_and_permission_enforcement(client: TestClient) -> No
     assert room_code.startswith("MATH-")
     assert len(room["members"]) == 1
     assert room["members"][0]["user_id"] == educator_id
+    assert room["members"][0]["is_host"] is True
     assert room["members"][0]["can_write"] is True
 
     # Non-member cannot read room details or the roster, and cannot tell whether
@@ -67,7 +75,7 @@ def test_room_creation_join_and_permission_enforcement(client: TestClient) -> No
     assert join_res.status_code == 200
     joined_room = join_res.json()
     student_member = next(m for m in joined_room["members"] if m["user_id"] == student_id)
-    assert student_member["role"] == "STUDENT"
+    assert student_member["is_host"] is False
     assert student_member["admission_status"] == "WAITING"
     assert student_member["can_view"] is True
     assert student_member["can_highlight"] is True

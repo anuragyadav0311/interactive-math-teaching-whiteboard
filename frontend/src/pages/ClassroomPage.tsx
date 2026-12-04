@@ -137,11 +137,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     getRoomByCode,
     refreshRoom,
     joinRoom,
-    setStudentWritePermission,
-    setStudentHighlightPermission,
-    grantStudentAccess,
-    revokeAllStudentWrite,
-    addDemoStudent,
+    setParticipantWritePermission,
+    setParticipantHighlightPermission,
+    grantParticipantAccess,
+    revokeAllParticipantWrite,
+    addDemoParticipant,
     removeRoomMember,
     admitMember,
     admitAllWaiting,
@@ -150,6 +150,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     markRoomEnded,
     applyRoomPresence,
     applyPermissionEvent,
+    applyViewerSnapshot,
   } = useClassroom()
 
   const { theme } = useTheme()
@@ -386,18 +387,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const isRoomActive = room?.active ?? false
   const myAdmissionStatus = currentMember?.admissionStatus ?? null
 
-  const effectiveRole = currentMember?.role ?? currentUser.role
-  const isEducatorView = effectiveRole === 'EDUCATOR'
-  const canViewerWrite = isEducatorView || Boolean(currentMember?.permissions.canWrite)
+  const isHostView = currentMember?.isHost ?? false
+  const canViewerWrite = isHostView || Boolean(currentMember?.permissions.canWrite)
   const canViewerHighlight =
-    isEducatorView || (currentMember ? currentMember.permissions.canHighlight : true)
+    isHostView || (currentMember ? currentMember.permissions.canHighlight : true)
 
-  // Durable lessons are owner-only (`docs/lessons.md`). A student never enters
-  // this path: the gate is the same fact the server checks, so no control is
-  // offered that could only be refused.
+  // Durable lessons are host-only (`docs/lessons.md`). A participant never
+  // enters this path: the gate is the same fact the server checks, so no control
+  // is offered that could only be refused.
   const canPersist = canPersistLesson({
     isAuthenticated,
-    role: effectiveRole,
     isOwner: Boolean(room && room.ownerId === currentUser.id),
   })
 
@@ -666,7 +665,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'ADMISSION_DECISION') {
           if (event.payload.status === 'ADMITTED') {
-            setSyncNotice('Host admitted you into the classroom.')
+            setSyncNotice('The host admitted you into the room.')
             void refreshRoom(roomCode)
           }
           return
@@ -682,6 +681,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'BOARD_SNAPSHOT') {
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
+          // The server states this connection's own standing in every snapshot.
+          // Adopting it here is what makes a reconnect recover a permission
+          // change that arrived while this client had no socket.
+          if (event.payload.viewer) {
+            applyViewerSnapshot(roomCode, event.payload.viewer)
+          }
           // The live board is now known, so the saved-copy decision is safe.
           setLiveStateSettled(true)
           if (event.payload.highlights) {
@@ -802,7 +807,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'HIGHLIGHT_CLEAR_ALL') {
           setHighlightMap({})
-          setSyncNotice('Educator cleared all highlight overlays.')
+          setSyncNotice('The host cleared all highlight overlays.')
           return
         }
 
@@ -877,7 +882,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'MEETING_ENDED') {
-          setEndedByName(event.payload.endedBy || 'the educator')
+          setEndedByName(event.payload.endedBy || 'the host')
           markRoomEnded(roomCode)
           client.disconnect()
           return
@@ -928,15 +933,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'PERMISSION_CHANGED') {
           applyPermissionEvent(roomCode, event.payload)
-          if (event.payload.revokeAll && currentUser.role === 'STUDENT') {
-            setSyncNotice('Educator revoked board write permissions.')
+          if (event.payload.revokeAll && !isHostView) {
+            setSyncNotice('The host turned off board editing for everyone else.')
           } else if (event.payload.userId === currentUser.id) {
             if (event.payload.canHighlight === false) {
               setIsHighlightMode(false)
             }
             setSyncNotice(
               event.payload.canWrite
-                ? 'Educator granted you board write permission.'
+                ? 'The host granted you board write permission.'
                 : 'Your board write permission is disabled (view-only).',
             )
           }
@@ -985,13 +990,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     isRoomActive,
     myAdmissionStatus,
     currentUser.id,
-    currentUser.role,
+    isHostView,
     syncController,
     hydrateLessonFiles,
     evictLocalMember,
     markRoomEnded,
     applyRoomPresence,
     applyPermissionEvent,
+    applyViewerSnapshot,
     refreshRoom,
     publishGraphs,
     adoptServerGraph,
@@ -1171,7 +1177,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // --- graphs --------------------------------------------------------------
   //
   // Graph editing follows board write permission: there is no separate graph
-  // role. A laser-only student has canWrite = false, so every path below is
+  // role. A laser-only participant has canWrite = false, so every path below is
   // closed to them. The server re-checks anyway; this is only so the UI does not
   // offer an action that would be refused.
 
@@ -1462,7 +1468,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       wsClientRef.current.sendEquationCreated(equation)
     }
     setDesync(null)
-    setSyncNotice('Uploaded this board to the classroom.')
+    setSyncNotice('Uploaded this board to the room.')
   }
 
   const handleRetrySync = () => {
@@ -1531,7 +1537,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           <section className="card surface-card">
             <div className="card-header">
               <p className="eyebrow">Room {normalizedRoomId}</p>
-              <h1>Removed from Classroom</h1>
+              <h1>Removed from Room</h1>
               <p className="muted-copy">
                 You were removed from this session by {removedByName}. You can request to
                 rejoin and wait in the waiting room for host approval.
@@ -1551,7 +1557,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                   void joinRoom({
                     roomCodeOrLink: normalizedRoomId,
                     displayName: currentUser.name,
-                    role: currentUser.role,
                   })
                     .then(() => {
                       setRemovedByName('')
@@ -1590,7 +1595,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         await joinRoom({
           roomCodeOrLink: normalizedRoomId,
           displayName: guestName,
-          role: currentUser.role,
         })
       } catch (err) {
         setActionError(err instanceof Error ? err.message : 'Unable to enter room.')
@@ -1604,11 +1608,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           <section className="card surface-card">
             <div className="card-header">
               <p className="eyebrow">Room {normalizedRoomId}</p>
-              <h1>Join Classroom {normalizedRoomId}</h1>
+              <h1>Join Room {normalizedRoomId}</h1>
               <p className="muted-copy">
                 {isAuthenticated
-                  ? 'Request to enter this classroom. You will wait in the waiting room until the host admits you.'
-                  : 'Confirm your display name to enter the classroom preview.'}
+                  ? 'Request to enter this room. You will wait until the host admits you.'
+                  : 'Confirm your display name to enter the room preview.'}
               </p>
             </div>
 
@@ -1640,7 +1644,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                     maxLength={60}
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
-                    data-missing-msg="Enter your name to enter the classroom."
+                    data-missing-msg="Enter your name to enter the room."
                     data-short-msg="Enter at least 2 characters."
                     aria-invalid={nameField['aria-invalid']}
                     aria-describedby={nameField['aria-describedby']}
@@ -1714,7 +1718,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               <h1>Waiting for the host to let you in</h1>
               <p className="muted-copy">
                 You are in the waiting room for <strong>{room.name}</strong> (Host:{' '}
-                {room.ownerName}). As soon as the educator admits you, the whiteboard will
+                {room.ownerName}). As soon as the host admits you, the board will
                 open automatically.
               </p>
             </div>
@@ -1769,7 +1773,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       {!isFocusMode ? (
       <ClassroomHeader
         room={room}
-        viewerRole={effectiveRole}
+        isHostViewer={isHostView}
         canViewerWrite={canViewerWrite}
         isAuthenticated={isAuthenticated}
         connectionStatus={connectionStatus}
@@ -1783,7 +1787,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             ? { state: lessonSync.state, onSaveNow: () => void lessonSync.saveNow() }
             : null
         }
-        canRaiseHand={isAuthenticated && !isEducatorView && myAdmissionStatus === 'ADMITTED'}
+        canRaiseHand={isAuthenticated && !isHostView && myAdmissionStatus === 'ADMITTED'}
         myRequestPending={findOwnRequest(handRequests, currentUser.id) !== null}
         onRaiseHand={() => wsClientRef.current?.sendRaiseHand()}
         onLowerHand={() => wsClientRef.current?.sendLowerHand()}
@@ -1800,7 +1804,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             isHighlightMode={isHighlightMode}
             canHighlight={canViewerHighlight}
             canWrite={canViewerWrite}
-            isEducatorView={isEducatorView}
+            isHostView={isHostView}
             highlightColor={highlightColor}
             highlightColors={HIGHLIGHT_COLORS}
             myStrokeCount={myStrokes.length}
@@ -1864,7 +1868,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                         className="focus-menu-item"
                         onClick={() => setIsSidebarOpen((open) => !open)}
                       >
-                        {isSidebarOpen ? 'Hide students' : 'Show students'}
+                        {isSidebarOpen ? 'Hide roster' : 'Show roster'}
                       </button>
                       <button type="button" className="focus-menu-item" onClick={exitFocusMode}>
                         Exit full screen
@@ -1986,7 +1990,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               room={room}
               currentUser={currentUser}
               currentMember={currentMember}
-              isEducatorView={isEducatorView}
+              isHostView={isHostView}
               isAuthenticated={isAuthenticated}
               onClose={closeSidebar}
               onAdmitMember={(userId) => {
@@ -1996,26 +2000,26 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 void admitAllWaiting(room.roomCode)
               }}
               onToggleWrite={(userId, canWrite) => {
-                void setStudentWritePermission(room.roomCode, userId, canWrite)
+                void setParticipantWritePermission(room.roomCode, userId, canWrite)
               }}
               onToggleHighlight={(userId, canHighlight) => {
-                void setStudentHighlightPermission(room.roomCode, userId, canHighlight)
+                void setParticipantHighlightPermission(room.roomCode, userId, canHighlight)
               }}
               onRevokeAllWrite={() => {
-                void revokeAllStudentWrite(room.roomCode)
+                void revokeAllParticipantWrite(room.roomCode)
               }}
-              onAddDemoStudent={() => addDemoStudent(room.roomCode)}
+              onAddDemoStudent={() => addDemoParticipant(room.roomCode)}
               onRemoveMember={(userId) => {
                 void removeRoomMember(room.roomCode, userId)
               }}
               onOpenShare={() => setIsShareOpen(true)}
               onEndSession={() => setIsEndDialogOpen(true)}
-              handRequests={isEducatorView ? handRequests : []}
+              handRequests={isHostView ? handRequests : []}
               onGrantWrite={(userId) => {
-                void grantStudentAccess(room.roomCode, userId, 'write')
+                void grantParticipantAccess(room.roomCode, userId, 'write')
               }}
               onGrantHighlight={(userId) => {
-                void grantStudentAccess(room.roomCode, userId, 'highlight')
+                void grantParticipantAccess(room.roomCode, userId, 'highlight')
               }}
               onDismissRequest={(userId) => {
                 wsClientRef.current?.sendResolveHand(userId)

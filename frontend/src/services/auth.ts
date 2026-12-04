@@ -1,5 +1,4 @@
 import type { UserSession } from '../types/classroom.ts'
-import type { UserRole } from '../types/permissions.ts'
 import {
   apiRequest,
   clearStoredAuthToken,
@@ -10,7 +9,6 @@ interface BackendUser {
   id: string
   name: string
   email: string
-  role: UserRole
   created_at: string
 }
 
@@ -25,7 +23,6 @@ function toUserSession(user: BackendUser): UserSession {
     id: user.id,
     name: user.name,
     email: user.email,
-    role: user.role,
   }
 }
 
@@ -34,8 +31,8 @@ export async function registerUser(input: {
   email: string
   password: string
 }): Promise<UserSession> {
-  // Public registration always creates a STUDENT; teachers are provisioned
-  // by an administrator, never by the client.
+  // Registration creates a plain account. There is no role to choose, and any
+  // account can host a room by creating one.
   const data = await apiRequest<BackendAuthResponse>('/auth/register', {
     method: 'POST',
     body: JSON.stringify(input),

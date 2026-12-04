@@ -121,7 +121,7 @@ export function ShareRoomDialog({ room, open, onClose }: ShareRoomDialogProps) {
     >
       <div className="dialog-surface">
         <div className="dialog-header">
-          <h1 id={titleId}>Share Classroom Invite</h1>
+          <h1 id={titleId}>Share Room Invite</h1>
           <p className="muted-copy">
             {room
               ? `Students joining ${room.name} start in view-only mode until you grant write access.`

@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 /**
- * Reproducible browser verification for the M7 graph work.
+ * Reproducible browser verification.
  *
  *   node e2e/run.mjs
  *
  * It starts its own backend (throwaway SQLite database), its own Vite dev
- * server, and its own headless Chrome profile; creates its own teacher, student
- * and classroom; runs the scenario suite; then tears everything down. Nothing
- * from a previous run is reused, and no temporary file is left behind.
+ * server, and its own headless Chrome profile; creates its own accounts and
+ * room; runs the scenario suites; then tears everything down. Nothing from a
+ * previous run is reused, and no temporary file is left behind.
+ *
+ * Both accounts are created by public registration. That is the point: there is
+ * no teacher account to provision, because any account may host a room.
  *
  * Requirements: Node 22+, a Chrome/Chromium binary (or CHROME_PATH), and the
  * backend virtualenv at backend/.venv (see e2e/README.md).
@@ -15,6 +18,7 @@
 
 import { Stack, apiRequest } from './lib/stack.mjs'
 import { runGraphSuite } from './graph.spec.mjs'
+import { runHostingSuite } from './hosting.spec.mjs'
 
 const results = []
 
@@ -28,7 +32,7 @@ const report = {
 function summarise() {
   const passed = results.filter((item) => item.ok).length
   console.log('')
-  console.log(`Graph browser suite: ${passed}/${results.length} checks passed`)
+  console.log(`Browser suite: ${passed}/${results.length} checks passed`)
   const failed = results.filter((item) => !item.ok)
   if (failed.length > 0) {
     console.log('')
@@ -62,51 +66,52 @@ async function main() {
     console.log(`  backend  ${stack.apiUrl}`)
     console.log(`  frontend ${stack.webUrl}`)
 
-    await stack.provisionTeacher(
-      'teacher@school.edu',
-      'Passw0rd!23',
-      'A. Teacher',
-    )
-
-    const teacherAuth = await apiRequest(stack.apiUrl, 'POST', '/auth/login', {
-      body: { email: 'teacher@school.edu', password: 'Passw0rd!23' },
+    // Both accounts come from the public registration endpoint. No CLI, no
+    // pre-seeded teacher: creating a room is what makes an account a host.
+    const hostAuth = await apiRequest(stack.apiUrl, 'POST', '/auth/register', {
+      body: { name: 'A. Host', email: 'host@example.com', password: 'Passw0rd!23' },
     })
-    const studentAuth = await apiRequest(stack.apiUrl, 'POST', '/auth/register', {
-      body: { name: 'S. Student', email: 'student@school.edu', password: 'Passw0rd!23' },
+    const participantAuth = await apiRequest(stack.apiUrl, 'POST', '/auth/register', {
+      body: {
+        name: 'P. Participant',
+        email: 'participant@example.com',
+        password: 'Passw0rd!23',
+      },
     })
 
     const room = await apiRequest(stack.apiUrl, 'POST', '/rooms', {
-      token: teacherAuth.access_token,
+      token: hostAuth.access_token,
       body: { name: 'Graph acceptance', subject: 'Mathematics' },
     })
     // Joining needs an invitation token, not the room code: the code is only a
-    // label. The teacher issues one, the student redeems it, and the teacher
-    // then admits them — the same two-step admission a real class goes through.
+    // label. The host issues one, the participant redeems it, and the host then
+    // admits them — the same two-step admission a real room goes through.
     const invitation = await apiRequest(
       stack.apiUrl,
       'POST',
       `/rooms/${room.id}/invitations`,
-      { token: teacherAuth.access_token, body: {} },
+      { token: hostAuth.access_token, body: {} },
     )
     await apiRequest(stack.apiUrl, 'POST', '/rooms/join', {
-      token: studentAuth.access_token,
+      token: participantAuth.access_token,
       body: { token: invitation.token },
     })
     await apiRequest(
       stack.apiUrl,
       'POST',
-      `/rooms/${room.id}/members/${studentAuth.user.id}/admit`,
-      { token: teacherAuth.access_token, body: {} },
+      `/rooms/${room.id}/members/${participantAuth.user.id}/admit`,
+      { token: hostAuth.access_token, body: {} },
     )
 
     await stack.launchBrowser()
     await runGraphSuite({
       stack,
       report,
-      teacherToken: teacherAuth.access_token,
-      studentToken: studentAuth.access_token,
+      teacherToken: hostAuth.access_token,
+      studentToken: participantAuth.access_token,
       room,
     })
+    await runHostingSuite({ stack, report })
     ok = summarise()
   } catch (error) {
     console.error('')

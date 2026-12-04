@@ -8,7 +8,7 @@ interface PermissionPanelProps {
   room: ClassroomRoom
   currentUser: UserSession
   currentMember: RoomMember | undefined
-  isEducatorView: boolean
+  isHostView: boolean
   isAuthenticated: boolean
   onAdmitMember: (userId: string) => void
   onAdmitAllWaiting: () => void
@@ -36,7 +36,7 @@ export function PermissionPanel({
   room,
   currentUser,
   currentMember,
-  isEducatorView,
+  isHostView,
   isAuthenticated,
   onAdmitMember,
   onAdmitAllWaiting,
@@ -56,19 +56,19 @@ export function PermissionPanel({
 }: PermissionPanelProps) {
   const activeWritersCount = room.members.filter(
     (m) =>
-      m.role === 'STUDENT' &&
+      !m.isHost &&
       m.admissionStatus === 'ADMITTED' &&
       m.permissions.canWrite,
   ).length
 
   return (
-    <aside id={id} className="classroom-sidebar" aria-label="Classroom participants and permissions">
+    <aside id={id} className="classroom-sidebar" aria-label="Room participants and permissions">
       <div className="sidebar-header">
         <div>
-          <h2>Classroom Roster</h2>
+          <h2>Room Roster</h2>
           <p className="sidebar-subtitle">
-            {isEducatorView
-              ? 'Admit waiting students & manage board permissions'
+            {isHostView
+              ? 'Admit people who are waiting and manage board permissions'
               : 'Live participant list & your access'}
           </p>
         </div>
@@ -91,7 +91,7 @@ export function PermissionPanel({
 
       {/* Pending requests sit above the roster so the educator cannot miss them.
           Granting is explicit: nothing here changes access on its own. */}
-      {isEducatorView && handRequests.length > 0 ? (
+      {isHostView && handRequests.length > 0 ? (
         <section className="request-queue" aria-labelledby={`${id}-requests`}>
           <div className="request-queue-header">
             <h3 id={`${id}-requests`} className="request-queue-title">
@@ -141,7 +141,7 @@ export function PermissionPanel({
         </section>
       ) : null}
 
-      {!isEducatorView && currentMember ? (
+      {!isHostView && currentMember ? (
         <section className="self-permission-card" aria-label="Your board permissions">
           <div className="self-permission-row">
             <span>View board</span>
@@ -162,7 +162,7 @@ export function PermissionPanel({
         <StudentList
           members={room.members}
           currentUser={currentUser}
-          isEducatorView={isEducatorView}
+          isHostView={isHostView}
           onAdmitMember={onAdmitMember}
           onAdmitAllWaiting={onAdmitAllWaiting}
           onToggleWrite={onToggleWrite}
@@ -172,7 +172,7 @@ export function PermissionPanel({
       </div>
 
       <div className="sidebar-footer">
-        {isEducatorView ? (
+        {isHostView ? (
           <div className="sidebar-footer-actions">
             {!isAuthenticated ? (
               <button

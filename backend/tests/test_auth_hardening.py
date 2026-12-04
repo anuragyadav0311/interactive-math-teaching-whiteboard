@@ -20,7 +20,7 @@ from app.core.config import (
 )
 from app.database.models import Room, RoomMember, User
 from app.database.session import Base, build_engine
-from app.permissions.service import require_room_educator
+from app.permissions.service import can_member_write, get_room_member, require_room_host
 
 from api_helpers import join_with_invite, register_account
 from ws_helpers import issue_ticket, room_socket
@@ -214,7 +214,12 @@ def test_unknown_user_and_wrong_password_are_indistinguishable(client: TestClien
 
 
 def test_non_owner_with_educator_role_cannot_act_as_host(tmp_path: Path) -> None:
-    """A member row claiming EDUCATOR must not confer host powers."""
+    """A member row claiming EDUCATOR must not confer host powers.
+
+    The legacy ``role`` label is still written here on purpose: accounts are
+    role-neutral now, so the only thing that may grant host authority is
+    ``Room.owner_id``. Both rows say "EDUCATOR" and the impostor is still refused.
+    """
     engine = build_engine(f"sqlite:///{tmp_path / 'authz.db'}")
     Base.metadata.create_all(bind=engine)
     TestingSessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
@@ -257,10 +262,24 @@ def test_non_owner_with_educator_role_cannot_act_as_host(tmp_path: Path) -> None
         db.commit()
 
         with pytest.raises(HTTPException) as exc:
-            require_room_educator(db, room, impostor)
+            require_room_host(db, room, impostor)
         assert exc.value.status_code == 403
 
-        assert require_room_educator(db, room, owner).user_id == owner.id
+        assert require_room_host(db, room, owner).user_id == owner.id
+
+        # The same label must not buy board access either: write authority comes
+        # from ownership or an explicit grant, never from the legacy column.
+        impostor_member = get_room_member(db, room.id, impostor.id)
+        assert impostor_member is not None
+        assert can_member_write(room, impostor_member) is True  # can_write=True was granted
+        impostor_member.can_write = False
+        assert can_member_write(room, impostor_member) is False
+
+        owner_member = get_room_member(db, room.id, owner.id)
+        assert owner_member is not None
+        owner_member.can_write = False
+        # The host keeps write access in their own room even with the flag off.
+        assert can_member_write(room, owner_member) is True
 
     engine.dispose()
 

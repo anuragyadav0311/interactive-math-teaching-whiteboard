@@ -1,9 +1,7 @@
 import type { ClassroomRoom, RoomMember, UserSession } from '../types/classroom.ts'
 import {
-  DEFAULT_STUDENT_PERMISSIONS,
-  EDUCATOR_PERMISSIONS,
-  type AdmissionStatus,
-  type UserRole,
+  DEFAULT_PARTICIPANT_PERMISSIONS,
+  HOST_PERMISSIONS,
 } from '../types/permissions.ts'
 
 export interface ClassroomStoreState {
@@ -80,11 +78,13 @@ export function createInitialStoreState(): ClassroomStoreState {
       id: 'usr_anonymous',
       name: 'Guest',
       email: '',
-      role: 'STUDENT',
     },
     rooms: [],
   }
 }
+
+/** A member as it may appear in storage written by an older build. */
+type StoredMember = Omit<RoomMember, 'isHost'> & { isHost?: boolean }
 
 export function loadStoreState(): ClassroomStoreState {
   if (typeof window === 'undefined') {
@@ -93,7 +93,10 @@ export function loadStoreState(): ClassroomStoreState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return createInitialStoreState()
-    const parsed = JSON.parse(raw) as Partial<ClassroomStoreState>
+    const parsed = JSON.parse(raw) as {
+      currentUser?: UserSession
+      rooms?: Array<Omit<ClassroomRoom, 'members'> & { members: StoredMember[] }>
+    }
     if (!parsed.currentUser || !Array.isArray(parsed.rooms)) {
       return createInitialStoreState()
     }
@@ -103,6 +106,10 @@ export function loadStoreState(): ClassroomStoreState {
         ...room,
         members: room.members.map((member) => ({
           ...member,
+          // Storage from before role-neutral accounts holds ``role`` instead of
+          // ``isHost``. Ownership of the room is the only correct reading, and
+          // the room record already carries it.
+          isHost: member.isHost ?? member.userId === room.ownerId,
           admissionStatus: member.admissionStatus ?? 'ADMITTED',
         })),
       })),
@@ -121,32 +128,80 @@ export function saveStoreState(state: ClassroomStoreState): void {
   }
 }
 
+/**
+ * Build a membership for optimistic local state.
+ *
+ * Host status is passed in rather than derived from the person, because the same
+ * account can be a host in one room and a participant in another. A host is
+ * admitted with full permissions; anyone else starts waiting, able to watch and
+ * point but not to edit.
+ */
 export function buildMember(
   roomId: string,
-  user: { id: string; name: string; role: UserRole },
-  admissionStatus: AdmissionStatus = user.role === 'EDUCATOR' ? 'ADMITTED' : 'WAITING',
+  user: { id: string; name: string },
+  { isHost = false }: { isHost?: boolean } = {},
 ): RoomMember {
   return {
     id: makeId('mem'),
     roomId,
     userId: user.id,
     name: user.name,
-    role: user.role,
-    admissionStatus,
+    isHost,
+    admissionStatus: isHost ? 'ADMITTED' : 'WAITING',
     status: 'online',
-    permissions:
-      user.role === 'EDUCATOR'
-        ? { ...EDUCATOR_PERMISSIONS }
-        : { ...DEFAULT_STUDENT_PERMISSIONS },
+    permissions: isHost
+      ? { ...HOST_PERMISSIONS }
+      : { ...DEFAULT_PARTICIPANT_PERMISSIONS },
     joinedAt: new Date().toISOString(),
   }
 }
 
-export function pickNextDemoStudentName(existingMembers: RoomMember[]): string {
+export function pickNextDemoParticipantName(existingMembers: RoomMember[]): string {
   const existingNames = new Set(existingMembers.map((m) => m.name))
   const unused = SAMPLE_USERS.find((name) => !existingNames.has(name))
   if (unused) return unused
   return `Student ${existingMembers.length}`
+}
+
+/**
+ * Apply the server's own answer about this connection's standing.
+ *
+ * Every BOARD_SNAPSHOT carries it, so this runs on every connect. It is the
+ * recovery path for a permission change that happened while this client had no
+ * socket: without it the badge would keep whatever it last heard until some
+ * unrelated presence frame happened to refresh the roster.
+ *
+ * The block is authoritative, so it is applied as given - it is never merged
+ * with the local flags. A member the room does not know about is left alone;
+ * the roster refresh is what adds people, and inventing a row here would put a
+ * member on the board that the server never admitted.
+ */
+export function applyViewerToRoom(
+  room: ClassroomRoom,
+  viewer: {
+    userId: string
+    isHost: boolean
+    canWrite: boolean
+    canHighlight: boolean
+  },
+): ClassroomRoom {
+  if (!room.members.some((member) => member.userId === viewer.userId)) return room
+  return {
+    ...room,
+    members: room.members.map((member) =>
+      member.userId === viewer.userId
+        ? {
+            ...member,
+            isHost: viewer.isHost,
+            permissions: {
+              ...member.permissions,
+              canWrite: viewer.canWrite,
+              canHighlight: viewer.canHighlight,
+            },
+          }
+        : member,
+    ),
+  }
 }
 
 export function createUserId(): string {

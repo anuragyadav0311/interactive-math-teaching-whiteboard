@@ -4,7 +4,7 @@ import { StudentRowMenu } from './StudentRowMenu.tsx'
 interface StudentListProps {
   members: RoomMember[]
   currentUser: UserSession
-  isEducatorView: boolean
+  isHostView: boolean
   onAdmitMember: (userId: string) => void
   onAdmitAllWaiting: () => void
   onToggleWrite: (userId: string, canWrite: boolean) => void
@@ -15,36 +15,36 @@ interface StudentListProps {
 export function StudentList({
   members,
   currentUser,
-  isEducatorView,
+  isHostView,
   onAdmitMember,
   onAdmitAllWaiting,
   onToggleWrite,
   onToggleHighlight,
   onRemoveMember,
 }: StudentListProps) {
-  const educators = members.filter(
-    (member) => member.role === 'EDUCATOR' && member.admissionStatus === 'ADMITTED',
+  const hosts = members.filter(
+    (member) => member.isHost && member.admissionStatus === 'ADMITTED',
   )
-  const waitingStudents = members.filter(
-    (member) => member.role === 'STUDENT' && member.admissionStatus !== 'ADMITTED',
+  const waitingParticipants = members.filter(
+    (member) => !member.isHost && member.admissionStatus !== 'ADMITTED',
   )
-  const admittedStudents = members.filter(
-    (member) => member.role === 'STUDENT' && member.admissionStatus === 'ADMITTED',
+  const admittedParticipants = members.filter(
+    (member) => !member.isHost && member.admissionStatus === 'ADMITTED',
   )
 
   return (
     <div className="roster-sections">
-      {isEducatorView && waitingStudents.length > 0 ? (
+      {isHostView && waitingParticipants.length > 0 ? (
         <section aria-labelledby="waiting-roster-heading" className="roster-group">
           <div className="roster-heading-row">
             <h3 id="waiting-roster-heading" className="roster-heading waiting-heading">
-              Waiting Room ({waitingStudents.length})
+              Waiting Room ({waitingParticipants.length})
             </h3>
             <p className="roster-hint">
-              Admitted students can point with the laser but cannot edit until you
-              allow writing. You can turn the laser off from the row menu.
+              Admitted participants can point with the laser but cannot edit until
+              you allow writing. You can turn the laser off from the row menu.
             </p>
-            {waitingStudents.length > 1 ? (
+            {waitingParticipants.length > 1 ? (
               <button
                 type="button"
                 className="btn btn-admit btn-xs"
@@ -56,7 +56,7 @@ export function StudentList({
           </div>
 
           <ul className="member-list">
-            {waitingStudents.map((candidate) => (
+            {waitingParticipants.map((candidate) => (
               <li key={candidate.id} className="member-row waiting-member-row">
                 <div className="member-identity">
                   <span className="status-dot status-dot-waiting" aria-hidden="true" />
@@ -90,12 +90,12 @@ export function StudentList({
         </section>
       ) : null}
 
-      <section aria-labelledby="educator-roster-heading" className="roster-group">
-        <h3 id="educator-roster-heading" className="roster-heading">
-          Educator ({educators.length})
+      <section aria-labelledby="host-roster-heading" className="roster-group">
+        <h3 id="host-roster-heading" className="roster-heading">
+          Host ({hosts.length})
         </h3>
         <ul className="member-list">
-          {educators.map((educator) => {
+          {hosts.map((educator) => {
             return (
               <li key={educator.id} className="member-row member-row-educator">
                 <div className="member-identity">
@@ -124,19 +124,19 @@ export function StudentList({
         </ul>
       </section>
 
-      <section aria-labelledby="student-roster-heading" className="roster-group">
-        <h3 id="student-roster-heading" className="roster-heading">
-          Students ({admittedStudents.length})
+      <section aria-labelledby="participant-roster-heading" className="roster-group">
+        <h3 id="participant-roster-heading" className="roster-heading">
+          Participants ({admittedParticipants.length})
         </h3>
 
-        {admittedStudents.length === 0 ? (
+        {admittedParticipants.length === 0 ? (
           <p className="empty-roster-copy">
-            No students in this session yet. Share the invite link or admit waiting
-            students above.
+            Nobody has joined yet. Share the invite link, then admit people from
+            the waiting room above.
           </p>
         ) : (
           <ul className="member-list">
-            {admittedStudents.map((student) => {
+            {admittedParticipants.map((student) => {
               const isSelf = student.userId === currentUser.id
               return (
                 <li key={student.id} className="member-row">
@@ -185,7 +185,7 @@ export function StudentList({
                     </span>
                   </div>
 
-                  {isEducatorView ? (
+                  {isHostView ? (
                     <StudentRowMenu
                       studentName={student.name}
                       canWrite={student.permissions.canWrite}

@@ -33,6 +33,18 @@ export interface BoardSnapshotEvent {
     graphRevision?: number
     version: number
     onlineUserIds: string[]
+    /**
+     * The server's answer about *this* connection's own standing, sent with
+     * every snapshot. It is what makes a reconnect self-healing: a client that
+     * was offline when a permission changed starts from the truth here instead
+     * of keeping whatever it last heard.
+     */
+    viewer?: {
+      userId: string
+      isHost: boolean
+      canWrite: boolean
+      canHighlight: boolean
+    }
     /** Snapshot authority metadata (Batch 2.6). */
     authority?: 'server'
     epoch?: string

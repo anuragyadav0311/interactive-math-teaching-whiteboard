@@ -4,13 +4,12 @@ import type { SocketConnectionStatus } from '../../services/websocket.ts'
 import { countOnlineAdmittedMembers } from '../../store/presence.ts'
 import type { LessonSaveState } from '../../store/lessonPersistence.ts'
 import type { ClassroomRoom } from '../../types/classroom.ts'
-import type { UserRole } from '../../types/permissions.ts'
 import { ThemeToggle } from '../ThemeToggle.tsx'
 import { LessonSaveStatus } from './LessonSaveStatus.tsx'
 
 interface ClassroomHeaderProps {
   room: ClassroomRoom
-  viewerRole: UserRole
+  isHostViewer: boolean
   canViewerWrite: boolean
   isAuthenticated: boolean
   connectionStatus: SocketConnectionStatus
@@ -25,11 +24,11 @@ interface ClassroomHeaderProps {
   myRequestPending: boolean
   onRaiseHand: () => void
   onLowerHand: () => void
-  /** Educators only: how many students are waiting on a decision. */
+  /** Host only: how many people are waiting on a decision. */
   pendingRequestCount: number
   /**
-   * Owner-educators only: the durable-copy status. Absent for students and for
-   * anyone who cannot write the saved lesson.
+   * Host only: the durable-copy status. Absent for participants and for anyone
+   * who cannot write the saved lesson.
    */
   lessonSave?: { state: LessonSaveState; onSaveNow: () => void } | null
 }
@@ -55,7 +54,7 @@ function getSyncLabel(
 
 export function ClassroomHeader({
   room,
-  viewerRole,
+  isHostViewer,
   canViewerWrite,
   isAuthenticated,
   connectionStatus,
@@ -116,11 +115,11 @@ export function ClassroomHeader({
             canViewerWrite ? 'access-badge access-badge-write' : 'access-badge access-badge-view'
           }
         >
-          {viewerRole === 'EDUCATOR'
-            ? 'Educator · Full Board'
+          {isHostViewer
+            ? 'Host · Full board'
             : canViewerWrite
-              ? 'Student · Write Enabled'
-              : 'Student · View Only'}
+              ? 'Participant · Can edit'
+              : 'Participant · View only'}
         </span>
 
 
@@ -147,13 +146,13 @@ export function ClassroomHeader({
           aria-controls={sidebarId}
           onClick={onToggleSidebar}
         >
-          Students ({onlineCount}/{admittedMembers.length})
-          {viewerRole === 'EDUCATOR' && pendingRequestCount > 0 ? (
+          People ({onlineCount}/{admittedMembers.length})
+          {isHostViewer && pendingRequestCount > 0 ? (
             <span className="request-alert-chip">
               {pendingRequestCount} request{pendingRequestCount === 1 ? '' : 's'}
             </span>
           ) : null}
-          {viewerRole === 'EDUCATOR' && waitingCount > 0 ? (
+          {isHostViewer && waitingCount > 0 ? (
             <span className="waiting-alert-chip">{waitingCount} waiting</span>
           ) : null}
         </button>

@@ -31,9 +31,9 @@ describe('request queue placement', () => {
   })
 
   it('is shown to the educator only', () => {
-    expect(panel).toContain('isEducatorView && handRequests.length > 0')
+    expect(panel).toContain('isHostView && handRequests.length > 0')
     // The page passes an empty queue to non-educators as a second guard.
-    expect(page).toContain('handRequests={isEducatorView ? handRequests : []}')
+    expect(page).toContain('handRequests={isHostView ? handRequests : []}')
   })
 
   it('identifies the student and what they want', () => {
@@ -65,7 +65,7 @@ describe('grant levels map onto the existing permission flags', () => {
 describe('the student control', () => {
   it('is offered to admitted students only', () => {
     expect(header).toContain('canRaiseHand')
-    expect(page).toContain("canRaiseHand={isAuthenticated && !isEducatorView && myAdmissionStatus === 'ADMITTED'}")
+    expect(page).toContain("canRaiseHand={isAuthenticated && !isHostView && myAdmissionStatus === 'ADMITTED'}")
   })
 
   it('reflects pending state and can be cancelled', () => {

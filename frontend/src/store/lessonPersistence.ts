@@ -2,7 +2,6 @@ import type { EquationObject } from '../types/board.ts'
 import type { AnyGraphSpec } from '../types/graph.ts'
 import { graphSignature } from './graphs.ts'
 import type { LessonSavePayload } from '../types/lesson.ts'
-import type { UserRole } from '../types/permissions.ts'
 
 /**
  * Save-state policy for durable lessons.
@@ -206,16 +205,15 @@ export function describeLessonSave(state: LessonSaveState): LessonSaveDescriptio
 /**
  * Who may write the durable copy.
  *
- * The backend is the authority (owner-only, 403 for an admitted student), so
- * this gate exists to avoid offering a control that can only fail — and to keep
- * a student's board from ever entering the save path.
+ * The backend is the authority (host-only: 403 for anyone else), so this gate
+ * exists to avoid offering a control that can only fail - and to keep a
+ * participant's board from ever entering the save path.
  */
 export function canPersistLesson(input: {
   isAuthenticated: boolean
-  role: UserRole
   isOwner: boolean
 }): boolean {
-  return input.isAuthenticated && input.role === 'EDUCATOR' && input.isOwner
+  return input.isAuthenticated && input.isOwner
 }
 
 /**

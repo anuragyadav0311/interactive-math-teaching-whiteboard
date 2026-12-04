@@ -3,16 +3,15 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
-UserRole = Literal["EDUCATOR", "STUDENT"]
-
 
 class RegisterRequest(BaseModel):
-    """Public registration always creates a STUDENT.
+    """Registration creates a plain account.
 
-    There is deliberately no ``role`` field: teacher accounts are provisioned
-    through the documented admin command (``python -m app.cli provision-teacher``),
-    never by self-selection. Extra fields are ignored by Pydantic, so an old
-    client sending ``role`` still succeeds - as a student.
+    There is no ``role`` field and no email-domain restriction: an account is
+    not a teacher or a student, it is just an account. What someone may do is
+    decided per room - creating a room makes you its host, joining one makes you
+    a participant. Extra fields are ignored by Pydantic, so an old client that
+    still sends ``role`` succeeds and the field has no effect.
     """
 
     name: str = Field(min_length=2, max_length=80)
@@ -26,10 +25,16 @@ class LoginRequest(BaseModel):
 
 
 class UserResponse(BaseModel):
+    """An account.
+
+    Deliberately no ``role``: there is no account-level role to report. A client
+    that wants to know whether the signed-in person hosts a particular room reads
+    ``isHost`` on that room's member record.
+    """
+
     id: str
     name: str
     email: EmailStr
-    role: UserRole
     created_at: datetime
 
 

@@ -151,18 +151,6 @@ export class Stack {
     return existsSync(venv) ? venv : 'python3'
   }
 
-  /** Create a teacher. Public registration only makes students, by design. */
-  async provisionTeacher(email, password, name) {
-    const result = await runOnce(
-      this.#python(),
-      ['-m', 'app.cli', 'provision-teacher', '--email', email, '--name', name, '--password', password],
-      { cwd: BACKEND_DIR, env: { DATABASE_URL: this.databaseUrl, JWT_SECRET_KEY: randomSecret() } },
-    )
-    if (result.code !== 0) {
-      throw new Error(`provision-teacher failed: ${result.output}`)
-    }
-  }
-
   async launchBrowser() {
     const profileDir = join(this.runDir, 'chrome')
     const chrome = spawnLogged(
@@ -277,25 +265,6 @@ function chromeBinary() {
     )
   }
   return found
-}
-
-/** Run a command to completion, capturing its output. */
-export function runOnce(command, args, options = {}) {
-  return new Promise((resolveRun) => {
-    const child = spawn(command, args, {
-      ...options,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ...options.env },
-    })
-    let output = ''
-    child.stdout.on('data', (chunk) => {
-      output += chunk
-    })
-    child.stderr.on('data', (chunk) => {
-      output += chunk
-    })
-    child.on('close', (code) => resolveRun({ code, output }))
-  })
 }
 
 /** JSON HTTP helper for the API-driven setup steps. */

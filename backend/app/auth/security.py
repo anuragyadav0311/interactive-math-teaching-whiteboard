@@ -59,11 +59,16 @@ def verify_password_with_timing_parity(password: str, stored_hash: str | None) -
     return verify_password(password, stored_hash)
 
 
-def create_access_token(user_id: str, role: str, token_version: int = 0) -> str:
+def create_access_token(user_id: str, token_version: int = 0) -> str:
+    """Mint a bearer token.
+
+    The token names the account and the version it was issued at, nothing more.
+    It deliberately carries no role: authority is resolved per room on every
+    request, so a stale token cannot encode a privilege that has since changed.
+    """
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user_id,
-        "role": role,
         "ver": token_version,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=settings.jwt_expire_minutes)).timestamp()),

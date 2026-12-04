@@ -1,8 +1,4 @@
-import type {
-  AdmissionStatus,
-  MemberPermissions,
-  UserRole,
-} from './permissions.ts'
+import type { AdmissionStatus, MemberPermissions } from './permissions.ts'
 
 export type PresenceStatus = 'online' | 'away'
 
@@ -10,7 +6,6 @@ export interface UserSession {
   id: string
   name: string
   email: string
-  role: UserRole
 }
 
 export interface RoomMember {
@@ -18,7 +13,8 @@ export interface RoomMember {
   roomId: string
   userId: string
   name: string
-  role: UserRole
+  /** True when this membership belongs to the room's host. */
+  isHost: boolean
   admissionStatus: AdmissionStatus
   status: PresenceStatus
   permissions: MemberPermissions

@@ -25,12 +25,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _to_user_response(user: User) -> UserResponse:
-    role = "EDUCATOR" if user.role == "EDUCATOR" else "STUDENT"
     return UserResponse(
         id=user.id,
         name=user.name,
         email=user.email,
-        role=role,
         created_at=user.created_at,
     )
 
@@ -59,18 +57,13 @@ def register(
         name=payload.name.strip(),
         email=normalized_email,
         password_hash=hash_password(payload.password),
-        # Public registration can only create students. Teachers are provisioned
-        # out-of-band via `python -m app.cli provision-teacher`.
-        role="STUDENT",
     )
     db.add(user)
     db.commit()
     db.refresh(user)
 
     audit("account_registered", user_id=user.id)
-    token = create_access_token(
-        user_id=user.id, role=user.role, token_version=user.token_version
-    )
+    token = create_access_token(user_id=user.id, token_version=user.token_version)
     return AuthResponse(access_token=token, user=_to_user_response(user))
 
 
@@ -113,10 +106,8 @@ def login(
             detail="Invalid email or password.",
         )
 
-    audit("login_succeeded", user_id=user.id, role=user.role)
-    token = create_access_token(
-        user_id=user.id, role=user.role, token_version=user.token_version
-    )
+    audit("login_succeeded", user_id=user.id)
+    token = create_access_token(user_id=user.id, token_version=user.token_version)
     return AuthResponse(access_token=token, user=_to_user_response(user))
 
 

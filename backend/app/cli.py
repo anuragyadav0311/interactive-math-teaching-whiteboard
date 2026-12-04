@@ -1,16 +1,22 @@
 """Administrative CLI.
 
-Teacher accounts cannot be created through the public API: registration always
-produces a student. This module is the controlled provisioning path, run by
-someone with access to the deployment environment.
+Accounts are role-neutral: there are no teacher or student accounts, so there is
+nothing to provision beyond an account itself. Any account can host a room by
+creating one. This module is the controlled path for creating an account with a
+chosen password outside public registration - useful for seeding a deployment or
+a test harness, and for setting a password on an account whose owner has lost it.
 
 Usage::
 
-    python -m app.cli provision-teacher --email teacher@school.edu --name "A. Teacher"
+    python -m app.cli provision-account --email someone@example.com --name "A. Person"
 
-The command creates the account if it does not exist, or promotes an existing
-student account. The password is read interactively unless ``--password`` is
+The command creates the account if it does not exist, or resets the password of
+an existing one. The password is read interactively unless ``--password`` is
 passed, and it is never echoed back.
+
+``provision-teacher`` is still accepted as an alias so existing scripts and
+documentation keep working, but it no longer confers anything: the account it
+creates has exactly the same authority as any other.
 
 Requires the same environment as the API (notably ``JWT_SECRET_KEY`` and
 ``DATABASE_URL``), because it imports the application's settings and models.
@@ -30,7 +36,7 @@ from app.core.logging import audit, configure_logging
 
 # The API validates logins with the same EmailStr type. Without this check the
 # CLI happily creates an account that /auth/login rejects on validation (for
-# example a `.test` address), leaving a teacher who can never sign in.
+# example a `.test` address), leaving someone who can never sign in.
 _EMAIL_ADAPTER: TypeAdapter[EmailStr] = TypeAdapter(EmailStr)
 
 
@@ -40,7 +46,7 @@ def _normalize_email(raw: str) -> str:
     except ValidationError as exc:
         raise SystemExit(
             f"Invalid email address {raw!r}: the API would reject it at sign-in. "
-            "Use a real address such as teacher@school.edu."
+            "Use a real address such as someone@example.com."
         ) from exc
 
 
@@ -54,7 +60,7 @@ def _prompt_password() -> str:
     return password
 
 
-def provision_teacher(email: str, name: str, password: str | None) -> int:
+def provision_account(email: str, name: str, password: str | None) -> int:
     configure_logging()
     init_db()
 
@@ -68,28 +74,25 @@ def provision_teacher(email: str, name: str, password: str | None) -> int:
                 name=name.strip(),
                 email=normalized_email,
                 password_hash=hash_password(chosen_password),
-                role="EDUCATOR",
             )
             db.add(user)
             db.commit()
-            audit("teacher_provisioned", user_id=user.id, created=True)
-            print(f"Created teacher account for {normalized_email}.")
+            audit("account_provisioned", user_id=user.id, created=True)
+            print(f"Created account for {normalized_email}.")
             return 0
 
-        if user.role == "EDUCATOR":
-            print(f"{normalized_email} is already a teacher. Nothing to do.")
-            return 0
-
-        user.role = "EDUCATOR"
         if password:
             user.password_hash = hash_password(password)
-        # Bump the token version so existing sessions must re-authenticate with
-        # the new privileges.
-        user.token_version += 1
-        db.add(user)
-        db.commit()
-        audit("teacher_provisioned", user_id=user.id, created=False)
-        print(f"Promoted {normalized_email} to teacher.")
+            # Bump the token version so existing sessions must re-authenticate
+            # with the new password.
+            user.token_version += 1
+            db.add(user)
+            db.commit()
+            audit("account_provisioned", user_id=user.id, created=False)
+            print(f"Reset the password for {normalized_email}.")
+            return 0
+
+        print(f"{normalized_email} already exists. Pass --password to reset it.")
         return 0
 
 
@@ -97,20 +100,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    teacher = subparsers.add_parser(
-        "provision-teacher",
-        help="Create a teacher account or promote an existing account",
+    # `provision-teacher` is kept as an alias: it was the documented way to get a
+    # room-creating account, and that job is now done by any account.
+    account = subparsers.add_parser(
+        "provision-account",
+        aliases=["provision-teacher"],
+        help="Create an account, or reset an existing account's password",
     )
-    teacher.add_argument("--email", required=True)
-    teacher.add_argument("--name", required=True)
-    teacher.add_argument(
+    account.add_argument("--email", required=True)
+    account.add_argument("--name", required=True)
+    account.add_argument(
         "--password",
         help="Password to set (omit to be prompted; never logged)",
     )
 
     args = parser.parse_args(argv)
-    if args.command == "provision-teacher":
-        return provision_teacher(args.email, args.name, args.password)
+    if args.command in ("provision-account", "provision-teacher"):
+        return provision_account(args.email, args.name, args.password)
 
     parser.print_help()
     return 2

@@ -1,15 +1,14 @@
 """Shared API helpers for tests.
 
-Teacher provisioning and invitation-based joining are now policy, not defaults,
-so tests go through the same shapes a real client would - with the one exception
-of teacher creation, which mirrors the admin CLI by promoting an account in the
-test database.
+Invitation-based joining is policy, not a default, so tests go through the same
+shapes a real client would.
+
+Accounts are role-neutral: there is no teacher account to provision. Hosting is
+created by creating a room, so a test that needs a host registers an account and
+calls ``create_room`` - nothing else.
 """
 
 from fastapi.testclient import TestClient
-
-from app.database.models import User
-from app.main import app
 
 PASSWORD = "StrongPassword123!"
 
@@ -25,40 +24,27 @@ def _as_headers(value) -> dict[str, str]:
     return auth_headers(value)
 
 
-def promote_to_teacher(user_id: str) -> None:
-    """Mirror `python -m app.cli provision-teacher` against the test database."""
-    factory = app.state.testing_session_factory
-    assert factory is not None, "client fixture did not expose a session factory"
-    with factory() as db:
-        user = db.get(User, user_id)
-        assert user is not None
-        user.role = "EDUCATOR"
-        db.commit()
-
-
 def register_account(
     client: TestClient,
     *,
     name: str,
     email: str,
-    role: str = "STUDENT",
+    role: str | None = None,
     password: str = PASSWORD,
 ) -> dict:
-    """Register, then promote if a teacher is needed.
+    """Register an ordinary account.
 
-    Public registration only ever yields a STUDENT, which is exactly what this
-    exercises: the promotion step is the controlled path, not the HTTP call.
+    ``role`` is accepted and ignored, purely so existing call sites keep working.
+    There is no account-level role any more: an account's authority comes from
+    which rooms it owns, so the parameter cannot influence anything. Tests that
+    need host powers create a room.
     """
     res = client.post(
         "/auth/register",
         json={"name": name, "email": email, "password": password},
     )
     assert res.status_code == 201, res.text
-    data = res.json()
-    if role == "EDUCATOR":
-        promote_to_teacher(data["user"]["id"])
-        data["user"]["role"] = "EDUCATOR"
-    return data
+    return res.json()
 
 
 def create_room(

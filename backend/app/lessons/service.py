@@ -347,7 +347,7 @@ def duplicate_lesson(
         RoomMember(
             room_id=room.id,
             user_id=user_id,
-            role="EDUCATOR",
+            role="MEMBER",
             admission_status="ADMITTED",
             can_view=True,
             can_write=True,
