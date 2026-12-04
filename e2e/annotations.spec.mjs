@@ -336,7 +336,10 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
     })()
   `)
   await teacher.click(onCurve.x, onCurve.y)
-  await sleep(350)
+  // Wait for the read-out rather than sleeping: the pin is set from a hit test in
+  // the pointer handler and painted on the next commit, so a fixed sleep is a
+  // guess about how busy the page is.
+  await waitForPin(teacher)
   const pinned = await teacher.evaluate('window.__g.pin()')
   const pinDistance = await teacher.evaluate(
     `window.__g.distanceToCurve(${onCurve.x}, ${onCurve.y})`,
@@ -360,9 +363,25 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   )
 
   // ---------------------------------- 6. the pin survives a pan and a zoom
-  await teacher.click(onCurve.x, onCurve.y)
-  await sleep(300)
+  // The target is recomputed rather than reused from check 4. A stale client
+  // coordinate is a silent trap: if anything moved the view between the two
+  // clicks, the click misses the curve, no pin is created, and the check reports
+  // "nothing" — which reads like the inspector is broken when it is the test that
+  // is pointing at the wrong pixel. This is exactly how it failed in CI once.
+  const repinAt = await teacher.evaluate(`
+    (() => {
+      const points = window.__g.curvePoints()
+      if (points.length === 0) return null
+      const middle = points[Math.floor(points.length / 2)]
+      return window.__g.toClient(middle.x, middle.y)
+    })()
+  `)
+  if (repinAt) await teacher.click(repinAt.x, repinAt.y)
+  await waitForPin(teacher)
   const pinnedAgain = await teacher.evaluate('window.__g.pin()')
+  const repinDistance = repinAt
+    ? await teacher.evaluate(`window.__g.distanceToCurve(${repinAt.x}, ${repinAt.y})`)
+    : Number.NaN
   await dragPlot(teacher, { fx: 0.5, fy: 0.5 }, { fx: 0.35, fy: 0.45 })
   await sleep(400)
   const afterPanPin = await teacher.evaluate('window.__g.pin()')
@@ -385,6 +404,7 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
     Boolean(pinnedAgain) && Boolean(afterPanPin) && Boolean(pinDrift) &&
       pinDrift.dx === 0 && pinDrift.dy < 0.01,
     `pinned ${pinnedAgain?.value ?? 'nothing'} → ${afterPanPin?.value ?? 'lost'}` +
+      ` (re-pin click was ${Number.isNaN(repinDistance) ? 'not attempted' : `${repinDistance.toFixed(1)} px from the curve`})` +
       (pinDrift ? ` (Δx ${pinDrift.dx}, Δy ${pinDrift.dy.toFixed(4)})` : ''),
   )
 
@@ -642,6 +662,24 @@ async function dragPlot(page, from, to) {
   const end = await page.evaluate(`window.__g.at(${to.fx}, ${to.fy})`)
   await page.drag(start, end, 8)
   await sleep(220)
+}
+
+/**
+ * Wait for the coordinate read-out to exist.
+ *
+ * The pin is set inside the pointer handler and painted on the next React commit,
+ * so a fixed sleep is a guess about how busy the page is — and CI is busier than a
+ * laptop. Returns whether it appeared instead of throwing, because a missing
+ * read-out is what the caller is asserting about.
+ */
+async function waitForPin(page) {
+  return page
+    .waitFor('document.querySelector(".graph-pin-readout") !== null', {
+      label: 'the coordinate read-out',
+      timeoutMs: 4_000,
+    })
+    .then(() => true)
+    .catch(() => false)
 }
 
 /**
