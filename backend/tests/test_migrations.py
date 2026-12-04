@@ -27,7 +27,7 @@ from app.database.migrations import (
 from app.database.models import Base
 from app.database.session import build_engine
 
-HEAD = "0005_email_verification_and_join_policy"
+HEAD = "0006_graph_annotations"
 
 LEGACY_ROWS = (
     "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"
@@ -343,3 +343,83 @@ def test_a_partially_migrated_verification_schema_is_refused(tmp_path: Path) -> 
         detect_revision(engine)
     assert "partially migrated" in str(error.value)
     assert "rooms.join_domain_policy" in str(error.value)
+
+
+def test_graph_annotation_migration_adds_one_column_and_preserves_every_row(
+    tmp_path: Path,
+) -> None:
+    """0006 adds ``lessons.graph_annotations_json`` and nothing else.
+
+    The column is additive with a constant default, so it cannot trip the SQLite
+    rebuild hazard (migration 0004 documents that a rebuilt ``users`` table
+    cascades through ``rooms.owner_id`` and ``room_members.user_id`` and deletes
+    every room and membership). Every existing lesson must read as "no
+    annotations" — a migration cannot invent marks on a graph.
+    """
+    engine = _engine(tmp_path, "annotations.db")
+    _at(engine, "0005_email_verification_and_join_policy")
+    _insert_legacy_rows(engine)
+    with engine.begin() as connection:
+        connection.execute(text(MEMBER_ROW))
+
+    assert detect_revision(engine) == "0005_email_verification_and_join_policy"
+    ensure_current(engine)
+
+    assert current_revision(engine) == HEAD
+    columns = {column["name"] for column in inspect(engine).get_columns("lessons")}
+    assert "graph_annotations_json" in columns
+
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar() == 1
+        assert connection.execute(text("SELECT COUNT(*) FROM rooms")).scalar() == 1
+        assert connection.execute(text("SELECT COUNT(*) FROM room_members")).scalar() == 1
+        row = connection.execute(
+            text("SELECT room_id, board_state_json, equations_json, graphs_json,"
+                 " graph_annotations_json FROM lessons")
+        ).one()
+        assert row[0] == "r1"
+        assert row[1] == '[{"id":"rect-1"}]'
+        assert row[2] == '[{"id":"eq-1"}]'
+        assert row[3] == "[]"
+        # Nothing was annotated before this revision existed.
+        assert row[4] == "[]"
+
+
+def test_graph_annotation_migration_adds_one_column_and_preserves_every_row(
+    tmp_path: Path,
+) -> None:
+    """0006 adds ``lessons.graph_annotations_json`` and nothing else.
+
+    The column is additive with a constant default, so it cannot trip the SQLite
+    rebuild hazard (migration 0004 documents that a rebuilt ``users`` table
+    cascades through ``rooms.owner_id`` and ``room_members.user_id`` and deletes
+    every room and membership). Every existing lesson must read as "no
+    annotations" — a migration cannot invent marks on a graph.
+    """
+    engine = _engine(tmp_path, "annotations.db")
+    _at(engine, "0005_email_verification_and_join_policy")
+    _insert_legacy_rows(engine)
+    with engine.begin() as connection:
+        connection.execute(text(MEMBER_ROW))
+
+    assert detect_revision(engine) == "0005_email_verification_and_join_policy"
+    ensure_current(engine)
+
+    assert current_revision(engine) == HEAD
+    columns = {column["name"] for column in inspect(engine).get_columns("lessons")}
+    assert "graph_annotations_json" in columns
+
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar() == 1
+        assert connection.execute(text("SELECT COUNT(*) FROM rooms")).scalar() == 1
+        assert connection.execute(text("SELECT COUNT(*) FROM room_members")).scalar() == 1
+        row = connection.execute(
+            text("SELECT room_id, board_state_json, equations_json, graphs_json,"
+                 " graph_annotations_json FROM lessons")
+        ).one()
+        assert row[0] == "r1"
+        assert row[1] == '[{"id":"rect-1"}]'
+        assert row[2] == '[{"id":"eq-1"}]'
+        assert row[3] == "[]"
+        # Nothing was annotated before this revision existed.
+        assert row[4] == "[]"

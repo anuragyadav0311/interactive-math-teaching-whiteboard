@@ -133,6 +133,26 @@ GRAPH_UPDATE_RATE_PER_SECOND = _env_float("GRAPH_UPDATE_RATE_PER_SECOND", 10.0)
 GRAPH_VALIDATE_ATTEMPTS = _env_int("GRAPH_VALIDATE_ATTEMPTS_PER_WINDOW", 60)
 GRAPH_VALIDATE_WINDOW_SECONDS = _env_float("GRAPH_VALIDATE_WINDOW_SECONDS", 60.0)
 
+# Graph annotations. They are a separate collection from the graph specs (see
+# docs/graphs.md), so they get their own budget: an annotation is append-only and
+# never contends with a spec revision, but a freehand stroke is unbounded data
+# unless something stops it. A pen stroke is decimated on the client to roughly
+# one point per two scene pixels, so 500 points is a very long deliberate stroke
+# and 40 000 points is a wall of them.
+GRAPH_ANNOTATION_MAX_PER_ROOM = _env_int("GRAPH_ANNOTATION_MAX_PER_ROOM", 2_000)
+GRAPH_ANNOTATION_MAX_POINTS_PER_STROKE = _env_int(
+    "GRAPH_ANNOTATION_MAX_POINTS_PER_STROKE", 500
+)
+GRAPH_ANNOTATION_MAX_TOTAL_POINTS = _env_int("GRAPH_ANNOTATION_MAX_TOTAL_POINTS", 40_000)
+GRAPH_ANNOTATION_MAX_TEXT_CHARS = _env_int("GRAPH_ANNOTATION_MAX_TEXT_CHARS", 200)
+# Coordinates are graph data units. A graph's own domain is bounded by
+# GRAPH_MAX_ABS_DOMAIN, and an annotation pinned outside that cannot be reached by
+# panning, so the same bound applies.
+GRAPH_ANNOTATION_MAX_COORDINATE = _env_float(
+    "GRAPH_ANNOTATION_MAX_COORDINATE", 1_000_000.0
+)
+GRAPH_ANNOTATION_EVENT_MAX_BYTES = _env_int("GRAPH_ANNOTATION_EVENT_MAX_BYTES", 32_000)
+
 # --- Access policy -------------------------------------------------------------
 
 # Invitation links are meant to be shared for one lesson, not kept forever.

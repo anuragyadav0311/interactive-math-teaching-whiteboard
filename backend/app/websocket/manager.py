@@ -35,6 +35,12 @@ class RoomConnectionManager:
         # on create and delete, so a reconnecting client can tell whether its
         # collection is stale without diffing every spec.
         self._graph_revisions: dict[str, int] = defaultdict(int)
+        # Graph annotations: room_id -> list of canonical annotation dicts, in the
+        # order they were added. A separate collection from `_graphs` on purpose:
+        # adding a mark is append-only, so it never contends with a spec's
+        # `baseRevision` (see app/graphs/annotations.py).
+        self._graph_annotations: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        self._graph_annotation_revisions: dict[str, int] = defaultdict(int)
         # Hand raises: room_id -> user_id -> { userId, userName, requestedAt }
         # Ephemeral like presence: a request is a live signal to the teacher, not
         # a record. Nothing here survives a process restart, and nothing is
@@ -260,6 +266,86 @@ class RoomConnectionManager:
         self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
         return self._graph_revisions[room_id]
 
+    # --- Graph annotations -------------------------------------------------
+    #
+    # Append/remove only, in the order added. Like the graph methods above these
+    # store and look up; validation and authorship happen in the caller, which is
+    # the only place that knows who the actor is.
+
+    def get_graph_annotations(self, room_id: str) -> list[dict[str, Any]]:
+        return [dict(annotation) for annotation in self._graph_annotations.get(room_id, [])]
+
+    def get_graph_annotation_revision(self, room_id: str) -> int:
+        return self._graph_annotation_revisions.get(room_id, 0)
+
+    def find_graph_annotation(
+        self, room_id: str, annotation_id: str
+    ) -> dict[str, Any] | None:
+        for annotation in self._graph_annotations.get(room_id, []):
+            if annotation.get("id") == annotation_id:
+                return dict(annotation)
+        return None
+
+    def add_graph_annotation(
+        self, room_id: str, annotation: dict[str, Any]
+    ) -> int:
+        """Append one annotation; return the new collection revision.
+
+        Idempotent on id: re-sending the same frame (a retry, a reconnect) must not
+        duplicate a stroke, so an existing id replaces in place and does not bump
+        the revision.
+        """
+        items = self._graph_annotations.get(room_id, [])
+        for index, existing in enumerate(items):
+            if existing.get("id") == annotation.get("id"):
+                items[index] = annotation
+                self._graph_annotations[room_id] = items
+                return self._graph_annotation_revisions.get(room_id, 0)
+        self._graph_annotations[room_id] = [*items, annotation]
+        self._graph_annotation_revisions[room_id] = (
+            self._graph_annotation_revisions.get(room_id, 0) + 1
+        )
+        return self._graph_annotation_revisions[room_id]
+
+    def remove_graph_annotation(self, room_id: str, annotation_id: str) -> int:
+        items = self._graph_annotations.get(room_id, [])
+        next_items = [item for item in items if item.get("id") != annotation_id]
+        if len(next_items) == len(items):
+            return self._graph_annotation_revisions.get(room_id, 0)
+        self._graph_annotations[room_id] = next_items
+        self._graph_annotation_revisions[room_id] = (
+            self._graph_annotation_revisions.get(room_id, 0) + 1
+        )
+        return self._graph_annotation_revisions[room_id]
+
+    def remove_annotations_for_graph(self, room_id: str, graph_id: str) -> int:
+        """Drop every annotation belonging to one graph.
+
+        Called when a graph is deleted. There is no foreign key to cascade from (the
+        collection is JSON), so this is the cascade. An annotation whose graph is
+        gone can never be drawn again, so keeping it would be a leak that the room
+        budget eventually reports as "too many annotations".
+        """
+        items = self._graph_annotations.get(room_id, [])
+        next_items = [item for item in items if item.get("graphId") != graph_id]
+        if len(next_items) == len(items):
+            return self._graph_annotation_revisions.get(room_id, 0)
+        self._graph_annotations[room_id] = next_items
+        self._graph_annotation_revisions[room_id] = (
+            self._graph_annotation_revisions.get(room_id, 0) + 1
+        )
+        return self._graph_annotation_revisions[room_id]
+
+    def set_graph_annotations(
+        self, room_id: str, annotations: list[dict[str, Any]]
+    ) -> int:
+        """Replace the whole collection, for a lesson load."""
+        self._graph_annotations[room_id] = [dict(item) for item in annotations]
+        self._graph_annotation_revisions[room_id] = (
+            self._graph_annotation_revisions.get(room_id, 0) + 1
+        )
+        return self._graph_annotation_revisions[room_id]
+
     def clear_room(self, room_id: str) -> None:
         """Drop in-memory state for a room.
 
@@ -276,6 +362,8 @@ class RoomConnectionManager:
         self._equations.pop(room_id, None)
         self._graphs.pop(room_id, None)
         self._graph_revisions.pop(room_id, None)
+        self._graph_annotations.pop(room_id, None)
+        self._graph_annotation_revisions.pop(room_id, None)
         self._highlights.pop(room_id, None)
         self._waiting.pop(room_id, None)
         self._hands.pop(room_id, None)
@@ -321,6 +409,8 @@ class RoomConnectionManager:
         highlight_for: tuple[str, dict[str, Any] | None] | None = None,
         extra_graph: dict[str, Any] | None = None,
         drop_graph_id: str | None = None,
+        extra_annotation: dict[str, Any] | None = None,
+        drop_annotation_id: str | None = None,
     ) -> int:
         """Size the room *would* have after the proposed change.
 
@@ -352,6 +442,27 @@ class RoomConnectionManager:
         if drop_graph_id is not None:
             graphs = [graph for graph in graphs if graph.get("id") != drop_graph_id]
         total += self.serialized_size(graphs)
+
+        annotations = list(self._graph_annotations.get(room_id, []))
+        if extra_annotation is not None:
+            annotations = [
+                item
+                for item in annotations
+                if item.get("id") != extra_annotation.get("id")
+            ]
+            annotations.append(extra_annotation)
+        if drop_annotation_id is not None:
+            annotations = [
+                item for item in annotations if item.get("id") != drop_annotation_id
+            ]
+        if drop_graph_id is not None:
+            # Deleting a graph takes its annotations with it, so the projection has
+            # to model that or the budget would be checked against a size the room
+            # will never reach.
+            annotations = [
+                item for item in annotations if item.get("graphId") != drop_graph_id
+            ]
+        total += self.serialized_size(annotations)
 
         highlights = dict(self._highlights.get(room_id, {}))
         if highlight_for is not None:

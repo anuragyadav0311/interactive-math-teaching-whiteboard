@@ -259,6 +259,11 @@ class Lesson(Base):
     board_state_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     equations_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     graphs_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    # Marks drawn over graphs, in graph data coordinates. A separate collection
+    # from `graphs_json` on purpose: an annotation is append/remove-only, so it
+    # must not contend with a graph spec's `baseRevision` (see
+    # app/graphs/annotations.py and docs/graphs.md §6a).
+    graph_annotations_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
 
     archived: Mapped[bool] = mapped_column(

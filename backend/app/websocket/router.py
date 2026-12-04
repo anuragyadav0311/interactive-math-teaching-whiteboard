@@ -18,6 +18,12 @@ from app.core import limits
 from app.database.models import Room, RoomMember, User
 from app.database.session import get_db
 from app.equations.router import validate_latex_expression
+from app.graphs.annotations import (
+    canonical_annotation,
+    parse_annotation,
+    total_points,
+    validate_annotation,
+)
 from app.graphs.grammar import GraphError
 from app.graphs.schemas import GraphSpec, GraphView, spec_envelope
 from app.graphs.validate import (
@@ -93,6 +99,8 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "GRAPH_UPDATED",
         "GRAPH_DELETED",
         "GRAPH_VIEW_PUSH",
+        "GRAPH_ANNOTATION_ADDED",
+        "GRAPH_ANNOTATION_REMOVED",
         "RAISE_HAND",
         "LOWER_HAND",
         "RESOLVE_HAND",
@@ -604,6 +612,10 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 "equations": room_manager.get_equations(canonical_room_id),
                 "graphs": room_manager.get_graphs(canonical_room_id),
                 "graphRevision": room_manager.get_graph_revision(canonical_room_id),
+                "graphAnnotations": room_manager.get_graph_annotations(canonical_room_id),
+                "graphAnnotationRevision": room_manager.get_graph_annotation_revision(
+                    canonical_room_id
+                ),
                 "version": snapshot_version,
                 "onlineUserIds": online_ids,
                 "viewer": {
@@ -748,6 +760,14 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "graphs": room_manager.get_graphs(canonical_room_id),
                             "graphRevision": room_manager.get_graph_revision(
                                 canonical_room_id
+                            ),
+                            "graphAnnotations": room_manager.get_graph_annotations(
+                                canonical_room_id
+                            ),
+                            "graphAnnotationRevision": (
+                                room_manager.get_graph_annotation_revision(
+                                    canonical_room_id
+                                )
                             ),
                             "version": version,
                             "onlineUserIds": room_manager.get_online_user_ids(canonical_room_id),
@@ -1497,6 +1517,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 graph_revision = room_manager.delete_graph(
                     canonical_room_id, graph_id
                 )
+                # An annotation whose graph is gone can never be drawn again, so
+                # the delete cascades. There is no foreign key to do it: the
+                # collection is JSON in the lesson row.
+                annotation_revision = room_manager.remove_annotations_for_graph(
+                    canonical_room_id, graph_id
+                )
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
                     {
@@ -1507,6 +1533,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "graphId": graph_id,
                             "graphRevision": graph_revision,
                             "revision": current_revision + 1,
+                            "graphAnnotationRevision": annotation_revision,
                         },
                     },
                     exclude_websocket=websocket,
@@ -1639,6 +1666,237 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "view": canonical["view"],
                             "revision": current_revision + 1,
                             "graphRevision": graph_revision,
+                        },
+                    },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "GRAPH_ANNOTATION_ADDED":
+                checked = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                # A durable mark on a graph is board content, so it needs the same
+                # permission the graph itself needs. The *ephemeral* pointing a
+                # `can_highlight` participant gets travels on HIGHLIGHT_UPDATE with
+                # a `graphId`, which keeps that permission exactly as it was.
+                if checked is None or not can_member_write(checked.room, checked.member):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_WRITE",
+                                "message": "Write permission is required to annotate graphs.",
+                            },
+                        }
+                    )
+                    continue
+
+                raw_annotation = payload.get("annotation")
+                errors = validate_annotation(raw_annotation, prefix="annotation")
+                if errors:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_ANNOTATION",
+                        message=errors[0],
+                        event="GRAPH_ANNOTATION_ADDED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+                annotation = parse_annotation(raw_annotation)
+
+                if room_manager.find_graph(canonical_room_id, annotation.graphId) is None:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="GRAPH_NOT_FOUND",
+                        message="This annotation is for a graph that is not in this room.",
+                        event="GRAPH_ANNOTATION_ADDED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                existing = room_manager.find_graph_annotation(
+                    canonical_room_id, annotation.id
+                )
+                if existing is None and (
+                    len(room_manager.get_graph_annotations(canonical_room_id))
+                    >= limits.GRAPH_ANNOTATION_MAX_PER_ROOM
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="ANNOTATION_LIMIT_EXCEEDED",
+                        message=(
+                            "This lesson already holds "
+                            f"{limits.GRAPH_ANNOTATION_MAX_PER_ROOM} annotations. "
+                            "Erase some to continue."
+                        ),
+                        event="GRAPH_ANNOTATION_ADDED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                canonical_annotation_payload = canonical_annotation(
+                    annotation,
+                    author_id=user_id,
+                    author_name=user_name,
+                    created_at=utc_now_iso(),
+                )
+                if (
+                    room_manager.serialized_size(canonical_annotation_payload)
+                    > limits.GRAPH_ANNOTATION_EVENT_MAX_BYTES
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="ANNOTATION_LIMIT_EXCEEDED",
+                        message="This annotation is too large to share.",
+                        event="GRAPH_ANNOTATION_ADDED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        size_bytes=room_manager.serialized_size(
+                            canonical_annotation_payload
+                        ),
+                    )
+                    continue
+
+                projected = room_manager.get_graph_annotations(canonical_room_id)
+                projected = [
+                    item
+                    for item in projected
+                    if item.get("id") != canonical_annotation_payload["id"]
+                ]
+                projected.append(canonical_annotation_payload)
+                if (
+                    limits.GRAPH_ANNOTATION_MAX_TOTAL_POINTS
+                    and total_points(projected) > limits.GRAPH_ANNOTATION_MAX_TOTAL_POINTS
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="ANNOTATION_LIMIT_EXCEEDED",
+                        message="This lesson holds too many drawn points. Erase some to continue.",
+                        event="GRAPH_ANNOTATION_ADDED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                if (
+                    room_manager.projected_state_bytes(
+                        canonical_room_id, extra_annotation=canonical_annotation_payload
+                    )
+                    > limits.ROOM_SNAPSHOT_MAX_BYTES
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="ROOM_STATE_LIMIT_EXCEEDED",
+                        message="Room state limit reached. Erase some annotations to continue.",
+                        event="GRAPH_ANNOTATION_ADDED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                annotation_revision = room_manager.add_graph_annotation(
+                    canonical_room_id, canonical_annotation_payload
+                )
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "GRAPH_ANNOTATION_ADDED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {
+                            "annotation": canonical_annotation_payload,
+                            "graphAnnotationRevision": annotation_revision,
+                        },
+                    },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "GRAPH_ANNOTATION_REMOVED":
+                checked = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if checked is None or checked.member.admission_status != "ADMITTED":
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_ACTION",
+                                "message": "You are not admitted to this room.",
+                            },
+                        }
+                    )
+                    continue
+
+                annotation_id = payload.get("annotationId")
+                if not isinstance(annotation_id, str) or not annotation_id.strip():
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="GRAPH_ANNOTATION_REMOVED requires an annotationId string.",
+                        event="GRAPH_ANNOTATION_REMOVED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                existing = room_manager.find_graph_annotation(
+                    canonical_room_id, annotation_id
+                )
+                if existing is None:
+                    # Already gone: a retried frame is not an error, and answering
+                    # with one would make a client retry harder.
+                    continue
+
+                # The author may take back their own mark; the host may clear
+                # anyone's, which is what "erase the board before the next class"
+                # requires. A writer who is neither cannot remove another person's
+                # work.
+                if existing.get("authorId") != user_id and not is_host:
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_ACTION",
+                                "message": "You can only erase annotations you drew.",
+                            },
+                        }
+                    )
+                    continue
+
+                annotation_revision = room_manager.remove_graph_annotation(
+                    canonical_room_id, annotation_id
+                )
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "GRAPH_ANNOTATION_REMOVED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {
+                            "annotationId": annotation_id,
+                            "graphAnnotationRevision": annotation_revision,
                         },
                     },
                     exclude_websocket=websocket,

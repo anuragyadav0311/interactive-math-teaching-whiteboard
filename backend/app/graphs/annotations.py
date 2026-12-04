@@ -1,0 +1,224 @@
+"""Graph annotations — the durable marks a writer draws over a plot.
+
+**Why this is not part of the graph spec.** The obvious alternative was an
+``annotations`` array inside ``GraphSpec``, and it is the wrong shape for two
+reasons that only show up under real use:
+
+1. **Revision contention.** A spec write carries ``baseRevision`` and is refused
+   as ``STALE_GRAPH`` when it does not match. Every stroke would be a full-spec
+   write, so a teacher annotating a curve while a colleague drags the card would
+   trade conflicts and silently lose strokes. Annotations are append/remove-only;
+   they need their own collection and their own revision counter.
+2. **Cost per stroke.** A spec write re-validates every expression server-side and
+   is capped at ``GRAPH_EVENT_MAX_BYTES``. A freehand stroke would consume that
+   budget for a mark that changes no mathematics.
+
+So annotations are a separate versioned collection keyed by ``graphId``. See
+``docs/graphs.md`` §6a for the decision record.
+
+**Coordinates are graph data units**, not pixels: that is what keeps a mark
+attached to the curve it was drawn on when the graph is panned, zoomed, resized or
+moved on the board. ``width`` is in scene pixels, so a pen stroke keeps its weight
+while the graph zooms underneath it.
+
+**Nothing here trusts the client.** ``authorId``/``authorName`` are supplied by the
+socket handler from the authenticated session, never from the payload, and the
+model refuses unknown keys so a typo is a rejection rather than a dropped field.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core import limits
+from app.graphs.schemas import COLOR_PATTERN, GRAPH_ID_PATTERN
+
+ANNOTATION_SCHEMA_VERSION = 1
+ANNOTATION_ID_PATTERN = (
+    r"^ann_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+)
+
+# `eraser` and `laser` are deliberately absent: the eraser is a gesture that
+# removes, and the laser is a transient pointer effect. Neither is ever stored, so
+# accepting them here would let a client persist something the UI cannot show.
+StoredKind = Literal["pen", "highlight", "line", "arrow", "rectangle", "ellipse", "text"]
+
+# Kinds that need at least two points to mean anything.
+_SHAPE_KINDS = frozenset({"pen", "highlight", "line", "arrow", "rectangle", "ellipse"})
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class GraphAnnotation(_Strict):
+    """One durable mark over one graph.
+
+    ``points`` is a list of ``[x, y]`` pairs rather than a list of objects: this is
+    the payload-size-sensitive part of the collection, and a pair costs about a
+    third of ``{"x": …, "y": …}``. A 500-point stroke is ~9 KB as pairs and ~26 KB
+    as objects, which is the difference between one event and two.
+    """
+
+    id: str = Field(pattern=ANNOTATION_ID_PATTERN)
+    schemaVersion: int = ANNOTATION_SCHEMA_VERSION
+    graphId: str = Field(pattern=GRAPH_ID_PATTERN)
+    kind: StoredKind
+    # Optional inbound and always overwritten: a client has no business naming an
+    # author, and requiring the field would make every client send a lie it knows
+    # will be replaced. `canonical_annotation` fills both in from the session.
+    authorId: str = Field(default="", max_length=36)
+    authorName: str = Field(default="", max_length=80)
+    color: str = Field(pattern=COLOR_PATTERN)
+    width: float = Field(ge=0.5, le=40)
+    points: list[list[float]] = Field(
+        min_length=1,
+        max_length=limits.GRAPH_ANNOTATION_MAX_POINTS_PER_STROKE,
+    )
+    text: str | None = Field(default=None, max_length=limits.GRAPH_ANNOTATION_MAX_TEXT_CHARS)
+    createdAt: str = Field(default="", max_length=40)
+
+    @field_validator("points")
+    @classmethod
+    def _each_point_is_a_finite_pair(cls, value: list[list[float]]) -> list[list[float]]:
+        """Check the two properties pydantic's coercion cannot give us.
+
+        By the time this runs every element is already a float — pydantic coerced
+        the pair for us, and a non-numeric string has already failed. What is left
+        is what coercion silently allows and storage cannot survive:
+
+        * **Non-finite.** ``NaN``/``inf`` serialize as bare literals that
+          ``JSON.parse`` refuses, which makes the whole lesson unreadable.
+        * **Unreachable.** An annotation pinned outside the graph's own coordinate
+          bound can never be panned into view, so it would be stored data no one
+          can see or erase.
+        """
+        bound = limits.GRAPH_ANNOTATION_MAX_COORDINATE
+        for index, point in enumerate(value):
+            if len(point) != 2:
+                raise ValueError(f"points[{index}] must be an [x, y] pair")
+            for coordinate in point:
+                if coordinate != coordinate or coordinate in (float("inf"), float("-inf")):
+                    raise ValueError(f"points[{index}] must be finite")
+                if abs(coordinate) > bound:
+                    raise ValueError(
+                        f"points[{index}] is outside the reachable range (±{bound:g})"
+                    )
+        return value
+
+    @model_validator(mode="after")
+    def _shape_matches_kind(self) -> GraphAnnotation:
+        if self.kind in _SHAPE_KINDS and len(self.points) < 2:
+            raise ValueError(f"a {self.kind} annotation needs at least two points")
+        if self.kind == "text":
+            if len(self.points) != 1:
+                raise ValueError("a text annotation needs exactly one anchor point")
+            if not (self.text or "").strip():
+                raise ValueError("a text annotation needs some text")
+        elif self.text is not None:
+            # Only text carries text. Silently keeping it on a pen stroke would
+            # store data no renderer reads.
+            raise ValueError(f"a {self.kind} annotation cannot carry text")
+        return self
+
+
+def validate_annotation(raw: Any, *, prefix: str = "annotation") -> list[str]:
+    """Return human-readable errors; empty means valid.
+
+    Mirrors ``validate_graph_spec``: a list of messages rather than an exception,
+    so a socket handler can report all of them at once.
+    """
+    try:
+        GraphAnnotation.model_validate(raw)
+    except Exception as error:  # pydantic ValidationError and plain ValueErrors
+        return [_message_of(error, prefix)]
+    return []
+
+
+def _message_of(error: Exception, prefix: str) -> str:
+    errors = getattr(error, "errors", None)
+    if callable(errors):
+        try:
+            first = errors()[0]
+            location = ".".join(str(part) for part in first.get("loc", ()))
+            detail = first.get("msg", "is not valid")
+            return f"{prefix}.{location}: {detail}" if location else f"{prefix}: {detail}"
+        except Exception:
+            pass
+    return f"{prefix}: {error}"
+
+
+def parse_annotation(raw: Any) -> GraphAnnotation:
+    return GraphAnnotation.model_validate(raw)
+
+
+def canonical_annotation(
+    annotation: GraphAnnotation,
+    *,
+    author_id: str,
+    author_name: str,
+    created_at: str,
+) -> dict[str, Any]:
+    """Stored/broadcast form: the model with server-authored authorship.
+
+    The payload's own ``authorId``/``authorName``/``createdAt`` are overwritten, so
+    a client cannot attribute a mark to someone else.
+    """
+    payload = annotation.model_dump(mode="json")
+    payload["authorId"] = author_id
+    payload["authorName"] = author_name
+    payload["createdAt"] = created_at
+    return payload
+
+
+def total_points(annotations: list[dict[str, Any]]) -> int:
+    total = 0
+    for annotation in annotations:
+        points = annotation.get("points")
+        if isinstance(points, list):
+            total += len(points)
+    return total
+
+
+def validate_collection(raw: Any) -> list[str]:
+    """Validate a whole collection from a lesson save.
+
+    The lesson is the durable copy, so this is the path that has to be strict:
+    every annotation is checked, and the aggregate budgets are enforced here as
+    well as on the socket, because a save is the one request that can introduce
+    thousands of them at once.
+    """
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        return ["graph_annotations must be a list"]
+    if len(raw) > limits.GRAPH_ANNOTATION_MAX_PER_ROOM:
+        return [
+            "graph_annotations holds more than "
+            f"{limits.GRAPH_ANNOTATION_MAX_PER_ROOM} annotations"
+        ]
+
+    errors: list[str] = []
+    seen: set[str] = set()
+    points = 0
+    for index, item in enumerate(raw):
+        item_errors = validate_annotation(item, prefix=f"graph_annotations[{index}]")
+        if item_errors:
+            errors.extend(item_errors)
+            continue
+        identifier = item.get("id") if isinstance(item, dict) else None
+        if isinstance(identifier, str):
+            if identifier in seen:
+                errors.append(f"graph_annotations[{index}].id: duplicate id {identifier}")
+            seen.add(identifier)
+        item_points = item.get("points") if isinstance(item, dict) else None
+        if isinstance(item_points, list):
+            points += len(item_points)
+    if points > limits.GRAPH_ANNOTATION_MAX_TOTAL_POINTS:
+        errors.append(
+            "graph_annotations holds more than "
+            f"{limits.GRAPH_ANNOTATION_MAX_TOTAL_POINTS} points in total"
+        )
+    return errors

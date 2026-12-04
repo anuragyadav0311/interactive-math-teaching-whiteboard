@@ -55,6 +55,10 @@ VERIFICATION_COLUMN = "email_verified_at"
 JOIN_POLICY_COLUMN = "join_domain_policy"
 JOIN_POLICY_TABLES = frozenset({"room_allowed_domains", "email_verification_tokens"})
 
+# Added by 0006. One column, so one marker; it is checked after the 0005 markers
+# because a database cannot reach 0006 without them.
+ANNOTATIONS_COLUMN = "graph_annotations_json"
+
 # Revisions that change data but no DDL. Their schema is indistinguishable from
 # the revision they follow, so detection cannot tell them apart and must not
 # report a mismatch when the recorded revision is one of these.
@@ -154,7 +158,9 @@ def detect_revision(engine: Engine) -> str | None:
                 "email-verification schema is partially migrated: missing "
                 + ", ".join(missing)
             )
-        return "0005_email_verification_and_join_policy"
+        if ANNOTATIONS_COLUMN not in lesson_columns:
+            return "0005_email_verification_and_join_policy"
+        return "0006_graph_annotations"
 
     # 0004 adds no DDL, so this is also the shape of a database at 0004.
     # ensure_current() knows that and does not treat it as a mismatch.

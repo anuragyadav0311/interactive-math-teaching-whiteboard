@@ -28,7 +28,9 @@ from app.graphs.validate import (
     validate_graph_collection,
 )
 from app.lessons.schemas import (
+    ANNOTATIONS_SCHEMA_VERSION,
     CURRENT_LESSON_SCHEMA_VERSION,
+    GRAPHS_SCHEMA_VERSION,
     MAX_ELEMENTS,
     MAX_PAYLOAD_BYTES,
     SUPPORTED_LESSON_SCHEMA_VERSIONS,
@@ -123,12 +125,39 @@ def canonicalise_graphs(
     return canonical
 
 
+def canonicalise_annotations(
+    annotations: list[dict[str, Any]],
+    *,
+    actor_id: str,
+    member_ids: set[str],
+) -> list[dict[str, Any]]:
+    """Give every annotation an author the room can vouch for.
+
+    The socket is the authoritative path for authorship: it overwrites whatever the
+    payload claims. A *save* is different — it round-trips a whole collection that
+    legitimately holds marks by several people, so the saver's id cannot simply
+    replace every author.
+
+    What the save path must not allow is an invented author. An annotation whose
+    ``authorId`` is empty, or names someone who is not a member of this room, is
+    attributed to the person saving. That keeps per-user ownership meaningful
+    without destroying real multi-author attribution.
+    """
+    canonical: list[dict[str, Any]] = []
+    for annotation in annotations:
+        author = annotation.get("authorId")
+        resolved = author if isinstance(author, str) and author in member_ids else actor_id
+        canonical.append({**annotation, "authorId": resolved})
+    return canonical
+
+
 def _payload_bytes(payload: LessonSaveRequest) -> int:
     """Size of the payload exactly as it will be stored."""
     body = {
         "elements": [item.model_dump() for item in payload.elements],
         "equations": [item.model_dump() for item in payload.equations],
         "graphs": payload.graphs,
+        "graph_annotations": payload.graph_annotations,
         "notes": payload.notes,
     }
     return len(json.dumps(body, separators=(",", ":"), allow_nan=False).encode("utf-8"))
@@ -164,16 +193,28 @@ def validate_payload(
             detail=(
                 f"Unsupported lesson schema_version {payload.schema_version}; "
                 "this server stores version "
-                f"{CURRENT_LESSON_SCHEMA_VERSION} and accepts version 1."
+                f"{CURRENT_LESSON_SCHEMA_VERSION} and accepts versions "
+                f"{', '.join(str(version) for version in sorted(SUPPORTED_LESSON_SCHEMA_VERSIONS))}."
             ),
         )
 
     # A version-1 client cannot have produced graphs, so a non-empty list is a
-    # malformed request rather than something to interpret.
+    # malformed request rather than something to interpret. The same rule applies
+    # to annotations below: a client that predates a collection cannot claim to
+    # have produced it.
     if payload.schema_version == 1 and payload.graphs:
         raise HTTPException(
             status_code=422,
             detail="Lesson schema_version 1 cannot carry graphs; send version 2.",
+        )
+
+    if payload.schema_version < ANNOTATIONS_SCHEMA_VERSION and payload.graph_annotations:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Lesson schema_version {payload.schema_version} cannot carry graph "
+                f"annotations; send version {ANNOTATIONS_SCHEMA_VERSION}."
+            ),
         )
 
     if len(payload.elements) > MAX_ELEMENTS:
@@ -242,6 +283,18 @@ def save_lesson(
     graphs_json = _dump_graphs(
         canonicalise_graphs(payload.graphs, actor_id=user_id, stored=stored_graphs)
     )
+    annotations_json = _dump_graphs(
+        canonicalise_annotations(
+            payload.graph_annotations,
+            actor_id=user_id,
+            member_ids={
+                row
+                for row in db.scalars(
+                    select(RoomMember.user_id).where(RoomMember.room_id == room.id)
+                ).all()
+            },
+        )
+    )
     now = _utc_now()
 
     if lesson is None:
@@ -256,6 +309,7 @@ def save_lesson(
             board_state_json=board_json,
             equations_json=equations_json,
             graphs_json=graphs_json,
+            graph_annotations_json=annotations_json,
             notes=payload.notes,
             updated_at=now,
         )
@@ -273,13 +327,18 @@ def save_lesson(
     values: dict[str, Any] = {
         "board_state_json": board_json,
         "equations_json": equations_json,
-        # A version-1 save (an older tab, a cached bundle) cannot see graphs, so
-        # it must not delete them. Everything else replaces the collection.
+        # A save from a client that predates a collection cannot see it, so it must
+        # not delete it. Each collection is gated on *its own* threshold, never on
+        # CURRENT_LESSON_SCHEMA_VERSION: a version-2 client still owns its graphs
+        # after a version-3 field is added.
         "graphs_json": graphs_json
-        if payload.schema_version >= CURRENT_LESSON_SCHEMA_VERSION
+        if payload.schema_version >= GRAPHS_SCHEMA_VERSION
         else lesson.graphs_json,
-        # Never downgrade the row: if it already holds graphs, it is a version-2
-        # record even when a version-1 client wrote the rest of it.
+        "graph_annotations_json": annotations_json
+        if payload.schema_version >= ANNOTATIONS_SCHEMA_VERSION
+        else lesson.graph_annotations_json,
+        # Never downgrade the row: if it already holds annotations, it is a
+        # version-3 record even when an older client wrote the rest of it.
         "schema_version": max(payload.schema_version, lesson.schema_version),
         "notes": payload.notes,
         "revision": Lesson.revision + 1,
@@ -368,6 +427,7 @@ def duplicate_lesson(
         board_state_json=source_lesson.board_state_json,
         equations_json=source_lesson.equations_json,
         graphs_json=source_lesson.graphs_json,
+        graph_annotations_json=source_lesson.graph_annotations_json,
         notes=source_lesson.notes,
         archived=False,
         updated_at=_utc_now(),
@@ -440,6 +500,7 @@ def to_response(lesson: Lesson, room: Room) -> dict[str, Any]:
         "elements": _json_list(lesson.board_state_json),
         "equations": _json_list(lesson.equations_json),
         "graphs": _json_list(lesson.graphs_json),
+        "graph_annotations": _json_list(lesson.graph_annotations_json),
         "notes": lesson.notes,
         "created_at": lesson.created_at,
         "updated_at": lesson.updated_at,

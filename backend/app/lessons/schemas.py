@@ -13,12 +13,22 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core import limits
+from app.graphs.annotations import validate_collection
 
 # Bumped when the stored JSON shape changes in a way older readers cannot handle.
-# Version 2 adds ``graphs`` (M7). Version 1 payloads are still accepted, and are
-# *preserved* rather than upgraded: see ``validate_payload`` and ``save_lesson``.
-CURRENT_LESSON_SCHEMA_VERSION = 2
-SUPPORTED_LESSON_SCHEMA_VERSIONS = frozenset({1, CURRENT_LESSON_SCHEMA_VERSION})
+# Version 2 adds ``graphs`` (M7). Version 3 adds ``graph_annotations`` (M8.3.5).
+# Older payloads are still accepted, and are *preserved* rather than upgraded: see
+# ``validate_payload`` and ``save_lesson``.
+CURRENT_LESSON_SCHEMA_VERSION = 3
+SUPPORTED_LESSON_SCHEMA_VERSIONS = frozenset({1, 2, CURRENT_LESSON_SCHEMA_VERSION})
+
+# The version that first introduced each collection. These are *thresholds*, not
+# aliases for CURRENT: "replaced when the payload is at least as new as this
+# collection" is the rule, and pinning it to CURRENT would silently stop a
+# version-2 client from replacing its graphs the moment a version-3 field is
+# added. That is the bug this constant exists to prevent.
+GRAPHS_SCHEMA_VERSION = 2
+ANNOTATIONS_SCHEMA_VERSION = 3
 
 # Mirrors the live-board ceilings so a saved lesson can never be larger than a
 # board the server would accept over the WebSocket.
@@ -111,10 +121,15 @@ class LessonSaveRequest(BaseModel):
     elements: list[SceneItem] = Field(default_factory=list)
     equations: list[SceneItem] = Field(default_factory=list)
     graphs: list[dict[str, Any]] = Field(default_factory=list)
+    # Marks drawn over graphs. Version 3 only: a version-2 payload omits this and
+    # the stored annotations are preserved, exactly as a version-1 payload
+    # preserves graphs.
+    graph_annotations: list[dict[str, Any]] = Field(default_factory=list)
     notes: str = Field(default="", max_length=MAX_NOTES_LENGTH)
     # Defaults to 1, the *conservative* version, on purpose: a client that does
-    # not say it understands graphs must not be able to delete them. A version-2
-    # client sends 2 explicitly.
+    # not say it understands graphs must not be able to delete them, and a client
+    # that does not say it understands annotations must not be able to delete
+    # those either. A version-3 client sends 3 explicitly.
     schema_version: int = Field(default=1, ge=1)
     # The revision the client started from. A mismatch is a 409, never a silent
     # overwrite of newer work.
@@ -148,6 +163,27 @@ class LessonSaveRequest(BaseModel):
                 raise ValueError(str(error)) from error
         return graphs
 
+    @field_validator("graph_annotations")
+    @classmethod
+    def _check_annotations(
+        cls, annotations: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Validate the whole collection here, not only on the socket.
+
+        A save is the one request that can introduce thousands of annotations at
+        once, so it is the path that most needs the aggregate budgets: count, total
+        points, duplicate ids and the coordinate bound.
+        """
+        errors = validate_collection(annotations)
+        if errors:
+            raise ValueError("; ".join(errors[:5]))
+        for index, annotation in enumerate(annotations):
+            try:
+                assert_json_safe(annotation, f"annotation {index}")
+            except ValueError as error:
+                raise ValueError(str(error)) from error
+        return annotations
+
 
 class LessonRenameRequest(BaseModel):
     title: str = Field(min_length=1, max_length=MAX_TITLE_LENGTH)
@@ -168,6 +204,7 @@ class LessonResponse(BaseModel):
     elements: list[dict[str, Any]]
     equations: list[dict[str, Any]]
     graphs: list[dict[str, Any]]
+    graph_annotations: list[dict[str, Any]] = Field(default_factory=list)
     notes: str
     created_at: datetime
     updated_at: datetime | None
