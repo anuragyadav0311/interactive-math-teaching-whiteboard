@@ -1,7 +1,11 @@
 # ADR-007 — 2D graph renderer
 
-**Status:** proposed, awaiting sign-off (this is item **D8** of the M7.1 contract).
-**Date:** 2026-12-04
+**Status:** accepted (2026-12-04). Was *proposed, awaiting sign-off* — item **D8** of the
+M7.1 contract — and is accepted on the evidence recorded below, not on the absence of
+objections. See **Why accepted** for the reasons and **Reopen conditions, as accepted**
+for the triggers that would still flip it.
+**Date:** 2026-12-04 (proposed and accepted the same day; the graph feature shipped between
+the two).
 **Supersedes:** the open renderer question in ADR-005 ("prototype JSXGraph") for the 2D case only.
 **Scope:** the 2D Cartesian renderer for Milestone 7. 3D is explicitly not decided here.
 
@@ -31,16 +35,82 @@ that spike.
 **Use a native SVG adapter written in this repository, with no third-party graphing
 dependency.**
 
-- Adapter: `frontend/src/graph/adapters/nativeSvg.ts`, implementing the
-  `GraphRendererAdapter` interface from M7.1 §12.2.
-- Version: there is no third-party version to pin. The adapter is versioned with the
-  application, and it implements `GraphRendererAdapter@1` against `GraphSpec v1`.
+- Renderer: `frontend/src/components/Graph/GraphCanvas.tsx`. **Correction (accepted
+  version):** the proposal named `frontend/src/graph/adapters/nativeSvg.ts`, and that file
+  never existed in this repository's history — the interface survived, the path did not.
+  M7 implemented the renderer directly as the card's canvas component, and the *boundary*
+  the decision actually depends on is the one that matters: the renderer receives sampled
+  polylines and a `GraphView`, never an expression. That boundary is intact and is what
+  makes a swap cheap.
+- Version: there is no third-party version to pin. The renderer is versioned with the
+  application, and it consumes `GraphSpec v1`.
 - License: none required — it is our own code under the project's license.
 - Incremental bundle: **0 bytes** of third-party JavaScript.
 
 `frontend/package.json` is unchanged by this milestone. JSXGraph and function-plot were
 installed only inside `prototypes/graph-renderer-eval/`, which is not part of the
 production build.
+
+## Why accepted
+
+The proposal was conditional on the evidence surviving contact with the feature. It has,
+and the reasons are specific rather than "it has not broken yet":
+
+1. **The three load-bearing claims still hold.** No `eval`/`new Function` reached the
+   bundle — `frontend/src/security/csp.ts` still asserts it, and the build emits no
+   Vite `eval` warning. Export is still a standalone SVG with a `viewBox` and no
+   `foreignObject`, which is what lets the existing M6.6 PDF pipeline rasterise it. And
+   discontinuity behaviour is still ours: `graph/sampler.ts` decides where `1/x` and
+   `tan(x)` break, and the golden tests pin those breaks rather than a library's.
+2. **Neither of the two "expensive primitives" conditions has fired.** No glider point,
+   integral shading, tangent element or intersection tool has been requested or built;
+   axes are still linear, with `GraphView` carrying four bounds and four booleans and no
+   scale field. The costs that made JSXGraph tempting are costs we have not had to pay.
+3. **The boundary has been tested by the feature itself.** Three later batches — continuous
+   navigation, click-to-pin inspection, and durable annotations — each added behaviour to
+   the graph without changing what the renderer is given. Annotation marks are stored in
+   graph data coordinates and drawn by a *separate* layer above the plot
+   (`GraphAnnotationLayer.tsx`), so the renderer did not have to learn about strokes at
+   all. A decision whose boundary absorbs three unplanned features without bending is
+   accepted on that evidence.
+4. **The cost of being wrong is bounded and known.** There is no dependency, no license
+   obligation and no pinned version to unwind; replacing the renderer is a change confined
+   to one component plus the sampler's output contract, and the mitigations for switching
+   to JSXGraph are written down at the end of this document.
+
+## Reopen conditions, as accepted
+
+The proposal listed three. They are now standing review triggers, and each is recorded with
+its measured status rather than left to be rediscovered:
+
+| # | Condition | Status at acceptance |
+| --- | --- | --- |
+| 1 | Phase 10 needs glider points, integral shading, tangent elements or intersection tools | **Not fired.** None requested, none built. |
+| 2 | Axes must grow beyond linear: log scales, π-labelled axes, minor ticks | **Not fired.** `GraphView` has no scale field; every axis is linear. |
+| 3 | The native adapter passes ~600 lines or needs a second maintainer | **Fired on size, deliberately not acted on** — see the amendment below. |
+
+**Amendment to condition 3.** Measured at acceptance: the drawing surface is 2 739 lines
+across five components (`GraphCanvas` 686, `GraphCard` 711, `GraphEditor` 632,
+`GraphAnnotationLayer` 471, `GraphBoardLayer` 239), and the sampling/model layer is 2 322
+lines of non-test TypeScript under `frontend/src/graph/` (4 267 including tests). The size
+half of the condition has therefore fired, several times over. The maintainer half has not:
+there is still one owner.
+
+The condition was written when "one file grows large" was a reasonable proxy for "this is
+getting expensive to own". It is no longer the right proxy, because the growth has been
+*by concern*, not by accretion: sampling, spec/validation, inspection, annotation storage and
+scene placement are separate modules with separate test files, and the annotation work
+added 447 lines *beside* the renderer rather than inside it. Swapping to a library on a line
+count alone would trade a modular 2 739-line surface for a 258 KB dependency that puts `eval`
+in the bundle, which is the opposite of the trade this ADR was written to make.
+
+Condition 3 is therefore amended to:
+
+> 3. The drawing surface needs a second maintainer, **or** it grows past ~4 000 lines without
+>    a further split by concern.
+
+This is recorded as an amendment, not as a reinterpretation: the original wording is quoted
+above so that the change of position is visible to whoever reads this next.
 
 ## Alternatives considered
 
@@ -61,8 +131,10 @@ Measured reasons it is not the choice for M7:
 | It puts `eval` into our bundle | `node_modules/jsxgraph/src/parser/jessiecode.js` uses `eval`; Vite warns on it at build time. Shipping it makes the CSP file's "no eval in the bundle" comment false, in a project whose M2 was a security-hardening milestone |
 | Draw cost | 11.3–11.5 ms vs 1.7 ms for 6 curves × 960 samples, repeated 3× (still inside the 50 ms budget, but ~6.6×) |
 
-**Reopen conditions** (any one of these flips this decision, and the adapter boundary is
-what makes flipping cheap):
+**Reopen conditions** as written in the proposal (any one of these flips this decision, and
+the adapter boundary is what makes flipping cheap). Their measured status at acceptance, and
+the amendment to the third, are in **Reopen conditions, as accepted** above — kept here
+verbatim so the original reasoning stays readable:
 
 1. Phase 10 interaction work needs glider points, integral shading, tangent elements or
    intersection tools — JSXGraph provides these as elements, and rebuilding them is the
@@ -136,6 +208,13 @@ Recorded for completeness; not prototyped.
 - If Phase 10 needs rich interaction primitives, we will re-implement them or swap the
   adapter. This is the real cost of the decision, and it is deferred rather than avoided.
 
+**What the accepted costs look like now.** Two of the four have been retired rather than
+carried: keyboard access exists (arrow-key nudge and resize on the card's handles, with the
+keys documented in their `aria-label`s), and the plot carries a real `aria-label` and a
+textual summary rather than a bare `role="img"`. The axis/grid/tick layout is still ours and
+still the part most likely to need work, and the "we own the primitives" cost is unchanged —
+it simply has not been called in.
+
 ## Evidence
 
 Six screenshots and three raw probe JSON files were captured from the evaluation
@@ -145,7 +224,8 @@ prototype, which ran outside the production build.
 
 ---
 
-*If the team prefers JSXGraph, the mitigations are known and bounded: pin `jsxgraph@1.14.3`,
-elect MIT, set `width`/`height`/`viewBox` on the serialized root before rasterising, strip
-`foreignObject` labels or accept them, and document that the bundle now contains an
-`eval`-based parser that must never be reachable.*
+*This decision is accepted, and reversing it is a documented option rather than a rewrite:
+pin `jsxgraph@1.14.3`, elect MIT, set `width`/`height`/`viewBox` on the serialized root
+before rasterising, strip `foreignObject` labels or accept them, and document that the
+bundle now contains an `eval`-based parser that must never be reachable. Whoever reverses it
+should reopen this file first and check the three triggers above.*

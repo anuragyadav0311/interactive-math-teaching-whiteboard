@@ -94,6 +94,19 @@ without it.
 | `Escape` | Session menu open | Closes the menu, returns focus to the Session button. |
 | `Escape` | Roster overlay open (≤900 px) | Closes the panel, returns focus to the Students toggle. |
 | `Escape` | Any modal dialog | Closes the dialog (native `<dialog>` behaviour, unchanged). |
+| `←` `→` `↑` `↓` | Graph move handle (focused) | Nudges the card 8 px; `Shift` makes it 24 px. |
+| `←` `→` `↑` `↓` | Graph resize handle (focused) | Resizes by 8 px; `Shift` 24 px, clamped to the minimum size. |
+| `Cmd/Ctrl+Z` | Focus inside a graph card | Undoes that graph's last change **only**. The event is swallowed before Excalidraw's document-level handler sees it, so a graph undo never reverts a stroke and a board undo never reverts a graph. |
+| `Cmd/Ctrl+Shift+Z`, `Cmd/Ctrl+Y` | Focus inside a graph card | Redoes that graph's last change. |
+| `←` `→` `↑` `↓` | Graph plot (focused) | Moves the inspection cursor in data space and runs the same hit test as the pointer. A viewer with no write permission keeps this path: their card is click-through, so it is the only one they have. |
+| `Enter` / `Space` | Graph plot (focused) | Pins the coordinate under the cursor. |
+| `Escape` | Graph plot (focused) | Clears the cursor and the pinned coordinate. |
+| `Enter` | Annotation label input | Commits the label. |
+| `Escape` | Annotation label input | Discards it. |
+
+A read-only card's plot is still a tab stop, because reading a coordinate is not a
+write. Drawing mode is the one state that removes it from the tab order, since the
+annotation layer takes the pointer and the keys.
 
 Focus rings come from one global `:where(a, button, input, select, textarea, summary,
 [tabindex]):focus-visible` rule (3 px `#4f46e5`, 2 px offset), so every interactive

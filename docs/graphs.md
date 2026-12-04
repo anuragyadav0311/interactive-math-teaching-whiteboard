@@ -131,7 +131,12 @@ nearest drawn curve and reports `(x, y)`.
 - The read-out is DOM, not SVG text: it is announced, and the clear action is a
   real button. `Escape` also clears it.
 - A read-only participant's card is `pointer-events: none` so the board stays
-  usable underneath it; they inspect with the keyboard.
+  usable underneath it, which leaves the keyboard as their only route to the
+  read-out. That is why the plot takes `inspectable` separately from `interactive`:
+  changing the view is a write and needs `can_write`, but reading a coordinate is
+  not, so the plot stays focusable (`tabIndex=0`) and the arrow keys and `Enter`
+  work for a viewer. Only drawing mode drops it out of the tab order, because the
+  annotation layer owns the pointer and the keys then.
 
 ---
 
@@ -397,6 +402,152 @@ cursor activity leaves the collection byte-identical.
 
 ---
 
+## 6a. Annotations over a graph
+
+### The problem, measured
+
+A teacher wants to mark the curve: circle the maximum, arrow the asymptote, write
+"here". The obvious answer — reuse the board's Excalidraw tools — does not work,
+and the reason is structural rather than a matter of wiring:
+
+| Fact | Where |
+| --- | --- |
+| The graph layer is a DOM overlay **above** Excalidraw's canvas: graph `7`, interactive canvas `2`, static canvas `1` | `App.css` |
+| The plot is drawn with an opaque `#ffffff` background rect | `GraphCanvas.tsx` |
+| An editable card takes the pointer (`pointer-events: auto`); a read-only card does not | `App.css` |
+| Excalidraw has no per-card hit region — it only knows scene coordinates | — |
+
+So a stroke drawn into Excalidraw would be painted **under** the plot and be
+invisible. Three options were prototyped:
+
+| Option | What it needs | Verdict |
+| --- | --- | --- |
+| **A. A graph-aware annotation layer above the renderer** | A second surface, graph-local tools, its own storage | **Chosen** |
+| **B. Route board tools into Excalidraw** | Either a translucent plot (the curve becomes unreadable against board content) or promoting Excalidraw's canvas above the cards (which then eats every card click, because there is no per-card hit region to give it back) | Rejected on evidence |
+| **C. Hybrid** | A for drawing, B for erasing through the board's own eraser | No capability B adds that A lacks |
+
+Option A also happens to be the only one that can store a mark in **graph
+coordinates**, which is what keeps it attached to the curve rather than to the
+screen. That is the decisive argument, not just the pointer routing.
+
+### Coordinate model
+
+- `points` are **graph data coordinates**, as `[x, y]` pairs. Rendering converts
+  through `toLocal`; a pointer converts back through `toData`. There is no
+  per-graph pixel offset to keep in sync, so a mark survives a pan, a zoom, a
+  resize and a move on the board by construction.
+- `width` is in **scene pixels**, so a pen keeps its weight while the graph zooms
+  underneath it. A width in data units would be a filled shape at 400 %.
+- Pairs, not objects: a 500-point stroke is ~9 KB as pairs and ~26 KB as
+  `{"x":…,"y":…}`, which is the difference between one event and two.
+
+### Tools
+
+| Tool | Stored? | Channel |
+| --- | --- | --- |
+| Pen | yes | `GRAPH_ANNOTATION_ADDED` |
+| Line, arrow, rectangle, ellipse | yes | `GRAPH_ANNOTATION_ADDED` |
+| Text | yes (one anchor point + `text`) | `GRAPH_ANNOTATION_ADDED` |
+| Highlighter | **no** — ephemeral | `HIGHLIGHT_UPDATE` with a `graphId` on the stroke |
+| Laser | **no** — fades in 450 ms | client only |
+| Eraser | **no** — removes | `GRAPH_ANNOTATION_REMOVED` |
+
+Shapes are drawn as **outlines**, never fills: a filled rectangle would hide the
+curve the mark is about.
+
+The highlighter is the only tool a participant without `can_write` gets, and it
+is deliberately not stored. See "Permissions" below.
+
+### Permissions
+
+A durable mark is board content, so it needs the same permission the graph spec
+needs. The split is preserved rather than widened:
+
+| Action | Requirement |
+| --- | --- |
+| Add a stored annotation | `can_write` (`FORBIDDEN_WRITE` otherwise) |
+| Erase your own annotation | any admitted participant |
+| Erase someone else's | host (`FORBIDDEN_ACTION` otherwise) |
+| Draw a highlighter stroke | `can_highlight` — ephemeral, never persisted |
+
+A participant's highlighter is drawn **by the card, above the plot**. That is the
+point of anchoring it to the graph: the board's own highlight overlay sits at
+z-index `2`, *under* the graph layer, so a scene-space stroke over a graph would
+be invisible. A read-only card is normally click-through so the laser and board
+tools reach the canvas underneath; while a mark is being drawn it opts back in
+(`.graph-card.is-readonly.is-drawing`), and the layer's `is-passthru` state is
+overridden the same way.
+
+The laser keeps working over a graph because it is a different mode: the card's
+overlay is `pointer-events: none` unless a tool is held, so the pointer falls
+through to Excalidraw.
+
+### Events
+
+| Direction | Event | Payload |
+| --- | --- | --- |
+| C→S | `GRAPH_ANNOTATION_ADDED` | `{ "annotation": <draft> }` |
+| S→Room | `GRAPH_ANNOTATION_ADDED` | `{ "annotation": <canonical>, "graphAnnotationRevision": n }` |
+| C→S | `GRAPH_ANNOTATION_REMOVED` | `{ "annotationId": "…" }` |
+| S→Room | `GRAPH_ANNOTATION_REMOVED` | `{ "annotationId": "…", "graphAnnotationRevision": n }` |
+
+`BOARD_SNAPSHOT` gains `graphAnnotations: []` and `graphAnnotationRevision: n`.
+`GRAPH_DELETED` also carries `graphAnnotationRevision`, because deleting a graph
+cascades its marks server-side.
+
+**`authorId`, `authorName` and `createdAt` are the server's.** They are optional
+inbound and always overwritten from the authenticated session, so a client cannot
+attribute a mark to someone else. A lesson save that echoes a *member* id keeps
+it (multi-author round trip); anything else is attributed to the saver.
+
+**`graphAnnotationRevision` is a third counter**, separate from `graphRevision`
+and from `meta.revision`. It exists because a mark is append/remove-only: folding
+it into the spec would put every stroke behind the same `baseRevision` as a card
+drag, so annotating while a colleague dragged would lose one of the two. It resets
+with the process, like the others.
+
+**A refused mark is taken back.** The sender is excluded from the broadcast of its
+own annotation, so it applies the mark optimistically and would otherwise keep a
+mark the room never accepted. Every annotation refusal therefore echoes
+`annotationId`, and the client removes exactly that mark.
+
+### Limits
+
+Enforced server-side, mirrored in `graph/annotations.ts` so a client can avoid a
+refusal rather than receive one:
+
+| Limit | Value |
+| --- | --- |
+| Annotations per room | 2 000 |
+| Points per stroke | 500 |
+| Total stored points per room | 40 000 |
+| Text length | 200 characters |
+| Coordinate magnitude | ±1 000 000 |
+| One event | 32 000 bytes |
+| Width | 0.5 – 40 scene px |
+
+A freehand gesture emits one point per frame, so `decimate()` keeps roughly one
+point per two scene pixels and always keeps the last one. A stroke is bounded
+before it is sent, not after it is refused.
+
+### Anchoring guarantees
+
+| Change | What happens to the mark |
+| --- | --- |
+| Pan or zoom the graph | Follows the curve — geometry is re-projected, nothing is rewritten |
+| Resize or move the card | Follows — the plot rectangle is the transform |
+| Drag a parameter slider | Follows — the mark is anchored in data space, not to a sampled point |
+| Delete the graph | Cascade: the server drops its marks, the client drops them on `GRAPH_DELETED` |
+| Backend restart | Re-published from the lesson on the next restore (the room is process-local) |
+
+### What is deliberately not stored
+
+No rendered screenshot, ever. A mark is geometry in graph coordinates, so it
+re-renders correctly at any zoom and in any future renderer. A screenshot would
+freeze one zoom level and one theme.
+
+---
+
 ## 7. Persistence
 
 Graphs live in the existing `lessons.graphs_json` column. **No migration was
@@ -407,35 +558,58 @@ by one writer and the existing `revision` guard already serialises writes, so
 per-graph rows would add a migration, a cascade and a second source of truth for
 ordering without adding a capability.
 
+Marks live in `lessons.graph_annotations_json`, added by
+`0006_graph_annotations`. It is a `Text` column with `server_default "[]"`, and
+the downgrade drops only that column — with `batch_alter_table`, because SQLite's
+`DROP COLUMN` rebuilds the table and the `ON DELETE CASCADE` foreign keys on
+`rooms.owner_id` and `room_members.user_id` fire during the rebuild, deleting
+every room and membership. `ADD COLUMN` does not have that problem.
+
 ### Lesson schema version
 
-`CURRENT_LESSON_SCHEMA_VERSION` is now **2**; version 1 is still accepted.
+`CURRENT_LESSON_SCHEMA_VERSION` is now **3**; versions 1 and 2 are still accepted.
+The version is a **threshold per collection**, not a single switch:
 
-| `schema_version` | `graphs` | Behaviour |
-| --- | --- | --- |
-| 1 (also the default when omitted) | absent or `[]` | **Preserve the stored graphs.** An older tab cannot see graphs, so it must not delete them. |
-| 1 | non-empty | `422` — a version-1 client cannot have produced graphs |
-| 2 | present | Validate and replace |
-| 2 | absent | Replace with `[]` — an explicit version-2 client saying "no graphs" is believed |
-| other | any | `422` |
+| Collection | Replaced when `schema_version >=` |
+| --- | --- |
+| `graphs` | 2 |
+| `graph_annotations` | 3 |
 
-The row's `schema_version` never goes down: a version-1 save over a lesson that holds
-graphs keeps the row at 2, because the row still holds version-2 data.
+That is what lets the two move independently. A version-3 client sends both; a
+version-2 client sends graphs and preserves marks; a version-1 client preserves
+both.
 
-**This is why the current frontend still sends `schema_version: 1`.** It does not
-know about graphs, and 1 is the version that means "preserve them". Bump it to 2 in
-the same change that sends `graphs`.
+| `schema_version` | `graphs` | `graph_annotations` | Behaviour |
+| --- | --- | --- | --- |
+| 1 (also the default when omitted) | absent or `[]` | absent | **Preserve** both collections. An older tab cannot see them, so it must not delete them. |
+| 1 | non-empty, or any annotations | — | `422` — a version-1 client cannot have produced either |
+| 2 | present | absent | Replace the graphs, **preserve the marks** |
+| 2 | present | non-empty | `422` — a version-2 client cannot have produced marks |
+| 3 | present | present | Validate and replace both |
+| other | any | any | `422` |
+
+The row's `schema_version` never goes down: a version-1 save over a lesson holding
+graphs and marks leaves the row at 3, because the row still holds version-3 data.
+
+**A save at version 3 replaces both collections, so the frontend sends them
+together, always.** `services/lessons.ts` refuses to send a payload that is
+missing either list — TypeScript requires the fields, and the runtime guard makes
+the same invariant hold for a caller that bypassed the types. Without it, one
+forgotten field would silently delete a teacher's work while the save pill said
+"Saved".
 
 ### Round-trip guarantees
 
 | Path | Guarantee |
 | --- | --- |
 | Save → load | Same ids, same `definition`, same `placement`, same `view`; `meta` authored by the server |
-| Autosave | A version-2 save replaces; a version-1 save preserves |
-| Reopen | Graphs reappear at the same board position and view |
-| Backend restart | The in-memory collection is gone (as with the board); the lesson still holds every graph |
-| Duplicate lesson | Graphs are copied verbatim; the copy is independent |
+| Save → load (marks) | Same ids, same `kind`, same `points`, same `color` and `width`; `authorId` re-attributed to a room member or to the saver |
+| Autosave | A version-3 save replaces both collections; version 2 replaces graphs only; version 1 preserves both |
+| Reopen | Graphs reappear at the same board position and view, with their marks on the curves |
+| Backend restart | The in-memory collections are gone (as with the board); the lesson still holds every graph and every mark |
+| Duplicate lesson | Graphs and marks are copied verbatim; the copy is independent |
 | Invalid graph | Rejected before the row is touched; the previous lesson is byte-identical afterwards |
+| Invalid mark | Rejected before the row is touched; the previous lesson is byte-identical afterwards |
 
 ### Forward compatibility
 
@@ -461,12 +635,22 @@ Two things worth knowing from here:
 
 - The renderer receives **polylines**, never expressions, so it cannot disagree with
   the sampling rules above.
-- The client sends lesson `schema_version: 2` together with `graphs`, always. A
-  version-2 save replaces the stored collection, so the two must never travel apart.
+- The client sends lesson `schema_version: 3` together with `graphs` **and**
+  `graph_annotations`, always. A version-3 save replaces both collections, so they
+  must never travel apart.
 
 ## 9. What is not here
 
 - No 3D, no polar, parametric, implicit or inequality plots.
 - No AI integration.
 - No graph revision history beyond the current spec.
-- No graph undo or per-graph revision history.
+- No graph undo or per-graph revision history. Annotations are outside the graph
+  undo stack entirely: undo restores specs, and a mark is created or erased, never
+  moved, so there is nothing for undo to step through.
+- **Annotations are not drawn into PDF exports.** `compositeGraphs` re-derives the
+  plot from its spec and does not render marks. The lesson holds them, the board
+  shows them, and the export does not — recorded here rather than left to be
+  discovered.
+- Annotations cannot be moved or recoloured after they are drawn. Erase and redraw
+  is the only edit, which is also why `annotationSignature` can be O(marks) instead
+  of O(points).
