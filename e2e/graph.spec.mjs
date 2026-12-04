@@ -97,6 +97,7 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
   )
   report.check('change the domain', afterDomain === true, 'editor closed after saving x ∈ [-4, 4]')
 
+  const parameterBefore = await paramValue(teacher)
   const parameterChanged = await teacher.evaluate(`
     (() => {
       const slider = document.getElementById('param-a')
@@ -109,6 +110,28 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
     'change a parameter',
     parameterChanged !== 'no slider',
     `parameter a → ${parameterChanged}`,
+  )
+
+  // ------------------------------------------------------------ undo / redo
+  // The parameter change is the newest entry in *this graph's* history, so undo
+  // must revert it and redo must replay it. Both are read back from the rendered
+  // spec, which is what makes this a check of the graph's history rather than of
+  // the board's: an undo that reached Excalidraw would leave the read-out at 3.
+  const undid = await clickAriaPrefix(teacher, 'Undo ')
+  await sleep(450)
+  const afterUndo = await paramValue(teacher)
+  const redid = await clickAriaPrefix(teacher, 'Redo ')
+  await sleep(450)
+  const afterRedo = await paramValue(teacher)
+  report.check(
+    'graph undo and redo step the graph’s own history',
+    Boolean(undid) &&
+      Boolean(redid) &&
+      parameterBefore !== null &&
+      afterUndo === parameterBefore &&
+      afterRedo === '3',
+    `parameter ${parameterBefore ?? 'none'} → 3; after undo ${afterUndo ?? 'none'}, ` +
+      `after redo ${afterRedo ?? 'none'} (${undid ?? 'no undo control'} / ${redid ?? 'no redo control'})`,
   )
 
   // ------------------------------------------------------------ move, resize
@@ -274,6 +297,34 @@ async function createGraphWithParameters(page) {
   await page.waitFor('document.querySelectorAll("[data-graph-id]").length === 1', {
     label: 'the graph to appear',
   })
+}
+
+/** The rendered value of the first parameter control, or null when there is none. */
+function paramValue(page) {
+  return page.evaluate(
+    "document.querySelector('.graph-parameter-value')?.textContent?.trim() ?? null",
+  )
+}
+
+/**
+ * Click the first enabled button whose accessible name starts with `prefix`.
+ *
+ * Returns the label it clicked, so a caller can report *which* history entry it
+ * stepped rather than only that something happened. Returns null when there is no
+ * such button, which is itself the interesting case: a missing undo control is a
+ * different failure from an undo that did nothing.
+ */
+function clickAriaPrefix(page, prefix) {
+  return page.evaluate(`
+    (() => {
+      const button = Array.from(document.querySelectorAll('button')).find((node) =>
+        (node.getAttribute('aria-label') || '').startsWith(${JSON.stringify(prefix)}))
+      if (!button || button.disabled) return null
+      const label = button.getAttribute('aria-label')
+      button.click()
+      return label
+    })()
+  `)
 }
 
 async function openEditor(page) {
