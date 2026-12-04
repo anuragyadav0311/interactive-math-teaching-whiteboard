@@ -498,6 +498,67 @@ def test_migration_preserves_denials_and_revoked_invitations(tmp_path: Path) -> 
         assert tuple(denial) == ("r1", "u2", "u1")
 
 
+def test_a_restricted_room_keeps_its_policy_and_allowlist(tmp_path: Path) -> None:
+    """A room that chose to restrict itself must stay restricted after an upgrade.
+
+    0006 touches only ``lessons``, so this cannot fail today — which is exactly why
+    it is worth pinning. A future migration that rebuilds ``rooms`` would take the
+    policy and its allowlist with it, and the failure mode is silent: the room would
+    simply start admitting anyone. The verified-email state is checked in the same
+    place because it is the other half of the rule.
+    """
+    engine = _engine(tmp_path, "policy_survives.db")
+    _at(engine, "0005_email_verification_and_join_policy")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO users (id,name,email,password_hash,role,token_version,"
+                "created_at,email_verified_at) VALUES "
+                "('u1','Host','h@insider.edu','h','MEMBER',0,'2026-01-01 00:00:00',"
+                "'2026-01-02 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO rooms (id,room_code,name,subject,owner_id,active,"
+                "board_had_content,created_at,join_domain_policy) VALUES "
+                "('r1','MATH-DOM','Restricted','Mathematics','u1',1,0,"
+                "'2026-01-01 00:00:00','EMAIL_DOMAIN')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO room_allowed_domains (id,room_id,domain)"
+                " VALUES ('ad1','r1','insider.edu'), ('ad2','r1','partner.edu')"
+            )
+        )
+
+    ensure_current(engine)
+
+    with engine.connect() as connection:
+        assert (
+            connection.execute(
+                text("SELECT join_domain_policy FROM rooms WHERE id='r1'")
+            ).scalar()
+            == "EMAIL_DOMAIN"
+        )
+        domains = {
+            row[0]
+            for row in connection.execute(
+                text("SELECT domain FROM room_allowed_domains WHERE room_id='r1'")
+            )
+        }
+        assert domains == {"insider.edu", "partner.edu"}
+        # Verification is a fact about the account, not about the room, and no
+        # migration is allowed to invent or discard it.
+        assert (
+            connection.execute(
+                text("SELECT email_verified_at FROM users WHERE id='u1'")
+            ).scalar()
+            is not None
+        )
+
+
 def test_cascades_still_fire_on_the_migrated_schema(tmp_path: Path) -> None:
     """Deleting a room must still take everything that belonged to it.
 
