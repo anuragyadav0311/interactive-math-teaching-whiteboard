@@ -189,6 +189,48 @@ def test_highlight_only_grant_does_not_grant_writing(client: TestClient) -> None
         assert _receive(ws, "ERROR")["payload"]["code"] == "FORBIDDEN_WRITE"
 
 
+def test_the_host_cannot_revoke_their_own_authority(client: TestClient) -> None:
+    """A host who takes their own permission away cannot give it back.
+
+    Nothing short-circuits on a role any more: ownership decides authority, and a
+    stored ``can_write = False`` on the owner's own row would contradict it at
+    read time. So the endpoint refuses the revocation with 400 instead of quietly
+    ignoring it, and the row is left exactly as it was.
+
+    This guard is the difference between "the host clicked the wrong row" and "the
+    owner of this room can no longer edit or point at it", which is why it is
+    asserted rather than assumed to be unreachable from the UI.
+    """
+    owner = register_account(client, name="Owner", email="self_owner@mathclass.edu")
+    room = create_room(client, owner["access_token"], name="Self revoke")
+    code = room["room_code"]
+    user_id = owner["user"]["id"]
+
+    before = _member(client, code, owner["access_token"], user_id)
+    assert before["can_write"] is True
+    assert before["can_highlight"] is True
+
+    for payload in (
+        {"can_write": False},
+        {"can_highlight": False},
+        {"can_write": False, "can_highlight": False},
+    ):
+        response = _patch(client, code, user_id, owner["access_token"], payload)
+        assert response.status_code == 400, response.text
+        assert "host" in response.json()["detail"].lower()
+
+    after = _member(client, code, owner["access_token"], user_id)
+    assert after["can_write"] is True
+    assert after["can_highlight"] is True
+
+    # Only revocation is refused. An explicit re-grant is still a valid request,
+    # so a client that sends the full permission set on every toggle keeps working.
+    still = _patch(client, code, user_id, owner["access_token"], {"can_write": True})
+    assert still.status_code == 200, still.text
+    assert still.json()["can_write"] is True
+    assert still.json()["can_highlight"] is True
+
+
 def _member(client: TestClient, room_code: str, token: str, user_id: str) -> dict:
     room = client.get(f"/rooms/{room_code}", headers=auth_headers(token)).json()
     return next(member for member in room["members"] if member["user_id"] == user_id)
