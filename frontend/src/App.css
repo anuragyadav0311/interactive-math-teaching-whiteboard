@@ -3009,6 +3009,130 @@
   pointer-events: none;
 }
 
+/*
+ * The drawing surface itself.
+ *
+ * Click-through unless a tool is held. That is the whole reason a card with
+ * marks on it still pans and still pins a coordinate: the marks are painted by
+ * this SVG, but they never own the pointer. `touch-action: none` stops a stylus
+ * drag from scrolling the board mid-stroke.
+ */
+.graph-annotation-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.graph-annotation-svg.is-drawing {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+/* Marks are never hit targets of their own: the eraser tests the geometry. */
+.graph-annotation-svg path,
+.graph-annotation-svg text,
+.graph-annotation-svg polyline {
+  pointer-events: none;
+}
+
+.graph-annotation-text-input {
+  position: absolute;
+  z-index: 3;
+  min-width: 90px;
+  max-width: 60%;
+  padding: 2px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+}
+
+/*
+ * The tool strip lives under the plot, never over it: a toolbar that covered a
+ * curve would hide the thing the mark is about.
+ */
+.graph-toolstrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin-top: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.graph-tool-btn {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.graph-tool-btn:hover {
+  background: var(--surface-muted-2);
+}
+
+.graph-tool-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-ink);
+}
+
+.graph-tool-btn:focus-visible,
+.graph-tool-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.graph-tool-separator {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--border-soft);
+}
+
+.graph-tool-swatch {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* A ring, not a colour change: the swatch has to keep showing its own colour. */
+.graph-tool-swatch.is-active {
+  outline: 2px solid var(--text-strong);
+  outline-offset: 1px;
+}
+
+.graph-tool-width {
+  display: inline-flex;
+  align-items: center;
+}
+
+.graph-tool-width input[type='range'] {
+  width: 72px;
+}
+
 .graph-canvas-empty {
   position: absolute;
   inset: auto 8px 8px;

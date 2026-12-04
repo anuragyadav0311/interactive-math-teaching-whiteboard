@@ -159,20 +159,33 @@ async def _reject_connection(websocket: WebSocket) -> None:
 
 
 async def _send_protocol_error(
-    websocket: WebSocket, room_code: str, code: str, message: str
+    websocket: WebSocket,
+    room_code: str,
+    code: str,
+    message: str,
+    *,
+    annotation_id: str | None = None,
 ) -> None:
     """Report a protocol problem without breaking the connection.
 
     Documented policy: malformed or unsupported frames get an ERROR event and the
     socket stays open, so a single bad message cannot tear down presence state.
+
+    ``annotation_id`` is echoed only when a refusal concerns one annotation. The
+    sender is excluded from the broadcast of its own mark, so without this the
+    client has no way to know *which* optimistic mark to take back — it would
+    keep a mark the room never accepted.
     """
+    payload: dict[str, Any] = {"code": code, "message": message}
+    if annotation_id is not None:
+        payload["annotationId"] = annotation_id
     try:
         await websocket.send_json(
             {
                 "type": "ERROR",
                 "roomId": room_code,
                 "senderId": "server",
-                "payload": {"code": code, "message": message},
+                "payload": payload,
             }
         )
     except Exception:
@@ -189,6 +202,7 @@ async def _reject_event(
     user_id: str,
     room_id: str,
     size_bytes: int | None = None,
+    annotation_id: str | None = None,
 ) -> None:
     """Reject a frame and record safe metadata only.
 
@@ -203,7 +217,9 @@ async def _reject_event(
         user_id,
         room_id,
     )
-    await _send_protocol_error(websocket, room_code, code, message)
+    await _send_protocol_error(
+        websocket, room_code, code, message, annotation_id=annotation_id
+    )
 
 
 async def _send_graph_errors(
@@ -1678,25 +1694,31 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     canonical_room_id,
                     user_id,
                 )
+                # Read before the permission check: every refusal below echoes the
+                # id so the sender can take back exactly the mark that was
+                # refused. It is excluded from the broadcast of its own
+                # annotation, so it would otherwise never learn its fate and would
+                # keep a mark the room never accepted.
+                raw_annotation = payload.get("annotation")
+                raw_annotation_id = (
+                    raw_annotation.get("id") if isinstance(raw_annotation, dict) else None
+                )
+                if not isinstance(raw_annotation_id, str):
+                    raw_annotation_id = None
                 # A durable mark on a graph is board content, so it needs the same
                 # permission the graph itself needs. The *ephemeral* pointing a
                 # `can_highlight` participant gets travels on HIGHLIGHT_UPDATE with
                 # a `graphId`, which keeps that permission exactly as it was.
                 if checked is None or not can_member_write(checked.room, checked.member):
-                    await websocket.send_json(
-                        {
-                            "type": "ERROR",
-                            "roomId": room_code,
-                            "senderId": "server",
-                            "payload": {
-                                "code": "FORBIDDEN_WRITE",
-                                "message": "Write permission is required to annotate graphs.",
-                            },
-                        }
+                    await _send_protocol_error(
+                        websocket,
+                        room_code,
+                        "FORBIDDEN_WRITE",
+                        "Write permission is required to annotate graphs.",
+                        annotation_id=raw_annotation_id,
                     )
                     continue
 
-                raw_annotation = payload.get("annotation")
                 errors = validate_annotation(raw_annotation, prefix="annotation")
                 if errors:
                     await _reject_event(
@@ -1707,6 +1729,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         event="GRAPH_ANNOTATION_ADDED",
                         user_id=user_id,
                         room_id=canonical_room_id,
+                        annotation_id=raw_annotation_id,
                     )
                     continue
                 annotation = parse_annotation(raw_annotation)
@@ -1720,6 +1743,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         event="GRAPH_ANNOTATION_ADDED",
                         user_id=user_id,
                         room_id=canonical_room_id,
+                        annotation_id=annotation.id,
                     )
                     continue
 
@@ -1742,6 +1766,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         event="GRAPH_ANNOTATION_ADDED",
                         user_id=user_id,
                         room_id=canonical_room_id,
+                        annotation_id=annotation.id,
                     )
                     continue
 
@@ -1766,6 +1791,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         size_bytes=room_manager.serialized_size(
                             canonical_annotation_payload
                         ),
+                        annotation_id=annotation.id,
                     )
                     continue
 
@@ -1788,6 +1814,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         event="GRAPH_ANNOTATION_ADDED",
                         user_id=user_id,
                         room_id=canonical_room_id,
+                        annotation_id=annotation.id,
                     )
                     continue
 
@@ -1805,6 +1832,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         event="GRAPH_ANNOTATION_ADDED",
                         user_id=user_id,
                         room_id=canonical_room_id,
+                        annotation_id=annotation.id,
                     )
                     continue
 

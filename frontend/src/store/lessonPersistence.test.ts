@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EquationObject } from '../types/board.ts'
+import type { GraphAnnotation } from '../types/graph.ts'
 import {
   buildLessonPayload,
   canPersistLesson,
@@ -27,6 +28,26 @@ const equation = (id: string, overrides: Partial<EquationObject> = {}): Equation
   y: 20,
   scale: 1,
   rotation: 0,
+  ...overrides,
+})
+
+const annotation = (
+  id = 'ann_00000000-0000-4000-8000-000000000001',
+  overrides: Partial<GraphAnnotation> = {},
+): GraphAnnotation => ({
+  id,
+  schemaVersion: 1,
+  graphId: 'grf_00000000-0000-4000-8000-000000000001',
+  kind: 'pen',
+  authorId: 'usr_1',
+  authorName: 'Ada',
+  color: '#e03131',
+  width: 2,
+  points: [
+    [1, 2],
+    [3, 4],
+  ],
+  createdAt: '2026-12-01T09:00:00Z',
   ...overrides,
 })
 
@@ -120,14 +141,23 @@ describe('the saved payload', () => {
   it('contains only board content and the base revision', () => {
     const payload = buildLessonPayload({
       graphs: [],
+      graphAnnotations: [],
       elements,
       equations: [equation('eq-1')],
       baseRevision: 7,
     })
-    // `graphs` joined this shape in M7. The guard's purpose is unchanged: no
-    // transient state (cursors, presence, selections) may appear here.
+    // `graphs` joined this shape in M7 and `graphAnnotations` in PRE-M8.3.5. The
+    // guard's purpose is unchanged: no transient state (cursors, presence,
+    // selections) may appear here.
     expect(Object.keys(payload).sort()).toEqual(
-      ['baseRevision', 'elements', 'equations', 'graphs', 'notes'].sort(),
+      [
+        'baseRevision',
+        'elements',
+        'equations',
+        'graphAnnotations',
+        'graphs',
+        'notes',
+      ].sort(),
     )
     expect(payload.baseRevision).toBe(7)
     expect(payload.notes).toBe('')
@@ -138,6 +168,7 @@ describe('the saved payload', () => {
   it('cannot carry transient collaboration state', () => {
     const payload = buildLessonPayload({
       graphs: [],
+      graphAnnotations: [],
       elements,
       equations: [],
       baseRevision: 0,
@@ -150,6 +181,7 @@ describe('the saved payload', () => {
   it('sends elements verbatim so a restored board keeps its shape', () => {
     const payload = buildLessonPayload({
       graphs: [],
+      graphAnnotations: [],
       elements: [{ ...elements[0], customData: { teacherNote: 'keep me' } }],
       equations: [],
       baseRevision: 0,
@@ -245,6 +277,20 @@ describe('change detection', () => {
       sceneSignature(3, [equation('eq-1')]),
     )
   })
+
+  it('changes when a mark is drawn', () => {
+    // Without this the autosave would never see a stroke as a change: the board
+    // version does not move when something is drawn over a graph card.
+    const before = sceneSignature(1, [], [], [])
+    const after = sceneSignature(1, [], [], [annotation()])
+    expect(after).not.toBe(before)
+  })
+
+  it('changes when a mark is erased', () => {
+    const before = sceneSignature(1, [], [], [annotation(), annotation('ann_b')])
+    const after = sceneSignature(1, [], [], [annotation('ann_b')])
+    expect(after).not.toBe(before)
+  })
 })
 
 describe('graphs in the payload', () => {
@@ -281,6 +327,7 @@ describe('graphs in the payload', () => {
       elements: [],
       equations: [],
       graphs: [graph],
+      graphAnnotations: [],
       baseRevision: 3,
     })
     expect(payload.graphs).toHaveLength(1)
@@ -316,10 +363,49 @@ describe('graphs in the payload', () => {
       elements: [],
       equations: [],
       graphs: [graph],
+      graphAnnotations: [],
       baseRevision: 0,
     })
     expect(payload.graphs[0]).not.toBe(graph)
     expect(payload.graphs[0].definition).not.toBe(graph.definition)
+  })
+})
+
+describe('graph annotations in the payload', () => {
+  it('carries the marks, not an empty collection', () => {
+    // The same regression the graph list had: a save at this version replaces the
+    // stored collection, so omitting it would erase every mark a teacher drew.
+    const payload = buildLessonPayload({
+      elements: [],
+      equations: [],
+      graphs: [],
+      graphAnnotations: [annotation()],
+      baseRevision: 3,
+    })
+    expect(payload.graphAnnotations).toHaveLength(1)
+    expect(payload.graphAnnotations[0].id).toBe(annotation().id)
+    expect(payload.graphAnnotations[0].points).toEqual([
+      [1, 2],
+      [3, 4],
+    ])
+  })
+
+  it('copies the points rather than holding a reference to the array', () => {
+    // The overlay appends to the array it is drawing from, so a payload that held
+    // the same array would serialize whatever it had become by the time the
+    // request left.
+    const source = annotation()
+    const payload = buildLessonPayload({
+      elements: [],
+      equations: [],
+      graphs: [],
+      graphAnnotations: [source],
+      baseRevision: 0,
+    })
+    expect(payload.graphAnnotations[0]).not.toBe(source)
+    expect(payload.graphAnnotations[0].points).not.toBe(source.points)
+    source.points.push([9, 9])
+    expect(payload.graphAnnotations[0].points).toHaveLength(2)
   })
 })
 
@@ -329,12 +415,14 @@ describe('unload-time saves', () => {
       elements: [{ id: 'a' }],
       equations: [],
       graphs: [],
+      graphAnnotations: [],
       baseRevision: 0,
     })
     expect(canSendKeepalive(small)).toBe(true)
 
     const huge = buildLessonPayload({
       graphs: [],
+      graphAnnotations: [],
       elements: [{ id: 'a', blob: 'x'.repeat(MAX_KEEPALIVE_PAYLOAD_BYTES) }],
       equations: [],
       baseRevision: 0,

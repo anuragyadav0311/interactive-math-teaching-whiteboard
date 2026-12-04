@@ -1,12 +1,12 @@
 import type { EquationObject } from './board.ts'
-import type { AnyGraphSpec } from './graph.ts'
+import type { AnyGraphSpec, GraphAnnotation } from './graph.ts'
 
 /**
  * Durable lesson types.
  *
  * A lesson is the saved copy of one classroom's board (`docs/lessons.md`). It
- * holds board elements, equations and free-form notes — never cursors, hand
- * raises or presence, which die with the socket session.
+ * holds board elements, equations, graphs, graph annotations and free-form notes
+ * — never cursors, hand raises or presence, which die with the socket session.
  */
 export interface LessonSummary {
   id: string
@@ -30,6 +30,8 @@ export interface LessonRecord {
   elements: unknown[]
   equations: EquationObject[]
   graphs: AnyGraphSpec[]
+  /** Durable marks over graphs. Stored beside the specs, not inside them. */
+  graphAnnotations: GraphAnnotation[]
   notes: string
   createdAt: string
   updatedAt: string | null
@@ -41,6 +43,8 @@ export interface LessonSavePayload {
   equations: readonly EquationObject[]
   /** Canonical graph specifications — never rendered pixels. */
   graphs: readonly AnyGraphSpec[]
+  /** Canonical marks, in graph data coordinates — never a screenshot. */
+  graphAnnotations: readonly GraphAnnotation[]
   notes: string
   baseRevision: number
 }

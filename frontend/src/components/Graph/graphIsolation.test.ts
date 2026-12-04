@@ -127,3 +127,102 @@ describe('graph editing is a board action, not a second mode', () => {
     expect(page).toContain('<EquationEditor')
   })
 })
+
+/**
+ * The annotation layer.
+ *
+ * These are the invariants that a markup assertion cannot reach: which channel a
+ * mark travels on, and whether painting over a graph takes the pointer away from
+ * the board.
+ */
+describe('graph annotations', () => {
+  const annotationLayer = read('components/Graph/GraphAnnotationLayer.tsx')
+  const highlightOverlay = read('components/Whiteboard/HighlightOverlay.tsx')
+
+  it('is click-through until a drawing tool is held', () => {
+    // A card with marks on it must still pan and still pin a coordinate.
+    expect(ruleOf('.graph-annotation-svg')).toContain('pointer-events: none')
+    expect(ruleOf('.graph-annotation-svg.is-drawing')).toContain('pointer-events: auto')
+    expect(annotationLayer).toContain('is-drawing')
+  })
+
+  it('is clipped to the plot, so a stroke cannot cover the axis labels', () => {
+    const host = ruleOf('.graph-overlay-host')
+    expect(host).toContain('overflow: hidden')
+    expect(canvas).toContain('graph-overlay-host')
+  })
+
+  it('keeps the highlighter on the ephemeral channel', () => {
+    // The whole point of the permission split: a participant who may only
+    // highlight must never write a durable mark, because `can_highlight` would
+    // otherwise quietly become `can_write`.
+    const finish = annotationLayer.slice(annotationLayer.indexOf('const finish ='))
+    const highlightAt = finish.indexOf("if (kind === 'highlight')")
+    const durableAt = finish.indexOf('commit(points, kind)')
+    expect(highlightAt).toBeGreaterThan(-1)
+    expect(durableAt).toBeGreaterThan(highlightAt)
+
+    const highlightBranch = finish.slice(highlightAt, durableAt)
+    expect(highlightBranch).toContain('onUpdateMyStrokes')
+    // Anchored to the graph, so the card renders it and the board does not.
+    expect(highlightBranch).toContain('graphId')
+    expect(highlightBranch).not.toContain('onAdd(')
+  })
+
+  it('does not also paint a graph-anchored stroke over the board', () => {
+    // A stroke whose points are graph data coordinates would land in the wrong
+    // place if the scene-space overlay drew it as well.
+    expect(highlightOverlay).toContain('stroke.graphId')
+  })
+
+  it('stores nothing for the laser or the eraser', () => {
+    // Both are gestures. The server rejects them, so a client that sent one would
+    // only earn an error.
+    const stored = read('types/graph.ts')
+    const kinds = stored.slice(
+      stored.indexOf('export type AnnotationKind'),
+      stored.indexOf('export interface GraphAnnotation'),
+    )
+    expect(kinds).not.toContain("'laser'")
+    expect(kinds).not.toContain("'eraser'")
+  })
+
+  it('gates both write paths on the board-write permission', () => {
+    for (const handler of [
+      'const handleAddGraphAnnotation',
+      'const handleEraseGraphAnnotation',
+    ]) {
+      const start = page.indexOf(handler)
+      expect(start, `missing ${handler}`).toBeGreaterThan(-1)
+      expect(page.slice(start, start + 400)).toContain('canEditGraphObjects')
+    }
+  })
+
+  it('refuses to erase a mark drawn by someone else', () => {
+    // The server allows the author or the host. Checking here is what makes the
+    // eraser say why instead of appearing to work.
+    const start = page.indexOf('const handleEraseGraphAnnotation')
+    const body = page.slice(start, start + 900)
+    expect(body).toContain('authorId !== currentUser.id')
+    expect(body).toContain('isHostView')
+  })
+
+  it('adopts a mark from another participant and drops one that was erased', () => {
+    expect(page).toContain('GRAPH_ANNOTATION_ADDED')
+    expect(page).toContain('GRAPH_ANNOTATION_REMOVED')
+    expect(page).toContain('upsertAnnotation')
+    expect(page).toContain('removeAnnotation')
+  })
+
+  it('drops the marks of a graph the room deleted', () => {
+    const deleted = page.slice(page.indexOf("event.type === 'GRAPH_DELETED'"))
+    expect(deleted.slice(0, 700)).toContain('removeAnnotationsForGraph')
+  })
+
+  it('takes back a mark the room refused', () => {
+    // The sender is excluded from the broadcast of its own annotation, so without
+    // this the refused mark would stay on screen and in the lesson.
+    const errors = page.slice(page.indexOf("event.type === 'ERROR'"))
+    expect(errors.slice(0, 900)).toContain('annotationId')
+  })
+})

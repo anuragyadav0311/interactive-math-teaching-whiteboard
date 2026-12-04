@@ -33,7 +33,7 @@ const backendLesson = {
   room_id: 'room-1',
   room_code: 'ABC123',
   title: 'Quadratics',
-  schema_version: 2,
+  schema_version: 3,
   revision: 4,
   archived: false,
   elements: [{ id: 'rect-1', type: 'rectangle' }],
@@ -41,6 +41,7 @@ const backendLesson = {
     { id: 'eq-1', type: 'equation', latex: 'x^2', x: 0, y: 0, scale: 1, rotation: 0 },
   ],
   graphs: [],
+  graph_annotations: [],
   notes: '',
   created_at: '2026-12-01T09:00:00Z',
   updated_at: '2026-12-03T10:00:00Z',
@@ -97,7 +98,7 @@ describe('fetchRoomLesson', () => {
     mockFetch(200, backendLesson)
     const lesson = await fetchRoomLesson('ABC123')
     expect(lesson?.revision).toBe(4)
-    expect(lesson?.schemaVersion).toBe(2)
+    expect(lesson?.schemaVersion).toBe(3)
     expect(lesson?.elements).toEqual([{ id: 'rect-1', type: 'rectangle' }])
     expect(lesson?.equations[0].id).toBe('eq-1')
   })
@@ -116,6 +117,7 @@ describe('saveRoomLesson', () => {
       elements: [{ id: 'rect-1', type: 'rectangle' }],
       equations: [],
       graphs: [],
+      graphAnnotations: [],
       notes: '',
       baseRevision: 4,
     })
@@ -124,16 +126,26 @@ describe('saveRoomLesson', () => {
     expect(captured[0].init?.method).toBe('PUT')
     const body = JSON.parse(String(captured[0].init?.body)) as Record<string, unknown>
     expect(body.base_revision).toBe(4)
-    // Version 2 is what declares "this client sends graphs"; the two must move
-    // together or a save would replace the stored collection with nothing.
-    expect(body.schema_version).toBe(2)
+    // Version 3 is what declares "this client sends graphs and their marks"; the
+    // collection and the version must move together, or a save would replace the
+    // stored collection with nothing.
+    expect(body.schema_version).toBe(3)
     expect(body.graphs).toEqual([])
+    expect(body.graph_annotations).toEqual([])
     expect(body.elements).toEqual([{ id: 'rect-1', type: 'rectangle' }])
     expect(body.equations).toEqual([])
     expect(body.notes).toBe('')
     // Nothing transient is ever serialised.
     expect(Object.keys(body).sort()).toEqual(
-      ['base_revision', 'elements', 'equations', 'graphs', 'notes', 'schema_version'].sort(),
+      [
+        'base_revision',
+        'elements',
+        'equations',
+        'graph_annotations',
+        'graphs',
+        'notes',
+        'schema_version',
+      ].sort(),
     )
     expect(saved.revision).toBe(5)
   })
@@ -151,6 +163,7 @@ describe('saveRoomLesson', () => {
       elements: [],
       equations: [],
       graphs: [],
+      graphAnnotations: [],
       notes: '',
       baseRevision: 4,
     }).catch((cause: unknown) => cause)
@@ -169,6 +182,7 @@ describe('saveRoomLesson', () => {
       elements: [],
       equations: [],
       graphs: [],
+      graphAnnotations: [],
       notes: '',
       baseRevision: 0,
     }).catch((cause: unknown) => cause)
@@ -182,11 +196,47 @@ describe('saveRoomLesson', () => {
       elements: [],
       equations: [],
       graphs: [],
+      graphAnnotations: [],
       notes: '',
       baseRevision: 0,
     }).catch((cause: unknown) => cause)
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).status).toBe(422)
     expect((error as ApiError).message).toContain('schema_version')
+  })
+
+  // The two guards below are the reason the payload fields are required rather
+  // than optional. A save at this version *replaces* both collections, so a
+  // payload that forgot one would delete a teacher's work. TypeScript catches the
+  // omission at the call site; these make the invariant hold at runtime too, and
+  // prove the request is never sent.
+  it('refuses to send a payload that forgot its graphs', async () => {
+    const captured = mockFetch(200, backendLesson)
+    const error = await saveRoomLesson('ABC123', {
+      elements: [],
+      equations: [],
+      graphAnnotations: [],
+      notes: '',
+      baseRevision: 0,
+    } as unknown as Parameters<typeof saveRoomLesson>[1]).catch((cause: unknown) => cause)
+
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toContain('graphs')
+    expect(captured).toHaveLength(0)
+  })
+
+  it('refuses to send a payload that forgot its graph annotations', async () => {
+    const captured = mockFetch(200, backendLesson)
+    const error = await saveRoomLesson('ABC123', {
+      elements: [],
+      equations: [],
+      graphs: [],
+      notes: '',
+      baseRevision: 0,
+    } as unknown as Parameters<typeof saveRoomLesson>[1]).catch((cause: unknown) => cause)
+
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toContain('graph annotations')
+    expect(captured).toHaveLength(0)
   })
 })

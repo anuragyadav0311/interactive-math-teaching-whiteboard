@@ -46,6 +46,16 @@ function cardMarkup(spec: GraphSpec, canWrite = true): string {
       selected: false,
       canWrite,
       zoom: 1,
+      // No marks and no highlight strokes: these cases are about the card's own
+      // labels and keyboard path.
+      annotations: [],
+      myStrokes: [],
+      peerStrokes: [],
+      isHighlightActive: false,
+      canHighlight: true,
+      onAddAnnotation: noop,
+      onEraseAnnotation: noop,
+      onUpdateMyStrokes: noop,
       onSelect: noop,
       onEdit: noop,
       onDelete: noop,

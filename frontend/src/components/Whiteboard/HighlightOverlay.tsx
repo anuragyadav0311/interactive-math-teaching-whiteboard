@@ -131,10 +131,22 @@ export function HighlightOverlay({
 
   const zoomValue = excalidrawAPI ? excalidrawAPI.getAppState().zoom.value : 1
 
-  const layersToRender = Object.values(highlightMap).filter((layer) => {
-    if (layer.userId === currentUserId) return true
-    return showClassHighlights
-  })
+  /**
+   * A stroke anchored to a graph is rendered by that graph's card, in the graph's
+   * own coordinates. Drawing it here as well would place it at the wrong spot —
+   * its points are data units, not scene units — and would put it *under* the card
+   * (this overlay is at z-index 2, the graph layer at 7).
+   */
+  const layersToRender = Object.values(highlightMap)
+    .filter((layer) => {
+      if (layer.userId === currentUserId) return true
+      return showClassHighlights
+    })
+    .map((layer) => ({
+      ...layer,
+      strokes: layer.strokes.filter((stroke) => !stroke.graphId),
+    }))
+    .filter((layer) => layer.strokes.length > 0)
 
   return (
     <svg

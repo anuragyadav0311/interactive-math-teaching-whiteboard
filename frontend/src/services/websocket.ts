@@ -3,7 +3,13 @@ import type {
   HighlightLayerMap,
   HighlightStroke,
 } from '../types/board.ts'
-import type { AnyGraphSpec, GraphSpec, GraphView } from '../types/graph.ts'
+import type {
+  AnnotationDraft,
+  AnyGraphSpec,
+  GraphAnnotation,
+  GraphSpec,
+  GraphView,
+} from '../types/graph.ts'
 import { API_BASE_URL, ApiError } from './api.ts'
 import {
   canRetryReconnect,
@@ -31,6 +37,16 @@ export interface BoardSnapshotEvent {
     equations?: EquationObject[]
     graphs?: AnyGraphSpec[]
     graphRevision?: number
+    /**
+     * Durable marks over graphs, in graph data coordinates.
+     *
+     * A separate collection from `graphs` on purpose: an annotation is written
+     * far more often than a spec, and folding it into the spec would put every
+     * stroke behind the same `baseRevision` as a drag, so annotating while
+     * another tab dragged would lose one of them.
+     */
+    graphAnnotations?: GraphAnnotation[]
+    graphAnnotationRevision?: number
     version: number
     onlineUserIds: string[]
     /**
@@ -230,6 +246,8 @@ export interface GraphDeletedEvent {
     graphId: string
     revision: number
     graphRevision: number
+    /** The server drops that graph's marks with it, so the collection moved too. */
+    graphAnnotationRevision: number
   }
 }
 
@@ -242,6 +260,27 @@ export interface GraphViewChangedEvent {
     view: GraphView
     revision: number
     graphRevision: number
+  }
+}
+
+export interface GraphAnnotationAddedEvent {
+  type: 'GRAPH_ANNOTATION_ADDED'
+  roomId: string
+  senderId: string
+  payload: {
+    /** The server's canonical copy: authorship and `createdAt` are its own. */
+    annotation: GraphAnnotation
+    graphAnnotationRevision: number
+  }
+}
+
+export interface GraphAnnotationRemovedEvent {
+  type: 'GRAPH_ANNOTATION_REMOVED'
+  roomId: string
+  senderId: string
+  payload: {
+    annotationId: string
+    graphAnnotationRevision: number
   }
 }
 
@@ -258,6 +297,13 @@ export interface SocketErrorEvent {
     graphId?: string
     currentRevision?: number
     graph?: GraphSpec
+    /**
+     * Present when an annotation write was refused.
+     *
+     * The sender is excluded from the broadcast of its own mark, so this id is
+     * the only way it can tell which optimistic mark to take back.
+     */
+    annotationId?: string
   }
 }
 
@@ -289,6 +335,8 @@ export type ClassroomSocketEvent =
   | GraphUpdatedEvent
   | GraphDeletedEvent
   | GraphViewChangedEvent
+  | GraphAnnotationAddedEvent
+  | GraphAnnotationRemovedEvent
   | SocketErrorEvent
   | PongEvent
 
@@ -481,6 +529,31 @@ export class ClassroomWebSocketClient {
       type: 'GRAPH_VIEW_PUSH',
       roomId: this.roomCode,
       payload: { graphId, view },
+    })
+  }
+
+  /**
+   * Publish one durable mark.
+   *
+   * Only a draft is sent: `authorId`, `authorName` and `createdAt` are the
+   * server's to write, and it overwrites whatever a client claims. The server
+   * requires `can_write` here — a mark that outlives the session is board
+   * content, not the ephemeral pointing `can_highlight` grants.
+   */
+  sendGraphAnnotationAdded(annotation: AnnotationDraft): void {
+    this.send({
+      type: 'GRAPH_ANNOTATION_ADDED',
+      roomId: this.roomCode,
+      payload: { annotation },
+    })
+  }
+
+  /** Erase one mark. The server allows its author or the host. */
+  sendGraphAnnotationRemoved(annotationId: string): void {
+    this.send({
+      type: 'GRAPH_ANNOTATION_REMOVED',
+      roomId: this.roomCode,
+      payload: { annotationId },
     })
   }
 

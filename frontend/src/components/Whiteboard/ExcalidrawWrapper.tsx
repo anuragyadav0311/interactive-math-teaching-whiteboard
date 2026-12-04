@@ -9,7 +9,13 @@ import type {
 } from '../../types/board.ts'
 import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
 import { GraphBoardLayer } from '../Graph/GraphBoardLayer.tsx'
-import type { AnyGraphSpec, GraphSpec, GraphView } from '../../types/graph.ts'
+import type {
+  AnnotationDraft,
+  AnyGraphSpec,
+  GraphAnnotation,
+  GraphSpec,
+  GraphView,
+} from '../../types/graph.ts'
 import { CursorLayer } from './CursorLayer.tsx'
 import type { CursorMap } from '../../store/cursors.ts'
 import { HighlightOverlay } from './HighlightOverlay.tsx'
@@ -54,6 +60,9 @@ interface ExcalidrawWrapperProps {
   highlightMap: HighlightLayerMap
   equations: EquationObject[]
   graphs: readonly AnyGraphSpec[]
+  graphAnnotations: readonly GraphAnnotation[]
+  onAddGraphAnnotation: (draft: AnnotationDraft) => void
+  onEraseGraphAnnotation: (annotationId: string) => void
   canEditGraphs: boolean
   selectedGraphId: string | null
   onSelectGraph: (id: string | null) => void
@@ -116,6 +125,9 @@ export default function ExcalidrawWrapper({
   highlightMap,
   equations,
   graphs,
+  graphAnnotations,
+  onAddGraphAnnotation,
+  onEraseGraphAnnotation,
   canEditGraphs,
   selectedGraphId,
   onSelectGraph,
@@ -284,6 +296,13 @@ export default function ExcalidrawWrapper({
           selectedId={selectedGraphId}
           canWrite={canEditGraphs}
           isHighlightActive={isHighlightActive}
+          canHighlight={canHighlight}
+          graphAnnotations={graphAnnotations}
+          highlightMap={highlightMap}
+          currentUserId={currentUserId}
+          onAddAnnotation={onAddGraphAnnotation}
+          onEraseAnnotation={onEraseGraphAnnotation}
+          onUpdateMyStrokes={onUpdateMyHighlights}
           onSelect={onSelectGraph}
           onEdit={onEditGraph}
           onDelete={onDeleteGraph}

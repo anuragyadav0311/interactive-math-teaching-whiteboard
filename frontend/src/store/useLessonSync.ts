@@ -5,7 +5,7 @@ import {
   saveRoomLesson,
 } from '../services/lessons.ts'
 import type { EquationObject } from '../types/board.ts'
-import type { AnyGraphSpec } from '../types/graph.ts'
+import type { AnyGraphSpec, GraphAnnotation } from '../types/graph.ts'
 import type { LessonRecord } from '../types/lesson.ts'
 import { LessonAutosave } from './lessonAutosave.ts'
 import {
@@ -36,6 +36,14 @@ export interface LessonScene {
    * and because a lesson holding only graphs must still restore.
    */
   graphs: readonly AnyGraphSpec[]
+  /**
+   * Durable marks over graphs.
+   *
+   * Part of the scene for the same reason as `graphs`: it is saved, restored and
+   * compared. Keeping it out of `graphs` is what stops a stroke from competing
+   * with a card drag over the same spec revision.
+   */
+  graphAnnotations: readonly GraphAnnotation[]
 }
 
 export type LessonLoadStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -69,6 +77,14 @@ export interface UseLessonSyncOptions {
    * would erase them.
    */
   onRestoreGraphs: (graphs: readonly AnyGraphSpec[]) => void
+  /**
+   * Adopt the stored annotations without touching the board or the specs.
+   *
+   * Same reason as graphs: the live room's annotation collection is
+   * process-local, so "keep the live board" must still take the stored marks or
+   * the next save would erase them.
+   */
+  onRestoreAnnotations: (annotations: readonly GraphAnnotation[]) => void
   /**
    * Whether the live board (or a snapshot that has not been applied yet)
    * already holds content. Used to avoid replacing newer live work.
@@ -126,6 +142,7 @@ export function useLessonSync({
   onRestore,
   onRestoreEquations,
   onRestoreGraphs,
+  onRestoreAnnotations,
   hasLiveContent,
   onNotice,
 }: UseLessonSyncOptions): LessonSync {
@@ -150,6 +167,7 @@ export function useLessonSync({
   const onRestoreRef = useRef(onRestore)
   const onRestoreEquationsRef = useRef(onRestoreEquations)
   const onRestoreGraphsRef = useRef(onRestoreGraphs)
+  const onRestoreAnnotationsRef = useRef(onRestoreAnnotations)
   const hasLiveContentRef = useRef(hasLiveContent)
   const onNoticeRef = useRef(onNotice)
   const performSaveRef = useRef<(snapshot: SaveSnapshot, force: boolean) => Promise<void>>(
@@ -160,6 +178,11 @@ export function useLessonSync({
   signatureOfRef.current = signatureOf
   onRestoreRef.current = onRestore
   onRestoreEquationsRef.current = onRestoreEquations
+  // These two were never re-assigned, so the hook kept the first render's
+  // closure forever. It happened to work only because the page memoises both
+  // callbacks, which is an accident rather than a guarantee.
+  onRestoreGraphsRef.current = onRestoreGraphs
+  onRestoreAnnotationsRef.current = onRestoreAnnotations
   hasLiveContentRef.current = hasLiveContent
   onNoticeRef.current = onNotice
   enabledRef.current = enabled
@@ -210,6 +233,7 @@ export function useLessonSync({
           elements: snapshot.scene.elements,
           equations: snapshot.scene.equations,
           graphs: snapshot.scene.graphs,
+          graphAnnotations: snapshot.scene.graphAnnotations,
           baseRevision: baseRevisionRef.current,
         }),
       )
@@ -284,13 +308,19 @@ export function useLessonSync({
           elements: lesson.elements,
           equations: lesson.equations,
           graphs: lesson.graphs,
+          graphAnnotations: lesson.graphAnnotations,
         }
         const decision = decideLessonRestore({
           liveItemCount: hasLiveContentRef.current() ? 1 : 0,
           // Graphs count as content: a lesson whose only content is a graph must
-          // still be restored rather than treated as empty.
+          // still be restored rather than treated as empty. Annotations always
+          // come with a graph, so counting them changes nothing — it is written
+          // out anyway so a future annotation-only kind cannot slip through.
           lessonItemCount:
-            lesson.elements.length + lesson.equations.length + lesson.graphs.length,
+            lesson.elements.length +
+            lesson.equations.length +
+            lesson.graphs.length +
+            lesson.graphAnnotations.length,
         })
 
         if (decision === 'restore') {
@@ -326,6 +356,7 @@ export function useLessonSync({
             elements: liveScene.elements,
             equations: lesson.equations,
             graphs: liveScene.graphs,
+            graphAnnotations: liveScene.graphAnnotations,
           })
           loadStatusRef.current = 'ready'
           setLoadStatus('ready')
@@ -334,11 +365,35 @@ export function useLessonSync({
 
         if (liveScene.graphs.length === 0 && lesson.graphs.length > 0) {
           // Same reasoning for graphs, which are also process-local on the room.
+          // Their marks travel with them: a mark is keyed by `graphId`, so a live
+          // room with no graphs cannot be holding any, and adopting the specs
+          // without the marks would leave them permanently orphaned.
           onRestoreGraphsRef.current(lesson.graphs)
+          onRestoreAnnotationsRef.current(lesson.graphAnnotations)
           lastSignatureRef.current = signatureOfRef.current({
             elements: liveScene.elements,
             equations: liveScene.equations,
             graphs: lesson.graphs,
+            graphAnnotations: lesson.graphAnnotations,
+          })
+          loadStatusRef.current = 'ready'
+          setLoadStatus('ready')
+          return
+        }
+
+        if (
+          liveScene.graphAnnotations.length === 0 &&
+          lesson.graphAnnotations.length > 0
+        ) {
+          // The graphs survived but their marks did not — a reconnect after a
+          // server restart, or a client that predates annotations. Adopting them
+          // is what stops the next save from writing an annotation-less lesson.
+          onRestoreAnnotationsRef.current(lesson.graphAnnotations)
+          lastSignatureRef.current = signatureOfRef.current({
+            elements: liveScene.elements,
+            equations: liveScene.equations,
+            graphs: liveScene.graphs,
+            graphAnnotations: lesson.graphAnnotations,
           })
           loadStatusRef.current = 'ready'
           setLoadStatus('ready')
@@ -414,6 +469,7 @@ export function useLessonSync({
       elements: lesson.elements,
       equations: lesson.equations,
       graphs: lesson.graphs,
+      graphAnnotations: lesson.graphAnnotations,
     }
     autosave.cancel()
     lastSignatureRef.current = signatureOfRef.current(scene)
@@ -455,6 +511,7 @@ export function useLessonSync({
       elements: scene.elements,
       equations: scene.equations,
       graphs: scene.graphs,
+      graphAnnotations: scene.graphAnnotations,
       baseRevision: baseRevisionRef.current,
     })
     // `keepalive` bodies are capped by browsers; a large board would throw

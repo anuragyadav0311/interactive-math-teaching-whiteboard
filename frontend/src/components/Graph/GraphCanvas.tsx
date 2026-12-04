@@ -41,6 +41,12 @@ export interface GraphOverlayGeometry {
   /** Plot-local size in scene units; the overlay's coordinate space is 0..width. */
   width: number
   height: number
+  /**
+   * Board zoom. A pointer's client position must be divided by this to become a
+   * plot-local pixel, because the whole card is scaled by a CSS transform and
+   * `getBoundingClientRect` reports the scaled box.
+   */
+  scale: number
 }
 
 interface GraphCanvasProps {
@@ -566,7 +572,12 @@ export function GraphCanvas({
             height: `${scene.plot.height}px`,
           }}
         >
-          {overlay({ scene, width: scene.plot.width, height: scene.plot.height })}
+          {overlay({
+            scene,
+            width: scene.plot.width,
+            height: scene.plot.height,
+            scale: boardZoom > 0 ? boardZoom : 1,
+          })}
         </div>
       ) : null}
 

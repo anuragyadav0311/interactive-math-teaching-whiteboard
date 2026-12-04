@@ -1,6 +1,7 @@
 import type { EquationObject } from '../types/board.ts'
-import type { AnyGraphSpec } from '../types/graph.ts'
+import type { AnyGraphSpec, GraphAnnotation } from '../types/graph.ts'
 import { graphSignature } from './graphs.ts'
+import { annotationSignature } from '../graph/annotations.ts'
 import type { LessonSavePayload } from '../types/lesson.ts'
 
 /**
@@ -219,10 +220,10 @@ export function canPersistLesson(input: {
 /**
  * Build the save payload.
  *
- * Only these four fields exist, by construction: cursors, hand raises and
- * presence are separate React state and have no way in. The elements are sent
- * verbatim — the renderer owns their shape, and filtering fields would corrupt
- * a restored board.
+ * Only these fields exist, by construction: cursors, hand raises and presence
+ * are separate React state and have no way in. The elements are sent verbatim —
+ * the renderer owns their shape, and filtering fields would corrupt a restored
+ * board.
  */
 export function buildLessonPayload(input: {
   elements: readonly unknown[]
@@ -230,11 +231,13 @@ export function buildLessonPayload(input: {
   /**
    * Required, not optional.
    *
-   * A version-2 save *replaces* the stored graph collection, so a caller that
-   * silently omits this writes `[]` and deletes the teacher's graphs. Making it
-   * required turns that into a compile error at the call site.
+   * A save *replaces* the stored graph collection, so a caller that silently
+   * omits this writes `[]` and deletes the teacher's graphs. Making it required
+   * turns that into a compile error at the call site.
    */
   graphs: readonly AnyGraphSpec[]
+  /** Required for exactly the same reason: the save replaces this collection. */
+  graphAnnotations: readonly GraphAnnotation[]
   notes?: string
   baseRevision: number
 }): LessonSavePayload {
@@ -244,6 +247,14 @@ export function buildLessonPayload(input: {
     // Copied, not referenced: a save must capture the graph list as it was when
     // the snapshot was taken, not whatever it becomes while the request is open.
     graphs: input.graphs.map((graph) => JSON.parse(JSON.stringify(graph))),
+    // Points are copied pair by pair rather than by reference: the annotation
+    // overlay appends to the array it is drawing from, and a save that held the
+    // same array would serialize whatever it had become by the time the request
+    // left.
+    graphAnnotations: input.graphAnnotations.map((annotation) => ({
+      ...annotation,
+      points: annotation.points.map((point) => [point[0], point[1]] as [number, number]),
+    })),
     notes: input.notes ?? '',
     baseRevision: input.baseRevision,
   }
@@ -271,14 +282,15 @@ export function decideLessonRestore(input: {
 /**
  * Content identity of a board for "did anything change since the last save?".
  *
- * `sceneVersion` comes from Excalidraw (the caller computes it), equations are
- * small enough to serialise directly. This is a change detector, not an
- * ordering mechanism — the server's `revision` orders saves.
+ * `sceneVersion` comes from Excalidraw (the caller computes it), equations and
+ * annotations are small enough to serialise directly. This is a change detector,
+ * not an ordering mechanism — the server's `revision` orders saves.
  */
 export function sceneSignature(
   sceneVersion: number,
   equations: readonly EquationObject[],
   graphs: readonly AnyGraphSpec[] = [],
+  annotations: readonly GraphAnnotation[] = [],
 ): string {
   const equationKey = equations
     .map(
@@ -286,7 +298,7 @@ export function sceneSignature(
         `${equation.id}:${equation.latex}:${equation.x}:${equation.y}:${equation.scale}:${equation.rotation}`,
     )
     .join(';')
-  return `${sceneVersion}|${equationKey}|${graphSignature(graphs)}`
+  return `${sceneVersion}|${equationKey}|${graphSignature(graphs)}|${annotationSignature(annotations)}`
 }
 
 /**

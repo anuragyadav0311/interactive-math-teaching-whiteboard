@@ -1,7 +1,15 @@
 import { sceneCoordsToViewportCoords } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
-import { isGraphSpec, type AnyGraphSpec, type GraphSpec, type GraphView } from '../../types/graph.ts'
+import {
+  isGraphSpec,
+  type AnnotationDraft,
+  type AnyGraphSpec,
+  type GraphAnnotation,
+  type GraphSpec,
+  type GraphView,
+} from '../../types/graph.ts'
+import type { HighlightStroke } from '../../types/board.ts'
 import { GraphCard } from './GraphCard.tsx'
 
 interface GraphBoardLayerProps {
@@ -10,6 +18,15 @@ interface GraphBoardLayerProps {
   selectedId: string | null
   canWrite: boolean
   isHighlightActive: boolean
+  canHighlight: boolean
+  /** Durable marks, for every graph; each card filters its own. */
+  graphAnnotations: readonly GraphAnnotation[]
+  /** Highlight layers, so a card can render the strokes anchored to it. */
+  highlightMap: Record<string, { userId: string; userName: string; strokes: HighlightStroke[] }>
+  currentUserId: string
+  onAddAnnotation: (draft: AnnotationDraft) => void
+  onEraseAnnotation: (annotationId: string) => void
+  onUpdateMyStrokes: (strokes: HighlightStroke[]) => void
   onSelect: (id: string | null) => void
   onEdit: (id: string) => void
   onDelete: (id: string) => void
@@ -46,6 +63,13 @@ export function GraphBoardLayer({
   selectedId,
   canWrite,
   isHighlightActive,
+  canHighlight,
+  graphAnnotations,
+  highlightMap,
+  currentUserId,
+  onAddAnnotation,
+  onEraseAnnotation,
+  onUpdateMyStrokes,
   onSelect,
   onEdit,
   onDelete,
@@ -157,6 +181,22 @@ export function GraphBoardLayer({
               selected={selectedId === graph.id}
               canWrite={canWrite}
               zoom={zoom}
+              annotations={graphAnnotations.filter((item) => item.graphId === graph.id)}
+              myStrokes={(highlightMap[currentUserId]?.strokes ?? []).filter(
+                (stroke) => stroke.graphId === graph.id,
+              )}
+              peerStrokes={Object.values(highlightMap)
+                .filter((layer) => layer.userId !== currentUserId)
+                .flatMap((layer) =>
+                  layer.strokes
+                    .filter((stroke) => stroke.graphId === graph.id)
+                    .map((stroke) => ({ userName: layer.userName, stroke })),
+                )}
+              isHighlightActive={isHighlightActive}
+              canHighlight={canHighlight}
+              onAddAnnotation={onAddAnnotation}
+              onEraseAnnotation={onEraseAnnotation}
+              onUpdateMyStrokes={onUpdateMyStrokes}
               onSelect={onSelect}
               onEdit={onEdit}
               onDelete={onDelete}

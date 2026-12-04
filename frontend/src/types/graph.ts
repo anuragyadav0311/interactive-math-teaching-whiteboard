@@ -112,3 +112,53 @@ export function graphRevisionOf(spec: AnyGraphSpec): number {
   if (!isGraphSpec(spec)) return 0
   return spec.meta?.revision ?? 0
 }
+
+/**
+ * Annotation kinds that are **stored**.
+ *
+ * The laser and the eraser are deliberately absent: the laser is a transient
+ * pointer effect and the eraser is a gesture that removes. Neither has a durable
+ * form, so a payload that claims one is rejected rather than stored as something
+ * no renderer can show.
+ */
+export type AnnotationKind =
+  | 'pen'
+  | 'highlight'
+  | 'line'
+  | 'arrow'
+  | 'rectangle'
+  | 'ellipse'
+  | 'text'
+
+/**
+ * One durable mark over one graph.
+ *
+ * `points` are **graph data coordinates**, not pixels. That is what keeps a mark
+ * attached to the curve it was drawn on when the graph is panned, zoomed, resized
+ * or moved on the board. `width` is in scene pixels, so a pen keeps its weight as
+ * the graph zooms underneath it.
+ *
+ * Pairs rather than objects: this is the payload-size-sensitive part of the
+ * collection, and a pair costs about a third of `{x, y}`.
+ */
+export interface GraphAnnotation {
+  id: string
+  schemaVersion: 1
+  graphId: string
+  kind: AnnotationKind
+  /** Server-authored. A client may send it; it is replaced. */
+  authorId: string
+  authorName: string
+  color: string
+  width: number
+  points: [number, number][]
+  /** Only `text` carries text. */
+  text?: string
+  createdAt: string
+}
+
+/** What a client sends: authorship and timestamps are the server's business. */
+export type AnnotationDraft = Omit<
+  GraphAnnotation,
+  'schemaVersion' | 'authorId' | 'authorName' | 'createdAt'
+>
