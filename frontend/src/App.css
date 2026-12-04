@@ -2955,6 +2955,16 @@
  * It is a real DOM element, not SVG text, so the value is announced and the clear
  * action is a button.
  */
+/*
+ * The read-out is a pill pinned over the top-centre of the plot, so it must not
+ * be a hit target: while it was one, drag-to-pan and click-to-pin silently did
+ * nothing in that strip — the pointer landed on the badge and the plot never saw
+ * it. Only the clear button opts back in.
+ *
+ * The cost is that the value cannot be drag-selected. That is the right trade for
+ * a transient badge: the number is still in the accessible name, and losing a
+ * whole gesture is worse than losing a text selection.
+ */
 .graph-pin-readout {
   position: absolute;
   inset-block-start: 4px;
@@ -2973,6 +2983,7 @@
   font-size: 0.7rem;
   line-height: 1.5;
   color: #0f172a;
+  pointer-events: none;
 }
 
 .graph-pin-curve {
@@ -2991,6 +3002,7 @@
 
 .graph-pin-clear {
   appearance: none;
+  pointer-events: auto;
   display: grid;
   place-items: center;
   inline-size: 18px;

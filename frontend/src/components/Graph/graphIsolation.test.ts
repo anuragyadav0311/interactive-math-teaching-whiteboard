@@ -196,6 +196,15 @@ describe('graph annotations', () => {
     expect(highlightOverlay).toContain('stroke.graphId')
   })
 
+  it('lets the pointer through the read-out badge to the plot underneath', () => {
+    // The badge is a pill pinned over the top-centre of the plot. While it was a
+    // hit target it swallowed drag-to-pan and click-to-pin in that strip, so a
+    // gesture could vanish with nothing to show for it — which is precisely how a
+    // re-pin click went missing in CI while passing locally.
+    expect(ruleOf('.graph-pin-readout')).toContain('pointer-events: none')
+    expect(ruleOf('.graph-pin-clear')).toContain('pointer-events: auto')
+  })
+
   it('gives every rendered mark the same identity hook, labels included', () => {
     // A label used to be the one kind painted without `data-annotation-id`, so
     // nothing outside the component could name it: the DOM said "there is a
