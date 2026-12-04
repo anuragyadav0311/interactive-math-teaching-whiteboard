@@ -519,6 +519,10 @@ export function GraphCard({
           width={spec.placement.width}
           height={spec.placement.height - (parameters.length > 0 && canWrite ? 96 : 76)}
           interactive={interactiveCanvas}
+          // Inspection is read-only, so a viewer keeps it: their card is
+          // click-through, which leaves the keyboard as their only way to ask
+          // "what is the value here?". Drawing mode takes the keys away.
+          inspectable={!annotationMode}
           boardZoom={zoom}
           onViewPreview={interactiveCanvas ? handleViewPreview : undefined}
           onViewCommit={interactiveCanvas ? handleViewCommit : undefined}

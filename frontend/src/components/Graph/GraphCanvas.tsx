@@ -56,6 +56,16 @@ interface GraphCanvasProps {
   height: number
   /** False for a read-only viewer: no wheel zoom, no drag pan, no click-to-pin. */
   interactive: boolean
+  /**
+   * Whether the plot can be focused and inspected from the keyboard.
+   *
+   * Separate from `interactive` on purpose. Changing the *view* is a write and
+   * needs `can_write`; reading a coordinate off a curve is not. A viewer who may
+   * not pan is still entitled to ask "what is the value here?", and the only path
+   * open to them is the keyboard — their card is `pointer-events: none`, so a
+   * mouse cannot reach it at all. Defaults to `interactive`.
+   */
+  inspectable?: boolean
   /** Board zoom, so a pointer delta in screen pixels maps back to scene units. */
   boardZoom: number
   /**
@@ -112,11 +122,14 @@ export function GraphCanvas({
   width,
   height,
   interactive,
+  inspectable,
   boardZoom,
   onViewPreview,
   onViewCommit,
   overlay,
 }: GraphCanvasProps) {
+  // Reading a coordinate is not a write, so inspection survives a read-only card.
+  const canInspect = inspectable ?? interactive
   const [hover, setHover] = useState<CurveHit | null>(null)
   const [pin, setPin] = useState<PinnedPoint | null>(null)
   const [keyboardCursor, setKeyboardCursor] = useState<{ x: number; y: number } | null>(null)
@@ -348,7 +361,9 @@ export function GraphCanvas({
     }
     // A click, not a drag: pin the coordinate under the pointer, or clear the pin
     // when there is no curve there. Blank paper must not produce a point.
-    if (!interactive) return
+    // Gated on inspection rather than on writing: pinning is local state, so a
+    // viewer who cannot pan is still allowed to read a point off a curve.
+    if (!canInspect) return
     const point = toScenePoint(event, event.currentTarget)
     if (!point) return
     const hit = hitAt(point.px, point.py)
@@ -414,12 +429,16 @@ export function GraphCanvas({
       className={`graph-canvas${interactive ? ' is-interactive' : ''}`}
       // A read-only card is `pointer-events: none` so the board stays usable
       // underneath it, but it can still take focus — which is how a viewer
-      // inspects a coordinate without a pointer.
-      tabIndex={interactive ? 0 : -1}
+      // inspects a coordinate without a pointer. Only a card that is being drawn
+      // on, where the annotation layer owns the pointer and the keys, drops out of
+      // the tab order.
+      tabIndex={canInspect ? 0 : -1}
       aria-label={
         interactive
           ? 'Graph plot. Drag to pan, scroll to zoom, click a curve to pin its coordinates. Arrow keys move the inspection cursor, Enter pins, Escape clears.'
-          : 'Graph plot.'
+          : canInspect
+            ? 'Graph plot. Click a curve to pin its coordinates. Arrow keys move the inspection cursor, Enter pins, Escape clears.'
+            : 'Graph plot.'
       }
       onWheel={handleWheel}
       onPointerDown={handlePointerDown}

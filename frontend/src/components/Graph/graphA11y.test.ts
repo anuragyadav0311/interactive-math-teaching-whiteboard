@@ -117,6 +117,23 @@ describe('the graph card', () => {
     expect(markup).not.toMatch(/<button[^>]*class="graph-drag-handle"[^>]*tabindex="-1"/)
   })
 
+  it('lets a viewer focus the plot and read a coordinate off it', () => {
+    // A viewer's card is click-through, so the keyboard is the only route to the
+    // read-out. Pinning is local state, not a write, so `can_write` is the wrong
+    // gate for it — but the label must not promise pan and zoom they cannot use.
+    const viewer = cardMarkup(specWith(['2x + 3']), false)
+    const plot = viewer.slice(
+      viewer.indexOf('class="graph-canvas'),
+      viewer.indexOf('class="graph-canvas') + 340,
+    )
+    expect(plot).toContain('tabindex="0"')
+    expect(plot).toContain('Arrow keys move the inspection cursor, Enter pins, Escape clears')
+    expect(plot).not.toContain('Drag to pan')
+
+    // The writer's plot keeps the fuller promise, and stays reachable too.
+    expect(markup).toContain('Drag to pan, scroll to zoom, click a curve to pin')
+  })
+
   it('lists the legend as a labelled list', () => {
     expect(markup).toContain('aria-label="Plotted functions"')
     expect(markup).toContain('<ul')
