@@ -121,9 +121,20 @@ export class Stack {
     this.children.push({ name: 'backend', child: backend })
     await waitForHttp(`${this.apiUrl}/health`, { label: 'backend' })
 
+    // Vite is launched through Node directly, not `npm exec`. npm would sit
+    // between the harness and the server: killing npm leaves vite orphaned, and
+    // an orphan holding the inherited stdio pipe keeps this process alive after
+    // the suite has finished — which looks exactly like a hang.
     const frontend = spawnLogged(
-      'npm',
-      ['exec', '--', 'vite', '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'],
+      process.execPath,
+      [
+        join(FRONTEND_DIR, 'node_modules', 'vite', 'bin', 'vite.js'),
+        '--host',
+        '127.0.0.1',
+        '--port',
+        String(webPort),
+        '--strictPort',
+      ],
       {
         cwd: FRONTEND_DIR,
         env: { VITE_API_URL: this.apiUrl },

@@ -41,6 +41,21 @@ function summarise() {
 async function main() {
   const stack = new Stack()
   let ok = false
+
+  // A hard ceiling. The suite is expected to finish in a couple of minutes; if
+  // it does not, printing where it got to is far more useful than a job that
+  // sits on a runner until it is cancelled.
+  const watchdog = setTimeout(() => {
+    console.error('')
+    console.error('Suite exceeded its time budget; dumping what each process said.')
+    for (const entry of stack.children ?? []) {
+      console.error(`--- ${entry.name} ---`)
+      console.error((entry.child.tail?.() ?? '').slice(-3000))
+    }
+    process.exit(1)
+  }, 8 * 60 * 1000)
+  watchdog.unref?.()
+
   try {
     console.log('Starting backend, frontend and browser…')
     await stack.start()
@@ -96,11 +111,21 @@ async function main() {
   } catch (error) {
     console.error('')
     console.error(`Suite aborted: ${error.message}`)
+    for (const entry of stack.children ?? []) {
+      console.error(`--- ${entry.name} ---`)
+      console.error((entry.child.tail?.() ?? '').slice(-2000))
+    }
     ok = false
   } finally {
+    clearTimeout(watchdog)
     await stack.stop()
   }
-  process.exitCode = ok ? 0 : 1
+
+  // Exit explicitly rather than waiting for the event loop to drain: a stray
+  // handle from a child process must not turn a finished suite into a hang.
+  console.log('')
+  console.log(ok ? 'Browser suite finished.' : 'Browser suite finished with failures.')
+  process.exit(ok ? 0 : 1)
 }
 
 await main()
