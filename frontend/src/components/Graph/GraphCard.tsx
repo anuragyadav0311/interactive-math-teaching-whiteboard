@@ -363,6 +363,10 @@ export function GraphCard({
         'graph-card',
         selected ? 'is-selected' : '',
         canWrite ? 'is-editable' : 'is-readonly',
+        // The card takes the pointer while a mark is being drawn on it. Without
+        // this a participant's highlighter falls through to the board overlay and
+        // lands *behind* the plot, where nobody can see it.
+        annotationMode ? 'is-drawing' : '',
       ]
         .filter(Boolean)
         .join(' ')}

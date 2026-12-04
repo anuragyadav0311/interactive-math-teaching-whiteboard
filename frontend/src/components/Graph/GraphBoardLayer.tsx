@@ -117,6 +117,20 @@ export function GraphBoardLayer({
   const appState = excalidrawAPI ? excalidrawAPI.getAppState() : null
   const zoom = appState?.zoom?.value ?? 1
 
+  /**
+   * Replace only *this* graph's strokes, keeping the rest.
+   *
+   * `updateMyHighlights` replaces the caller's whole list, and a card is handed
+   * only its own strokes for rendering. Forwarding that list verbatim would erase
+   * the participant's scene-space highlighting and their marks on every other
+   * graph the moment they drew on this one.
+   */
+  const updateStrokesFor = (graphId: string, next: HighlightStroke[]) => {
+    const mine = highlightMap[currentUserId]?.strokes ?? []
+    const kept = mine.filter((stroke) => stroke.graphId !== graphId)
+    onUpdateMyStrokes([...kept, ...next.filter((stroke) => stroke.graphId === graphId)])
+  }
+
   const toLocalPixel = (sceneX: number, sceneY: number) => {
     if (!appState) return { x: sceneX, y: sceneY }
     const viewport = sceneCoordsToViewportCoords({ sceneX, sceneY }, appState)
@@ -196,7 +210,7 @@ export function GraphBoardLayer({
               canHighlight={canHighlight}
               onAddAnnotation={onAddAnnotation}
               onEraseAnnotation={onEraseAnnotation}
-              onUpdateMyStrokes={onUpdateMyStrokes}
+              onUpdateMyStrokes={(strokes) => updateStrokesFor(graph.id, strokes)}
               onSelect={onSelect}
               onEdit={onEdit}
               onDelete={onDelete}

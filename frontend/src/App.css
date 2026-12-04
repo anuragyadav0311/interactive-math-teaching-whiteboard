@@ -2729,6 +2729,21 @@
   box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
 }
 
+/*
+ * …except while a mark is being drawn on the card.
+ *
+ * A read-only card is click-through so the laser and the board tools reach the
+ * canvas underneath. But the highlighter has to land *on the plot*, not behind
+ * it: a scene-space stroke is drawn under the graph layer and is invisible over
+ * a card. So the card opts back in for as long as a tool is held. The second
+ * selector is the same override for `.graph-board-layer.is-passthru`, which is
+ * otherwise more specific.
+ */
+.graph-card.is-readonly.is-drawing,
+.graph-board-layer.is-passthru .graph-card.is-drawing {
+  pointer-events: auto;
+}
+
 .graph-card.is-selected {
   border-color: var(--accent);
   box-shadow:
