@@ -8,6 +8,7 @@ refused rather than stamped.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import inspect, text
+from sqlalchemy.exc import IntegrityError
 
 from app.database.migrations import (
     SchemaMismatch,
@@ -385,41 +387,215 @@ def test_graph_annotation_migration_adds_one_column_and_preserves_every_row(
         assert row[4] == "[]"
 
 
-def test_graph_annotation_migration_adds_one_column_and_preserves_every_row(
-    tmp_path: Path,
-) -> None:
-    """0006 adds ``lessons.graph_annotations_json`` and nothing else.
+def test_a_stored_graph_spec_survives_the_annotation_migration(tmp_path: Path) -> None:
+    """The lesson's graphs must come back byte for byte, not merely non-empty.
 
-    The column is additive with a constant default, so it cannot trip the SQLite
-    rebuild hazard (migration 0004 documents that a rebuilt ``users`` table
-    cascades through ``rooms.owner_id`` and ``room_members.user_id`` and deletes
-    every room and membership). Every existing lesson must read as "no
-    annotations" — a migration cannot invent marks on a graph.
+    The row in the other annotation test stores ``[]``, which would pass even if
+    the migration rewrote the column. This one stores a real ``GraphSpec`` with a
+    curve and a parameter, and asserts the text is identical and still parses into
+    the same document — a teacher's plotted function is not the migration's to
+    reinterpret.
     """
-    engine = _engine(tmp_path, "annotations.db")
+    from tests.graph_helpers import curve, graph_spec
+
+    spec = graph_spec(
+        curves=[curve("a*sin(x)")],
+        parameters=[{"name": "a", "value": 2.5, "min": 0, "max": 5, "step": 0.5}],
+    )
+    stored = json.dumps([spec])
+
+    engine = _engine(tmp_path, "graph_spec.db")
     _at(engine, "0005_email_verification_and_join_policy")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO users (id,name,email,password_hash,role,token_version,"
+                "created_at) VALUES ('u1','Host','h@example.edu','h','MEMBER',0,"
+                "'2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO rooms (id,room_code,name,subject,owner_id,active,"
+                "board_had_content,created_at) VALUES ('r1','MATH-GRF','Graphs',"
+                "'Mathematics','u1',1,0,'2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO lessons (id,room_id,title,created_by,board_state_json,"
+                "equations_json,graphs_json,notes,created_at) VALUES ('l1','r1',"
+                "'Graph lesson','u1','[]','[]',:graphs,'','2026-01-01 00:00:00')"
+            ),
+            {"graphs": stored},
+        )
+
+    ensure_current(engine)
+
+    with engine.connect() as connection:
+        graphs_json, annotations_json = connection.execute(
+            text("SELECT graphs_json, graph_annotations_json FROM lessons WHERE id='l1'")
+        ).one()
+    assert graphs_json == stored
+    assert json.loads(graphs_json) == [spec]
+    assert annotations_json == "[]"
+
+
+def test_migration_preserves_denials_and_revoked_invitations(tmp_path: Path) -> None:
+    """A host's refusal and a revoked link must outlive the upgrade.
+
+    A denial row is what stops a declined account from re-entering through a
+    still-valid invitation, so losing it during a migration would silently undo a
+    decision a person made. A revoked invitation is the same kind of record.
+    """
+    engine = _engine(tmp_path, "denials.db")
+    _at(engine, "0004_role_neutral_accounts")
     _insert_legacy_rows(engine)
     with engine.begin() as connection:
         connection.execute(text(MEMBER_ROW))
+        connection.execute(
+            text(
+                "INSERT INTO users (id,name,email,password_hash,role,token_version,"
+                "created_at) VALUES ('u2','Declined','d@example.edu','h','STUDENT',0,"
+                "'2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO room_invitations (id,room_id,token_hash,created_by,"
+                "expires_at,revoked_at,created_at) VALUES ('i1','r1','hash-live','u1',"
+                "'2030-01-01 00:00:00',NULL,'2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO room_invitations (id,room_id,token_hash,created_by,"
+                "expires_at,revoked_at,created_at) VALUES ('i2','r1','hash-dead','u1',"
+                "'2030-01-01 00:00:00','2026-02-01 00:00:00','2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO room_join_denials (id,room_id,user_id,denied_by,denied_at)"
+                " VALUES ('d1','r1','u2','u1','2026-02-02 00:00:00')"
+            )
+        )
 
-    assert detect_revision(engine) == "0005_email_verification_and_join_policy"
     ensure_current(engine)
 
-    assert current_revision(engine) == HEAD
-    columns = {column["name"] for column in inspect(engine).get_columns("lessons")}
-    assert "graph_annotations_json" in columns
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar() == 2
+        assert (
+            connection.execute(text("SELECT COUNT(*) FROM room_invitations")).scalar() == 2
+        )
+        revoked = connection.execute(
+            text("SELECT revoked_at FROM room_invitations WHERE id='i2'")
+        ).scalar()
+        assert revoked is not None
+        denial = connection.execute(
+            text("SELECT room_id, user_id, denied_by FROM room_join_denials")
+        ).one()
+        assert tuple(denial) == ("r1", "u2", "u1")
+
+
+def test_cascades_still_fire_on_the_migrated_schema(tmp_path: Path) -> None:
+    """Deleting a room must still take everything that belonged to it.
+
+    This is the behaviour the SQLite rebuild hazard was about, so it is asserted
+    after every migration rather than assumed: foreign keys are on, and a deleted
+    room removes its members, invitations, denials, allowed domains, lesson and
+    the lesson's files — while the accounts themselves stay.
+    """
+    engine = _engine(tmp_path, "cascade.db")
+    ensure_current(engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO users (id,name,email,password_hash,role,token_version,"
+                "created_at) VALUES ('u1','Host','h@example.edu','h','MEMBER',0,"
+                "'2026-01-01 00:00:00'), ('u2','Guest','g@example.edu','h','MEMBER',0,"
+                "'2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO rooms (id,room_code,name,subject,owner_id,active,"
+                "board_had_content,created_at) VALUES ('r1','MATH-CAS','Cascade',"
+                "'Mathematics','u1',1,0,'2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO room_members (id,room_id,user_id,role,admission_status,"
+                "can_view,can_write,can_highlight,joined_at) VALUES ('m1','r1','u2',"
+                "'MEMBER','ADMITTED',1,0,1,'2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO room_invitations (id,room_id,token_hash,created_by,"
+                "expires_at,created_at) VALUES ('i1','r1','hash-1','u1',"
+                "'2030-01-01 00:00:00','2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO room_join_denials (id,room_id,user_id,denied_by,denied_at)"
+                " VALUES ('d1','r1','u2','u1','2026-01-02 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO room_allowed_domains (id,room_id,domain)"
+                " VALUES ('ad1','r1','insider.edu')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO lessons (id,room_id,title,created_by,board_state_json,"
+                "equations_json,graphs_json,notes,created_at) VALUES ('l1','r1','L',"
+                "'u1','[]','[]','[]','','2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO lesson_files (id,lesson_id,file_id,mime_type,byte_size,"
+                "content,created_at) VALUES ('f1','l1','file-1','image/png',3,"
+                "X'010203','2026-01-01 00:00:00')"
+            )
+        )
+
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM rooms WHERE id='r1'"))
 
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar() == 1
-        assert connection.execute(text("SELECT COUNT(*) FROM rooms")).scalar() == 1
-        assert connection.execute(text("SELECT COUNT(*) FROM room_members")).scalar() == 1
-        row = connection.execute(
-            text("SELECT room_id, board_state_json, equations_json, graphs_json,"
-                 " graph_annotations_json FROM lessons")
-        ).one()
-        assert row[0] == "r1"
-        assert row[1] == '[{"id":"rect-1"}]'
-        assert row[2] == '[{"id":"eq-1"}]'
-        assert row[3] == "[]"
-        # Nothing was annotated before this revision existed.
-        assert row[4] == "[]"
+        for table in (
+            "rooms",
+            "room_members",
+            "room_invitations",
+            "room_join_denials",
+            "room_allowed_domains",
+            "lessons",
+            "lesson_files",
+        ):
+            assert connection.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar() == 0, (
+                f"{table} kept a row after its room was deleted"
+            )
+        # The people are not the room's to delete.
+        assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar() == 2
+
+
+def test_foreign_keys_are_enforced_on_the_migrated_schema(tmp_path: Path) -> None:
+    """A membership for a room that does not exist must be refused, not stored."""
+    engine = _engine(tmp_path, "fk.db")
+    ensure_current(engine)
+    with pytest.raises(IntegrityError):
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO room_members (id,room_id,user_id,role,"
+                    "admission_status,can_view,can_write,can_highlight,joined_at)"
+                    " VALUES ('m1','missing','missing','MEMBER','ADMITTED',1,0,1,"
+                    "'2026-01-01 00:00:00')"
+                )
+            )
