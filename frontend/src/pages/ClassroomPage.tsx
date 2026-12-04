@@ -77,6 +77,20 @@ import {
   canEditGraphs,
   removeGraph,
 } from '../store/graphs.ts'
+import {
+  canRedo as canRedoGraph,
+  canUndo as canUndoGraph,
+  clearHistory,
+  dropGraphHistory,
+  EMPTY_HISTORY,
+  recordEntry,
+  redo as redoGraph,
+  redoLabel,
+  undo as undoGraph,
+  undoLabel,
+  type GraphHistory,
+  type GraphHistoryAction,
+} from '../store/graphHistory.ts'
 import { DEFAULT_VIEW } from '../graph/spec.ts'
 import { isGraphSpec, type AnyGraphSpec, type GraphSpec, type GraphView } from '../types/graph.ts'
 import {
@@ -104,6 +118,16 @@ const HIGHLIGHT_COLORS = [
   { name: 'Rose', hex: '#f43f5e' },
   { name: 'Green', hex: '#22c55e' },
 ]
+
+/** Render-time projection of the graph undo stack. */
+function historyView(history: GraphHistory) {
+  return {
+    canUndo: canUndoGraph(history),
+    canRedo: canRedoGraph(history),
+    undoLabel: undoLabel(history),
+    redoLabel: redoLabel(history),
+  }
+}
 
 export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const {
@@ -172,6 +196,61 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [isGraphEditorOpen, setIsGraphEditorOpen] = useState(false)
   const [editingGraphId, setEditingGraphId] = useState<string | null>(null)
   const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null)
+
+  /**
+   * Graph undo/redo lives entirely outside Excalidraw's history, so a board
+   * undo never reverts a graph and a graph undo never reverts a stroke. The ref
+   * holds the stack; the counter is only what makes the buttons re-render.
+   */
+  const graphHistoryRef = useRef<GraphHistory>(EMPTY_HISTORY)
+  /**
+   * The stack lives in the ref so the socket callbacks always see the current
+   * one instead of a captured copy. This state is the render-time projection of
+   * it — reading the ref during render is what React forbids.
+   */
+  const [graphHistoryView, setGraphHistoryView] = useState(() => historyView(EMPTY_HISTORY))
+  const syncGraphHistoryView = () =>
+    setGraphHistoryView(historyView(graphHistoryRef.current))
+
+  /**
+   * Last committed content per graph, so undo restores the state *before* a
+   * gesture rather than the preview frame the gesture ended on. A drag mutates
+   * `graphs` without a revision bump; without this map, undoing a move would
+   * restore the moved position.
+   */
+  const lastCommittedGraphRef = useRef<Map<string, AnyGraphSpec>>(new Map())
+
+  /**
+   * Graphs whose last local write the server refused as stale. Kept until the
+   * teacher chooses what to do, because a refused write is not a saved one.
+   */
+  const [graphConflicts, setGraphConflicts] = useState<Record<string, string>>({})
+
+  /**
+   * Seed the committed snapshot for a graph the first time it appears.
+   *
+   * A graph can enter the board from a lesson restore, a room snapshot or a
+   * create; only the first two bypass `recordGraphEdit`. Seeding on first
+   * appearance captures the state *before* any drag, and a drag preview keeps
+   * the same id, so it never overwrites the seed mid-gesture.
+   */
+  useEffect(() => {
+    for (const graph of graphs) {
+      if (!lastCommittedGraphRef.current.has(graph.id)) {
+        lastCommittedGraphRef.current.set(graph.id, graph)
+      }
+    }
+  }, [graphs])
+
+  /** Adopt a spec the server sent, and stop offering an undo that no longer applies. */
+  const adoptServerGraph = useCallback((incoming: AnyGraphSpec) => {
+    setGraphs((prev) => applyServerGraph(prev, incoming))
+    // Somebody else changed this graph, so "undo my last edit to it" no longer
+    // describes a state the teacher can meaningfully restore.
+    graphHistoryRef.current = dropGraphHistory(graphHistoryRef.current, incoming.id)
+    lastCommittedGraphRef.current.set(incoming.id, incoming)
+    syncGraphHistoryView()
+  }, [])
 
   const sidebarId = useId()
   const joinForm = useAccessibleForm()
@@ -459,6 +538,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     (restored: readonly AnyGraphSpec[]) => {
       graphsRef.current = [...restored]
       setGraphs([...restored])
+      // A reopened lesson is a new starting point: undoing into the previous
+      // lesson's history would apply an edit the teacher never made here.
+      graphHistoryRef.current = clearHistory()
+      lastCommittedGraphRef.current = new Map(restored.map((graph) => [graph.id, graph]))
+      syncGraphHistoryView()
       publishGraphs(restored)
     },
     [setGraphs, publishGraphs],
@@ -747,7 +831,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         if (event.type === 'GRAPH_CREATED' || event.type === 'GRAPH_UPDATED') {
           // `applyServerGraph` refuses an older revision, so a snapshot that
           // races a local edit cannot roll it back.
-          setGraphs((prev) => applyServerGraph(prev, event.payload.graph))
+          adoptServerGraph(event.payload.graph)
           return
         }
 
@@ -755,6 +839,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           // A deleted id may be created again later; let it publish again.
           publishedGraphIdsRef.current.delete(event.payload.graphId)
           setGraphs((prev) => removeGraph(prev, event.payload.graphId))
+          graphHistoryRef.current = dropGraphHistory(
+            graphHistoryRef.current,
+            event.payload.graphId,
+          )
+          lastCommittedGraphRef.current.delete(event.payload.graphId)
+          syncGraphHistoryView()
           setSelectedGraphId((current) =>
             current === event.payload.graphId ? null : current,
           )
@@ -776,6 +866,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 : graph,
             ),
           )
+          // A window change from another tab is still a remote change to this
+          // graph, so an undo that predates it must not be offered.
+          graphHistoryRef.current = dropGraphHistory(
+            graphHistoryRef.current,
+            event.payload.graphId,
+          )
+          syncGraphHistoryView()
           return
         }
 
@@ -860,7 +957,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           // stops every later edit from failing the same way.
           if (event.payload.code === 'STALE_GRAPH' && event.payload.graph) {
             const current = event.payload.graph
-            setGraphs((prev) => applyServerGraph(prev, current))
+            // The edit was refused, so the card says so. Silently reverting to
+            // the server's copy would look exactly like a successful save.
+            setGraphConflicts((prev) => ({
+              ...prev,
+              [current.id]:
+                'This graph changed elsewhere after you edited it, so your change was not saved.',
+            }))
+            adoptServerGraph(current)
           }
         }
       },
@@ -890,6 +994,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     applyPermissionEvent,
     refreshRoom,
     publishGraphs,
+    adoptServerGraph,
   ])
 
   const handleExcalidrawAPI = useCallback(
@@ -1082,6 +1187,120 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     wsClientRef.current?.sendGraphUpdated(next, baseRevision)
   }
 
+  /**
+   * Record one graph edit for undo.
+   *
+   * `before` comes from the last *committed* snapshot, not from `graphs`, so a
+   * drag or slider preview (which mutates the board without a revision bump)
+   * cannot become the state Undo restores.
+   */
+  const recordGraphEdit = (
+    graphId: string,
+    after: AnyGraphSpec | null,
+    label: string,
+  ) => {
+    // Fall back to the board when this graph has never been committed here (a
+    // lesson reopened mid-session), so the first undo still has a real `before`.
+    const before =
+      lastCommittedGraphRef.current.get(graphId) ?? graphById(graphId) ?? null
+    const next = recordEntry(graphHistoryRef.current, { graphId, before, after, label })
+    if (next !== graphHistoryRef.current) {
+      graphHistoryRef.current = next
+      syncGraphHistoryView()
+    }
+    if (after) lastCommittedGraphRef.current.set(graphId, after)
+    else lastCommittedGraphRef.current.delete(graphId)
+  }
+
+  const handleUndoGraph = () => {
+    if (!canEditGraphObjects) return
+    const result = undoGraph(graphHistoryRef.current)
+    if (!result) return
+    graphHistoryRef.current = result.history
+    syncGraphHistoryView()
+    applyGraphHistoryAction(result.action)
+  }
+
+  const handleRedoGraph = () => {
+    if (!canEditGraphObjects) return
+    const result = redoGraph(graphHistoryRef.current)
+    if (!result) return
+    graphHistoryRef.current = result.history
+    syncGraphHistoryView()
+    applyGraphHistoryAction(result.action)
+  }
+
+  /**
+   * Replay an undo/redo through the ordinary edit path, so the revision bump,
+   * the socket write and the autosave all behave exactly as they do for a fresh
+   * edit. An undo is a *new* revision, never a rewrite of history.
+   */
+  const applyGraphHistoryAction = (action: GraphHistoryAction) => {
+    if (action.type === 'update') {
+      // Bound to a const: the narrowing must survive into the state updater.
+      const spec = action.spec
+      if (!isGraphSpec(spec)) return
+      const current = graphById(action.graphId)
+      if (!current) return
+      const baseRevision = current.meta?.revision ?? 0
+      const next = applyLocalPatch([current], action.graphId, spec)[0]
+      if (!isGraphSpec(next)) return
+      setGraphs((prev) => applyLocalPatch(prev, action.graphId, spec))
+      lastCommittedGraphRef.current.set(action.graphId, next)
+      sendGraphUpdate(next, baseRevision)
+      return
+    }
+
+    if (action.type === 'create') {
+      const spec = action.spec
+      if (!isGraphSpec(spec)) return
+      setGraphs((prev) => applyCreatedGraph(prev, spec, currentUser.id))
+      if (isAuthenticated) wsClientRef.current?.sendGraphCreated(spec)
+      lastCommittedGraphRef.current.set(spec.id, spec)
+      return
+    }
+
+    const current = graphById(action.graphId)
+    if (!current) return
+    setGraphs((prev) => removeGraph(prev, action.graphId))
+    lastCommittedGraphRef.current.delete(action.graphId)
+    setSelectedGraphId((selected) => (selected === action.graphId ? null : selected))
+    if (isAuthenticated) {
+      wsClientRef.current?.sendGraphDeleted(action.graphId, current.meta?.revision ?? 0)
+    }
+  }
+
+  const dismissGraphConflict = (graphId: string) => {
+    setGraphConflicts((prev) => {
+      if (!(graphId in prev)) return prev
+      const next = { ...prev }
+      delete next[graphId]
+      return next
+    })
+  }
+
+  /** Re-apply the teacher's refused edit on top of the server's newer revision. */
+  const resolveGraphConflictWithLocal = (graphId: string) => {
+    if (!canEditGraphObjects) return
+    const mine = lastCommittedGraphRef.current.get(graphId)
+    const current = graphById(graphId)
+    dismissGraphConflict(graphId)
+    if (!mine || !current || !isGraphSpec(mine)) return
+    // The content is the teacher's; the revision must be the server's, or the
+    // write would be refused again for the same reason.
+    const next: GraphSpec = {
+      ...mine,
+      meta: {
+        createdBy: mine.meta?.createdBy ?? current.meta?.createdBy ?? '',
+        createdAt: mine.meta?.createdAt ?? current.meta?.createdAt ?? '',
+        revision: current.meta?.revision ?? 0,
+      },
+    }
+    const baseRevision = current.meta?.revision ?? 0
+    setGraphs((prev) => applyLocalPatch(prev, graphId, next))
+    sendGraphUpdate(next, baseRevision)
+  }
+
   const handleAddGraph = () => {
     if (!canEditGraphObjects) return
     setEditingGraphId(null)
@@ -1104,9 +1323,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const baseRevision = existing.meta?.revision ?? 0
       setGraphs((prev) => applyLocalPatch(prev, spec.id, spec))
       sendGraphUpdate(spec, baseRevision)
+      recordGraphEdit(spec.id, spec, 'edit graph')
     } else {
       setGraphs((prev) => applyCreatedGraph(prev, spec, currentUser.id))
       if (isAuthenticated) wsClientRef.current?.sendGraphCreated(spec)
+      recordGraphEdit(spec.id, spec, 'add graph')
     }
     setIsGraphEditorOpen(false)
     setEditingGraphId(null)
@@ -1117,6 +1338,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!canEditGraphObjects) return
     const existing = graphById(id)
     if (!existing) return
+    // Recorded before the removal so undo has the content to bring back.
+    recordGraphEdit(id, null, 'delete graph')
     setGraphs((prev) => removeGraph(prev, id))
     setSelectedGraphId(null)
     if (isAuthenticated) {
@@ -1131,6 +1354,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const view = { ...DEFAULT_VIEW }
     setGraphs((prev) => applyLocalPatch(prev, id, { view }))
     sendGraphUpdate({ ...existing, view }, existing.meta?.revision ?? 0)
+    recordGraphEdit(id, { ...existing, view }, 'reset graph window')
   }
 
   const handlePreviewGraphPlacement = (
@@ -1156,11 +1380,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const existing = graphById(id)
     if (!existing) return
     const baseRevision = existing.meta?.revision ?? 0
+    const next = { ...existing, placement: { ...existing.placement, ...placement } }
     setGraphs((prev) => applyPlacement(prev, id, placement))
-    sendGraphUpdate(
-      { ...existing, placement: { ...existing.placement, ...placement } },
-      baseRevision,
-    )
+    sendGraphUpdate(next, baseRevision)
+    recordGraphEdit(id, next, placement.width !== undefined ? 'resize graph' : 'move graph')
   }
 
   const handlePreviewGraphView = (id: string, view: GraphView) => {
@@ -1178,6 +1401,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const baseRevision = existing.meta?.revision ?? 0
     setGraphs((prev) => applyLocalPatch(prev, id, { view }))
     sendGraphUpdate({ ...existing, view }, baseRevision)
+    recordGraphEdit(id, { ...existing, view }, 'change graph window')
   }
 
   const withParameter = (spec: GraphSpec, name: string, value: number): GraphSpec => ({
@@ -1206,6 +1430,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const baseRevision = existing.meta?.revision ?? 0
     setGraphs((prev) => applyLocalPatch(prev, id, next))
     sendGraphUpdate(next, baseRevision)
+    recordGraphEdit(id, next, `set ${name}`)
   }
 
   const editingGraph = editingGraphId
@@ -1714,6 +1939,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onCommitGraphView={handleCommitGraphView}
             onPreviewGraphParameter={handlePreviewGraphParameter}
             onCommitGraphParameter={handleCommitGraphParameter}
+            canUndoGraph={graphHistoryView.canUndo}
+            canRedoGraph={graphHistoryView.canRedo}
+            undoGraphLabel={graphHistoryView.undoLabel}
+            redoGraphLabel={graphHistoryView.redoLabel}
+            onUndoGraph={handleUndoGraph}
+            onRedoGraph={handleRedoGraph}
+            graphConflicts={graphConflicts}
+            onResolveGraphConflict={resolveGraphConflictWithLocal}
+            onDismissGraphConflict={dismissGraphConflict}
             onExcalidrawAPI={handleExcalidrawAPI}
             onSceneChange={handleSceneChange}
             cursors={cursors}

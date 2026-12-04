@@ -26,10 +26,16 @@ function summarise(result: LessonExportResult): string {
           result.equationsIncluded === 1 ? '' : 's'
         }`
       : ''
+  // A graph in the file is worth stating: it is the part of the export the
+  // teacher cannot verify by looking at the strokes on the page.
+  const graphs =
+    result.graphsIncluded > 0
+      ? ` and ${result.graphsIncluded} graph${result.graphsIncluded === 1 ? '' : 's'}`
+      : ''
   const range = result.pageRange
     ? ` (board pages ${result.pageRange.from}–${result.pageRange.to} of ${result.boardPageCount})`
     : ''
-  return `Exported ${pages}${equations}${range}.`
+  return `Exported ${pages}${equations}${graphs}${range}.`
 }
 
 /**

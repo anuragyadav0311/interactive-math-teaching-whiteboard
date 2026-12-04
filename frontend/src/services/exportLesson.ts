@@ -471,6 +471,12 @@ export async function exportLessonToPdf(
 
   // Graphs are re-derived from their specs at this scale, not upscaled from the
   // card, so axis labels stay legible on the page.
+  //
+  // They are composited onto the whole scene raster *before* pagination, which
+  // is what makes a graph that straddles a page boundary behave predictably: it
+  // is cut at exactly the same seam as the strokes, images and equations beside
+  // it, and each page shows its own half at the board's own scale. Compositing
+  // after pagination would instead duplicate or re-flow the card per page.
   const graphResult = await compositeGraphs(
     sceneCanvas,
     input.graphs,

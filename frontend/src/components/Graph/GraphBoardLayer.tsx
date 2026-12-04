@@ -20,6 +20,15 @@ interface GraphBoardLayerProps {
   onCommitView: (id: string, view: GraphView) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
   onCommitParameter: (id: string, name: string, value: number) => void
+  canUndo: boolean
+  canRedo: boolean
+  undoLabel: string | null
+  redoLabel: string | null
+  onUndo: () => void
+  onRedo: () => void
+  conflicts: Record<string, string>
+  onResolveConflict: (id: string) => void
+  onDismissConflict: (id: string) => void
 }
 
 /**
@@ -47,6 +56,15 @@ export function GraphBoardLayer({
   onCommitView,
   onPreviewParameter,
   onCommitParameter,
+  canUndo,
+  canRedo,
+  undoLabel,
+  redoLabel,
+  onUndo,
+  onRedo,
+  conflicts,
+  onResolveConflict,
+  onDismissConflict,
 }: GraphBoardLayerProps) {
   const [, setViewportTick] = useState(0)
 
@@ -149,6 +167,15 @@ export function GraphBoardLayer({
               onCommitView={onCommitView}
               onPreviewParameter={onPreviewParameter}
               onCommitParameter={onCommitParameter}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              undoLabel={undoLabel}
+              redoLabel={redoLabel}
+              onUndo={onUndo}
+              onRedo={onRedo}
+              conflict={conflicts[graph.id] ?? null}
+              onResolveConflict={() => onResolveConflict(graph.id)}
+              onDismissConflict={() => onDismissConflict(graph.id)}
             />
           </div>
         )

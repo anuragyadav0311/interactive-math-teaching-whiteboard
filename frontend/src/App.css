@@ -2816,6 +2816,84 @@
   color: var(--danger);
 }
 
+.graph-mini-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  border-color: var(--border-soft);
+  color: var(--text-strong);
+}
+
+.graph-mini-btn.is-primary {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/*
+ * Stale-revision conflict strip.
+ *
+ * Overlaid rather than laid out: the card is a fixed-size board object, so a
+ * banner that pushed the plot down would move every curve on the board.
+ */
+.graph-conflict {
+  position: absolute;
+  inset-block-start: 34px;
+  inset-inline: 8px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
+}
+
+.graph-conflict-message {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--text-strong);
+}
+
+.graph-conflict-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.graph-zoom {
+  /* Top-right: the bottom edge carries the x-axis labels and the bottom-right
+     corner carries the resize handle. */
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.graph-zoom-btn {
+  appearance: none;
+  inline-size: 22px;
+  block-size: 22px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.graph-zoom-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
 
 .graph-card-body {
   position: relative;

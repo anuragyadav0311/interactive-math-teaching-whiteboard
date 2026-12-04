@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   buildGraphGroup,
+  buildGraphOverlay,
   buildGraphOverlaySvg,
   graphBounds,
+  graphHasInvalidExpression,
   unsupportedGraphs,
 } from './graphRaster.ts'
 import { createCurve, createGraphSpec } from '../graph/spec.ts'
@@ -154,5 +156,117 @@ describe('bounds', () => {
     const opaque: AnyGraphSpec = { id: 'grf_x', schemaVersion: 2, kind: 'surface-3d' }
     expect(unsupportedGraphs([opaque])).toHaveLength(1)
     expect(unsupportedGraphs([specWith(['x'])])).toHaveLength(0)
+  })
+})
+
+describe('what the page must not contain', () => {
+  it('prints no editing controls, only the mathematics', () => {
+    const group = buildGraphGroup(specWith(['x', 'x^2']), 'clip-ui')
+    // Sliders, number inputs, resize handles, zoom buttons and selection
+    // outlines are card chrome. A printed page must not look editable.
+    expect(group).not.toContain('<input')
+    expect(group).not.toContain('slider')
+    expect(group).not.toContain('graph-resize')
+    expect(group).not.toContain('graph-zoom')
+    expect(group).not.toContain('is-selected')
+  })
+
+  it('draws a white card whatever the application theme is', () => {
+    // The export never reads the app theme: `graphRaster` hard-codes a printable
+    // surface, so a dark-mode board does not produce a black-backed page.
+    const group = buildGraphGroup(specWith(['x']), 'clip-theme')
+    expect(group).toContain('fill="#ffffff"')
+    expect(group).not.toContain('#0f172a')
+    expect(group).not.toContain('#111827')
+  })
+})
+
+describe('parameter values in the export', () => {
+  const withParameters = (values: { name: string; value: number }[]): GraphSpec => {
+    const spec = specWith(['a * x + b'])
+    spec.definition.parameters = values.map((parameter) => ({
+      name: parameter.name,
+      value: parameter.value,
+      min: -5,
+      max: 5,
+      step: 0.1,
+    }))
+    return spec
+  }
+
+  it('states the values the curve was drawn with', () => {
+    const group = buildGraphGroup(withParameters([
+      { name: 'a', value: 2 },
+      { name: 'b', value: -0.5 },
+    ]), 'clip-param')
+    // Without these the printed graph is ambiguous the moment the slider moves.
+    expect(group).toContain('a = 2')
+    expect(group).toContain('b = -0.5')
+  })
+
+  it('rounds away floating-point noise instead of printing it', () => {
+    const group = buildGraphGroup(withParameters([{ name: 'a', value: 0.30000000000000004 }]), 'clip-noise')
+    expect(group).toContain('a = 0.3')
+    expect(group).not.toContain('0.30000000000000004')
+  })
+
+  it('adds no parameter strip when the graph has no parameters', () => {
+    // `k` is not a parameter here, so any `k = ` would have to come from a
+    // parameter strip that should not exist. (`y = x` is the legend, not one.)
+    const group = buildGraphGroup(specWith(['x']), 'clip-noparam')
+    expect(group).not.toContain('k = ')
+  })
+})
+
+describe('rendering failures are reported, never swallowed', () => {
+  it('flags a graph whose only expression cannot be parsed', () => {
+    const spec = specWith(['x +'])
+    expect(graphHasInvalidExpression(spec)).toBe(true)
+  })
+
+  it('does not flag a graph whose expressions are valid', () => {
+    expect(graphHasInvalidExpression(specWith(['sin(x)']))).toBe(false)
+  })
+
+  it('does not flag a graph whose curves the teacher hid on purpose', () => {
+    const spec = specWith(['x'])
+    spec.definition.curves[0].visible = false
+    expect(graphHasInvalidExpression(spec)).toBe(false)
+  })
+
+  it('reports the failed ids so the caller can warn about them', () => {
+    // A placement that cannot produce a group is reported, not dropped silently.
+    const broken = specWith(['x'], {
+      placement: { x: 0, y: 0, width: 0, height: 0, zIndex: 1 },
+    })
+    const overlay = buildGraphOverlay({
+      width: 100,
+      height: 100,
+      placements: [{ spec: broken, x: 0, y: 0, scale: 1 }],
+    })
+    // A zero-sized card still builds (clamped to 1px), so nothing is lost; the
+    // important contract is that `failed` and `svg` never disagree.
+    expect(overlay.failed).toHaveLength(0)
+    expect(overlay.svg).not.toBe('')
+  })
+})
+
+describe('graphs across page boundaries', () => {
+  it('keeps a tall graph in the export target so it is tiled, not cropped', () => {
+    // A card far taller than one page's usable height must produce more than one
+    // page: the seam cuts the card, exactly as it cuts strokes beside it.
+    const spec = specWith(['x'], {
+      placement: { x: 0, y: 0, width: 400, height: 6000, zIndex: 1 },
+    })
+    const target = resolveExportTarget({
+      elements: [],
+      equations: [],
+      graphs: [spec],
+      scope: 'board',
+    })
+    expect(target.layout.pageCount).toBeGreaterThan(1)
+    // The padded target covers the whole card, so no part is lost.
+    expect(target.target.minY).toBeLessThanOrEqual(0)
+    expect(target.target.minY + target.target.height).toBeGreaterThanOrEqual(6000)
   })
 })

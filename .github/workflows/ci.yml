@@ -68,6 +68,42 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+  browser:
+    name: Browser (graph scenarios against a real stack)
+    runs-on: ubuntu-latest
+    # The suite starts its own backend, frontend, database and browser; nothing
+    # is reused from another job.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install backend into backend/.venv
+        working-directory: backend
+        # The harness looks for the virtualenv at this exact path.
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/pip install --require-hashes -r requirements.lock
+
+      - name: Install frontend from lockfile
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run the graph browser suite
+        env:
+          # GitHub's Ubuntu image ships Chrome at this path.
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node e2e/run.mjs
+
   dependency-drift:
     name: Dependency drift report (non-blocking)
     runs-on: ubuntu-latest

@@ -66,6 +66,17 @@ interface ExcalidrawWrapperProps {
   onCommitGraphView: (id: string, view: GraphView) => void
   onPreviewGraphParameter: (id: string, name: string, value: number) => void
   onCommitGraphParameter: (id: string, name: string, value: number) => void
+  /** Graph-scoped undo, kept apart from Excalidraw's own history. */
+  canUndoGraph: boolean
+  canRedoGraph: boolean
+  undoGraphLabel: string | null
+  redoGraphLabel: string | null
+  onUndoGraph: () => void
+  onRedoGraph: () => void
+  /** Graph id → message for a write the server refused as stale. */
+  graphConflicts: Record<string, string>
+  onResolveGraphConflict: (id: string) => void
+  onDismissGraphConflict: (id: string) => void
   onUpdateMyHighlights: (nextStrokes: HighlightStroke[]) => void
   onPreviewEquationMove: (id: string, x: number, y: number) => void
   onCommitEquationUpdate: (
@@ -117,6 +128,15 @@ export default function ExcalidrawWrapper({
   onCommitGraphView,
   onPreviewGraphParameter,
   onCommitGraphParameter,
+  canUndoGraph,
+  canRedoGraph,
+  undoGraphLabel,
+  redoGraphLabel,
+  onUndoGraph,
+  onRedoGraph,
+  graphConflicts,
+  onResolveGraphConflict,
+  onDismissGraphConflict,
   onUpdateMyHighlights,
   onPreviewEquationMove,
   onCommitEquationUpdate,
@@ -274,6 +294,15 @@ export default function ExcalidrawWrapper({
           onCommitView={onCommitGraphView}
           onPreviewParameter={onPreviewGraphParameter}
           onCommitParameter={onCommitGraphParameter}
+          canUndo={canUndoGraph}
+          canRedo={canRedoGraph}
+          undoLabel={undoGraphLabel}
+          redoLabel={redoGraphLabel}
+          onUndo={onUndoGraph}
+          onRedo={onRedoGraph}
+          conflicts={graphConflicts}
+          onResolveConflict={onResolveGraphConflict}
+          onDismissConflict={onDismissGraphConflict}
         />
 
         <EquationBoardLayer

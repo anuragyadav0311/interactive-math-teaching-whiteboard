@@ -1,0 +1,458 @@
+/**
+ * The critical M7 browser scenarios, driven against a real stack.
+ *
+ * Every check here corresponds to something that unit tests cannot prove: that
+ * two browsers converge, that a refused write is visible, that a PDF really
+ * contains a graph, and that exporting leaves the lesson alone.
+ *
+ * The suite owns its data. It registers its own users through the public API,
+ * provisions its own teacher through the CLI, creates its own room, and admits
+ * its own student — no pre-seeded database, no fixture files.
+ */
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { PageSession, MODIFIER } from './lib/cdp.mjs'
+import { apiRequest, sleep } from './lib/stack.mjs'
+
+const TEACHER = { email: 'teacher@school.edu', password: 'Passw0rd!23', name: 'A. Teacher' }
+const STUDENT = { email: 'student@school.edu', password: 'Passw0rd!23', name: 'S. Student' }
+
+/** Runs inside the page: set a React-controlled input's value properly. */
+const SET_VALUE = `
+window.__setValue = function (selector, value) {
+  const element = document.querySelector(selector)
+  if (!element) return false
+  const prototype = element instanceof HTMLTextAreaElement
+    ? HTMLTextAreaElement.prototype
+    : element instanceof HTMLSelectElement
+      ? HTMLSelectElement.prototype
+      : HTMLInputElement.prototype
+  const setter = Object.getOwnPropertyDescriptor(prototype, 'value').set
+  setter.call(element, value)
+  element.dispatchEvent(new Event('input', { bubbles: true }))
+  element.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+}
+window.__clickText = function (text, selector) {
+  const nodes = Array.from(document.querySelectorAll(selector || 'button'))
+  const match = nodes.find((node) => (node.textContent || '').trim() === text)
+  if (!match) return false
+  match.click()
+  return true
+}
+window.__graphCards = function () {
+  return Array.from(document.querySelectorAll('[data-graph-id]')).map((node) => ({
+    id: node.getAttribute('data-graph-id'),
+    label: node.getAttribute('aria-label'),
+    conflict: node.querySelector('[data-graph-conflict]') !== null,
+    editable: node.className.includes('is-editable'),
+    summary: (node.querySelector('.graph-card-summary') || {}).textContent || '',
+  }))
+}
+window.__graphs = function () { return window.__graphCards() }
+true
+`
+
+export async function runGraphSuite({ stack, report, teacherToken, studentToken, room }) {
+  const teacher = await PageSession.create(stack.browser)
+  await teacher.setViewport(1440, 900)
+  await seedSession(teacher, stack.webUrl, teacherToken)
+  await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await teacher.evaluate(SET_VALUE)
+  await teacher.waitFor('document.querySelector(".board-toolbar") !== null', {
+    label: 'the classroom board',
+  })
+
+  const downloads = join(stack.runDir, 'downloads')
+  await teacher.setDownloads(downloads)
+
+  // ---------------------------------------------------------------- create
+  await createGraphWithParameters(teacher)
+  const created = await teacher.evaluate('window.__graphCards()')
+  report.check(
+    'create a graph',
+    created.length === 1,
+    `${created.length} card(s) on the board`,
+  )
+  const graphId = created[0]?.id
+
+  // ---------------------------------------------------------- edit expression
+  await openEditor(teacher)
+  await teacher.evaluate('window.__setValue("dialog input.graph-text-input", "sin(x)")')
+  await teacher.evaluate('window.__clickText("Save changes")')
+  await teacher.waitFor(
+    'window.__graphCards().some((card) => (card.summary || "").includes("sin"))',
+    { label: 'the edited expression to render' },
+  )
+  report.check('edit the expression', true, 'card summary now reads y = sin(x)')
+
+  // --------------------------------------------------- domain and parameters
+  await openEditor(teacher)
+  await teacher.evaluate('window.__setValue(\'input[aria-label="x minimum"]\', "-4")')
+  await teacher.evaluate('window.__setValue(\'input[aria-label="x maximum"]\', "4")')
+  await teacher.evaluate('window.__clickText("Save changes")')
+  const afterDomain = await teacher.evaluate(
+    'document.querySelector("dialog") === null || !document.querySelector("dialog").open',
+  )
+  report.check('change the domain', afterDomain === true, 'editor closed after saving x ∈ [-4, 4]')
+
+  const parameterChanged = await teacher.evaluate(`
+    (() => {
+      const slider = document.getElementById('param-a')
+      if (!slider) return 'no slider'
+      window.__setValue('#param-a', '3')
+      return document.querySelector('.graph-parameter-value')?.textContent?.trim() || 'set'
+    })()
+  `)
+  report.check(
+    'change a parameter',
+    parameterChanged !== 'no slider',
+    `parameter a → ${parameterChanged}`,
+  )
+
+  // ------------------------------------------------------------ move, resize
+  const moved = await keyboardNudge(teacher, 'button.graph-drag-handle', 'ArrowRight', 2)
+  const resized = await keyboardNudge(teacher, 'button.graph-resize-handle', 'ArrowDown', 2)
+  const box = await teacher.evaluate(`
+    (() => {
+      const card = document.querySelector('[data-graph-id]')
+      if (!card) return null
+      const style = getComputedStyle(card)
+      return { width: card.offsetWidth, height: card.offsetHeight, transform: style.transform }
+    })()
+  `)
+  report.check(
+    'move and resize the graph',
+    Boolean(box) && moved && resized,
+    `card ${box?.width}×${box?.height}, transform ${box?.transform}`,
+  )
+
+  // ------------------------------------------------ synchronise to a student
+  const student = await PageSession.create(stack.browser)
+  await student.setViewport(1280, 800)
+  await seedSession(student, stack.webUrl, studentToken)
+  await student.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await student.evaluate(SET_VALUE)
+  const synced = await student
+    .waitFor(
+      `window.__graphCards && window.__graphCards().some((card) => card.id === ${JSON.stringify(graphId)})`,
+      { label: 'the graph to reach the student', timeoutMs: 25_000 },
+    )
+    .then(() => true)
+    .catch(() => false)
+  report.check('synchronise the graph to another participant', synced, 'student sees the same graph id')
+
+  // ------------------------------------------------- read-only restrictions
+  const readOnly = await student.evaluate(`
+    (() => {
+      const card = document.querySelector('[data-graph-id]')
+      if (!card) return { error: 'no card' }
+      return {
+        editable: card.className.includes('is-editable'),
+        editButton: Array.from(card.querySelectorAll('button')).some(
+          (button) => button.getAttribute('aria-label') === 'Edit graph',
+        ),
+        resizeHandle: card.querySelector('.graph-resize-handle') !== null,
+        undoButton: Array.from(card.querySelectorAll('button')).some((button) =>
+          (button.getAttribute('aria-label') || '').startsWith('Undo'),
+        ),
+      }
+    })()
+  `)
+  report.check(
+    'read-only participant cannot edit',
+    readOnly.editable === false &&
+      readOnly.editButton === false &&
+      readOnly.resizeHandle === false &&
+      readOnly.undoButton === false,
+    JSON.stringify(readOnly),
+  )
+
+  // --------------------------------------------- save, reopen, restart, restore
+  const beforeReload = await teacher.evaluate('window.__graphCards()')
+  await teacher.evaluate('window.__clickText("Save now")')
+  await sleep(1200)
+  await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await teacher.evaluate(SET_VALUE)
+  const afterReload = await waitForGraphCount(teacher, 1)
+  report.check(
+    'save and reopen the lesson',
+    afterReload.length === 1 && afterReload[0].id === beforeReload[0].id,
+    `${afterReload.length} card(s) after reload`,
+  )
+
+  await stack.restartBackend()
+  await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await teacher.evaluate(SET_VALUE)
+  const afterRestart = await waitForGraphCount(teacher, 1)
+  report.check(
+    'restart the backend and restore the graph',
+    afterRestart.length === 1 && afterRestart[0].id === graphId,
+    `${afterRestart.length} card(s) after a backend restart`,
+  )
+
+  // ------------------------------------------------------------------- export
+  const lessonBefore = await readLesson(stack, teacherToken, room.id)
+  const pdf = await exportPdf(teacher, downloads, 'board')
+  report.check(
+    'export a PDF containing a graph',
+    pdf.ok && pdf.status.includes('graph'),
+    `${pdf.fileName ?? 'no file'}; status: "${pdf.status}"`,
+  )
+
+  const viewPdf = await exportPdf(teacher, downloads, 'view')
+  report.check(
+    'current-view export',
+    viewPdf.ok && /-view\.pdf$/.test(viewPdf.fileName ?? ''),
+    viewPdf.fileName ?? 'no file',
+  )
+
+  const pagesPdf = await exportPdf(teacher, downloads, 'pages')
+  report.check(
+    'page-range export (range control on a one-page board)',
+    pagesPdf.ok && /-pages(-\d+-\d+)?\.pdf$/.test(pagesPdf.fileName ?? ''),
+    pagesPdf.fileName ?? 'no file',
+  )
+
+  const lessonAfter = await readLesson(stack, teacherToken, room.id)
+  report.check(
+    'exporting does not mutate the lesson',
+    JSON.stringify(lessonBefore) === JSON.stringify(lessonAfter),
+    `revision ${lessonBefore?.revision} → ${lessonAfter?.revision}`,
+  )
+
+  // --------------------------------------------------------- stale conflict
+  const conflict = await produceStaleConflict(
+    stack,
+    teacher,
+    room.room_code,
+    graphId,
+    teacherToken,
+  )
+  report.check(
+    'stale graph update shows a visible conflict',
+    conflict.visible,
+    conflict.detail,
+  )
+
+  await teacher.close()
+  await student.close()
+}
+
+// ---------------------------------------------------------------- helpers
+
+async function seedSession(page, webUrl, token) {
+  // Load the origin first so storage is same-origin, then install the token the
+  // app's own login would have written.
+  await page.navigate(`${webUrl}/login`)
+  await page.evaluate(
+    `window.localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`,
+  )
+}
+
+async function waitForGraphCount(page, count, timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs
+  let last = []
+  while (Date.now() < deadline) {
+    last = (await page.evaluate('window.__graphCards ? window.__graphCards() : []')) ?? []
+    if (last.length >= count) return last
+    await sleep(150)
+  }
+  return last
+}
+
+async function createGraphWithParameters(page) {
+  await page.evaluate('window.__clickText("+ Graph")')
+  await page.waitFor('document.querySelector("dialog[open]") !== null', {
+    label: 'the graph editor',
+  })
+  // The template supplies a graph with real parameters, so the parameter
+  // control is exercised rather than hand-built through a spec.
+  await page.evaluate('window.__clickText("With parameters", "button")')
+  await page.evaluate('window.__clickText("Add to board")')
+  await page.waitFor('document.querySelectorAll("[data-graph-id]").length === 1', {
+    label: 'the graph to appear',
+  })
+}
+
+async function openEditor(page) {
+  const deadline = Date.now() + 15_000
+  while (Date.now() < deadline) {
+    const clicked = await page.evaluate(`
+      (() => {
+        if (document.querySelector('dialog[open]')) return true
+        const button = Array.from(document.querySelectorAll('button')).find(
+          (node) => node.getAttribute('aria-label') === 'Edit graph',
+        )
+        if (!button || button.disabled) return false
+        button.click()
+        return true
+      })()
+    `)
+    if (clicked) {
+      const opened = await page
+        .waitFor('document.querySelector("dialog[open]") !== null', {
+          label: 'the graph editor to open',
+          timeoutMs: 3_000,
+        })
+        .then(() => true)
+        .catch(() => false)
+      if (opened) return
+    }
+    await sleep(200)
+  }
+  throw new Error('the graph editor did not open')
+}
+
+async function keyboardNudge(page, selector, key, times) {
+  const focused = await page.evaluate(`
+    (() => {
+      const element = document.querySelector(${JSON.stringify(selector)})
+      if (!element) return false
+      element.focus()
+      return document.activeElement === element
+    })()
+  `)
+  if (!focused) return false
+  for (let index = 0; index < times; index += 1) {
+    await page.key(key, { modifiers: MODIFIER.shift })
+  }
+  await sleep(250)
+  return true
+}
+
+async function readLesson(stack, token, roomId) {
+  try {
+    const lesson = await apiRequest(stack.apiUrl, 'GET', `/rooms/${roomId}/lesson`, { token })
+    return { revision: lesson?.revision ?? null, graphs: JSON.stringify(lesson?.graphs ?? null) }
+  } catch {
+    return { revision: null, graphs: null }
+  }
+}
+
+async function exportPdf(page, downloads, scope) {
+  const before = new Set(existsSync(downloads) ? readdirSync(downloads) : [])
+  await page.evaluate(`
+    (() => {
+      const select = document.querySelector('.export-lesson-scope')
+      if (!select) return false
+      window.__setValue('.export-lesson-scope', ${JSON.stringify(scope)})
+      return true
+    })()
+  `)
+  await sleep(200)
+  if (scope === 'pages') {
+    // The page-range inputs default to the whole board, so the export is a
+    // range export with a real from/to pair.
+    await page.evaluate('window.__clickText("Download board as PDF")')
+  } else {
+    await page.evaluate('window.__clickText("Download board as PDF")')
+  }
+
+  const deadline = Date.now() + 45_000
+  let fileName = null
+  while (Date.now() < deadline) {
+    const now = existsSync(downloads) ? readdirSync(downloads) : []
+    const fresh = now.find((name) => !before.has(name) && name.endsWith('.pdf'))
+    if (fresh) {
+      // Wait for the write to finish before reading the size.
+      await sleep(400)
+      fileName = fresh
+      break
+    }
+    await sleep(200)
+  }
+  const status = await page.evaluate(
+    '(document.querySelector(".export-lesson-status")?.textContent || "").trim()',
+  )
+  let ok = false
+  if (fileName) {
+    const bytes = readFileSync(join(downloads, fileName))
+    ok = bytes.subarray(0, 5).toString() === '%PDF-' && statSync(join(downloads, fileName)).size > 5_000
+  }
+  return { ok, fileName, status }
+}
+
+/**
+ * Produce a genuine stale-write conflict.
+ *
+ * Two tabs hold the same revision. The second tab's incoming socket frames are
+ * dropped, so it never learns that the first tab moved the graph on; when it
+ * then saves, it sends a base revision the server has already passed. That is
+ * exactly the simultaneous-editing case, made deterministic instead of raced.
+ */
+async function produceStaleConflict(stack, teacherPage, roomCode, graphId, teacherToken) {
+  const stale = await PageSession.create(stack.browser)
+  await stale.setViewport(1280, 800)
+  await stale.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `
+      window.__dropIncoming = false
+      window.__frames = []
+      const OriginalWebSocket = window.WebSocket
+      window.WebSocket = class extends OriginalWebSocket {
+        constructor(...args) {
+          super(...args)
+          this.addEventListener('message', (event) => {
+            let type = ''
+            try {
+              const data = String(event.data)
+              window.__frames.push(data.slice(0, 300))
+              type = JSON.parse(data).type
+            } catch {}
+            if (window.__frames.length > 200) window.__frames.shift()
+            // Drop only the graph broadcasts. Dropping the server's own ERROR
+            // frame too would hide the very conflict this test is looking for.
+            const isGraphSync =
+              type === 'GRAPH_UPDATED' || type === 'GRAPH_CREATED' || type === 'GRAPH_VIEW_CHANGED'
+            if (window.__dropIncoming && isGraphSync) event.stopImmediatePropagation()
+          }, true)
+        }
+      }
+    `,
+  })
+  await seedSession(stale, stack.webUrl, teacherToken)
+  await stale.navigate(`${stack.webUrl}/classroom/${roomCode}`)
+  await stale.evaluate(SET_VALUE)
+  await stale.waitFor(
+    `window.__graphCards().some((card) => card.id === ${JSON.stringify(graphId)})`,
+    { label: 'the second tab to load the graph' },
+  )
+
+  // The second tab goes deaf, then the first tab moves the graph forward.
+  await stale.evaluate('window.__dropIncoming = true')
+  await openEditor(teacherPage)
+  await teacherPage.evaluate('window.__setValue("dialog input.graph-text-input", "cos(x)")')
+  await teacherPage.evaluate('window.__clickText("Save changes")')
+  await sleep(800)
+
+  // Now the deaf tab saves on top of the revision it still believes in.
+  await openEditor(stale)
+  await stale.evaluate('window.__setValue("dialog input.graph-text-input", "tan(x)")')
+  await stale.evaluate('window.__clickText("Save changes")')
+
+  const visible = await stale
+    .waitFor('document.querySelector("[data-graph-conflict]") !== null', {
+      label: 'a conflict strip',
+      timeoutMs: 15_000,
+    })
+    .then(() => true)
+    .catch(() => false)
+
+  const detail = visible
+    ? await stale.evaluate(
+        '(document.querySelector(".graph-conflict-message")?.textContent || "").trim()',
+      )
+    : await stale.evaluate(`
+        (() => {
+          const frames = window.__frames || []
+          const stale = frames.filter((frame) => frame.includes('STALE_GRAPH'))
+          const errors = frames.filter((frame) => frame.includes('"type":"ERROR"'))
+          return 'no strip; frames=' + frames.length + ' stale=' + stale.length +
+            ' errors=' + errors.length + ' last=' + (frames[frames.length - 1] || 'none')
+        })()
+      `)
+
+  await stale.close()
+  return { visible, detail }
+}

@@ -1,5 +1,6 @@
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { GraphEditor } from './GraphEditor.tsx'
 import { GraphCard } from './GraphCard.tsx'
@@ -55,6 +56,15 @@ function cardMarkup(spec: GraphSpec, canWrite = true): string {
       onCommitView: noop,
       onPreviewParameter: noop,
       onCommitParameter: noop,
+      canUndo: false,
+      canRedo: false,
+      undoLabel: null,
+      redoLabel: null,
+      onUndo: noop,
+      onRedo: noop,
+      conflict: null,
+      onResolveConflict: noop,
+      onDismissConflict: noop,
     }),
   )
 }
@@ -81,7 +91,9 @@ describe('the graph card', () => {
     for (const label of [
       'aria-label="Edit graph"',
       'aria-label="Delete graph"',
-      'aria-label="Reset graph view"',
+      'aria-label="Fit graph to its curves"',
+      'aria-label="Zoom in"',
+      'aria-label="Zoom out"',
       'aria-label="Move graph y = 2x + 3. Use arrow keys to nudge."',
     ]) {
       expect(markup).toContain(label)
@@ -161,5 +173,25 @@ describe('theme independence', () => {
     const markup = cardMarkup(specWith(['sin(x)']))
     expect(markup).not.toContain('color: #000')
     expect(markup).not.toContain('fill="#000"')
+  })
+})
+
+describe('honest labels', () => {
+  it('never promises an aspect-ratio lock or equal units', () => {
+    // The stored field is `lockAspect`, but the behaviour only ties the two axis
+    // zoom levels together — it does not force equal units. Wording that claimed
+    // otherwise would be a promise the renderer never keeps.
+    const markup = editorMarkup().toLowerCase()
+    expect(markup).not.toContain('lock aspect')
+    expect(markup).not.toContain('equal units')
+  })
+
+  it('describes the axis-zoom link as what it actually does', () => {
+    // The control lives behind the "More options" disclosure, which is internal
+    // state and not reachable from a static render, so the wording is read from
+    // the component that owns it.
+    const source = readFileSync('src/components/Graph/GraphEditor.tsx', 'utf8')
+    expect(source).toContain('Zoom both axes together')
+    expect(source.toLowerCase()).not.toContain('lock aspect')
   })
 })

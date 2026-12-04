@@ -1,0 +1,167 @@
+/**
+ * Undo/redo for graph edits, deliberately separate from Excalidraw's history.
+ *
+ * Why not reuse Excalidraw's undo? Because a graph is not a scene element. It
+ * lives in its own versioned store, is written to the server as a graph update,
+ * and never enters `elements`. Pushing graph changes into Excalidraw's history
+ * would mean either (a) inventing invisible scene elements to carry them, which
+ * corrupts the saved scene, or (b) intercepting the global Cmd+Z, which is what
+ * the requirement forbids: a teacher undoing a stroke must not silently revert a
+ * graph, and vice versa.
+ *
+ * So this module owns a small, per-graph history and returns an *action* rather
+ * than mutating anything. The caller applies the action through the same paths a
+ * normal edit uses, which is what keeps revisions, autosave and the socket
+ * consistent. Nothing here touches React, the DOM or the network.
+ */
+
+import { isGraphSpec, type AnyGraphSpec } from '../types/graph.ts'
+
+export interface GraphHistoryEntry {
+  graphId: string
+  /** The graph as it was before the edit; `null` when it did not exist yet. */
+  before: AnyGraphSpec | null
+  /** The graph as it was after the edit; `null` when the edit deleted it. */
+  after: AnyGraphSpec | null
+  /** Shown in the control's title, so an undo says what it will undo. */
+  label: string
+}
+
+export interface GraphHistory {
+  past: GraphHistoryEntry[]
+  future: GraphHistoryEntry[]
+}
+
+/** What applying an undo/redo should do. Applied by the caller, not here. */
+export type GraphHistoryAction =
+  | { type: 'update'; graphId: string; spec: AnyGraphSpec }
+  | { type: 'create'; graphId: string; spec: AnyGraphSpec }
+  | { type: 'delete'; graphId: string }
+
+export const EMPTY_HISTORY: GraphHistory = { past: [], future: [] }
+
+/**
+ * Bounded so a long session cannot grow without limit. The oldest entry is
+ * dropped first, which is what a text editor does too.
+ */
+export const MAX_HISTORY = 50
+
+export function canUndo(history: GraphHistory): boolean {
+  return history.past.length > 0
+}
+
+export function canRedo(history: GraphHistory): boolean {
+  return history.future.length > 0
+}
+
+/** The label of the edit an undo would revert, for the button title. */
+export function undoLabel(history: GraphHistory): string | null {
+  const entry = history.past[history.past.length - 1]
+  return entry ? entry.label : null
+}
+
+export function redoLabel(history: GraphHistory): string | null {
+  const entry = history.future[history.future.length - 1]
+  return entry ? entry.label : null
+}
+
+/**
+ * Record an edit. A no-op edit (the spec did not actually change) is dropped, so
+ * pressing Undo after a click that changed nothing does not appear to do
+ * nothing.
+ */
+export function recordEntry(
+  history: GraphHistory,
+  entry: GraphHistoryEntry,
+): GraphHistory {
+  if (sameSnapshot(entry.before, entry.after)) return history
+  const past = [...history.past, entry]
+  return {
+    past: past.length > MAX_HISTORY ? past.slice(past.length - MAX_HISTORY) : past,
+    // A fresh edit invalidates the redo branch, exactly like a text editor.
+    future: [],
+  }
+}
+
+export function undo(
+  history: GraphHistory,
+): { history: GraphHistory; action: GraphHistoryAction; label: string } | null {
+  const entry = history.past[history.past.length - 1]
+  if (!entry) return null
+  return {
+    history: {
+      past: history.past.slice(0, -1),
+      future: [...history.future, entry],
+    },
+    action: actionFor(entry, 'before'),
+    label: entry.label,
+  }
+}
+
+export function redo(
+  history: GraphHistory,
+): { history: GraphHistory; action: GraphHistoryAction; label: string } | null {
+  const entry = history.future[history.future.length - 1]
+  if (!entry) return null
+  return {
+    history: {
+      past: [...history.past, entry],
+      future: history.future.slice(0, -1),
+    },
+    action: actionFor(entry, 'after'),
+    label: entry.label,
+  }
+}
+
+/**
+ * Forget a graph's history.
+ *
+ * Called when the server replaces a graph: once somebody else has changed it,
+ * "undo my last edit to it" no longer describes a well-defined state, and
+ * replaying an old snapshot over their work would be a silent overwrite. The
+ * entry is dropped rather than retargeted, so Undo never does something the
+ * teacher did not ask for.
+ */
+export function dropGraphHistory(history: GraphHistory, graphId: string): GraphHistory {
+  const past = history.past.filter((entry) => entry.graphId !== graphId)
+  const future = history.future.filter((entry) => entry.graphId !== graphId)
+  if (past.length === history.past.length && future.length === history.future.length) {
+    return history
+  }
+  return { past, future }
+}
+
+/** Forget everything, e.g. when a lesson is reopened or the room changes. */
+export function clearHistory(): GraphHistory {
+  return EMPTY_HISTORY
+}
+
+function actionFor(
+  entry: GraphHistoryEntry,
+  direction: 'before' | 'after',
+): GraphHistoryAction {
+  const target = direction === 'before' ? entry.before : entry.after
+  if (target) {
+    // `before === null` means the edit created the graph, so restoring it is a
+    // create. Re-creating is safe: the server answers GRAPH_EXISTS for a graph
+    // it still has, which the client already treats as a no-op.
+    return entry.before === null && direction === 'after'
+      ? { type: 'create', graphId: entry.graphId, spec: target }
+      : { type: 'update', graphId: entry.graphId, spec: target }
+  }
+  return { type: 'delete', graphId: entry.graphId }
+}
+
+/** Structural comparison of the parts an edit can change. */
+function sameSnapshot(a: AnyGraphSpec | null, b: AnyGraphSpec | null): boolean {
+  if (a === null || b === null) return a === b
+  if (!isGraphSpec(a) || !isGraphSpec(b)) {
+    return a.id === b.id && a.schemaVersion === b.schemaVersion && a.kind === b.kind
+  }
+  return (
+    a.id === b.id &&
+    JSON.stringify(a.definition) === JSON.stringify(b.definition) &&
+    JSON.stringify(a.placement) === JSON.stringify(b.placement) &&
+    JSON.stringify(a.view) === JSON.stringify(b.view)
+  )
+}

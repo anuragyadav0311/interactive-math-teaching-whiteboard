@@ -79,10 +79,17 @@ describe('a writer sees a complete, editable card', () => {
     expect(pathCount(markup)).toBe(2)
   })
 
-  it('offers edit, reset and delete', () => {
+  it('offers fit, edit and delete', () => {
     expect(markup).toContain('aria-label="Edit graph"')
-    expect(markup).toContain('aria-label="Reset graph view"')
+    expect(markup).toContain('aria-label="Fit graph to its curves"')
     expect(markup).toContain('aria-label="Delete graph"')
+  })
+
+  it('offers zoom in and zoom out on the plot', () => {
+    // Explicit buttons, so the window can be changed without a wheel.
+    expect(markup).toContain('aria-label="Zoom in"')
+    expect(markup).toContain('aria-label="Zoom out"')
+    expect(markup).toContain('aria-label="Zoom graph"')
   })
 
   it('offers a move handle and a resize handle', () => {
@@ -108,7 +115,8 @@ describe('a read-only student sees the graph and no management controls', () => 
   it('has no edit, delete, reset or resize controls', () => {
     expect(markup).not.toContain('aria-label="Edit graph"')
     expect(markup).not.toContain('aria-label="Delete graph"')
-    expect(markup).not.toContain('aria-label="Reset graph view"')
+    expect(markup).not.toContain('aria-label="Fit graph to its curves"')
+    expect(markup).not.toContain('aria-label="Zoom in"')
     expect(markup).not.toContain('graph-resize-handle')
   })
 
@@ -244,7 +252,11 @@ describe('the editor', () => {
 describe('the layer', () => {
   const graph = createGraphSpec()
 
-  function layerMarkup(graphs: AnyGraphSpec[], canWrite: boolean): string {
+  function layerMarkup(
+    graphs: AnyGraphSpec[],
+    canWrite: boolean,
+    overrides: Record<string, unknown> = {},
+  ): string {
     return renderToStaticMarkup(
       h(GraphBoardLayer, {
         excalidrawAPI: null,
@@ -262,6 +274,16 @@ describe('the layer', () => {
         onCommitView: noop,
         onPreviewParameter: noop,
         onCommitParameter: noop,
+        canUndo: false,
+        canRedo: false,
+        undoLabel: null,
+        redoLabel: null,
+        onUndo: noop,
+        onRedo: noop,
+        conflicts: {},
+        onResolveConflict: noop,
+        onDismissConflict: noop,
+        ...overrides,
       }),
     )
   }
@@ -282,5 +304,131 @@ describe('the layer', () => {
 
   it('is empty for a room with no graphs', () => {
     expect(layerMarkup([], true)).not.toContain('data-graph-id')
+  })
+})
+
+describe('graph undo/redo controls', () => {
+  const graph = createGraphSpec()
+
+  function markup(overrides: Record<string, unknown>, canWrite = true): string {
+    return renderToStaticMarkup(
+      h(GraphBoardLayer, {
+        excalidrawAPI: null,
+        graphs: [graph],
+        selectedId: null,
+        canWrite,
+        isHighlightActive: false,
+        onSelect: noop,
+        onEdit: noop,
+        onDelete: noop,
+        onResetView: noop,
+        onPreviewPlacement: noop,
+        onCommitPlacement: noop,
+        onPreviewView: noop,
+        onCommitView: noop,
+        onPreviewParameter: noop,
+        onCommitParameter: noop,
+        canUndo: false,
+        canRedo: false,
+        undoLabel: null,
+        redoLabel: null,
+        onUndo: noop,
+        onRedo: noop,
+        conflicts: {},
+        onResolveConflict: noop,
+        onDismissConflict: noop,
+        ...overrides,
+      }),
+    )
+  }
+
+  it('offers both controls but disables them with nothing to undo', () => {
+    const html = markup({})
+    expect(html).toContain('Undo graph edit')
+    expect(html).toContain('Redo graph edit')
+    // `disabled` on the buttons: an enabled control that does nothing is a lie.
+    expect(html).toContain('disabled=""')
+  })
+
+  it('names the edit an undo would revert', () => {
+    const html = markup({ canUndo: true, undoLabel: 'move graph' })
+    expect(html).toContain('Undo move graph')
+  })
+
+  it('hides the controls from a read-only participant', () => {
+    const html = markup({ canUndo: true, undoLabel: 'move graph' }, false)
+    expect(html).not.toContain('Undo graph edit')
+  })
+})
+
+describe('a stale graph write is shown, not swallowed', () => {
+  const graph = createGraphSpec()
+
+  it('renders an explicit conflict state with a way out of it', () => {
+    const html = renderToStaticMarkup(
+      h(GraphBoardLayer, {
+        excalidrawAPI: null,
+        graphs: [graph],
+        selectedId: null,
+        canWrite: true,
+        isHighlightActive: false,
+        onSelect: noop,
+        onEdit: noop,
+        onDelete: noop,
+        onResetView: noop,
+        onPreviewPlacement: noop,
+        onCommitPlacement: noop,
+        onPreviewView: noop,
+        onCommitView: noop,
+        onPreviewParameter: noop,
+        onCommitParameter: noop,
+        canUndo: false,
+        canRedo: false,
+        undoLabel: null,
+        redoLabel: null,
+        onUndo: noop,
+        onRedo: noop,
+        conflicts: { [graph.id]: 'Your change was not saved.' },
+        onResolveConflict: noop,
+        onDismissConflict: noop,
+      }),
+    )
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('Your change was not saved.')
+    // Both choices must be reachable: keep the local edit, or accept the server's.
+    expect(html).toContain('Use my version')
+    expect(html).toContain('Keep theirs')
+  })
+
+  it('shows no conflict strip for a graph that saved normally', () => {
+    const html = renderToStaticMarkup(
+      h(GraphBoardLayer, {
+        excalidrawAPI: null,
+        graphs: [graph],
+        selectedId: null,
+        canWrite: true,
+        isHighlightActive: false,
+        onSelect: noop,
+        onEdit: noop,
+        onDelete: noop,
+        onResetView: noop,
+        onPreviewPlacement: noop,
+        onCommitPlacement: noop,
+        onPreviewView: noop,
+        onCommitView: noop,
+        onPreviewParameter: noop,
+        onCommitParameter: noop,
+        canUndo: false,
+        canRedo: false,
+        undoLabel: null,
+        redoLabel: null,
+        onUndo: noop,
+        onRedo: noop,
+        conflicts: {},
+        onResolveConflict: noop,
+        onDismissConflict: noop,
+      }),
+    )
+    expect(html).not.toContain('Use my version')
   })
 })

@@ -1,0 +1,313 @@
+/**
+ * The stack the browser suite runs against: its own backend, its own frontend,
+ * its own database, its own browser.
+ *
+ * Nothing here depends on a server the developer already had running, on a
+ * database that already exists, or on a browser profile from a previous run.
+ * Everything is created under one run directory and torn down afterwards, which
+ * is what makes the suite reproducible from a clean checkout.
+ */
+
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:net'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { connectBrowser } from './cdp.mjs'
+
+export const REPO_ROOT = resolve(import.meta.dirname, '..', '..')
+export const FRONTEND_DIR = join(REPO_ROOT, 'frontend')
+export const BACKEND_DIR = join(REPO_ROOT, 'backend')
+
+/** A throwaway directory for this run: database, browser profile, downloads. */
+export function createRunDirectory() {
+  const directory = mkdtempSync(join(tmpdir(), 'whiteboard-e2e-'))
+  mkdirSync(join(directory, 'downloads'), { recursive: true })
+  mkdirSync(join(directory, 'chrome'), { recursive: true })
+  return directory
+}
+
+export function removeRunDirectory(directory) {
+  try {
+    rmSync(directory, { recursive: true, force: true })
+  } catch {
+    // Best effort: a locked profile file must not fail a green run.
+  }
+}
+
+/** Ask the OS for a free port, then hand it straight back. */
+async function freePort() {
+  return new Promise((resolvePort, reject) => {
+    const server = createServer()
+    server.unref()
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      server.close(() => resolvePort(port))
+    })
+  })
+}
+
+function spawnLogged(command, args, options) {
+  const child = spawn(command, args, {
+    ...options,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, ...options.env },
+  })
+  const log = []
+  const collect = (chunk) => {
+    log.push(chunk.toString())
+    if (log.length > 400) log.shift()
+  }
+  child.stdout.on('data', collect)
+  child.stderr.on('data', collect)
+  child.tail = () => log.join('')
+  return child
+}
+
+async function waitForHttp(url, { timeoutMs = 60_000, label = url } = {}) {
+  const deadline = Date.now() + timeoutMs
+  let lastError = ''
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url)
+      if (response.ok) return
+      lastError = `HTTP ${response.status}`
+    } catch (error) {
+      lastError = error.message
+    }
+    await sleep(150)
+  }
+  throw new Error(`${label} did not become ready (${lastError}).`)
+}
+
+export class Stack {
+  constructor() {
+    this.children = []
+    this.runDir = null
+    this.browser = null
+    this.apiUrl = null
+    this.webUrl = null
+    this.teacher = null
+    this.student = null
+  }
+
+  async start() {
+    this.runDir = createRunDirectory()
+    const apiPort = await freePort()
+    const webPort = await freePort()
+    this.apiUrl = `http://127.0.0.1:${apiPort}`
+    this.webUrl = `http://127.0.0.1:${webPort}`
+    this.databaseUrl = `sqlite:///${join(this.runDir, 'e2e.db')}`
+    // Held for the whole run so a backend restart does not invalidate the
+    // tokens the browser contexts already hold.
+    this.jwtSecret = randomSecret()
+
+    const python = this.#python()
+    const backend = spawnLogged(
+      python,
+      ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(apiPort), '--log-level', 'warning'],
+      {
+        cwd: BACKEND_DIR,
+        env: {
+          DATABASE_URL: this.databaseUrl,
+          JWT_SECRET_KEY: this.jwtSecret,
+          CORS_ORIGINS: `${this.webUrl},http://localhost:${webPort}`,
+          APP_ENV: 'development',
+        },
+      },
+    )
+    this.children.push({ name: 'backend', child: backend })
+    await waitForHttp(`${this.apiUrl}/health`, { label: 'backend' })
+
+    const frontend = spawnLogged(
+      'npm',
+      ['exec', '--', 'vite', '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'],
+      {
+        cwd: FRONTEND_DIR,
+        env: { VITE_API_URL: this.apiUrl },
+      },
+    )
+    this.children.push({ name: 'frontend', child: frontend })
+    await waitForHttp(this.webUrl, { label: 'frontend dev server' })
+
+    return this
+  }
+
+  #python() {
+    const venv = join(BACKEND_DIR, '.venv', 'bin', 'python')
+    return existsSync(venv) ? venv : 'python3'
+  }
+
+  /** Create a teacher. Public registration only makes students, by design. */
+  async provisionTeacher(email, password, name) {
+    const result = await runOnce(
+      this.#python(),
+      ['-m', 'app.cli', 'provision-teacher', '--email', email, '--name', name, '--password', password],
+      { cwd: BACKEND_DIR, env: { DATABASE_URL: this.databaseUrl, JWT_SECRET_KEY: randomSecret() } },
+    )
+    if (result.code !== 0) {
+      throw new Error(`provision-teacher failed: ${result.output}`)
+    }
+  }
+
+  async launchBrowser() {
+    const profileDir = join(this.runDir, 'chrome')
+    const chrome = spawnLogged(
+      chromeBinary(),
+      [
+        '--headless=new',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${profileDir}`,
+        '--no-first-run',
+        '--no-default-browser-check',
+        // Headless Chrome dies at startup under the platform sandbox on this
+        // machine, and CI runs as root where the sandbox refuses to start
+        // altogether. A throwaway profile against a throwaway database has
+        // nothing to isolate from.
+        '--no-sandbox',
+        '--disable-crash-reporter',
+        '--disable-breakpad',
+        '--disable-gpu',
+        '--disable-dev-shm-usage',
+        '--hide-scrollbars',
+        '--window-size=1440,900',
+        'about:blank',
+      ],
+      { cwd: REPO_ROOT },
+    )
+    this.children.push({ name: 'chrome', child: chrome })
+
+    const portFile = join(profileDir, 'DevToolsActivePort')
+    const deadline = Date.now() + 30_000
+    let debugPort = null
+    while (Date.now() < deadline) {
+      try {
+        const [first] = readFileSync(portFile, 'utf8').split('\n')
+        if (first && /^\d+$/.test(first.trim())) {
+          debugPort = Number(first.trim())
+          break
+        }
+      } catch {
+        // Not written yet.
+      }
+      await sleep(100)
+    }
+    if (!debugPort) throw new Error('Chrome did not report a DevTools port.')
+
+    this.browser = await connectBrowser(debugPort)
+    this.debugPort = debugPort
+    await this.browser.send('Browser.setDownloadBehavior', {
+      behavior: 'allow',
+      downloadPath: join(this.runDir, 'downloads'),
+      eventsEnabled: true,
+    })
+    return this.browser
+  }
+
+  /** Restart only the backend, against the same database file. */
+  async restartBackend() {
+    const entry = this.children.find((item) => item.name === 'backend')
+    if (!entry) throw new Error('backend is not running')
+    await stopChild(entry.child)
+    const apiPort = new URL(this.apiUrl).port
+    const backend = spawnLogged(
+      this.#python(),
+      ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', apiPort, '--log-level', 'warning'],
+      {
+        cwd: BACKEND_DIR,
+        env: {
+          DATABASE_URL: this.databaseUrl,
+          JWT_SECRET_KEY: this.jwtSecret ?? randomSecret(),
+          CORS_ORIGINS: this.webUrl,
+          APP_ENV: 'development',
+        },
+      },
+    )
+    entry.child = backend
+    await waitForHttp(`${this.apiUrl}/health`, { label: 'restarted backend' })
+  }
+
+  async stop() {
+    if (this.browser) await this.browser.close().catch(() => {})
+    for (const entry of [...this.children].reverse()) {
+      await stopChild(entry.child)
+    }
+    if (this.runDir) removeRunDirectory(this.runDir)
+  }
+}
+
+async function stopChild(child) {
+  if (!child || child.killed || child.exitCode !== null) return
+  child.kill('SIGTERM')
+  const exited = new Promise((resolveExit) => child.once('exit', resolveExit))
+  const timeout = sleep(5_000).then(() => 'timeout')
+  if ((await Promise.race([exited, timeout])) === 'timeout') child.kill('SIGKILL')
+}
+
+function randomSecret() {
+  return Array.from({ length: 6 }, () => Math.random().toString(36).slice(2)).join('')
+}
+
+function chromeBinary() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
+  const candidates = [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ]
+  const found = candidates.find((candidate) => existsSync(candidate))
+  if (!found) {
+    throw new Error(
+      'No Chrome/Chromium found. Set CHROME_PATH to a Chrome or Chromium binary.',
+    )
+  }
+  return found
+}
+
+/** Run a command to completion, capturing its output. */
+export function runOnce(command, args, options = {}) {
+  return new Promise((resolveRun) => {
+    const child = spawn(command, args, {
+      ...options,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, ...options.env },
+    })
+    let output = ''
+    child.stdout.on('data', (chunk) => {
+      output += chunk
+    })
+    child.stderr.on('data', (chunk) => {
+      output += chunk
+    })
+    child.on('close', (code) => resolveRun({ code, output }))
+  })
+}
+
+/** JSON HTTP helper for the API-driven setup steps. */
+export async function apiRequest(baseUrl, method, path, { token, body } = {}) {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const text = await response.text()
+  let json = null
+  try {
+    json = text ? JSON.parse(text) : null
+  } catch {
+    json = null
+  }
+  if (!response.ok) {
+    throw new Error(`${method} ${path} → ${response.status}: ${text.slice(0, 300)}`)
+  }
+  return json
+}
+
+export { sleep }

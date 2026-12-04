@@ -1,5 +1,6 @@
 import { useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { summariseGraph } from '../../graph/spec.ts'
+import { sampleGraph } from '../../graph/sampler.ts'
 import type { GraphParameter, GraphSpec, GraphView } from '../../types/graph.ts'
 import { GraphCanvas } from './GraphCanvas.tsx'
 
@@ -19,6 +20,16 @@ interface GraphCardProps {
   onCommitView: (id: string, view: GraphView) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
   onCommitParameter: (id: string, name: string, value: number) => void
+  canUndo: boolean
+  canRedo: boolean
+  undoLabel: string | null
+  redoLabel: string | null
+  onUndo: () => void
+  onRedo: () => void
+  /** Set when the server refused this graph's last local write as stale. */
+  conflict: string | null
+  onResolveConflict: () => void
+  onDismissConflict: () => void
 }
 
 const MIN_WIDTH = 240
@@ -63,6 +74,15 @@ export function GraphCard({
   onCommitView,
   onPreviewParameter,
   onCommitParameter,
+  canUndo,
+  canRedo,
+  undoLabel,
+  redoLabel,
+  onUndo,
+  onRedo,
+  conflict,
+  onResolveConflict,
+  onDismissConflict,
 }: GraphCardProps) {
   const dragRef = useRef<DragState | null>(null)
   const summary = summariseGraph(spec)
@@ -150,8 +170,118 @@ export function GraphCard({
     onCommitPlacement(spec.id, placement)
   }
 
+  /**
+   * Keyboard resize, matching the handle's `aria-label`.
+   *
+   * Without this the handle advertised "arrow keys with Shift to resize" while
+   * offering no key handler at all — a promise a keyboard user could not keep.
+   */
+  const resizeByKeys = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (!canWrite) return
+    const step = event.shiftKey ? 24 : 8
+    let dw = 0
+    let dh = 0
+    if (event.key === 'ArrowLeft') dw = -step
+    else if (event.key === 'ArrowRight') dw = step
+    else if (event.key === 'ArrowUp') dh = -step
+    else if (event.key === 'ArrowDown') dh = step
+    else return
+    event.preventDefault()
+    const placement = {
+      width: clampSize(spec.placement.width + dw, MIN_WIDTH),
+      height: clampSize(spec.placement.height + dh, MIN_HEIGHT),
+    }
+    onPreviewPlacement(spec.id, placement)
+    onCommitPlacement(spec.id, placement)
+  }
+
+  /** Zoom the window around its centre. Buttons, so it works without a wheel. */
+  const zoomBy = (factor: number) => {
+    const { xMin, xMax, yMin, yMax } = spec.view
+    const centerX = (xMin + xMax) / 2
+    const centerY = (yMin + yMax) / 2
+    const halfX = ((xMax - xMin) / 2) * factor
+    const halfY = ((yMax - yMin) / 2) * factor
+    const view: GraphView = {
+      ...spec.view,
+      xMin: centerX - halfX,
+      xMax: centerX + halfX,
+      yMin: centerY - halfY,
+      yMax: centerY + halfY,
+    }
+    onPreviewView(spec.id, view)
+    onCommitView(spec.id, view)
+  }
+
+  /**
+   * Frame everything that is drawn: the whole domain across, and the range the
+   * curves actually occupy vertically. This is the "I cannot see the curve" fix,
+   * and it needs no sampling in the renderer — it reuses the sampler.
+   */
+  const fitToCurves = () => {
+    // Sample over the declared domain, not the current window: the sampler
+    // follows the window now, so fitting to the visible range would compound on
+    // the previous fit and drift further out every click.
+    const domain = spec.definition.domain
+    const sampled = sampleGraph(
+      { ...spec, view: { ...spec.view, xMin: domain.min, xMax: domain.max } },
+      spec.placement.width,
+    )
+    let minY = Infinity
+    let maxY = -Infinity
+    for (const series of sampled.curves) {
+      for (const run of series.runs) {
+        for (const point of run.points) {
+          if (point.y < minY) minY = point.y
+          if (point.y > maxY) maxY = point.y
+        }
+      }
+    }
+    if (!Number.isFinite(minY) || !Number.isFinite(maxY)) {
+      onResetView(spec.id)
+      return
+    }
+    const span = maxY - minY
+    const pad = span > 1e-9 ? span * 0.08 : 1
+    const view: GraphView = {
+      ...spec.view,
+      xMin: domain.min,
+      xMax: domain.max,
+      yMin: minY - pad,
+      yMax: maxY + pad,
+    }
+    onPreviewView(spec.id, view)
+    onCommitView(spec.id, view)
+  }
+
   const handleViewPreview = (view: GraphView) => onPreviewView(spec.id, view)
   const handleViewCommit = (view: GraphView) => onCommitView(spec.id, view)
+
+  /**
+   * Graph-scoped undo/redo shortcut.
+   *
+   * It only fires when focus is inside this card, and it swallows the native
+   * event so Excalidraw's document-level Cmd+Z never sees it. That is the whole
+   * point of keeping a separate stack: a board undo must not revert a graph, and
+   * a graph undo must not revert a stroke.
+   */
+  const handleHistoryKeys = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (!canWrite) return
+    if (!event.metaKey && !event.ctrlKey) return
+    const key = event.key.toLowerCase()
+    const isUndo = key === 'z' && !event.shiftKey
+    const isRedo = (key === 'z' && event.shiftKey) || key === 'y'
+    if (!isUndo && !isRedo) return
+    if (isUndo && !canUndo) return
+    if (isRedo && !canRedo) return
+    event.preventDefault()
+    event.stopPropagation()
+    // React's synthetic stopPropagation does not stop a listener bound on
+    // `document`, which is where Excalidraw's shortcut handler lives.
+    event.nativeEvent.stopImmediatePropagation()
+    if (isUndo) onUndo()
+    else onRedo()
+  }
 
   return (
     <article
@@ -171,6 +301,7 @@ export function GraphCard({
       }}
       aria-label={`Graph: ${summary}`}
       data-graph-id={spec.id}
+      onKeyDown={handleHistoryKeys}
       onPointerDown={(event) => {
         // Selecting is a card action, not a board action.
         event.stopPropagation()
@@ -200,11 +331,31 @@ export function GraphCard({
             <button
               type="button"
               className="graph-mini-btn"
-              title="Reset the view"
-              aria-label="Reset graph view"
-              onClick={() => onResetView(spec.id)}
+              title={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Nothing to undo'}
+              aria-label={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Undo graph edit'}
+              disabled={!canUndo}
+              onClick={onUndo}
             >
-              Reset
+              ↶
+            </button>
+            <button
+              type="button"
+              className="graph-mini-btn"
+              title={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Nothing to redo'}
+              aria-label={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Redo graph edit'}
+              disabled={!canRedo}
+              onClick={onRedo}
+            >
+              ↷
+            </button>
+            <button
+              type="button"
+              className="graph-mini-btn"
+              title="Fit the window to the curves"
+              aria-label="Fit graph to its curves"
+              onClick={fitToCurves}
+            >
+              Fit
             </button>
             <button
               type="button"
@@ -228,7 +379,53 @@ export function GraphCard({
         ) : null}
       </header>
 
+      {/*
+        A refused write is not a saved write. The strip stays until the teacher
+        chooses, so the silent revert to the server's copy can never be mistaken
+        for a successful save.
+      */}
+      {conflict ? (
+        <div className="graph-conflict" role="alert" data-graph-conflict={spec.id}>
+          <p className="graph-conflict-message">{conflict}</p>
+          <div className="graph-conflict-actions">
+            <button
+              type="button"
+              className="graph-mini-btn is-primary"
+              onClick={onResolveConflict}
+            >
+              Use my version
+            </button>
+            <button type="button" className="graph-mini-btn" onClick={onDismissConflict}>
+              Keep theirs
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="graph-card-body">
+        {canWrite ? (
+          <div className="graph-zoom" role="group" aria-label="Zoom graph">
+            <button
+              type="button"
+              className="graph-zoom-btn"
+              aria-label="Zoom in"
+              title="Zoom in"
+              onClick={() => zoomBy(0.8)}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className="graph-zoom-btn"
+              aria-label="Zoom out"
+              title="Zoom out"
+              onClick={() => zoomBy(1.25)}
+            >
+              −
+            </button>
+          </div>
+        ) : null}
+
         <GraphCanvas
           spec={spec}
           width={spec.placement.width}
@@ -279,6 +476,7 @@ export function GraphCard({
           className="graph-resize-handle"
           aria-label="Resize graph. Use arrow keys with Shift to resize."
           title="Drag to resize"
+          onKeyDown={resizeByKeys}
           onPointerDown={(event) => startDrag(event, 'resize')}
           onPointerMove={moveDrag}
           onPointerUp={finishDrag}

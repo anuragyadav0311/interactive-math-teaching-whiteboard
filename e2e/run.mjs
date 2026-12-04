@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+/**
+ * Reproducible browser verification for the M7 graph work.
+ *
+ *   node e2e/run.mjs
+ *
+ * It starts its own backend (throwaway SQLite database), its own Vite dev
+ * server, and its own headless Chrome profile; creates its own teacher, student
+ * and classroom; runs the scenario suite; then tears everything down. Nothing
+ * from a previous run is reused, and no temporary file is left behind.
+ *
+ * Requirements: Node 22+, a Chrome/Chromium binary (or CHROME_PATH), and the
+ * backend virtualenv at backend/.venv (see e2e/README.md).
+ */
+
+import { Stack, apiRequest } from './lib/stack.mjs'
+import { runGraphSuite } from './graph.spec.mjs'
+
+const results = []
+
+const report = {
+  check(name, ok, detail = '') {
+    results.push({ name, ok: Boolean(ok), detail })
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`)
+  },
+}
+
+function summarise() {
+  const passed = results.filter((item) => item.ok).length
+  console.log('')
+  console.log(`Graph browser suite: ${passed}/${results.length} checks passed`)
+  const failed = results.filter((item) => !item.ok)
+  if (failed.length > 0) {
+    console.log('')
+    console.log('Failed checks:')
+    for (const item of failed) console.log(`  - ${item.name} — ${item.detail}`)
+  }
+  return failed.length === 0
+}
+
+async function main() {
+  const stack = new Stack()
+  let ok = false
+  try {
+    console.log('Starting backend, frontend and browser…')
+    await stack.start()
+    console.log(`  backend  ${stack.apiUrl}`)
+    console.log(`  frontend ${stack.webUrl}`)
+
+    await stack.provisionTeacher(
+      'teacher@school.edu',
+      'Passw0rd!23',
+      'A. Teacher',
+    )
+
+    const teacherAuth = await apiRequest(stack.apiUrl, 'POST', '/auth/login', {
+      body: { email: 'teacher@school.edu', password: 'Passw0rd!23' },
+    })
+    const studentAuth = await apiRequest(stack.apiUrl, 'POST', '/auth/register', {
+      body: { name: 'S. Student', email: 'student@school.edu', password: 'Passw0rd!23' },
+    })
+
+    const room = await apiRequest(stack.apiUrl, 'POST', '/rooms', {
+      token: teacherAuth.access_token,
+      body: { name: 'Graph acceptance', subject: 'Mathematics' },
+    })
+    // Joining needs an invitation token, not the room code: the code is only a
+    // label. The teacher issues one, the student redeems it, and the teacher
+    // then admits them — the same two-step admission a real class goes through.
+    const invitation = await apiRequest(
+      stack.apiUrl,
+      'POST',
+      `/rooms/${room.id}/invitations`,
+      { token: teacherAuth.access_token, body: {} },
+    )
+    await apiRequest(stack.apiUrl, 'POST', '/rooms/join', {
+      token: studentAuth.access_token,
+      body: { token: invitation.token },
+    })
+    await apiRequest(
+      stack.apiUrl,
+      'POST',
+      `/rooms/${room.id}/members/${studentAuth.user.id}/admit`,
+      { token: teacherAuth.access_token, body: {} },
+    )
+
+    await stack.launchBrowser()
+    await runGraphSuite({
+      stack,
+      report,
+      teacherToken: teacherAuth.access_token,
+      studentToken: studentAuth.access_token,
+      room,
+    })
+    ok = summarise()
+  } catch (error) {
+    console.error('')
+    console.error(`Suite aborted: ${error.message}`)
+    ok = false
+  } finally {
+    await stack.stop()
+  }
+  process.exitCode = ok ? 0 : 1
+}
+
+await main()

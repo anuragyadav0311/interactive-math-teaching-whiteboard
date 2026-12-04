@@ -26,6 +26,9 @@ export interface GraphPlacement {
 const CARD_BACKGROUND = '#ffffff'
 const CARD_BORDER = '#cbd5e1'
 const LEGEND_HEIGHT = 22
+/** One printed row of `a = 1.5, b = -2` beneath the plot. */
+const PARAM_HEIGHT = 18
+const MUTED_TEXT = '#4b5563'
 
 function escapeText(value: string): string {
   return value
@@ -33,6 +36,13 @@ function escapeText(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+/** Same rounding rule the axis uses, so `1.5000000000000002` prints as `1.5`. */
+function formatParameter(value: number): string {
+  if (!Number.isFinite(value)) return '—'
+  if (Math.abs(value) < 1e-9) return '0'
+  return String(Number(value.toFixed(4)))
 }
 
 /**
@@ -46,9 +56,14 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string): string {
     ? spec.definition.curves.filter((curve) => curve.visible)
     : []
   const legendHeight = legend.length > 0 ? LEGEND_HEIGHT : 0
+  // Parameter values are printed, not re-created as sliders: a page has to say
+  // *which* `a` the curve was drawn with, or the printed graph is ambiguous the
+  // moment the teacher changes the slider again.
+  const parameters = spec.definition.parameters
+  const paramsHeight = parameters.length > 0 ? PARAM_HEIGHT : 0
   const width = spec.placement.width
   const height = spec.placement.height
-  const plotHeight = Math.max(80, height - legendHeight)
+  const plotHeight = Math.max(80, height - legendHeight - paramsHeight)
 
   const sampled = sampleGraph(spec, width)
   const scene = buildScene(spec, sampled, { width, height: plotHeight })
@@ -107,9 +122,23 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string): string {
     )
     parts.push(
       `<text x="${(x + 16).toFixed(2)}" y="${y.toFixed(2)}" font-size="10" ` +
-        `fill="#4b5563" font-family="Helvetica, Arial, sans-serif">${escapeText(label)}</text>`,
+        `fill="${MUTED_TEXT}" font-family="Helvetica, Arial, sans-serif">${escapeText(label)}</text>`,
     )
   })
+
+  // Parameter values, on their own strip below the legend. Printed as text so
+  // the page states the values the curve was drawn with; the slider itself is
+  // chrome and is deliberately not reproduced.
+  if (parameters.length > 0) {
+    const y = plotHeight + legendHeight + 12
+    const line = parameters
+      .map((parameter) => `${parameter.name} = ${formatParameter(parameter.value)}`)
+      .join('   ')
+    parts.push(
+      `<text x="10" y="${y.toFixed(2)}" font-size="10" fill="${MUTED_TEXT}" ` +
+        `font-family="Helvetica, Arial, sans-serif">${escapeText(line)}</text>`,
+    )
+  }
 
   return parts.join('')
 }
@@ -117,30 +146,55 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string): string {
 /**
  * The whole overlay: every graph at its board position, in raster pixels.
  *
- * Pure, so the structure can be asserted in a test without a browser.
+ * Pure, so the structure can be asserted in a test without a browser. A group
+ * that cannot be built is reported instead of taking the other graphs down with
+ * it — one broken card must not blank the whole page.
  */
+export interface GraphOverlay {
+  svg: string
+  /** Ids whose group could not be built; they are absent from `svg`. */
+  failed: string[]
+}
+
+export function buildGraphOverlay(input: {
+  width: number
+  height: number
+  placements: readonly GraphPlacement[]
+}): GraphOverlay {
+  const { width, height, placements } = input
+  if (placements.length === 0) return { svg: '', failed: [] }
+
+  const failed: string[] = []
+  const groups: string[] = []
+  placements.forEach((placement, index) => {
+    try {
+      const inner = buildGraphGroup(placement.spec, `graph-clip-${index}`)
+      groups.push(
+        `<g transform="translate(${placement.x.toFixed(2)} ${placement.y.toFixed(2)}) ` +
+          `scale(${Number(placement.scale.toFixed(4))})">${inner}</g>`,
+      )
+    } catch {
+      failed.push(placement.spec.id)
+    }
+  })
+
+  if (groups.length === 0) return { svg: '', failed }
+
+  return {
+    svg:
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
+      `viewBox="0 0 ${width} ${height}">${groups.join('')}</svg>`,
+    failed,
+  }
+}
+
+/** Convenience wrapper for callers that only need the markup. */
 export function buildGraphOverlaySvg(input: {
   width: number
   height: number
   placements: readonly GraphPlacement[]
 }): string {
-  const { width, height, placements } = input
-  if (placements.length === 0) return ''
-
-  const groups = placements
-    .map((placement, index) => {
-      const inner = buildGraphGroup(placement.spec, `graph-clip-${index}`)
-      return (
-        `<g transform="translate(${placement.x.toFixed(2)} ${placement.y.toFixed(2)}) ` +
-        `scale(${Number(placement.scale.toFixed(4))})">${inner}</g>`
-      )
-    })
-    .join('')
-
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
-    `viewBox="0 0 ${width} ${height}">${groups}</svg>`
-  )
+  return buildGraphOverlay(input).svg
 }
 
 /**
@@ -151,6 +205,24 @@ export function buildGraphOverlaySvg(input: {
  */
 export function unsupportedGraphs(graphs: readonly AnyGraphSpec[]): AnyGraphSpec[] {
   return graphs.filter((graph) => !isGraphSpec(graph))
+}
+
+/**
+ * A graph whose every visible curve failed to parse.
+ *
+ * The frame, axes and grid would still be drawn, so the page would look complete
+ * while showing no mathematics at all. Counting it as a failure is what lets the
+ * export say "this graph was not drawn" rather than shipping a blank plot and
+ * calling the export complete.
+ *
+ * A graph with no visible curves is *not* a failure: the teacher hid them on
+ * purpose, and an empty plot is then the honest picture.
+ */
+export function graphHasInvalidExpression(spec: GraphSpec): boolean {
+  const visible = spec.definition.curves.filter((curve) => curve.visible)
+  if (visible.length === 0) return false
+  const sampled = sampleGraph(spec, spec.placement.width)
+  return sampled.curves.length > 0 && sampled.curves.every((curve) => Boolean(curve.error))
 }
 
 function loadSvgImage(svg: string, width: number, height: number): Promise<HTMLImageElement> {
@@ -192,29 +264,47 @@ export async function compositeGraphs(
   const drawable = graphs.filter(isGraphSpec)
   if (drawable.length === 0) return { drawn: [], failed: [] }
 
-  const placements: GraphPlacement[] = drawable.map((spec) => {
+  const failed: string[] = []
+  const placements: GraphPlacement[] = []
+  for (const spec of drawable) {
+    // A graph that cannot produce a single point is reported, not silently
+    // drawn as an empty frame.
+    if (graphHasInvalidExpression(spec)) {
+      failed.push(spec.id)
+      continue
+    }
     const point = toRaster(spec.placement.x, spec.placement.y)
-    return { spec, x: point.x, y: point.y, scale: rasterScale }
-  })
+    placements.push({ spec, x: point.x, y: point.y, scale: rasterScale })
+  }
+  if (placements.length === 0) return { drawn: [], failed }
+
+  const pendingIds = placements.map((placement) => placement.spec.id)
 
   try {
-    const svg = buildGraphOverlaySvg({
+    const overlay = buildGraphOverlay({
       width: target.width,
       height: target.height,
       placements,
     })
-    const image = await loadSvgImage(svg, target.width, target.height)
+    failed.push(...overlay.failed)
+    if (!overlay.svg) {
+      return { drawn: [], failed: [...new Set([...failed, ...pendingIds])] }
+    }
+    const image = await loadSvgImage(overlay.svg, target.width, target.height)
     const context = target.getContext('2d')
-    if (!context) return { drawn: [], failed: drawable.map((spec) => spec.id) }
+    if (!context) {
+      return { drawn: [], failed: [...new Set([...failed, ...pendingIds])] }
+    }
     context.save()
     // `exportToCanvas` leaves its scale on the context; resetting prevents the
     // overlay being multiplied a second time (the M6 equation overlay bug).
     context.setTransform(1, 0, 0, 1, 0, 0)
     context.drawImage(image, 0, 0, target.width, target.height)
     context.restore()
-    return { drawn: drawable.map((spec) => spec.id), failed: [] }
+    const drawn = pendingIds.filter((id) => !overlay.failed.includes(id))
+    return { drawn, failed }
   } catch {
-    return { drawn: [], failed: drawable.map((spec) => spec.id) }
+    return { drawn: [], failed: [...new Set([...failed, ...pendingIds])] }
   }
 }
 
