@@ -25,6 +25,14 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 - **Movable Scene-Anchored Board Equations** (`EquationBoardLayer.tsx`):
   - Equations stay anchored to Excalidraw scene coordinates when panning or zooming.
   - Writers can drag equations via the move handle, nudge with arrow keys (`Shift + Arrow` for larger steps), scale up/down (`0.6x`–`3.0x`), edit LaTeX, or delete equations — synced live (`EQUATION_CREATED`, `OBJECT_MOVED`, `OBJECT_DELETED`).
+### Interactive 2D Graphing (M7)
+- **Cartesian function graphs as board objects** (`frontend/src/components/Graph/`): a `+ Graph` button in the board toolbar opens an editor for `y = f(x)`. Graphs are stored as **versioned specifications**, never as screenshots or flattened images, and are re-drawn from the spec on every client.
+- **Restricted expression grammar** (`frontend/src/graph/expr.ts`, mirrored by `backend/app/graphs/parser.py`): `+ - * / ^`, parentheses, implicit multiplication (`2x`, `3(x+1)`), the constants `pi` and `e`, and thirteen functions. There is **no `eval`, `new Function` or generated source** anywhere in the path, on either side.
+- **Server-side validation** (`POST /graphs/validate`, `backend/app/graphs/`): every expression is re-parsed by the server before it is accepted or broadcast. A graph of an unknown kind cannot be introduced, and is preserved rather than destroyed when echoed back.
+- **Native SVG renderer, no third-party dependency** (`docs/adr/007-graph-renderer.md`): discontinuities are broken with a magnitude cut plus a pole-straddle rule, so `1/x` renders as two branches and `tan(x)` as one per period instead of a line across the asymptote.
+- **Live collaboration and recovery**: `GRAPH_CREATED` / `GRAPH_UPDATED` / `GRAPH_DELETED` / `GRAPH_VIEW_PUSH` with per-graph revisions, `STALE_GRAPH` rebasing, and lesson autosave/restore that survives a backend restart. See [docs/graphs.md](./docs/graphs.md).
+- **PDF export includes graphs**, re-derived from the spec at export scale so axis labels stay legible.
+
 - **Non-Destructive Student Highlight Layer (Layer 2)** (`HighlightOverlay.tsx`):
   - Separate SVG overlay anchored to Excalidraw scene coordinates so students can annotate/point with color swatches (`HIGHLIGHT_UPDATE`) without modifying the educator's main board elements. Includes `Undo Highlight`, `Clear Mine`, `Show/Hide Class Highlights`, and educator `Clear All` (`HIGHLIGHT_CLEAR_ALL`).
 
@@ -332,6 +340,18 @@ available.
   - `PATCH /rooms/{room_id}/members/{user_id}/permissions`, `POST /rooms/{room_id}/permissions/revoke-all`
   - `POST /rooms/{room_id}/end`
 - **Equations**: `POST /equations/validate`
+- **Graphs**: `POST /graphs/validate` — parses one restricted expression and returns a
+  canonical form plus structured errors. Graph specifications themselves are stored
+  in the lesson and synchronized over the socket; see
+  [docs/graphs.md](./docs/graphs.md) for the contract and
+  [docs/m7-4-graph-editor.md](./docs/m7-4-graph-editor.md) for the editor and
+  [docs/m7-5-integration-report.md](./docs/m7-5-integration-report.md) for its
+  integration with sync, recovery and PDF export.
+- **Lessons**: `GET /lessons`, `GET|PUT|PATCH|DELETE /rooms/{room_id}/lesson`,
+  `POST /rooms/{room_id}/lesson/duplicate`, `POST /rooms/{room_id}/lesson/archive`,
+  `POST /rooms/{room_id}/lesson/files`, `GET /rooms/{room_id}/lesson/files/{file_id}`.
+  Lesson payloads carry `elements`, `equations`, `graphs` and `notes`; see
+  [docs/lessons.md](./docs/lessons.md).
 - **WebSocket**: `WS /ws/rooms/{room_id}` — authenticate by sending
   `{"type":"AUTH","ticket":"…"}` as the first frame (ticket from `POST /auth/ws-ticket`);
   protocol documented in [docs/websocket-events.md](./docs/websocket-events.md)
@@ -342,6 +362,11 @@ available.
 
 See [interactive-math-teaching-platform-implementation-plan_1.md](./interactive-math-teaching-platform-implementation-plan_1.md) for upcoming phases:
 
-- **Phase 10–14**: Three.js 3D workspace, mathematical function sampling pipeline, SymPy 3D calculus visualizations (tangent planes, partial derivatives, gradients, double integrals, vector fields), and real-time 3D object sync.
-- **Phase 15–16**: Lesson persistence (`POST /lessons`, `GET /lessons/{lesson_id}`).
-- **Phase 17–20**: Extended security hardening, multi-user/performance testing, and production deployment.
+**Shipped:** M1–M6 (accounts, whiteboard collaboration, moderation, equations, highlights, durable lessons, PDF export) and **M7 (interactive 2D Cartesian graphing)**.
+
+**Not started:** 3D graphing, AI-assisted graph generation, advanced calculus visualisations, and production deployment. M7 deliberately covers only 2D `y = f(x)` — see `docs/graphs.md` §9 for the exact boundary.
+
+Remaining phases per the implementation plan:
+
+- **3D workspace**: Three.js scene, surface sampling, calculus visualisations (tangent planes, gradients, double integrals), and real-time 3D object sync.
+- **Deployment and operations**: extended hardening, multi-user load testing, and production rollout.

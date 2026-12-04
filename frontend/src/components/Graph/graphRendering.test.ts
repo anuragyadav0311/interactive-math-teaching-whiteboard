@@ -1,0 +1,286 @@
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+
+// The graph layer only needs one pure helper from Excalidraw. Mocking the package
+// keeps this test about the graph components instead of about Excalidraw's
+// bundler entry points (its dev build cannot resolve `roughjs` under node).
+vi.mock('@excalidraw/excalidraw', () => ({
+  sceneCoordsToViewportCoords: ({
+    sceneX,
+    sceneY,
+  }: {
+    sceneX: number
+    sceneY: number
+  }) => ({ x: sceneX, y: sceneY }),
+}))
+import { GraphCard } from './GraphCard.tsx'
+import { GraphEditor } from './GraphEditor.tsx'
+import { GraphBoardLayer } from './GraphBoardLayer.tsx'
+import { createCurve, createGraphSpec, DEFAULT_VIEW } from '../../graph/spec.ts'
+import type { AnyGraphSpec, GraphSpec } from '../../types/graph.ts'
+
+/**
+ * Rendering assertions without a browser.
+ *
+ * `renderToStaticMarkup` runs the real components, so these prove what actually
+ * reaches the DOM — how many paths a discontinuous function produces, which
+ * controls a viewer sees, whether a slider has a range or a number input. Visual
+ * confirmation was captured in a headless browser during M7.4 verification.
+ */
+
+function specWith(expressions: string[], patch: Partial<GraphSpec> = {}): GraphSpec {
+  const base = createGraphSpec()
+  return {
+    ...base,
+    ...patch,
+    definition: {
+      ...base.definition,
+      curves: expressions.map((expression, index) =>
+        createCurve(index, expression, { id: `cur_${index}` }),
+      ),
+      ...(patch.definition ?? {}),
+    },
+  }
+}
+
+const noop = vi.fn()
+
+function cardMarkup(spec: GraphSpec, canWrite: boolean, selected = false): string {
+  return renderToStaticMarkup(
+    h(GraphCard, {
+      spec,
+      selected,
+      canWrite,
+      zoom: 1,
+      onSelect: noop,
+      onEdit: noop,
+      onDelete: noop,
+      onResetView: noop,
+      onPreviewPlacement: noop,
+      onCommitPlacement: noop,
+      onPreviewView: noop,
+      onCommitView: noop,
+      onPreviewParameter: noop,
+      onCommitParameter: noop,
+    }),
+  )
+}
+
+function pathCount(markup: string): number {
+  return (markup.match(/<path /g) ?? []).length
+}
+
+describe('a writer sees a complete, editable card', () => {
+  const markup = cardMarkup(specWith(['2x + 3', 'x^2']), true)
+
+  it('renders the plot', () => {
+    expect(markup).toContain('<svg')
+    expect(pathCount(markup)).toBe(2)
+  })
+
+  it('offers edit, reset and delete', () => {
+    expect(markup).toContain('aria-label="Edit graph"')
+    expect(markup).toContain('aria-label="Reset graph view"')
+    expect(markup).toContain('aria-label="Delete graph"')
+  })
+
+  it('offers a move handle and a resize handle', () => {
+    expect(markup).toContain('graph-drag-handle')
+    expect(markup).toContain('graph-resize-handle')
+  })
+
+  it('shows a legend entry per visible curve', () => {
+    expect(markup).toContain('graph-legend')
+    expect(markup).toContain('y = 2x + 3')
+    expect(markup).toContain('y = x^2')
+  })
+})
+
+describe('a read-only student sees the graph and no management controls', () => {
+  const markup = cardMarkup(specWith(['sin(x)']), false)
+
+  it('still renders the plot', () => {
+    expect(markup).toContain('<svg')
+    expect(pathCount(markup)).toBe(1)
+  })
+
+  it('has no edit, delete, reset or resize controls', () => {
+    expect(markup).not.toContain('aria-label="Edit graph"')
+    expect(markup).not.toContain('aria-label="Delete graph"')
+    expect(markup).not.toContain('aria-label="Reset graph view"')
+    expect(markup).not.toContain('graph-resize-handle')
+  })
+
+  it('is marked read-only so it does not intercept board input', () => {
+    expect(markup).toContain('is-readonly')
+  })
+})
+
+describe('discontinuities reach the DOM as separate paths', () => {
+  it('draws 1/x as two branches', () => {
+    expect(pathCount(cardMarkup(specWith(['1/x']), true))).toBe(2)
+  })
+
+  it('draws tan(x) as several branches', () => {
+    expect(pathCount(cardMarkup(specWith(['tan(x)']), true))).toBeGreaterThan(2)
+  })
+})
+
+describe('parameter controls match the specification', () => {
+  it('renders a slider with the declared range', () => {
+    const spec = specWith(['a*x^2'], {
+      definition: {
+        ...createGraphSpec().definition,
+        curves: [createCurve(0, 'a*x^2', { id: 'cur_a' })],
+        parameters: [{ name: 'a', value: 1, min: -5, max: 5, step: 0.1 }],
+      },
+    })
+    const markup = cardMarkup(spec, true)
+    expect(markup).toContain('type="range"')
+    expect(markup).toContain('min="-5"')
+    expect(markup).toContain('max="5"')
+    expect(markup).toContain('step="0.1"')
+  })
+
+  it('does not invent a range when the spec has none', () => {
+    const spec = specWith(['a*x^2'], {
+      definition: {
+        ...createGraphSpec().definition,
+        curves: [createCurve(0, 'a*x^2', { id: 'cur_a' })],
+        parameters: [{ name: 'a', value: 2 }],
+      },
+    })
+    const markup = cardMarkup(spec, true)
+    expect(markup).not.toContain('type="range"')
+    expect(markup).toContain('type="number"')
+  })
+
+  it('hides parameter controls from a read-only viewer', () => {
+    const spec = specWith(['a*x'], {
+      definition: {
+        ...createGraphSpec().definition,
+        curves: [createCurve(0, 'a*x', { id: 'cur_a' })],
+        parameters: [{ name: 'a', value: 1, min: 0, max: 2 }],
+      },
+    })
+    expect(cardMarkup(spec, false)).not.toContain('type="range"')
+  })
+})
+
+describe('empty and error states are explained, not blank', () => {
+  it('says there is nothing visible rather than showing an empty axis', () => {
+    const spec = specWith(['sqrt(x)'], {
+      definition: {
+        ...createGraphSpec().definition,
+        domain: { min: -10, max: -1 },
+        curves: [createCurve(0, 'sqrt(x)', { id: 'cur_a' })],
+      },
+      view: { ...DEFAULT_VIEW, xMin: -10, xMax: -1 },
+    })
+    expect(cardMarkup(spec, true)).toContain('No visible points in this window')
+  })
+
+  it('says an invalid expression cannot be drawn', () => {
+    const markup = cardMarkup(specWith(['sin(x']), true)
+    expect(markup).toContain('cannot be drawn')
+  })
+})
+
+describe('the editor', () => {
+  it('offers only the supported graph type', () => {
+    const markup = renderToStaticMarkup(
+      h(GraphEditor, { open: true, initialSpec: null, onSave: noop, onClose: noop }),
+    )
+    expect(markup).toContain('y = f(x)')
+    expect(markup).toContain('Other graph types are not available yet')
+    // No 3D, polar or implicit option is offered as if it existed.
+    expect(markup).not.toContain('3D')
+    expect(markup).not.toContain('polar')
+  })
+
+  it('offers the documented function templates', () => {
+    const markup = renderToStaticMarkup(
+      h(GraphEditor, { open: true, initialSpec: null, onSave: noop, onClose: noop }),
+    )
+    for (const label of ['Linear', 'Quadratic', 'Polynomial', 'Trigonometric', 'Exponential', 'Logarithmic']) {
+      expect(markup).toContain(label)
+    }
+  })
+
+  it('shows the grammar help rather than a bare input', () => {
+    const markup = renderToStaticMarkup(
+      h(GraphEditor, { open: true, initialSpec: null, onSave: noop, onClose: noop }),
+    )
+    expect(markup).toContain('sin, cos, tan')
+    expect(markup).toContain('base 10')
+  })
+
+  it('blocks saving while the expression is invalid', () => {
+    const broken = specWith(['sin(x'])
+    const markup = renderToStaticMarkup(
+      h(GraphEditor, { open: true, initialSpec: broken, onSave: noop, onClose: noop }),
+    )
+    expect(markup).toContain('Missing a closing')
+    expect(markup).toMatch(/<button[^>]*type="submit"[^>]*disabled/)
+  })
+
+  it('allows saving a valid graph', () => {
+    const markup = renderToStaticMarkup(
+      h(GraphEditor, { open: true, initialSpec: null, onSave: noop, onClose: noop }),
+    )
+    expect(markup).not.toMatch(/<button[^>]*type="submit"[^>]*disabled/)
+  })
+
+  it('previews the draft with the same renderer as the board', () => {
+    const markup = renderToStaticMarkup(
+      h(GraphEditor, { open: true, initialSpec: null, onSave: noop, onClose: noop }),
+    )
+    expect(markup).toContain('graph-preview-frame')
+    expect(markup).toContain('<svg')
+  })
+})
+
+describe('the layer', () => {
+  const graph = createGraphSpec()
+
+  function layerMarkup(graphs: AnyGraphSpec[], canWrite: boolean): string {
+    return renderToStaticMarkup(
+      h(GraphBoardLayer, {
+        excalidrawAPI: null,
+        graphs,
+        selectedId: null,
+        canWrite,
+        isHighlightActive: false,
+        onSelect: noop,
+        onEdit: noop,
+        onDelete: noop,
+        onResetView: noop,
+        onPreviewPlacement: noop,
+        onCommitPlacement: noop,
+        onPreviewView: noop,
+        onCommitView: noop,
+        onPreviewParameter: noop,
+        onCommitParameter: noop,
+      }),
+    )
+  }
+
+  it('renders a card per graph', () => {
+    expect(layerMarkup([graph], true)).toContain('data-graph-id')
+  })
+
+  it('explains a graph it cannot draw instead of hiding it', () => {
+    const opaque: AnyGraphSpec = {
+      id: 'grf_00000000-0000-4000-8000-000000000000',
+      schemaVersion: 2,
+      kind: 'surface-3d',
+      placement: { x: 0, y: 0, width: 320, height: 200, zIndex: 1 },
+    }
+    expect(layerMarkup([opaque], true)).toContain('newer version of the app')
+  })
+
+  it('is empty for a room with no graphs', () => {
+    expect(layerMarkup([], true)).not.toContain('data-graph-id')
+  })
+})

@@ -133,12 +133,15 @@ describe('the saved payload', () => {
 
   it('contains only board content and the base revision', () => {
     const payload = buildLessonPayload({
+      graphs: [],
       elements,
       equations: [equation('eq-1')],
       baseRevision: 7,
     })
+    // `graphs` joined this shape in M7. The guard's purpose is unchanged: no
+    // transient state (cursors, presence, selections) may appear here.
     expect(Object.keys(payload).sort()).toEqual(
-      ['baseRevision', 'elements', 'equations', 'notes'].sort(),
+      ['baseRevision', 'elements', 'equations', 'graphs', 'notes'].sort(),
     )
     expect(payload.baseRevision).toBe(7)
     expect(payload.notes).toBe('')
@@ -148,6 +151,7 @@ describe('the saved payload', () => {
 
   it('cannot carry transient collaboration state', () => {
     const payload = buildLessonPayload({
+      graphs: [],
       elements,
       equations: [],
       baseRevision: 0,
@@ -159,6 +163,7 @@ describe('the saved payload', () => {
 
   it('sends elements verbatim so a restored board keeps its shape', () => {
     const payload = buildLessonPayload({
+      graphs: [],
       elements: [{ ...elements[0], customData: { teacherNote: 'keep me' } }],
       equations: [],
       baseRevision: 0,
@@ -256,12 +261,94 @@ describe('change detection', () => {
   })
 })
 
+describe('graphs in the payload', () => {
+  it('carries the graph list, not an empty one', () => {
+    // A regression guard: the payload used to omit `graphs`, so every autosave
+    // wrote `[]` and silently deleted the teacher's graphs while the save pill
+    // still said "Saved". The reload check did not catch it because the live
+    // room still held the graph in memory.
+    const graph = {
+      id: 'grf_00000000-0000-4000-8000-000000000001',
+      schemaVersion: 1 as const,
+      kind: 'cartesian-function-2d' as const,
+      definition: {
+        independentVariable: 'x' as const,
+        domain: { min: -10, max: 10 },
+        yRange: null,
+        parameters: [],
+        curves: [],
+      },
+      placement: { x: 1, y: 2, width: 480, height: 360, zIndex: 1 },
+      view: {
+        xMin: -10,
+        xMax: 10,
+        yMin: -10,
+        yMax: 10,
+        showAxes: true,
+        showGrid: true,
+        showAxisLabels: true,
+        showLegend: true,
+        lockAspect: true,
+      },
+    }
+    const payload = buildLessonPayload({
+      elements: [],
+      equations: [],
+      graphs: [graph],
+      baseRevision: 3,
+    })
+    expect(payload.graphs).toHaveLength(1)
+    expect(payload.graphs[0].id).toBe(graph.id)
+  })
+
+  it('copies the graph rather than holding a reference to it', () => {
+    const graph = {
+      id: 'grf_00000000-0000-4000-8000-000000000002',
+      schemaVersion: 1 as const,
+      kind: 'cartesian-function-2d' as const,
+      definition: {
+        independentVariable: 'x' as const,
+        domain: { min: -1, max: 1 },
+        yRange: null,
+        parameters: [],
+        curves: [],
+      },
+      placement: { x: 0, y: 0, width: 480, height: 360, zIndex: 1 },
+      view: {
+        xMin: -1,
+        xMax: 1,
+        yMin: -1,
+        yMax: 1,
+        showAxes: true,
+        showGrid: true,
+        showAxisLabels: true,
+        showLegend: true,
+        lockAspect: true,
+      },
+    }
+    const payload = buildLessonPayload({
+      elements: [],
+      equations: [],
+      graphs: [graph],
+      baseRevision: 0,
+    })
+    expect(payload.graphs[0]).not.toBe(graph)
+    expect(payload.graphs[0].definition).not.toBe(graph.definition)
+  })
+})
+
 describe('unload-time saves', () => {
   it('skips keepalive for payloads above the browser cap', () => {
-    const small = buildLessonPayload({ elements: [{ id: 'a' }], equations: [], baseRevision: 0 })
+    const small = buildLessonPayload({
+      elements: [{ id: 'a' }],
+      equations: [],
+      graphs: [],
+      baseRevision: 0,
+    })
     expect(canSendKeepalive(small)).toBe(true)
 
     const huge = buildLessonPayload({
+      graphs: [],
       elements: [{ id: 'a', blob: 'x'.repeat(MAX_KEEPALIVE_PAYLOAD_BYTES) }],
       equations: [],
       baseRevision: 0,

@@ -15,10 +15,23 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database.models import Lesson, LessonFile, Room, RoomMember
+from app.graphs.schemas import (
+    GRAPH_SCHEMA_VERSION,
+    SUPPORTED_GRAPH_KINDS,
+    GraphSpec,
+    spec_envelope,
+)
+from app.graphs.validate import (
+    build_meta,
+    canonical_spec,
+    utc_now_iso,
+    validate_graph_collection,
+)
 from app.lessons.schemas import (
     CURRENT_LESSON_SCHEMA_VERSION,
     MAX_ELEMENTS,
     MAX_PAYLOAD_BYTES,
+    SUPPORTED_LESSON_SCHEMA_VERSIONS,
     LessonSaveRequest,
 )
 
@@ -55,29 +68,112 @@ def _dump_items(items) -> str:
     )
 
 
+def _dump_graphs(graphs: list[dict[str, Any]]) -> str:
+    """Graph specs are stored exactly as validated, metadata included."""
+    return json.dumps(graphs, separators=(",", ":"), allow_nan=False)
+
+
+def canonicalise_graphs(
+    graphs: list[dict[str, Any]],
+    *,
+    actor_id: str,
+    stored: list[dict[str, Any]] | None = None,
+    now: str | None = None,
+) -> list[dict[str, Any]]:
+    """Give every stored graph the same complete metadata the socket assigns.
+
+    The durable copy must be indistinguishable from a live one, otherwise a
+    lesson restored into a room would broadcast a spec with no ``revision`` and
+    the first edit would have nothing to compare against. A graph of an unknown
+    kind is passed through untouched — it is not ours to rewrite.
+    """
+    timestamp = now or utc_now_iso()
+    stored_by_id: dict[str, dict[str, Any]] = {}
+    for item in stored or []:
+        identifier, _, _ = spec_envelope(item)
+        if identifier is not None:
+            stored_by_id[identifier] = item
+
+    canonical: list[dict[str, Any]] = []
+    for raw in graphs:
+        identifier, version, kind = spec_envelope(raw)
+        known = version == GRAPH_SCHEMA_VERSION and kind in SUPPORTED_GRAPH_KINDS
+        if not known or identifier is None:
+            canonical.append(raw)
+            continue
+
+        spec = GraphSpec.model_validate(raw)
+        supplied = raw.get("meta") or {}
+        previous = (stored_by_id.get(identifier) or {}).get("meta") or {}
+        created_by = supplied.get("createdBy") or previous.get("createdBy") or actor_id
+        created_at = supplied.get("createdAt") or previous.get("createdAt") or timestamp
+        revision = supplied.get("revision") or previous.get("revision") or 1
+        canonical.append(
+            canonical_spec(
+                spec,
+                meta=build_meta(
+                    created_by=str(created_by),
+                    created_at=str(created_at),
+                    updated_by=supplied.get("updatedBy"),
+                    updated_at=supplied.get("updatedAt"),
+                    revision=int(revision),
+                ),
+            )
+        )
+    return canonical
+
+
 def _payload_bytes(payload: LessonSaveRequest) -> int:
     """Size of the payload exactly as it will be stored."""
     body = {
         "elements": [item.model_dump() for item in payload.elements],
         "equations": [item.model_dump() for item in payload.equations],
+        "graphs": payload.graphs,
         "notes": payload.notes,
     }
     return len(json.dumps(body, separators=(",", ":"), allow_nan=False).encode("utf-8"))
 
 
-def validate_payload(payload: LessonSaveRequest) -> None:
+def _graph_validation_error(errors) -> HTTPException:
+    return HTTPException(
+        status_code=422,
+        detail={
+            "code": "INVALID_GRAPH",
+            "message": "One or more graphs are not valid.",
+            "errors": [error.as_dict() for error in errors],
+        },
+    )
+
+
+def validate_payload(
+    payload: LessonSaveRequest,
+    *,
+    stored_graphs: list[dict[str, Any]] | None = None,
+) -> None:
     """Bound the payload before anything is written.
 
     Runs before the row is touched, so a rejected save leaves the previously
     saved board exactly as it was.
+
+    ``stored_graphs`` exists for one rule only: a graph of a kind this build does
+    not understand may be carried through a save unchanged, but never introduced.
     """
-    if payload.schema_version != CURRENT_LESSON_SCHEMA_VERSION:
+    if payload.schema_version not in SUPPORTED_LESSON_SCHEMA_VERSIONS:
         raise HTTPException(
             status_code=422,
             detail=(
                 f"Unsupported lesson schema_version {payload.schema_version}; "
-                f"this server stores version {CURRENT_LESSON_SCHEMA_VERSION}."
+                "this server stores version "
+                f"{CURRENT_LESSON_SCHEMA_VERSION} and accepts version 1."
             ),
+        )
+
+    # A version-1 client cannot have produced graphs, so a non-empty list is a
+    # malformed request rather than something to interpret.
+    if payload.schema_version == 1 and payload.graphs:
+        raise HTTPException(
+            status_code=422,
+            detail="Lesson schema_version 1 cannot carry graphs; send version 2.",
         )
 
     if len(payload.elements) > MAX_ELEMENTS:
@@ -91,6 +187,10 @@ def validate_payload(payload: LessonSaveRequest) -> None:
             status_code=413,
             detail=f"A lesson may hold at most {MAX_ELEMENTS} equations.",
         )
+
+    graph_errors = validate_graph_collection(payload.graphs, stored=stored_graphs)
+    if graph_errors:
+        raise _graph_validation_error(graph_errors)
 
     size = _payload_bytes(payload)
     if size > MAX_PAYLOAD_BYTES:
@@ -131,13 +231,18 @@ def save_lesson(
     Creating the first lesson races the same way; the unique index on ``room_id``
     makes the second insert fail, which is reported as the same conflict.
     """
-    validate_payload(payload)
+    # Read the stored graphs before validating: a graph kind this build does not
+    # understand may only be preserved if it is already stored, unchanged.
+    lesson = load_lesson(db, room.id)
+    stored_graphs = _json_list(lesson.graphs_json) if lesson is not None else []
+    validate_payload(payload, stored_graphs=stored_graphs)
 
     board_json = _dump_items(payload.elements)
     equations_json = _dump_items(payload.equations)
+    graphs_json = _dump_graphs(
+        canonicalise_graphs(payload.graphs, actor_id=user_id, stored=stored_graphs)
+    )
     now = _utc_now()
-
-    lesson = load_lesson(db, room.id)
 
     if lesson is None:
         if payload.base_revision != 0:
@@ -150,7 +255,7 @@ def save_lesson(
             revision=1,
             board_state_json=board_json,
             equations_json=equations_json,
-            graphs_json="[]",
+            graphs_json=graphs_json,
             notes=payload.notes,
             updated_at=now,
         )
@@ -168,8 +273,15 @@ def save_lesson(
     values: dict[str, Any] = {
         "board_state_json": board_json,
         "equations_json": equations_json,
+        # A version-1 save (an older tab, a cached bundle) cannot see graphs, so
+        # it must not delete them. Everything else replaces the collection.
+        "graphs_json": graphs_json
+        if payload.schema_version >= CURRENT_LESSON_SCHEMA_VERSION
+        else lesson.graphs_json,
+        # Never downgrade the row: if it already holds graphs, it is a version-2
+        # record even when a version-1 client wrote the rest of it.
+        "schema_version": max(payload.schema_version, lesson.schema_version),
         "notes": payload.notes,
-        "schema_version": payload.schema_version,
         "revision": Lesson.revision + 1,
         "updated_at": now,
     }
@@ -325,6 +437,7 @@ def to_response(lesson: Lesson, room: Room) -> dict[str, Any]:
         "archived": lesson.archived,
         "elements": _json_list(lesson.board_state_json),
         "equations": _json_list(lesson.equations_json),
+        "graphs": _json_list(lesson.graphs_json),
         "notes": lesson.notes,
         "created_at": lesson.created_at,
         "updated_at": lesson.updated_at,

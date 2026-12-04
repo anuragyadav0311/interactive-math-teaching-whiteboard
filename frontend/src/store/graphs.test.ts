@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest'
+import {
+  applyCreatedGraph,
+  applyLocalPatch,
+  applyPlacement,
+  applyServerGraph,
+  canEditGraphs,
+  drawableGraphs,
+  graphSignature,
+  nextZIndex,
+  removeGraph,
+  upsertGraph,
+} from './graphs.ts'
+import { createCurve, createGraphSpec, DEFAULT_VIEW } from '../graph/spec.ts'
+import type { AnyGraphSpec, GraphSpec } from '../types/graph.ts'
+
+function withMeta(spec: GraphSpec, revision: number): GraphSpec {
+  return {
+    ...spec,
+    meta: {
+      createdBy: 'usr_teacher',
+      createdAt: '2026-12-04T10:00:00Z',
+      revision,
+    },
+  }
+}
+
+describe('revisions', () => {
+  it('a local edit advances the revision the next write will base on', () => {
+    const spec = withMeta(createGraphSpec(), 3)
+    const next = applyLocalPatch([spec], spec.id, { view: { ...DEFAULT_VIEW, xMax: 5 } })
+    const updated = next[0] as GraphSpec
+    expect(updated.meta?.revision).toBe(4)
+    expect(updated.view.xMax).toBe(5)
+  })
+
+  it('a local edit preserves authorship', () => {
+    const spec = withMeta(createGraphSpec(), 2)
+    const [updated] = applyLocalPatch([spec], spec.id, {
+      view: DEFAULT_VIEW,
+    }) as GraphSpec[]
+    expect(updated.meta?.createdBy).toBe('usr_teacher')
+    expect(updated.meta?.createdAt).toBe('2026-12-04T10:00:00Z')
+  })
+
+  it('a created graph is stamped revision 1', () => {
+    const spec = createGraphSpec()
+    const [stored] = applyCreatedGraph([], spec, 'usr_teacher') as GraphSpec[]
+    expect(stored.meta?.revision).toBe(1)
+    expect(stored.meta?.createdBy).toBe('usr_teacher')
+  })
+
+  it('a server spec at a lower revision cannot roll back a local edit', () => {
+    const local = withMeta(createGraphSpec(), 5)
+    const stale = withMeta({ ...createGraphSpec(), id: local.id }, 4)
+    const [kept] = applyServerGraph([local], stale) as GraphSpec[]
+    expect(kept.meta?.revision).toBe(5)
+  })
+
+  it('a server spec at a higher revision replaces the local one', () => {
+    const local = withMeta(createGraphSpec(), 2)
+    const newer = withMeta(
+      { ...createGraphSpec(), id: local.id, view: { ...DEFAULT_VIEW, yMax: 42 } },
+      3,
+    )
+    const [applied] = applyServerGraph([local], newer) as GraphSpec[]
+    expect(applied.meta?.revision).toBe(3)
+    expect(applied.view.yMax).toBe(42)
+  })
+
+  it('an unknown graph from the server is appended, not merged', () => {
+    const local = withMeta(createGraphSpec(), 1)
+    const opaque: AnyGraphSpec = { id: 'grf_other', schemaVersion: 2, kind: 'surface-3d' }
+    const next = applyServerGraph([local], opaque)
+    expect(next).toHaveLength(2)
+    expect(drawableGraphs(next)).toHaveLength(1)
+  })
+})
+
+describe('collections', () => {
+  it('replaces by id and keeps order', () => {
+    const a = createGraphSpec()
+    const b = createGraphSpec()
+    const next = upsertGraph([a, b], { ...a, placement: { ...a.placement, x: 999 } })
+    expect(next).toHaveLength(2)
+    expect((next[0] as GraphSpec).placement.x).toBe(999)
+  })
+
+  it('removes by id', () => {
+    const a = createGraphSpec()
+    const b = createGraphSpec()
+    expect(removeGraph([a, b], a.id)).toHaveLength(1)
+    expect(removeGraph([a, b], 'missing')).toHaveLength(2)
+  })
+
+  it('stacks a new graph above the others', () => {
+    const a = withMeta(createGraphSpec(), 1)
+    expect(nextZIndex([a])).toBe(a.placement.zIndex + 1)
+  })
+
+  it('applies a placement patch without touching the maths', () => {
+    const spec = withMeta(createGraphSpec(), 1)
+    const [moved] = applyPlacement([spec], spec.id, { x: 10, y: 20 }) as GraphSpec[]
+    expect(moved.placement).toMatchObject({ x: 10, y: 20 })
+    expect(moved.definition).toEqual(spec.definition)
+  })
+})
+
+describe('permissions', () => {
+  it('graph editing follows board write permission', () => {
+    expect(canEditGraphs({ canWrite: true })).toBe(true)
+  })
+
+  it('a laser-only student cannot edit graphs', () => {
+    // There is no separate graph permission: no write means no graph edits.
+    expect(canEditGraphs({ canWrite: false })).toBe(false)
+  })
+})
+
+describe('lesson signature', () => {
+  const base = withMeta(createGraphSpec(), 1)
+
+  it('changes when an expression changes', () => {
+    const changed = {
+      ...base,
+      definition: { ...base.definition, curves: [createCurve(0, 'x^3')] },
+    }
+    expect(graphSignature([changed])).not.toBe(graphSignature([base]))
+  })
+
+  it('changes when the domain changes', () => {
+    const changed = { ...base, definition: { ...base.definition, domain: { min: -5, max: 5 } } }
+    expect(graphSignature([changed])).not.toBe(graphSignature([base]))
+  })
+
+  it('changes when the view or the placement changes', () => {
+    const viewChanged = { ...base, view: { ...base.view, xMax: 3 } }
+    const moved = { ...base, placement: { ...base.placement, x: 5 } }
+    expect(graphSignature([viewChanged])).not.toBe(graphSignature([base]))
+    expect(graphSignature([moved])).not.toBe(graphSignature([base]))
+  })
+
+  it('changes when a curve is hidden', () => {
+    const curve = base.definition.curves[0]
+    const hidden = {
+      ...base,
+      definition: {
+        ...base.definition,
+        curves: [{ ...curve, visible: false }],
+      },
+    }
+    expect(graphSignature([hidden])).not.toBe(graphSignature([base]))
+  })
+
+  it('is stable for an unchanged graph', () => {
+    expect(graphSignature([base])).toBe(graphSignature([{ ...base }]))
+  })
+})

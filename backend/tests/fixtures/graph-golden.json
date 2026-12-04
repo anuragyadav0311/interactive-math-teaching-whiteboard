@@ -1,0 +1,331 @@
+{
+ "note": "Expected values computed with Python's math module, independently of the JavaScript evaluator under test. Numeric verification at selected points, not a symbolic proof.",
+ "cases": [
+  {
+   "expression": "2x + 3",
+   "parameters": {},
+   "points": [
+    {
+     "x": -3,
+     "expected": -3
+    },
+    {
+     "x": -1,
+     "expected": 1
+    },
+    {
+     "x": 0,
+     "expected": 3
+    },
+    {
+     "x": 1,
+     "expected": 5
+    },
+    {
+     "x": 2.5,
+     "expected": 8.0
+    }
+   ]
+  },
+  {
+   "expression": "x^2",
+   "parameters": {},
+   "points": [
+    {
+     "x": -3,
+     "expected": 9
+    },
+    {
+     "x": -1,
+     "expected": 1
+    },
+    {
+     "x": 0,
+     "expected": 0
+    },
+    {
+     "x": 2,
+     "expected": 4
+    },
+    {
+     "x": 4,
+     "expected": 16
+    }
+   ]
+  },
+  {
+   "expression": "x^3 - 3x",
+   "parameters": {},
+   "points": [
+    {
+     "x": -2,
+     "expected": -2
+    },
+    {
+     "x": -1.732050807569,
+     "expected": 8.881784197001252e-16
+    },
+    {
+     "x": -1,
+     "expected": 2
+    },
+    {
+     "x": 0,
+     "expected": 0
+    },
+    {
+     "x": 1,
+     "expected": -2
+    },
+    {
+     "x": 1.732050807569,
+     "expected": -8.881784197001252e-16
+    },
+    {
+     "x": 2,
+     "expected": 2
+    }
+   ]
+  },
+  {
+   "expression": "1/x",
+   "parameters": {},
+   "points": [
+    {
+     "x": -2,
+     "expected": -0.5
+    },
+    {
+     "x": -0.5,
+     "expected": -2.0
+    },
+    {
+     "x": 0,
+     "expected": null
+    },
+    {
+     "x": 0.5,
+     "expected": 2.0
+    },
+    {
+     "x": 2,
+     "expected": 0.5
+    }
+   ]
+  },
+  {
+   "expression": "sin(x)",
+   "parameters": {},
+   "points": [
+    {
+     "x": -3.14159265359,
+     "expected": -1.2246467991473532e-16
+    },
+    {
+     "x": -1.570796326795,
+     "expected": -1.0
+    },
+    {
+     "x": 0,
+     "expected": 0.0
+    },
+    {
+     "x": 0.523598775598,
+     "expected": 0.49999999999999994
+    },
+    {
+     "x": 1.570796326795,
+     "expected": 1.0
+    },
+    {
+     "x": 3.14159265359,
+     "expected": 1.2246467991473532e-16
+    }
+   ]
+  },
+  {
+   "expression": "cos(x)",
+   "parameters": {},
+   "points": [
+    {
+     "x": -3.14159265359,
+     "expected": -1.0
+    },
+    {
+     "x": 0,
+     "expected": 1.0
+    },
+    {
+     "x": 1.047197551197,
+     "expected": 0.5000000000000001
+    },
+    {
+     "x": 1.570796326795,
+     "expected": 6.123233995736766e-17
+    },
+    {
+     "x": 3.14159265359,
+     "expected": -1.0
+    }
+   ]
+  },
+  {
+   "expression": "exp(x)",
+   "parameters": {},
+   "points": [
+    {
+     "x": -2,
+     "expected": 0.1353352832366127
+    },
+    {
+     "x": -1,
+     "expected": 0.36787944117144233
+    },
+    {
+     "x": 0,
+     "expected": 1.0
+    },
+    {
+     "x": 1,
+     "expected": 2.718281828459045
+    },
+    {
+     "x": 3,
+     "expected": 20.085536923187668
+    }
+   ]
+  },
+  {
+   "expression": "log(x)",
+   "parameters": {},
+   "points": [
+    {
+     "x": -1,
+     "expected": null
+    },
+    {
+     "x": 0,
+     "expected": null
+    },
+    {
+     "x": 0.1,
+     "expected": -1.0
+    },
+    {
+     "x": 1,
+     "expected": 0.0
+    },
+    {
+     "x": 100,
+     "expected": 2.0
+    }
+   ]
+  },
+  {
+   "expression": "ln(x)",
+   "parameters": {},
+   "points": [
+    {
+     "x": 0,
+     "expected": null
+    },
+    {
+     "x": 1,
+     "expected": 0.0
+    },
+    {
+     "x": 2.718281828459,
+     "expected": 1.0
+    },
+    {
+     "x": 10,
+     "expected": 2.302585092994046
+    }
+   ]
+  },
+  {
+   "expression": "sqrt(x)",
+   "parameters": {},
+   "points": [
+    {
+     "x": -4,
+     "expected": null
+    },
+    {
+     "x": 0,
+     "expected": 0.0
+    },
+    {
+     "x": 1,
+     "expected": 1.0
+    },
+    {
+     "x": 4,
+     "expected": 2.0
+    },
+    {
+     "x": 9,
+     "expected": 3.0
+    }
+   ]
+  },
+  {
+   "expression": "a*x^2 + b",
+   "parameters": {
+    "a": 2,
+    "b": -3
+   },
+   "points": [
+    {
+     "x": -2,
+     "expected": 5
+    },
+    {
+     "x": -1,
+     "expected": -1
+    },
+    {
+     "x": 0,
+     "expected": -3
+    },
+    {
+     "x": 1,
+     "expected": -1
+    },
+    {
+     "x": 2,
+     "expected": 5
+    }
+   ]
+  },
+  {
+   "expression": "a*x^2 + b",
+   "parameters": {
+    "a": -1,
+    "b": 4
+   },
+   "points": [
+    {
+     "x": -2,
+     "expected": 0
+    },
+    {
+     "x": 0,
+     "expected": 4
+    },
+    {
+     "x": 2,
+     "expected": 0
+    }
+   ]
+  }
+ ],
+ "roots": {
+  "expression": "x^3 - 3x",
+  "values": [
+   -1.7320508075688772,
+   0,
+   1.7320508075688772
+  ]
+ }
+}

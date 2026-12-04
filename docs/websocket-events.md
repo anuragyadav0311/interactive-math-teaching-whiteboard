@@ -69,7 +69,8 @@ one malformed message can never tear down presence state.
 Supported client → server event types:
 
 `PING`, `BOARD_REQUEST`, `BOARD_UPDATE`, `HIGHLIGHT_UPDATE`,
-`HIGHLIGHT_CLEAR_ALL`, `EQUATION_CREATED`, `OBJECT_MOVED`, `OBJECT_DELETED`.
+`HIGHLIGHT_CLEAR_ALL`, `EQUATION_CREATED`, `OBJECT_MOVED`, `OBJECT_DELETED`,
+`GRAPH_CREATED`, `GRAPH_UPDATED`, `GRAPH_DELETED`, `GRAPH_VIEW_PUSH`.
 
 Audio, video, and WebRTC signalling were removed in Milestone 3: calls happen in
 Google Meet, not in this application. The former media event types
@@ -141,6 +142,9 @@ Sent immediately upon WebSocket connection and in response to `BOARD_REQUEST`. I
   "senderId": "server",
   "payload": {
     "elements": [],
+    "equations": [],
+    "graphs": [],
+    "graphRevision": 0,
     "highlights": {},
     "version": 4,
     "onlineUserIds": ["usr_edu", "usr_123"],
@@ -150,6 +154,11 @@ Sent immediately upon WebSocket connection and in response to `BOARD_REQUEST`. I
   }
 }
 ```
+
+`graphs` carries the full canonical graph collection and `graphRevision` its
+collection counter (see §17). Both are present on every snapshot, including the
+empty one sent by a freshly restarted process — the lesson is the durable copy, not
+this.
 
 **Authority metadata.** Board state is held in memory only, so every snapshot
 declares how much it can be trusted:
@@ -332,8 +341,62 @@ Rules:
   participant leaves presence.
 - **Scene coordinates** mean the position survives zoom and pan on every client.
 
-### 16. `ERROR` (Server → Client)
-Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts `BOARD_UPDATE`, or `FORBIDDEN_HIGHLIGHT` when a student with `can_highlight = false` attempts `HIGHLIGHT_UPDATE`).
+### 17. Graphs (`GRAPH_CREATED`, `GRAPH_UPDATED`, `GRAPH_DELETED`, `GRAPH_VIEW_PUSH`)
+
+A graph is durable mathematical data, not a live signal: it is validated and stored,
+and it appears in every snapshot. The canonical shape, the expression grammar and the
+limits are in `docs/graphs.md`.
+
+| Direction | Event | Payload |
+| --- | --- | --- |
+| C→S | `GRAPH_CREATED` | `{ "graph": <spec> }` |
+| S→Room | `GRAPH_CREATED` | `{ "graph": <spec>, "graphRevision": n }` |
+| C→S | `GRAPH_UPDATED` | `{ "graph": <spec>, "baseRevision": n }` |
+| S→Room | `GRAPH_UPDATED` | `{ "graph": <spec>, "graphRevision": n }` |
+| C→S | `GRAPH_DELETED` | `{ "graphId": "grf_…", "baseRevision": n }` |
+| S→Room | `GRAPH_DELETED` | `{ "graphId": "…", "revision": n, "graphRevision": n }` |
+| C→S | `GRAPH_VIEW_PUSH` | `{ "graphId": "…", "view": <view> }` |
+| S→Room | `GRAPH_VIEW_CHANGED` | `{ "graphId", "view", "revision", "graphRevision" }` |
+
+Rules:
+
+- **Identity is server-derived.** `meta.createdBy`, `meta.updatedBy`,
+  `meta.revision` and the timestamps are written by the server from the
+  authenticated socket. A client-supplied `meta` is ignored, not trusted.
+- **Write permission.** Every mutation requires `can_write` (re-read from the
+  database on each frame). A read-only student gets `FORBIDDEN_WRITE` and the room
+  is untouched. A laser is not a graph edit path.
+- **`GRAPH_VIEW_PUSH` is owner-only**, even for a student who may edit graphs:
+  sharing the class's viewport is a teaching action.
+- **Full replace, not a patch.** A patch language would be a second contract to
+  version, and a partial update cannot be validated as a whole.
+- **`baseRevision` is mandatory** on update and delete. A mismatch is `STALE_GRAPH`,
+  which returns `{ graphId, currentRevision, graph }` so the client can rebase
+  without another round trip. There is no merge.
+- **Idempotent.** An update identical to the stored spec is a no-op — no broadcast,
+  no revision bump — so a retried frame cannot fork the state. A retried frame with
+  an older `baseRevision` is `STALE_GRAPH`, not a second write.
+- **Deleted graphs stay deleted.** An update for a removed id is `GRAPH_NOT_FOUND`,
+  and the collection in the snapshot never re-adds it.
+- **Bounded.** 16 KB per event and 10 updates/s (burst 20) on a bucket separate from
+  the general frame limiter, so a slider drag cannot exhaust the board's budget.
+- **Ordering.** Per-connection order comes from the transport; cross-client order is
+  resolved by `baseRevision`, never by arrival time.
+- **Restart.** The in-memory collection is lost with the process, exactly like the
+  board and equations. The lesson restores it; `graphRevision` resets with the epoch.
+
+Rejections:
+
+| Code | Meaning |
+| --- | --- |
+| `INVALID_GRAPH` | Validation failed; `errors[]` carries code, message, path and span |
+| `STALE_GRAPH` | `baseRevision` did not match the stored revision |
+| `GRAPH_NOT_FOUND` | Update or delete for an id no longer in the room |
+| `GRAPH_EXISTS` | Create with an id already present |
+| `GRAPH_LIMIT_EXCEEDED` | Graph count or event size exceeded |
+| `UNSUPPORTED_GRAPH_KIND` | A kind or version this build cannot validate |
+
+### 18. `ERROR` (Server → Client)Sent to a client when an action is rejected (for example `FORBIDDEN_WRITE` when a read-only student attempts `BOARD_UPDATE`, or `FORBIDDEN_HIGHLIGHT` when a student with `can_highlight = false` attempts `HIGHLIGHT_UPDATE`).
 
 ```json
 {
@@ -361,8 +424,14 @@ Error codes currently emitted:
 | `RATE_LIMITED` | Per-connection message budget exhausted |
 | `INVALID_PAYLOAD` | Payload shape was wrong (e.g. `elements` is not a list of objects), or a numeric field (`x`, `y`, `scale`, `rotation`) was missing a finite number |
 | `BOARD_LIMIT_EXCEEDED` | Board update exceeded the per-update byte or element budget |
-| `ROOM_STATE_LIMIT_EXCEEDED` | Room aggregate state (board + equations + highlights) is at its ceiling |
+| `ROOM_STATE_LIMIT_EXCEEDED` | Room aggregate state (board + equations + graphs + highlights) is at its ceiling |
 | `WAITING_ADMISSION` | Waiting-room socket attempted anything other than `PING` |
+| `INVALID_GRAPH` | A graph spec or expression failed validation; `errors[]` carries the detail |
+| `STALE_GRAPH` | `baseRevision` did not match; carries `graphId`, `currentRevision`, `graph` |
+| `GRAPH_NOT_FOUND` | Update or delete for a graph id no longer in the room |
+| `GRAPH_EXISTS` | Create with a graph id already in the room |
+| `GRAPH_LIMIT_EXCEEDED` | Graph count or 16 KB graph-event size exceeded |
+| `UNSUPPORTED_GRAPH_KIND` | A graph kind or schemaVersion this build cannot validate |
 
 ### Connection health and reconnection
 
@@ -406,6 +475,8 @@ budget is checked before the manager is touched.
 | Maximum board update | 1,000,000 bytes | `BOARD_UPDATE_MAX_BYTES` |
 | Maximum board elements | 5,000 | `BOARD_MAX_ELEMENTS` |
 | Maximum aggregate room state | 4,000,000 bytes | `ROOM_SNAPSHOT_MAX_BYTES` |
+| Maximum graph event | 16,000 bytes | `GRAPH_EVENT_MAX_BYTES` |
+| Graph updates | 10/s, burst 20 | `GRAPH_UPDATE_RATE_PER_SECOND`, `GRAPH_UPDATE_BURST` |
 | Sustained message rate | 30 per second | `WS_MESSAGE_RATE_PER_SECOND` |
 | Burst allowance | 60 messages | `WS_MESSAGE_BURST` |
 

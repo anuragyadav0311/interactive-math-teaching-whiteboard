@@ -5,6 +5,7 @@ import {
   saveRoomLesson,
 } from '../services/lessons.ts'
 import type { EquationObject } from '../types/board.ts'
+import type { AnyGraphSpec } from '../types/graph.ts'
 import type { LessonRecord } from '../types/lesson.ts'
 import { LessonAutosave } from './lessonAutosave.ts'
 import {
@@ -29,6 +30,12 @@ const RESTORE_GUARD_MS = 10_000
 export interface LessonScene {
   elements: readonly unknown[]
   equations: readonly EquationObject[]
+  /**
+   * Canonical graph specifications. They belong in the scene because they are
+   * saved, restored and signature-compared exactly like elements and equations —
+   * and because a lesson holding only graphs must still restore.
+   */
+  graphs: readonly AnyGraphSpec[]
 }
 
 export type LessonLoadStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -54,6 +61,14 @@ export interface UseLessonSyncOptions {
    * saving a copy that silently drops them.
    */
   onRestoreEquations: (equations: readonly EquationObject[]) => void
+  /**
+   * Adopt the stored graphs without touching the board.
+   *
+   * Same reason as equations: the live room's graph collection is process-local,
+   * so "keep the live board" must still take the stored graphs or the next save
+   * would erase them.
+   */
+  onRestoreGraphs: (graphs: readonly AnyGraphSpec[]) => void
   /**
    * Whether the live board (or a snapshot that has not been applied yet)
    * already holds content. Used to avoid replacing newer live work.
@@ -110,6 +125,7 @@ export function useLessonSync({
   signatureOf,
   onRestore,
   onRestoreEquations,
+  onRestoreGraphs,
   hasLiveContent,
   onNotice,
 }: UseLessonSyncOptions): LessonSync {
@@ -133,6 +149,7 @@ export function useLessonSync({
   const signatureOfRef = useRef(signatureOf)
   const onRestoreRef = useRef(onRestore)
   const onRestoreEquationsRef = useRef(onRestoreEquations)
+  const onRestoreGraphsRef = useRef(onRestoreGraphs)
   const hasLiveContentRef = useRef(hasLiveContent)
   const onNoticeRef = useRef(onNotice)
   const performSaveRef = useRef<(snapshot: SaveSnapshot, force: boolean) => Promise<void>>(
@@ -192,6 +209,7 @@ export function useLessonSync({
         buildLessonPayload({
           elements: snapshot.scene.elements,
           equations: snapshot.scene.equations,
+          graphs: snapshot.scene.graphs,
           baseRevision: baseRevisionRef.current,
         }),
       )
@@ -265,10 +283,14 @@ export function useLessonSync({
         const lessonScene: LessonScene = {
           elements: lesson.elements,
           equations: lesson.equations,
+          graphs: lesson.graphs,
         }
         const decision = decideLessonRestore({
           liveItemCount: hasLiveContentRef.current() ? 1 : 0,
-          lessonItemCount: lesson.elements.length + lesson.equations.length,
+          // Graphs count as content: a lesson whose only content is a graph must
+          // still be restored rather than treated as empty.
+          lessonItemCount:
+            lesson.elements.length + lesson.equations.length + lesson.graphs.length,
         })
 
         if (decision === 'restore') {
@@ -303,6 +325,20 @@ export function useLessonSync({
           lastSignatureRef.current = signatureOfRef.current({
             elements: liveScene.elements,
             equations: lesson.equations,
+            graphs: liveScene.graphs,
+          })
+          loadStatusRef.current = 'ready'
+          setLoadStatus('ready')
+          return
+        }
+
+        if (liveScene.graphs.length === 0 && lesson.graphs.length > 0) {
+          // Same reasoning for graphs, which are also process-local on the room.
+          onRestoreGraphsRef.current(lesson.graphs)
+          lastSignatureRef.current = signatureOfRef.current({
+            elements: liveScene.elements,
+            equations: liveScene.equations,
+            graphs: lesson.graphs,
           })
           loadStatusRef.current = 'ready'
           setLoadStatus('ready')
@@ -377,6 +413,7 @@ export function useLessonSync({
     const scene: LessonScene = {
       elements: lesson.elements,
       equations: lesson.equations,
+      graphs: lesson.graphs,
     }
     autosave.cancel()
     lastSignatureRef.current = signatureOfRef.current(scene)
@@ -417,6 +454,7 @@ export function useLessonSync({
     const payload = buildLessonPayload({
       elements: scene.elements,
       equations: scene.equations,
+      graphs: scene.graphs,
       baseRevision: baseRevisionRef.current,
     })
     // `keepalive` bodies are capped by browsers; a large board would throw

@@ -1,0 +1,138 @@
+"""Validated graph contracts — the Python mirror of ``frontend/src/types/graph.ts``.
+
+Field names are camelCase because the spec is a *wire contract* that travels on
+both HTTP and the WebSocket envelope (which is already camelCase). The envelope
+around it stays snake_case, exactly as ``elements``/``equations`` are opaque
+camel-ish objects inside a snake_case lesson payload.
+
+Nothing here evaluates an expression. The server's job is to prove a spec is well
+formed and safe to store and broadcast; the client's job is to draw it.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+GRAPH_SCHEMA_VERSION = 1
+CARTESIAN_2D_KIND = "cartesian-function-2d"
+SUPPORTED_GRAPH_KINDS: frozenset[str] = frozenset({CARTESIAN_2D_KIND})
+
+GRAPH_ID_PATTERN = r"^grf_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+CURVE_ID_PATTERN = r"^cur_[A-Za-z0-9_-]{1,32}$"
+COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
+PARAMETER_NAME_PATTERN = r"^[a-z][a-z0-9_]{0,15}$"
+
+
+class _Strict(BaseModel):
+    """Reject unknown keys: a typo must be a 422, not a silently dropped field."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class GraphInterval(_Strict):
+    min: float
+    max: float
+
+
+class GraphParameter(_Strict):
+    name: str = Field(pattern=PARAMETER_NAME_PATTERN)
+    value: float
+    min: float | None = None
+    max: float | None = None
+    step: float | None = Field(default=None, gt=0)
+
+
+class GraphCurveStyle(_Strict):
+    color: str = Field(pattern=COLOR_PATTERN)
+    width: float = Field(ge=1, le=8)
+    dash: Literal["solid", "dashed", "dotted"] = "solid"
+
+
+class GraphCurve(_Strict):
+    id: str = Field(pattern=CURVE_ID_PATTERN)
+    expression: str = Field(min_length=1, max_length=512)
+    label: str | None = Field(default=None, max_length=80)
+    visible: bool = True
+    style: GraphCurveStyle
+
+
+class GraphDefinition(_Strict):
+    independentVariable: Literal["x"] = "x"
+    domain: GraphInterval
+    yRange: GraphInterval | None = None
+    parameters: list[GraphParameter] = Field(default_factory=list)
+    curves: list[GraphCurve]
+
+
+class GraphPlacement(_Strict):
+    x: float = Field(ge=-1_000_000, le=1_000_000)
+    y: float = Field(ge=-1_000_000, le=1_000_000)
+    width: float = Field(ge=240, le=4000)
+    height: float = Field(ge=180, le=4000)
+    zIndex: int = Field(ge=0, le=1000)
+
+
+class GraphView(_Strict):
+    xMin: float
+    xMax: float
+    yMin: float
+    yMax: float
+    showAxes: bool = True
+    showGrid: bool = True
+    showAxisLabels: bool = True
+    showLegend: bool = True
+    lockAspect: bool = True
+
+
+class GraphMeta(_Strict):
+    createdBy: str = Field(max_length=36)
+    createdAt: str
+    updatedBy: str | None = Field(default=None, max_length=36)
+    updatedAt: str | None = None
+    revision: int = Field(ge=1)
+
+
+class GraphSpec(_Strict):
+    """One graph. ``meta`` is optional inbound and always server-authored.
+
+    A client creating a graph has no revision to send, and a client updating one
+    must not be able to set its own. The server overwrites ``meta`` on every
+    write, so ``meta`` in an inbound payload is accepted and ignored rather than
+    rejected — a stale client echo is not an attack, just noise.
+    """
+
+    id: str = Field(pattern=GRAPH_ID_PATTERN)
+    schemaVersion: int = GRAPH_SCHEMA_VERSION
+    kind: str
+    definition: GraphDefinition
+    placement: GraphPlacement
+    view: GraphView
+    meta: GraphMeta | None = None
+
+
+def dump_spec(spec: GraphSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
+    """Canonical stored/broadcast form: the model plus server-authored metadata."""
+    payload = spec.model_dump(mode="json", exclude={"meta"})
+    payload["meta"] = meta
+    return payload
+
+
+def spec_envelope(raw: Any) -> tuple[str | None, int | None, str | None]:
+    """Cheaply read ``(id, schemaVersion, kind)`` from an untrusted mapping.
+
+    Used before strict parsing so an unknown kind can be recognised as *opaque*
+    rather than rejected as malformed — that distinction is what lets an older
+    client carry a newer graph through a save without destroying it.
+    """
+    if not isinstance(raw, dict):
+        return None, None, None
+    identifier = raw.get("id")
+    version = raw.get("schemaVersion")
+    kind = raw.get("kind")
+    return (
+        identifier if isinstance(identifier, str) else None,
+        version if isinstance(version, int) and not isinstance(version, bool) else None,
+        kind if isinstance(kind, str) else None,
+    )

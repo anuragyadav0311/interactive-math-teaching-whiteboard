@@ -97,6 +97,22 @@ export function ExportLessonButton({
         } not drawn into the PDF.`,
       )
     }
+    if (state.result.graphsSkipped > 0) {
+      warnings.push(
+        `${state.result.graphsSkipped} graph${
+          state.result.graphsSkipped === 1 ? ' was' : 's were'
+        } not drawn into the PDF.`,
+      )
+    }
+    if (state.result.graphsUnsupported > 0) {
+      warnings.push(
+        `${state.result.graphsUnsupported} graph${
+          state.result.graphsUnsupported === 1 ? ' uses a type' : 's use types'
+        } this version cannot draw, so ${
+          state.result.graphsUnsupported === 1 ? 'it was' : 'they were'
+        } left out.`,
+      )
+    }
     if (state.result.missingImages > 0) {
       warnings.push(
         `${state.result.missingImages} pasted image${

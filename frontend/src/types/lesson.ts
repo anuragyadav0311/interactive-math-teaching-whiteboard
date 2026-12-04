@@ -1,4 +1,5 @@
 import type { EquationObject } from './board.ts'
+import type { AnyGraphSpec } from './graph.ts'
 
 /**
  * Durable lesson types.
@@ -28,6 +29,7 @@ export interface LessonRecord {
   archived: boolean
   elements: unknown[]
   equations: EquationObject[]
+  graphs: AnyGraphSpec[]
   notes: string
   createdAt: string
   updatedAt: string | null
@@ -37,6 +39,8 @@ export interface LessonRecord {
 export interface LessonSavePayload {
   elements: readonly unknown[]
   equations: readonly EquationObject[]
+  /** Canonical graph specifications — never rendered pixels. */
+  graphs: readonly AnyGraphSpec[]
   notes: string
   baseRevision: number
 }

@@ -26,3 +26,10 @@ Thumbs.db
 
 # Agent workspace data (never commit)
 .workbuddy-ai/
+
+# Development-only harnesses and captured evidence (never commit)
+scripts/
+prototypes/
+docs/evidence/
+frontend/graph-demo.html
+frontend/src/dev/

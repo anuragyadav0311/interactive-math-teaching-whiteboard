@@ -27,6 +27,14 @@ class RoomConnectionManager:
         self._highlights: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
         # Equation objects on board: room_id -> list of EquationObject dicts
         self._equations: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        # Graph specifications: room_id -> list of canonical GraphSpec dicts.
+        # Canonical means server-authored metadata (revision, updatedBy, ...) is
+        # already applied; nothing else in the process may write to these dicts.
+        self._graphs: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        # Collection revision, distinct from each graph's own revision. It moves
+        # on create and delete, so a reconnecting client can tell whether its
+        # collection is stale without diffing every spec.
+        self._graph_revisions: dict[str, int] = defaultdict(int)
         # Hand raises: room_id -> user_id -> { userId, userName, requestedAt }
         # Ephemeral like presence: a request is a live signal to the teacher, not
         # a record. Nothing here survives a process restart, and nothing is
@@ -211,12 +219,53 @@ class RoomConnectionManager:
         self._equations[room_id] = next_items
         return True
 
+    # --- Graphs ------------------------------------------------------------
+    #
+    # A graph is durable mathematical data, not a live signal: it is validated
+    # before it reaches this class, and these methods only store and look up.
+    # The manager never parses an expression and never assigns a revision - the
+    # caller does that, because only the caller knows the actor.
+
+    def get_graphs(self, room_id: str) -> list[dict[str, Any]]:
+        """Defensive copies: a caller mutating a spec must not corrupt the room."""
+        return [dict(graph) for graph in self._graphs.get(room_id, [])]
+
+    def get_graph_revision(self, room_id: str) -> int:
+        return self._graph_revisions.get(room_id, 0)
+
+    def find_graph(self, room_id: str, graph_id: str) -> dict[str, Any] | None:
+        for graph in self._graphs.get(room_id, []):
+            if graph.get("id") == graph_id:
+                return dict(graph)
+        return None
+
+    def put_graph(self, room_id: str, graph: dict[str, Any], *, created: bool) -> int:
+        """Insert or replace one graph; return the new collection revision.
+
+        Replacement is by id, so an update can never duplicate a spec.
+        """
+        items = [item for item in self._graphs.get(room_id, []) if item.get("id") != graph.get("id")]
+        items.append(graph)
+        self._graphs[room_id] = items
+        if created:
+            self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
+        return self._graph_revisions.get(room_id, 0)
+
+    def delete_graph(self, room_id: str, graph_id: str) -> int:
+        items = self._graphs.get(room_id, [])
+        next_items = [item for item in items if item.get("id") != graph_id]
+        if len(next_items) == len(items):
+            return self._graph_revisions.get(room_id, 0)
+        self._graphs[room_id] = next_items
+        self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
+        return self._graph_revisions[room_id]
+
     def clear_room(self, room_id: str) -> None:
         """Drop in-memory state for a room.
 
         Mirrors what a process restart does to a room's board, equations,
-        highlights, and waiting entries. Used by ``close_room`` when a session ends
-        and by tests to exercise the state-loss path honestly.
+        graphs, highlights, and waiting entries. Used by ``close_room`` when a
+        session ends and by tests to exercise the state-loss path honestly.
 
         Sockets are *not* detached here: callers that still hold connections
         must close them first (``close_room`` does), otherwise presence
@@ -225,6 +274,8 @@ class RoomConnectionManager:
         self._snapshots.pop(room_id, None)
         self._versions.pop(room_id, None)
         self._equations.pop(room_id, None)
+        self._graphs.pop(room_id, None)
+        self._graph_revisions.pop(room_id, None)
         self._highlights.pop(room_id, None)
         self._waiting.pop(room_id, None)
         self._hands.pop(room_id, None)
@@ -268,6 +319,8 @@ class RoomConnectionManager:
         board: list[Any] | None = None,
         extra_equation: dict[str, Any] | None = None,
         highlight_for: tuple[str, dict[str, Any] | None] | None = None,
+        extra_graph: dict[str, Any] | None = None,
+        drop_graph_id: str | None = None,
     ) -> int:
         """Size the room *would* have after the proposed change.
 
@@ -289,6 +342,16 @@ class RoomConnectionManager:
             ]
             equations.append(extra_equation)
         total += self.serialized_size(equations)
+
+        graphs = list(self._graphs.get(room_id, []))
+        if extra_graph is not None:
+            graphs = [
+                graph for graph in graphs if graph.get("id") != extra_graph.get("id")
+            ]
+            graphs.append(extra_graph)
+        if drop_graph_id is not None:
+            graphs = [graph for graph in graphs if graph.get("id") != drop_graph_id]
+        total += self.serialized_size(graphs)
 
         highlights = dict(self._highlights.get(room_id, {}))
         if highlight_for is not None:

@@ -1,0 +1,158 @@
+import { sceneCoordsToViewportCoords } from '@excalidraw/excalidraw'
+import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { useEffect, useState } from 'react'
+import { isGraphSpec, type AnyGraphSpec, type GraphSpec, type GraphView } from '../../types/graph.ts'
+import { GraphCard } from './GraphCard.tsx'
+
+interface GraphBoardLayerProps {
+  excalidrawAPI: ExcalidrawImperativeAPI | null
+  graphs: readonly AnyGraphSpec[]
+  selectedId: string | null
+  canWrite: boolean
+  isHighlightActive: boolean
+  onSelect: (id: string | null) => void
+  onEdit: (id: string) => void
+  onDelete: (id: string) => void
+  onResetView: (id: string) => void
+  onPreviewPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
+  onCommitPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
+  onPreviewView: (id: string, view: GraphView) => void
+  onCommitView: (id: string, view: GraphView) => void
+  onPreviewParameter: (id: string, name: string, value: number) => void
+  onCommitParameter: (id: string, name: string, value: number) => void
+}
+
+/**
+ * The graph layer: a DOM overlay above Excalidraw's canvas, beside the equation
+ * layer and the cursor layer.
+ *
+ * It reads the board's scroll and zoom through the public API and never touches
+ * Excalidraw internals, so an upgrade cannot break it the way a fork would. The
+ * layer itself is click-through; only the cards take pointer events, which is
+ * what keeps graph controls from starting a drawing action on the board.
+ */
+export function GraphBoardLayer({
+  excalidrawAPI,
+  graphs,
+  selectedId,
+  canWrite,
+  isHighlightActive,
+  onSelect,
+  onEdit,
+  onDelete,
+  onResetView,
+  onPreviewPlacement,
+  onCommitPlacement,
+  onPreviewView,
+  onCommitView,
+  onPreviewParameter,
+  onCommitParameter,
+}: GraphBoardLayerProps) {
+  const [, setViewportTick] = useState(0)
+
+  useEffect(() => {
+    if (!excalidrawAPI) return
+    const unsubscribe = excalidrawAPI.onScrollChange(() => {
+      setViewportTick((tick) => tick + 1)
+    })
+    const handleResize = () => setViewportTick((tick) => tick + 1)
+    window.addEventListener('resize', handleResize)
+    return () => {
+      unsubscribe()
+      window.removeEventListener('resize', handleResize)
+    }
+  }, [excalidrawAPI])
+
+  if (graphs.length === 0) {
+    return (
+      <div
+        className={`graph-board-layer ${isHighlightActive ? 'is-passthru' : ''}`}
+        aria-label="Board graphs layer"
+      />
+    )
+  }
+
+  const appState = excalidrawAPI ? excalidrawAPI.getAppState() : null
+  const zoom = appState?.zoom?.value ?? 1
+
+  const toLocalPixel = (sceneX: number, sceneY: number) => {
+    if (!appState) return { x: sceneX, y: sceneY }
+    const viewport = sceneCoordsToViewportCoords({ sceneX, sceneY }, appState)
+    return {
+      x: viewport.x - (appState.offsetLeft || 0),
+      y: viewport.y - (appState.offsetTop || 0),
+    }
+  }
+
+  return (
+    <div
+      className={`graph-board-layer ${isHighlightActive ? 'is-passthru' : ''}`}
+      aria-label="Board graphs layer"
+      // A click on empty layer space clears the selection; the click still
+      // reaches Excalidraw because the layer itself is pointer-events: none and
+      // only cards are hit-testable.
+      onPointerDown={() => onSelect(null)}
+    >
+      {graphs.map((graph) => {
+        const position = toLocalPixel(
+          (graph as { placement?: { x?: number } }).placement?.x ?? 0,
+          (graph as { placement?: { y?: number } }).placement?.y ?? 0,
+        )
+
+        if (!isGraphSpec(graph)) {
+          // The spec is opaque (a newer kind), so its placement is read
+          // defensively: it is enough to know where to put the notice.
+          const placement = (graph as { placement?: Partial<GraphSpec['placement']> }).placement
+          const width = placement?.width ?? 320
+          const height = placement?.height ?? 200
+          const zIndex = placement?.zIndex ?? 10
+          return (
+            <div
+              key={graph.id}
+              className="graph-card is-opaque"
+              style={{
+                width: `${width}px`,
+                height: `${height}px`,
+                transform: `translate3d(${position.x}px, ${position.y}px, 0) scale(${zoom})`,
+                transformOrigin: 'top left',
+                zIndex,
+              }}
+            >
+              <p>
+                This graph was created by a newer version of the app and cannot be shown here.
+              </p>
+            </div>
+          )
+        }
+
+        return (
+          <div
+            key={graph.id}
+            className="graph-card-anchor"
+            style={{
+              transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
+              zIndex: graph.placement.zIndex,
+            }}
+          >
+            <GraphCard
+              spec={graph}
+              selected={selectedId === graph.id}
+              canWrite={canWrite}
+              zoom={zoom}
+              onSelect={onSelect}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              onResetView={onResetView}
+              onPreviewPlacement={onPreviewPlacement}
+              onCommitPlacement={onCommitPlacement}
+              onPreviewView={onPreviewView}
+              onCommitView={onCommitView}
+              onPreviewParameter={onPreviewParameter}
+              onCommitParameter={onCommitParameter}
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
+}

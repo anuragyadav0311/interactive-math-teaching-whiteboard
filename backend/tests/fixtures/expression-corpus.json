@@ -1,0 +1,389 @@
+[
+  {
+    "expr": "2x + 3",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(+ (* 2 x) 3)"
+  },
+  {
+    "expr": "2*x + 3",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(+ (* 2 x) 3)"
+  },
+  {
+    "expr": "x^2",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(^ x 2)"
+  },
+  {
+    "expr": "sin(x)",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(sin x)"
+  },
+  {
+    "expr": "-x^2",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(- (^ x 2))"
+  },
+  {
+    "expr": "-2^2",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(- (^ 2 2))"
+  },
+  {
+    "expr": "2^-1",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(^ 2 (- 1))"
+  },
+  {
+    "expr": "2^3^2",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(^ 2 (^ 3 2))"
+  },
+  {
+    "expr": "2/2/2",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(/ (/ 2 2) 2)"
+  },
+  {
+    "expr": "1/x",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(/ 1 x)"
+  },
+  {
+    "expr": "tan(x)",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(tan x)"
+  },
+  {
+    "expr": "sqrt(abs(x))",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(sqrt (abs x))"
+  },
+  {
+    "expr": "ln(x) + log(x)",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(+ (ln x) (log x))"
+  },
+  {
+    "expr": "exp(x) - floor(x)",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(- (exp x) (floor x))"
+  },
+  {
+    "expr": "ceil(x)",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(ceil x)"
+  },
+  {
+    "expr": "pi*x",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(* pi x)"
+  },
+  {
+    "expr": "e^x",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(^ e x)"
+  },
+  {
+    "expr": "2e",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(* 2 e)"
+  },
+  {
+    "expr": "2e3",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "2000"
+  },
+  {
+    "expr": "a*x^2 + b",
+    "parameters": [
+      "a",
+      "b"
+    ],
+    "expect": "accept",
+    "sexpr": "(+ (* a (^ x 2)) b)"
+  },
+  {
+    "expr": "a*sin(b*x)",
+    "parameters": [
+      "a",
+      "b"
+    ],
+    "expect": "accept",
+    "sexpr": "(* a (sin (* b x)))"
+  },
+  {
+    "expr": "3(x+1)",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(* 3 (+ x 1))"
+  },
+  {
+    "expr": "2sin(x)",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(* 2 (sin x))"
+  },
+  {
+    "expr": "(x+1)2",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(* (+ x 1) 2)"
+  },
+  {
+    "expr": "(x+1)x",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(* (+ x 1) x)"
+  },
+  {
+    "expr": "(x+1)(x-1)",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(* (+ x 1) (- x 1))"
+  },
+  {
+    "expr": "x(x+1)",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(* x (+ x 1))"
+  },
+  {
+    "expr": "+x",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "x"
+  },
+  {
+    "expr": "  x  ",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "x"
+  },
+  {
+    "expr": "2x − 3",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(- (* 2 x) 3)"
+  },
+  {
+    "expr": "x²",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(^ x 2)"
+  },
+  {
+    "expr": "π*x",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(* pi x)"
+  },
+  {
+    "expr": "2×x",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(* 2 x)"
+  },
+  {
+    "expr": "x÷2",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(/ x 2)"
+  },
+  {
+    "expr": "",
+    "parameters": [],
+    "expect": "reject",
+    "code": "EMPTY_EXPRESSION"
+  },
+  {
+    "expr": "   ",
+    "parameters": [],
+    "expect": "reject",
+    "code": "EMPTY_EXPRESSION"
+  },
+  {
+    "expr": "sin(x",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNBALANCED_PARENTHESIS"
+  },
+  {
+    "expr": "sin(x))",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_TOKEN"
+  },
+  {
+    "expr": "2x +",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_TOKEN"
+  },
+  {
+    "expr": "x y",
+    "parameters": [],
+    "expect": "reject",
+    "code": "AMBIGUOUS_IMPLICIT_MULTIPLICATION"
+  },
+  {
+    "expr": "a b",
+    "parameters": [
+      "a",
+      "b"
+    ],
+    "expect": "reject",
+    "code": "AMBIGUOUS_IMPLICIT_MULTIPLICATION"
+  },
+  {
+    "expr": "sinn(x)",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNKNOWN_FUNCTION"
+  },
+  {
+    "expr": "sin x",
+    "parameters": [],
+    "expect": "reject",
+    "code": "WRONG_ARITY"
+  },
+  {
+    "expr": "sin(x, 2)",
+    "parameters": [],
+    "expect": "reject",
+    "code": "WRONG_ARITY"
+  },
+  {
+    "expr": "2x + c",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNDECLARED_PARAMETER"
+  },
+  {
+    "expr": "Sin(x)",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNKNOWN_IDENTIFIER"
+  },
+  {
+    "expr": "X",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNKNOWN_IDENTIFIER"
+  },
+  {
+    "expr": "y",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNDECLARED_PARAMETER"
+  },
+  {
+    "expr": "x;alert(1)",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_CHARACTER"
+  },
+  {
+    "expr": "x = 2",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_CHARACTER"
+  },
+  {
+    "expr": "eval(\"x\")",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_CHARACTER"
+  },
+  {
+    "expr": "__proto__",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNKNOWN_IDENTIFIER"
+  },
+  {
+    "expr": "x.__class__",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_CHARACTER"
+  },
+  {
+    "expr": "x[0]",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_CHARACTER"
+  },
+  {
+    "expr": "import os",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNDECLARED_PARAMETER"
+  },
+  {
+    "expr": "x if x else 0",
+    "parameters": [],
+    "expect": "reject",
+    "code": "AMBIGUOUS_IMPLICIT_MULTIPLICATION"
+  },
+  {
+    "expr": "1e999",
+    "parameters": [],
+    "expect": "reject",
+    "code": "NUMBER_OUT_OF_RANGE"
+  },
+  {
+    "expr": "5.",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_CHARACTER"
+  },
+  {
+    "expr": "2**3",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_TOKEN"
+  },
+  {
+    "expr": "x + $",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_CHARACTER"
+  },
+  {
+    "expr": "()",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_TOKEN"
+  },
+  {
+    "expr": "sin()",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNEXPECTED_TOKEN"
+  },
+  {
+    "expr": "xy",
+    "parameters": [],
+    "expect": "reject",
+    "code": "UNDECLARED_PARAMETER"
+  }
+]

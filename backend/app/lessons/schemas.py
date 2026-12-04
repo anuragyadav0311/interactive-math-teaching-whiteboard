@@ -12,8 +12,13 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core import limits
+
 # Bumped when the stored JSON shape changes in a way older readers cannot handle.
-CURRENT_LESSON_SCHEMA_VERSION = 1
+# Version 2 adds ``graphs`` (M7). Version 1 payloads are still accepted, and are
+# *preserved* rather than upgraded: see ``validate_payload`` and ``save_lesson``.
+CURRENT_LESSON_SCHEMA_VERSION = 2
+SUPPORTED_LESSON_SCHEMA_VERSIONS = frozenset({1, CURRENT_LESSON_SCHEMA_VERSION})
 
 # Mirrors the live-board ceilings so a saved lesson can never be larger than a
 # board the server would accept over the WebSocket.
@@ -21,6 +26,7 @@ MAX_ELEMENTS = 5_000
 MAX_PAYLOAD_BYTES = 4_000_000
 MAX_NOTES_LENGTH = 20_000
 MAX_TITLE_LENGTH = 160
+MAX_GRAPHS = limits.GRAPH_MAX_PER_LESSON
 
 
 # Bounds that stop a hostile payload from exhausting the parser or the database.
@@ -104,8 +110,12 @@ class LessonSaveRequest(BaseModel):
     title: str | None = Field(default=None, max_length=MAX_TITLE_LENGTH)
     elements: list[SceneItem] = Field(default_factory=list)
     equations: list[SceneItem] = Field(default_factory=list)
+    graphs: list[dict[str, Any]] = Field(default_factory=list)
     notes: str = Field(default="", max_length=MAX_NOTES_LENGTH)
-    schema_version: int = Field(default=CURRENT_LESSON_SCHEMA_VERSION, ge=1)
+    # Defaults to 1, the *conservative* version, on purpose: a client that does
+    # not say it understands graphs must not be able to delete them. A version-2
+    # client sends 2 explicitly.
+    schema_version: int = Field(default=1, ge=1)
     # The revision the client started from. A mismatch is a 409, never a silent
     # overwrite of newer work.
     base_revision: int = Field(default=0, ge=0)
@@ -119,6 +129,24 @@ class LessonSaveRequest(BaseModel):
             except ValueError as error:
                 raise ValueError(f"item {index}: {error}") from error
         return items
+
+    @field_validator("graphs")
+    @classmethod
+    def _check_graphs_are_json(cls, graphs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Reject non-finite numbers before they can reach the encoder.
+
+        Graph specs are validated semantically in the service; this is the same
+        recursive finiteness walk the board payload gets, because ``NaN`` in a
+        domain would be stored as a bare literal no client can parse.
+        """
+        if len(graphs) > MAX_GRAPHS:
+            raise ValueError(f"a lesson may hold at most {MAX_GRAPHS} graphs")
+        for index, graph in enumerate(graphs):
+            try:
+                assert_json_safe(graph, f"graph {index}")
+            except ValueError as error:
+                raise ValueError(str(error)) from error
+        return graphs
 
 
 class LessonRenameRequest(BaseModel):
@@ -139,6 +167,7 @@ class LessonResponse(BaseModel):
     archived: bool
     elements: list[dict[str, Any]]
     equations: list[dict[str, Any]]
+    graphs: list[dict[str, Any]]
     notes: str
     created_at: datetime
     updated_at: datetime | None

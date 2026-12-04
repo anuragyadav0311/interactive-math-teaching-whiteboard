@@ -96,6 +96,43 @@ ROOM_LOOKUP_WINDOW_SECONDS = _env_float("ROOM_LOOKUP_WINDOW_SECONDS", 60.0)
 WS_TICKET_ATTEMPTS = _env_int("WS_TICKET_ATTEMPTS_PER_WINDOW", 30)
 WS_TICKET_WINDOW_SECONDS = _env_float("WS_TICKET_WINDOW_SECONDS", 60.0)
 
+# --- Graph specifications (M7) -------------------------------------------------
+#
+# Defaults come from the M7.1 contract §9. They are deployment settings, never a
+# teacher-facing knob: raising them is a denial-of-service lever, so a client
+# cannot influence them and the values below are the only authority.
+#
+# The sampler limits (samples per curve, render budget) are advisory here: the
+# server never samples. They are documented so the client and this file cannot
+# drift, and so a future server-side renderer has a number to enforce.
+
+GRAPH_MAX_PER_LESSON = _env_int("GRAPH_MAX_PER_LESSON", 20)
+GRAPH_MAX_CURVES = _env_int("GRAPH_MAX_CURVES", 6)
+GRAPH_MAX_EXPRESSION_CHARS = _env_int("GRAPH_MAX_EXPRESSION_CHARS", 512)
+GRAPH_MAX_AST_NODES = _env_int("GRAPH_MAX_AST_NODES", 256)
+GRAPH_MAX_AST_DEPTH = _env_int("GRAPH_MAX_AST_DEPTH", 32)
+GRAPH_MAX_PARAMETERS = _env_int("GRAPH_MAX_PARAMETERS", 8)
+GRAPH_MAX_PARAM_MAGNITUDE = _env_float("GRAPH_MAX_PARAM_MAGNITUDE", 1_000_000.0)
+GRAPH_MAX_ABS_DOMAIN = _env_float("GRAPH_MAX_ABS_DOMAIN", 1_000_000.0)
+GRAPH_MIN_DOMAIN_WIDTH = _env_float("GRAPH_MIN_DOMAIN_WIDTH", 0.000001)
+GRAPH_MAX_DOMAIN_WIDTH = _env_float("GRAPH_MAX_DOMAIN_WIDTH", 2_000_000.0)
+GRAPH_MAX_NUMERIC_LITERAL = _env_float("GRAPH_MAX_NUMERIC_LITERAL", 1e12)
+GRAPH_MAX_LABEL_CHARS = _env_int("GRAPH_MAX_LABEL_CHARS", 80)
+
+# One graph event carries one spec. A 6-curve spec measures ~2.4 KB, so 16 KB is
+# ~6x headroom and still far below the 2 MB frame budget.
+GRAPH_EVENT_MAX_BYTES = _env_int("GRAPH_EVENT_MAX_BYTES", 16_000)
+
+# A slider drag emits at most ~10 updates/s after client throttling; the server
+# budget matches so a fast client is not punished for being correct.
+GRAPH_UPDATE_BURST = _env_int("GRAPH_UPDATE_BURST", 20)
+GRAPH_UPDATE_RATE_PER_SECOND = _env_float("GRAPH_UPDATE_RATE_PER_SECOND", 10.0)
+
+# Expression validation is cheap but it is still a CPU path an unauthenticated
+# caller must not be able to hammer.
+GRAPH_VALIDATE_ATTEMPTS = _env_int("GRAPH_VALIDATE_ATTEMPTS_PER_WINDOW", 60)
+GRAPH_VALIDATE_WINDOW_SECONDS = _env_float("GRAPH_VALIDATE_WINDOW_SECONDS", 60.0)
+
 # --- Access policy -------------------------------------------------------------
 
 # Invitation links are meant to be shared for one lesson, not kept forever.

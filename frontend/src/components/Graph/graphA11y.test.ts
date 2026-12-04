@@ -1,0 +1,165 @@
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import { GraphEditor } from './GraphEditor.tsx'
+import { GraphCard } from './GraphCard.tsx'
+import { createCurve, createGraphSpec } from '../../graph/spec.ts'
+import type { GraphSpec } from '../../types/graph.ts'
+
+/**
+ * Accessibility of the graph surface.
+ *
+ * These are DOM assertions on the real components — labels, roles, live regions
+ * and the keyboard path — not source-string checks. Colour contrast is measured
+ * separately in `contrast.test.ts`, which computes the ratios.
+ */
+
+vi.mock('@excalidraw/excalidraw', () => ({
+  sceneCoordsToViewportCoords: ({ sceneX, sceneY }: { sceneX: number; sceneY: number }) => ({
+    x: sceneX,
+    y: sceneY,
+  }),
+}))
+
+const noop = vi.fn()
+
+function specWith(expressions: string[], patch: Partial<GraphSpec> = {}): GraphSpec {
+  const base = createGraphSpec()
+  return {
+    ...base,
+    ...patch,
+    definition: {
+      ...base.definition,
+      curves: expressions.map((expression, index) =>
+        createCurve(index, expression, { id: `cur_${index}` }),
+      ),
+      ...(patch.definition ?? {}),
+    },
+  }
+}
+
+function cardMarkup(spec: GraphSpec, canWrite = true): string {
+  return renderToStaticMarkup(
+    h(GraphCard, {
+      spec,
+      selected: false,
+      canWrite,
+      zoom: 1,
+      onSelect: noop,
+      onEdit: noop,
+      onDelete: noop,
+      onResetView: noop,
+      onPreviewPlacement: noop,
+      onCommitPlacement: noop,
+      onPreviewView: noop,
+      onCommitView: noop,
+      onPreviewParameter: noop,
+      onCommitParameter: noop,
+    }),
+  )
+}
+
+function editorMarkup(initialSpec: GraphSpec | null = null): string {
+  return renderToStaticMarkup(
+    h(GraphEditor, { open: true, initialSpec, onSave: noop, onClose: noop }),
+  )
+}
+
+describe('the graph card', () => {
+  const markup = cardMarkup(specWith(['2x + 3']))
+
+  it('has an accessible name describing the graph', () => {
+    expect(markup).toContain('aria-label="Graph: y = 2x + 3"')
+  })
+
+  it('exposes the plot as an image with a mathematical description', () => {
+    expect(markup).toContain('role="img"')
+    expect(markup).toMatch(/aria-label="Graph of y = 2x \+ 3, x from -10 to 10\."/)
+  })
+
+  it('labels every control', () => {
+    for (const label of [
+      'aria-label="Edit graph"',
+      'aria-label="Delete graph"',
+      'aria-label="Reset graph view"',
+      'aria-label="Move graph y = 2x + 3. Use arrow keys to nudge."',
+    ]) {
+      expect(markup).toContain(label)
+    }
+  })
+
+  it('offers a keyboard move path on a real button', () => {
+    // The handle is a <button>, so it is focusable and Enter/Space work; arrow
+    // keys nudge it, which is what the aria-label promises.
+    expect(markup).toMatch(/<button[^>]*class="graph-drag-handle"/)
+    expect(markup).not.toMatch(/<button[^>]*class="graph-drag-handle"[^>]*tabindex="-1"/)
+  })
+
+  it('lists the legend as a labelled list', () => {
+    expect(markup).toContain('aria-label="Plotted functions"')
+    expect(markup).toContain('<ul')
+  })
+
+  it('gives each parameter slider a label and a value readout', () => {
+    const spec = specWith(['a*x'], {
+      definition: {
+        ...createGraphSpec().definition,
+        curves: [createCurve(0, 'a*x', { id: 'cur_a' })],
+        parameters: [{ name: 'a', value: 1, min: 0, max: 4, step: 0.5 }],
+      },
+    })
+    const withParameter = cardMarkup(spec)
+    expect(withParameter).toMatch(/<label[^>]*for="param-a"/)
+    expect(withParameter).toContain('id="param-a"')
+    expect(withParameter).toContain('aria-valuetext')
+  })
+})
+
+describe('the editor dialog', () => {
+  const markup = editorMarkup()
+
+  it('is a modal dialog with a heading', () => {
+    expect(markup).toContain('<dialog')
+    expect(markup).toContain('classroom-dialog')
+    expect(markup).toContain('aria-labelledby')
+    expect(markup).toContain('Add graph')
+  })
+
+  it('labels the expression input', () => {
+    expect(markup).toMatch(/<label[^>]*for="graph-expression-/)
+  })
+
+  it('announces a validation error and links it to the input', () => {
+    const broken = editorMarkup(specWith(['sin(x']))
+    expect(broken).toContain('role="alert"')
+    expect(broken).toContain('aria-invalid="true"')
+    expect(broken).toMatch(/aria-describedby="graph-expression-[^"]+-error"/)
+    expect(broken).toMatch(/id="graph-expression-[^"]+-error"/)
+  })
+
+  it('keeps the save button disabled while an error stands', () => {
+    const broken = editorMarkup(specWith(['sin(x']))
+    expect(broken).toMatch(/<button[^>]*type="submit"[^>]*disabled/)
+  })
+
+  it('uses fieldsets with legends to group controls', () => {
+    for (const legend of ['Graph type', 'Functions', 'Domain', 'Parameters', 'Display']) {
+      expect(markup).toContain(legend)
+    }
+    expect(markup.match(/<fieldset/g)?.length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('gives every template chip a title', () => {
+    expect(markup).toMatch(/<button[^>]*title="y = 2x \+ 3"/)
+  })
+})
+
+describe('theme independence', () => {
+  it('does not hardcode a text colour that would fail in either theme', () => {
+    // The card takes its ink from theme variables; the plot is a paper surface
+    // with its own dark ink, so it reads in both themes.
+    const markup = cardMarkup(specWith(['sin(x)']))
+    expect(markup).not.toContain('color: #000')
+    expect(markup).not.toContain('fill="#000"')
+  })
+})

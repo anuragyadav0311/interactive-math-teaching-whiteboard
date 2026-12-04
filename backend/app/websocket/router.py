@@ -18,6 +18,16 @@ from app.core import limits
 from app.database.models import Room, RoomMember, User
 from app.database.session import get_db
 from app.equations.router import validate_latex_expression
+from app.graphs.grammar import GraphError
+from app.graphs.schemas import GraphSpec, GraphView, spec_envelope
+from app.graphs.validate import (
+    build_meta,
+    canonical_spec,
+    clamp_view,
+    spec_matches,
+    utc_now_iso,
+    validate_graph_spec,
+)
 from app.permissions.service import (
     can_member_highlight,
     can_member_write,
@@ -78,6 +88,10 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "EQUATION_CREATED",
         "OBJECT_MOVED",
         "OBJECT_DELETED",
+        "GRAPH_CREATED",
+        "GRAPH_UPDATED",
+        "GRAPH_DELETED",
+        "GRAPH_VIEW_PUSH",
         "RAISE_HAND",
         "LOWER_HAND",
         "RESOLVE_HAND",
@@ -183,8 +197,82 @@ async def _reject_event(
     await _send_protocol_error(websocket, room_code, code, message)
 
 
-async def _admit_inbound_frame(
+async def _send_graph_errors(
     websocket: WebSocket,
+    room_code: str,
+    *,
+    code: str,
+    message: str,
+    errors: list[GraphError],
+) -> None:
+    """Answer with the structured error list the editor underlines."""
+    try:
+        await websocket.send_json(
+            {
+                "type": "ERROR",
+                "roomId": room_code,
+                "senderId": "server",
+                "payload": {
+                    "code": code,
+                    "message": message,
+                    "errors": [error.as_dict() for error in errors],
+                },
+            }
+        )
+    except Exception:
+        pass
+
+
+async def _admit_graph_event(
+    websocket: WebSocket,
+    room_code: str,
+    room_id: str,
+    user_id: str,
+    event: str,
+    payload: dict[str, Any],
+) -> bool:
+    """Per-event size ceiling and a rate limit of its own.
+
+    Graph edits are throttled on a dedicated bucket so a slider drag cannot
+    exhaust the budget for ``BOARD_UPDATE`` on the same connection.
+    """
+    size = room_manager.serialized_size(payload)
+    if size > limits.GRAPH_EVENT_MAX_BYTES:
+        await _reject_event(
+            websocket,
+            room_code,
+            code="GRAPH_LIMIT_EXCEEDED",
+            message=(
+                f"A graph event may be at most {limits.GRAPH_EVENT_MAX_BYTES} bytes."
+            ),
+            event=event,
+            user_id=user_id,
+            room_id=room_id,
+            size_bytes=size,
+        )
+        return False
+
+    if not limits.limiter.check(
+        f"wsgraph:{room_id}:{user_id}",
+        capacity=limits.GRAPH_UPDATE_BURST,
+        refill_per_second=limits.GRAPH_UPDATE_RATE_PER_SECOND,
+    ):
+        await _reject_event(
+            websocket,
+            room_code,
+            code="RATE_LIMITED",
+            message="Too many graph updates; slow down.",
+            event=event,
+            user_id=user_id,
+            room_id=room_id,
+            size_bytes=size,
+        )
+        return False
+
+    return True
+
+
+async def _admit_inbound_frame(    websocket: WebSocket,
     room_code: str,
     limit_key: str,
     raw_text: str,
@@ -465,6 +553,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 "elements": snapshot_elements,
                 "highlights": room_manager.get_highlights(canonical_room_id),
                 "equations": room_manager.get_equations(canonical_room_id),
+                "graphs": room_manager.get_graphs(canonical_room_id),
+                "graphRevision": room_manager.get_graph_revision(canonical_room_id),
                 "version": snapshot_version,
                 "onlineUserIds": online_ids,
                 **_snapshot_metadata(had_content, snapshot_elements),
@@ -595,6 +685,10 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "elements": elements,
                             "highlights": room_manager.get_highlights(canonical_room_id),
                             "equations": room_manager.get_equations(canonical_room_id),
+                            "graphs": room_manager.get_graphs(canonical_room_id),
+                            "graphRevision": room_manager.get_graph_revision(
+                                canonical_room_id
+                            ),
                             "version": version,
                             "onlineUserIds": room_manager.get_online_user_ids(canonical_room_id),
                             **_snapshot_metadata(
@@ -983,6 +1077,508 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "userName": user_name,
                             "x": x,
                             "y": y,
+                        },
+                    },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "GRAPH_CREATED":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if fresh_member is None or not can_member_write(fresh_member):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_WRITE",
+                                "message": "Write permission is required to add graphs.",
+                            },
+                        }
+                    )
+                    continue
+
+                if not await _admit_graph_event(
+                    websocket,
+                    room_code,
+                    canonical_room_id,
+                    user_id,
+                    "GRAPH_CREATED",
+                    payload,
+                ):
+                    continue
+
+                raw_graph = payload.get("graph")
+                errors = validate_graph_spec(raw_graph, prefix="graph")
+                if errors:
+                    await _send_graph_errors(
+                        websocket,
+                        room_code,
+                        code="INVALID_GRAPH",
+                        message="This graph is not valid.",
+                        errors=errors,
+                    )
+                    continue
+                spec = GraphSpec.model_validate(raw_graph)
+
+                if room_manager.find_graph(canonical_room_id, spec.id) is not None:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="GRAPH_EXISTS",
+                        message="A graph with this id already exists in this classroom.",
+                        event="GRAPH_CREATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                if (
+                    len(room_manager.get_graphs(canonical_room_id))
+                    >= limits.GRAPH_MAX_PER_LESSON
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="GRAPH_LIMIT_EXCEEDED",
+                        message=(
+                            "This lesson already holds "
+                            f"{limits.GRAPH_MAX_PER_LESSON} graphs."
+                        ),
+                        event="GRAPH_CREATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                now = utc_now_iso()
+                canonical = canonical_spec(
+                    spec,
+                    meta=build_meta(
+                        created_by=user_id,
+                        created_at=now,
+                        updated_by=None,
+                        updated_at=None,
+                        revision=1,
+                    ),
+                )
+                if (
+                    room_manager.projected_state_bytes(
+                        canonical_room_id, extra_graph=canonical
+                    )
+                    > limits.ROOM_SNAPSHOT_MAX_BYTES
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="ROOM_STATE_LIMIT_EXCEEDED",
+                        message="Room state limit reached. Remove some graphs to continue.",
+                        event="GRAPH_CREATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        size_bytes=room_manager.serialized_size(canonical),
+                    )
+                    continue
+
+                graph_revision = room_manager.put_graph(
+                    canonical_room_id, canonical, created=True
+                )
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "GRAPH_CREATED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {
+                            "graph": canonical,
+                            "graphRevision": graph_revision,
+                        },
+                    },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "GRAPH_UPDATED":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if fresh_member is None or not can_member_write(fresh_member):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_WRITE",
+                                "message": "Write permission is required to edit graphs.",
+                            },
+                        }
+                    )
+                    continue
+
+                if not await _admit_graph_event(
+                    websocket,
+                    room_code,
+                    canonical_room_id,
+                    user_id,
+                    "GRAPH_UPDATED",
+                    payload,
+                ):
+                    continue
+
+                raw_graph = payload.get("graph")
+                base_revision = payload.get("baseRevision")
+                identifier, _, _ = spec_envelope(raw_graph)
+                if identifier is None or not isinstance(base_revision, int) or isinstance(
+                    base_revision, bool
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="GRAPH_UPDATED requires graph.id and an integer baseRevision.",
+                        event="GRAPH_UPDATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                stored = room_manager.find_graph(canonical_room_id, identifier)
+                if stored is None:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="GRAPH_NOT_FOUND",
+                        message="That graph is no longer in this classroom.",
+                        event="GRAPH_UPDATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                stored_meta = stored.get("meta") or {}
+                current_revision = int(stored_meta.get("revision", 0))
+                if base_revision != current_revision:
+                    # Hand back the current spec so the client can rebase without
+                    # a second round trip. There is no merge, by design.
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "STALE_GRAPH",
+                                "message": (
+                                    "This graph changed while you were editing it. "
+                                    "Reload it before saving."
+                                ),
+                                "graphId": identifier,
+                                "currentRevision": current_revision,
+                                "graph": stored,
+                            },
+                        }
+                    )
+                    continue
+
+                errors = validate_graph_spec(raw_graph, prefix="graph")
+                if errors:
+                    await _send_graph_errors(
+                        websocket,
+                        room_code,
+                        code="INVALID_GRAPH",
+                        message="This graph is not valid.",
+                        errors=errors,
+                    )
+                    continue
+                spec = GraphSpec.model_validate(raw_graph)
+
+                # A retry of the exact same content is a no-op: no broadcast and
+                # no revision bump, so a duplicated frame cannot fork the state.
+                if spec_matches(spec, stored):
+                    continue
+
+                now = utc_now_iso()
+                canonical = canonical_spec(
+                    spec,
+                    meta=build_meta(
+                        created_by=str(stored_meta.get("createdBy", user_id)),
+                        created_at=str(stored_meta.get("createdAt", now)),
+                        updated_by=user_id,
+                        updated_at=now,
+                        revision=current_revision + 1,
+                    ),
+                )
+                if (
+                    room_manager.projected_state_bytes(
+                        canonical_room_id, extra_graph=canonical
+                    )
+                    > limits.ROOM_SNAPSHOT_MAX_BYTES
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="ROOM_STATE_LIMIT_EXCEEDED",
+                        message="Room state limit reached. Remove some graphs to continue.",
+                        event="GRAPH_UPDATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        size_bytes=room_manager.serialized_size(canonical),
+                    )
+                    continue
+
+                graph_revision = room_manager.put_graph(
+                    canonical_room_id, canonical, created=False
+                )
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "GRAPH_UPDATED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {
+                            "graph": canonical,
+                            "graphRevision": graph_revision,
+                        },
+                    },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "GRAPH_DELETED":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if fresh_member is None or not can_member_write(fresh_member):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_WRITE",
+                                "message": "Write permission is required to delete graphs.",
+                            },
+                        }
+                    )
+                    continue
+
+                if not await _admit_graph_event(
+                    websocket,
+                    room_code,
+                    canonical_room_id,
+                    user_id,
+                    "GRAPH_DELETED",
+                    payload,
+                ):
+                    continue
+
+                graph_id = payload.get("graphId")
+                base_revision = payload.get("baseRevision")
+                if (
+                    not isinstance(graph_id, str)
+                    or not graph_id
+                    or not isinstance(base_revision, int)
+                    or isinstance(base_revision, bool)
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="GRAPH_DELETED requires graphId and an integer baseRevision.",
+                        event="GRAPH_DELETED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                stored = room_manager.find_graph(canonical_room_id, graph_id)
+                if stored is None:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="GRAPH_NOT_FOUND",
+                        message="That graph is no longer in this classroom.",
+                        event="GRAPH_DELETED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                current_revision = int((stored.get("meta") or {}).get("revision", 0))
+                if base_revision != current_revision:
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "STALE_GRAPH",
+                                "message": (
+                                    "This graph changed while you were editing it. "
+                                    "Reload it before deleting."
+                                ),
+                                "graphId": graph_id,
+                                "currentRevision": current_revision,
+                                "graph": stored,
+                            },
+                        }
+                    )
+                    continue
+
+                graph_revision = room_manager.delete_graph(
+                    canonical_room_id, graph_id
+                )
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "GRAPH_DELETED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {
+                            "graphId": graph_id,
+                            "graphRevision": graph_revision,
+                            "revision": current_revision + 1,
+                        },
+                    },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "GRAPH_VIEW_PUSH":
+                fresh_member = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                # Sharing a view is a teaching action, not a board edit: it is
+                # owner-only even when a student holds write permission.
+                if (
+                    fresh_member is None
+                    or fresh_member.admission_status != "ADMITTED"
+                    or not is_host
+                ):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_ACTION",
+                                "message": "Only the educator can share a graph view.",
+                            },
+                        }
+                    )
+                    continue
+
+                if not await _admit_graph_event(
+                    websocket,
+                    room_code,
+                    canonical_room_id,
+                    user_id,
+                    "GRAPH_VIEW_PUSH",
+                    payload,
+                ):
+                    continue
+
+                graph_id = payload.get("graphId")
+                raw_view = payload.get("view")
+                if not isinstance(graph_id, str) or not graph_id:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="GRAPH_VIEW_PUSH requires a graphId string.",
+                        event="GRAPH_VIEW_PUSH",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                stored = room_manager.find_graph(canonical_room_id, graph_id)
+                if stored is None:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="GRAPH_NOT_FOUND",
+                        message="That graph is no longer in this classroom.",
+                        event="GRAPH_VIEW_PUSH",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                try:
+                    view = GraphView.model_validate(raw_view)
+                except Exception:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_GRAPH",
+                        message="GRAPH_VIEW_PUSH requires a valid view object.",
+                        event="GRAPH_VIEW_PUSH",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                if not (
+                    all(
+                        math.isfinite(value)
+                        for value in (view.xMin, view.xMax, view.yMin, view.yMax)
+                    )
+                    and view.xMin < view.xMax
+                    and view.yMin < view.yMax
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_GRAPH",
+                        message="View bounds must be finite and satisfy min < max.",
+                        event="GRAPH_VIEW_PUSH",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                stored_meta = stored.get("meta") or {}
+                current_revision = int(stored_meta.get("revision", 0))
+                now = utc_now_iso()
+                spec = clamp_view(
+                    GraphSpec.model_validate(stored).model_copy(update={"view": view})
+                )
+                canonical = canonical_spec(
+                    spec,
+                    meta=build_meta(
+                        created_by=str(stored_meta.get("createdBy", user_id)),
+                        created_at=str(stored_meta.get("createdAt", now)),
+                        updated_by=user_id,
+                        updated_at=now,
+                        revision=current_revision + 1,
+                    ),
+                )
+                graph_revision = room_manager.put_graph(
+                    canonical_room_id, canonical, created=False
+                )
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "GRAPH_VIEW_CHANGED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {
+                            "graphId": graph_id,
+                            "view": canonical["view"],
+                            "revision": current_revision + 1,
+                            "graphRevision": graph_revision,
                         },
                     },
                     exclude_websocket=websocket,

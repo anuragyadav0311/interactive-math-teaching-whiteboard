@@ -23,6 +23,7 @@ import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { EquationEditor } from '../components/Equation/EquationEditor.tsx'
+import { GraphEditor } from '../components/Graph/GraphEditor.tsx'
 import { BoardToolbar } from '../components/Whiteboard/BoardToolbar.tsx'
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
@@ -68,6 +69,16 @@ import {
   sceneSignature,
 } from '../store/lessonPersistence.ts'
 import { useLessonSync, type LessonScene } from '../store/useLessonSync.ts'
+import {
+  applyCreatedGraph,
+  applyLocalPatch,
+  applyPlacement,
+  applyServerGraph,
+  canEditGraphs,
+  removeGraph,
+} from '../store/graphs.ts'
+import { DEFAULT_VIEW } from '../graph/spec.ts'
+import { isGraphSpec, type AnyGraphSpec, type GraphSpec, type GraphView } from '../types/graph.ts'
 import {
   pruneCursors,
   retainOnlineCursors,
@@ -157,6 +168,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [equations, setEquations] = useState<EquationObject[]>([])
   const [isEquationEditorOpen, setIsEquationEditorOpen] = useState(false)
   const [editingEquation, setEditingEquation] = useState<EquationObject | null>(null)
+  const [graphs, setGraphs] = useState<AnyGraphSpec[]>([])
+  const [isGraphEditorOpen, setIsGraphEditorOpen] = useState(false)
+  const [editingGraphId, setEditingGraphId] = useState<string | null>(null)
+  const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null)
 
   const sidebarId = useId()
   const joinForm = useAccessibleForm()
@@ -325,6 +340,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // Equations are React state but autosave runs from timers, so the latest value
   // has to be readable outside the render that produced it.
   const equationsRef = useRef<EquationObject[]>(equations)
+  // Same reasoning for graphs: `getScene` is called from a timer, not a render.
+  const graphsRef = useRef<AnyGraphSpec[]>(graphs)
+  // Ids already published to the live room in this epoch. Publishing twice is a
+  // GRAPH_EXISTS error, and the restore path can legitimately run twice (React
+  // invokes mount effects twice in development), so it is made idempotent here
+  // rather than relying on the caller running once.
+  const publishedGraphIdsRef = useRef<Set<string>>(new Set())
+  const roomEpochRef = useRef<string | null>(null)
   /**
    * Files the server already holds. Hydrated files are recorded so a restore
    * does not immediately re-upload what it just downloaded.
@@ -357,6 +380,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     [activeRoomCode, canPersist],
   )
 
+  /**
+   * Publish graphs to the live room, once per id per epoch.
+   *
+   * A new epoch means the server forgot the room (a restart), so the ids are
+   * cleared and the graphs are published again.
+   */
+  const publishGraphs = useCallback((items: readonly AnyGraphSpec[]) => {
+    for (const graph of items) {
+      if (!isGraphSpec(graph)) continue
+      if (publishedGraphIdsRef.current.has(graph.id)) continue
+      publishedGraphIdsRef.current.add(graph.id)
+      wsClientRef.current?.sendGraphCreated(graph)
+    }
+  }, [])
+
   const applyRestoredSceneToBoard = useCallback(
     (api: ExcalidrawImperativeAPI, scene: LessonScene) => {
       // The equations mirror is updated *before* the scene: `forceApply` fires
@@ -381,8 +419,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       for (const equation of scene.equations) {
         wsClientRef.current?.sendEquationCreated(equation)
       }
+      // Graphs are process-local on the room for the same reason: the live
+      // collection must be re-published or a later "keep the live board" save
+      // would write a copy with no graphs.
+      graphsRef.current = [...scene.graphs]
+      setGraphs([...scene.graphs])
+      publishGraphs(scene.graphs)
     },
-    [syncController, setEquations, hydrateLessonFiles],
+    [syncController, setEquations, setGraphs, hydrateLessonFiles, publishGraphs],
   )
 
   const handleRestoredLesson = useCallback(
@@ -411,6 +455,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     [setEquations],
   )
 
+  const handleRestoredGraphs = useCallback(
+    (restored: readonly AnyGraphSpec[]) => {
+      graphsRef.current = [...restored]
+      setGraphs([...restored])
+      publishGraphs(restored)
+    },
+    [setGraphs, publishGraphs],
+  )
+
   const lessonSync = useLessonSync({
     roomCode: activeRoomCode,
     // Wait for the board to exist as well as the live snapshot: restoring into a
@@ -420,14 +473,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     getScene: () => ({
       elements: excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? [],
       equations: equationsRef.current,
+      graphs: graphsRef.current,
     }),
     signatureOf: (scene) =>
       sceneSignature(
         getSceneVersion(scene.elements as SceneElements),
         scene.equations,
+        scene.graphs,
       ),
     onRestore: handleRestoredLesson,
     onRestoreEquations: handleRestoredEquations,
+    onRestoreGraphs: handleRestoredGraphs,
     hasLiveContent: () => {
       const live =
         excalidrawApiRef.current?.getSceneElementsIncludingDeleted().length ?? 0
@@ -472,6 +528,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     lessonSyncRef.current = lessonSync
   }, [lessonSync])
   const { notifyChange: notifyLessonChange, flush: flushLesson } = lessonSync
+
+  // Graph edits are board edits: they belong in the saved lesson too.
+  useEffect(() => {
+    graphsRef.current = graphs
+    // Notify unconditionally. An earlier version skipped the empty list to avoid
+    // a spurious save on mount, which meant **deleting the last graph never
+    // marked the lesson dirty** — the deletion reached the room over the socket
+    // but was never written to the lesson, so it came back after a restart.
+    // `notifyLessonChange` already compares signatures, so an unchanged scene is
+    // a no-op on its own.
+    notifyLessonChange()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [graphs])
 
   // Equation edits are board edits: they belong in the saved lesson too.
   useEffect(() => {
@@ -547,6 +616,33 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           lessonSyncRef.current.noteSnapshotContent(event.payload.elements.length)
           if (event.payload.equations) {
             setEquations(event.payload.equations)
+          }
+          const epoch = event.payload.epoch ?? null
+          if (epoch !== roomEpochRef.current) {
+            // The server started a new room epoch: it no longer remembers what we
+            // published, so allow every graph to be published again.
+            roomEpochRef.current = epoch
+            publishedGraphIdsRef.current = new Set()
+          }
+          if (event.payload.graphs) {
+            const incoming = event.payload.graphs
+            const local = graphsRef.current
+            // The same guard the board uses: right after a restore, an empty
+            // snapshot is a stale echo of the pre-restore room, not news. The
+            // restore already re-published the graphs, so publishing again here
+            // would only earn a GRAPH_EXISTS error.
+            const justRestored = lessonSyncRef.current.shouldIgnoreEmptySnapshot()
+            if (incoming.length === 0 && local.length > 0 && !justRestored) {
+              // The room is empty but this client holds graphs. That is a server
+              // restart, not a deletion: adopting the empty list would delete the
+              // graphs from the durable lesson on the next autosave. Re-publish
+              // them instead, the same way the board is re-published after a
+              // restart. A genuine deletion arrives as GRAPH_DELETED, which is
+              // handled separately and does clear the card.
+              publishGraphs(local)
+            } else {
+              setGraphs(incoming)
+            }
           }
           const snapshotOptions = {
             isSnapshot: true,
@@ -648,6 +744,41 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'GRAPH_CREATED' || event.type === 'GRAPH_UPDATED') {
+          // `applyServerGraph` refuses an older revision, so a snapshot that
+          // races a local edit cannot roll it back.
+          setGraphs((prev) => applyServerGraph(prev, event.payload.graph))
+          return
+        }
+
+        if (event.type === 'GRAPH_DELETED') {
+          // A deleted id may be created again later; let it publish again.
+          publishedGraphIdsRef.current.delete(event.payload.graphId)
+          setGraphs((prev) => removeGraph(prev, event.payload.graphId))
+          setSelectedGraphId((current) =>
+            current === event.payload.graphId ? null : current,
+          )
+          return
+        }
+
+        if (event.type === 'GRAPH_VIEW_CHANGED') {
+          setGraphs((prev) =>
+            prev.map((graph) =>
+              graph.id === event.payload.graphId && isGraphSpec(graph)
+                ? {
+                    ...graph,
+                    view: event.payload.view,
+                    meta: {
+                      ...(graph.meta ?? { createdBy: '', createdAt: '' }),
+                      revision: event.payload.revision,
+                    },
+                  }
+                : graph,
+            ),
+          )
+          return
+        }
+
         if (event.type === 'MEETING_ENDED') {
           setEndedByName(event.payload.endedBy || 'the educator')
           markRoomEnded(roomCode)
@@ -716,7 +847,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'ERROR') {
-          setSyncNotice(event.payload.message)
+          // A duplicate publish is expected: a second tab, or a reconnect after a
+          // restart, re-sends a graph the room already has. The graph is present
+          // either way, so this is not a state the teacher needs to act on.
+          if (event.payload.code === 'GRAPH_EXISTS') {
+            console.warn('graph already published in this room; ignoring the duplicate')
+          } else {
+            setSyncNotice(event.payload.message)
+          }
+          // A refused graph write leaves the client holding a revision the
+          // server does not have. Adopting the spec the server returned is what
+          // stops every later edit from failing the same way.
+          if (event.payload.code === 'STALE_GRAPH' && event.payload.graph) {
+            const current = event.payload.graph
+            setGraphs((prev) => applyServerGraph(prev, current))
+          }
         }
       },
     })
@@ -744,6 +889,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     applyRoomPresence,
     applyPermissionEvent,
     refreshRoom,
+    publishGraphs,
   ])
 
   const handleExcalidrawAPI = useCallback(
@@ -917,6 +1063,155 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
   }
 
+  // --- graphs --------------------------------------------------------------
+  //
+  // Graph editing follows board write permission: there is no separate graph
+  // role. A laser-only student has canWrite = false, so every path below is
+  // closed to them. The server re-checks anyway; this is only so the UI does not
+  // offer an action that would be refused.
+
+  const canEditGraphObjects = canEditGraphs({ canWrite: canViewerWrite })
+
+  const graphById = useCallback((id: string): GraphSpec | null => {
+    const found = graphsRef.current.find((graph) => graph.id === id)
+    return found && isGraphSpec(found) ? found : null
+  }, [])
+
+  const sendGraphUpdate = (next: GraphSpec, baseRevision: number) => {
+    if (!isAuthenticated) return
+    wsClientRef.current?.sendGraphUpdated(next, baseRevision)
+  }
+
+  const handleAddGraph = () => {
+    if (!canEditGraphObjects) return
+    setEditingGraphId(null)
+    setIsGraphEditorOpen(true)
+  }
+
+  const handleEditGraph = (id: string) => {
+    if (!canEditGraphObjects) return
+    setSelectedGraphId(id)
+    setEditingGraphId(id)
+    setIsGraphEditorOpen(true)
+  }
+
+  const handleSelectGraph = (id: string | null) => setSelectedGraphId(id)
+
+  const handleSaveGraph = (spec: GraphSpec) => {
+    if (!canEditGraphObjects) return
+    const existing = graphById(spec.id)
+    if (existing) {
+      const baseRevision = existing.meta?.revision ?? 0
+      setGraphs((prev) => applyLocalPatch(prev, spec.id, spec))
+      sendGraphUpdate(spec, baseRevision)
+    } else {
+      setGraphs((prev) => applyCreatedGraph(prev, spec, currentUser.id))
+      if (isAuthenticated) wsClientRef.current?.sendGraphCreated(spec)
+    }
+    setIsGraphEditorOpen(false)
+    setEditingGraphId(null)
+    setSelectedGraphId(spec.id)
+  }
+
+  const handleDeleteGraph = (id: string) => {
+    if (!canEditGraphObjects) return
+    const existing = graphById(id)
+    if (!existing) return
+    setGraphs((prev) => removeGraph(prev, id))
+    setSelectedGraphId(null)
+    if (isAuthenticated) {
+      wsClientRef.current?.sendGraphDeleted(id, existing.meta?.revision ?? 0)
+    }
+  }
+
+  const handleResetGraphView = (id: string) => {
+    if (!canEditGraphObjects) return
+    const existing = graphById(id)
+    if (!existing) return
+    const view = { ...DEFAULT_VIEW }
+    setGraphs((prev) => applyLocalPatch(prev, id, { view }))
+    sendGraphUpdate({ ...existing, view }, existing.meta?.revision ?? 0)
+  }
+
+  const handlePreviewGraphPlacement = (
+    id: string,
+    placement: Partial<GraphSpec['placement']>,
+  ) => {
+    // Preview only: no revision bump, no network. A drag would otherwise emit a
+    // write per pixel.
+    setGraphs((prev) =>
+      prev.map((graph) =>
+        graph.id === id && isGraphSpec(graph)
+          ? { ...graph, placement: { ...graph.placement, ...placement } }
+          : graph,
+      ),
+    )
+  }
+
+  const handleCommitGraphPlacement = (
+    id: string,
+    placement: Partial<GraphSpec['placement']>,
+  ) => {
+    if (!canEditGraphObjects) return
+    const existing = graphById(id)
+    if (!existing) return
+    const baseRevision = existing.meta?.revision ?? 0
+    setGraphs((prev) => applyPlacement(prev, id, placement))
+    sendGraphUpdate(
+      { ...existing, placement: { ...existing.placement, ...placement } },
+      baseRevision,
+    )
+  }
+
+  const handlePreviewGraphView = (id: string, view: GraphView) => {
+    setGraphs((prev) =>
+      prev.map((graph) =>
+        graph.id === id && isGraphSpec(graph) ? { ...graph, view } : graph,
+      ),
+    )
+  }
+
+  const handleCommitGraphView = (id: string, view: GraphView) => {
+    if (!canEditGraphObjects) return
+    const existing = graphById(id)
+    if (!existing) return
+    const baseRevision = existing.meta?.revision ?? 0
+    setGraphs((prev) => applyLocalPatch(prev, id, { view }))
+    sendGraphUpdate({ ...existing, view }, baseRevision)
+  }
+
+  const withParameter = (spec: GraphSpec, name: string, value: number): GraphSpec => ({
+    ...spec,
+    definition: {
+      ...spec.definition,
+      parameters: spec.definition.parameters.map((parameter) =>
+        parameter.name === name ? { ...parameter, value } : parameter,
+      ),
+    },
+  })
+
+  const handlePreviewGraphParameter = (id: string, name: string, value: number) => {
+    setGraphs((prev) =>
+      prev.map((graph) =>
+        graph.id === id && isGraphSpec(graph) ? withParameter(graph, name, value) : graph,
+      ),
+    )
+  }
+
+  const handleCommitGraphParameter = (id: string, name: string, value: number) => {
+    if (!canEditGraphObjects) return
+    const existing = graphById(id)
+    if (!existing) return
+    const next = withParameter(existing, name, value)
+    const baseRevision = existing.meta?.revision ?? 0
+    setGraphs((prev) => applyLocalPatch(prev, id, next))
+    sendGraphUpdate(next, baseRevision)
+  }
+
+  const editingGraph = editingGraphId
+    ? graphs.find((graph) => graph.id === editingGraphId)
+    : undefined
+
   // Explicit recovery actions for a desynchronised board. Nothing is applied or
   // discarded without the user choosing it.
   const handleReloadFromServer = () => {
@@ -984,6 +1279,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         appState,
         files: api.getFiles(),
         equations: equationsRef.current,
+        graphs: graphsRef.current,
         title: room?.name ?? 'Lesson',
         roomCode: room?.roomCode ?? '',
         exportedAt: new Date(),
@@ -1286,6 +1582,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             showClassHighlights={showClassHighlights}
             totalHighlightCount={totalHighlightCount}
             equationCount={equations.length}
+            graphCount={graphs.length}
+            canWriteGraphs={canEditGraphObjects}
             onSelectBoardMode={() => setIsHighlightMode(false)}
             onToggleHighlightMode={() => setIsHighlightMode((prev) => !prev)}
             onSelectHighlightColor={setHighlightColor}
@@ -1302,6 +1600,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               setEditingEquation(null)
               setIsEquationEditorOpen(true)
             }}
+            onAddGraph={handleAddGraph}
             isFocusMode={isFocusMode}
             onToggleFocusMode={() => {
               if (isFocusMode) exitFocusMode()
@@ -1402,6 +1701,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               setIsEquationEditorOpen(true)
             }}
             onDeleteEquation={handleDeleteEquation}
+            graphs={graphs}
+            canEditGraphs={canEditGraphObjects}
+            selectedGraphId={selectedGraphId}
+            onSelectGraph={handleSelectGraph}
+            onEditGraph={handleEditGraph}
+            onDeleteGraph={handleDeleteGraph}
+            onResetGraphView={handleResetGraphView}
+            onPreviewGraphPlacement={handlePreviewGraphPlacement}
+            onCommitGraphPlacement={handleCommitGraphPlacement}
+            onPreviewGraphView={handlePreviewGraphView}
+            onCommitGraphView={handleCommitGraphView}
+            onPreviewGraphParameter={handlePreviewGraphParameter}
+            onCommitGraphParameter={handleCommitGraphParameter}
             onExcalidrawAPI={handleExcalidrawAPI}
             onSceneChange={handleSceneChange}
             cursors={cursors}
@@ -1488,6 +1800,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                           .getSceneElementsIncludingDeleted()
                           .filter((element) => !element.isDeleted),
                         equations: equationsRef.current,
+                        graphs: graphsRef.current,
                         scope: 'board',
                         viewport: {
                           x: -appState.scrollX,
@@ -1533,6 +1846,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         onClose={() => {
           setIsEquationEditorOpen(false)
           setEditingEquation(null)
+        }}
+      />
+
+      <GraphEditor
+        open={isGraphEditorOpen}
+        initialSpec={editingGraph && isGraphSpec(editingGraph) ? editingGraph : null}
+        onSave={handleSaveGraph}
+        onClose={() => {
+          setIsGraphEditorOpen(false)
+          setEditingGraphId(null)
         }}
       />
     </div>

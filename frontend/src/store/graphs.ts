@@ -1,0 +1,180 @@
+/**
+ * Graph state transitions, kept pure so the rules can be tested without a socket.
+ *
+ * The revision rules are the subtle part. The server assigns `meta.revision` and
+ * only echoes a mutation to *other* clients, so the sender must advance its own
+ * copy optimistically — otherwise its next edit would carry a stale base
+ * revision and be refused. A server spec with an equal or lower revision is
+ * therefore ignored, and a higher one replaces what is held.
+ */
+
+import { isGraphSpec, type AnyGraphSpec, type GraphSpec } from '../types/graph.ts'
+import { clampView } from '../graph/spec.ts'
+
+export function canEditGraphs(input: { canWrite: boolean }): boolean {
+  // There is no separate graph permission: graph editing is board-object editing.
+  // A laser-only student has canWrite = false, so this is false for them too.
+  return input.canWrite
+}
+
+export function findGraph(
+  graphs: readonly AnyGraphSpec[],
+  id: string,
+): AnyGraphSpec | undefined {
+  return graphs.find((graph) => graph.id === id)
+}
+
+/** Replace by id, preserving order; append when the id is new. */
+export function upsertGraph(
+  graphs: readonly AnyGraphSpec[],
+  spec: AnyGraphSpec,
+): AnyGraphSpec[] {
+  const index = graphs.findIndex((graph) => graph.id === spec.id)
+  if (index === -1) return [...graphs, spec]
+  const next = [...graphs]
+  next[index] = spec
+  return next
+}
+
+/**
+ * Apply a spec that came from the server.
+ *
+ * Ignored when the local copy is already at the same or a newer revision, so a
+ * snapshot that arrives after a local edit cannot roll it back.
+ */
+export function applyServerGraph(
+  graphs: readonly AnyGraphSpec[],
+  incoming: AnyGraphSpec,
+): AnyGraphSpec[] {
+  const existing = findGraph(graphs, incoming.id)
+  if (!existing) return [...graphs, incoming]
+  const localRevision = isGraphSpec(existing) ? (existing.meta?.revision ?? 0) : 0
+  const incomingRevision = isGraphSpec(incoming) ? (incoming.meta?.revision ?? 0) : 0
+  if (incomingRevision < localRevision) return [...graphs]
+  return upsertGraph(graphs, incoming)
+}
+
+export function removeGraph(
+  graphs: readonly AnyGraphSpec[],
+  id: string,
+): AnyGraphSpec[] {
+  return graphs.filter((graph) => graph.id !== id)
+}
+
+/**
+ * Apply a local edit and advance the revision the next write will base on.
+ *
+ * `revision` is what the server last acknowledged. Bumping locally is what makes
+ * a slider drag a sequence of accepted updates rather than one accepted update
+ * followed by a stream of `STALE_GRAPH` rejections.
+ */
+export function applyLocalPatch(
+  graphs: readonly AnyGraphSpec[],
+  id: string,
+  patch: Partial<GraphSpec>,
+): AnyGraphSpec[] {
+  return graphs.map((graph) => {
+    if (graph.id !== id || !isGraphSpec(graph)) return graph
+    const next: GraphSpec = {
+      ...graph,
+      ...patch,
+      definition: patch.definition ?? graph.definition,
+      placement: patch.placement ?? graph.placement,
+      view: patch.view ? clampView(patch.view) : graph.view,
+      meta: {
+        createdBy: graph.meta?.createdBy ?? '',
+        createdAt: graph.meta?.createdAt ?? new Date().toISOString(),
+        ...graph.meta,
+        revision: (graph.meta?.revision ?? 0) + 1,
+      },
+    }
+    return next
+  })
+}
+
+/**
+ * Add a graph the client just created.
+ *
+ * The local copy is stamped with revision 1 because that is exactly what the
+ * server will assign to the first revision of a new graph, and the server does
+ * not echo a create back to its sender. Without the stamp, the first edit would
+ * send `baseRevision: 0` and be refused as stale.
+ */
+export function applyCreatedGraph(
+  graphs: readonly AnyGraphSpec[],
+  spec: GraphSpec,
+  createdBy: string,
+): AnyGraphSpec[] {
+  return upsertGraph(graphs, {
+    ...spec,
+    meta: {
+      createdBy,
+      createdAt: new Date().toISOString(),
+      revision: 1,
+    },
+  })
+}
+
+/** Placement-only patch, the common case while dragging. */
+export function applyPlacement(
+  graphs: readonly AnyGraphSpec[],
+  id: string,
+  placement: Partial<GraphSpec['placement']>,
+): AnyGraphSpec[] {
+  const graph = findGraph(graphs, id)
+  if (!graph || !isGraphSpec(graph)) return [...graphs]
+  return applyLocalPatch(graphs, id, {
+    placement: { ...graph.placement, ...placement },
+  })
+}
+
+export function nextZIndex(graphs: readonly AnyGraphSpec[]): number {
+  return graphs.reduce((highest, graph) => {
+    if (!isGraphSpec(graph)) return highest
+    return Math.max(highest, graph.placement.zIndex)
+  }, 0) + 1
+}
+
+/**
+ * Content signature for the lesson autosave.
+ *
+ * Placement and view are included: moving a graph or resetting its window is a
+ * change a teacher expects to be saved, even though it is not a change to the
+ * mathematics.
+ */
+export function graphSignature(graphs: readonly AnyGraphSpec[]): string {
+  return graphs
+    .map((graph) => {
+      if (!isGraphSpec(graph)) return `${graph.id}:opaque`
+      const curves = graph.definition.curves
+        .map(
+          (curve) =>
+            `${curve.id}:${curve.expression}:${curve.visible ? 1 : 0}:${curve.style.color}:${curve.style.dash}`,
+        )
+        .join(',')
+      const parameters = graph.definition.parameters
+        .map((parameter) => `${parameter.name}=${parameter.value}`)
+        .join(',')
+      const { x, y, width, height } = graph.placement
+      const { xMin, xMax, yMin, yMax, showAxes, showGrid } = graph.view
+      return [
+        graph.id,
+        curves,
+        parameters,
+        `${graph.definition.domain.min}:${graph.definition.domain.max}`,
+        `${xMin}:${xMax}:${yMin}:${yMax}:${showAxes ? 1 : 0}:${showGrid ? 1 : 0}`,
+        `${x}:${y}:${width}:${height}`,
+      ].join('|')
+    })
+    .join(';')
+}
+
+/** Graphs this build can draw; opaque ones are carried but not rendered. */
+export function drawableGraphs(graphs: readonly AnyGraphSpec[]): GraphSpec[] {
+  return graphs.filter(isGraphSpec)
+}
+
+/** The next free-ish id for a new curve, given the curves already present. */
+export function nextCurveIndex(curves: readonly { id: string }[]): number {
+  return curves.length
+}

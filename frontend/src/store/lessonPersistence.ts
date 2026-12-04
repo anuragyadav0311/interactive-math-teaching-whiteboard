@@ -1,4 +1,6 @@
 import type { EquationObject } from '../types/board.ts'
+import type { AnyGraphSpec } from '../types/graph.ts'
+import { graphSignature } from './graphs.ts'
 import type { LessonSavePayload } from '../types/lesson.ts'
 import type { UserRole } from '../types/permissions.ts'
 
@@ -227,12 +229,23 @@ export function canPersistLesson(input: {
 export function buildLessonPayload(input: {
   elements: readonly unknown[]
   equations: readonly EquationObject[]
+  /**
+   * Required, not optional.
+   *
+   * A version-2 save *replaces* the stored graph collection, so a caller that
+   * silently omits this writes `[]` and deletes the teacher's graphs. Making it
+   * required turns that into a compile error at the call site.
+   */
+  graphs: readonly AnyGraphSpec[]
   notes?: string
   baseRevision: number
 }): LessonSavePayload {
   return {
     elements: [...input.elements],
     equations: input.equations.map((equation) => ({ ...equation })),
+    // Copied, not referenced: a save must capture the graph list as it was when
+    // the snapshot was taken, not whatever it becomes while the request is open.
+    graphs: input.graphs.map((graph) => JSON.parse(JSON.stringify(graph))),
     notes: input.notes ?? '',
     baseRevision: input.baseRevision,
   }
@@ -267,6 +280,7 @@ export function decideLessonRestore(input: {
 export function sceneSignature(
   sceneVersion: number,
   equations: readonly EquationObject[],
+  graphs: readonly AnyGraphSpec[] = [],
 ): string {
   const equationKey = equations
     .map(
@@ -274,7 +288,7 @@ export function sceneSignature(
         `${equation.id}:${equation.latex}:${equation.x}:${equation.y}:${equation.scale}:${equation.rotation}`,
     )
     .join(';')
-  return `${sceneVersion}|${equationKey}`
+  return `${sceneVersion}|${equationKey}|${graphSignature(graphs)}`
 }
 
 /**

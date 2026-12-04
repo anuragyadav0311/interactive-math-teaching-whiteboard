@@ -2,7 +2,9 @@ import { exportToCanvas, getCommonBounds } from '@excalidraw/excalidraw'
 import type { AppState, BinaryFiles } from '@excalidraw/excalidraw/types'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { EquationObject } from '../types/board.ts'
+import type { AnyGraphSpec } from '../types/graph.ts'
 import { compositeEquations, measureEquationCards } from './equationRaster.ts'
+import { compositeGraphs, graphBounds, unsupportedGraphs } from './graphRaster.ts'
 import {
   computeExportLayout,
   pagePlacement,
@@ -48,6 +50,11 @@ export interface LessonExportInput {
   appState: Partial<Omit<AppState, 'offsetTop' | 'offsetLeft'>>
   files: BinaryFiles
   equations: readonly EquationObject[]
+  /**
+   * Canonical graph specifications. Drawn from the spec at export scale, never
+   * photographed from the card.
+   */
+  graphs: readonly AnyGraphSpec[]
   title: string
   roomCode: string
   exportedAt: Date
@@ -70,6 +77,12 @@ export interface LessonExportResult {
   equationsIncluded: number
   /** Equations that could not be drawn; the caller must surface this. */
   equationsSkipped: number
+  /** Graphs drawn into the pages. */
+  graphsIncluded: number
+  /** Graphs that could not be drawn; the caller must surface this. */
+  graphsSkipped: number
+  /** Graphs of a kind this build cannot render (a future 3D graph, say). */
+  graphsUnsupported: number
   /** Pasted images referenced by the board whose bytes are not available. */
   missingImages: number
   layout: ExportLayout
@@ -119,8 +132,33 @@ function equationBounds(
   return { minX, minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) }
 }
 
+function graphBoundsRect(graphs: readonly AnyGraphSpec[]): SceneRect | null {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const graph of graphs) {
+    const bounds = graphBounds(graph)
+    if (!bounds) continue
+    minX = Math.min(minX, bounds.minX)
+    minY = Math.min(minY, bounds.minY)
+    maxX = Math.max(maxX, bounds.minX + bounds.width)
+    maxY = Math.max(maxY, bounds.minY + bounds.height)
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null
+  return { minX, minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) }
+}
+
+function unionRects(a: SceneRect, b: SceneRect): SceneRect {
+  const minX = Math.min(a.minX, b.minX)
+  const minY = Math.min(a.minY, b.minY)
+  const maxX = Math.max(a.minX + a.width, b.minX + b.width)
+  const maxY = Math.max(a.minY + a.height, b.minY + b.height)
+  return { minX, minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) }
+}
+
 function sceneBounds(
-  input: Pick<LessonExportInput, 'elements' | 'equations'>,
+  input: Pick<LessonExportInput, 'elements' | 'equations' | 'graphs'>,
   sizes: Map<string, { width: number; height: number }>,
 ): SceneRect {
   const elements = input.elements.filter((element) => !element.isDeleted)
@@ -138,20 +176,18 @@ function sceneBounds(
       : null
 
   const equationsRect = equationBounds(input.equations, sizes)
-  if (elementsRect && equationsRect) {
-    const minX = Math.min(elementsRect.minX, equationsRect.minX)
-    const minY = Math.min(elementsRect.minY, equationsRect.minY)
-    const maxX = Math.max(
-      elementsRect.minX + elementsRect.width,
-      equationsRect.minX + equationsRect.width,
-    )
-    const maxY = Math.max(
-      elementsRect.minY + elementsRect.height,
-      equationsRect.minY + equationsRect.height,
-    )
-    return { minX, minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) }
+  // A graph declares its own size, so unlike an equation card it needs no
+  // measurement — which also means an unrendered graph still counts in the
+  // bounds and cannot be cropped out of the page.
+  const graphsRect = graphBoundsRect(input.graphs ?? [])
+
+  const extra = [equationsRect, graphsRect].filter((rect): rect is SceneRect => rect !== null)
+  const layerRect = extra.length > 0 ? extra.reduce(unionRects) : null
+
+  if (elementsRect && layerRect) {
+    return unionRects(elementsRect, layerRect)
   }
-  return elementsRect ?? equationsRect ?? { minX: 0, minY: 0, width: 1, height: 1 }
+  return elementsRect ?? layerRect ?? { minX: 0, minY: 0, width: 1, height: 1 }
 }
 
 /**
@@ -269,10 +305,14 @@ export interface ExportTarget {
  * the teacher picks a page range, so the two can never disagree.
  */
 export function resolveExportTarget(
-  input: Pick<LessonExportInput, 'elements' | 'equations' | 'scope' | 'viewport'>,
+  input: Pick<LessonExportInput, 'elements' | 'equations' | 'graphs' | 'scope' | 'viewport'>,
 ): ExportTarget {
   const content = sceneBounds(
-    { elements: input.elements.filter((element) => !element.isDeleted), equations: input.equations },
+    {
+      elements: input.elements.filter((element) => !element.isDeleted),
+      equations: input.equations,
+      graphs: input.graphs ?? [],
+    },
     measureEquationCards(input.equations),
   )
   const padded: SceneRect = {
@@ -311,7 +351,7 @@ export function resolveExportTarget(
 
 /** How many pages the board would need, for the page-range control. */
 export function estimateBoardPageCount(
-  input: Pick<LessonExportInput, 'elements' | 'equations' | 'scope' | 'viewport'>,
+  input: Pick<LessonExportInput, 'elements' | 'equations' | 'graphs' | 'scope' | 'viewport'>,
 ): number {
   try {
     return resolveExportTarget(input).layout.pageCount
@@ -324,7 +364,7 @@ export async function exportLessonToPdf(
   input: LessonExportInput,
 ): Promise<LessonExportResult> {
   const elements = input.elements.filter((element) => !element.isDeleted)
-  if (elements.length === 0 && input.equations.length === 0) {
+  if (elements.length === 0 && input.equations.length === 0 && input.graphs.length === 0) {
     throw new LessonExportError(
       'EMPTY_BOARD',
       'This board is empty, so there is nothing to export yet.',
@@ -380,6 +420,37 @@ export async function exportLessonToPdf(
     throw new LessonExportError('RENDER_FAILED', 'The board rendered as an empty image.')
   }
 
+  // The renderer sizes its canvas from the *elements* it was given, but `target`
+  // also covers equation cards and graphs. When a graph is the only thing on the
+  // board — or extends past the drawing — the canvas is smaller than the target
+  // and every overlay would be mapped at the wrong scale (a graph rendered at a
+  // third of its size, tucked into a corner). Extending the canvas to the target
+  // first keeps the mapping exact for every content mix.
+  const desiredWidth = Math.max(1, Math.round(target.width * layout.scale))
+  const desiredHeight = Math.max(1, Math.round(target.height * layout.scale))
+  if (sceneCanvas.width < desiredWidth - 1 || sceneCanvas.height < desiredHeight - 1) {
+    const elementBounds = elements.length > 0 ? getCommonBounds(elements) : null
+    const expanded = document.createElement('canvas')
+    expanded.width = desiredWidth
+    expanded.height = desiredHeight
+    const expandedContext = expanded.getContext('2d')
+    if (!expandedContext) {
+      throw new LessonExportError('PDF_FAILED', 'This browser cannot prepare the export pages.')
+    }
+    expandedContext.fillStyle = '#ffffff'
+    expandedContext.fillRect(0, 0, desiredWidth, desiredHeight)
+    // `exportToCanvas` padded the elements by EXPORT_PADDING, and so did
+    // `target`; the difference between the two left edges is the offset.
+    const offsetX = elementBounds
+      ? (elementBounds[0] - EXPORT_PADDING - target.minX) * layout.scale
+      : 0
+    const offsetY = elementBounds
+      ? (elementBounds[1] - EXPORT_PADDING - target.minY) * layout.scale
+      : 0
+    expandedContext.drawImage(sceneCanvas, offsetX, offsetY)
+    sceneCanvas = expanded
+  }
+
   // `target` already includes the padding on each side, so the canvas maps
   // 1:1 onto it: `target.minX` is the left edge of the raster, not the left
   // edge of the content. Derive the real scale from what was produced rather
@@ -394,6 +465,15 @@ export async function exportLessonToPdf(
   const equationsOk = await compositeEquations(
     sceneCanvas,
     input.equations,
+    toRaster,
+    rasterScale,
+  )
+
+  // Graphs are re-derived from their specs at this scale, not upscaled from the
+  // card, so axis labels stay legible on the page.
+  const graphResult = await compositeGraphs(
+    sceneCanvas,
+    input.graphs,
     toRaster,
     rasterScale,
   )
@@ -475,6 +555,9 @@ export async function exportLessonToPdf(
     pageRange,
     equationsIncluded: equationsOk ? equationsIncluded : 0,
     equationsSkipped: equationsOk ? 0 : equationsIncluded,
+    graphsIncluded: graphResult.drawn.length,
+    graphsSkipped: graphResult.failed.length,
+    graphsUnsupported: unsupportedGraphs(input.graphs).length,
     missingImages: countMissingImages(elements, input.files),
     layout,
   }

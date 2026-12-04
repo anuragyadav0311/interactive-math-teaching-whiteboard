@@ -3,6 +3,7 @@ import type {
   HighlightLayerMap,
   HighlightStroke,
 } from '../types/board.ts'
+import type { AnyGraphSpec, GraphSpec, GraphView } from '../types/graph.ts'
 import { API_BASE_URL, ApiError } from './api.ts'
 import {
   canRetryReconnect,
@@ -28,6 +29,8 @@ export interface BoardSnapshotEvent {
     elements: unknown[]
     highlights?: HighlightLayerMap
     equations?: EquationObject[]
+    graphs?: AnyGraphSpec[]
+    graphRevision?: number
     version: number
     onlineUserIds: string[]
     /** Snapshot authority metadata (Batch 2.6). */
@@ -187,6 +190,49 @@ export interface ObjectDeletedEvent {
   }
 }
 
+export interface GraphCreatedEvent {
+  type: 'GRAPH_CREATED'
+  roomId: string
+  senderId: string
+  payload: {
+    graph: GraphSpec
+    graphRevision: number
+  }
+}
+
+export interface GraphUpdatedEvent {
+  type: 'GRAPH_UPDATED'
+  roomId: string
+  senderId: string
+  payload: {
+    graph: GraphSpec
+    graphRevision: number
+  }
+}
+
+export interface GraphDeletedEvent {
+  type: 'GRAPH_DELETED'
+  roomId: string
+  senderId: string
+  payload: {
+    graphId: string
+    revision: number
+    graphRevision: number
+  }
+}
+
+export interface GraphViewChangedEvent {
+  type: 'GRAPH_VIEW_CHANGED'
+  roomId: string
+  senderId: string
+  payload: {
+    graphId: string
+    view: GraphView
+    revision: number
+    graphRevision: number
+  }
+}
+
 export interface SocketErrorEvent {
   type: 'ERROR'
   roomId: string
@@ -194,6 +240,12 @@ export interface SocketErrorEvent {
   payload: {
     code: string
     message: string
+    /** Present on INVALID_GRAPH: one entry per problem, with a path. */
+    errors?: Array<{ code: string; message: string; path?: string; position?: number }>
+    /** Present on STALE_GRAPH. */
+    graphId?: string
+    currentRevision?: number
+    graph?: GraphSpec
   }
 }
 
@@ -221,6 +273,10 @@ export type ClassroomSocketEvent =
   | EquationCreatedEvent
   | ObjectMovedEvent
   | ObjectDeletedEvent
+  | GraphCreatedEvent
+  | GraphUpdatedEvent
+  | GraphDeletedEvent
+  | GraphViewChangedEvent
   | SocketErrorEvent
   | PongEvent
 
@@ -380,6 +436,39 @@ export class ClassroomWebSocketClient {
       type: 'OBJECT_DELETED',
       roomId: this.roomCode,
       payload: { id },
+    })
+  }
+
+  sendGraphCreated(graph: GraphSpec): void {
+    this.send({
+      type: 'GRAPH_CREATED',
+      roomId: this.roomCode,
+      payload: { graph },
+    })
+  }
+
+  sendGraphUpdated(graph: GraphSpec, baseRevision: number): void {
+    this.send({
+      type: 'GRAPH_UPDATED',
+      roomId: this.roomCode,
+      payload: { graph, baseRevision },
+    })
+  }
+
+  sendGraphDeleted(graphId: string, baseRevision: number): void {
+    this.send({
+      type: 'GRAPH_DELETED',
+      roomId: this.roomCode,
+      payload: { graphId, baseRevision },
+    })
+  }
+
+  /** Owner-only: share this graph's viewport with the classroom. */
+  sendGraphViewPush(graphId: string, view: GraphView): void {
+    this.send({
+      type: 'GRAPH_VIEW_PUSH',
+      roomId: this.roomCode,
+      payload: { graphId, view },
     })
   }
 

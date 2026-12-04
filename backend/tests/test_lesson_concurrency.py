@@ -44,10 +44,10 @@ def _run_pair(monkeypatch, first, second):
     barrier = threading.Barrier(2, timeout=10)
     original = service.validate_payload
 
-    def aligned(payload):
+    def aligned(payload, *args, **kwargs):
         # Both requests are inside the handler before either writes.
         barrier.wait()
-        return original(payload)
+        return original(payload, *args, **kwargs)
 
     monkeypatch.setattr(service, "validate_payload", aligned)
 

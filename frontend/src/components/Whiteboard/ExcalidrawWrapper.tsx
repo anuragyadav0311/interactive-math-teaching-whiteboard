@@ -8,6 +8,8 @@ import type {
   HighlightStroke,
 } from '../../types/board.ts'
 import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
+import { GraphBoardLayer } from '../Graph/GraphBoardLayer.tsx'
+import type { AnyGraphSpec, GraphSpec, GraphView } from '../../types/graph.ts'
 import { CursorLayer } from './CursorLayer.tsx'
 import type { CursorMap } from '../../store/cursors.ts'
 import { HighlightOverlay } from './HighlightOverlay.tsx'
@@ -51,6 +53,19 @@ interface ExcalidrawWrapperProps {
   activeHighlightColor: string
   highlightMap: HighlightLayerMap
   equations: EquationObject[]
+  graphs: readonly AnyGraphSpec[]
+  canEditGraphs: boolean
+  selectedGraphId: string | null
+  onSelectGraph: (id: string | null) => void
+  onEditGraph: (id: string) => void
+  onDeleteGraph: (id: string) => void
+  onResetGraphView: (id: string) => void
+  onPreviewGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
+  onCommitGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
+  onPreviewGraphView: (id: string, view: GraphView) => void
+  onCommitGraphView: (id: string, view: GraphView) => void
+  onPreviewGraphParameter: (id: string, name: string, value: number) => void
+  onCommitGraphParameter: (id: string, name: string, value: number) => void
   onUpdateMyHighlights: (nextStrokes: HighlightStroke[]) => void
   onPreviewEquationMove: (id: string, x: number, y: number) => void
   onCommitEquationUpdate: (
@@ -89,6 +104,19 @@ export default function ExcalidrawWrapper({
   activeHighlightColor,
   highlightMap,
   equations,
+  graphs,
+  canEditGraphs,
+  selectedGraphId,
+  onSelectGraph,
+  onEditGraph,
+  onDeleteGraph,
+  onResetGraphView,
+  onPreviewGraphPlacement,
+  onCommitGraphPlacement,
+  onPreviewGraphView,
+  onCommitGraphView,
+  onPreviewGraphParameter,
+  onCommitGraphParameter,
   onUpdateMyHighlights,
   onPreviewEquationMove,
   onCommitEquationUpdate,
@@ -135,7 +163,7 @@ export default function ExcalidrawWrapper({
     return () => window.clearTimeout(timer)
   }, [excalidrawAPI, viewModeEnabled, canEdit, canUseLaser])
 
-  const showEmptyHint = !hasContent && equations.length === 0 && !desync
+  const showEmptyHint = !hasContent && equations.length === 0 && graphs.length === 0 && !desync
 
   const pointerMode = !canEdit && !viewModeEnabled
 
@@ -228,6 +256,24 @@ export default function ExcalidrawWrapper({
           cursors={cursors}
           excalidrawAPI={excalidrawAPI}
           currentUserId={currentUserId}
+        />
+
+        <GraphBoardLayer
+          excalidrawAPI={excalidrawAPI}
+          graphs={graphs}
+          selectedId={selectedGraphId}
+          canWrite={canEditGraphs}
+          isHighlightActive={isHighlightActive}
+          onSelect={onSelectGraph}
+          onEdit={onEditGraph}
+          onDelete={onDeleteGraph}
+          onResetView={onResetGraphView}
+          onPreviewPlacement={onPreviewGraphPlacement}
+          onCommitPlacement={onCommitGraphPlacement}
+          onPreviewView={onPreviewGraphView}
+          onCommitView={onCommitGraphView}
+          onPreviewParameter={onPreviewGraphParameter}
+          onCommitParameter={onCommitGraphParameter}
         />
 
         <EquationBoardLayer

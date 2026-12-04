@@ -13,8 +13,9 @@ board and the UI reported `stateLost`.
 | --- | --- |
 | Excalidraw elements (`board_state_json`) | cursor positions |
 | Equation objects (`equations_json`) | hand raises |
-| Image bytes (`lesson_files`, one row per file) | presence / sockets |
-| Free-form `notes` | WebSocket tickets, rate-limit buckets |
+| Graph specifications (`graphs_json`, M7) | presence / sockets |
+| Image bytes (`lesson_files`, one row per file) | WebSocket tickets, rate-limit buckets |
+| Free-form `notes` | rendered graph pixels, sampled points, ASTs |
 | `schema_version`, `revision`, timestamps | |
 
 Transient collaboration state stays in the process and dies with it, as before.
@@ -134,13 +135,16 @@ previous snapshot:
 
 | Rule | Response |
 | --- | --- |
-| `schema_version` other than 1 | 422 |
+| `schema_version` other than 1 or 2 | 422 |
+| `schema_version` 1 carrying `graphs` | 422 |
 | element/equation without a usable `id` | 422 |
+| a graph that fails specification or expression validation | 422 with `{code: "INVALID_GRAPH", errors: [...]}` |
 | non-finite number **anywhere** (`NaN`, `±Infinity`, nested in arrays or objects) | 422 |
 | nesting deeper than 24 levels | 422 |
 | more than 200 000 values in one payload | 422 |
 | a value that is not JSON (bytes, sets, objects) | 422 |
 | more than 5 000 elements or equations | 413 |
+| more than 20 graphs | 422 |
 | serialised payload over 4 MB | 413 |
 
 The walk is recursive (`assert_json_safe`). A top-level check was not enough:
@@ -212,6 +216,50 @@ The original is never touched: editing or deleting the copy leaves its revision,
 elements and files intact (`tests/test_lesson_duplicate.py`). The dashboard's
 "Duplicate" action refreshes the saved-lessons list, where the copy appears under
 its own room code and can be renamed.
+
+## Graphs in a lesson (M7)
+
+`graphs_json` has existed since M6 and was reserved for this; **no migration was
+needed**. The specification, grammar and limits are in `docs/graphs.md`.
+
+### Payload schema version
+
+`CURRENT_LESSON_SCHEMA_VERSION` is **2**. Version 1 is still accepted, and the two
+versions differ in exactly one behaviour:
+
+| `schema_version` | `graphs` | Result |
+| --- | --- | --- |
+| 1 (also the default when omitted) | empty or absent | **Stored graphs are preserved**, not replaced |
+| 1 | non-empty | 422 |
+| 2 | present | Replaced with the validated list |
+| 2 | absent | Replaced with `[]` |
+
+The preservation rule exists because a teacher can have an older tab open. That tab
+sends version 1 with no graphs; without the rule its next autosave would silently
+delete every graph in the lesson. A row that holds graphs never reports a version
+below 2, even after a version-1 save.
+
+The frontend sends **version 2 with `graphs`** (M7.4). The two travel together by
+construction: `saveRoomLesson` refuses a payload without a graphs list rather than
+silently sending an empty one, because an empty list at version 2 *deletes* the
+stored collection.
+
+### What round-trips
+
+- Same ids, `definition`, `placement` and `view` on load as on save.
+- `meta` is authored by the server (`createdBy`, `createdAt`, `revision`), so a
+  stored graph is indistinguishable from a live one.
+- Duplicating a lesson copies the graphs; the copy is independent.
+- A backend restart empties the live room (as with the board) but not the lesson.
+- A graph this build cannot validate is rejected before the row is touched, so a
+  bad graph can never damage the rest of the lesson.
+
+### Forward compatibility
+
+A graph of an unknown `kind` or `schemaVersion` cannot be *introduced*, but one that
+is already stored may be *preserved* if the client echoes it unchanged. That is what
+lets a future 3D graph survive a save from a 2D-only client, and it is the only
+reason the payload validator looks at stored state at all.
 
 ## Access policy
 

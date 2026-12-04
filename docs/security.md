@@ -143,12 +143,35 @@ script. Responses carry `Cache-Control: private, no-store` and `nosniff`.
 | Board update | 1,000,000 B | `BOARD_UPDATE_MAX_BYTES` |
 | Board elements | 5,000 | `BOARD_MAX_ELEMENTS` |
 | Aggregate room state | 4,000,000 B | `ROOM_SNAPSHOT_MAX_BYTES` |
+| Graph event | 16,000 B | `GRAPH_EVENT_MAX_BYTES` |
+| Graph updates | 10/s, burst 20 | `GRAPH_UPDATE_RATE_PER_SECOND`, `GRAPH_UPDATE_BURST` |
 | Message rate | 30/s, burst 60 | `WS_MESSAGE_RATE_PER_SECOND`, `WS_MESSAGE_BURST` |
 
 Budgets are checked **before** shared state is touched, so a rejected message is
 discarded whole. Board budgets were derived from measured payloads: a typical
 100-element board is ~57 KB, a heavy 606-element board (with freehand strokes)
 ~363 KB, and an extreme 1,510-element board ~890 KB.
+
+## 4a. Graph expressions
+
+A graph expression is **untrusted text that is never executed**. The controls, in
+order of importance:
+
+| Control | Detail |
+| --- | --- |
+| No evaluator on the server | The parser produces a tuple tree. There is no `eval`, `exec`, `compile`, `import`, attribute access or generated source anywhere in the path. |
+| Whitelist, not blacklist | Only `x`, declared parameters, `pi`, `e`, thirteen functions and `+ - * / ^ ( )` exist. Everything else is an unknown identifier or an unexpected character. |
+| Bounded before it is walked | 512 characters, 256 AST nodes, 32 levels of nesting. Depth is enforced *during* parsing, so `((((…))))` and `-----x` are refused at the limit rather than building a deep tree first. |
+| Two independent validators | The client parses for feedback; the server re-parses every expression before accepting or broadcasting it. Client validation is never trusted. |
+| Nothing rendered is stored | No AST, no sample array, no SVG, no screenshot. A stored graph cannot carry executable or unbounded data. |
+| Labels and colours are inert | Labels are plain text (≤ 80 chars, rendered as text, no markup). Colours must match `^#[0-9a-fA-F]{6}$`, so a value like `#fff;}body{…` is simply an invalid colour. |
+| Two buckets for two workloads | Graph events are throttled separately from general frames, so a slider drag cannot exhaust the board's budget on the same connection. |
+| The CSP is a second layer | The frontend ships `script-src 'self' blob: 'wasm-unsafe-eval'` with no `unsafe-eval`, so an `eval`-based expression engine could not run even if one were introduced. This is also why `function-plot` was rejected as a renderer (ADR-007). |
+
+Graph edits require `can_write`; `GRAPH_VIEW_PUSH` additionally requires room
+ownership. Permission is re-read from the database on every frame, so a revocation
+applies immediately. A laser is a client-side pointer overlay with no graph code
+path, and a test asserts that cursor activity leaves the collection byte-identical.
 
 ## 5. Snapshot authority and state loss
 

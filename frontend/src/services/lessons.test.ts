@@ -33,13 +33,14 @@ const backendLesson = {
   room_id: 'room-1',
   room_code: 'ABC123',
   title: 'Quadratics',
-  schema_version: 1,
+  schema_version: 2,
   revision: 4,
   archived: false,
   elements: [{ id: 'rect-1', type: 'rectangle' }],
   equations: [
     { id: 'eq-1', type: 'equation', latex: 'x^2', x: 0, y: 0, scale: 1, rotation: 0 },
   ],
+  graphs: [],
   notes: '',
   created_at: '2026-12-01T09:00:00Z',
   updated_at: '2026-12-03T10:00:00Z',
@@ -96,7 +97,7 @@ describe('fetchRoomLesson', () => {
     mockFetch(200, backendLesson)
     const lesson = await fetchRoomLesson('ABC123')
     expect(lesson?.revision).toBe(4)
-    expect(lesson?.schemaVersion).toBe(1)
+    expect(lesson?.schemaVersion).toBe(2)
     expect(lesson?.elements).toEqual([{ id: 'rect-1', type: 'rectangle' }])
     expect(lesson?.equations[0].id).toBe('eq-1')
   })
@@ -114,6 +115,7 @@ describe('saveRoomLesson', () => {
     const saved = await saveRoomLesson('ABC123', {
       elements: [{ id: 'rect-1', type: 'rectangle' }],
       equations: [],
+      graphs: [],
       notes: '',
       baseRevision: 4,
     })
@@ -122,13 +124,16 @@ describe('saveRoomLesson', () => {
     expect(captured[0].init?.method).toBe('PUT')
     const body = JSON.parse(String(captured[0].init?.body)) as Record<string, unknown>
     expect(body.base_revision).toBe(4)
-    expect(body.schema_version).toBe(1)
+    // Version 2 is what declares "this client sends graphs"; the two must move
+    // together or a save would replace the stored collection with nothing.
+    expect(body.schema_version).toBe(2)
+    expect(body.graphs).toEqual([])
     expect(body.elements).toEqual([{ id: 'rect-1', type: 'rectangle' }])
     expect(body.equations).toEqual([])
     expect(body.notes).toBe('')
     // Nothing transient is ever serialised.
     expect(Object.keys(body).sort()).toEqual(
-      ['base_revision', 'elements', 'equations', 'notes', 'schema_version'].sort(),
+      ['base_revision', 'elements', 'equations', 'graphs', 'notes', 'schema_version'].sort(),
     )
     expect(saved.revision).toBe(5)
   })
@@ -145,6 +150,7 @@ describe('saveRoomLesson', () => {
     const error = await saveRoomLesson('ABC123', {
       elements: [],
       equations: [],
+      graphs: [],
       notes: '',
       baseRevision: 4,
     }).catch((cause: unknown) => cause)
@@ -162,6 +168,7 @@ describe('saveRoomLesson', () => {
     const error = await saveRoomLesson('ABC123', {
       elements: [],
       equations: [],
+      graphs: [],
       notes: '',
       baseRevision: 0,
     }).catch((cause: unknown) => cause)
@@ -174,6 +181,7 @@ describe('saveRoomLesson', () => {
     const error = await saveRoomLesson('ABC123', {
       elements: [],
       equations: [],
+      graphs: [],
       notes: '',
       baseRevision: 0,
     }).catch((cause: unknown) => cause)

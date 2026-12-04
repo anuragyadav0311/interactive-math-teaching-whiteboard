@@ -1,0 +1,234 @@
+/**
+ * Scene construction: spec + samples → SVG primitives.
+ *
+ * Deliberately pure and DOM-free. Rendering correctness (does `1/x` break at the
+ * axis? do the ticks land on round numbers? does a curve stay inside the plot?)
+ * is then testable without a browser, and the React component only maps these
+ * primitives to elements.
+ */
+
+import type { SampledGraph } from './sampler.ts'
+import type { GraphSpec } from '../types/graph.ts'
+
+export interface LinePrim {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  stroke: string
+  width: number
+  dash?: string
+}
+
+export interface TextPrim {
+  x: number
+  y: number
+  text: string
+  anchor: 'start' | 'middle' | 'end'
+  size: number
+  fill: string
+}
+
+export interface PathPrim {
+  d: string
+  stroke: string
+  width: number
+  dash?: string
+}
+
+export interface LegendEntry {
+  label: string
+  color: string
+  dashed: boolean
+}
+
+export interface GraphScene {
+  width: number
+  height: number
+  plot: { x: number; y: number; width: number; height: number }
+  grid: LinePrim[]
+  axes: LinePrim[]
+  ticks: TextPrim[]
+  paths: PathPrim[]
+  legend: LegendEntry[]
+  /** False when nothing could be drawn, so the card can say why. */
+  hasContent: boolean
+}
+
+const PADDING = { left: 46, right: 14, top: 14, bottom: 32 }
+const AXIS_COLOR = '#4b5563'
+const GRID_COLOR = '#e5e7eb'
+const LABEL_COLOR = '#4b5563'
+
+/** A 1-2-5 step that lands on round numbers for any span. */
+export function niceStep(span: number, targetCount: number): number {
+  if (!Number.isFinite(span) || span <= 0 || targetCount <= 0) return 1
+  const raw = span / targetCount
+  const magnitude = Math.pow(10, Math.floor(Math.log10(raw)))
+  const normalised = raw / magnitude
+  const step = normalised <= 1 ? 1 : normalised <= 2 ? 2 : normalised <= 5 ? 5 : 10
+  return step * magnitude
+}
+
+export function formatTick(value: number): string {
+  if (Math.abs(value) < 1e-9) return '0'
+  const magnitude = Math.abs(value)
+  if (magnitude >= 1e5 || magnitude < 1e-4) {
+    return value.toExponential(0).replace('e+', 'e')
+  }
+  // Trailing zeros from floating point steps (0.30000000000000004) must not
+  // reach the axis.
+  return String(Number(value.toFixed(6)))
+}
+
+function dashArray(dash: string | undefined): string | undefined {
+  if (dash === 'dashed') return '7 5'
+  if (dash === 'dotted') return '1.5 4'
+  return undefined
+}
+
+export function buildScene(
+  spec: GraphSpec,
+  sampled: SampledGraph,
+  size: { width: number; height: number },
+): GraphScene {
+  const width = Math.max(1, size.width)
+  const height = Math.max(1, size.height)
+  const plot = {
+    x: PADDING.left,
+    y: PADDING.top,
+    width: Math.max(1, width - PADDING.left - PADDING.right),
+    height: Math.max(1, height - PADDING.top - PADDING.bottom),
+  }
+  const view = spec.view
+  const xSpan = view.xMax - view.xMin
+  const ySpan = view.yMax - view.yMin
+
+  const toX = (x: number) => plot.x + ((x - view.xMin) / xSpan) * plot.width
+  const toY = (y: number) => plot.y + ((view.yMax - y) / ySpan) * plot.height
+
+  const grid: LinePrim[] = []
+  const axes: LinePrim[] = []
+  const ticks: TextPrim[] = []
+
+  const xStep = niceStep(xSpan, Math.max(2, Math.round(plot.width / 72)))
+  const yStep = niceStep(ySpan, Math.max(2, Math.round(plot.height / 58)))
+
+  if (view.showGrid) {
+    for (let x = Math.ceil(view.xMin / xStep) * xStep; x <= view.xMax; x += xStep) {
+      grid.push({
+        x1: toX(x),
+        y1: plot.y,
+        x2: toX(x),
+        y2: plot.y + plot.height,
+        stroke: GRID_COLOR,
+        width: 1,
+      })
+    }
+    for (let y = Math.ceil(view.yMin / yStep) * yStep; y <= view.yMax; y += yStep) {
+      grid.push({
+        x1: plot.x,
+        y1: toY(y),
+        x2: plot.x + plot.width,
+        y2: toY(y),
+        stroke: GRID_COLOR,
+        width: 1,
+      })
+    }
+  }
+
+  if (view.showAxes) {
+    // The axis line is pinned to the plot edge when the origin is off-screen, so
+    // the axis stays visible instead of disappearing with the origin.
+    const axisY = Math.min(Math.max(toY(0), plot.y), plot.y + plot.height)
+    const axisX = Math.min(Math.max(toX(0), plot.x), plot.x + plot.width)
+    axes.push({
+      x1: plot.x,
+      y1: axisY,
+      x2: plot.x + plot.width,
+      y2: axisY,
+      stroke: AXIS_COLOR,
+      width: 1.2,
+    })
+    axes.push({
+      x1: axisX,
+      y1: plot.y,
+      x2: axisX,
+      y2: plot.y + plot.height,
+      stroke: AXIS_COLOR,
+      width: 1.2,
+    })
+
+    if (view.showAxisLabels) {
+      for (let x = Math.ceil(view.xMin / xStep) * xStep; x <= view.xMax; x += xStep) {
+        if (Math.abs(x) < 1e-9) continue
+        ticks.push({
+          x: toX(x),
+          y: plot.y + plot.height + 15,
+          text: formatTick(x),
+          anchor: 'middle',
+          size: 10,
+          fill: LABEL_COLOR,
+        })
+      }
+      for (let y = Math.ceil(view.yMin / yStep) * yStep; y <= view.yMax; y += yStep) {
+        if (Math.abs(y) < 1e-9) continue
+        ticks.push({
+          x: plot.x - 7,
+          y: toY(y) + 3,
+          text: formatTick(y),
+          anchor: 'end',
+          size: 10,
+          fill: LABEL_COLOR,
+        })
+      }
+    }
+  }
+
+  const paths: PathPrim[] = []
+  const legend: LegendEntry[] = []
+
+  for (const series of sampled.curves) {
+    const curve = spec.definition.curves.find((item) => item.id === series.curveId)
+    if (!curve) continue
+    if (series.error) continue
+
+    const dash = dashArray(curve.style.dash)
+    for (const run of series.runs) {
+      if (run.points.length < 2) continue
+      let d = ''
+      for (let i = 0; i < run.points.length; i += 1) {
+        const point = run.points[i]
+        const px = toX(point.x).toFixed(2)
+        const py = toY(point.y).toFixed(2)
+        d += `${i === 0 ? 'M' : 'L'}${px},${py}`
+      }
+      paths.push({
+        d,
+        stroke: curve.style.color,
+        width: curve.style.width,
+        ...(dash ? { dash } : {}),
+      })
+    }
+
+    if (view.showLegend) {
+      legend.push({
+        label: curve.label?.trim() || `y = ${curve.expression}`,
+        color: curve.style.color,
+        dashed: curve.style.dash !== 'solid',
+      })
+    }
+  }
+
+  return {
+    width,
+    height,
+    plot,
+    grid,
+    axes,
+    ticks,
+    paths,
+    legend,
+    hasContent: paths.length > 0,
+  }
+}

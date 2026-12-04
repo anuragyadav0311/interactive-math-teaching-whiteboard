@@ -4,6 +4,7 @@ import type {
   LessonSummary,
 } from '../types/lesson.ts'
 import type { EquationObject } from '../types/board.ts'
+import type { AnyGraphSpec } from '../types/graph.ts'
 import { ApiError, apiRequest } from './api.ts'
 
 /**
@@ -36,6 +37,7 @@ interface BackendLesson {
   archived: boolean
   elements: unknown[]
   equations: EquationObject[]
+  graphs: AnyGraphSpec[]
   notes: string
   created_at: string
   updated_at: string | null
@@ -76,6 +78,7 @@ function mapLesson(lesson: BackendLesson): LessonRecord {
     archived: lesson.archived,
     elements: Array.isArray(lesson.elements) ? lesson.elements : [],
     equations: Array.isArray(lesson.equations) ? lesson.equations : [],
+    graphs: Array.isArray(lesson.graphs) ? lesson.graphs : [],
     notes: typeof lesson.notes === 'string' ? lesson.notes : '',
     createdAt: lesson.created_at,
     updatedAt: lesson.updated_at,
@@ -157,11 +160,23 @@ export async function saveRoomLesson(
   payload: LessonSavePayload,
   options: SaveLessonOptions = {},
 ): Promise<LessonRecord> {
+  // A version-2 save replaces the stored collection, so a payload that forgot
+  // its graphs would delete a teacher's work. TypeScript already requires the
+  // field; this makes the invariant hold at runtime too, and fails loudly
+  // instead of silently sending an empty list.
+  if (!Array.isArray(payload.graphs)) {
+    throw new Error('Lesson payload is missing its graphs list; refusing to save.')
+  }
+
   const body = {
     elements: payload.elements,
     equations: payload.equations,
+    // Version 2 is what says "this client understands graphs". It is sent only
+    // because `graphs` is sent with it: a version-2 save replaces the stored
+    // collection, so the two must always travel together. See docs/graphs.md §7.
+    graphs: payload.graphs,
     notes: payload.notes,
-    schema_version: 1,
+    schema_version: 2,
     base_revision: payload.baseRevision,
   }
 

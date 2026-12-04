@@ -1,0 +1,480 @@
+"""Semantic validation and canonicalisation for graph specifications.
+
+Structural problems (wrong type, missing field, unknown key) are caught by the
+Pydantic models. This module adds the checks a schema cannot express — domain
+ordering, parameter rules, expression parsing, cross-field consistency — and
+returns *every* problem with a path, so an editor can underline all of them at
+once instead of fixing one per round trip.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from datetime import datetime, timezone
+from typing import Any, Iterable, Mapping
+
+from pydantic import ValidationError
+
+from app.core import limits
+from app.graphs.grammar import GraphError, RESERVED_NAMES
+from app.graphs.parser import ExpressionError, parse_expression
+from app.graphs.schemas import (
+    GRAPH_SCHEMA_VERSION,
+    SUPPORTED_GRAPH_KINDS,
+    GraphSpec,
+    dump_spec,
+    spec_envelope,
+)
+
+# Pydantic's error types are stable identifiers; map them to the contract's codes
+# so a client switches on one vocabulary rather than two.
+_PYDANTIC_CODES: dict[str, str] = {
+    "missing": "MISSING_FIELD",
+    "extra_forbidden": "UNEXPECTED_FIELD",
+    "string_type": "INVALID_TYPE",
+    "int_type": "INVALID_TYPE",
+    "float_type": "INVALID_TYPE",
+    "bool_type": "INVALID_TYPE",
+    "list_type": "INVALID_TYPE",
+    "dict_type": "INVALID_TYPE",
+    "string_pattern_mismatch": "INVALID_VALUE",
+    "string_too_short": "OUT_OF_RANGE",
+    "string_too_long": "OUT_OF_RANGE",
+    "too_long": "OUT_OF_RANGE",
+    "too_short": "OUT_OF_RANGE",
+    "greater_than": "OUT_OF_RANGE",
+    "greater_than_equal": "OUT_OF_RANGE",
+    "less_than": "OUT_OF_RANGE",
+    "less_than_equal": "OUT_OF_RANGE",
+    "literal_error": "INVALID_VALUE",
+    "enum": "INVALID_VALUE",
+    "finite_number": "NOT_FINITE",
+    "value_error": "INVALID_VALUE",
+}
+
+# Fields whose pattern failure deserves its own code, because the client renders
+# a different message for them.
+_FIELD_CODES: dict[str, str] = {
+    "color": "INVALID_COLOR",
+    "id": "INVALID_GRAPH_ID",
+}
+
+
+def canonical_json(value: Any) -> str:
+    """Stable text for equality checks (idempotency, unknown-kind preservation)."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _path(prefix: str, parts: Iterable[Any]) -> str:
+    text = prefix
+    for part in parts:
+        text = f"{text}.{part}" if text else str(part)
+    return text
+
+
+def _pydantic_errors(error: ValidationError, prefix: str) -> list[GraphError]:
+    out: list[GraphError] = []
+    for item in error.errors():
+        location = item.get("loc", ())
+        field = str(location[-1]) if location else ""
+        code = _FIELD_CODES.get(field, _PYDANTIC_CODES.get(item.get("type", ""), "INVALID_VALUE"))
+        message = item.get("msg", "Invalid value.")
+        out.append(GraphError(code=code, message=message, path=_path(prefix, location)))
+    return out
+
+
+def _check_interval(
+    interval,
+    *,
+    prefix: str,
+    name: str,
+    min_width: float,
+    max_width: float,
+) -> list[GraphError]:
+    out: list[GraphError] = []
+    path = _path(prefix, (name,))
+    if not (math.isfinite(interval.min) and math.isfinite(interval.max)):
+        out.append(
+            GraphError(
+                code="NOT_FINITE",
+                message=f"{name} bounds must be finite numbers.",
+                path=path,
+            )
+        )
+        return out
+    if interval.min >= interval.max:
+        out.append(
+            GraphError(
+                code="INVALID_DOMAIN",
+                message=f"{name}.min must be smaller than {name}.max.",
+                path=path,
+            )
+        )
+        return out
+    if (
+        abs(interval.min) > limits.GRAPH_MAX_ABS_DOMAIN
+        or abs(interval.max) > limits.GRAPH_MAX_ABS_DOMAIN
+    ):
+        out.append(
+            GraphError(
+                code="INVALID_DOMAIN",
+                message=(
+                    f"{name} must stay within +/-{limits.GRAPH_MAX_ABS_DOMAIN:g}."
+                ),
+                path=path,
+            )
+        )
+        return out
+    width = interval.max - interval.min
+    if width < min_width:
+        out.append(
+            GraphError(
+                code="INVALID_DOMAIN",
+                message=f"{name} is too narrow (minimum width {min_width:g}).",
+                path=path,
+            )
+        )
+    elif width > max_width:
+        out.append(
+            GraphError(
+                code="INVALID_DOMAIN",
+                message=f"{name} is too wide (maximum width {max_width:g}).",
+                path=path,
+            )
+        )
+    return out
+
+
+def clamp_view(spec: GraphSpec) -> GraphSpec:
+    """Clamp display bounds instead of rejecting them.
+
+    The view is *display* state, not mathematics: a client that scrolls to an
+    absurd coordinate has not made the graph wrong, so the server pulls it back
+    into range rather than refusing the whole update. A degenerate window
+    (zero or negative width) is still an error — there is nothing to clamp it to.
+    """
+    limit = limits.GRAPH_MAX_ABS_DOMAIN
+    view = spec.view
+    return spec.model_copy(
+        update={
+            "view": view.model_copy(
+                update={
+                    "xMin": max(-limit, min(limit, view.xMin)),
+                    "xMax": max(-limit, min(limit, view.xMax)),
+                    "yMin": max(-limit, min(limit, view.yMin)),
+                    "yMax": max(-limit, min(limit, view.yMax)),
+                }
+            )
+        }
+    )
+
+
+def validate_graph_spec(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
+    """Validate one graph spec. Returns every problem found, not just the first."""
+    identifier, version, kind = spec_envelope(raw)
+    if identifier is None:
+        return [
+            GraphError(
+                code="MISSING_FIELD",
+                message="A graph needs a string id.",
+                path=_path(prefix, ("id",)),
+            )
+        ]
+    if version is None or version != GRAPH_SCHEMA_VERSION:
+        return [
+            GraphError(
+                code="UNSUPPORTED_SCHEMA_VERSION",
+                message=(
+                    f"Unsupported graph schemaVersion {version!r}; "
+                    f"this server understands version {GRAPH_SCHEMA_VERSION}."
+                ),
+                path=_path(prefix, ("schemaVersion",)),
+            )
+        ]
+    if kind not in SUPPORTED_GRAPH_KINDS:
+        return [
+            GraphError(
+                code="UNSUPPORTED_GRAPH_KIND",
+                message=f"Unsupported graph kind {kind!r}.",
+                path=_path(prefix, ("kind",)),
+            )
+        ]
+
+    try:
+        spec = GraphSpec.model_validate(raw)
+    except ValidationError as error:
+        return _pydantic_errors(error, prefix)
+
+    errors: list[GraphError] = []
+    definition = spec.definition
+    definition_path = _path(prefix, ("definition",))
+
+    errors.extend(
+        _check_interval(
+            definition.domain,
+            prefix=definition_path,
+            name="domain",
+            min_width=limits.GRAPH_MIN_DOMAIN_WIDTH,
+            max_width=limits.GRAPH_MAX_DOMAIN_WIDTH,
+        )
+    )
+    if definition.yRange is not None:
+        errors.extend(
+            _check_interval(
+                definition.yRange,
+                prefix=definition_path,
+                name="yRange",
+                min_width=limits.GRAPH_MIN_DOMAIN_WIDTH,
+                max_width=limits.GRAPH_MAX_DOMAIN_WIDTH,
+            )
+        )
+
+    # --- parameters -------------------------------------------------------
+    if len(definition.parameters) > limits.GRAPH_MAX_PARAMETERS:
+        errors.append(
+            GraphError(
+                code="TOO_MANY_PARAMETERS",
+                message=(
+                    f"A graph may declare at most {limits.GRAPH_MAX_PARAMETERS} parameters."
+                ),
+                path=_path(definition_path, ("parameters",)),
+            )
+        )
+
+    seen_parameters: set[str] = set()
+    for index, parameter in enumerate(definition.parameters):
+        parameter_path = _path(definition_path, ("parameters", index))
+        if parameter.name in RESERVED_NAMES:
+            errors.append(
+                GraphError(
+                    code="RESERVED_IDENTIFIER",
+                    message=f"{parameter.name!r} is reserved and cannot be a parameter.",
+                    path=_path(parameter_path, ("name",)),
+                )
+            )
+        if parameter.name in seen_parameters:
+            errors.append(
+                GraphError(
+                    code="DUPLICATE_PARAMETER",
+                    message=f"Parameter {parameter.name!r} is declared twice.",
+                    path=_path(parameter_path, ("name",)),
+                )
+            )
+        seen_parameters.add(parameter.name)
+        if not math.isfinite(parameter.value) or abs(parameter.value) > limits.GRAPH_MAX_PARAM_MAGNITUDE:
+            errors.append(
+                GraphError(
+                    code="OUT_OF_RANGE",
+                    message=(
+                        f"Parameter {parameter.name!r} must be finite and within "
+                        f"+/-{limits.GRAPH_MAX_PARAM_MAGNITUDE:g}."
+                    ),
+                    path=_path(parameter_path, ("value",)),
+                )
+            )
+
+    # --- curves -----------------------------------------------------------
+    if len(definition.curves) == 0:
+        errors.append(
+            GraphError(
+                code="MISSING_FIELD",
+                message="A graph needs at least one curve.",
+                path=_path(definition_path, ("curves",)),
+            )
+        )
+    if len(definition.curves) > limits.GRAPH_MAX_CURVES:
+        errors.append(
+            GraphError(
+                code="TOO_MANY_CURVES",
+                message=f"A graph may hold at most {limits.GRAPH_MAX_CURVES} curves.",
+                path=_path(definition_path, ("curves",)),
+            )
+        )
+
+    seen_curves: set[str] = set()
+    for index, curve in enumerate(definition.curves):
+        curve_path = _path(definition_path, ("curves", index))
+        if curve.id in seen_curves:
+            errors.append(
+                GraphError(
+                    code="DUPLICATE_CURVE_ID",
+                    message=f"Curve id {curve.id!r} is used twice.",
+                    path=_path(curve_path, ("id",)),
+                )
+            )
+        seen_curves.add(curve.id)
+        try:
+            parse_expression(curve.expression, seen_parameters)
+        except ExpressionError as error:
+            errors.append(
+                GraphError(
+                    code=error.error.code,
+                    message=error.error.message,
+                    position=error.error.position,
+                    length=error.error.length,
+                    path=_path(curve_path, ("expression",)),
+                )
+            )
+
+    # --- view -------------------------------------------------------------
+    view = spec.view
+    if not all(
+        math.isfinite(value)
+        for value in (view.xMin, view.xMax, view.yMin, view.yMax)
+    ):
+        errors.append(
+            GraphError(
+                code="NOT_FINITE",
+                message="View bounds must be finite numbers.",
+                path=_path(prefix, ("view",)),
+            )
+        )
+    elif view.xMin >= view.xMax or view.yMin >= view.yMax:
+        errors.append(
+            GraphError(
+                code="INVALID_DOMAIN",
+                message="View bounds must satisfy xMin < xMax and yMin < yMax.",
+                path=_path(prefix, ("view",)),
+            )
+        )
+
+    return errors
+
+
+def build_meta(
+    *,
+    created_by: str,
+    created_at: str,
+    updated_by: str | None,
+    updated_at: str | None,
+    revision: int,
+) -> dict[str, Any]:
+    meta: dict[str, Any] = {"createdBy": created_by, "createdAt": created_at, "revision": revision}
+    if updated_by is not None:
+        meta["updatedBy"] = updated_by
+    if updated_at is not None:
+        meta["updatedAt"] = updated_at
+    return meta
+
+
+def canonical_spec(spec: GraphSpec, *, meta: Mapping[str, Any]) -> dict[str, Any]:
+    """The form that is stored and broadcast: server metadata, clamped view."""
+    return dump_spec(clamp_view(spec), meta=dict(meta))
+
+
+def _strip_meta(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _strip_meta(item) for key, item in value.items() if key != "meta"}
+    if isinstance(value, list):
+        return [_strip_meta(item) for item in value]
+    return value
+
+
+def spec_fingerprint(value: Any) -> str:
+    """Stable text for one spec, ignoring server-authored ``meta``."""
+    if isinstance(value, GraphSpec):
+        value = value.model_dump(mode="json", exclude={"meta"})
+    return canonical_json(_strip_meta(value))
+
+
+def spec_matches(raw_a: Any, raw_b: Any) -> bool:
+    """Compare two specs ignoring server-authored ``meta``.
+
+    Used for the two idempotency rules: a repeated update must be a no-op, and an
+    unknown-kind graph may only be preserved if the client echoed it unchanged.
+    """
+    try:
+        return spec_fingerprint(raw_a) == spec_fingerprint(raw_b)
+    except (TypeError, ValueError):
+        return False
+
+
+def validate_graph_collection(
+    raw_graphs: Any,
+    *,
+    stored: list[Mapping[str, Any]] | None = None,
+    prefix: str = "graphs",
+) -> list[GraphError]:
+    """Validate the graph list of a lesson save.
+
+    Unknown kinds may be *preserved* but never *introduced*: a spec this build
+    cannot validate is accepted only when a graph with the same id already exists
+    in the stored lesson and the client echoed it unchanged. That is what stops an
+    older client from deleting or fabricating a newer graph.
+    """
+    if not isinstance(raw_graphs, list):
+        return [
+            GraphError(
+                code="INVALID_TYPE",
+                message="graphs must be a list.",
+                path=prefix,
+            )
+        ]
+
+    errors: list[GraphError] = []
+    if len(raw_graphs) > limits.GRAPH_MAX_PER_LESSON:
+        errors.append(
+            GraphError(
+                code="GRAPH_LIMIT_EXCEEDED",
+                message=f"A lesson may hold at most {limits.GRAPH_MAX_PER_LESSON} graphs.",
+                path=prefix,
+            )
+        )
+
+    stored_by_id: dict[str, Mapping[str, Any]] = {}
+    for item in stored or []:
+        identifier, _, _ = spec_envelope(item)
+        if identifier is not None:
+            stored_by_id[identifier] = item
+
+    seen_ids: set[str] = set()
+    for index, raw in enumerate(raw_graphs):
+        item_path = _path(prefix, (index,))
+        identifier, version, kind = spec_envelope(raw)
+        if identifier is None:
+            errors.append(
+                GraphError(
+                    code="MISSING_FIELD",
+                    message="A graph needs a string id.",
+                    path=_path(item_path, ("id",)),
+                )
+            )
+            continue
+        if identifier in seen_ids:
+            errors.append(
+                GraphError(
+                    code="DUPLICATE_GRAPH_ID",
+                    message=f"Graph id {identifier!r} appears twice.",
+                    path=_path(item_path, ("id",)),
+                )
+            )
+            continue
+        seen_ids.add(identifier)
+
+        known = version == GRAPH_SCHEMA_VERSION and kind in SUPPORTED_GRAPH_KINDS
+        if not known:
+            previous = stored_by_id.get(identifier)
+            if previous is not None and spec_matches(previous, raw):
+                continue  # preserved verbatim: not ours to judge
+            errors.append(
+                GraphError(
+                    code="UNSUPPORTED_GRAPH_KIND"
+                    if kind not in SUPPORTED_GRAPH_KINDS
+                    else "UNSUPPORTED_SCHEMA_VERSION",
+                    message=(
+                        "This graph was created by a newer version of the app and "
+                        "cannot be modified here."
+                    ),
+                    path=item_path,
+                )
+            )
+            continue
+
+        errors.extend(validate_graph_spec(raw, prefix=item_path))
+
+    return errors

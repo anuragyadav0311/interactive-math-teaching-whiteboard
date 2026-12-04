@@ -28,6 +28,8 @@ interface BoardToolbarProps {
   showClassHighlights: boolean
   totalHighlightCount: number
   equationCount: number
+  graphCount: number
+  canWriteGraphs: boolean
   isFocusMode: boolean
   onSelectBoardMode: () => void
   onToggleHighlightMode: () => void
@@ -37,6 +39,7 @@ interface BoardToolbarProps {
   onToggleClassHighlights: () => void
   onClearAllHighlights: () => void
   onAddEquation: () => void
+  onAddGraph: () => void
   onToggleFocusMode: () => void
   /** Rendered at the very start of the bar (used for the full-screen menu). */
   leading?: ReactNode
@@ -70,6 +73,8 @@ export function BoardToolbar({
   showClassHighlights,
   totalHighlightCount,
   equationCount,
+  graphCount,
+  canWriteGraphs,
   isFocusMode,
   onSelectBoardMode,
   onToggleHighlightMode,
@@ -79,6 +84,7 @@ export function BoardToolbar({
   onToggleClassHighlights,
   onClearAllHighlights,
   onAddEquation,
+  onAddGraph,
   onToggleFocusMode,
   leading,
 }: BoardToolbarProps) {
@@ -171,6 +177,22 @@ export function BoardToolbar({
           onClick={onAddEquation}
         >
           {equationCount > 0 ? `+ Equation (${equationCount})` : '+ Equation'}
+        </button>
+      </div>
+
+      <div className="board-toolbar-group" role="group" aria-label="Graphs">
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs"
+          disabled={!canWriteGraphs}
+          onClick={onAddGraph}
+          title={
+            canWriteGraphs
+              ? 'Add a 2D function graph'
+              : 'Graph editing needs board write access'
+          }
+        >
+          {graphCount > 0 ? `+ Graph (${graphCount})` : '+ Graph'}
         </button>
       </div>
 

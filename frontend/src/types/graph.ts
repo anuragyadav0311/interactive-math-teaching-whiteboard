@@ -1,0 +1,114 @@
+/**
+ * The canonical graph contract — the mirror of `backend/app/graphs/schemas.py`.
+ *
+ * Field names are camelCase because the spec is a wire contract that travels on
+ * both HTTP and the WebSocket envelope (which is already camelCase). The lesson
+ * payload around it stays snake_case, exactly as `elements` and `equations` do.
+ *
+ * Nothing rendered belongs here: no SVG, no sampled points, no AST. Those are
+ * derived on every render so a stored graph can never drift from what is drawn.
+ */
+
+export type GraphKind = 'cartesian-function-2d'
+
+export interface GraphInterval {
+  min: number
+  max: number
+}
+
+export interface GraphParameter {
+  name: string
+  value: number
+  min?: number
+  max?: number
+  step?: number
+}
+
+export type CurveDash = 'solid' | 'dashed' | 'dotted'
+
+export interface GraphCurveStyle {
+  /** `#rrggbb`. Rendered as a value, never as markup. */
+  color: string
+  width: number
+  dash: CurveDash
+}
+
+export interface GraphCurve {
+  id: string
+  /** Source text exactly as typed. Never rewritten by the app. */
+  expression: string
+  label?: string
+  visible: boolean
+  style: GraphCurveStyle
+}
+
+export interface GraphDefinition {
+  independentVariable: 'x'
+  /** Sampling interval. Mathematical, not visual. */
+  domain: GraphInterval
+  yRange: GraphInterval | null
+  parameters: GraphParameter[]
+  curves: GraphCurve[]
+}
+
+export interface GraphPlacement {
+  x: number
+  y: number
+  width: number
+  height: number
+  zIndex: number
+}
+
+export interface GraphView {
+  xMin: number
+  xMax: number
+  yMin: number
+  yMax: number
+  showAxes: boolean
+  showGrid: boolean
+  showAxisLabels: boolean
+  showLegend: boolean
+  lockAspect: boolean
+}
+
+export interface GraphMeta {
+  createdBy: string
+  createdAt: string
+  updatedBy?: string
+  updatedAt?: string
+  /** Server-assigned, monotonic **within one server epoch**. */
+  revision: number
+}
+
+export interface GraphSpec {
+  id: string
+  schemaVersion: 1
+  kind: GraphKind
+  definition: GraphDefinition
+  placement: GraphPlacement
+  view: GraphView
+  meta?: GraphMeta
+}
+
+/**
+ * A spec this build does not understand (a future kind, or a newer version).
+ * Carried opaquely so a save never destroys it, and never rendered.
+ */
+export interface OpaqueGraphSpec {
+  id: string
+  schemaVersion: number
+  kind: string
+  [key: string]: unknown
+}
+
+export type AnyGraphSpec = GraphSpec | OpaqueGraphSpec
+
+export function isGraphSpec(spec: AnyGraphSpec): spec is GraphSpec {
+  return spec.schemaVersion === 1 && spec.kind === 'cartesian-function-2d'
+}
+
+/** Revision the client last saw, or 0 when the spec has never been acknowledged. */
+export function graphRevisionOf(spec: AnyGraphSpec): number {
+  if (!isGraphSpec(spec)) return 0
+  return spec.meta?.revision ?? 0
+}

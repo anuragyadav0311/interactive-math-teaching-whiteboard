@@ -12,6 +12,7 @@ from app.core.logging import configure_logging
 from app.core.validation import sanitized_errors
 from app.database.session import init_db
 from app.equations.router import router as equations_router
+from app.graphs.router import router as graphs_router
 from app.lessons.router import router as lessons_router
 from app.rooms.router import router as rooms_router
 from app.websocket.router import router as websocket_router
@@ -51,6 +52,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(rooms_router)
 app.include_router(equations_router)
+app.include_router(graphs_router)
 app.include_router(lessons_router)
 app.include_router(websocket_router)
 
