@@ -195,6 +195,12 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     setAuthReady(true)
   }, [])
 
+  const refreshAccount = useCallback(async () => {
+    if (!isAuthenticated) return
+    const user = await fetchCurrentUser()
+    setState((prev) => ({ ...prev, currentUser: user }))
+  }, [isAuthenticated])
+
   const logoutAccount = useCallback(async () => {
     await logoutUser()
     setIsAuthenticated(false)
@@ -231,7 +237,12 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const createRoom = useCallback(
     async (input: CreateRoomInput): Promise<ClassroomRoom> => {
       if (isAuthenticated) {
-        const created = await createBackendRoom(input)
+        const created = await createBackendRoom({
+          name: input.name,
+          subject: input.subject,
+          joinDomainPolicy: input.joinDomainPolicy,
+          allowedDomains: input.allowedDomains,
+        })
         upsertRoom(created)
         return created
       }
@@ -251,6 +262,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         // Whoever creates a room hosts it. There is no role to preview or
         // switch: hosting is this membership, in this room.
         members: [buildMember(roomCode, hostUser, { isHost: true })],
+        // A guest room has no server behind it, so no policy can be enforced.
+        // Saying OPEN is the honest answer, not a default that pretends.
+        joinDomainPolicy: 'OPEN',
+        allowedDomains: [],
       }
 
       setState((prev) => ({
@@ -335,6 +350,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
           ),
           buildMember(normalizedCode, nextUser),
         ],
+        // A locally-invented room has no server behind it, so no policy can be
+        // enforced for it. Saying OPEN is the honest description.
+        joinDomainPolicy: 'OPEN',
+        allowedDomains: [],
       }
 
       setState((prev) => ({
@@ -751,6 +770,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       logoutAccount,
       refreshRooms,
       refreshRoom,
+      refreshAccount,
       updateSession,
       createRoom,
       joinRoom,
@@ -782,6 +802,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       logoutAccount,
       refreshRooms,
       refreshRoom,
+      refreshAccount,
       updateSession,
       createRoom,
       joinRoom,

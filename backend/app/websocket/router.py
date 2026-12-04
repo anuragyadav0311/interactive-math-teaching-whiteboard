@@ -33,6 +33,7 @@ from app.permissions.service import (
     can_member_write,
     get_room_member,
 )
+from app.rooms import policy as room_policy
 from app.websocket.manager import room_manager
 
 router = APIRouter(tags=["websocket"])
@@ -567,6 +568,19 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
         viewer_can_write = can_member_write(room, member)
         viewer_can_highlight = can_member_highlight(room, member)
         had_content = bool(room.board_had_content)
+        # Re-checked on every (re)connection, but only for someone who is not
+        # already admitted. An admitted participant keeps their access when the
+        # host changes the policy - a setting change must not end a lesson - while
+        # a waiting participant whose address no longer satisfies the room must
+        # not sit in a queue that can never admit them.
+        policy_denied = (
+            admission_status != "ADMITTED"
+            and room_policy.policy_denial_reason(room, user) is not None
+        )
+
+    if policy_denied:
+        await _reject_connection(websocket)
+        return
 
     if admission_status != "ADMITTED":
         await _handle_waiting_socket(websocket, canonical_room_id, room_code, user_id)

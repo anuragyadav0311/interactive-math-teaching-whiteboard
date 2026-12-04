@@ -48,6 +48,13 @@ LESSON_DURABLE_COLUMNS = frozenset({"schema_version", "revision", "archived", "u
 # Added by 0003.
 LESSON_FILE_COLUMNS = frozenset({"id", "lesson_id", "file_id", "mime_type", "byte_size", "content"})
 
+# Added by 0005. Three markers because the revision adds two columns and two
+# tables: seeing some of them without the others is a half-applied migration, not
+# a database to guess about.
+VERIFICATION_COLUMN = "email_verified_at"
+JOIN_POLICY_COLUMN = "join_domain_policy"
+JOIN_POLICY_TABLES = frozenset({"room_allowed_domains", "email_verification_tokens"})
+
 # Revisions that change data but no DDL. Their schema is indistinguishable from
 # the revision they follow, so detection cannot tell them apart and must not
 # report a mismatch when the recorded revision is one of these.
@@ -125,6 +132,30 @@ def detect_revision(engine: Engine) -> str | None:
             "lesson_files is missing columns: "
             + ", ".join(sorted(LESSON_FILE_COLUMNS - file_columns))
         )
+
+    user_columns = {column["name"] for column in inspector.get_columns("users")}
+    room_columns = {column["name"] for column in inspector.get_columns("rooms")}
+    has_verification_column = VERIFICATION_COLUMN in user_columns
+    has_policy_column = JOIN_POLICY_COLUMN in room_columns
+    present_tables = JOIN_POLICY_TABLES & tables
+
+    if has_verification_column or has_policy_column or present_tables:
+        missing = [
+            name
+            for name, present in (
+                (f"users.{VERIFICATION_COLUMN}", has_verification_column),
+                (f"rooms.{JOIN_POLICY_COLUMN}", has_policy_column),
+                *((table, table in tables) for table in sorted(JOIN_POLICY_TABLES)),
+            )
+            if not present
+        ]
+        if missing:
+            raise SchemaMismatch(
+                "email-verification schema is partially migrated: missing "
+                + ", ".join(missing)
+            )
+        return "0005_email_verification_and_join_policy"
+
     # 0004 adds no DDL, so this is also the shape of a database at 0004.
     # ensure_current() knows that and does not treat it as a mismatch.
     return "0003_lesson_files"

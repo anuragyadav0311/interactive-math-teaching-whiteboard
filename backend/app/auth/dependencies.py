@@ -48,3 +48,22 @@ def get_current_user(
         )
 
     return user
+
+
+def get_optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """The caller if they presented a usable token, otherwise ``None``.
+
+    For endpoints where a credential is a convenience rather than a requirement —
+    redeeming an email-verification link, which may be opened on a device that was
+    never signed in. A missing or stale token is not an error there, so this never
+    raises.
+    """
+    if credentials is None or not credentials.credentials:
+        return None
+    try:
+        return get_current_user(credentials=credentials, db=db)
+    except HTTPException:
+        return None

@@ -29,6 +29,11 @@ interface PermissionPanelProps {
   onEndSession: () => void
   /** Owner-educators only: the PDF export control, rendered by the page. */
   exportAction?: ReactNode
+  /**
+   * Host only: the control that opens the join-policy dialog. Rendered by the
+   * page so this panel stays a view of state it is given.
+   */
+  joinPolicyAction?: ReactNode
 }
 
 export function PermissionPanel({
@@ -53,6 +58,7 @@ export function PermissionPanel({
   onDismissRequest,
   onEndSession,
   exportAction = null,
+  joinPolicyAction = null,
 }: PermissionPanelProps) {
   const activeWritersCount = room.members.filter(
     (m) =>
@@ -210,6 +216,8 @@ export function PermissionPanel({
         >
           Share Invite Link ({room.roomCode})
         </button>
+
+        {joinPolicyAction}
 
         {exportAction}
       </div>

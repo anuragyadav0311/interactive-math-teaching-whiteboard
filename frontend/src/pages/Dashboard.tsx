@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { EmailVerificationBanner } from '../components/Account/EmailVerificationBanner.tsx'
 import { RoomCard } from '../components/Classroom/RoomCard.tsx'
 import { SavedLessonsPanel } from '../components/Classroom/SavedLessonsPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
@@ -71,6 +72,8 @@ export function DashboardPage() {
             {deleteError}
           </p>
         ) : null}
+
+        {!loading ? <EmailVerificationBanner /> : null}
 
         {!loading && showSavedLessons ? <SavedLessonsPanel /> : null}
 

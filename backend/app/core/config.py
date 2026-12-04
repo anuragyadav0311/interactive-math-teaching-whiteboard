@@ -84,6 +84,10 @@ class Settings:
     app_env: str
     docs_enabled: bool
     hsts_enabled: bool
+    # Absolute origin used to build links that leave the application, such as the
+    # email-verification link. Derived from the first allowed CORS origin when it
+    # is not set explicitly, because that is already the origin the browser uses.
+    public_base_url: str
 
 
 def load_settings() -> Settings:
@@ -112,6 +116,10 @@ def load_settings() -> Settings:
         # HSTS is only meaningful over TLS; enable it when TLS terminates here
         # or the proxy is known to force HTTPS.
         hsts_enabled=_env_flag("ENABLE_HSTS", default=False),
+        public_base_url=(
+            (os.getenv("APP_PUBLIC_BASE_URL") or "").strip().rstrip("/")
+            or (origins[0] if origins else "http://localhost:5173")
+        ),
     )
 
 

@@ -5,6 +5,7 @@ import { ClassroomPage } from './pages/ClassroomPage.tsx'
 import { DashboardPage } from './pages/Dashboard.tsx'
 import { HomePage } from './pages/Home.tsx'
 import { LoginPage } from './pages/Login.tsx'
+import { VerifyEmailPage } from './pages/VerifyEmail.tsx'
 import { useRouter } from './router/useRouter.ts'
 import { normalizeRoomCode } from './store/classroomStore.ts'
 import { ThemeProvider } from './store/ThemeProvider.tsx'
@@ -33,6 +34,9 @@ function AppRoutes() {
       // Never put the invitation token in the document title: titles leak into
       // history, tab strips, and screenshots.
       document.title = `Join | ${baseTitle}`
+    } else if (route.name === 'verifyEmail') {
+      // No token in the title, for the same reason it is not in the path.
+      document.title = `Verify email | ${baseTitle}`
     } else if (route.name === 'classroom') {
       document.title = `${activeClassroomTitle} | ${baseTitle}`
     }
@@ -52,6 +56,15 @@ function AppRoutes() {
       <>
         <SkipLink />
         <DashboardPage />
+      </>
+    )
+  }
+
+  if (route.name === 'verifyEmail') {
+    return (
+      <>
+        <SkipLink />
+        <VerifyEmailPage token={route.token} />
       </>
     )
   }

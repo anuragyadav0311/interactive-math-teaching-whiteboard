@@ -1,4 +1,8 @@
-import type { ClassroomRoom, RoomMember } from '../types/classroom.ts'
+import type {
+  ClassroomRoom,
+  JoinDomainPolicy,
+  RoomMember,
+} from '../types/classroom.ts'
 import type { AdmissionStatus } from '../types/permissions.ts'
 import { apiRequest } from './api.ts'
 
@@ -13,6 +17,8 @@ interface BackendRoomMember {
   can_write: boolean
   can_highlight: boolean
   joined_at: string
+  email_verified?: boolean | null
+  domain_matches_policy?: boolean | null
 }
 
 interface BackendRoom {
@@ -25,6 +31,24 @@ interface BackendRoom {
   active: boolean
   created_at: string
   members: BackendRoomMember[]
+  join_domain_policy: JoinDomainPolicy
+  allowed_domains: string[]
+}
+
+export interface RoomPolicy {
+  joinDomainPolicy: JoinDomainPolicy
+  allowedDomains: string[]
+  /** Whether this deployment can prove a mailbox, so a restriction is enforceable. */
+  enforcementAvailable: boolean
+  /** Admitted participants the current policy would no longer let in. */
+  admittedOutsidePolicy: number
+}
+
+interface BackendRoomPolicy {
+  join_domain_policy: JoinDomainPolicy
+  allowed_domains: string[]
+  enforcement_available: boolean
+  admitted_outside_policy: number
 }
 
 function mapMember(member: BackendRoomMember): RoomMember {
@@ -42,6 +66,8 @@ function mapMember(member: BackendRoomMember): RoomMember {
       canWrite: member.can_write,
     },
     joinedAt: member.joined_at,
+    emailVerified: member.email_verified ?? null,
+    domainMatchesPolicy: member.domain_matches_policy ?? null,
   }
 }
 
@@ -56,6 +82,17 @@ function mapRoom(room: BackendRoom): ClassroomRoom {
     active: room.active,
     createdAt: room.created_at,
     members: room.members.map(mapMember),
+    joinDomainPolicy: room.join_domain_policy,
+    allowedDomains: room.allowed_domains,
+  }
+}
+
+function mapPolicy(policy: BackendRoomPolicy): RoomPolicy {
+  return {
+    joinDomainPolicy: policy.join_domain_policy,
+    allowedDomains: policy.allowed_domains,
+    enforcementAvailable: policy.enforcement_available,
+    admittedOutsidePolicy: policy.admitted_outside_policy,
   }
 }
 
@@ -67,12 +104,49 @@ export async function fetchMyRooms(): Promise<ClassroomRoom[]> {
 export async function createBackendRoom(input: {
   name: string
   subject?: string
+  joinDomainPolicy?: JoinDomainPolicy
+  allowedDomains?: string[]
 }): Promise<ClassroomRoom> {
+  // Built explicitly rather than spread: the API speaks snake_case and ignores
+  // unknown fields, so a camelCase key would be silently dropped and the room
+  // would quietly be created OPEN.
+  const body: Record<string, unknown> = {
+    name: input.name,
+    subject: input.subject ?? '',
+  }
+  if (input.joinDomainPolicy) {
+    body.join_domain_policy = input.joinDomainPolicy
+    body.allowed_domains = input.allowedDomains ?? []
+  }
   const data = await apiRequest<BackendRoom>('/rooms', {
     method: 'POST',
-    body: JSON.stringify(input),
+    body: JSON.stringify(body),
   })
   return mapRoom(data)
+}
+
+export async function fetchRoomPolicy(roomId: string): Promise<RoomPolicy> {
+  const data = await apiRequest<BackendRoomPolicy>(
+    `/rooms/${encodeURIComponent(roomId)}/policy`,
+  )
+  return mapPolicy(data)
+}
+
+export async function updateRoomPolicy(
+  roomId: string,
+  input: { joinDomainPolicy: JoinDomainPolicy; allowedDomains: string[] },
+): Promise<RoomPolicy> {
+  const data = await apiRequest<BackendRoomPolicy>(
+    `/rooms/${encodeURIComponent(roomId)}/policy`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        join_domain_policy: input.joinDomainPolicy,
+        allowed_domains: input.allowedDomains,
+      }),
+    },
+  )
+  return mapPolicy(data)
 }
 
 export async function fetchBackendRoom(roomId: string): Promise<ClassroomRoom> {

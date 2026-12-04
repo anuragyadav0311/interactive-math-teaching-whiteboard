@@ -104,6 +104,10 @@ export function loadStoreState(): ClassroomStoreState {
       currentUser: parsed.currentUser,
       rooms: parsed.rooms.map((room) => ({
         ...room,
+        // Storage written before rooms had a join policy cannot have had one.
+        // Reading it as OPEN is what those rooms were, not a guess.
+        joinDomainPolicy: room.joinDomainPolicy ?? 'OPEN',
+        allowedDomains: room.allowedDomains ?? [],
         members: room.members.map((member) => ({
           ...member,
           // Storage from before role-neutral accounts holds ``role`` instead of

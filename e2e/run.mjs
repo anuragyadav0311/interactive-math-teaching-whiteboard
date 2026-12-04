@@ -19,6 +19,7 @@
 import { Stack, apiRequest } from './lib/stack.mjs'
 import { runGraphSuite } from './graph.spec.mjs'
 import { runHostingSuite } from './hosting.spec.mjs'
+import { runPolicySuite } from './policy.spec.mjs'
 
 const results = []
 
@@ -103,6 +104,16 @@ async function main() {
       { token: hostAuth.access_token, body: {} },
     )
 
+    // An invitation to the *unrestricted* room above, so the policy suite can
+    // prove the domain rule belongs to one room and does not follow the account.
+    const openInvitation = await apiRequest(
+      stack.apiUrl,
+      'POST',
+      `/rooms/${room.id}/invitations`,
+      { token: hostAuth.access_token, body: {} },
+    )
+    const openRoomInviteUrl = `${stack.webUrl}/join/${openInvitation.token}`
+
     await stack.launchBrowser()
     await runGraphSuite({
       stack,
@@ -112,6 +123,7 @@ async function main() {
       room,
     })
     await runHostingSuite({ stack, report })
+    await runPolicySuite({ stack, report, openRoomInviteUrl })
     ok = summarise()
   } catch (error) {
     console.error('')

@@ -27,7 +27,7 @@ from app.database.migrations import (
 from app.database.models import Base
 from app.database.session import build_engine
 
-HEAD = "0004_role_neutral_accounts"
+HEAD = "0005_email_verification_and_join_policy"
 
 LEGACY_ROWS = (
     "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"
@@ -266,3 +266,80 @@ def test_existing_accounts_can_still_sign_in_after_the_migration(
 def test_head_revision_is_what_the_config_reports(tmp_path: Path) -> None:
     engine = _engine(tmp_path)
     assert head_revision(config_for(str(engine.url))) == HEAD
+
+
+def test_email_verification_migration_is_additive_and_preserves_every_row(
+    tmp_path: Path,
+) -> None:
+    """0005 adds two columns and two tables, and rewrites nothing.
+
+    The dangerous alternative was dropping/rebuilding a table on SQLite, which
+    cascades through ``rooms.owner_id`` and ``room_members.user_id`` and deletes
+    every room and membership. This test seeds a host, a room, a membership, a
+    lesson and an invitation, then asserts all five survive with their values
+    intact and that the new columns hold the safe defaults.
+    """
+    engine = _engine(tmp_path, "policy.db")
+    _at(engine, "0004_role_neutral_accounts")
+    _insert_legacy_rows(engine)
+    with engine.begin() as connection:
+        connection.execute(text(MEMBER_ROW))
+        connection.execute(
+            text(
+                "INSERT INTO room_invitations (id,room_id,token_hash,created_by,"
+                "expires_at,revoked_at,created_at) VALUES ('i1','r1','hash-1','u1',"
+                "'2030-01-01 00:00:00',NULL,'2026-01-01 00:00:00')"
+            )
+        )
+
+    assert detect_revision(engine) == "0003_lesson_files"
+    ensure_current(engine)
+
+    assert current_revision(engine) == HEAD
+    inspector = inspect(engine)
+    assert {"room_allowed_domains", "email_verification_tokens"} <= set(
+        inspector.get_table_names()
+    )
+    assert "email_verified_at" in {c["name"] for c in inspector.get_columns("users")}
+    assert "join_domain_policy" in {c["name"] for c in inspector.get_columns("rooms")}
+
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar() == 1
+        assert connection.execute(text("SELECT COUNT(*) FROM rooms")).scalar() == 1
+        assert connection.execute(text("SELECT COUNT(*) FROM room_members")).scalar() == 1
+        assert connection.execute(text("SELECT COUNT(*) FROM lessons")).scalar() == 1
+        assert (
+            connection.execute(text("SELECT COUNT(*) FROM room_invitations")).scalar()
+            == 1
+        )
+        # Nobody is verified by a migration: proof of a mailbox cannot be invented.
+        assert (
+            connection.execute(text("SELECT email_verified_at FROM users")).scalar()
+            is None
+        )
+        # Every existing room keeps the behaviour it had before this revision.
+        assert (
+            connection.execute(text("SELECT join_domain_policy FROM rooms")).scalar()
+            == "OPEN"
+        )
+        # The lesson still belongs to its room, with its board and equations.
+        row = connection.execute(
+            text("SELECT room_id, board_state_json FROM lessons")
+        ).one()
+        assert row[0] == "r1"
+        assert row[1] == '[{"id":"rect-1"}]'
+
+
+def test_a_partially_migrated_verification_schema_is_refused(tmp_path: Path) -> None:
+    """Half of 0005 is a database to stop on, not to guess about."""
+    engine = _engine(tmp_path, "half.db")
+    _at(engine, "0004_role_neutral_accounts")
+    with engine.begin() as connection:
+        connection.execute(
+            text("ALTER TABLE users ADD COLUMN email_verified_at TIMESTAMP")
+        )
+
+    with pytest.raises(SchemaMismatch) as error:
+        detect_revision(engine)
+    assert "partially migrated" in str(error.value)
+    assert "rooms.join_domain_policy" in str(error.value)

@@ -22,8 +22,9 @@ describe('keyboard bypass', () => {
 
   it('renders the skip link on every route', () => {
     const app = read('App.tsx')
-    // One render per route branch: login, dashboard, classroom, join, home.
-    expect(app.match(/<SkipLink \/>/g)?.length ?? 0).toBe(5)
+    // One render per route branch: login, dashboard, verify-email, classroom,
+    // join, home.
+    expect(app.match(/<SkipLink \/>/g)?.length ?? 0).toBe(6)
   })
 
   it('gives every page a focusable main landmark to skip to', () => {
@@ -31,6 +32,7 @@ describe('keyboard bypass', () => {
       'pages/Home.tsx',
       'pages/Dashboard.tsx',
       'pages/Login.tsx',
+      'pages/VerifyEmail.tsx',
       'pages/ClassroomPage.tsx',
     ]) {
       const source = read(page)

@@ -30,12 +30,24 @@ class UserResponse(BaseModel):
     Deliberately no ``role``: there is no account-level role to report. A client
     that wants to know whether the signed-in person hosts a particular room reads
     ``isHost`` on that room's member record.
+
+    ``email_verified`` reports control of the mailbox, nothing more. It is not an
+    affiliation, an enrolment or a permission: registration never sets it, and no
+    endpoint refuses an account because of it. The single thing that reads it is a
+    room whose host chose a domain restriction.
     """
 
     id: str
     name: str
     email: EmailStr
     created_at: datetime
+    email_verified: bool = False
+    email_verified_at: datetime | None = None
+    # A fact about the deployment, identical for every account, reported here
+    # because it is what decides whether this account can ever satisfy a room's
+    # domain restriction. Without it a client would have to attempt a request and
+    # read a failure to learn the same thing.
+    email_verification_available: bool = False
 
 
 class AuthResponse(BaseModel):
@@ -49,3 +61,33 @@ class WsTicketResponse(BaseModel):
 
     ticket: str
     expires_in: int
+
+
+class VerificationRequestResponse(BaseModel):
+    """The answer to "send me a link".
+
+    ``delivery`` is not a detail of the account, it is a fact about the
+    deployment, so returning it to the account's owner is safe and lets the UI
+    say "check your inbox" versus "this server prints links to its log".
+    """
+
+    status: Literal["sent", "already_verified"]
+    delivery: Literal["smtp", "console", "disabled"]
+    expires_in: int
+
+
+class VerificationConfirmRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=512)
+
+
+class VerificationConfirmResponse(BaseModel):
+    """The outcome of redeeming a link.
+
+    ``invalid`` and ``expired`` are separate states because they mean different
+    things to the person holding the link: one is "this link is not good", the
+    other is "this link was good and has run out". Neither reveals whether an
+    account exists.
+    """
+
+    status: Literal["verified", "invalid", "expired", "already_verified"]
+    user: UserResponse | None = None

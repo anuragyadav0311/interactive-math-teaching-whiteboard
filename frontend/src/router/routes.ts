@@ -4,6 +4,7 @@ export type ParsedRoute =
   | { name: 'dashboard' }
   | { name: 'classroom'; roomId: string }
   | { name: 'join'; roomId: string }
+  | { name: 'verifyEmail'; token: string }
 
 export function parseRoute(pathname: string, search = ''): ParsedRoute {
   const cleanPath = pathname.replace(/\/+$/, '') || '/'
@@ -23,6 +24,12 @@ export function parseRoute(pathname: string, search = ''): ParsedRoute {
   const classroomMatch = cleanPath.match(/^\/classroom\/([^/]+)$/)
   if (classroomMatch) {
     return { name: 'classroom', roomId: decodeURIComponent(classroomMatch[1]) }
+  }
+
+  // The token is read from the query string and never put in the path: a path
+  // segment ends up in history and in any screenshot of the address bar.
+  if (cleanPath === '/verify-email') {
+    return { name: 'verifyEmail', token: params.get('token') ?? '' }
   }
 
   const joinMatch = cleanPath.match(/^\/join\/([^/]+)$/)

@@ -174,6 +174,16 @@ A real-time collaborative mathematics workspace built with **React**, **TypeScri
 | Backend | `INVITATION_TTL_HOURS` | `24` | Invitation link lifetime |
 | Backend | `WAITING_ROOM_CAPACITY` | `50` | Maximum participants queued for admission |
 | Backend | `WAITING_ENTRY_TTL_MINUTES` | `30` | How long a waiting entry survives |
+| Backend | `APP_PUBLIC_BASE_URL` | first `CORS_ORIGINS` entry, else `http://localhost:5173` | Base URL used to build the link in a verification email |
+| Backend | `EMAIL_DELIVERY_MODE` | `console` in development, `disabled` in production | `smtp`, `console`, or `disabled` — see below |
+| Backend | `SMTP_HOST` | unset | Relay host; required when `EMAIL_DELIVERY_MODE=smtp` |
+| Backend | `SMTP_PORT` | `587` (`465` with `SMTP_USE_TLS`) | Relay port |
+| Backend | `SMTP_USERNAME` | unset | Relay username; omit for an unauthenticated relay |
+| Backend | `SMTP_PASSWORD` | unset | Relay password. Never logged. |
+| Backend | `SMTP_FROM` | unset | Envelope/From address; required when `EMAIL_DELIVERY_MODE=smtp` |
+| Backend | `SMTP_USE_TLS` | `false` | Implicit TLS (usually port 465) |
+| Backend | `SMTP_USE_STARTTLS` | `true` unless `SMTP_USE_TLS` | Upgrade an existing connection (usually port 587) |
+| Backend | `SMTP_TIMEOUT_SECONDS` | `10` | Relay timeout |
 | Frontend | `VITE_API_URL` | `http://localhost:8000` | Backend HTTP/WS base URL |
 | Frontend | `VITE_CSP` | unset | Set to `1` to inject the SPA Content-Security-Policy into the production build (see [docs/security.md](./docs/security.md)) |
 
@@ -264,6 +274,29 @@ student account: what you may do is decided by your membership of a room.
 Host powers apply only to rooms you own. One account can host its own room and
 be an ordinary participant in someone else's at the same time.
 
+### Optional: limit a room to one email domain
+
+By default any invited account may be admitted. A host can instead restrict a
+room to verified addresses at chosen domains, either when creating it or later
+from **Who can join** in the roster panel:
+
+1. The joiner must have **confirmed their email address** — a link sent to that
+   address and opened. Unverified accounts are refused with a message saying so.
+2. Their address must be **exactly** on the allowlist. `school.edu` does not
+   admit `school.edu.attacker.com`, and it does not admit `cs.school.edu`.
+3. The host is always exempt, and tightening the rule never removes anyone
+   already in the room.
+
+Confirming an address proves the person can read mail there. It does **not**
+prove enrolment, employment or identity — an alumnus or a shared departmental
+inbox satisfies it just as well. Nothing about registration changes: an
+unverified account still signs in, hosts rooms and joins unrestricted ones.
+
+This needs a working mail relay (`EMAIL_DELIVERY_MODE=smtp`). Without one the
+product still works, but hosts cannot switch the restriction on, because it could
+not be enforced. In development the link is printed to the backend console
+instead of being emailed. Details in [docs/security.md](./docs/security.md).
+
 Waiting entries expire after `WAITING_ENTRY_TTL_MINUTES` (default 30) and the
 queue is capped at `WAITING_ROOM_CAPACITY` (default 50).
 
@@ -334,6 +367,9 @@ available.
 
 - **Health**: `GET /health`
 - **Auth**: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`
+- **Email verification**: `POST /auth/email/verification` (send a link to the
+  caller's own address), `POST /auth/email/verify` (redeem `{"token": "…"}`; the
+  token is the credential, so signing in is optional)
 - **WebSocket ticket**: `POST /auth/ws-ticket` — exchanges the bearer token for a
   short-lived, single-use ticket. The socket presents it in its first frame, so no
   credential appears in a WebSocket URL or access log. See
@@ -345,6 +381,8 @@ available.
   - `GET /rooms/{room_id}/members`, `DELETE /rooms/{room_id}/members/{user_id}`
   - `POST /rooms/{room_id}/members/{user_id}/admit`, `POST /rooms/{room_id}/members/{user_id}/deny`, `POST /rooms/{room_id}/waiting/admit-all`
   - `PATCH /rooms/{room_id}/members/{user_id}/permissions`, `POST /rooms/{room_id}/permissions/revoke-all`
+  - `GET /rooms/{room_id}/policy`, `PATCH /rooms/{room_id}/policy` — the join
+    policy (`OPEN` or `EMAIL_DOMAIN` + allowed domains); the PATCH is host-only
   - `POST /rooms/{room_id}/end`
 - **Equations**: `POST /equations/validate`
 - **Graphs**: `POST /graphs/validate` — parses one restricted expression and returns a

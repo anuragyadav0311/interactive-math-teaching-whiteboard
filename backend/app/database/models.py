@@ -49,10 +49,23 @@ class User(Base):
     token_version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # When the address was proven to belong to this account, or NULL if it never
+    # was. Registration deliberately does not set it: issuing an access token
+    # proves control of a password, never control of a mailbox. Only a token
+    # delivered to the address (or, in development, printed by the console
+    # sender) can set this, and only a verified address may satisfy a room's
+    # domain policy.
+    email_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
 
     owned_rooms: Mapped[list["Room"]] = relationship(back_populates="owner")
     memberships: Mapped[list["RoomMember"]] = relationship(back_populates="user")
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
 
 
 class Room(Base):
@@ -71,6 +84,13 @@ class Room(Base):
     board_had_content: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="0", nullable=False
     )
+    # "OPEN" (default) or "EMAIL_DOMAIN". The policy belongs to the room, never
+    # to the account: the same person is a stranger to one room's rule and welcome
+    # in another. Stored as a string rather than a boolean so a future policy kind
+    # does not need a new column.
+    join_domain_policy: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="OPEN", server_default="OPEN"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
 
     owner: Mapped["User"] = relationship(back_populates="owned_rooms")
@@ -86,6 +106,11 @@ class Room(Base):
     invitations: Mapped[list["RoomInvitation"]] = relationship(
         back_populates="room",
         cascade="all, delete-orphan",
+    )
+    allowed_domains: Mapped[list["RoomAllowedDomain"]] = relationship(
+        back_populates="room",
+        cascade="all, delete-orphan",
+        order_by="RoomAllowedDomain.domain",
     )
 
 
@@ -154,6 +179,30 @@ class RoomJoinDenial(Base):
     denied_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utc_now, nullable=False
     )
+
+
+class RoomAllowedDomain(Base):
+    """One domain a restricted room accepts.
+
+    A child table rather than a comma-separated string on ``rooms``: the unique
+    constraint is what makes "the same domain twice" impossible, and a stored
+    list would have to be re-parsed and re-validated on every read. Every row is
+    already in canonical form (lowercase ASCII, no trailing dot) because the API
+    normalizes before writing; nothing else may insert here.
+    """
+
+    __tablename__ = "room_allowed_domains"
+    __table_args__ = (
+        UniqueConstraint("room_id", "domain", name="uq_room_allowed_domain"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
+    room_id: Mapped[str] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    domain: Mapped[str] = mapped_column(String(253), nullable=False)
+
+    room: Mapped["Room"] = relationship(back_populates="allowed_domains")
 
 
 class RoomMember(Base):
@@ -250,4 +299,40 @@ class LessonFile(Base):
     content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utc_now, nullable=False
+    )
+
+
+class EmailVerificationToken(Base):
+    """A single-use credential that proves control of one address.
+
+    Only the SHA-256 of the token is stored, for the same reason invitation
+    tokens are hashed: a database leak must not hand out working links. The row
+    records the address it was issued for, so a token minted before an email
+    change cannot verify the new one.
+
+    Superseded tokens are deleted rather than kept, which makes "the newest link
+    is the only valid link" a property of the data instead of a rule someone has
+    to remember to apply.
+    """
+
+    __tablename__ = "email_verification_tokens"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # The address this token was issued to. Verification must not silently
+    # confirm a different address than the one the mail was sent to.
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    token_hash: Mapped[str] = mapped_column(
+        String(64), unique=True, index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    consumed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )

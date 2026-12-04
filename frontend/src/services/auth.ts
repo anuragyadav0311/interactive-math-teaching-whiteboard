@@ -10,6 +10,10 @@ interface BackendUser {
   name: string
   email: string
   created_at: string
+  email_verified: boolean
+  email_verified_at: string | null
+  /** Deployment-wide, not personal: can this server prove a mailbox at all. */
+  email_verification_available: boolean
 }
 
 interface BackendAuthResponse {
@@ -18,11 +22,26 @@ interface BackendAuthResponse {
   user: BackendUser
 }
 
+export type DeliveryMode = 'smtp' | 'console' | 'disabled'
+
+export interface VerificationRequestResult {
+  status: 'sent' | 'already_verified'
+  delivery: DeliveryMode
+  expires_in: number
+}
+
+export interface VerificationConfirmResult {
+  status: 'verified' | 'invalid' | 'expired' | 'already_verified'
+  user: BackendUser | null
+}
+
 function toUserSession(user: BackendUser): UserSession {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
+    emailVerified: user.email_verified,
+    emailVerificationAvailable: user.email_verification_available,
   }
 }
 
@@ -66,4 +85,27 @@ export async function logoutUser(): Promise<void> {
 export async function fetchCurrentUser(): Promise<UserSession> {
   const data = await apiRequest<BackendUser>('/auth/me')
   return toUserSession(data)
+}
+
+/**
+ * Ask the server to send a fresh verification link.
+ *
+ * The link itself never comes back in the response: handing the token to an
+ * HTTP client would put it in proxy logs and browser history. In development the
+ * server prints it to its own console instead.
+ */
+export async function requestEmailVerification(): Promise<VerificationRequestResult> {
+  return apiRequest<VerificationRequestResult>('/auth/email/verification', {
+    method: 'POST',
+  })
+}
+
+/** Redeem a link. Signing in is optional: the token is the credential. */
+export async function confirmEmailVerification(
+  token: string,
+): Promise<VerificationConfirmResult> {
+  return apiRequest<VerificationConfirmResult>('/auth/email/verify', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  })
 }

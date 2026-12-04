@@ -61,6 +61,29 @@ Dismissal paths (all three exist so the panel is never a dead end):
 Every dismissal returns focus to the Students toggle, so keyboard users are never
 stranded on a removed element.
 
+## Join policy and email verification
+
+Two surfaces were added for the optional domain restriction. Both are quiet by
+design: an unverified account can use everything except a room that chose to
+limit itself.
+
+| Surface | Where | Who sees it |
+| --- | --- | --- |
+| **Who can join?** (create form) | Home page, under the room name | Anyone creating a room. The restricted option is disabled, with a reason, when the server cannot confirm addresses. |
+| **Who can join** (roster panel) | `PermissionPanel`, under *Share Invite Link* | The host, while the room is live. Opens `RoomPolicyDialog`. |
+| **Confirm your email address** | Dashboard, above the room list | Signed-in, unverified accounts on a server that can send mail. Dismissible with *Not now*. |
+| **`/verify-email?token=…`** | Its own route | Anyone opening a link. The token stays in the query string, never in the path, so it cannot end up in a shared screenshot of the address bar. |
+
+The policy dialog reports `admitted_outside_policy` rather than acting on it:
+people already in the room keep their access when a host tightens the rule, and
+the host decides whether to remove anyone. The roster flags the two facts a host
+needs (`email_verified`, `domain_matches_policy`) on each row, and only for the
+host.
+
+Verification is deliberately not a modal, not a banner across the board, and not
+a blocker. It is one card that can be dismissed, because the product works
+without it.
+
 ## Keyboard map
 
 | Key | Where | Effect |

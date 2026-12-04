@@ -327,7 +327,9 @@ def duplicate_lesson(
     Deliberately not copied: members, invitations, denials, and any live state
     (board, cursors, hands, sockets). The new classroom starts empty apart from
     its owner, which is what "a separate copy" has to mean — carrying another
-    person's access into a new room would be a privilege leak.
+    person's access into a new room would be a privilege leak. The join policy is
+    not copied either: a copy starts ``OPEN``, because who may enter a room is a
+    decision for whoever hosts it.
     """
     # Imported here: the rooms module owns room-code generation, and a module
     # level import would make the two routers depend on each other.

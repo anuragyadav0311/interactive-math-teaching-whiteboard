@@ -9,16 +9,28 @@ from sqlalchemy.orm import Session, selectinload
 from app.auth.dependencies import get_current_user
 from app.core import limits
 from app.core.logging import audit
-from app.database.models import Room, RoomInvitation, RoomJoinDenial, RoomMember, User
+from app.database.models import (
+    Room,
+    RoomAllowedDomain,
+    RoomInvitation,
+    RoomJoinDenial,
+    RoomMember,
+    User,
+)
 from app.database.session import get_db
+from app.email.delivery import email_delivery_available
 from app.permissions.schemas import PermissionUpdateRequest
 from app.permissions.service import get_room_member, require_room_host
+from app.rooms import policy as room_policy
 from app.rooms.schemas import (
     CreateRoomRequest,
+    DomainPolicyFields,
     InvitationResponse,
     InvitationStatusResponse,
     JoinRoomRequest,
     RoomMemberResponse,
+    RoomPolicyResponse,
+    RoomPolicyUpdateRequest,
     RoomResponse,
 )
 from app.websocket.manager import room_manager
@@ -98,6 +110,7 @@ def _find_room(db: Session, room_identifier: str) -> Room:
         select(Room)
         .options(
             selectinload(Room.owner),
+            selectinload(Room.allowed_domains),
             selectinload(Room.members).selectinload(RoomMember.user),
         )
         .execution_options(populate_existing=True)
@@ -116,8 +129,22 @@ def _find_room(db: Session, room_identifier: str) -> Room:
     return room
 
 
-def _to_member_response(member: RoomMember) -> RoomMemberResponse:
+def _to_member_response(
+    member: RoomMember,
+    *,
+    viewer_is_host: bool = False,
+) -> RoomMemberResponse:
     admission = "ADMITTED" if member.admission_status == "ADMITTED" else "WAITING"
+    # Verification state is shown only to the host, who is the one person for
+    # whom it changes a decision. A participant has no business knowing whether
+    # a classmate has confirmed their address.
+    email_verified = None
+    domain_matches = None
+    if viewer_is_host:
+        account = member.user
+        email_verified = bool(account and account.email_verified_at is not None)
+        domain_matches = not room_policy.member_policy_mismatch(member.room, account)
+
     return RoomMemberResponse(
         id=member.id,
         room_id=member.room_id,
@@ -132,6 +159,8 @@ def _to_member_response(member: RoomMember) -> RoomMemberResponse:
         can_write=member.can_write,
         can_highlight=member.can_highlight,
         joined_at=member.joined_at,
+        email_verified=email_verified,
+        domain_matches_policy=domain_matches,
     )
 
 
@@ -144,6 +173,10 @@ def _to_room_response(
     else:
         visible_members = list(room.members)
 
+    # ``None`` means the caller is the host (creation paths), so the host view is
+    # the right default.
+    viewer_is_host = viewer_member is None or viewer_member.user_id == room.owner_id
+
     return RoomResponse(
         id=room.id,
         room_code=room.room_code,
@@ -153,7 +186,44 @@ def _to_room_response(
         owner_name=room.owner.name if room.owner else "Educator",
         active=room.active,
         created_at=room.created_at,
-        members=[_to_member_response(m) for m in visible_members],
+        members=[
+            _to_member_response(m, viewer_is_host=viewer_is_host)
+            for m in visible_members
+        ],
+        join_domain_policy=room.join_domain_policy,
+        allowed_domains=sorted(entry.domain for entry in room.allowed_domains),
+    )
+
+
+def _apply_policy(room: Room, payload: RoomPolicyUpdateRequest) -> None:
+    """Store a validated policy, replacing the allowlist wholesale.
+
+    Replace rather than merge: the request carries the complete list the host
+    wants, so merging would leave a domain the host believes they removed.
+    """
+    room.join_domain_policy = payload.join_domain_policy
+    room.allowed_domains.clear()
+    for domain in payload.allowed_domains:
+        room.allowed_domains.append(RoomAllowedDomain(domain=domain))
+
+
+def _refuse_unenforceable_policy(payload: DomainPolicyFields) -> None:
+    """A restriction this deployment cannot check must not be storable.
+
+    Without a relay nobody can prove ownership of an address, so every joiner
+    would be refused as unverified. Storing the setting anyway would tell the
+    host the room is limited to an institution while it is, in practice, closed.
+    """
+    if payload.join_domain_policy != "EMAIL_DOMAIN":
+        return
+    if email_delivery_available():
+        return
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail=(
+            "This server cannot verify email addresses, so a domain restriction "
+            "cannot be enforced. Email delivery must be configured first."
+        ),
     )
 
 
@@ -168,6 +238,7 @@ def list_my_rooms(
         .where(RoomMember.user_id == current_user.id)
         .options(
             selectinload(Room.owner),
+            selectinload(Room.allowed_domains),
             selectinload(Room.members).selectinload(RoomMember.user),
         )
         .order_by(Room.created_at.desc())
@@ -190,7 +261,12 @@ def create_room(
     There is no account-level permission to check. Hosting is created here, per
     room, by writing ``owner_id`` and an admitted owner membership - which is the
     only thing that grants host authority anywhere in the app.
+
+    The room starts ``OPEN`` unless the host asked for a domain restriction, and
+    that request is refused outright when this server cannot verify an address.
     """
+    _refuse_unenforceable_policy(payload)
+
     room_code = _generate_unique_room_code(db)
     room = Room(
         room_code=room_code,
@@ -198,9 +274,13 @@ def create_room(
         subject=payload.subject.strip(),
         owner_id=current_user.id,
         active=True,
+        join_domain_policy=payload.join_domain_policy,
     )
     db.add(room)
     db.flush()
+
+    for domain in payload.allowed_domains:
+        db.add(RoomAllowedDomain(room_id=room.id, domain=domain))
 
     owner_member = RoomMember(
         room_id=room.id,
@@ -215,7 +295,12 @@ def create_room(
     db.commit()
 
     hydrated = _find_room(db, room.id)
-    audit("session_created", room_id=room.id, actor_id=current_user.id)
+    audit(
+        "session_created",
+        room_id=room.id,
+        actor_id=current_user.id,
+        join_policy=payload.join_domain_policy,
+    )
     return _to_room_response(hydrated)
 
 
@@ -240,6 +325,64 @@ def get_room(
         # Same response as a room that does not exist.
         raise _room_not_found()
     return _to_room_response(room, member)
+
+
+def _policy_response(room: Room) -> RoomPolicyResponse:
+    outside = sum(
+        1
+        for m in room.members
+        if m.admission_status == "ADMITTED"
+        and room_policy.member_policy_mismatch(room, m.user)
+    )
+    return RoomPolicyResponse(
+        join_domain_policy=room.join_domain_policy,
+        allowed_domains=sorted(entry.domain for entry in room.allowed_domains),
+        enforcement_available=email_delivery_available(),
+        admitted_outside_policy=outside,
+    )
+
+
+@router.get("/{room_id}/policy", response_model=RoomPolicyResponse)
+def get_room_policy(
+    room_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RoomPolicyResponse:
+    room = _find_room(db, room_id)
+    member = get_room_member(db, room.id, current_user.id)
+    if member is None or member.admission_status != "ADMITTED":
+        raise _room_not_found()
+    return _policy_response(room)
+
+
+@router.patch("/{room_id}/policy", response_model=RoomPolicyResponse)
+def update_room_policy(
+    room_id: str,
+    payload: RoomPolicyUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RoomPolicyResponse:
+    """Change who may join from now on.
+
+    Forward-only by design: participants who were already admitted keep their
+    membership. ``admitted_outside_policy`` in the response tells the host how
+    many people the new rule would not have let in, so the decision to remove
+    anyone stays theirs.
+    """
+    room = _find_room(db, room_id)
+    require_room_host(db, room, current_user)
+    _refuse_unenforceable_policy(payload)
+
+    _apply_policy(room, payload)
+    db.commit()
+    audit(
+        "room_policy_updated",
+        room_id=room.id,
+        actor_id=current_user.id,
+        join_policy=payload.join_domain_policy,
+        domain_count=len(payload.allowed_domains),
+    )
+    return _policy_response(_find_room(db, room.id))
 
 
 @router.post("/join", response_model=RoomResponse)
@@ -279,6 +422,7 @@ async def join_with_invitation(
         select(Room)
         .options(
             selectinload(Room.owner),
+            selectinload(Room.allowed_domains),
             selectinload(Room.members).selectinload(RoomMember.user),
         )
         .execution_options(populate_existing=True)
@@ -305,6 +449,14 @@ async def join_with_invitation(
     _prune_stale_waiting(db, room)
 
     existing = get_room_member(db, room.id, current_user.id)
+    already_admitted = existing is not None and existing.admission_status == "ADMITTED"
+    if not already_admitted:
+        # Checked on the way in, and checked again at admission: the host may
+        # tighten the rule while someone is in the waiting room. A participant
+        # who was already admitted is deliberately not re-checked here, because a
+        # setting change must not throw anyone out of a lesson.
+        room_policy.require_room_policy(room, current_user)
+
     added_new = False
     if existing is None:
         waiting_count = sum(
@@ -452,7 +604,10 @@ def list_room_members(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Waiting for the host to admit you to this room.",
         )
-    return [_to_member_response(member_row) for member_row in room.members]
+    return [
+        _to_member_response(member_row, viewer_is_host=member.user_id == room.owner_id)
+        for member_row in room.members
+    ]
 
 
 @router.post("/{room_id}/members/{user_id}/deny", status_code=status.HTTP_204_NO_CONTENT)
@@ -543,6 +698,12 @@ async def admit_room_member(
         )
 
     if target.admission_status != "ADMITTED":
+        # Re-checked here, not only on the way in: the host may have tightened
+        # the rule while this person was waiting, and a stale waiting-room row
+        # must not become a way around the policy.
+        account = db.get(User, user_id)
+        if account is not None:
+            room_policy.require_room_policy(room, account)
         target.admission_status = "ADMITTED"
         db.commit()
         audit(
@@ -578,7 +739,7 @@ async def admit_room_member(
             },
         },
     )
-    return _to_member_response(updated)
+    return _to_member_response(updated, viewer_is_host=True)
 
 
 @router.post("/{room_id}/waiting/admit-all", response_model=RoomResponse)
@@ -591,10 +752,18 @@ async def admit_all_waiting_members(
     require_room_host(db, room, current_user)
 
     admitted_ids: list[str] = []
+    skipped: list[str] = []
     for member in room.members:
-        if member.admission_status != "ADMITTED":
-            member.admission_status = "ADMITTED"
-            admitted_ids.append(member.user_id)
+        if member.admission_status == "ADMITTED":
+            continue
+        account = member.user or db.get(User, member.user_id)
+        if account is not None and room_policy.policy_denial_reason(room, account):
+            # Left in the waiting room rather than silently admitted: the host
+            # sees the refusal on the roster and can decide what to do.
+            skipped.append(member.user_id)
+            continue
+        member.admission_status = "ADMITTED"
+        admitted_ids.append(member.user_id)
 
     if admitted_ids:
         db.commit()
@@ -603,6 +772,7 @@ async def admit_all_waiting_members(
             room_id=room.id,
             actor_id=current_user.id,
             count=len(admitted_ids),
+            skipped_by_policy=len(skipped),
         )
 
     hydrated = _find_room(db, room.id)
@@ -712,7 +882,7 @@ async def update_member_permissions(
             hydrated.id, hydrated.room_code, actor_id="server"
         )
 
-    return _to_member_response(updated)
+    return _to_member_response(updated, viewer_is_host=True)
 
 
 @router.post("/{room_id}/permissions/revoke-all", response_model=RoomResponse)

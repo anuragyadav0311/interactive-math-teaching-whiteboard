@@ -20,6 +20,7 @@ import { EndSessionDialog } from '../components/Classroom/EndSessionDialog.tsx'
 import { ExportLessonButton } from '../components/Classroom/ExportLessonButton.tsx'
 import { LessonSaveBanner } from '../components/Classroom/LessonSaveBanner.tsx'
 import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
+import { RoomPolicyDialog } from '../components/Classroom/RoomPolicyDialog.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { EquationEditor } from '../components/Equation/EquationEditor.tsx'
@@ -171,6 +172,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [isFocusMode, setIsFocusMode] = useState(false)
   const [isFocusMenuOpen, setIsFocusMenuOpen] = useState(false)
   const [isShareOpen, setIsShareOpen] = useState(false)
+  const [isPolicyOpen, setIsPolicyOpen] = useState(false)
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
   const [endedByName, setEndedByName] = useState('')
   const [removedByName, setRemovedByName] = useState('')
@@ -2013,6 +2015,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 void removeRoomMember(room.roomCode, userId)
               }}
               onOpenShare={() => setIsShareOpen(true)}
+              joinPolicyAction={
+                isHostView && room.active ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm full-width-btn"
+                    onClick={() => setIsPolicyOpen(true)}
+                  >
+                    Who can join
+                  </button>
+                ) : null
+              }
               onEndSession={() => setIsEndDialogOpen(true)}
               handRequests={isHostView ? handRequests : []}
               onGrantWrite={(userId) => {
@@ -2060,6 +2073,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         room={room}
         open={isShareOpen}
         onClose={() => setIsShareOpen(false)}
+      />
+
+      <RoomPolicyDialog
+        room={room}
+        open={isPolicyOpen}
+        onClose={() => setIsPolicyOpen(false)}
       />
 
       <EndSessionDialog

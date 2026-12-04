@@ -157,6 +157,112 @@ at 2 MB and a lesson at 10 MB, and restrict the file id to `[A-Za-z0-9_-]{1,64}`
 so it can never be a path. SVG is refused because it is a document that can carry
 script. Responses carry `Cache-Control: private, no-store` and `nosniff`.
 
+## 2a. Verified email and domain-restricted rooms
+
+This is the one place in the product where an account is judged by something
+other than a password, so the boundaries are stated before the mechanism.
+
+**What a verified address proves.** That whoever holds the account can read mail
+sent to that address. Nothing else. It is not proof of enrolment, employment,
+identity or affiliation, and no surface in the product or the documentation
+describes it as such. An alumnus with a still-live address, a shared departmental
+inbox, or a compromised mailbox all satisfy it equally. A host who needs to know
+*who* someone is still has to look at them.
+
+**Registration stays unrestricted.** Any syntactically valid address registers,
+signs in, hosts rooms and joins unrestricted rooms without ever confirming
+anything. Verification is not a gate on the product; it is a condition one room
+can choose to impose on itself.
+
+### Verification flow
+
+| Property | Implementation |
+| --- | --- |
+| Token | 32 bytes from `secrets.token_urlsafe` |
+| Storage | SHA-256 hex only (`email_verification_tokens.token_hash`, unique index). A database leak yields no working links. |
+| Single use | Claimed with a conditional `UPDATE … WHERE consumed_at IS NULL` and `rowcount == 1`, so two tabs cannot both succeed |
+| Expiry | `EMAIL_VERIFICATION_TTL_HOURS` (default 24), checked on read |
+| Re-issue | Issuing a new token deletes the previous row, so "the newest link wins" is a property of the data |
+| Address binding | The row records the address the mail went to; if the account's email changed since, the link is refused rather than confirming an address it never reached |
+| Rate limits | 5 requests / 15 min per account; 20 confirmations / 15 min per client address |
+| Responses | `sent` / `already_verified` on request; `verified` / `invalid` / `expired` / `already_verified` on redeem. `invalid` covers unknown, malformed and already-consumed alike. |
+| Never returned | The token is not in any HTTP response and not in the audit log. |
+
+`POST /auth/email/verification` requires authentication: it sends mail to the
+caller's own address and nothing else. `POST /auth/email/verify` does **not**,
+because the link may be opened on a device that was never signed in — the token
+is the credential. It returns the account only when the caller is already
+authenticated as that account, so a link opened on someone else's machine does
+not print a name and an address.
+
+### Delivery
+
+`EMAIL_DELIVERY_MODE` is explicit rather than an implicit fallback, because "we
+tried to send an email" and "we printed a link to a console" must never be
+confused:
+
+| Mode | Behaviour |
+| --- | --- |
+| `smtp` | A real relay via stdlib `smtplib`. The only mode allowed in production. Requires `SMTP_HOST` and `SMTP_FROM`; `SMTP_USE_TLS` (implicit, usually 465) and `SMTP_USE_STARTTLS` (upgrade, usually 587) are mutually exclusive. |
+| `console` | Development and tests: the link is written to stdout. Refused outright when `APP_ENV=production`, because a link in a log proves nothing about mailbox ownership. |
+| `disabled` | No delivery. Unrestricted rooms keep working; hosts cannot switch on a restriction, because it could not be enforced. |
+
+The default is `console` outside production and `disabled` inside it, so an
+unconfigured deployment degrades to "no verification possible" rather than
+failing to boot.
+
+`console` writes to stdout, not through `logger`. The logging pipeline redacts
+anything shaped like a credential — correctly — so a logged `token=` arrives as
+`[REDACTED]`. Weakening that rule to make a development convenience work would be
+the wrong trade, so the mode that is *defined* as writing to the console writes to
+the console.
+
+No commercial provider and no SDK: `smtplib` covers the requirement and works
+with whatever relay an operator already runs. Nothing here needs a paid service.
+
+### Room policy
+
+`rooms.join_domain_policy` is `OPEN` (default) or `EMAIL_DOMAIN`, and
+`room_allowed_domains` holds the allowlist as rows with a
+`UNIQUE(room_id, domain)` constraint rather than a comma-separated string.
+
+- A restricted room requires a **verified** address whose domain is **exactly**
+  one of the allowlist entries.
+- Comparison is whole-domain equality on a canonical form: lowercase ASCII, no
+  trailing dot, punycode required for internationalized names.
+  `email.endswith(allowed)` is the bug this design exists to avoid — it accepts
+  `mathclass.edu.attacker.com`, a domain an attacker can register and read. Even
+  the boundary-correct suffix form would admit subdomains, which nobody asked for.
+- An unverified address is a **different** refusal from a wrong-domain one,
+  because the remedy differs: verify, versus this room is not for you.
+- The host is exempt. A room whose owner cannot enter it is a support incident,
+  not a security win.
+- A restricted room with an empty allowlist fails **closed**.
+- The policy is enforced at every entry point: `POST /rooms/join`, admission
+  (`POST …/admit`), admit-all (which skips non-matching people and leaves them
+  waiting), and WebSocket connection. The reconnect check applies only to someone
+  who is not already admitted.
+- **Forward-only.** Tightening the policy never ejects anyone already admitted;
+  the response reports `admitted_outside_policy` so the host can decide. Ending
+  someone's lesson because a setting changed is a worse failure than the mismatch
+  it would fix.
+- Enabling a restriction when `email_delivery_available()` is false returns
+  `409`: a rule that cannot be checked must not be storable, or the host would
+  believe the room is limited to an institution while it is limited to nothing.
+
+The host-only roster fields `email_verified` and `domain_matches_policy` are
+omitted for every other viewer: a participant has no admission decision to make
+and no business knowing whether a classmate confirmed their address.
+
+### What is still not claimed
+
+- A verified address does not identify a person. Two people can share one inbox.
+- There is no re-verification schedule: once confirmed, an address stays
+  confirmed. If a host needs stronger assurance, that is a different feature.
+- An account's email cannot be changed in the product, so the "address changed
+  after the link was sent" path is defended in code and tested, but is not
+  reachable through the UI today.
+
 ## 3. Real-time channel
 
 - The WebSocket URL carries **no credential**. The client exchanges its bearer

@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { parseRoute } from './routes.ts'
+
+describe('parseRoute', () => {
+  it('reads the verification token from the query string', () => {
+    expect(parseRoute('/verify-email', '?token=abc123')).toEqual({
+      name: 'verifyEmail',
+      token: 'abc123',
+    })
+  })
+
+  it('keeps the token out of the path', () => {
+    // A path segment ends up in history and in screenshots of the address bar.
+    // The route exists at /verify-email regardless of what follows the query.
+    expect(parseRoute('/verify-email/abc123')).toEqual({
+      name: 'home',
+      prefillJoinCode: undefined,
+    })
+  })
+
+  it('tolerates a link with no token instead of throwing', () => {
+    expect(parseRoute('/verify-email')).toEqual({ name: 'verifyEmail', token: '' })
+  })
+
+  it('still resolves the routes that existed before', () => {
+    expect(parseRoute('/')).toEqual({ name: 'home', prefillJoinCode: undefined })
+    expect(parseRoute('/login')).toEqual({ name: 'login' })
+    expect(parseRoute('/dashboard')).toEqual({ name: 'dashboard' })
+    expect(parseRoute('/join/ABC')).toEqual({ name: 'join', roomId: 'ABC' })
+    expect(parseRoute('/classroom/MATH-123')).toEqual({
+      name: 'classroom',
+      roomId: 'MATH-123',
+    })
+  })
+})

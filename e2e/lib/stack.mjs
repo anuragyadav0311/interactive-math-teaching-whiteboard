@@ -115,6 +115,9 @@ export class Stack {
           JWT_SECRET_KEY: this.jwtSecret,
           CORS_ORIGINS: `${this.webUrl},http://localhost:${webPort}`,
           APP_ENV: 'development',
+          // The links the console mailer prints must point at this run's dev
+          // server, not at whatever port a developer usually uses.
+          APP_PUBLIC_BASE_URL: this.webUrl,
         },
       },
     )
@@ -221,11 +224,37 @@ export class Stack {
           JWT_SECRET_KEY: this.jwtSecret ?? randomSecret(),
           CORS_ORIGINS: this.webUrl,
           APP_ENV: 'development',
+          APP_PUBLIC_BASE_URL: this.webUrl,
         },
       },
     )
     entry.child = backend
     await waitForHttp(`${this.apiUrl}/health`, { label: 'restarted backend' })
+  }
+
+  /**
+   * The verification link the backend printed for ``email``.
+   *
+   * Development email delivery writes the message to stdout, which this class
+   * already captures per child. Reading it here keeps the secret out of the
+   * browser entirely: the test drives the real flow (request a link, then open
+   * it) without an API that could hand tokens to anyone who asks.
+   */
+  async waitForVerificationLink(email, { timeoutMs = 15_000 } = {}) {
+    const entry = this.children.find((item) => item.name === 'backend')
+    if (!entry) throw new Error('backend is not running')
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+      const text = entry.child.tail?.() ?? ''
+      const blocks = text.split('=== EMAIL (console delivery')
+      for (const block of blocks.reverse()) {
+        if (!block.includes(`to:   ${email}`)) continue
+        const match = block.match(/link: (\S+)/)
+        if (match) return match[1].trim()
+      }
+      await sleep(100)
+    }
+    throw new Error(`no verification link was printed for ${email}`)
   }
 
   async stop() {

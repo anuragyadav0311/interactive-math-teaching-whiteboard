@@ -136,6 +136,23 @@ GRAPH_VALIDATE_WINDOW_SECONDS = _env_float("GRAPH_VALIDATE_WINDOW_SECONDS", 60.0
 # --- Access policy -------------------------------------------------------------
 
 # Invitation links are meant to be shared for one lesson, not kept forever.
+# Email verification. The request limit is keyed per account (asking for another
+# link is cheap but sending mail is not), the confirm limit per address, because
+# that endpoint is reachable without signing in and a guess is a token attempt.
+EMAIL_VERIFICATION_REQUEST_ATTEMPTS = _env_int(
+    "EMAIL_VERIFICATION_REQUEST_ATTEMPTS_PER_WINDOW", 5
+)
+EMAIL_VERIFICATION_REQUEST_WINDOW_SECONDS = _env_float(
+    "EMAIL_VERIFICATION_REQUEST_WINDOW_SECONDS", 900.0
+)
+EMAIL_VERIFICATION_CONFIRM_ATTEMPTS = _env_int(
+    "EMAIL_VERIFICATION_CONFIRM_ATTEMPTS_PER_WINDOW", 20
+)
+EMAIL_VERIFICATION_CONFIRM_WINDOW_SECONDS = _env_float(
+    "EMAIL_VERIFICATION_CONFIRM_WINDOW_SECONDS", 900.0
+)
+EMAIL_VERIFICATION_TTL_HOURS = _env_int("EMAIL_VERIFICATION_TTL_HOURS", 24)
+
 INVITATION_TTL_HOURS = _env_int("INVITATION_TTL_HOURS", 24)
 
 # Waiting-room guard rails. Entries older than the TTL are pruned so an

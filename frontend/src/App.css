@@ -3315,3 +3315,110 @@
   overflow: hidden;
   background: #ffffff;
 }
+
+/* Join policy & email verification
+   ---------------------------------------------------------------------------
+   Two surfaces that share one idea: a restriction is a setting, not a wall. The
+   policy fieldset stays quiet until a host picks the restricted option, and the
+   verification banner is a card rather than an alarm, because an unverified
+   account can still use everything else. */
+
+.verify-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-muted);
+}
+
+.verify-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 320px;
+  min-inline-size: 0;
+}
+
+.verify-banner-copy h2 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-strong);
+}
+
+.verify-banner-copy p {
+  margin: 0;
+}
+
+.verify-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.verify-outcome-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-inline-size: 560px;
+  margin: 0 auto;
+}
+
+.policy-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.policy-fieldset legend {
+  padding: 0 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.policy-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.policy-option:has(input:checked) {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+.policy-option:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.policy-option input {
+  margin-block-start: 3px;
+  accent-color: var(--accent-solid);
+}
+
+.policy-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.policy-option strong {
+  font-size: 0.92rem;
+  color: var(--text-strong);
+}
+
+.policy-option .field-hint {
+  margin: 0;
+}

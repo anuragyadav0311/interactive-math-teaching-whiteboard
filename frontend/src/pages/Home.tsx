@@ -6,6 +6,8 @@ import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { RouterLink } from '../router/Link.tsx'
 import { navigateTo } from '../router/routes.ts'
 import { extractInviteToken } from '../store/classroomStore.ts'
+import { parseDomainList } from '../store/joinPolicy.ts'
+import type { JoinDomainPolicy } from '../types/classroom.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 
 interface HomePageProps {
@@ -22,6 +24,13 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
   const [createError, setCreateError] = useState('')
   const [joinError, setJoinError] = useState('')
   const [isCreating, setIsCreating] = useState(false)
+  // ``OPEN`` is the default: a room is for whoever the host invites, and
+  // verification is never required to use the product.
+  const [joinPolicy, setJoinPolicy] = useState<JoinDomainPolicy>('OPEN')
+  const [domainInput, setDomainInput] = useState('')
+  const parsedDomains = parseDomainList(domainInput)
+  const restrictionPossible = currentUser.emailVerificationAvailable === true
+  const restrictionIncomplete = joinPolicy === 'EMAIL_DOMAIN' && parsedDomains.length === 0
   const [isJoining, setIsJoining] = useState(false)
   const [shareRoomCode, setShareRoomCode] = useState<string | null>(null)
 
@@ -58,10 +67,19 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
       return
     }
 
+    if (restrictionIncomplete) {
+      setCreateError('Add at least one email domain, or let anyone with a link join.')
+      return
+    }
+
     setIsCreating(true)
     try {
       // No subject field: a classroom name is enough.
-      const created = await createRoom({ name: roomTitle })
+      const created = await createRoom({
+        name: roomTitle,
+        joinDomainPolicy: joinPolicy,
+        allowedDomains: joinPolicy === 'EMAIL_DOMAIN' ? parsedDomains : [],
+      })
       navigateTo(`/classroom/${encodeURIComponent(created.roomCode)}`)
     } catch (err) {
       setCreateError(
@@ -189,8 +207,83 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                   ) : null}
                 </div>
 
+                <fieldset className="field-group policy-fieldset">
+                  <legend>Who can join?</legend>
+                  <label className="policy-option">
+                    <input
+                      type="radio"
+                      name="joinPolicy"
+                      value="OPEN"
+                      checked={joinPolicy === 'OPEN'}
+                      onChange={() => setJoinPolicy('OPEN')}
+                    />
+                    <span>
+                      <strong>Anyone with an invite link</strong>
+                      <span className="field-hint">
+                        You still let each person in from the roster.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="policy-option">
+                    <input
+                      type="radio"
+                      name="joinPolicy"
+                      value="EMAIL_DOMAIN"
+                      checked={joinPolicy === 'EMAIL_DOMAIN'}
+                      disabled={!restrictionPossible}
+                      onChange={() => setJoinPolicy('EMAIL_DOMAIN')}
+                    />
+                    <span>
+                      <strong>Only verified addresses at chosen domains</strong>
+                      <span className="field-hint">
+                        Everyone else is refused when they open the invite link.
+                      </span>
+                    </span>
+                  </label>
+                  {!restrictionPossible ? (
+                    <p className="field-hint">
+                      This server cannot confirm email addresses, so a domain
+                      restriction could not be enforced and is unavailable here.
+                    </p>
+                  ) : null}
+                </fieldset>
+
+                {joinPolicy === 'EMAIL_DOMAIN' && restrictionPossible ? (
+                  <div className="field-group">
+                    <label htmlFor="room-domains">Allowed email domains</label>
+                    <span id="room-domains-hint" className="field-hint">
+                      One per line or comma-separated. An address must end in one of
+                      these exactly — a lookalike such as <code>school.edu.example</code>{' '}
+                      does not match.
+                    </span>
+                    <textarea
+                      id="room-domains"
+                      name="roomDomains"
+                      rows={3}
+                      value={domainInput}
+                      onChange={(e) => setDomainInput(e.target.value)}
+                      aria-describedby="room-domains-hint"
+                      className="field-input"
+                      placeholder="mathclass.edu"
+                    />
+                    {parsedDomains.length > 0 ? (
+                      <p className="field-hint">
+                        Will allow: {parsedDomains.join(', ')}
+                      </p>
+                    ) : (
+                      <p className="field-hint">
+                        Add at least one domain, or choose the open option above.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+
                 <div className="form-actions">
-                  <button type="submit" className="btn btn-primary" disabled={isCreating}>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={isCreating || restrictionIncomplete}
+                  >
                     {isCreating ? 'Creating…' : 'Create & Enter Room'}
                   </button>
                 </div>

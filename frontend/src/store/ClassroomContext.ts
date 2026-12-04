@@ -1,10 +1,20 @@
 import { createContext } from 'react'
-import type { ClassroomRoom, UserSession } from '../types/classroom.ts'
+import type {
+  ClassroomRoom,
+  JoinDomainPolicy,
+  UserSession,
+} from '../types/classroom.ts'
 
 export interface CreateRoomInput {
   name: string
   /** Optional: classrooms are identified by name alone. */
   subject?: string
+  /**
+   * Who may join. Defaults to ``OPEN``; ``EMAIL_DOMAIN`` needs at least one
+   * allowed domain and a server that can prove mailbox ownership.
+   */
+  joinDomainPolicy?: JoinDomainPolicy
+  allowedDomains?: string[]
 }
 
 export interface JoinRoomInput {
@@ -34,6 +44,11 @@ export interface ClassroomContextValue {
   logoutAccount: () => Promise<void>
   refreshRooms: () => Promise<void>
   refreshRoom: (roomCode: string) => Promise<ClassroomRoom | null>
+  /**
+   * Re-read the signed-in account. Used after verifying an address, where the
+   * only thing that changed is the account itself.
+   */
+  refreshAccount: () => Promise<void>
   updateSession: (session: { name: string; email?: string }) => void
   createRoom: (input: CreateRoomInput) => Promise<ClassroomRoom>
   joinRoom: (input: JoinRoomInput) => Promise<{ room: ClassroomRoom; createdStub: boolean }>
