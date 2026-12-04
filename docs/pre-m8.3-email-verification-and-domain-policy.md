@@ -375,3 +375,25 @@ come back) without an endpoint that hands tokens to anyone who asks.
 - **A domain restriction is not a roster control.** It decides who may *enter*;
   admitting, granting write access and removing people remain the host's manual
   decisions.
+
+---
+
+## 10. Verification of this batch
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Backend | `.venv/bin/python -m pytest --basetemp=.pytest-tmp` | 451 passed |
+| Frontend | `npx vitest run` | 682 passed, 48 files |
+| Types | `npx tsc -b` | clean |
+| Lint | `npx oxlint` | 0 errors, 1 pre-existing warning (`ClassroomPage.tsx` ref mutation) |
+| Build | `npm run build` | clean |
+| Browser | `node e2e/run.mjs` | 35/35 checks, run four times consecutively |
+| CI | `gh run view 47411849909` | all four jobs green |
+
+Commit **`ce2bf0e`** — `feat(rooms): verify email ownership and add an optional domain policy`
+— pushed to `experimental` only. CI run **47411849909** on that exact SHA:
+Backend ✅, Frontend ✅, Browser ✅, dependency drift ✅.
+
+The browser suite was run four times rather than once because a single green run
+hides races; each run used a fresh database, fresh ports and fresh browser
+profiles.
