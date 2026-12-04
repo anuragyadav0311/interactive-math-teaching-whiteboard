@@ -124,7 +124,7 @@ who is not the owner gets **403**.
 {"detail": {"code": "STALE_LESSON", "message": "...", "current_revision": 3}}
 ```
 
-The client must not overwrite silently: it either reloads, or the teacher
+The client must not overwrite silently: it either reloads, or the host
 explicitly chooses to keep the local board and writes over the newer copy at the
 revision the server reported. There is no merge.
 
@@ -209,7 +209,7 @@ notes, schema version, image files.
 
 **Not copied:** members, invitations, join denials, permissions, live board
 state, cursors, hands, sockets, and any revision history. The copy starts with
-exactly one member — the teacher who asked for it — because carrying another
+exactly one member — the host who asked for it — because carrying another
 person's access into a new room would be a privilege leak.
 
 The original is never touched: editing or deleting the copy leaves its revision,
@@ -234,7 +234,7 @@ versions differ in exactly one behaviour:
 | 2 | present | Replaced with the validated list |
 | 2 | absent | Replaced with `[]` |
 
-The preservation rule exists because a teacher can have an older tab open. That tab
+The preservation rule exists because a host can have an older tab open. That tab
 sends version 1 with no graphs; without the rule its next autosave would silently
 delete every graph in the lesson. A row that holds graphs never reports a version
 below 2, even after a version-1 save.
@@ -294,7 +294,7 @@ the `.then` of a successful `PUT`.
 `store/lessonAutosave.ts` runs two timers:
 
 - **debounce, 1200 ms** — a burst of strokes becomes one write.
-- **max wait, 8000 ms** — a teacher who never stops drawing still gets a save.
+- **max wait, 8000 ms** — a host who never stops drawing still gets a save.
 
 Edits made while a request is in flight are kept and saved immediately after it
 settles, so a slow server cannot swallow the last stroke. A 409 cancels the queue
@@ -401,7 +401,7 @@ bypass.
 The scene is read from the live Excalidraw instance **at click time**
 (`getSceneElementsIncludingDeleted()`, `getAppState()`, `getFiles()`), not from
 React state and not from the last saved snapshot. A board that has unsaved edits
-exports exactly what the teacher is looking at.
+exports exactly what the host is looking at.
 
 Reading is all it does. The scene is not mutated, so nothing is re-saved: the
 stored revision is unchanged after an export (asserted in the browser run).
@@ -429,7 +429,7 @@ Three scopes are offered: **Whole board** (default), **Current view** (the
 visible rectangle, clipped to the board), and **Page range**.
 
 A page range is expressed against the layout the exporter already computed, so
-the teacher sees "This board needs 3 pages" and picks, say, pages 2–3. Pages are
+the host sees "This board needs 3 pages" and picks, say, pages 2–3. Pages are
 1-based and inclusive; an empty, reversed or out-of-range selection is refused
 (`EMPTY_SELECTION`) and the button stays disabled while the range is impossible.
 
@@ -449,7 +449,7 @@ without shipping a crop that silently loses content.
 
 **Background and theme.** The page background is the board's own
 `viewBackgroundColor`, and the scene is rendered with `exportWithDarkMode:
-false`. That means a teacher working in the dark UI gets a light, printable PDF
+false`. That means a host working in the dark UI gets a light, printable PDF
 with dark strokes — the same behaviour as Excalidraw's own image export — while
 an explicitly chosen board background colour is still respected.
 

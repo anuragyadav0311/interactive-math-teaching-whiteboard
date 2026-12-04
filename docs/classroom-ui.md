@@ -16,9 +16,9 @@ The header keeps three primary controls and discloses the rest.
 
 | Control | Audience | Notes |
 | --- | --- | --- |
-| Students (online/admitted) | everyone | Toggles the roster; carries the "N waiting" chip for educators. Online count comes from `store/presence.ts`, never from the HTTP roster. |
-| Session ▾ | educators only | Labelled disclosure holding the teacher-only session actions. Not rendered at all for students. |
-| Leave | everyone | Direct navigation back to `/dashboard`. Students have no Session menu, so this must stay primary. |
+| Students (online/admitted) | everyone | Toggles the roster; carries the "N waiting" chip for the host. Online count comes from `store/presence.ts`, never from the HTTP roster. |
+| Session ▾ | host only | Labelled disclosure holding the host-only session actions. Not rendered at all for participants. |
+| Leave | everyone | Direct navigation back to `/dashboard`. Participants have no Session menu, so this must stay primary. |
 
 Inside **Session**:
 
@@ -47,7 +47,7 @@ permission logic. Only its framing changed.
 
 The 901 px boundary mirrors the existing CSS breakpoint; `SIDEBAR_DOCKED_MIN_WIDTH`
 in `classroomChrome.ts` documents the coupling. Opening the panel by default on a
-narrow screen used to hide the board the teacher had just created.
+narrow screen used to hide the board the host had just created.
 
 Dismissal paths (all three exist so the panel is never a dead end):
 
@@ -123,35 +123,26 @@ canvas hint text (1.98:1), which are third-party styles inside the board engine 
 restyling them would mean overriding Excalidraw internals, so they are documented
 rather than changed.
 
-## Intentionally not in this batch
+## Known limitations
+
+These are open, and none of them is a regression from a documented behaviour:
 
 - **Excalidraw's `main-menu-trigger`** has no accessible name; that is upstream
   markup. Every app-owned control on the classroom page does have one.
-- **Auto-closing the roster after admitting** on narrow screens. The teacher can
-  dismiss it in three ways, which is the gap that was fixed.
-- **Frontend component test harness** — no jsdom/testing-library setup, so chrome
-  and accessibility rules are covered by pure-function tests, source guards, and a
-  real-browser run rather than rendered component tests.
-- **The "voice and video happen in your own meeting app" note** is unchanged; it is
-  product copy pending a decision, not a defect.
+- **Excalidraw's own keybinding hints and canvas hint text** fail WCAG AA at
+  1.98:1. They are third-party styles inside the board engine, so they are
+  measured and documented rather than restyled.
+- **No jsdom/testing-library harness.** Chrome and accessibility rules are covered
+  by pure-function tests, source guards and a real-browser run rather than
+  rendered component tests.
+- **The "voice and video happen in your own meeting app" note** is product copy
+  pending a decision, not a defect.
 
 ## Empty, loading, and error states
 
-Unchanged by this batch: the waiting room, removed-from-room, session-ended, and
-join screens keep their existing explicit copy. The roster keeps its empty state
-("No students in this session yet") and its waiting-room group with per-student
-Admit/Decline. Students never see the roster, the board, or teacher controls
+Unchanged by the chrome batches: the waiting room, removed-from-room, session-ended,
+and join screens keep their existing explicit copy. The roster keeps its empty state
+("No students in this session yet") and its waiting-room group with per-participant
+Admit/Decline. Participants never see the roster, the board, or host controls
 before admission — that gate is enforced server-side and was not touched.
 
-## Intentionally not in this batch
-
-- **Global focus system** — only the new chrome controls are styled. A site-wide
-  `:focus-visible` pass across tool pills, nav links, and form controls is still
-  open.
-- **Skip link** — nav and header still precede the board for screen-reader users.
-- **Contrast measurement** — no rendered-page audit has been run; the earlier
-  static sweep produced only parsing artifacts, not real violations.
-- **Auto-closing the roster after admitting** on narrow screens. The teacher can
-  now dismiss it in three ways, which is the gap that was fixed.
-- **Frontend component test harness** — this repo has no jsdom/testing-library
-  setup, so chrome rules are covered by pure-function tests plus a browser run.

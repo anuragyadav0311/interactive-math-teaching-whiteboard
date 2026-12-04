@@ -89,8 +89,8 @@ its measured status rather than left to be rediscovered:
 | 2 | Axes must grow beyond linear: log scales, π-labelled axes, minor ticks | **Not fired.** `GraphView` has no scale field; every axis is linear. |
 | 3 | The native adapter passes ~600 lines or needs a second maintainer | **Fired on size, deliberately not acted on** — see the amendment below. |
 
-**Amendment to condition 3.** Measured at acceptance: the drawing surface is 2 739 lines
-across five components (`GraphCanvas` 686, `GraphCard` 711, `GraphEditor` 632,
+**Amendment to condition 3.** Measured at acceptance: the drawing surface is 2 762 lines
+across five components (`GraphCard` 715, `GraphCanvas` 705, `GraphEditor` 632,
 `GraphAnnotationLayer` 471, `GraphBoardLayer` 239), and the sampling/model layer is 2 322
 lines of non-test TypeScript under `frontend/src/graph/` (4 267 including tests). The size
 half of the condition has therefore fired, several times over. The maintainer half has not:

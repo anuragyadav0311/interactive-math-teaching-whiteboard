@@ -177,7 +177,7 @@ Tightest first: `^`, then unary `+`/`-`, then `*` `/`, then `+` `-`.
 - `^[a-z][a-z0-9_]{0,15}$`, at most 8 per graph.
 - May not shadow `x`, `pi`, `e`, or any function name (`RESERVED_IDENTIFIER`).
 - Used but not declared → `UNDECLARED_PARAMETER`, and the message names the fix.
-- Declared but unused is allowed (a control the teacher has not attached yet).
+- Declared but unused is allowed (a control the host has not attached yet).
 
 ### Implicit multiplication
 
@@ -204,7 +204,7 @@ Pasted text from Word or an equation editor is folded to ASCII before tokenising
 `UNEXPECTED_CHARACTER`.
 
 The expression is stored **exactly as typed**; only validation uses the folded form,
-so reopening a lesson never rewrites what the teacher wrote.
+so reopening a lesson never rewrites what the host wrote.
 
 ### Error codes
 
@@ -231,7 +231,7 @@ editor can underline the span.
 
 ## 3. Limits
 
-Server-side and env-configurable; a teacher cannot raise them, because that would be
+Server-side and env-configurable; a client cannot raise them, because that would be
 a denial-of-service lever.
 
 | Limit | Default | Env var |
@@ -278,7 +278,7 @@ skips its own validation gains nothing: the server re-parses every expression.
 ### `POST /graphs/validate`
 
 Authenticated, rate-limited, and a *query*: a bad expression answers `200` with
-`valid: false`, so the editor can underline while the teacher types.
+`valid: false`, so the editor can underline while the host types.
 
 ```json
 { "expression": "a*x^2 + b", "parameters": ["a", "b"] }
@@ -406,7 +406,7 @@ cursor activity leaves the collection byte-identical.
 
 ### The problem, measured
 
-A teacher wants to mark the curve: circle the maximum, arrow the asymptote, write
+The host wants to mark the curve: circle the maximum, arrow the asymptote, write
 "here". The obvious answer — reuse the board's Excalidraw tools — does not work,
 and the reason is structural rather than a matter of wiring:
 
@@ -595,7 +595,7 @@ graphs and marks leaves the row at 3, because the row still holds version-3 data
 together, always.** `services/lessons.ts` refuses to send a payload that is
 missing either list — TypeScript requires the fields, and the runtime guard makes
 the same invariant hold for a caller that bypassed the types. Without it, one
-forgotten field would silently delete a teacher's work while the save pill said
+forgotten field would silently delete a host's work while the save pill said
 "Saved".
 
 ### Round-trip guarantees

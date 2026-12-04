@@ -1,6 +1,6 @@
 # Interactive Mathematics Teaching Whiteboard
 
-A real-time collaborative mathematics workspace built with **React**, **TypeScript**, **Excalidraw**, **MathLive**, **KaTeX**, and **FastAPI**. It combines a host-controlled 2D whiteboard with live mathematical equation editing, non-destructive participant highlighting, and room waiting rooms. Calls are handled separately in Google Meet; this app is the shared board.
+A real-time collaborative mathematics workspace built with **React**, **TypeScript**, **Excalidraw**, **MathLive**, **KaTeX**, and **FastAPI**. It combines a shared 2D whiteboard with live mathematical equation editing, versioned 2D function graphs, non-destructive participant pointing, and durable lessons. Any signed-in account can host a room; authority belongs to the room, not to the account. Calls are handled separately in Google Meet; this app is the shared board.
 
 ---
 
@@ -17,6 +17,7 @@ A real-time collaborative mathematics workspace built with **React**, **TypeScri
 - **Participant Removal & Rejoin**: the host can remove a participant from the active room (`MEMBER_REMOVED`); a removed participant can request to rejoin and re-enters the waiting room queue.
 - **Per-Participant Write & Highlight Permissions** (`PermissionPanel`): the host grants or revokes `Write` access per participant, or runs `Revoke All Write` across the room. Every HTTP and WebSocket write operation is re-verified against the database (`FORBIDDEN_WRITE` on unauthorized writes), and the host always keeps write and the laser in their own room.
 - **End Room Control** (`EndSessionDialog`): the host can explicitly end the room, broadcasting `MEETING_ENDED` to connected clients and updating cards across Home and Dashboard to the ended state.
+- **Verified email ownership, and an optional per-room domain restriction**: an account can prove control of its mailbox by redeeming a delivered link. A room is `OPEN` by default and admits any signed-in account, verified or not; a host may instead restrict it to verified addresses at chosen domains, and the check runs on every entry path through one function (`backend/app/rooms/policy.py`). Verification proves a mailbox, not an institution — see [docs/pre-m8.3-email-verification-and-domain-policy.md](./docs/pre-m8.3-email-verification-and-domain-policy.md).
 
 ### Mathematics & Annotation Tools
 - **MathLive Equation Editor & KaTeX Rendering** (`frontend/src/components/Equation/`):
@@ -32,6 +33,8 @@ A real-time collaborative mathematics workspace built with **React**, **TypeScri
 - **Native SVG renderer, no third-party dependency** (`docs/adr/007-graph-renderer.md`): discontinuities are broken with a magnitude cut plus a pole-straddle rule, so `1/x` renders as two branches and `tan(x)` as one per period instead of a line across the asymptote.
 - **Live collaboration and recovery**: `GRAPH_CREATED` / `GRAPH_UPDATED` / `GRAPH_DELETED` / `GRAPH_VIEW_PUSH` with per-graph revisions, `STALE_GRAPH` rebasing, and lesson autosave/restore that survives a backend restart. See [docs/graphs.md](./docs/graphs.md).
 - **PDF export includes graphs**, re-derived from the spec at export scale so axis labels stay legible.
+- **Continuous navigation and coordinate inspection**: drag to pan, scroll to zoom, and the axes, grid and ticks re-derive from the visible range, so the curve keeps drawing in newly visible regions instead of stopping at a screenshot edge. Clicking a curve (or tabbing to the plot and using the arrow keys) pins the nearest *rendered* point and reads out `(x, y)`; blank paper produces no point. A read-only participant keeps the keyboard path, because reading a coordinate is not a write.
+- **Marks drawn over a graph** (`GraphAnnotationLayer.tsx`): pen, highlighter, laser, line, arrow, rectangle, ellipse, text and eraser, drawn on a layer above the plot and stored in **graph data coordinates**, so a mark stays attached to the curve through pan, zoom, move and resize. Durable marks require `can_write`; the highlighter stays ephemeral on the existing highlight channel, so `can_highlight` does not become a write permission. See [docs/graphs.md](./docs/graphs.md) §6a.
 
 - **Non-Destructive Participant Highlight Layer (Layer 2)** (`HighlightOverlay.tsx`):
   - Separate SVG overlay anchored to Excalidraw scene coordinates so participants can annotate and point with colour swatches (`HIGHLIGHT_UPDATE`) without modifying the board's own elements. Includes `Undo Highlight`, `Clear Mine`, `Show/Hide Highlights`, and the host's `Clear All` (`HIGHLIGHT_CLEAR_ALL`).
@@ -421,9 +424,9 @@ available.
 
 See [interactive-math-teaching-platform-implementation-plan_1.md](./interactive-math-teaching-platform-implementation-plan_1.md) for upcoming phases:
 
-**Shipped:** M1–M6 (accounts, whiteboard collaboration, moderation, equations, highlights, durable lessons, PDF export), **M7 (interactive 2D Cartesian graphing)**, and role-neutral accounts with general room hosting - any account can host a room, and there is no teacher/student role (see [docs/pre-m8.2-role-neutral-accounts.md](./docs/pre-m8.2-role-neutral-accounts.md)).
+**Shipped:** M1–M6 (accounts, whiteboard collaboration, moderation, equations, highlights, durable lessons, PDF export), **M7 (interactive 2D Cartesian graphing)**, and three pre-M8 batches: role-neutral accounts with general room hosting — any account can host a room, and there is no teacher/student role ([docs/pre-m8.2-role-neutral-accounts.md](./docs/pre-m8.2-role-neutral-accounts.md)); verified email ownership with an optional per-room domain restriction ([docs/pre-m8.3-email-verification-and-domain-policy.md](./docs/pre-m8.3-email-verification-and-domain-policy.md)); and continuous graph navigation, coordinate inspection and durable graph annotations ([docs/graphs.md](./docs/graphs.md)).
 
-**Not started:** 3D graphing, AI-assisted graph generation, advanced calculus visualisations, and production deployment. M7 deliberately covers only 2D `y = f(x)` — see `docs/graphs.md` §9 for the exact boundary.
+**Not started:** 3D graphing, AI-assisted graph generation, advanced calculus visualisations, and production deployment. M7 deliberately covers only 2D `y = f(x)` — see `docs/graphs.md` §9 for the exact boundary, which also lists what is intentionally *not* stored (highlighter and laser marks) and what is not yet exported (annotations do not appear in the PDF).
 
 Remaining phases per the implementation plan:
 

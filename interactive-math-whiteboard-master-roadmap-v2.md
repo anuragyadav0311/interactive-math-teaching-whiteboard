@@ -2,8 +2,10 @@
 
 ## Master Implementation Roadmap and Technical Reference
 
-**Document status:** Revised master roadmap --- proposed baseline for
-team review\
+**Document status:** Living roadmap. The sequence and phase plan below are the
+plan of record; **actual milestone status is tracked in the table immediately
+after the milestone sequence**, and is updated only against code, tests and a CI
+run.\
 **Source baseline:** Uploaded implementation plan and
 `interactive-math-teaching-whiteboard.zip`\
 **Purpose:** A durable execution reference for auditing, fixing,
@@ -90,6 +92,42 @@ tests, and documentation are satisfied.
 can be prototyped. Fixes and prerequisites must pass their exit gates
 first. Small research spikes may run in parallel, but production feature
 work must respect the dependency chain.
+
+## Milestone status
+
+Last updated by the PRE-M8.4 integration batch. "Complete" means the exit gate
+ran and is recorded — a green suite plus a CI run on the pushed SHA — not that
+the code exists.
+
+| Milestone | State | Evidence |
+| --- | --- | --- |
+| M1 — Audit and stabilize | complete | Issue register (§4) resolved; baseline suites green. |
+| M2 — Fix foundations | complete | `docs/security.md`; CSP with no `unsafe-eval`; pinned dependencies. |
+| M3 — Simplify sessions and access | complete | `docs/milestone-3-media-removal-plan.md`; media events rejected with `UNSUPPORTED_EVENT`. |
+| M4 — Clean, accessible workspace UI | complete | `docs/classroom-ui.md` (control model, keyboard map, measured contrast). |
+| M5 — Collaborative whiteboard | complete | Board sync, equations, highlights, cursors, reconnect; `docs/websocket-events.md`. |
+| M6 — Save and share class work | complete | `docs/lessons.md`; durable lessons, reopen, restart recovery, PDF export. |
+| M7 — Interactive 2D graphing | complete | `docs/graphs.md`, `docs/adr/007-graph-renderer.md` (accepted). 2D `y = f(x)` only. |
+| M8 — Interactive 3D graphing | **not started** | Deliberately excluded from M7 and from every pre-M8 batch. |
+| M9 — Verified AI math assistance | not started | — |
+| M10 — Teaching workflow and advanced math | not started | — |
+| M11 — Deployment and release | not started | Docker Compose and a local stack exist; managed hosting, backups and load testing do not. |
+
+Three integration batches landed between M7 and M8 and are **not** part of the
+original sequence. They are recorded here so the sequence is not read as "M7 then
+straight to 3D":
+
+| Batch | What it settled | Evidence |
+| --- | --- | --- |
+| PRE-M8.2 | Role-neutral accounts; hosting authority moved from an account role into `rooms.owner_id`. Any account can host a room, and the same account can be an ordinary participant in someone else's. | `docs/pre-m8.2-role-neutral-accounts.md` |
+| PRE-M8.3 | Verified email ownership, and an optional per-room `EMAIL_DOMAIN` restriction decided in exactly one function. | `docs/pre-m8.3-email-verification-and-domain-policy.md` |
+| PRE-M8.3.5 | Continuous graph navigation, click-to-pin coordinate inspection, and durable graph annotations stored in graph data coordinates. | `docs/graphs.md` §1a, §6a |
+
+**Vocabulary note.** The phase descriptions below were written when an account
+carried a teacher/student role, so they say "teacher" where the implemented
+product says **host** and "student" where it says **participant**. The wording is
+left as written because it is the plan that was agreed; the authority model it
+describes is superseded by PRE-M8.2, and no role value grants authority today.
 
 ## Simplification strategy --- deliver the same learning goals with less infrastructure
 

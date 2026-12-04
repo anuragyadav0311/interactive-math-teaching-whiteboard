@@ -293,6 +293,12 @@ and no business knowing whether a classmate confirmed their address.
 | Board elements | 5,000 | `BOARD_MAX_ELEMENTS` |
 | Aggregate room state | 4,000,000 B | `ROOM_SNAPSHOT_MAX_BYTES` |
 | Graph event | 16,000 B | `GRAPH_EVENT_MAX_BYTES` |
+| Graph annotation event | 32,000 B | `GRAPH_ANNOTATION_EVENT_MAX_BYTES` |
+| Annotations per room | 2,000 | `GRAPH_ANNOTATION_MAX_PER_ROOM` |
+| Points per stroke | 500 | `GRAPH_ANNOTATION_MAX_POINTS_PER_STROKE` |
+| Points per room | 40,000 | `GRAPH_ANNOTATION_MAX_TOTAL_POINTS` |
+| Annotation label | 200 chars | `GRAPH_ANNOTATION_MAX_TEXT_CHARS` |
+| Annotation coordinate | ±1e6 | `GRAPH_ANNOTATION_MAX_COORDINATE` |
 | Graph updates | 10/s, burst 20 | `GRAPH_UPDATE_RATE_PER_SECOND`, `GRAPH_UPDATE_BURST` |
 | Message rate | 30/s, burst 60 | `WS_MESSAGE_RATE_PER_SECOND`, `WS_MESSAGE_BURST` |
 
@@ -321,6 +327,17 @@ Graph edits require `can_write`; `GRAPH_VIEW_PUSH` additionally requires room
 ownership. Permission is re-read from the database on every frame, so a revocation
 applies immediately. A laser is a client-side pointer overlay with no graph code
 path, and a test asserts that cursor activity leaves the collection byte-identical.
+
+**Graph annotations are board content, so a durable mark requires `can_write`.**
+The one exception is deliberate and does not widen that permission: the
+highlighter a `can_highlight` participant may use travels on `HIGHLIGHT_UPDATE`
+with a `graphId`, is never persisted, and is dropped on reconnect. Authorship is
+server-assigned (`authorId`, `authorName`, `createdAt` are overwritten from the
+session, never trusted from the payload), coordinates must be finite and inside
+±1e6, points must be `[x, y]` pairs, and the per-room ceilings above are checked
+before anything is stored. A refused mark is echoed back with its `annotationId`
+so the sender removes exactly the mark that was rejected rather than keeping one
+the room never accepted.
 
 ## 5. Snapshot authority and state loss
 
