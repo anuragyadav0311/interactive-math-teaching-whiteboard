@@ -17,6 +17,7 @@
  */
 
 import { Stack, apiRequest } from './lib/stack.mjs'
+import { runAnnotationSuite } from './annotations.spec.mjs'
 import { runGraphSuite } from './graph.spec.mjs'
 import { runHostingSuite } from './hosting.spec.mjs'
 import { runPolicySuite } from './policy.spec.mjs'
@@ -122,6 +123,39 @@ async function main() {
       studentToken: participantAuth.access_token,
       room,
     })
+
+    // A second room for the annotation scenarios, created after the graph suite
+    // has finished. The annotation checks measure axis ranges and path geometry,
+    // so they need a board with exactly one graph on it — sharing a room would
+    // make a failure ambiguous.
+    const annotationRoom = await apiRequest(stack.apiUrl, 'POST', '/rooms', {
+      token: hostAuth.access_token,
+      body: { name: 'Annotation acceptance', subject: 'Mathematics' },
+    })
+    const annotationInvitation = await apiRequest(
+      stack.apiUrl,
+      'POST',
+      `/rooms/${annotationRoom.id}/invitations`,
+      { token: hostAuth.access_token, body: {} },
+    )
+    await apiRequest(stack.apiUrl, 'POST', '/rooms/join', {
+      token: participantAuth.access_token,
+      body: { token: annotationInvitation.token },
+    })
+    await apiRequest(
+      stack.apiUrl,
+      'POST',
+      `/rooms/${annotationRoom.id}/members/${participantAuth.user.id}/admit`,
+      { token: hostAuth.access_token, body: {} },
+    )
+    await runAnnotationSuite({
+      stack,
+      report,
+      teacherToken: hostAuth.access_token,
+      participantToken: participantAuth.access_token,
+      room: annotationRoom,
+    })
+
     await runHostingSuite({ stack, report })
     await runPolicySuite({ stack, report, openRoomInviteUrl })
     ok = summarise()

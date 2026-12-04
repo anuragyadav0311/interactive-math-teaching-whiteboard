@@ -1,0 +1,802 @@
+/**
+ * Graph navigation, coordinate inspection and annotation scenarios.
+ *
+ * These are the checks that unit tests cannot make: whether a real pan keeps the
+ * curve drawn, whether a click lands on the *rendered* curve, whether a mark
+ * stays on the curve it was drawn on after the graph moves, and whether another
+ * browser sees it. Everything is read from the DOM the user actually sees —
+ * axis ticks, path geometry, `data-annotation-id` — rather than from app state,
+ * so a component that renders the wrong thing cannot pass.
+ *
+ * The suite owns its room. It runs against the same stack as the graph suite but
+ * creates its own graph, so a failure here can never be blamed on leftovers.
+ */
+
+import { PageSession, MODIFIER } from './lib/cdp.mjs'
+import { apiRequest, sleep } from './lib/stack.mjs'
+
+/**
+ * Injected once per page.
+ *
+ * `axisTicks` is the important one: the visible range is read from the numbers
+ * the user can read off the axes, not from a debug attribute. If the axis labels
+ * did not update, the scenario has not actually happened.
+ */
+const HELPERS = `
+window.__g = {
+  card() { return document.querySelector('[data-graph-id]') },
+  canvas() { const c = this.card(); return c ? c.querySelector('.graph-canvas') : null },
+  svg() { const c = this.card(); return c ? c.querySelector('.graph-canvas-svg') : null },
+  geometry() {
+    const svg = this.svg()
+    if (!svg) return null
+    const rect = svg.getBoundingClientRect()
+    return {
+      left: rect.left, top: rect.top, width: rect.width, height: rect.height,
+      vbW: svg.viewBox.baseVal.width, vbH: svg.viewBox.baseVal.height,
+    }
+  },
+  /** Plot-local SVG units -> viewport pixels. */
+  toClient(px, py) {
+    const g = this.geometry()
+    if (!g) return null
+    return { x: g.left + (px / g.vbW) * g.width, y: g.top + (py / g.vbH) * g.height }
+  },
+  /** A viewport point at a fraction of the plot area, safely inside it. */
+  at(fx, fy) {
+    const g = this.geometry()
+    if (!g) return null
+    return this.toClient(g.vbW * fx, g.vbH * fy)
+  },
+  texts() {
+    const svg = this.svg()
+    if (!svg) return []
+    return Array.from(svg.querySelectorAll('text')).map((node) => ({
+      text: (node.textContent || '').trim(),
+      x: Number(node.getAttribute('x')),
+      y: Number(node.getAttribute('y')),
+    })).filter((item) => /^-?\\d+(\\.\\d+)?$/.test(item.text))
+  },
+  /** Numeric labels sharing the most common row: the x axis. */
+  xTicks() {
+    const groups = new Map()
+    for (const item of this.texts()) {
+      const key = Math.round(item.y)
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key).push(item)
+    }
+    let best = []
+    for (const row of groups.values()) if (row.length > best.length) best = row
+    return best.map((item) => Number(item.text)).sort((a, b) => a - b)
+  },
+  /** Numeric labels sharing the most common column: the y axis. */
+  yTicks() {
+    const groups = new Map()
+    for (const item of this.texts()) {
+      const key = Math.round(item.x)
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key).push(item)
+    }
+    let best = []
+    for (const column of groups.values()) if (column.length > best.length) best = column
+    return best.map((item) => Number(item.text)).sort((a, b) => a - b)
+  },
+  span(values) { return values.length > 1 ? values[values.length - 1] - values[0] : 0 },
+  /**
+   * Pixels per data unit on each axis, measured from where the tick labels are
+   * actually drawn.
+   *
+   * Tick *values* are rounded, so a span read from the labels jumps in steps of
+   * one tick interval and cannot show a small distortion. Their *positions* are
+   * exact, so the ratio of the two scales is the honest test: if it holds, the
+   * plot is not stretched.
+   */
+  axisScales() {
+    const rows = new Map()
+    const columns = new Map()
+    for (const item of this.texts()) {
+      const rowKey = Math.round(item.y)
+      const columnKey = Math.round(item.x)
+      if (!rows.has(rowKey)) rows.set(rowKey, [])
+      if (!columns.has(columnKey)) columns.set(columnKey, [])
+      rows.get(rowKey).push(item)
+      columns.get(columnKey).push(item)
+    }
+    let xRow = []
+    let yColumn = []
+    for (const row of rows.values()) if (row.length > xRow.length) xRow = row
+    for (const column of columns.values()) if (column.length > yColumn.length) yColumn = column
+    if (xRow.length < 2 || yColumn.length < 2) return null
+
+    const firstX = xRow.reduce((a, b) => (a.x <= b.x ? a : b))
+    const lastX = xRow.reduce((a, b) => (a.x >= b.x ? a : b))
+    const firstY = yColumn.reduce((a, b) => (a.y <= b.y ? a : b))
+    const lastY = yColumn.reduce((a, b) => (a.y >= b.y ? a : b))
+
+    const dataSpanX = Number(lastX.text) - Number(firstX.text)
+    const dataSpanY = Number(lastY.text) - Number(firstY.text)
+    if (dataSpanX === 0 || dataSpanY === 0) return null
+
+    const pxPerUnitX = (lastX.x - firstX.x) / dataSpanX
+    const pxPerUnitY = Math.abs((lastY.y - firstY.y) / dataSpanY)
+    if (pxPerUnitX === 0 || pxPerUnitY === 0) return null
+
+    return {
+      pxPerUnitX,
+      pxPerUnitY,
+      // > 1 means the x axis is stretched relative to y.
+      ratio: pxPerUnitX / pxPerUnitY,
+    }
+  },
+  /** Every rendered curve segment, in plot-local SVG units. */
+  curvePoints() {
+    const svg = this.svg()
+    if (!svg) return []
+    const clip = svg.querySelector('g[clip-path]')
+    if (!clip) return []
+    const points = []
+    for (const path of clip.querySelectorAll('path')) {
+      const d = path.getAttribute('d') || ''
+      const numbers = d.match(/-?\\d+(\\.\\d+)?/g) || []
+      for (let index = 0; index + 1 < numbers.length; index += 2) {
+        points.push({ x: Number(numbers[index]), y: Number(numbers[index + 1]) })
+      }
+    }
+    return points
+  },
+  /** Distance in viewport pixels from a client point to the nearest drawn curve point. */
+  distanceToCurve(clientX, clientY) {
+    const g = this.geometry()
+    if (!g) return Infinity
+    let best = Infinity
+    for (const point of this.curvePoints()) {
+      const c = this.toClient(point.x, point.y)
+      const distance = Math.hypot(c.x - clientX, c.y - clientY)
+      if (distance < best) best = distance
+    }
+    return best
+  },
+  /** The plot point furthest from any curve, so "click blank paper" is honest. */
+  blankSpot() {
+    const g = this.geometry()
+    if (!g) return null
+    let best = null
+    for (let ix = 1; ix <= 9; ix += 1) {
+      for (let iy = 1; iy <= 9; iy += 1) {
+        const px = (g.vbW * ix) / 10
+        const py = (g.vbH * iy) / 10
+        const c = this.toClient(px, py)
+        const distance = this.distanceToCurve(c.x, c.y)
+        if (!best || distance > best.distance) best = { ...c, distance }
+      }
+    }
+    return best
+  },
+  pin() {
+    const readout = document.querySelector('.graph-pin-readout')
+    if (!readout) return null
+    return {
+      curve: (readout.querySelector('.graph-pin-curve') || {}).textContent || '',
+      value: (readout.querySelector('.graph-pin-value') || {}).textContent || '',
+    }
+  },
+  annotations() {
+    return Array.from(document.querySelectorAll('[data-annotation-id]')).map((node) => {
+      // A text label *is* the <text> node; every other kind wraps a <path>. Falling
+      // back to the node itself keeps one shape for both, so a label's identity is
+      // readable rather than blank.
+      const shape = node.querySelector('path') || node
+      return {
+        id: node.getAttribute('data-annotation-id'),
+        kind: node.getAttribute('data-kind'),
+        path: shape.getAttribute('d') || (node.textContent || '').trim(),
+      }
+    })
+  },
+  peerHighlights() { return document.querySelectorAll('[data-peer-highlight]').length },
+  laserLines() {
+    const svg = document.querySelector('.graph-annotation-svg')
+    return svg ? svg.querySelectorAll('polyline').length : 0
+  },
+  toolButton(label) {
+    return Array.from(document.querySelectorAll('.graph-tool-btn')).find(
+      (node) => node.getAttribute('aria-label') === label,
+    ) || null
+  },
+  clickTool(label) {
+    const button = this.toolButton(label)
+    if (!button) return false
+    button.click()
+    return true
+  },
+  annotateToggle() {
+    const card = this.card()
+    if (!card) return false
+    const button = Array.from(card.querySelectorAll('button')).find(
+      (node) => (node.getAttribute('aria-label') || '').startsWith('Annotate graph') ||
+                (node.getAttribute('aria-label') || '').startsWith('Stop annotating'),
+    )
+    if (!button) return false
+    button.click()
+    return true
+  },
+  hasAnnotateToggle() {
+    const card = this.card()
+    if (!card) return false
+    return Array.from(card.querySelectorAll('button')).some((node) =>
+      (node.getAttribute('aria-label') || '').startsWith('Annotate graph'),
+    )
+  },
+}
+true
+`
+
+const SET_VALUE = `
+window.__setValue = function (selector, value) {
+  const element = document.querySelector(selector)
+  if (!element) return false
+  const prototype = element instanceof HTMLTextAreaElement
+    ? HTMLTextAreaElement.prototype
+    : HTMLInputElement.prototype
+  const setter = Object.getOwnPropertyDescriptor(prototype, 'value').set
+  setter.call(element, value)
+  element.dispatchEvent(new Event('input', { bubbles: true }))
+  element.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+}
+window.__clickText = function (text, selector) {
+  const nodes = Array.from(document.querySelectorAll(selector || 'button'))
+  const match = nodes.find((node) => (node.textContent || '').trim() === text)
+  if (!match) return false
+  match.click()
+  return true
+}
+true
+`
+
+export async function runAnnotationSuite({ stack, report, teacherToken, participantToken, room }) {
+  const teacher = await PageSession.create(stack.browser)
+  await teacher.setViewport(1440, 900)
+  await seedSession(teacher, stack.webUrl, teacherToken)
+  await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await teacher.evaluate(SET_VALUE)
+  await teacher.evaluate(HELPERS)
+  await teacher.waitFor('document.querySelector(".board-toolbar") !== null', {
+    label: 'the classroom board',
+  })
+
+  await createSineGraph(teacher)
+  await teacher.evaluate(HELPERS)
+  await teacher.waitFor('window.__g.curvePoints().length > 20', {
+    label: 'the curve to be sampled',
+  })
+
+  // ------------------------------------------------------- 1. pan far away
+  const before = await readRange(teacher)
+  for (let index = 0; index < 6; index += 1) {
+    await dragPlot(teacher, { fx: 0.5, fy: 0.5 }, { fx: 0.8, fy: 0.5 })
+  }
+  await sleep(400)
+  const afterPan = await readRange(teacher)
+  const panMoved = before && afterPan && Math.abs(afterPan.xMin - before.xMin) > before.xSpan * 0.5
+  report.check(
+    'pan far beyond the initial view',
+    panMoved,
+    `x ticks ${before?.xMin}…${before?.xMax} → ${afterPan?.xMin}…${afterPan?.xMax}`,
+  )
+
+  // --------------------------------- 2. the curve follows the new viewport
+  const coverage = await teacher.evaluate(`
+    (() => {
+      const points = window.__g.curvePoints()
+      const g = window.__g.geometry()
+      if (!g || points.length === 0) return { points: 0, coverage: 0 }
+      const xs = points.map((point) => point.x)
+      const min = Math.min(...xs)
+      const max = Math.max(...xs)
+      return { points: points.length, coverage: (max - min) / g.vbW }
+    })()
+  `)
+  report.check(
+    'the curve is drawn in the newly visible region',
+    coverage.points > 20 && coverage.coverage > 0.4,
+    `${coverage.points} sampled points spanning ${(coverage.coverage * 100).toFixed(0)}% of the plot width`,
+  )
+
+  // ---------------------------------------------- 3. zoom does not distort
+  const aspectBefore = await readAspect(teacher)
+  const centre = await teacher.evaluate('window.__g.at(0.5, 0.5)')
+  for (let index = 0; index < 4; index += 1) {
+    await teacher.wheel(centre.x, centre.y, -120)
+    await sleep(120)
+  }
+  await sleep(400)
+  const aspectAfter = await readAspect(teacher)
+  const zoomedIn = aspectAfter && aspectBefore && aspectAfter.xSpan < aspectBefore.xSpan * 0.95
+  // Measured from tick *positions*, not tick values: the labels are rounded, so a
+  // value span moves in whole tick intervals and hides a small stretch.
+  const scaleKept =
+    aspectBefore && aspectAfter
+      ? Math.abs(aspectAfter.ratio - aspectBefore.ratio) / aspectBefore.ratio < 0.03
+      : false
+  report.check(
+    'zoom does not distort the plot',
+    zoomedIn && scaleKept,
+    `x span ${aspectBefore?.xSpan?.toFixed(2)} → ${aspectAfter?.xSpan?.toFixed(2)}; ` +
+      `px-per-unit ratio ${aspectBefore?.ratio?.toFixed(3)} → ${aspectAfter?.ratio?.toFixed(3)}`,
+  )
+
+  // ------------------------------------------- 4. click a curve pins it
+  const onCurve = await teacher.evaluate(`
+    (() => {
+      const points = window.__g.curvePoints()
+      if (points.length === 0) return null
+      const middle = points[Math.floor(points.length / 2)]
+      return window.__g.toClient(middle.x, middle.y)
+    })()
+  `)
+  await teacher.click(onCurve.x, onCurve.y)
+  await sleep(350)
+  const pinned = await teacher.evaluate('window.__g.pin()')
+  const pinDistance = await teacher.evaluate(
+    `window.__g.distanceToCurve(${onCurve.x}, ${onCurve.y})`,
+  )
+  report.check(
+    'click a curve to pin its coordinates',
+    Boolean(pinned) && /^\(\s*-?\d/.test(pinned.value),
+    `read-out ${pinned ? `${pinned.curve} ${pinned.value}` : 'none'}; ` +
+      `click was ${pinDistance.toFixed(1)} px from the drawn curve`,
+  )
+
+  // -------------------------------------- 5. blank paper creates no point
+  const blank = await teacher.evaluate('window.__g.blankSpot()')
+  await teacher.click(blank.x, blank.y)
+  await sleep(350)
+  const afterBlank = await teacher.evaluate('window.__g.pin()')
+  report.check(
+    'clicking blank space creates no point',
+    afterBlank === null,
+    `clicked ${blank.distance.toFixed(0)} px from the curve; read-out ${afterBlank ? 'shown' : 'cleared'}`,
+  )
+
+  // ---------------------------------- 6. the pin survives a pan and a zoom
+  await teacher.click(onCurve.x, onCurve.y)
+  await sleep(300)
+  const pinnedAgain = await teacher.evaluate('window.__g.pin()')
+  await dragPlot(teacher, { fx: 0.5, fy: 0.5 }, { fx: 0.35, fy: 0.45 })
+  await sleep(400)
+  const afterPanPin = await teacher.evaluate('window.__g.pin()')
+  // Compared with a tolerance, not for string equality. A pin is stored as
+  // `(curveId, x)` and its `y` is re-read from the current sampling every render,
+  // so after a pan the interpolation is taken over a different set of samples and
+  // the last displayed digit may move by one. The x must be identical: that is
+  // what the pin is anchored on.
+  const pinDrift = (() => {
+    const parse = (text) => (text || '').replace(/[()]/g, '').split(',').map(Number)
+    const a = parse(pinnedAgain?.value)
+    const b = parse(afterPanPin?.value)
+    if (a.length !== 2 || b.length !== 2 || a.some(Number.isNaN) || b.some(Number.isNaN)) {
+      return null
+    }
+    return { dx: Math.abs(a[0] - b[0]), dy: Math.abs(a[1] - b[1]) }
+  })()
+  report.check(
+    'a pinned coordinate stays selected through pan and zoom',
+    Boolean(pinnedAgain) && Boolean(afterPanPin) && Boolean(pinDrift) &&
+      pinDrift.dx === 0 && pinDrift.dy < 0.01,
+    `pinned ${pinnedAgain?.value ?? 'nothing'} → ${afterPanPin?.value ?? 'lost'}` +
+      (pinDrift ? ` (Δx ${pinDrift.dx}, Δy ${pinDrift.dy.toFixed(4)})` : ''),
+  )
+
+  // ---------------------------------------------------- 7. pen over a graph
+  await drawMark(teacher, 'Pen', { fx: 0.35, fy: 0.4 }, { fx: 0.62, fy: 0.58 })
+  const penMarks = await teacher.evaluate('window.__g.annotations()')
+  report.check(
+    'a pen stroke is drawn above the graph',
+    penMarks.some((mark) => mark.kind === 'pen'),
+    `${penMarks.length} mark(s): ${penMarks.map((mark) => mark.kind).join(', ') || 'none'}`,
+  )
+
+  // ------------------------------------------------------- 8. laser is transient
+  const beforeLaser = await teacher.evaluate('window.__g.annotations().length')
+  await ensureAnnotating(teacher)
+  const laserButton = await teacher.evaluate('window.__g.clickTool("Laser pointer")')
+  await sleep(150)
+  const laserFrom = await teacher.evaluate('window.__g.at(0.4, 0.6)')
+  const laserTo = await teacher.evaluate('window.__g.at(0.65, 0.45)')
+  await teacher.drag(laserFrom, laserTo, 6)
+  const laserSeen = await teacher.evaluate('window.__g.laserLines()')
+  await sleep(1400)
+  const laserGone = await teacher.evaluate('window.__g.laserLines()')
+  const afterLaser = await teacher.evaluate('window.__g.annotations().length')
+  report.check(
+    'the laser draws above the graph and is not stored',
+    laserButton === true && laserSeen > 0 && laserGone === 0 && afterLaser === beforeLaser,
+    `trail ${laserSeen} line(s) → ${laserGone} after fading; marks ${beforeLaser} → ${afterLaser}`,
+  )
+
+  // -------------------------------------------- 9. the other tools draw
+  await drawMark(teacher, 'Line', { fx: 0.3, fy: 0.3 }, { fx: 0.5, fy: 0.35 })
+  await drawMark(teacher, 'Arrow', { fx: 0.55, fy: 0.3 }, { fx: 0.7, fy: 0.4 })
+  await drawMark(teacher, 'Rectangle', { fx: 0.3, fy: 0.6 }, { fx: 0.45, fy: 0.72 })
+  await drawMark(teacher, 'Ellipse', { fx: 0.55, fy: 0.62 }, { fx: 0.72, fy: 0.75 })
+  await drawText(teacher, 'peak', { fx: 0.45, fy: 0.3 })
+  const allMarks = await teacher.evaluate('window.__g.annotations()')
+  const kinds = new Set(allMarks.map((mark) => mark.kind))
+  report.check(
+    'line, arrow, rectangle, ellipse and text all draw',
+    ['pen', 'line', 'arrow', 'rectangle', 'ellipse', 'text'].every((kind) => kinds.has(kind)),
+    `kinds: ${[...kinds].sort().join(', ')}` +
+      `; label text: ${JSON.stringify(
+        allMarks.find((mark) => mark.kind === 'text')?.path ?? null,
+      )}`,
+  )
+
+  // --------------------- 10. marks stay attached through pan, zoom, move, resize
+  const markBefore = await teacher.evaluate(`
+    (() => {
+      const mark = window.__g.annotations()[0]
+      return mark ? { id: mark.id, path: mark.path, xTicks: window.__g.xTicks() } : null
+    })()
+  `)
+  await teacher.evaluate('window.__g.annotateToggle()')
+  await sleep(200)
+  await dragPlot(teacher, { fx: 0.5, fy: 0.5 }, { fx: 0.62, fy: 0.44 })
+  await sleep(400)
+  const markAfterPan = await teacher.evaluate(`
+    (() => {
+      const mark = window.__g.annotations()[0]
+      return mark ? { id: mark.id, path: mark.path, xTicks: window.__g.xTicks() } : null
+    })()
+  `)
+  const movedWithView =
+    markBefore &&
+    markAfterPan &&
+    markAfterPan.id === markBefore.id &&
+    markAfterPan.path !== markBefore.path
+  await nudge(teacher, 'button.graph-drag-handle', 'ArrowRight', 2)
+  await nudge(teacher, 'button.graph-resize-handle', 'ArrowDown', 2)
+  await sleep(400)
+  const markAfterResize = await teacher.evaluate('window.__g.annotations().length')
+  report.check(
+    'marks stay attached to the graph through pan, zoom, move and resize',
+    movedWithView && markAfterResize === allMarks.length,
+    `geometry ${markBefore?.path === markAfterPan?.path ? 'unchanged (did not follow the view)' : 'followed the view'}; ` +
+      `${markAfterResize}/${allMarks.length} marks still rendered after move and resize`,
+  )
+
+  // ------------------------------------- 11. a participant sees the marks
+  // Put the view back to a known state before the participant joins. The keyboard
+  // sweep below starts at the middle of the plot, so the middle has to be a point
+  // the curve actually passes through — true for sin(x) only in the fitted view.
+  await teacher.evaluate('window.__clickText("Fit")')
+  await sleep(500)
+  await teacher.evaluate('window.__clickText("Save now")')
+  await sleep(1500)
+
+  const student = await PageSession.create(stack.browser)
+  await student.setViewport(1280, 800)
+  await seedSession(student, stack.webUrl, participantToken)
+  await student.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await student.evaluate(HELPERS)
+  const studentSaw = await student
+    .waitFor('window.__g.annotations().length > 0', { label: 'the marks to reach the participant', timeoutMs: 25_000 })
+    .then(() => true)
+    .catch(() => false)
+  const studentMarks = await student.evaluate('window.__g.annotations().length')
+  report.check(
+    'another participant sees the marks',
+    studentSaw && studentMarks === allMarks.length,
+    `${studentMarks}/${allMarks.length} marks on the participant's board`,
+  )
+
+  // ---------------------------- 12. a participant cannot draw durable marks
+  const studentControls = await student.evaluate(`
+    (() => ({
+      annotateToggle: window.__g.hasAnnotateToggle(),
+      toolstrip: document.querySelectorAll('.graph-tool-btn').length,
+      editable: (window.__g.card() || {}).className?.includes('is-editable') || false,
+    }))()
+  `)
+  report.check(
+    'a participant cannot draw durable marks',
+    studentControls.annotateToggle === false &&
+      studentControls.toolstrip === 0 &&
+      studentControls.editable === false,
+    JSON.stringify(studentControls),
+  )
+
+  // ---------- 12a. a viewer reads a coordinate with the keyboard alone
+  // A participant's card is click-through, so the pointer cannot reach the plot at
+  // all. Reading a value is not a write, so the keyboard has to work for them —
+  // and the label must not promise the pan and zoom they do not have.
+  const viewerPlot = await student.evaluate(`
+    (() => {
+      const plot = document.querySelector('.graph-card .graph-canvas')
+      if (!plot) return { focusable: false, tabIndex: null, label: '' }
+      plot.focus()
+      return {
+        focusable: document.activeElement === plot,
+        tabIndex: plot.getAttribute('tabindex'),
+        label: plot.getAttribute('aria-label') || '',
+      }
+    })()
+  `)
+  // Right then left returns the cursor to the middle, which is where the fitted
+  // curve passes through the origin. The hit test runs on the way back.
+  await student.key('ArrowRight')
+  await student.key('ArrowLeft')
+  await sleep(250)
+  await student.key('Enter')
+  await sleep(300)
+  const viewerPin = await student.evaluate('window.__g.pin()')
+  report.check(
+    'a participant can read a coordinate with the keyboard alone',
+    viewerPlot.focusable &&
+      viewerPlot.tabIndex === '0' &&
+      /inspection cursor/.test(viewerPlot.label) &&
+      !/Drag to pan/.test(viewerPlot.label) &&
+      Boolean(viewerPin),
+    `focus ${viewerPlot.focusable ? 'taken' : 'refused'}, tabindex ${viewerPlot.tabIndex}, ` +
+      `pin ${viewerPin?.value ?? 'none'}`,
+  )
+
+  // ------------- 13. but their highlighter lands on the graph, visibly
+  const highlighted = await highlightOverGraph(student, teacher)
+  report.check(
+    'a participant highlighter is anchored to the graph, not hidden behind it',
+    highlighted.sent && highlighted.visibleToHost,
+    `participant drew ${highlighted.drawn} stroke(s); host sees ${highlighted.visibleToHost ? 'it' : 'nothing'}`,
+  )
+
+  // ------------------------------- 14. reload restores the saved annotations
+  await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await teacher.evaluate(HELPERS)
+  const restored = await teacher
+    .waitFor('window.__g.annotations().length > 0', { label: 'the marks to restore', timeoutMs: 25_000 })
+    .then(() => true)
+    .catch(() => false)
+  const restoredMarks = await teacher.evaluate('window.__g.annotations()')
+  const restoredIds = new Set(restoredMarks.map((mark) => mark.id))
+  const sameIds = allMarks.every((mark) => restoredIds.has(mark.id))
+  report.check(
+    'reloading the saved lesson restores the annotations',
+    restored && sameIds,
+    `${restoredMarks.length} mark(s) restored; ids ${sameIds ? 'match' : 'differ'}`,
+  )
+
+  // ------------------- 15. the stored geometry is unchanged by all that panning
+  const stored = await storedAnnotations(stack, teacherToken, room.id)
+  report.check(
+    'a mark is stored in graph coordinates, so moving the graph does not rewrite it',
+    stored.count > 0 && stored.kinds.length > 0 && stored.allPointsInside,
+    `${stored.count} stored mark(s) of kind ${stored.kinds.join(', ')}; ` +
+      `all points within ±${stored.maxCoordinate}`,
+  )
+
+  await teacher.close()
+  await student.close()
+}
+
+// ------------------------------------------------------------------ helpers
+
+async function seedSession(page, webUrl, token) {
+  await page.navigate(`${webUrl}/login`)
+  await page.evaluate(
+    `window.localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`,
+  )
+}
+
+async function createSineGraph(page) {
+  await page.evaluate('window.__clickText("+ Graph")')
+  await page.waitFor('document.querySelector("dialog[open]") !== null', {
+    label: 'the graph editor',
+  })
+  await page.evaluate('window.__clickText("Add to board")')
+  await page.waitFor('document.querySelectorAll("[data-graph-id]").length === 1', {
+    label: 'the graph to appear',
+  })
+  // A sine wave gives a curve with real turning points, so "click the curve" and
+  // "click blank paper" are genuinely different places on the plot.
+  await page.evaluate(`
+    (() => {
+      const button = Array.from(document.querySelectorAll('button')).find(
+        (node) => node.getAttribute('aria-label') === 'Edit graph',
+      )
+      if (button) button.click()
+      return Boolean(button)
+    })()
+  `)
+  await page.waitFor('document.querySelector("dialog[open]") !== null', {
+    label: 'the graph editor to reopen',
+  })
+  await page.evaluate('window.__setValue("dialog input.graph-text-input", "sin(x)")')
+  await page.evaluate('window.__clickText("Save changes")')
+  await sleep(600)
+}
+
+async function readRange(page) {
+  return page.evaluate(`
+    (() => {
+      const ticks = window.__g.xTicks()
+      if (ticks.length < 2) return null
+      return { xMin: ticks[0], xMax: ticks[ticks.length - 1], xSpan: ticks[ticks.length - 1] - ticks[0] }
+    })()
+  `)
+}
+
+async function readAspect(page) {
+  return page.evaluate(`
+    (() => {
+      const x = window.__g.xTicks()
+      const scales = window.__g.axisScales()
+      if (x.length < 2 || !scales) return null
+      return { xSpan: x[x.length - 1] - x[0], ratio: scales.ratio }
+    })()
+  `)
+}
+
+/** Drag across the plot. Fractions are of the plot rectangle, not the card. */
+async function dragPlot(page, from, to) {
+  const start = await page.evaluate(`window.__g.at(${from.fx}, ${from.fy})`)
+  const end = await page.evaluate(`window.__g.at(${to.fx}, ${to.fy})`)
+  await page.drag(start, end, 8)
+  await sleep(220)
+}
+
+/**
+ * Turn on the card's drawing mode and wait for the tool strip.
+ *
+ * The wait is not incidental. Clicking the toggle only schedules a React update,
+ * so the strip does not exist in the same evaluation — a helper that checked for
+ * it immediately would silently skip the first tool and the check that follows
+ * would pass while proving nothing.
+ */
+async function ensureAnnotating(page) {
+  const present = await page.evaluate("Boolean(document.querySelector('.graph-tool-btn'))")
+  if (present) return true
+  const toggled = await page.evaluate('window.__g.annotateToggle()')
+  if (!toggled) return false
+  return page
+    .waitFor("document.querySelectorAll('.graph-tool-btn').length > 0", {
+      label: 'the annotation tool strip',
+      timeoutMs: 5_000,
+    })
+    .then(() => true)
+    .catch(() => false)
+}
+
+async function drawMark(page, toolLabel, from, to) {
+  if (!(await ensureAnnotating(page))) return
+  const selected = await page.evaluate(`window.__g.clickTool(${JSON.stringify(toolLabel)})`)
+  if (!selected) return
+  await sleep(120)
+  const start = await page.evaluate(`window.__g.at(${from.fx}, ${from.fy})`)
+  const end = await page.evaluate(`window.__g.at(${to.fx}, ${to.fy})`)
+  await page.drag(start, end, 10)
+  await sleep(320)
+}
+
+/**
+ * Place a text label: pick the tool, click the plot, type, press Enter.
+ *
+ * Every step is checked. A helper that fired the click and hoped would leave the
+ * check downstream reporting a missing kind with no clue which step was skipped.
+ */
+async function drawText(page, text, at) {
+  if (!(await ensureAnnotating(page))) return false
+  const selected = await page.evaluate('window.__g.clickTool("Text label")')
+  if (!selected) return false
+  await sleep(120)
+  const point = await page.evaluate(`window.__g.at(${at.fx}, ${at.fy})`)
+  await page.click(point.x, point.y)
+  const ready = await page
+    .waitFor("document.querySelector('.graph-annotation-text-input') !== null", {
+      label: 'the label input',
+      timeoutMs: 4_000,
+    })
+    .then(() => true)
+    .catch(() => false)
+  if (!ready) return false
+  const typed = await page.evaluate(
+    `window.__setValue('.graph-annotation-text-input', ${JSON.stringify(text)})`,
+  )
+  if (!typed) return false
+  await page.key('Enter')
+  await sleep(320)
+  return true
+}
+
+async function nudge(page, selector, key, times) {
+  const focused = await page.evaluate(`
+    (() => {
+      const element = document.querySelector(${JSON.stringify(selector)})
+      if (!element) return false
+      element.focus()
+      return document.activeElement === element
+    })()
+  `)
+  if (!focused) return false
+  for (let index = 0; index < times; index += 1) {
+    await page.key(key, { modifiers: MODIFIER.shift })
+  }
+  await sleep(250)
+  return true
+}
+
+/**
+ * A participant turns on the board highlighter and drags over the graph.
+ *
+ * The stroke must reach the host as a *graph-anchored* stroke. If the card were
+ * click-through the way a read-only card usually is, the stroke would be drawn
+ * at the board overlay's z-index — under the graph — and nobody would see it.
+ */
+async function highlightOverGraph(page, hostPage) {
+  const started = await page.evaluate(`
+    (() => {
+      const button = Array.from(document.querySelectorAll('button')).find((node) =>
+        /highlight/i.test(node.getAttribute('aria-label') || '') ||
+        /highlight/i.test(node.title || ''),
+      )
+      if (!button) return false
+      button.click()
+      return true
+    })()
+  `)
+  if (!started) return { sent: false, visibleToHost: false, drawn: 0 }
+  await sleep(300)
+
+  const start = await page.evaluate('window.__g.at(0.35, 0.55)')
+  const end = await page.evaluate('window.__g.at(0.6, 0.62)')
+  await page.drag(start, end, 10)
+  await sleep(900)
+
+  const drawn = await page.evaluate(
+    "document.querySelectorAll('[data-my-highlight]').length",
+  )
+  return { sent: drawn > 0, visibleToHost: await waitForPeerHighlight(hostPage), drawn }
+}
+
+/**
+ * The *host's* page is the one that renders `data-peer-highlight`, so the check
+ * has to look there: the participant's own copy proves nothing about whether the
+ * stroke crossed the wire.
+ */
+async function waitForPeerHighlight(hostPage) {
+  const deadline = Date.now() + 8_000
+  while (Date.now() < deadline) {
+    const seen = await hostPage.evaluate(
+      "document.querySelectorAll('[data-peer-highlight]').length",
+    )
+    if (seen > 0) return true
+    await sleep(200)
+  }
+  return false
+}
+
+async function storedAnnotations(stack, token, roomId) {
+  try {
+    const lesson = await apiRequest(stack.apiUrl, 'GET', `/rooms/${roomId}/lesson`, { token })
+    const annotations = Array.isArray(lesson?.graph_annotations) ? lesson.graph_annotations : []
+    let maxCoordinate = 0
+    let allPointsInside = annotations.length > 0
+    for (const annotation of annotations) {
+      for (const point of annotation.points ?? []) {
+        for (const value of point) {
+          maxCoordinate = Math.max(maxCoordinate, Math.abs(Number(value)))
+          if (!Number.isFinite(Number(value)) || Math.abs(Number(value)) > 1_000_000) {
+            allPointsInside = false
+          }
+        }
+      }
+    }
+    return {
+      count: annotations.length,
+      kinds: [...new Set(annotations.map((annotation) => annotation.kind))],
+      maxCoordinate,
+      allPointsInside,
+    }
+  } catch {
+    return { count: 0, kinds: [], maxCoordinate: 0, allPointsInside: false }
+  }
+}

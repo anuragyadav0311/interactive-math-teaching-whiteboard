@@ -329,6 +329,20 @@ export class PageSession {
     })
   }
 
+  /**
+   * Scroll at a point. Negative `deltaY` scrolls up, which is the direction a
+   * wheel-driven zoom-in listens for.
+   */
+  async wheel(x, y, deltaY, { deltaX = 0 } = {}) {
+    await this.send('Input.dispatchMouseEvent', {
+      type: 'mouseWheel',
+      x,
+      y,
+      deltaX,
+      deltaY,
+    })
+  }
+
   async close() {
     try {
       await this.connection.send('Target.disposeBrowserContext', {
