@@ -12,7 +12,7 @@ boundary. Implementation batches are listed in §15.
 
 ## 1. Pre-M7 verification (evidence, not recollection)
 
-Run against `abhijai` at `aba6171 feat(m6): harden lesson persistence and complete the M6 scope`,
+Run against `experimental` at `d4c893e feat(lessons): alembic migrations, atomic saves and image files`,
 working tree clean (`git status --short` empty).
 
 | Check | Command | Result |

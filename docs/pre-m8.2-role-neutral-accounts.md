@@ -5,8 +5,8 @@ classroom. Anyone can register, create a room, invite people, and collaborate.
 There is no permanent teacher or student identity: authority belongs to a room,
 and the account that creates a room is its host.
 
-Commits: `ae05835` (the batch), `018f201` (copy pass). Both pushed to
-`origin/abhijai`; CI green on both.
+Commits: `c761457` (the batch), `5896d6f` (copy pass). Both pushed to
+`origin/experimental`; CI green on both.
 
 ## 1. The authorization model, before and after
 
@@ -131,7 +131,7 @@ the fresh-process probe in `test_lesson_restart`.
 
 ## 4. Files changed
 
-57 files in `ae05835`, 7 in `018f201`.
+57 files in `c761457`, 7 in `5896d6f`.
 
 - **Backend (13 app files)** — `auth/{router,schemas,security}`, `cli`,
   `database/{models,migrations}`, `lessons/{router,service}`, `permissions/service`,
@@ -232,8 +232,7 @@ an older snapshot. After the fix: six consecutive full runs, 26/26 each.
 | `oxlint` | 1 warning, pre-existing (`wsClientRef` immutability in `ClassroomPage.tsx`) |
 | `npm run build` | clean (chunk-size advisory only) |
 | `node e2e/run.mjs` | 26/26 checks, six consecutive runs |
-| CI `47402471626` (ae05835) | backend, frontend, browser, drift — all green |
-| CI `47402944381` (018f201) | backend, frontend, browser, drift — all green |
+| CI `47402471626`, `47402944381`, `47403334261` | backend, frontend, browser, drift — all green |
 
 ## 8. Remaining compatibility issues
 

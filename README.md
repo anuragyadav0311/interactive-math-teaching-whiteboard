@@ -1,6 +1,6 @@
 # Interactive Mathematics Teaching Whiteboard
 
-A real-time collaborative mathematics teaching platform built with **React**, **TypeScript**, **Excalidraw**, **MathLive**, **KaTeX**, and **FastAPI**. It combines an educator-controlled 2D whiteboard with live mathematical equation editing, non-destructive student highlighting, and classroom waiting rooms. Calls are handled separately in Google Meet; this app is the shared board.
+A real-time collaborative mathematics workspace built with **React**, **TypeScript**, **Excalidraw**, **MathLive**, **KaTeX**, and **FastAPI**. It combines a host-controlled 2D whiteboard with live mathematical equation editing, non-destructive participant highlighting, and room waiting rooms. Calls are handled separately in Google Meet; this app is the shared board.
 
 ---
 
@@ -8,19 +8,19 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 
 ### Collaborative Whiteboard & Accounts
 - **Embedded 2D Excalidraw Board** (`frontend/src/components/Whiteboard/ExcalidrawWrapper.tsx`): Freehand drawing, shapes, arrows, text, pan/zoom, undo/redo, and automatic view-only locking when write permission is disabled.
-- **Role-Based JWT Authentication** (`/login`, `backend/app/auth/`): Public registration always creates a **Student**; teacher accounts are provisioned by an administrator (`python -m app.cli provision-teacher`). JWT bearer tokens (`/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me`), plus an offline Demo Mode when unauthenticated.
-- **Classroom Directory & Invitation Links** (`/`, `/dashboard`, `/join/:token`): Create rooms (teachers only), search classrooms, inspect active writer/student counts via shared `RoomCard` tiles across Home and Dashboard, and issue a revocable invitation link (`ShareRoomDialog`). The room code shown in the UI is a label, never a credential.
+- **Role-Neutral JWT Authentication** (`/login`, `backend/app/auth/`): an account is just an account - there is no teacher or student role. Registration asks for a name, an email and a password; authority comes from your membership of a room. JWT bearer tokens (`/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me`), plus an offline Demo Mode when unauthenticated.
+- **Room Directory & Invitation Links** (`/`, `/dashboard`, `/join/:token`): any signed-in account can create a room and becomes its host, search rooms, inspect active writer/participant counts via shared `RoomCard` tiles across Home and Dashboard, and issue a revocable invitation link (`ShareRoomDialog`). The room code shown in the UI is a label, never a credential.
 - **Real-Time WebSocket Sync & Presence** (`/ws/rooms/{room_id}`): Live Excalidraw scene snapshots and incremental updates (`BOARD_SNAPSHOT`, `BOARD_UPDATE`), live online/offline member indicators (`USER_PRESENCE`), and real-time permission broadcasts (`PERMISSION_CHANGED`). See [docs/websocket-events.md](./docs/websocket-events.md).
 
-### Classroom Moderation & Permissions
-- **Waiting Room Flow**: Joining students wait in a dedicated waiting room screen until admitted individually (`admit`) or in bulk (`Admit All`) by the educator host.
-- **Student Removal & Rejoin**: Educators can remove a student from the active classroom (`MEMBER_REMOVED`); removed students can request to rejoin and re-enter the waiting room queue.
-- **Per-Student Write & Highlight Permissions** (`PermissionPanel`): Educators can grant/revoke `Write` access per student or run `Revoke All Write` globally. Every HTTP and WebSocket write operation is re-verified against the database (`FORBIDDEN_WRITE` on unauthorized writes).
-- **End Session Control** (`EndSessionDialog`): Educators can explicitly end an active session, broadcasting `MEETING_ENDED` to connected clients and updating cards across Home and Dashboard to the ended state.
+### Room Moderation & Permissions
+- **Waiting Room Flow**: joining participants wait on a dedicated waiting room screen until the host admits them individually (`admit`) or in bulk (`Admit All`).
+- **Participant Removal & Rejoin**: the host can remove a participant from the active room (`MEMBER_REMOVED`); a removed participant can request to rejoin and re-enters the waiting room queue.
+- **Per-Participant Write & Highlight Permissions** (`PermissionPanel`): the host grants or revokes `Write` access per participant, or runs `Revoke All Write` across the room. Every HTTP and WebSocket write operation is re-verified against the database (`FORBIDDEN_WRITE` on unauthorized writes), and the host always keeps write and the laser in their own room.
+- **End Room Control** (`EndSessionDialog`): the host can explicitly end the room, broadcasting `MEETING_ENDED` to connected clients and updating cards across Home and Dashboard to the ended state.
 
 ### Mathematics & Annotation Tools
 - **MathLive Equation Editor & KaTeX Rendering** (`frontend/src/components/Equation/`):
-  - Open `+ Add Equation` in the classroom toolbar (for writers) to compose formulas in a `<dialog>` modal with a **MathLive** visual editor, 18 quick-insert mathematical symbol presets (fractions, roots, integrals, limits, summations, derivatives, Greek letters, matrices), synced LaTeX source input, and a live **KaTeX** preview.
+  - Open `+ Add Equation` in the board toolbar (for writers) to compose formulas in a `<dialog>` modal with a **MathLive** visual editor, 18 quick-insert mathematical symbol presets (fractions, roots, integrals, limits, summations, derivatives, Greek letters, matrices), synced LaTeX source input, and a live **KaTeX** preview.
   - Validates and normalizes expressions via `POST /equations/validate` before placing them on the board.
 - **Movable Scene-Anchored Board Equations** (`EquationBoardLayer.tsx`):
   - Equations stay anchored to Excalidraw scene coordinates when panning or zooming.
@@ -33,11 +33,11 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 - **Live collaboration and recovery**: `GRAPH_CREATED` / `GRAPH_UPDATED` / `GRAPH_DELETED` / `GRAPH_VIEW_PUSH` with per-graph revisions, `STALE_GRAPH` rebasing, and lesson autosave/restore that survives a backend restart. See [docs/graphs.md](./docs/graphs.md).
 - **PDF export includes graphs**, re-derived from the spec at export scale so axis labels stay legible.
 
-- **Non-Destructive Student Highlight Layer (Layer 2)** (`HighlightOverlay.tsx`):
-  - Separate SVG overlay anchored to Excalidraw scene coordinates so students can annotate/point with color swatches (`HIGHLIGHT_UPDATE`) without modifying the educator's main board elements. Includes `Undo Highlight`, `Clear Mine`, `Show/Hide Class Highlights`, and educator `Clear All` (`HIGHLIGHT_CLEAR_ALL`).
+- **Non-Destructive Participant Highlight Layer (Layer 2)** (`HighlightOverlay.tsx`):
+  - Separate SVG overlay anchored to Excalidraw scene coordinates so participants can annotate and point with colour swatches (`HIGHLIGHT_UPDATE`) without modifying the board's own elements. Includes `Undo Highlight`, `Clear Mine`, `Show/Hide Highlights`, and the host's `Clear All` (`HIGHLIGHT_CLEAR_ALL`).
 
 ### Calls (handled outside the app)
-- The classroom uses **Google Meet** for voice and video. This application does not provide audio, video, or WebRTC calling.
+- Rooms use **Google Meet** for voice and video. This application does not provide audio, video, or WebRTC calling.
 - The server no longer accepts media events: `AUDIO_STATE`, `HOST_MUTE_USER`, `HOST_MUTE_ALL`, `RTC_OFFER`, `RTC_ANSWER`, and `RTC_ICE_CANDIDATE` are rejected with `UNSUPPORTED_EVENT`, and `BOARD_SNAPSHOT` no longer carries `audioStates`. See [docs/websocket-events.md](./docs/websocket-events.md).
 
 ---
@@ -119,19 +119,22 @@ A real-time collaborative mathematics teaching platform built with **React**, **
    npm run dev -- --host 127.0.0.1 --port 5173
    ```
 
-3. **Create a teacher account.** Public registration only produces students, so
-   the first teacher is provisioned from the command line (same shell as the
-   backend, with `JWT_SECRET_KEY` still exported):
+3. **Create an account.** Register in the browser - any valid email works and
+   there is no role to pick. Creating a room makes that account its host.
+
+   To seed an account from the command line instead (same shell as the backend,
+   with `JWT_SECRET_KEY` still exported):
 
    ```bash
    cd backend
-   .venv/bin/python -m app.cli provision-teacher \
-     --email teacher@school.edu --name "A. Teacher"
+   .venv/bin/python -m app.cli provision-account \
+     --email you@example.com --name "Your Name"
    ```
 
-4. Open [http://localhost:5173](http://localhost:5173) in your browser, sign in as
-   that teacher, and register a **Student** account in an incognito/second window
-   to test the join flow.
+4. Open [http://localhost:5173](http://localhost:5173), sign in, and create a
+   room. Register a second account in an incognito window to test the join flow:
+   share the invite link, wait to be admitted, then grant writing from the
+   participant's row menu.
 
 ---
 
@@ -169,7 +172,7 @@ A real-time collaborative mathematics teaching platform built with **React**, **
 | Backend | `ENABLE_API_DOCS` | on in dev, off in production | Explicit opt-in for `/docs`, `/redoc`, `/openapi.json` |
 | Backend | `ENABLE_HSTS` | `false` | Emit `Strict-Transport-Security` (only enable behind HTTPS) |
 | Backend | `INVITATION_TTL_HOURS` | `24` | Invitation link lifetime |
-| Backend | `WAITING_ROOM_CAPACITY` | `50` | Maximum students queued for admission |
+| Backend | `WAITING_ROOM_CAPACITY` | `50` | Maximum participants queued for admission |
 | Backend | `WAITING_ENTRY_TTL_MINUTES` | `30` | How long a waiting entry survives |
 | Frontend | `VITE_API_URL` | `http://localhost:8000` | Backend HTTP/WS base URL |
 | Frontend | `VITE_CSP` | unset | Set to `1` to inject the SPA Content-Security-Policy into the production build (see [docs/security.md](./docs/security.md)) |
@@ -239,23 +242,27 @@ request headers. Set `LOG_LEVEL` to change verbosity.
 
 ## Access Model
 
-A teacher owns a **session**; students join through an **invitation**, then wait
-to be admitted.
+Any account can create a **room** and becomes its host; everyone else joins
+through an **invitation**, then waits to be admitted. There is no teacher or
+student account: what you may do is decided by your membership of a room.
 
-1. The teacher creates a session. `room_code` (`MATH-1234`) is a label, **not** a
-   credential.
+1. Any signed-in account can create a room, and creating it makes them the host.
+   `room_code` (`MATH-1234`) is a label, **not** a credential.
 2. `Share` issues a fresh invitation link. The token is 32 random bytes, stored
    only as a SHA-256 hash, valid for `INVITATION_TTL_HOURS` (default 24).
    Issuing a new link revokes the previous one; `Revoke` kills them all.
-3. A student opening the link lands in the **waiting room**. They cannot read the
+3. Someone opening the link lands in the **waiting room**. They cannot read the
    board, roster, or equations until admitted.
-4. The teacher admits or denies. Denied students leave the queue **and stay
-   denied for the life of the session**, even if they request entry again with a
-   still-valid invitation. Removing an admitted student is different: they may
-   rejoin and wait again.
-5. The teacher can remove admitted students and end the session; ending it
+4. The host admits or denies. Denied participants leave the queue **and stay
+   denied for the life of the room**, even if they request entry again with a
+   still-valid invitation. Removing an admitted participant is different: they
+   may rejoin and wait again.
+5. The host can remove admitted participants and end the room; ending it
    invalidates any outstanding invitations, closes every connected socket, and
-   releases the session's in-memory board.
+   releases the room's in-memory board.
+
+Host powers apply only to rooms you own. One account can host its own room and
+be an ordinary participant in someone else's at the same time.
 
 Waiting entries expire after `WAITING_ENTRY_TTL_MINUTES` (default 30) and the
 queue is capped at `WAITING_ROOM_CAPACITY` (default 50).
@@ -358,11 +365,25 @@ available.
 
 ---
 
+## Development workflow
+
+- **Branches.** `experimental` is the working branch; `main` holds released
+  history. Feature and fix work lands on `experimental`.
+- **Commit messages.** [Conventional Commits](https://www.conventionalcommits.org/):
+  `type(scope): what changed`. The subject states what the commit does
+  (`feat(graphs): export graphs to PDF`, not `feat(m7.1): finish the milestone`);
+  the body carries the why, the mechanism and the trade-offs. Milestone numbers
+  belong in the roadmap, where they can be read in order, not in a subject line.
+- **Gates.** A change is done when `pytest`, `vitest`, `tsc -b`, `oxlint`,
+  `npm run build` and `node e2e/run.mjs` all pass. CI runs the same set.
+
+---
+
 ## Roadmap
 
 See [interactive-math-teaching-platform-implementation-plan_1.md](./interactive-math-teaching-platform-implementation-plan_1.md) for upcoming phases:
 
-**Shipped:** M1–M6 (accounts, whiteboard collaboration, moderation, equations, highlights, durable lessons, PDF export) and **M7 (interactive 2D Cartesian graphing)**.
+**Shipped:** M1–M6 (accounts, whiteboard collaboration, moderation, equations, highlights, durable lessons, PDF export), **M7 (interactive 2D Cartesian graphing)**, and role-neutral accounts with general room hosting - any account can host a room, and there is no teacher/student role (see [docs/pre-m8.2-role-neutral-accounts.md](./docs/pre-m8.2-role-neutral-accounts.md)).
 
 **Not started:** 3D graphing, AI-assisted graph generation, advanced calculus visualisations, and production deployment. M7 deliberately covers only 2D `y = f(x)` — see `docs/graphs.md` §9 for the exact boundary.
 
