@@ -146,6 +146,27 @@ describe('graph annotations', () => {
     expect(annotationLayer).toContain('is-drawing')
   })
 
+  it('takes the pointer on a read-only card while a mark is being drawn', () => {
+    // The subtle one. A read-only card is click-through so the laser and the
+    // board tools reach the canvas underneath — but a highlighter stroke that
+    // falls through is drawn at z-index 2, *under* the graph layer, so the
+    // participant sees nothing. Drawing mode has to win over both rules.
+    const override = css.slice(css.indexOf('.graph-card.is-readonly.is-drawing'))
+    expect(override.slice(0, 260)).toContain('pointer-events: auto')
+    expect(override.slice(0, 260)).toContain('.graph-board-layer.is-passthru .graph-card.is-drawing')
+    expect(card).toContain("annotationMode ? 'is-drawing' : ''")
+  })
+
+  it('replaces only its own graph\'s strokes when a mark is drawn', () => {
+    // `updateMyHighlights` replaces the caller's whole list, and a card is handed
+    // only its own strokes. Forwarding that list would erase the participant's
+    // board highlighting the moment they drew on a graph.
+    const merge = layer.slice(layer.indexOf('const updateStrokesFor'))
+    expect(merge.slice(0, 600)).toContain('stroke.graphId !== graphId')
+    expect(merge.slice(0, 600)).toContain('stroke.graphId === graphId')
+    expect(layer).toContain('onUpdateMyStrokes={(strokes) => updateStrokesFor(graph.id, strokes)}')
+  })
+
   it('is clipped to the plot, so a stroke cannot cover the axis labels', () => {
     const host = ruleOf('.graph-overlay-host')
     expect(host).toContain('overflow: hidden')
@@ -173,6 +194,23 @@ describe('graph annotations', () => {
     // A stroke whose points are graph data coordinates would land in the wrong
     // place if the scene-space overlay drew it as well.
     expect(highlightOverlay).toContain('stroke.graphId')
+  })
+
+  it('gives every rendered mark the same identity hook, labels included', () => {
+    // A label used to be the one kind painted without `data-annotation-id`, so
+    // nothing outside the component could name it: the DOM said "there is a
+    // <text> here" and the model said "there is a mark here", and the two could
+    // not be reconciled. Every kind now exposes the same pair.
+    const textBranch = annotationLayer.slice(
+      annotationLayer.indexOf("if (annotation.kind === 'text')"),
+      annotationLayer.indexOf("if (annotation.kind === 'text')") + 700,
+    )
+    expect(textBranch).toContain('data-annotation-id={annotation.id}')
+    expect(textBranch).toContain('data-kind={annotation.kind}')
+    // …and the shapes that wrap a <path> keep theirs.
+    expect(annotationLayer).toContain(
+      '<g key={annotation.id} data-annotation-id={annotation.id} data-kind={annotation.kind}>',
+    )
   })
 
   it('stores nothing for the laser or the eraser', () => {

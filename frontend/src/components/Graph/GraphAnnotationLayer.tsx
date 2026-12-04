@@ -303,6 +303,13 @@ export function GraphAnnotationLayer({
             return (
               <text
                 key={annotation.id}
+                // A label is a mark like any other: it carries its identity so the
+                // DOM and the model agree about what is on the plot. Leaving these
+                // off made a text label the one kind that could not be named from
+                // the outside — invisible to the eraser's DOM-facing cousins and to
+                // anything that asks "what marks are on this graph?".
+                data-annotation-id={annotation.id}
+                data-kind={annotation.kind}
                 x={anchor.x}
                 y={anchor.y}
                 fill={annotation.color}
