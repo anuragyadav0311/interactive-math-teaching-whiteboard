@@ -104,13 +104,21 @@ describe('domain behaviour', () => {
     expect(points[points.length - 1].x).toBeCloseTo(10, 6)
   })
 
-  it('a wider domain is still honoured', () => {
+  it('samples the window even when the declared domain is wider', () => {
+    // Corrected contract. The declared domain is the *authoring* interval: it is
+    // the default window and the frame "Fit" uses. It is not a clip, and it is
+    // not extra work either — sampling outside the window only spends budget on
+    // points the clip path hides. The drawn segment is identical either way, but
+    // the density is not: sampling the union of a declared [-40, 40] and a
+    // [-5, 5] window put 8× too few points on the visible slice, and at a far pan
+    // the curve visibly coarsened (`navigation.test.ts` pins that case).
     const spec = specWith('x')
     spec.definition.domain = { min: -40, max: 40 }
     spec.view = { ...spec.view, xMin: -5, xMax: 5 }
     const points = sampleGraph(spec, 480).curves[0].runs.flatMap((run) => run.points)
-    expect(points[0].x).toBeCloseTo(-40, 6)
-    expect(points[points.length - 1].x).toBeCloseTo(40, 6)
+    expect(points[0].x).toBeCloseTo(-5, 6)
+    expect(points[points.length - 1].x).toBeCloseTo(5, 6)
+    expect(points.length).toBeGreaterThan(200)
   })
 
   it('sampled points stay inside the sampled window', () => {

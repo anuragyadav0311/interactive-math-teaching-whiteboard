@@ -2925,6 +2925,90 @@
   height: 100%;
 }
 
+/* The plot is focusable so the coordinate inspector has a keyboard path; without
+   a visible ring that path is undiscoverable. */
+.graph-canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/*
+ * Coordinate read-out.
+ *
+ * Top-centre of the plot, which is the one strip a curve rarely occupies (curves
+ * are drawn from the data, and the top edge is usually the high end of the range).
+ * It is a real DOM element, not SVG text, so the value is announced and the clear
+ * action is a button.
+ */
+.graph-pin-readout {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: rgb(255 255 255 / 96%);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 14%);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: #0f172a;
+}
+
+.graph-pin-curve {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 45%;
+  color: #475569;
+}
+
+.graph-pin-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.graph-pin-clear {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #475569;
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.graph-pin-clear:hover {
+  background: var(--surface-muted);
+  color: var(--danger);
+}
+
+/*
+ * Annotation overlay host: exactly the plot rectangle, so an annotation can never
+ * be drawn over the axis labels and a stroke at the edge is clipped the same way
+ * the curve is.
+ */
+.graph-overlay-host {
+  position: absolute;
+  z-index: 2;
+  overflow: hidden;
+  /* Click-through by default: the canvas underneath keeps pan, zoom and
+     click-to-pin. A drawing tool opts in with `.is-drawing`. */
+  pointer-events: none;
+}
+
 .graph-canvas-empty {
   position: absolute;
   inset: auto 8px 8px;

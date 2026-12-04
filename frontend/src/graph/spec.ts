@@ -416,17 +416,74 @@ export function summariseGraph(spec: GraphSpec): string {
 /** Function names, for the editor's help text. */
 export const FUNCTION_HELP = FUNCTIONS.join(', ')
 
-/** Clamp a view into the supported range without refusing the interaction. */
+/**
+ * Keep a window inside the supported range and usable, without refusing the
+ * interaction.
+ *
+ * Three defects reached the renderer through here, and each is now refused at
+ * the boundary rather than repaired by luck downstream:
+ *
+ * - **Non-finite.** A hostile or corrupted payload could carry `NaN`; every
+ *   projection then yields `NaN` and the SVG path is silently dropped.
+ * - **Degenerate.** `xMin >= xMax` divides by zero in `buildScene`, so the whole
+ *   plot becomes `Infinity`/`NaN` and nothing draws. Holding the wheel on one
+ *   spot reaches it in a few hundred notches.
+ * - **Absurd.** Wider than `maxDomainWidth` is no longer a view of a function:
+ *   at two million units across, a 480 px card is thousands of units per pixel.
+ *
+ * A repaired window is the right answer rather than a rejection, because the
+ * view is display state: a client that scrolled somewhere silly has not made the
+ * mathematics wrong. (A degenerate *domain* is still a validation error — see
+ * `validateGraphSpec` — because that one is mathematics.)
+ */
 export function clampView(view: GraphView): GraphView {
   const limit = GRAPH_LIMITS.maxAbsDomain
-  const clamp = (value: number) => Math.max(-limit, Math.min(limit, value))
-  return {
-    ...view,
-    xMin: clamp(view.xMin),
-    xMax: clamp(view.xMax),
-    yMin: clamp(view.yMin),
-    yMax: clamp(view.yMax),
+  const clamp = (value: number, fallback: number) =>
+    Number.isFinite(value) ? Math.max(-limit, Math.min(limit, value)) : fallback
+
+  const xMin = clamp(view.xMin, DEFAULT_VIEW.xMin)
+  const xMax = clamp(view.xMax, DEFAULT_VIEW.xMax)
+  const yMin = clamp(view.yMin, DEFAULT_VIEW.yMin)
+  const yMax = clamp(view.yMax, DEFAULT_VIEW.yMax)
+
+  const [nextXMin, nextXMax] = clampSpan(xMin, xMax, DEFAULT_VIEW.xMin, DEFAULT_VIEW.xMax)
+  const [nextYMin, nextYMax] = clampSpan(yMin, yMax, DEFAULT_VIEW.yMin, DEFAULT_VIEW.yMax)
+
+  return { ...view, xMin: nextXMin, xMax: nextXMax, yMin: nextYMin, yMax: nextYMax }
+}
+
+function clampSpan(
+  min: number,
+  max: number,
+  fallbackMin: number,
+  fallbackMax: number,
+): [number, number] {
+  const width = max - min
+  if (
+    Number.isFinite(width) &&
+    width >= GRAPH_LIMITS.minDomainWidth &&
+    width <= GRAPH_LIMITS.maxDomainWidth
+  ) {
+    return [min, max]
   }
+
+  const target = Math.min(
+    GRAPH_LIMITS.maxDomainWidth,
+    Math.max(GRAPH_LIMITS.minDomainWidth, Number.isFinite(width) && width > 0 ? width : fallbackMax - fallbackMin),
+  )
+  const rawCentre = (min + max) / 2
+  const centre = Number.isFinite(rawCentre) ? rawCentre : (fallbackMin + fallbackMax) / 2
+  const half = target / 2
+  const limit = GRAPH_LIMITS.maxAbsDomain
+
+  // Growing a window around a centre near the bound must not push a side past it.
+  let lo = Math.max(-limit, centre - half)
+  let hi = Math.min(limit, centre + half)
+  if (hi - lo < GRAPH_LIMITS.minDomainWidth) {
+    lo = fallbackMin
+    hi = fallbackMax
+  }
+  return [lo, hi]
 }
 
 /** A copy safe to put on the wire: no undefined keys, numbers only. */

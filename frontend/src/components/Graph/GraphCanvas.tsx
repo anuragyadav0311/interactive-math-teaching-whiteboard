@@ -4,19 +4,51 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react'
-import { buildScene } from '../../graph/scene.ts'
+import { buildScene, type GraphScene } from '../../graph/scene.ts'
 import { sampleGraph } from '../../graph/sampler.ts'
 import { clampView } from '../../graph/spec.ts'
+import {
+  describeHit,
+  findNearestCurve,
+  formatHit,
+  pointOnCurveAt,
+  sceneTolerance,
+  type CurveHit,
+} from '../../graph/inspect.ts'
 import type { GraphSpec, GraphView } from '../../types/graph.ts'
+
+/**
+ * A pinned coordinate.
+ *
+ * Stored as a curve id plus an `x`, never as a pixel or a frozen `(x, y)` pair:
+ * that is what makes the dot follow its curve through a pan, a zoom, a resize and
+ * a parameter drag. `y` is re-read from the current geometry on every render.
+ */
+export interface PinnedPoint {
+  curveId: string
+  x: number
+  /** Captured at pin time so the read-out can name the curve after a rename. */
+  label: string
+}
+
+/** Geometry handed to an overlay that needs to sit inside the plot. */
+export interface GraphOverlayGeometry {
+  scene: GraphScene
+  /** Plot-local size in scene units; the overlay's coordinate space is 0..width. */
+  width: number
+  height: number
+}
 
 interface GraphCanvasProps {
   spec: GraphSpec
   /** Card size in scene units. The SVG scales with the board, not with this. */
   width: number
   height: number
-  /** False for a read-only viewer: no wheel zoom, no drag pan. */
+  /** False for a read-only viewer: no wheel zoom, no drag pan, no click-to-pin. */
   interactive: boolean
   /** Board zoom, so a pointer delta in screen pixels maps back to scene units. */
   boardZoom: number
@@ -29,10 +61,25 @@ interface GraphCanvasProps {
   onViewPreview?: (view: GraphView) => void
   /** Called at most every 120 ms, plus once when the gesture ends. */
   onViewCommit?: (view: GraphView) => void
+  /**
+   * Drawn above the plot, clipped to it.
+   *
+   * A render prop rather than a node so the overlay receives the *measured*
+   * geometry. Anything that projects between graph coordinates and pixels needs
+   * the same plot box the curves were drawn into, and guessing it from the card's
+   * `placement` was already the cause of one distortion bug.
+   */
+  overlay?: (geometry: GraphOverlayGeometry) => ReactNode
 }
 
 /** Server budget is 10 graph updates/s; 120 ms stays under it with headroom. */
 const COMMIT_INTERVAL_MS = 120
+
+/** Hit radius in screen pixels, converted to scene units at the current zoom. */
+const HIT_TOLERANCE_PX = 14
+
+/** Movement under this many screen pixels is a click, not a pan. */
+const CLICK_SLOP_PX = 3
 
 /**
  * The renderer.
@@ -44,6 +91,15 @@ const COMMIT_INTERVAL_MS = 120
  * The graph is drawn from the canonical spec every time. Nothing rendered is
  * cached across a spec change, which is why a parameter slider needs no special
  * path: the value changes, the sampler runs, the paths are rebuilt.
+ *
+ * Three interactions live here and nowhere else:
+ *
+ * - **Pan and zoom** write `view` through preview/commit, so a drag is one
+ *   revision rather than forty.
+ * - **Inspection** reads the drawn geometry without writing anything. A click
+ *   pins a coordinate; the arrow keys do the same thing for a keyboard user.
+ * - **Overlay** is a slot, not a concern: annotations sit above the plot and
+ *   this component only guarantees they get the right geometry and are clipped.
  */
 export function GraphCanvas({
   spec,
@@ -53,8 +109,11 @@ export function GraphCanvas({
   boardZoom,
   onViewPreview,
   onViewCommit,
+  overlay,
 }: GraphCanvasProps) {
-  const [probe, setProbe] = useState<{ x: number; y: number; px: number; py: number } | null>(null)
+  const [hover, setHover] = useState<CurveHit | null>(null)
+  const [pin, setPin] = useState<PinnedPoint | null>(null)
+  const [keyboardCursor, setKeyboardCursor] = useState<{ x: number; y: number } | null>(null)
 
   /**
    * The scene must be built at the size the SVG is actually rendered at.
@@ -93,7 +152,6 @@ export function GraphCanvas({
   const sceneWidth = box?.width ?? width
   const sceneHeight = box?.height ?? height
 
-
   const sampled = useMemo(
     () => sampleGraph(spec, sceneWidth),
     // Re-sample when the mathematics or the window changes. `spec` identity
@@ -106,7 +164,7 @@ export function GraphCanvas({
     [spec, sampled, sceneWidth, sceneHeight],
   )
 
-  const dragRef = useRef<{ x: number; y: number; view: GraphView } | null>(null)
+  const dragRef = useRef<{ x: number; y: number; view: GraphView; moved: boolean } | null>(null)
   const lastCommitRef = useRef(0)
   const trailingRef = useRef<number | null>(null)
   const pendingRef = useRef<GraphView | null>(null)
@@ -185,109 +243,193 @@ export function GraphCanvas({
     emitView({ ...spec.view, xMin: x.min, xMax: x.max, yMin: y.min, yMax: y.max })
   }
 
+  /** Pointer position in scene units, relative to the SVG's top-left corner. */
+  const toScenePoint = (event: { clientX: number; clientY: number }, element: HTMLElement) => {
+    const rect = element.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return null
+    return {
+      px: ((event.clientX - rect.left) / rect.width) * scene.width,
+      py: ((event.clientY - rect.top) / rect.height) * scene.height,
+    }
+  }
+
+  const hitAt = (px: number, py: number): CurveHit | null =>
+    findNearestCurve({
+      sampled,
+      spec,
+      plot: scene.plot,
+      px,
+      py,
+      tolerance: sceneTolerance(HIT_TOLERANCE_PX, boardZoom),
+    })
+
+  /** Data coordinates → scene-space pixel position inside the SVG. */
+  const toScenePixels = (x: number, y: number) => {
+    const view = spec.view
+    const xSpan = view.xMax - view.xMin
+    const ySpan = view.yMax - view.yMin
+    return {
+      px: scene.plot.x + ((x - view.xMin) / xSpan) * scene.plot.width,
+      py: scene.plot.y + ((view.yMax - y) / ySpan) * scene.plot.height,
+    }
+  }
+
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!interactive || !onViewPreview || event.button !== 0) return
+    if (event.button !== 0) return
     // Panning inside the plot must not reach Excalidraw, which would start a
     // selection rectangle behind the card.
     event.stopPropagation()
     event.preventDefault()
+    setKeyboardCursor(null)
+    if (!interactive || !onViewPreview) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    dragRef.current = { x: event.clientX, y: event.clientY, view: spec.view }
-  }
-
-  /**
-   * The read-out only appears when the pointer is near a drawn curve, not
-   * anywhere in the plot: a value on empty graph paper is a lie about where the
-   * function is.
-   */
-  const handleProbe = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragRef.current) {
-      if (probe) setProbe(null)
-      return
-    }
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (rect.width === 0 || rect.height === 0) return
-    const px = ((event.clientX - rect.left) / rect.width) * scene.width
-    const py = ((event.clientY - rect.top) / rect.height) * scene.height
-    const view = spec.view
-    const xSpan = view.xMax - view.xMin
-    const ySpan = view.yMax - view.yMin
-    const toX = (x: number) => scene.plot.x + ((x - view.xMin) / xSpan) * scene.plot.width
-    const toY = (y: number) => scene.plot.y + ((view.yMax - y) / ySpan) * scene.plot.height
-
-    // Tolerance in screen pixels, converted to scene units at the current zoom.
-    const tolerance = 14 / (boardZoom > 0 ? boardZoom : 1)
-    let best: { x: number; y: number; distance: number } | null = null
-    for (const series of sampled.curves) {
-      for (const run of series.runs) {
-        for (const point of run.points) {
-          if (point.x < view.xMin || point.x > view.xMax) continue
-          const dx = toX(point.x) - px
-          const dy = toY(point.y) - py
-          const distance = Math.hypot(dx, dy)
-          if (distance > tolerance) continue
-          if (!best || distance < best.distance) {
-            best = { x: point.x, y: point.y, distance }
-          }
-        }
-      }
-    }
-    if (!best) {
-      if (probe) setProbe(null)
-      return
-    }
-    setProbe({ x: best.x, y: best.y, px: toX(best.x), py: toY(best.y) })
+    dragRef.current = { x: event.clientX, y: event.clientY, view: spec.view, moved: false }
   }
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
-    if (!drag || !onViewPreview) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (rect.width === 0 || rect.height === 0) return
+    if (drag && onViewPreview) {
+      const scale = boardZoom > 0 ? boardZoom : 1
+      const dxScreen = event.clientX - drag.x
+      const dyScreen = event.clientY - drag.y
+      if (!drag.moved && Math.hypot(dxScreen, dyScreen) < CLICK_SLOP_PX) return
+      drag.moved = true
 
-    const scale = boardZoom > 0 ? boardZoom : 1
-    const dxPx = (event.clientX - drag.x) / scale
-    const dyPx = (event.clientY - drag.y) / scale
-    const xSpan = drag.view.xMax - drag.view.xMin
-    const ySpan = drag.view.yMax - drag.view.yMin
-    const dx = (dxPx / rect.width) * xSpan
-    const dy = (dyPx / rect.height) * ySpan
+      const rect = event.currentTarget.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) return
+      const dxPx = dxScreen / scale
+      const dyPx = dyScreen / scale
+      const xSpan = drag.view.xMax - drag.view.xMin
+      const ySpan = drag.view.yMax - drag.view.yMin
+      const dx = (dxPx / rect.width) * xSpan
+      const dy = (dyPx / rect.height) * ySpan
 
-    emitView({
-      ...drag.view,
-      xMin: drag.view.xMin - dx,
-      xMax: drag.view.xMax - dx,
-      yMin: drag.view.yMin + dy,
-      yMax: drag.view.yMax + dy,
+      emitView({
+        ...drag.view,
+        xMin: drag.view.xMin - dx,
+        xMax: drag.view.xMax - dx,
+        yMin: drag.view.yMin + dy,
+        yMax: drag.view.yMax + dy,
+      })
+      return
+    }
+    if (drag) return
+
+    // Hover preview. Suppressed while a point is pinned: the pin is the answer,
+    // and two badges competing for the same corner is noise.
+    if (pin) return
+    const point = toScenePoint(event, event.currentTarget)
+    if (!point) return
+    const next = hitAt(point.px, point.py)
+    setHover((previous) => {
+      if (!previous && !next) return previous
+      if (previous && next && previous.curveId === next.curveId && previous.x === next.x) {
+        return previous
+      }
+      return next
     })
   }
 
-  const finishPan = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return
+  const finishPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
     dragRef.current = null
-    flushCommit()
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
+    if (drag?.moved) {
+      flushCommit()
+      return
+    }
+    // A click, not a drag: pin the coordinate under the pointer, or clear the pin
+    // when there is no curve there. Blank paper must not produce a point.
+    if (!interactive) return
+    const point = toScenePoint(event, event.currentTarget)
+    if (!point) return
+    const hit = hitAt(point.px, point.py)
+    setHover(null)
+    setPin(hit ? { curveId: hit.curveId, x: hit.x, label: hit.label } : null)
+  }
+
+  /**
+   * The keyboard path to the same information.
+   *
+   * A mouse user hovers; a keyboard user moves a cursor in data space and the
+   * identical hit test runs. Without this the read-out would be reachable only
+   * with a pointer, which is exactly the accessibility gap the card's other
+   * controls were already fixed for.
+   */
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      setKeyboardCursor(null)
+      setHover(null)
+      setPin(null)
+      return
+    }
+    const step = (value: number, delta: number) => value + delta
+    const view = spec.view
+    const stepX = (view.xMax - view.xMin) / 40
+    const stepY = (view.yMax - view.yMin) / 40
+    const start = keyboardCursor ?? {
+      x: (view.xMin + view.xMax) / 2,
+      y: (view.yMin + view.yMax) / 2,
+    }
+    let next: { x: number; y: number } | null = null
+    if (event.key === 'ArrowLeft') next = { x: step(start.x, -stepX), y: start.y }
+    else if (event.key === 'ArrowRight') next = { x: step(start.x, stepX), y: start.y }
+    else if (event.key === 'ArrowUp') next = { x: start.x, y: step(start.y, stepY) }
+    else if (event.key === 'ArrowDown') next = { x: start.x, y: step(start.y, -stepY) }
+    else if (event.key === 'Enter' || event.key === ' ') {
+      if (!hover) return
+      event.preventDefault()
+      setPin({ curveId: hover.curveId, x: hover.x, label: hover.label })
+      return
+    } else {
+      return
+    }
+
+    event.preventDefault()
+    setKeyboardCursor(next)
+    const { px, py } = toScenePixels(next.x, next.y)
+    setHover(hitAt(px, py))
   }
 
   const curveErrors = sampled.curves.filter((curve) => curve.error)
   const empty = !scene.hasContent
 
+  // The pin is resolved against the *current* geometry, so it moves with its
+  // curve instead of staying where it was dropped.
+  const pinned =
+    pin && !empty ? pointOnCurveAt(sampled, pin.curveId, pin.x) : null
+  const pinnedPixels = pinned ? toScenePixels(pinned.x, pinned.y) : null
+
   return (
     <div
       ref={rootRef}
       className={`graph-canvas${interactive ? ' is-interactive' : ''}`}
+      // A read-only card is `pointer-events: none` so the board stays usable
+      // underneath it, but it can still take focus — which is how a viewer
+      // inspects a coordinate without a pointer.
+      tabIndex={interactive ? 0 : -1}
+      aria-label={
+        interactive
+          ? 'Graph plot. Drag to pan, scroll to zoom, click a curve to pin its coordinates. Arrow keys move the inspection cursor, Enter pins, Escape clears.'
+          : 'Graph plot.'
+      }
       onWheel={handleWheel}
       onPointerDown={handlePointerDown}
-      onPointerMove={(event) => {
-        handlePointerMove(event)
-        handleProbe(event)
+      onPointerMove={handlePointerMove}
+      onPointerLeave={() => {
+        if (!dragRef.current) setHover(null)
       }}
-      onPointerLeave={() => setProbe(null)}
-      onPointerUp={finishPan}
-      onPointerCancel={finishPan}
-      onLostPointerCapture={finishPan}
+      onPointerUp={finishPointer}
+      onPointerCancel={finishPointer}
+      onLostPointerCapture={() => {
+        if (dragRef.current) {
+          dragRef.current = null
+          flushCommit()
+        }
+      }}
+      onKeyDown={handleKeyDown}
     >
       <svg
         className="graph-canvas-svg"
@@ -297,7 +439,6 @@ export function GraphCanvas({
         aria-label={describeGraph(spec, empty)}
       >
         <rect x={0} y={0} width={scene.width} height={scene.height} fill="#ffffff" />
-
 
         <defs>
           <clipPath id={`graph-clip-${spec.id}`}>
@@ -363,38 +504,71 @@ export function GraphCanvas({
           ))}
         </g>
 
-        {probe ? (
-          <g className="graph-probe" aria-hidden="true">
-            <line
-              x1={probe.px}
-              y1={scene.plot.y}
-              x2={probe.px}
-              y2={scene.plot.y + scene.plot.height}
-              stroke="#94a3b8"
-              strokeWidth={0.75}
-              strokeDasharray="3 3"
-            />
-            <circle cx={probe.px} cy={probe.py} r={3.2} fill="#4f46e5" stroke="#ffffff" strokeWidth={1.2} />
-            <rect
-              x={Math.min(Math.max(probe.px + 8, scene.plot.x), scene.plot.x + scene.plot.width - 96)}
-              y={Math.min(Math.max(probe.py - 22, scene.plot.y), scene.plot.y + scene.plot.height - 20)}
-              width={92}
-              height={18}
-              rx={4}
-              fill="rgba(15, 23, 42, 0.88)"
-            />
-            <text
-              x={Math.min(Math.max(probe.px + 8, scene.plot.x), scene.plot.x + scene.plot.width - 96) + 6}
-              y={Math.min(Math.max(probe.py - 22, scene.plot.y), scene.plot.y + scene.plot.height - 20) + 12.5}
-              fill="#f8fafc"
-              fontSize={10}
-              fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-            >
-              {`(${probe.x.toFixed(2)}, ${probe.y.toFixed(2)})`}
-            </text>
-          </g>
+        {keyboardCursor ? (
+          <KeyboardCursor
+            point={toScenePixels(keyboardCursor.x, keyboardCursor.y)}
+            plot={scene.plot}
+          />
+        ) : null}
+
+        {!pin && hover ? (
+          <ProbeMarker
+            px={hover.px}
+            py={hover.py}
+            label={formatHit(hover)}
+            plot={scene.plot}
+            muted
+          />
+        ) : null}
+
+        {pinnedPixels && pin ? (
+          <ProbeMarker
+            px={pinnedPixels.px}
+            py={pinnedPixels.py}
+            label={formatHit(pinned ?? { x: pin.x, y: 0 })}
+            plot={scene.plot}
+          />
         ) : null}
       </svg>
+
+      {/*
+        The coordinate read-out, as DOM rather than SVG text.
+        It has to be reachable: a pinned value announced only inside an
+        `aria-hidden` SVG group is invisible to a screen reader, and the clear
+        action needs to be a real button, not a hit region.
+      */}
+      {pin && pinned ? (
+        <div className="graph-pin-readout">
+          <span className="graph-pin-curve">{pin.label}</span>
+          <span className="graph-pin-value">{formatHit(pinned)}</span>
+          <button
+            type="button"
+            className="graph-pin-clear"
+            aria-label="Clear pinned point"
+            title="Clear pinned point"
+            onClick={() => setPin(null)}
+          >
+            ✕
+          </button>
+          <span className="sr-only" role="status">
+            {describeHit({ x: pinned.x, y: pinned.y, label: pin.label })}
+          </span>
+        </div>
+      ) : null}
+
+      {overlay ? (
+        <div
+          className="graph-overlay-host"
+          style={{
+            left: `${scene.plot.x}px`,
+            top: `${scene.plot.y}px`,
+            width: `${scene.plot.width}px`,
+            height: `${scene.plot.height}px`,
+          }}
+        >
+          {overlay({ scene, width: scene.plot.width, height: scene.plot.height })}
+        </div>
+      ) : null}
 
       {empty ? (
         <p className="graph-canvas-empty" role="status">
@@ -404,6 +578,90 @@ export function GraphCanvas({
         </p>
       ) : null}
     </div>
+  )
+}
+
+/** The dashed vertical, dot and coordinate badge shared by hover and pin. */
+function ProbeMarker({
+  px,
+  py,
+  label,
+  plot,
+  muted = false,
+}: {
+  px: number
+  py: number
+  label: string
+  plot: GraphScene['plot']
+  muted?: boolean
+}) {
+  const width = Math.max(72, label.length * 6.2 + 12)
+  const badgeX = Math.min(Math.max(px + 8, plot.x), plot.x + plot.width - width)
+  const badgeY = Math.min(Math.max(py - 22, plot.y), plot.y + plot.height - 20)
+
+  return (
+    <g className={muted ? 'graph-probe is-muted' : 'graph-probe'} aria-hidden="true">
+      <line
+        x1={px}
+        y1={plot.y}
+        x2={px}
+        y2={plot.y + plot.height}
+        stroke="#94a3b8"
+        strokeWidth={0.75}
+        strokeDasharray="3 3"
+      />
+      <circle
+        cx={px}
+        cy={py}
+        r={muted ? 3.2 : 4}
+        fill={muted ? '#4f46e5' : '#4338ca'}
+        fillOpacity={muted ? 0.55 : 1}
+        stroke="#ffffff"
+        strokeWidth={muted ? 1.2 : 1.6}
+      />
+      <rect x={badgeX} y={badgeY} width={width} height={18} rx={4} fill="rgba(15, 23, 42, 0.88)" />
+      <text
+        x={badgeX + 6}
+        y={badgeY + 12.5}
+        fill="#f8fafc"
+        fontSize={10}
+        fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+      >
+        {label}
+      </text>
+    </g>
+  )
+}
+
+/** Where the keyboard inspection cursor is, so the arrow keys are not invisible. */
+function KeyboardCursor({
+  point,
+  plot,
+}: {
+  point: { px: number; py: number }
+  plot: GraphScene['plot']
+}) {
+  if (point.px < plot.x || point.px > plot.x + plot.width) return null
+  if (point.py < plot.y || point.py > plot.y + plot.height) return null
+  return (
+    <g className="graph-inspect-cursor" aria-hidden="true">
+      <line
+        x1={point.px - 6}
+        y1={point.py}
+        x2={point.px + 6}
+        y2={point.py}
+        stroke="#4338ca"
+        strokeWidth={1}
+      />
+      <line
+        x1={point.px}
+        y1={point.py - 6}
+        x2={point.px}
+        y2={point.py + 6}
+        stroke="#4338ca"
+        strokeWidth={1}
+      />
+    </g>
   )
 }
 

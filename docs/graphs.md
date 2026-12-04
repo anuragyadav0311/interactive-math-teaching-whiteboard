@@ -71,10 +71,67 @@ Rules that the validator enforces:
 
 ### `domain` versus `view`
 
-`definition.domain` is the interval the function is *sampled* on. `view` is what is
-*visible*. They are separate on purpose: zooming changes what you look at, not what
-the function is. The sampler draws only over the domain, so panning past it ends the
-curve honestly rather than inventing values.
+They are separate on purpose: zooming changes what you look at, not what the
+function is.
+
+- **`view` is what is visible, and what is sampled.** The renderer samples the
+  window it draws into, so the sample density stays at roughly two samples per
+  scene unit however far you pan or zoom.
+- **`definition.domain` is the authoring interval.** It is the interval the graph
+  is *about*: the window a new card opens with, and the frame "Fit" measures the
+  vertical range over. It is **not a clip** — panning past `x = 10` reveals more
+  of `x²` rather than an empty plot.
+- **Where a curve ends is decided by the function**, never by either interval.
+  `sqrt(x)` stops at `x = 0` and `1/x` breaks at the axis because those samples
+  are non-finite or straddle a pole (see §2 and `graph/sampler.ts`).
+
+Two corrections are recorded here because the earlier wording was wrong and one
+of them was wrong in a way that cost resolution:
+
+1. This document used to say "the sampler draws only over the domain, so panning
+   past it ends the curve honestly". It never did — the shipped renderer has
+   followed the window since M7.4. The sentence described an intention, not the
+   code.
+2. The code then sampled the **union** of the domain and the window, which is
+   worse than either: at a 20-unit window with a declared domain starting at
+   `x = -10`, a pan to `[1000, 1020]` spent 98 % of the sample budget on clipped
+   pixels and left ~18 points across the visible 440 px. `graph/navigation.test.ts`
+   pins the fix.
+
+Neither correction changes a stored specification: no field changed meaning and
+nothing is rewritten on load. A graph authored in M7 draws identically; only the
+points that the clip path already hid are no longer computed.
+
+**View bounds are clamped, not rejected** (§3), and a window that is degenerate or
+non-finite is repaired rather than refused, because the view is display state.
+
+---
+
+## 1a. Coordinate inspection
+
+Clicking (or tabbing to the plot and pressing an arrow key) puts a **pin** on the
+nearest drawn curve and reports `(x, y)`.
+
+- The hit test is against **rendered segments**, not stored samples. Projecting
+  onto a segment and interpolating gives the point the user is actually pointing
+  at; snapping to the nearest sample would drift by a quarter of a pixel at one
+  zoom and by several pixels at another.
+- The tolerance is 14 **screen** pixels, converted through the board zoom, so the
+  target feels the same size at 25 % and at 400 %.
+- A click on blank paper produces **no point**, and a click outside the tolerance
+  produces no point either. There is no coordinate where no curve is drawn.
+- A pin is stored as `(curveId, x)` and its `y` is re-read from the current
+  geometry every render, so it follows its curve through a pan, a zoom, a resize
+  and a parameter drag, and it disappears if the curve stops passing through that
+  `x`.
+- With several curves near the pointer, the nearest wins and the read-out names
+  it (`y = x^2`, or the curve's own label).
+- Display precision adapts to magnitude (about four significant digits); the full
+  value is what assistive text and copying use.
+- The read-out is DOM, not SVG text: it is announced, and the clear action is a
+  real button. `Escape` also clears it.
+- A read-only participant's card is `pointer-events: none` so the board stays
+  usable underneath it; they inspect with the keyboard.
 
 ---
 
