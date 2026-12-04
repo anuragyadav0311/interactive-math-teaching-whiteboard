@@ -115,8 +115,8 @@ export function LoginPage() {
               <p className="eyebrow">Backend Authentication</p>
               <h1>{mode === 'login' ? 'Sign In' : 'Create Account'}</h1>
               <p className="muted-copy">
-                Sign in or register to create persistent classrooms, join via shareable
-                links, and enforce permissions on the server.
+                Sign in or register to create rooms that persist, join through a
+                shareable link, and have permissions enforced by the server.
               </p>
             </div>
 
@@ -159,7 +159,7 @@ export function LoginPage() {
                     Full name <span aria-hidden="true">*</span>
                   </label>
                   <span id="auth-name-hint" className="field-hint">
-                    Shown in classrooms and the student roster.
+                    Shown in rooms and on the participant roster.
                   </span>
                   <input
                     id="auth-name"
@@ -276,8 +276,8 @@ export function LoginPage() {
 
               {mode === 'register' ? (
                 <p className="field-hint">
-                  New accounts are students. Teacher accounts are provisioned by an
-                  administrator.
+                  One account does both: host your own room, or join someone
+                  else&rsquo;s as a participant.
                 </p>
               ) : null}
 

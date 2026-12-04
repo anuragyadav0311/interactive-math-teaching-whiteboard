@@ -992,7 +992,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "senderId": "server",
                             "payload": {
                                 "code": "FORBIDDEN_ACTION",
-                                "message": "Only an admitted student can raise or lower a hand.",
+                                "message": "Only an admitted participant can raise or lower a hand.",
                             },
                         }
                     )

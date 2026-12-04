@@ -171,7 +171,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                     maxLength={80}
                     value={roomTitle}
                     onChange={(e) => setRoomTitle(e.target.value)}
-                    data-missing-msg="Enter a classroom title to create a room."
+                    data-missing-msg="Enter a title for the room."
                     data-short-msg="Classroom title must be at least 3 characters."
                     aria-invalid={titleProps['aria-invalid']}
                     aria-describedby={titleProps['aria-describedby']}
@@ -238,7 +238,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                   enterKeyHint="next"
                   value={joinCodeInput}
                   onChange={(e) => setJoinCodeInput(e.target.value)}
-                  data-missing-msg="Enter a room code or paste a classroom invite link."
+                  data-missing-msg="Enter a room code or paste an invite link."
                   data-short-msg="Room code must be at least 3 characters."
                   aria-invalid={joinCodeProps['aria-invalid']}
                   aria-describedby={joinCodeProps['aria-describedby']}

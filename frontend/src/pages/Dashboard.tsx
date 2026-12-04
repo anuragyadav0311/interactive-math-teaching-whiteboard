@@ -111,7 +111,7 @@ export function DashboardPage() {
           <>
             <search className="room-search-bar">
               <label htmlFor="room-filter-input" className="visually-hidden">
-                Filter classrooms by title, subject, or room code
+                Filter rooms by title, subject, or room code
               </label>
               <input
                 id="room-filter-input"

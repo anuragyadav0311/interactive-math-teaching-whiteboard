@@ -191,14 +191,14 @@ export default function ExcalidrawWrapper({
     <div className={pointerMode ? 'whiteboard is-pointer-mode' : 'whiteboard'}>
       {!canEdit && !isHighlightActive ? (
         <div className="board-readonly-banner" role="status">
-          View only — ask your teacher for write access, or use the highlighter.
+          View only — ask the host for write access, or use the highlighter.
         </div>
       ) : null}
       {desync ? (
         <div className="board-desync-banner" role="alert">
           <strong>
             {desync.kind === 'lost'
-              ? 'The classroom server lost this board'
+              ? 'The server lost this board'
               : 'This board is out of sync'}
           </strong>
           <p>

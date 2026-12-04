@@ -144,7 +144,7 @@ export function HighlightOverlay({
           ? 'highlight-overlay-svg is-interactive'
           : 'highlight-overlay-svg'
       }
-      aria-label="Student personal highlight overlay"
+      aria-label="Participant personal highlight overlay"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={commitDraftStroke}

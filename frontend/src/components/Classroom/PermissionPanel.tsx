@@ -180,7 +180,7 @@ export function PermissionPanel({
                 className="btn btn-secondary btn-sm"
                 onClick={onAddDemoStudent}
               >
-                + Add Demo Student
+                + Add Demo Participant
               </button>
             ) : null}
             <button
