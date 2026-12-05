@@ -171,7 +171,12 @@ export class Stack {
         '--no-sandbox',
         '--disable-crash-reporter',
         '--disable-breakpad',
+        // WebGL through SwiftShader. `--disable-gpu` alone leaves a headless
+        // browser with no WebGL context at all, so a 3D card would report itself
+        // unavailable and every 3D check would pass vacuously.
         '--disable-gpu',
+        '--enable-unsafe-swiftshader',
+        '--use-angle=swiftshader',
         '--disable-dev-shm-usage',
         '--hide-scrollbars',
         '--window-size=1440,900',

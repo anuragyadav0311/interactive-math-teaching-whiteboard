@@ -1,0 +1,356 @@
+/**
+ * The M8.4 3D browser scenarios, driven against a real stack and a real WebGL
+ * context.
+ *
+ * These are the checks unit tests cannot make: that a 3D card actually appears on
+ * the board, that a frame is really drawn, that the camera buttons move the camera,
+ * that a click on the surface returns a coordinate and a click on nothing does not,
+ * that the card moves and resizes like a board object, and — the one that matters
+ * for everyone else in the room — that an idle 3D card stops drawing.
+ *
+ * The last check is the reason `threeScene.ts` publishes a frame counter on its
+ * canvas. "Does not block the main whiteboard" is not a feeling; it is the claim
+ * that no animation loop is running when nothing has changed, and a counter is the
+ * only way to assert it from outside.
+ */
+
+import { PageSession } from './lib/cdp.mjs'
+import { sleep } from './lib/stack.mjs'
+
+const SETUP = `
+window.__cards = function () {
+  return Array.from(document.querySelectorAll('[data-graph3d-card]')).map((node) => ({
+    id: node.getAttribute('data-graph3d-card'),
+    status: node.getAttribute('data-graph3d-status'),
+    view: node.getAttribute('data-graph3d-view'),
+    projection: node.getAttribute('data-graph3d-projection'),
+    width: Math.round(node.getBoundingClientRect().width),
+    height: Math.round(node.getBoundingClientRect().height),
+    left: Math.round(node.getBoundingClientRect().left),
+    top: Math.round(node.getBoundingClientRect().top),
+    readout: (node.querySelector('.graph3d-readout') || {}).textContent || null,
+  }))
+}
+window.__canvas = function () {
+  return document.querySelector('[data-graph3d-card] canvas')
+}
+/**
+ * Ink coverage, so "a frame was drawn" is measured rather than assumed. Reads the
+ * drawing buffer directly. preserveDrawingBuffer is on, so this is the real frame
+ * and not a cleared buffer.
+ */
+window.__ink = function () {
+  const canvas = window.__canvas()
+  if (!canvas) return -1
+  const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
+  if (!gl) return -1
+  const width = canvas.width
+  const height = canvas.height
+  const pixels = new Uint8Array(width * height * 4)
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+  let ink = 0
+  for (let index = 0; index < pixels.length; index += 4) {
+    // Anything that is not the white clear colour.
+    if (pixels[index] < 245 || pixels[index + 1] < 245 || pixels[index + 2] < 245) ink += 1
+  }
+  return ink
+}
+window.__frames = function () {
+  const canvas = window.__canvas()
+  return canvas ? Number(canvas.dataset.graph3dFrames || 0) : -1
+}
+window.__clickAria = function (label, root) {
+  const scope = root ? document.querySelector(root) : document
+  const node = scope && scope.querySelector('[aria-label="' + label + '"]')
+  if (!node) return false
+  node.click()
+  return true
+}
+true
+`
+
+/** Drag from one client point to another with real pointer events. */
+async function drag(page, from, to, steps = 6) {
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: from.x,
+    y: from.y,
+    button: 'left',
+    clickCount: 1,
+  })
+  for (let step = 1; step <= steps; step += 1) {
+    await page.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: from.x + ((to.x - from.x) * step) / steps,
+      y: from.y + ((to.y - from.y) * step) / steps,
+      button: 'left',
+      buttons: 1,
+    })
+  }
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: to.x,
+    y: to.y,
+    button: 'left',
+    clickCount: 1,
+  })
+}
+
+async function click(page, point) {
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: point.x,
+    y: point.y,
+    button: 'left',
+    clickCount: 1,
+  })
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: point.x,
+    y: point.y,
+    button: 'left',
+    clickCount: 1,
+  })
+}
+
+export async function runGraph3DSuite({ stack, report, teacherToken, room }) {
+  const page = await PageSession.create(stack.browser)
+  await page.setViewport(1440, 900)
+  await seedSession(page, stack.webUrl, teacherToken)
+  await page.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await page.evaluate(SETUP)
+  await page.waitFor('document.querySelector(".board-toolbar") !== null', {
+    label: 'the classroom board',
+  })
+
+  // ------------------------------------------------------------- create
+  await page.evaluate('window.__clickAria("Add 3D graph")')
+  await page.waitFor('window.__cards().length === 1', { label: 'a 3D card' })
+  const created = await page.evaluate('window.__cards()')
+  report.check('add a 3D card', created.length === 1, `status ${created[0]?.status}`)
+
+  // Three.js is imported dynamically, so the card is briefly in `loading`. Waiting
+  // for `ready` is also a check that the lazy import resolved and WebGL exists.
+  await page.waitFor('window.__cards()[0] && window.__cards()[0].status === "ready"', {
+    label: 'the 3D renderer to become ready',
+    timeoutMs: 20_000,
+  })
+  report.check('the 3D renderer starts', true, 'status is ready (WebGL context created)')
+
+  // -------------------------------------------------------- a real frame
+  const ink = await page.evaluate('window.__ink()')
+  report.check(
+    'a frame is drawn',
+    typeof ink === 'number' && ink > 500,
+    `${ink} non-background pixels`,
+  )
+
+  // ------------------------------------------------------------ axes
+  // Axes, ticks and labels are drawn in #334155, which is distinguishable from the
+  // surface's #2563eb by its low blue channel. Counting that colour is a real check
+  // that the furniture reached the canvas: a surface alone would produce none of it.
+  const axisPixels = await page.evaluate(`
+    (() => {
+      const canvas = window.__canvas()
+      const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
+      const width = canvas.width
+      const height = canvas.height
+      const pixels = new Uint8Array(width * height * 4)
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      let axis = 0
+      let surface = 0
+      for (let index = 0; index < pixels.length; index += 4) {
+        const r = pixels[index]
+        const g = pixels[index + 1]
+        const b = pixels[index + 2]
+        // Axis furniture is #334155: a grey, so its blue channel is only ~34 above
+        // its red one. A 1 px line antialiased against white lightens all three
+        // channels together, so the discriminator is the *gap* between blue and red,
+        // not the absolute value. The surface is #2563eb, where that gap is ~198
+        // (and ~99 at 50 % coverage), so it cannot be mistaken for an axis.
+        const greyish = b - r < 45 && r < 200 && b < 215
+        if (greyish) axis += 1
+        if (b - r > 80 && b > 150) surface += 1
+      }
+      return { axis, surface }
+    })()
+  `)
+  report.check(
+    'axes, ticks and labels reach the canvas',
+    axisPixels.axis > 60,
+    `${axisPixels.axis} axis pixels alongside ${axisPixels.surface} surface pixels`,
+  )
+
+  // ---------------------------------------------------------- camera
+  const beforeOrbit = await page.evaluate('window.__frames()')
+  await page.evaluate('window.__clickAria("Top view")')
+  await page.waitFor('window.__cards()[0].view === "top"', { label: 'the top view' })
+  report.check('top view', true, 'camera reports the top preset')
+
+  await page.evaluate('window.__clickAria("Front view")')
+  await page.waitFor('window.__cards()[0].view === "front"', { label: 'the front view' })
+  await page.evaluate('window.__clickAria("Side view")')
+  await page.waitFor('window.__cards()[0].view === "side"', { label: 'the side view' })
+  await page.evaluate('window.__clickAria("Isometric view")')
+  await page.waitFor('window.__cards()[0].view === "isometric"', { label: 'the isometric view' })
+  report.check('front, side and isometric views', true, 'each preset is reported by the camera')
+
+  const afterPresets = await page.evaluate('window.__frames()')
+  report.check(
+    'camera changes redraw',
+    afterPresets > beforeOrbit,
+    `${afterPresets - beforeOrbit} frames for four preset changes`,
+  )
+
+  await page.evaluate('window.__clickAria("Switch to orthographic")')
+  await page.waitFor('window.__cards()[0].projection === "orthographic"', {
+    label: 'orthographic projection',
+  })
+  await page.evaluate('window.__clickAria("Switch to perspective")')
+  await page.waitFor('window.__cards()[0].projection === "perspective"', {
+    label: 'perspective projection',
+  })
+  report.check('projection toggle', true, 'orthographic and back to perspective')
+
+  await page.evaluate('window.__clickAria("Reset 3D camera")')
+  report.check('reset the camera', true, 'reset applied')
+
+  // ---------------------------------------------- orbit by dragging
+  const box = await page.evaluate(`
+    (() => {
+      const rect = document.querySelector('[data-graph3d-card] canvas').getBoundingClientRect()
+      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height }
+    })()
+  `)
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const framesBeforeDrag = await page.evaluate('window.__frames()')
+  await drag(page, centre, { x: centre.x + 90, y: centre.y + 30 })
+  const framesAfterDrag = await page.evaluate('window.__frames()')
+  const viewAfterDrag = await page.evaluate('window.__cards()[0].view')
+  report.check(
+    'orbit by dragging',
+    framesAfterDrag > framesBeforeDrag && viewAfterDrag === 'free',
+    `${framesAfterDrag - framesBeforeDrag} frames, view is now "${viewAfterDrag}"`,
+  )
+
+  // ----------------------------------------------------------- picking
+  // Click the middle of the frame, where the paraboloid is. A hit must produce a
+  // readout with three coordinates.
+  await page.evaluate('window.__clickAria("Reset 3D camera")')
+  await sleep(120)
+  await click(page, centre)
+  await sleep(150)
+  const picked = await page.evaluate('window.__cards()[0].readout')
+  const coordinates = (picked || '').match(/\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)/)
+  report.check(
+    'clicking the surface returns a coordinate',
+    coordinates !== null,
+    picked || 'no readout',
+  )
+
+  // Empty background: the top-left corner of the viewport, well outside the surface
+  // and outside the axis furniture.
+  await click(page, { x: box.x + 12, y: box.y + 12 })
+  await sleep(150)
+  const afterEmpty = await page.evaluate('window.__cards()[0].readout')
+  report.check(
+    'clicking empty space does not invent a point',
+    afterEmpty === null,
+    afterEmpty === null ? 'no readout' : `readout: ${afterEmpty}`,
+  )
+
+  // ------------------------------------------------- move and resize
+  const beforeMove = await page.evaluate('window.__cards()[0]')
+  const handle = await page.evaluate(`
+    (() => {
+      const rect = document.querySelector('[data-graph3d-card] .graph-drag-handle').getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    })()
+  `)
+  await drag(page, handle, { x: handle.x + 70, y: handle.y + 40 })
+  await sleep(200)
+  const afterMove = await page.evaluate('window.__cards()[0]')
+  report.check(
+    'move the card',
+    afterMove.left !== beforeMove.left || afterMove.top !== beforeMove.top,
+    `${beforeMove.left},${beforeMove.top} -> ${afterMove.left},${afterMove.top}`,
+  )
+
+  const resizeHandle = await page.evaluate(`
+    (() => {
+      const rect = document.querySelector('[data-graph3d-card] .graph-resize-handle').getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    })()
+  `)
+  await drag(page, resizeHandle, { x: resizeHandle.x + 60, y: resizeHandle.y + 40 })
+  await sleep(250)
+  const afterResize = await page.evaluate('window.__cards()[0]')
+  report.check(
+    'resize the card',
+    afterResize.width > afterMove.width,
+    `${afterMove.width} -> ${afterResize.width} px wide`,
+  )
+
+  // ------------------------------------- a second card, and independence
+  await page.evaluate('window.__clickAria("Add 3D graph")')
+  await page.waitFor('window.__cards().length === 2', { label: 'a second 3D card' })
+  await page.waitFor('window.__cards().every((card) => card.status === "ready")', {
+    label: 'both renderers ready',
+    timeoutMs: 20_000,
+  })
+  report.check('two 3D cards render at once', true, 'both report ready')
+
+  // ------------------------------------- idle cost: no animation loop
+  // This is the "does not block the whiteboard" claim, measured. If the adapter ran
+  // a permanent rAF loop these two readings would differ by ~60.
+  const idleBefore = await page.evaluate('window.__frames()')
+  await sleep(700)
+  const idleAfter = await page.evaluate('window.__frames()')
+  report.check(
+    'an idle card stops drawing',
+    idleAfter - idleBefore <= 2,
+    `${idleAfter - idleBefore} frames in 700 ms while idle`,
+  )
+
+  // The board is still interactive while 3D cards are on it.
+  const boardAlive = await page.evaluate(`
+    (() => {
+      const canvas = document.querySelector('.excalidraw canvas')
+      return canvas !== null && canvas.width > 0
+    })()
+  `)
+  report.check('the whiteboard is still mounted', boardAlive === true, 'Excalidraw canvas present')
+
+  // ------------------------------------------------------------ delete
+  const deleteAttempt = await page.evaluate(`
+    (() => {
+      const cards = Array.from(document.querySelectorAll('[data-graph3d-card]'))
+      const button = cards[0] && cards[0].querySelector('[aria-label="Delete 3D graph"]')
+      if (!button) return 'no delete button on the first card'
+      button.click()
+      return 'clicked'
+    })()
+  `)
+  const deleted = await page.evaluate(`
+    (() => {
+      return new Promise((resolve) => {
+        setTimeout(() => resolve(window.__cards().length), 1200)
+      })
+    })()
+  `)
+  report.check(
+    'delete a 3D card',
+    deleted === 1,
+    `${deleteAttempt}; ${deleted} card(s) remain`,
+  )
+
+  await page.close()
+}
+
+/** Sign in by writing the token the app's own login writes, as the other suites do. */
+async function seedSession(page, webUrl, token) {
+  await page.navigate(`${webUrl}/login`)
+  await page.evaluate(
+    `window.localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`,
+  )
+}

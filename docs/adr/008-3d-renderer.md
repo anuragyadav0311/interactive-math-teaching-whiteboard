@@ -1,6 +1,6 @@
 # ADR-008 — 3D graph renderer
 
-**Status:** accepted. Decided on M8.1 evidence, confirmed by the M8.2 prototype.
+**Status:** accepted and **integrated** (M8.4). Decided on M8.1 evidence, confirmed by the M8.2 prototype, shipped behind one adapter.
 **Date:** 2026-12-05.
 **Supersedes:** ADR-005's 3D line — *"Prototype Plotly.js for standard 3D surfaces;
 use Three.js only where custom 3D geometry/interaction is required"* — for the 3D
@@ -166,6 +166,59 @@ None of the three changes the decision. The first two make the rejection of Math
 *fairer* (it is a capable renderer that renders) and the third sharpens a number that
 was already decisive. What survives is: it does not build on a current three, it costs
 2.11× the bundle, it cannot be picked, and it does not survive context loss.
+
+---
+
+## Integration (M8.4)
+
+The renderer is now in the product. What that added, and what it cost:
+
+| | Measured from `frontend/dist` after the M8.4 build |
+| --- | --- |
+| Entry chunk, before | 780 183 B gzip |
+| Entry chunk, after | 786 302 B gzip (+6 KB: the card, the camera maths, the scene builder) |
+| `three` in the entry chunk | **0 bytes** — verified by grepping the chunk for `WebGLRenderer` |
+| `threeScene` chunk, lazy | **137 110 B gzip**, loaded on the first 3D card |
+| `new Function` in the bundle | still **zero** |
+
+The lazy split is not a claim, it is a build output: `threeScene-*.js` is a separate
+chunk and the entry chunk contains none of it. A lesson with no 3D card downloads
+nothing new.
+
+**Where the pieces went.**
+
+- `graph3d/camera.ts` — orbit, pan, zoom, the four presets, fit-to-range. Pure maths,
+  no renderer, tested without a GPU.
+- `graph3d/buildScene.ts` — a stored scene plus parameter values into positions and
+  indices. Renderer-free, so it runs in a test.
+- `graph3d/threeScene.ts` — **the only file that imports Three.js.** A test asserts
+  that, because the moment a second file imports it the mathematics has moved into a
+  drawing dependency.
+- `components/Graph3D/` — the card and the imperative canvas. The card reuses
+  `.graph-card`, the drag handle and the resize handle, so a 3D card moves and resizes
+  through the same store path as a 2D one.
+
+**Three decisions worth recording.**
+
+1. **Storage: one collection, two kinds.** A `scene-3d` lives in the same `graphs`
+   list as a 2D graph, dispatched by kind at every boundary. Placement, revisions,
+   conflict detection, undo and the socket envelope then work without a second
+   implementation. `isGraphSpec` still narrows to 2D, so every existing 2D code path
+   ignores 3D rather than mishandling it. The cost of that choice showed up once:
+   `graphById` narrowed to 2D and made a 3D card silently undeletable until it was
+   split into a kind-agnostic lookup.
+2. **The camera is per-client and local.** It is component state, not spec state.
+   Writing it on every orbit frame would spam the socket and rewrite a shared scene
+   that two people are looking at from different angles.
+3. **It renders on demand.** There is no permanent `requestAnimationFrame` loop;
+   `requestRender()` schedules exactly one frame. The browser suite asserts an idle
+   card draws **≤2 frames in 700 ms**, which is what "does not block the main
+   whiteboard" means in a room where Excalidraw already owns a loop.
+
+**Still not done, and deliberately:** PDF export of a 3D card (the 2D path is
+untouched and a 3D card is simply not included in an export), a 3D *editor* (a new
+scene opens with a paraboloid; expressions cannot yet be typed in the UI), and
+transparency or intersection highlighting beyond what the surface material does.
 
 ---
 

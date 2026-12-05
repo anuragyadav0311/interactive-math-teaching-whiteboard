@@ -18,6 +18,7 @@
 
 import { Stack, apiRequest } from './lib/stack.mjs'
 import { runAnnotationSuite } from './annotations.spec.mjs'
+import { runGraph3DSuite } from './graph3d.spec.mjs'
 import { runGraphSuite } from './graph.spec.mjs'
 import { runHostingSuite } from './hosting.spec.mjs'
 import { runPolicySuite } from './policy.spec.mjs'
@@ -122,6 +123,19 @@ async function main() {
       teacherToken: hostAuth.access_token,
       studentToken: participantAuth.access_token,
       room,
+    })
+
+    // 3D runs against its own room: the suite creates and deletes cards, and the
+    // graph checks above count cards on the board they share.
+    const sceneRoom = await apiRequest(stack.apiUrl, 'POST', '/rooms', {
+      token: hostAuth.access_token,
+      body: { name: '3D scenes' },
+    })
+    await runGraph3DSuite({
+      stack,
+      report,
+      teacherToken: hostAuth.access_token,
+      room: sceneRoom,
     })
 
     // A second room for the annotation scenarios, created after the graph suite

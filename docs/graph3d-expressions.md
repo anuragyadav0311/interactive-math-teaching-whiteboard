@@ -274,21 +274,25 @@ Every row is a case in the corpus, so none of them can regress silently.
 
 ---
 
-## 7. What M8.3 does not do
+## 7. What M8.3 did not do, and M8.4 has since done
 
-- **No endpoint, no storage, no broadcast.** `backend/app/graph3d/` is a
-  self-contained, fully tested module that nothing routes to yet. Wiring a
-  `scene-3d` into the lesson payload, the WebSocket envelope and the board is M8.4,
-  and it needs the storage decision (a new card kind, or a field on the existing
-  graph collection) that has not been made. The ingress check that a router will
-  call — rate, size, structure — is already written and tested
-  (`validate_scene_event`); only the routing is absent.
-- **No renderer integration.** No Three.js import exists in `frontend/src/graph3d/`,
-  and a test asserts that. The geometry module produces positions and indices; what
-  draws them is ADR-008's business.
-- **No UI.** There is no 3D editor, so nothing in the product can create a scene yet.
-- **No `resolution` in the stored spec decision.** It is per-surface and validated,
-  but whether a teacher may change it is a product question still open from M8.1.
+Kept as written for M8.3, with the outcome noted, because the batch boundary is part
+of the record.
+
+- ~~No endpoint, no storage, no broadcast.~~ **Done in M8.4.** A `scene-3d` lives in
+  the same `graphs` list as a 2D graph, dispatched by kind in
+  `validate_graph_collection`, so placement, revisions, conflicts, undo and the
+  socket envelope all work without a second implementation.
+- ~~No renderer integration.~~ **Done in M8.4.** `graph3d/threeScene.ts` is now the
+  single file that imports Three.js — the purity test asserts *exactly one* importer
+  rather than none, which is the sharper claim.
+- ~~No UI.~~ **Partly done.** A card exists on the board and can be moved, resized,
+  selected and deleted; a new scene opens with a paraboloid. There is still **no
+  editor**, so expressions cannot be typed in the UI yet, which is why the invalid
+  expression path is exercised by the builder and by the server rather than by a
+  browser test.
+- **`resolution` is still per-surface and unexposed.** Whether a teacher may change it
+  remains a product question from M8.1; the validator enforces the range either way.
 
 ---
 
