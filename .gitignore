@@ -32,7 +32,13 @@ Thumbs.db
 
 # Development-only harnesses and captured evidence (never commit)
 scripts/
-prototypes/
 docs/evidence/
 frontend/graph-demo.html
 frontend/src/dev/
+
+# Prototypes are normally throwaway. The one exception is the M8.2 renderer
+# comparison: ADR-008 rests on numbers a reviewer must be able to re-run, so its
+# source is committed (with node_modules/ and dist/ still excluded above). Every
+# other directory under prototypes/ stays ignored.
+prototypes/*
+!prototypes/graph3d-eval/

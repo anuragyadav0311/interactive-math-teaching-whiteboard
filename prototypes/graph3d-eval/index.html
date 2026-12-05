@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>M8.2 — 3D renderer comparison</title>
+    <style>
+      body { margin: 0; background: #fff; font: 12px/1.4 ui-monospace, monospace; }
+      #stage { position: relative; width: 480px; height: 360px; }
+      #host { position: absolute; inset: 0; }
+      /* The annotation layer is a plain 2D canvas above the WebGL canvas. It is
+         identical for both candidates, because it is our code, not theirs. */
+      #overlay { position: absolute; inset: 0; pointer-events: none; }
+      #probe { white-space: pre-wrap; margin: 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div id="host"></div>
+      <canvas id="overlay" width="480" height="360"></canvas>
+    </div>
+    <pre id="probe">pending</pre>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
