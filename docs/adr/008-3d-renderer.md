@@ -215,10 +215,14 @@ nothing new.
    card draws **≤2 frames in 700 ms**, which is what "does not block the main
    whiteboard" means in a room where Excalidraw already owns a loop.
 
+**The editor landed in M8.5.** `Graph3DEditor` covers every object kind, the visible
+range, the axes, parameters and display style, with per-field errors and a preview
+that is the same component the card uses. Parameter sliders live on the card and
+preview without a revision bump.
+
 **Still not done, and deliberately:** PDF export of a 3D card (the 2D path is
-untouched and a 3D card is simply not included in an export), a 3D *editor* (a new
-scene opens with a paraboloid; expressions cannot yet be typed in the UI), and
-transparency or intersection highlighting beyond what the surface material does.
+untouched and a 3D card is simply not included in an export), and transparency or
+intersection highlighting beyond what the surface material already does.
 
 ---
 

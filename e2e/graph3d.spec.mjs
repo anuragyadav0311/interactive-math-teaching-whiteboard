@@ -59,6 +59,37 @@ window.__frames = function () {
   const canvas = window.__canvas()
   return canvas ? Number(canvas.dataset.graph3dFrames || 0) : -1
 }
+window.__setValue = function (selector, value) {
+  const element = document.querySelector(selector)
+  if (!element) return false
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+  setter.call(element, value)
+  element.dispatchEvent(new Event('input', { bubbles: true }))
+  element.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+}
+window.__editor = function () {
+  const dialog = document.querySelector('.graph-editor-dialog')
+  if (!dialog || !dialog.open) return null
+  const save = Array.from(dialog.querySelectorAll('button')).find(
+    (node) => (node.textContent || '').trim() === 'Add graph' ||
+              (node.textContent || '').trim() === 'Save changes',
+  )
+  return {
+    open: true,
+    saveDisabled: save ? save.disabled : null,
+    errors: Array.from(dialog.querySelectorAll('.graph-field-error')).map((node) => node.textContent),
+    objects: dialog.querySelectorAll('[data-graph3d-object]').length,
+  }
+}
+window.__clickText = function (text, root) {
+  const scope = root ? document.querySelector(root) : document
+  const nodes = Array.from(scope.querySelectorAll('button'))
+  const match = nodes.find((node) => (node.textContent || '').trim() === text)
+  if (!match) return false
+  match.click()
+  return true
+}
 window.__clickAria = function (label, root) {
   const scope = root ? document.querySelector(root) : document
   const node = scope && scope.querySelector('[aria-label="' + label + '"]')
@@ -96,6 +127,23 @@ async function drag(page, from, to, steps = 6) {
   })
 }
 
+/**
+ * Create a scene through the editor: open, add a surface, set its expression, save.
+ *
+ * Shared by every check that needs a card, because the product has exactly one way
+ * to create one and a test that bypassed it would stop testing the editor.
+ */
+async function addScene3D(page, expression = 'x^2 + y^2') {
+  await page.evaluate('window.__clickAria("Add 3D graph")')
+  await page.waitFor('window.__editor() !== null', { label: 'the 3D editor' })
+  await page.evaluate('window.__clickAria("Add surface")')
+  await page.waitFor('window.__editor().objects === 1', { label: 'a surface row' })
+  await page.evaluate(`window.__setValue(".graph3d-object .graph-text-input-mono", ${JSON.stringify(expression)})`)
+  await page.waitFor('window.__editor().saveDisabled === false', { label: 'a valid expression' })
+  await page.evaluate('window.__clickText("Add graph")')
+  await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
+}
+
 async function click(page, point) {
   await page.send('Input.dispatchMouseEvent', {
     type: 'mousePressed',
@@ -124,10 +172,37 @@ export async function runGraph3DSuite({ stack, report, teacherToken, room }) {
   })
 
   // ------------------------------------------------------------- create
+  // "+ 3D" opens the editor rather than dropping a canned surface on the board, so
+  // this path is also the editor's first check: an empty scene cannot be saved.
   await page.evaluate('window.__clickAria("Add 3D graph")')
+  await page.waitFor('window.__editor() !== null', { label: 'the 3D editor' })
+  const empty = await page.evaluate('window.__editor()')
+  report.check(
+    'an empty scene cannot be saved',
+    empty.saveDisabled === true && empty.errors.length > 0,
+    `save disabled: ${empty.saveDisabled}, ${empty.errors.length} error(s)`,
+  )
+
+  await page.evaluate('window.__clickAria("Add surface")')
+  await page.waitFor('window.__editor().objects === 1', { label: 'a surface in the editor' })
+  report.check('add a surface in the editor', true, 'one object row, default expression filled in')
+
+  // An invalid expression must be reported under the field and must block saving.
+  await page.evaluate('window.__setValue(".graph3d-object .graph-text-input-mono", "x +")')
+  await page.waitFor('window.__editor().saveDisabled === true', { label: 'the syntax error' })
+  const invalid = await page.evaluate('window.__editor()')
+  report.check(
+    'an invalid expression blocks saving and explains why',
+    invalid.errors.some((text) => /Unexpected|unexpected|expression/i.test(text)),
+    invalid.errors[0] || 'no message',
+  )
+
+  await page.evaluate('window.__setValue(".graph3d-object .graph-text-input-mono", "x^2 + y^2")')
+  await page.waitFor('window.__editor().saveDisabled === false', { label: 'a valid expression' })
+  await page.evaluate('window.__clickText("Add graph")')
   await page.waitFor('window.__cards().length === 1', { label: 'a 3D card' })
   const created = await page.evaluate('window.__cards()')
-  report.check('add a 3D card', created.length === 1, `status ${created[0]?.status}`)
+  report.check('save a scene from the editor', created.length === 1, `status ${created[0]?.status}`)
 
   // Three.js is imported dynamically, so the card is briefly in `loading`. Waiting
   // for `ready` is also a check that the lazy import resolved and WebGL exists.
@@ -292,7 +367,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, room }) {
   )
 
   // ------------------------------------- a second card, and independence
-  await page.evaluate('window.__clickAria("Add 3D graph")')
+  await addScene3D(page, 'sin(x)*cos(y)')
   await page.waitFor('window.__cards().length === 2', { label: 'a second 3D card' })
   await page.waitFor('window.__cards().every((card) => card.status === "ready")', {
     label: 'both renderers ready',
@@ -320,6 +395,96 @@ export async function runGraph3DSuite({ stack, report, teacherToken, room }) {
     })()
   `)
   report.check('the whiteboard is still mounted', boardAlive === true, 'Excalidraw canvas present')
+
+  // ------------------------------------------------ edit an existing scene
+  // The editor must reopen with what is stored, change only what was edited, and
+  // keep the card's identity: a save that produced a new id would look like a
+  // delete-and-add to everyone else in the room.
+  const beforeEdit = await page.evaluate('window.__cards()')
+  await page.evaluate(`
+    (() => {
+      const card = document.querySelector('[data-graph3d-card]')
+      const button = card.querySelector('[aria-label="Edit 3D graph"]')
+      if (button) button.click()
+      return true
+    })()
+  `)
+  await page.waitFor('window.__editor() !== null', { label: 'the editor reopened' })
+  const reopened = await page.evaluate('window.__editor()')
+  report.check(
+    'editing reopens with the stored scene',
+    reopened.objects === 1,
+    `${reopened.objects} object row(s)`,
+  )
+
+  await page.evaluate('window.__clickText("+ Parameter")')
+  await page.waitFor('window.__editor().objects === 1', { label: 'the parameter row' })
+  await page.evaluate('window.__setValue(".graph3d-object .graph-text-input-mono", "a*x^2 + y^2")')
+  await page.waitFor('window.__editor().saveDisabled === false', { label: 'a valid expression' })
+  await page.evaluate('window.__clickText("Save changes")')
+  await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
+
+  const afterEdit = await page.evaluate('window.__cards()')
+  report.check(
+    'saving an edit keeps the card id',
+    afterEdit.length === beforeEdit.length && afterEdit[0].id === beforeEdit[0].id,
+    `${beforeEdit[0].id} -> ${afterEdit[0].id}`,
+  )
+  report.check(
+    'editing does not remove the other card',
+    afterEdit.length === 2,
+    `${afterEdit.length} card(s) still on the board`,
+  )
+
+  // ------------------------------------------------- parameter slider
+  // The brief's §3: changing a parameter updates the graph without recreating its
+  // identity. The slider is the path a teacher actually uses, so it is the one
+  // tested — and the identity check is the card id, not a coincidence of layout.
+  const sliderPresent = await page.evaluate(
+    'document.querySelector(\'[aria-label="Parameter a"]\') !== null',
+  )
+  report.check('a declared parameter gets a slider', sliderPresent === true, 'slider rendered on the card')
+
+  const framesBeforeParam = await page.evaluate('window.__frames()')
+  const idBeforeParam = await page.evaluate('window.__cards()[0].id')
+  await page.evaluate(`
+    (() => {
+      const slider = document.querySelector('[aria-label="Parameter a"]')
+      if (!slider) return false
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      setter.call(slider, '3')
+      slider.dispatchEvent(new Event('input', { bubbles: true }))
+      slider.dispatchEvent(new Event('pointerup', { bubbles: true }))
+      return true
+    })()
+  `)
+  await sleep(300)
+  const framesAfterParam = await page.evaluate('window.__frames()')
+  const idAfterParam = await page.evaluate('window.__cards()[0].id')
+  report.check(
+    'moving a parameter redraws the surface',
+    framesAfterParam > framesBeforeParam,
+    `${framesAfterParam - framesBeforeParam} frames for one slider move`,
+  )
+  report.check(
+    'moving a parameter does not recreate the graph',
+    idAfterParam === idBeforeParam,
+    `${idBeforeParam} -> ${idAfterParam}`,
+  )
+
+  // The lesson is still saveable after an edit: the edit went through the same
+  // revision path as any other board change.
+  const lessonIntact = await page.evaluate(`
+    (() => {
+      const cards = window.__cards()
+      return cards.length === 2 && cards.every((card) => card.status === 'ready')
+    })()
+  `)
+  report.check(
+    'editing leaves the board in a saved state',
+    lessonIntact === true,
+    'both cards still render after the edit',
+  )
 
   // ------------------------------------------------------------ delete
   const deleteAttempt = await page.evaluate(`

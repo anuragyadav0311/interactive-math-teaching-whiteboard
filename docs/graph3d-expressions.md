@@ -286,17 +286,55 @@ of the record.
 - ~~No renderer integration.~~ **Done in M8.4.** `graph3d/threeScene.ts` is now the
   single file that imports Three.js — the purity test asserts *exactly one* importer
   rather than none, which is the sharper claim.
-- ~~No UI.~~ **Partly done.** A card exists on the board and can be moved, resized,
-  selected and deleted; a new scene opens with a paraboloid. There is still **no
-  editor**, so expressions cannot be typed in the UI yet, which is why the invalid
-  expression path is exercised by the builder and by the server rather than by a
-  browser test.
+- ~~No UI.~~ **Done in M8.5.** `components/Graph3D/Graph3DEditor.tsx` edits every
+  object kind, the visible range, the axes, the parameters and the display style,
+  with per-field errors and a live preview. A new scene is now authored rather than
+  seeded with a canned paraboloid.
 - **`resolution` is still per-surface and unexposed.** Whether a teacher may change it
   remains a product question from M8.1; the validator enforces the range either way.
 
 ---
 
-## 8. Where the code lives
+## 8. Domain, range and viewport are three different things
+
+The single most confusing thing about a 3D graph is which number controls what, so
+the three are named here and nowhere else:
+
+| Concept | Where it lives | What it controls | Changing it… |
+| --- | --- | --- | --- |
+| **Mathematical domain** | `object.domain` (surface, plane) or `object.tRange` (curve) | the interval the function is *defined and sampled* on | changes the mathematics: `sqrt(x)` on `[-2,2]` is half a surface |
+| **Visible range** | `definition.range` | how far the axes, grid and ticks extend | changes the workspace, not the function — a surface can end inside it or run past it |
+| **Camera** | component state, per client | where you are looking from and how close | changes nothing mathematical at all |
+
+The rule that follows from the table: **zooming and panning move the camera only.**
+They never write to `domain`, `tRange` or `range`, and a test asserts that editing a
+range leaves the camera untouched for the same reason in reverse. This is why
+`resolution` is a *domain* setting and not a zoom level: it is how finely the
+mathematics is sampled, and it must not change when a teacher scrolls.
+
+## 9. The editor
+
+`Graph3DEditor` is one dialog for create and edit, and it owns a draft — the board is
+updated by the caller on save, so cancelling leaves no trace. Three properties are
+worth stating because they are easy to lose:
+
+- **Errors are attached to fields**, using the server's own codes and messages from
+  `validateScene`. A teacher typing `sin(x` gets the error under that input, not a
+  summary at the bottom of the form.
+- **The preview is the same component the card uses.** There is no preview-mode
+  renderer, so what the editor shows and what the board shows cannot diverge.
+- **Every edit preserves identity.** The operations in `graph3d/editorModel.ts` return
+  a new scene and never touch `id` or `meta`, which is what makes "changing a
+  parameter must update the graph without recreating its identity" a testable
+  property rather than a promise. `editorModel.test.ts` asserts it for parameters,
+  expressions, ranges, styles and sampling.
+
+Parameter sliders live **on the card**, not in the dialog, because a slider is a
+teaching gesture: drag it during a lesson and the surface moves. A drag previews
+without a revision bump and commits on release, so a 200-frame drag is one write, not
+two hundred.
+
+## 10. Where the code lives
 
 | Concern | File |
 | --- | --- |
@@ -305,6 +343,9 @@ of the record.
 | 3D limits | `frontend/src/graph3d/limits.ts`, `backend/app/core/limits.py` |
 | Scene contract (client) | `frontend/src/graph3d/spec.ts` — types plus `validateScene` |
 | Ingress: rate and payload size | `backend/app/graph3d/events.py` |
+| Editor operations (pure) | `frontend/src/graph3d/editorModel.ts` |
+| Editor dialog | `frontend/src/components/Graph3D/Graph3DEditor.tsx` |
+| Camera maths | `frontend/src/graph3d/camera.ts` |
 | Geometry (renderer-free) | `frontend/src/graph3d/evaluate.ts` |
 | Server evaluator and probe | `backend/app/graph3d/evaluate.py`, `backend/app/graph3d/geometry.py` |
 | Scene contract | `backend/app/graph3d/schemas.py` |
