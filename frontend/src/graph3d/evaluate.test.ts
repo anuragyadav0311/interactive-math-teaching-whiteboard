@@ -44,6 +44,30 @@ const corpus = JSON.parse(
     vars: Record<string, number>
     expect: number | string
   }>
+  generated: Array<{
+    kind: Object3DKind
+    expr?: string
+    repeat?: { unit: string; count: number; tail: string }
+    nest?: { depth: number; body: string }
+    expect: 'accept' | 'reject'
+    sexpr?: string
+    code?: string
+  }>
+}
+
+/**
+ * Construct a generated case's expression from the fixture's build rule.
+ *
+ * The excessive-expression cases cannot be written as literals without pasting a
+ * 600-character string into JSON, so the fixture says *how* to build one and both
+ * suites build it the same way. One rule, two implementations, one input.
+ */
+function build(testCase: { repeat?: { unit: string; count: number; tail: string }; nest?: { depth: number; body: string } }): string {
+  if (testCase.repeat) {
+    return testCase.repeat.unit.repeat(testCase.repeat.count) + testCase.repeat.tail
+  }
+  const { depth, body } = testCase.nest!
+  return '('.repeat(depth) + body + ')'.repeat(depth)
 }
 
 /** JSON cannot spell NaN or Infinity, so the fixture spells them as strings. */
@@ -55,23 +79,24 @@ function special(value: number | string): number {
 }
 
 describe('shared 3D corpus — parse', () => {
-  for (const testCase of corpus.parse) {
+  for (const testCase of [...corpus.parse, ...corpus.generated]) {
     const label = `${testCase.kind} ${testCase.expect}: ${JSON.stringify(testCase.expr)}`
 
     it(label, () => {
+      const source = testCase.expr ?? build(testCase)
+      const parameters = 'parameters' in testCase ? testCase.parameters : []
+
       if (testCase.expect === 'accept') {
-        expect(compileExpression(testCase.expr, testCase.kind, testCase.parameters).sexpr).toBe(
-          testCase.sexpr,
-        )
+        expect(compileExpression(source, testCase.kind, parameters).sexpr).toBe(testCase.sexpr)
         return
       }
       let caught: GraphError | null = null
       try {
-        compileExpression(testCase.expr, testCase.kind, testCase.parameters)
+        compileExpression(source, testCase.kind, parameters)
       } catch (error) {
         if (error instanceof ExpressionError) caught = error.detail
       }
-      expect(caught, `${testCase.expr} should have been refused`).not.toBeNull()
+      expect(caught, `${source.slice(0, 40)} should have been refused`).not.toBeNull()
       expect(caught?.code).toBe(testCase.code)
     })
   }

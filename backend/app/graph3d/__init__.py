@@ -11,6 +11,7 @@ importable and testable without a database, a socket or a browser, which is why 
 validation tests are fast and the differential tests can compare numbers directly.
 """
 
+from app.graph3d.events import scene_event_size, validate_scene_event
 from app.graph3d.schemas import (
     SCENE3D_SCHEMA_VERSION,
     SCENE_3D_KIND,
@@ -28,7 +29,9 @@ __all__ = [
     "SUPPORTED_SCENE_KINDS",
     "Scene3DSpec",
     "dump_spec",
+    "scene_event_size",
     "spec_envelope",
+    "validate_scene_event",
     "validate_scene_spec",
     "variables_for_kind",
 ]

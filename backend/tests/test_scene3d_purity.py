@@ -28,6 +28,7 @@ MATH_FILES = [
     BACKEND / "app/graph3d/evaluate.py",
     BACKEND / "app/graph3d/geometry.py",
     BACKEND / "app/graph3d/validate.py",
+    BACKEND / "app/graph3d/events.py",
     BACKEND / "app/graph3d/schemas.py",
 ]
 

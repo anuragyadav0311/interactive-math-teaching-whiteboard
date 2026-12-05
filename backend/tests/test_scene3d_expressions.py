@@ -34,15 +34,35 @@ def _special(value: object) -> float:
     return float(value)  # type: ignore[arg-type]
 
 
+def build(case: dict) -> str:
+    """Construct a case's expression from the fixture's build rule.
+
+    The excessive-expression cases cannot be written as literals without pasting a
+    600-character string into JSON, so the fixture says *how* to build one and both
+    suites build it the same way. One rule, two implementations, one input.
+    """
+    if "repeat" in case:
+        rule = case["repeat"]
+        return rule["unit"] * rule["count"] + rule["tail"]
+    rule = case["nest"]
+    depth = rule["depth"]
+    return "(" * depth + rule["body"] + ")" * depth
+
+
 def _parse(case: dict) -> object:
+    expression = case["expr"] if "expr" in case else build(case)
     return parse_expression(
-        case["expr"],
+        expression,
         case.get("parameters", ()),
         variables_for_kind(case["kind"]),
     )
 
 
-@pytest.mark.parametrize("case", CORPUS["parse"], ids=lambda case: f"{case['kind']}:{case['expr']!r}")
+@pytest.mark.parametrize(
+    "case",
+    CORPUS["parse"] + CORPUS["generated"],
+    ids=lambda case: f"{case['kind']}:{(case.get('expr') or case.get('code') or 'generated')!r}",
+)
 def test_parse_corpus(case: dict) -> None:
     if case["expect"] == "accept":
         assert _parse(case).sexpr == case["sexpr"]
@@ -79,7 +99,7 @@ def test_the_corpus_covers_every_object_kind() -> None:
 
 
 def test_every_reject_case_names_a_code() -> None:
-    for case in CORPUS["parse"]:
+    for case in CORPUS["parse"] + CORPUS["generated"]:
         if case["expect"] == "reject":
             assert case.get("code"), f"{case['expr']!r} is rejected without a code"
 
