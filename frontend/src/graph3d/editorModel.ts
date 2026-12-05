@@ -365,3 +365,33 @@ export function suggestColour(scene: Scene3DSpec): string {
 }
 
 export { newScene3DId }
+
+/**
+ * Advance the local copy of a scene to the revision the server is about to assign.
+ *
+ * The server does not echo a graph update back to its sender, so the sender has to
+ * advance its own copy or the *next* edit will carry a stale `baseRevision` and be
+ * refused as `STALE_GRAPH`. `applyLocalPatch` does exactly this for 2D graphs; a 3D
+ * commit that skipped it made the second resize or slider move revert itself, which
+ * is a bug this function exists to make impossible to reintroduce.
+ *
+ * `baseRevision` is the revision the edit was based on, so the result is
+ * `baseRevision + 1` — never "current + 1", which would drift if two commits raced.
+ */
+export function withNextRevision(
+  spec: Scene3DSpec,
+  baseRevision: number,
+  userId: string,
+  now: string = new Date().toISOString(),
+): Scene3DSpec {
+  return {
+    ...spec,
+    meta: {
+      createdBy: spec.meta?.createdBy ?? '',
+      createdAt: spec.meta?.createdAt ?? '',
+      updatedBy: userId,
+      updatedAt: now,
+      revision: baseRevision + 1,
+    },
+  }
+}

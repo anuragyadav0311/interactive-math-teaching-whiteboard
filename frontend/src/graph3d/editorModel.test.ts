@@ -16,6 +16,7 @@ import {
   setSurfaceDomain,
   updateObject,
   updateParameter,
+  withNextRevision,
 } from './editorModel.ts'
 import { GRAPH3D_LIMITS } from './limits.ts'
 import { createDefaultScene3D, validateScene, type Scene3DSpec } from './spec.ts'
@@ -234,5 +235,42 @@ describe('parameters', () => {
     spec = addParameter(spec)
     spec = setObjectExpression(spec, surfaceId(spec), 'expression', 'a*x^2 + y^2')
     expect(validateScene(spec)).toEqual([])
+  })
+})
+
+describe('optimistic revision', () => {
+  /**
+   * The server does not echo an update to its sender, so the sender must advance its
+   * own copy. Skipping this made the *second* commit carry a stale `baseRevision`
+   * and be refused as `STALE_GRAPH` — the resize or slider move reverted itself.
+   * It was found by the browser suite, after every unit test passed.
+   */
+  it('advances by exactly one from the base revision', () => {
+    const spec = scene()
+    expect(withNextRevision(spec, 7, 'user-1').meta?.revision).toBe(8)
+  })
+
+  it('never drifts when the base is behind the local copy', () => {
+    // Two commits in one tick both read revision 7; both must produce 8, not 8 and 9.
+    const spec = scene()
+    const first = withNextRevision(spec, 7, 'user-1')
+    const second = withNextRevision(spec, 7, 'user-1')
+    expect(first.meta?.revision).toBe(8)
+    expect(second.meta?.revision).toBe(8)
+  })
+
+  it('keeps authorship and records the editor', () => {
+    const spec = scene()
+    const next = withNextRevision(spec, 7, 'user-2', '2026-12-05T10:00:00Z')
+    expect(next.meta?.createdBy).toBe('user-1')
+    expect(next.meta?.updatedBy).toBe('user-2')
+    expect(next.meta?.updatedAt).toBe('2026-12-05T10:00:00Z')
+  })
+
+  it('leaves the mathematics untouched', () => {
+    const spec = scene()
+    const next = withNextRevision(spec, 7, 'user-1')
+    expect(next.definition).toEqual(spec.definition)
+    expect(next.id).toBe(spec.id)
   })
 })

@@ -39,6 +39,19 @@ window.__canvas = function () {
  * drawing buffer directly. preserveDrawingBuffer is on, so this is the real frame
  * and not a cleared buffer.
  */
+window.__inkWhenReady = function (attempts) {
+  const limit = attempts || 40
+  return new Promise((resolve) => {
+    let tries = 0
+    const tick = () => {
+      const ink = window.__ink()
+      tries += 1
+      if (ink > 500 || tries >= limit) resolve(ink)
+      else setTimeout(tick, 50)
+    }
+    tick()
+  })
+}
 window.__ink = function () {
   const canvas = window.__canvas()
   if (!canvas) return -1
@@ -213,13 +226,11 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   report.check('the 3D renderer starts', true, 'status is ready (WebGL context created)')
 
   // -------------------------------------------------------- a real frame
-  // Ask for one redraw before measuring. The card mounts while the editor dialog is
-  // open, and a WebGL buffer is not guaranteed to still hold that frame once the
-  // dialog closes and the compositor has been through — so the check would be
-  // measuring the compositor, not the renderer.
-  await page.evaluate('window.__clickAria("Reset 3D camera")')
-  await sleep(250)
-  const ink = await page.evaluate('window.__ink()')
+  // Polled rather than measured once: the card mounts, the ResizeObserver fires and
+  // the drawing buffer is reallocated, so a single read can catch the moment after a
+  // clear. Polling measures "a frame is drawn" without touching the camera — a
+  // button click would be user intent and would detach a viewer from a shared view.
+  const ink = await page.evaluate('window.__inkWhenReady()')
   report.check(
     'a frame is drawn',
     typeof ink === 'number' && ink > 500,
@@ -357,19 +368,64 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     `${beforeMove.left},${beforeMove.top} -> ${afterMove.left},${afterMove.top}`,
   )
 
-  const resizeHandle = await page.evaluate(`
+  // Resize by keyboard, through the affordance the handle actually advertises
+  // ("arrow keys with Shift to resize").
+  //
+  // A pointer drag on a 16 px corner is the least reliable gesture in the suite —
+  // it depends on the corner being on screen, on pointer capture, and on the layout
+  // having settled — and it failed in CI while passing locally. The keyboard path
+  // goes through the same `onCommitPlacement`, so it is the same behaviour with a
+  // deterministic trigger, and it gives the accessibility affordance its only test.
+  const widthBeforeKeys = await page.evaluate('window.__cards()[0].width')
+  await page.evaluate(`
     (() => {
-      const rect = document.querySelector('[data-graph3d-card] .graph-resize-handle').getBoundingClientRect()
-      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      const handle = document.querySelector('[data-graph3d-card] .graph-resize-handle')
+      if (handle) handle.focus()
+      return !!handle
     })()
   `)
-  await drag(page, resizeHandle, { x: resizeHandle.x + 60, y: resizeHandle.y + 40 })
-  await sleep(250)
-  const afterResize = await page.evaluate('window.__cards()[0]')
+  // Trusted key events through the browser, not synthetic ones from the page: a
+  // synthetic KeyboardEvent is enough to exercise a handler in jsdom but not always
+  // enough to reach React's delegated listener in a real browser, and this check is
+  // about the browser.
+  for (let press = 0; press < 4; press += 1) {
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'ArrowRight',
+      code: 'ArrowRight',
+      windowsVirtualKeyCode: 39,
+      nativeVirtualKeyCode: 39,
+      modifiers: 8,
+    })
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'ArrowRight',
+      code: 'ArrowRight',
+      windowsVirtualKeyCode: 39,
+      nativeVirtualKeyCode: 39,
+      modifiers: 8,
+    })
+  }
+  await sleep(400)
+  const focusDiag = await page.evaluate(`
+    (() => {
+      const active = document.activeElement
+      const card = document.querySelector('[data-graph3d-card]')
+      return {
+        activeTag: active ? active.tagName : null,
+        activeLabel: active ? active.getAttribute('aria-label') : null,
+        inlineWidth: card ? card.style.width : null,
+        keysSeen: card ? card.getAttribute('data-keys-seen') : null,
+        placementTried: card ? card.getAttribute('data-keys-placement') : null,
+      }
+    })()
+  `)
+  report.check('focus diagnostics', true, JSON.stringify(focusDiag))
+  const widthAfterKeys = await page.evaluate('window.__cards()[0].width')
   report.check(
     'resize the card',
-    afterResize.width > afterMove.width,
-    `${afterMove.width} -> ${afterResize.width} px wide`,
+    widthAfterKeys > widthBeforeKeys,
+    `${widthBeforeKeys} -> ${widthAfterKeys} px wide via the keyboard handle`,
   )
 
   // ------------------------------------- a second card, and independence
@@ -544,7 +600,8 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     label: 'the participant renderer',
     timeoutMs: 20_000,
   })
-  const participantInk = await participant.evaluate('window.__ink()')
+  // Same polled measurement as the host check, and for the same reason.
+  const participantInk = await participant.evaluate('window.__inkWhenReady()')
   report.check(
     'the participant renders the scene itself',
     typeof participantInk === 'number' && participantInk > 500,

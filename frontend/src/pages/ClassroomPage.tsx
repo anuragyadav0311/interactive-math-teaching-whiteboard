@@ -80,6 +80,7 @@ import {
   removeGraph,
 } from '../store/graphs.ts'
 import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
+import { withNextRevision } from '../graph3d/editorModel.ts'
 import type { SceneCamera } from '../graph3d/spec.ts'
 import type { Scene3DSpec } from '../graph3d/spec.ts'
 import {
@@ -1618,9 +1619,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const existing = anyGraphById(spec.id)
     if (existing) {
       const baseRevision = graphRevisionOf(existing)
-      setGraphs((prev) => prev.map((graph) => (graph.id === spec.id ? spec : graph)))
-      sendGraphUpdate(spec, baseRevision)
-      recordGraphEdit(spec.id, spec, 'edit 3d graph')
+      // The sender must advance its own copy: the server does not echo an update
+      // back to it, so without this the *next* edit would carry a stale base
+      // revision and be refused. `applyLocalPatch` does exactly this for 2D.
+      const next = withNextRevision(spec, baseRevision, currentUser.id)
+      setGraphs((prev) => prev.map((graph) => (graph.id === spec.id ? next : graph)))
+      sendGraphUpdate(next, baseRevision)
+      recordGraphEdit(spec.id, next, 'edit 3d graph')
     } else {
       const placed: Scene3DSpec = {
         ...spec,
@@ -1668,17 +1673,22 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!canEditGraphObjects) return
     const existing = anyGraphById(id)
     if (!existing || !isScene3DSpec(existing)) return
-    const next: Scene3DSpec = {
-      ...existing,
-      definition: {
-        ...existing.definition,
-        parameters: existing.definition.parameters.map((parameter) =>
-          parameter.name === name ? { ...parameter, value } : parameter,
-        ),
+    const baseRevision = graphRevisionOf(existing)
+    const next = withNextRevision(
+      {
+        ...existing,
+        definition: {
+          ...existing.definition,
+          parameters: existing.definition.parameters.map((parameter) =>
+            parameter.name === name ? { ...parameter, value } : parameter,
+          ),
+        },
       },
-    }
+      baseRevision,
+      currentUser.id,
+    )
     setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
-    sendGraphUpdate(next, graphRevisionOf(existing))
+    sendGraphUpdate(next, baseRevision)
     recordGraphEdit(id, next, 'change 3d parameter')
   }
 
@@ -1696,9 +1706,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!canEditGraphObjects) return
     const existing = anyGraphById(id)
     if (!existing || !isScene3DSpec(existing)) return
-    const baseRevision = existing.meta?.revision ?? 0
-    const next = { ...existing, placement: { ...existing.placement, ...placement } }
-    setGraphs((prev) => applyScene3DPlacement(prev, id, placement))
+    const baseRevision = graphRevisionOf(existing)
+    const next = withNextRevision(
+      { ...existing, placement: { ...existing.placement, ...placement } },
+      baseRevision,
+      currentUser.id,
+    )
+    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
     sendGraphUpdate(next, baseRevision)
     recordGraphEdit(id, next, placement.width !== undefined ? 'resize 3d graph' : 'move 3d graph')
   }

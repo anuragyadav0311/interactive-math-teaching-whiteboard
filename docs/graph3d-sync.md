@@ -104,6 +104,18 @@ The rule the brief asks for — *never silently overwrite a newer server state* 
 enforced in one place, the revision check before every `put_graph`, and it is the
 same code for both kinds.
 
+### The sender must advance its own copy
+
+Because the server does not echo an update to its sender, the sender has to move its
+own `meta.revision` forward or its *next* edit carries a stale base revision. For 2D
+graphs `applyLocalPatch` does this; the 3D commit path originally did not, and the
+result was a card that could be resized once and not twice — the second commit was
+refused as `STALE_GRAPH` and the client reverted to the server's older width.
+
+`withNextRevision` in `graph3d/editorModel.ts` is that rule, named and tested. It
+takes the base revision rather than reading the local one, so two commits in the same
+tick both produce `base + 1` instead of drifting to `base + 2`.
+
 ---
 
 ## 5. Reconnection and recovery
