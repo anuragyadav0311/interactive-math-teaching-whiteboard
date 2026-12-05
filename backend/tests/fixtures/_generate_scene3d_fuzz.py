@@ -1,0 +1,150 @@
+"""Generate the differential fuzz corpus.
+
+    python tests/fixtures/_generate_scene3d_fuzz.py
+
+Writes ``scene3d-fuzz.json``, which ``backend/tests/test_scene3d_fuzz.py`` and
+``frontend/src/graph3d/fuzz.test.ts`` both read. The point is breadth: the curated
+corpus covers the cases a person thought of, and this covers the shapes a random
+walk produces — deep nesting, unary chains, powers of powers, calls around
+products — which is where a precedence rule that differs between two parsers
+actually shows up.
+
+The generator is committed so the fixture can be regenerated, and the fixture is
+committed so neither suite depends on the generator at test time. A fuzz test that
+generates its own inputs in one language is not differential; it is two unrelated
+tests.
+
+Determinism: the seed is fixed and the generator uses ``random.Random(seed)``, so
+regenerating produces the same file. Values are computed here with the *Python*
+evaluator, which is one of the two implementations under test — that is acceptable
+because the test compares with a relative tolerance of 1e-12, so a genuine
+divergence (a different precedence, a different function) fails while a last-bit
+difference between ``libm`` and V8 does not.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+from pathlib import Path
+
+from app.graph3d.evaluate import evaluate
+from app.graph3d.schemas import variables_for_kind
+from app.graphs.parser import parse_expression
+
+SEED = 20261205
+CASES = 160
+FUNCTIONS = ["sin", "cos", "tan", "sqrt", "abs", "ln", "log", "exp", "floor", "ceil"]
+KINDS = ["surface", "curve", "point", "plane"]
+PARAMETERS = ["a", "b", "k"]
+
+
+def number(rng: random.Random) -> str:
+    """A literal that is always inside the numeric-literal limit."""
+    style = rng.choice(["int", "int", "decimal", "exponent"])
+    if style == "int":
+        return str(rng.randint(-9, 9))
+    if style == "decimal":
+        return f"{rng.uniform(-9, 9):.3f}"
+    if style == "exponent":
+        return f"{rng.randint(1, 5)}e{rng.randint(-2, 2)}"
+    return str(rng.randint(-99, 99))
+
+
+def variable(rng: random.Random, kind: str) -> str:
+    variables = variables_for_kind(kind)
+    return rng.choice(variables) if variables else number(rng)
+
+
+def expression(rng: random.Random, kind: str, depth: int = 0) -> str:
+    """Grammar-directed random walk. Always produces something the parser accepts."""
+    if depth >= 4 or rng.random() < 0.28:
+        return rng.choice([number(rng), variable(rng, kind)])
+
+    choice = rng.random()
+    if choice < 0.34:
+        operator = rng.choice(["+", "-", "*", "/", "^"])
+        return f"({expression(rng, kind, depth + 1)} {operator} {expression(rng, kind, depth + 1)})"
+    if choice < 0.50:
+        return f"-{expression(rng, kind, depth + 1)}"
+    if choice < 0.74:
+        function = rng.choice(FUNCTIONS)
+        return f"{function}({expression(rng, kind, depth + 1)})"
+    if choice < 0.86:
+        # Implicit multiplication, which is where the two parsers could disagree
+        # about how `2x` binds.
+        return f"{number(rng)}{variable(rng, kind)}"
+    if choice < 0.94:
+        return rng.choice(["pi", "e"])
+    return rng.choice(PARAMETERS)
+
+
+def point_for(rng: random.Random, kind: str) -> dict[str, float]:
+    variables = variables_for_kind(kind)
+    return {name: round(rng.uniform(-4, 4), 4) for name in variables}
+
+
+def special(value: float) -> float | str:
+    if math.isnan(value):
+        return "NaN"
+    if math.isinf(value):
+        return "Infinity" if value > 0 else "-Infinity"
+    return value
+
+
+def main() -> None:
+    rng = random.Random(SEED)
+    cases: list[dict[str, object]] = []
+
+    attempts = 0
+    while len(cases) < CASES and attempts < CASES * 40:
+        attempts += 1
+        kind = rng.choice(KINDS)
+        raw = expression(rng, kind)
+        if len(raw) > 200:
+            continue
+        parameters = {name: round(rng.uniform(-3, 3), 3) for name in PARAMETERS if rng.random() < 0.4}
+        try:
+            parsed = parse_expression(raw, parameters, variables_for_kind(kind))
+        except Exception:
+            # The generator aims for valid input, but a division by a parameter that
+            # was not declared can still appear. Skip rather than assert: this script
+            # produces data, it does not test.
+            continue
+
+        points = [point_for(rng, kind) for _ in range(3)]
+        values = [special(evaluate(parsed.ast, point, parameters)) for point in points]
+        cases.append(
+            {
+                "kind": kind,
+                "expr": raw,
+                "sexpr": parsed.sexpr,
+                "parameters": parameters,
+                "points": [{"vars": point, "expect": value} for point, value in zip(points, values)],
+            }
+        )
+
+    target = Path(__file__).with_name("scene3d-fuzz.json")
+    target.write_text(
+        json.dumps(
+            {
+                "note": (
+                    "Generated by _generate_scene3d_fuzz.py with seed 20261205. Read by "
+                    "backend/tests/test_scene3d_fuzz.py and frontend/src/graph3d/fuzz.test.ts. "
+                    "Both implementations must agree on the S-expression and on every value, to a "
+                    "relative tolerance of 1e-12 — the tolerance is what separates a real divergence "
+                    "from a last-bit difference between libm and V8."
+                ),
+                "seed": SEED,
+                "cases": cases,
+            },
+            indent=1,
+        )
+        + "\n"
+    )
+    print(f"wrote {len(cases)} cases to {target}")
+
+
+if __name__ == "__main__":
+    main()

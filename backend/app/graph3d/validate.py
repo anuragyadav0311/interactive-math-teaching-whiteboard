@@ -1,0 +1,527 @@
+"""Validation for a ``scene-3d`` card — independent of the client.
+
+The client validates too, because an editor should underline a mistake as it is
+typed. That validation is a convenience. **This is the authority**: nothing is
+stored, broadcast or exported unless it passed here.
+
+The order matters and follows the 2D validator: parameters are checked first, then
+each object's expressions are parsed against the variable set its *kind* implies,
+then the geometry budget is applied, and only then is the scene probed for
+evaluability. Parsing before probing means a malformed expression is reported as a
+syntax error with a position, not as "undefined everywhere".
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Mapping
+
+from pydantic import ValidationError
+
+from app.core import limits
+from app.graph3d import geometry
+from app.graph3d.schemas import (
+    SCENE3D_SCHEMA_VERSION,
+    SUPPORTED_SCENE_KINDS,
+    Scene3DSpec,
+    spec_envelope,
+    variables_for_kind,
+)
+from app.graphs.grammar import (
+    GraphError,
+    ExpressionError,
+    reserved_names_for,
+)
+from app.graphs.parser import Node, parse_expression
+
+# The smallest surface a teacher can meaningfully look at, and the largest we will
+# accept. Kept as module constants so the error messages and the tests quote one
+# number.
+MIN_RESOLUTION = limits.GRAPH3D_MIN_RESOLUTION
+MAX_RESOLUTION = limits.GRAPH3D_MAX_RESOLUTION
+
+
+def _path(prefix: str, parts: tuple[Any, ...]) -> str:
+    path = prefix
+    for part in parts:
+        path = f"{path}[{part}]" if isinstance(part, int) else f"{path}.{part}"
+    return path
+
+
+def _pydantic_errors(error: ValidationError, prefix: str) -> list[GraphError]:
+    """Turn pydantic failures into the same shape the 2D validator emits."""
+    problems: list[GraphError] = []
+    for item in error.errors():
+        location = ".".join(str(part) for part in item["loc"])
+        problems.append(
+            GraphError(
+                code="INVALID_FIELD",
+                message=item["msg"],
+                path=_path(prefix, (location,)) if location else prefix,
+            )
+        )
+    return problems
+
+
+def _check_interval(
+    interval: Any,
+    *,
+    prefix: str,
+    name: str,
+    min_width: float,
+    max_width: float,
+) -> list[GraphError]:
+    errors: list[GraphError] = []
+    path = _path(prefix, (name,))
+    low, high = interval.min, interval.max
+    if not (math.isfinite(low) and math.isfinite(high)):
+        errors.append(
+            GraphError(code="NOT_FINITE", message=f"{name} bounds must be finite.", path=path)
+        )
+        return errors
+    if low >= high:
+        errors.append(
+            GraphError(
+                code="INVALID_DOMAIN",
+                message=f"{name} must satisfy min < max.",
+                path=path,
+            )
+        )
+        return errors
+    width = high - low
+    if width < min_width:
+        errors.append(
+            GraphError(
+                code="INVALID_DOMAIN",
+                message=f"{name} is too narrow (minimum width {min_width:g}).",
+                path=path,
+            )
+        )
+    if width > max_width:
+        errors.append(
+            GraphError(
+                code="INVALID_DOMAIN",
+                message=f"{name} is too wide (maximum width {max_width:g}).",
+                path=path,
+            )
+        )
+    if abs(low) > limits.GRAPH3D_MAX_ABS_COORDINATE or abs(high) > limits.GRAPH3D_MAX_ABS_COORDINATE:
+        errors.append(
+            GraphError(
+                code="OUT_OF_RANGE",
+                message=(
+                    f"{name} must stay within +/-{limits.GRAPH3D_MAX_ABS_COORDINATE:g}."
+                ),
+                path=path,
+            )
+        )
+    return errors
+
+
+def _parse(
+    expression: str,
+    *,
+    kind: str,
+    parameters: frozenset[str],
+    prefix: str,
+    field: str,
+) -> tuple[Node | None, GraphError | None]:
+    try:
+        parsed = parse_expression(expression, parameters, variables_for_kind(kind))
+        return parsed.ast, None
+    except ExpressionError as error:
+        return None, GraphError(
+            code=error.error.code,
+            message=error.error.message,
+            position=error.error.position,
+            length=error.error.length,
+            path=_path(prefix, (field,)),
+        )
+
+
+def validate_scene_spec(raw: Any, *, prefix: str = "scene") -> list[GraphError]:
+    """Validate one 3D scene. Returns every problem found, not just the first."""
+    identifier, version, kind = spec_envelope(raw)
+    if identifier is None:
+        return [
+            GraphError(
+                code="MISSING_FIELD",
+                message="A 3D scene needs a string id.",
+                path=_path(prefix, ("id",)),
+            )
+        ]
+    if version is None or version != SCENE3D_SCHEMA_VERSION:
+        return [
+            GraphError(
+                code="UNSUPPORTED_SCHEMA_VERSION",
+                message=(
+                    f"Unsupported schemaVersion {version!r}; this server understands "
+                    f"version {SCENE3D_SCHEMA_VERSION}."
+                ),
+                path=_path(prefix, ("schemaVersion",)),
+            )
+        ]
+    if kind not in SUPPORTED_SCENE_KINDS:
+        return [
+            GraphError(
+                code="UNSUPPORTED_SCENE_KIND",
+                message=f"Unsupported scene kind {kind!r}.",
+                path=_path(prefix, ("kind",)),
+            )
+        ]
+
+    try:
+        spec = Scene3DSpec.model_validate(raw)
+    except ValidationError as error:
+        return _pydantic_errors(error, prefix)
+
+    errors: list[GraphError] = []
+    definition = spec.definition
+    definition_path = _path(prefix, ("definition",))
+
+    # --- visible range ----------------------------------------------------
+    # Iterated as a literal tuple rather than through `getattr`, so this file never
+    # reaches a name that came from data — even though the names here are constants.
+    for axis, interval in (
+        ("x", definition.range.x),
+        ("y", definition.range.y),
+        ("z", definition.range.z),
+    ):
+        errors.extend(
+            _check_interval(
+                interval,
+                prefix=_path(definition_path, ("range",)),
+                name=axis,
+                min_width=limits.GRAPH3D_MIN_RANGE_WIDTH,
+                max_width=limits.GRAPH3D_MAX_RANGE_WIDTH,
+            )
+        )
+
+    # --- parameters -------------------------------------------------------
+    if len(definition.parameters) > limits.GRAPH_MAX_PARAMETERS:
+        errors.append(
+            GraphError(
+                code="TOO_MANY_PARAMETERS",
+                message=f"A scene may declare at most {limits.GRAPH_MAX_PARAMETERS} parameters.",
+                path=_path(definition_path, ("parameters",)),
+            )
+        )
+
+    # A parameter name is judged against the variables of the object kinds that
+    # exist in *this* scene, not against every variable the app knows: a 2D lesson
+    # with a parameter called `y` must keep validating, and so must a 3D scene whose
+    # only object is a curve with a parameter called `x`.
+    scene_variables: set[str] = set()
+    for item in definition.objects:
+        scene_variables.update(variables_for_kind(item.kind))
+    reserved = reserved_names_for(tuple(sorted(scene_variables)))
+
+    seen_parameters: set[str] = set()
+    bindings: dict[str, float] = {}
+    for index, parameter in enumerate(definition.parameters):
+        parameter_path = _path(definition_path, ("parameters", index))
+        if parameter.name in reserved:
+            errors.append(
+                GraphError(
+                    code="RESERVED_IDENTIFIER",
+                    message=f"{parameter.name!r} is reserved and cannot be a parameter.",
+                    path=_path(parameter_path, ("name",)),
+                )
+            )
+        if parameter.name in seen_parameters:
+            errors.append(
+                GraphError(
+                    code="DUPLICATE_PARAMETER",
+                    message=f"Parameter {parameter.name!r} is declared twice.",
+                    path=_path(parameter_path, ("name",)),
+                )
+            )
+        seen_parameters.add(parameter.name)
+        bindings[parameter.name] = parameter.value
+        if (
+            not math.isfinite(parameter.value)
+            or abs(parameter.value) > limits.GRAPH_MAX_PARAM_MAGNITUDE
+        ):
+            errors.append(
+                GraphError(
+                    code="OUT_OF_RANGE",
+                    message=(
+                        f"Parameter {parameter.name!r} must be finite and within "
+                        f"+/-{limits.GRAPH_MAX_PARAM_MAGNITUDE:g}."
+                    ),
+                    path=_path(parameter_path, ("value",)),
+                )
+            )
+
+    # --- objects ----------------------------------------------------------
+    if len(definition.objects) == 0:
+        errors.append(
+            GraphError(
+                code="MISSING_FIELD",
+                message="A scene needs at least one object.",
+                path=_path(definition_path, ("objects",)),
+            )
+        )
+    if len(definition.objects) > limits.GRAPH3D_MAX_OBJECTS_PER_SCENE:
+        errors.append(
+            GraphError(
+                code="TOO_MANY_OBJECTS",
+                message=(
+                    f"A scene may hold at most {limits.GRAPH3D_MAX_OBJECTS_PER_SCENE} objects."
+                ),
+                path=_path(definition_path, ("objects",)),
+            )
+        )
+
+    surfaces = sum(1 for item in definition.objects if item.kind == "surface")
+    if surfaces > limits.GRAPH3D_MAX_SURFACES_PER_SCENE:
+        errors.append(
+            GraphError(
+                code="TOO_MANY_SURFACES",
+                message=(
+                    f"A scene may hold at most {limits.GRAPH3D_MAX_SURFACES_PER_SCENE} "
+                    "surfaces; each one is a full grid."
+                ),
+                path=_path(definition_path, ("objects",)),
+            )
+        )
+
+    seen_objects: set[str] = set()
+    surface_resolutions: list[int] = []
+    curve_sample_counts: list[int] = []
+
+    for index, item in enumerate(definition.objects):
+        object_path = _path(definition_path, ("objects", index))
+        if item.id in seen_objects:
+            errors.append(
+                GraphError(
+                    code="DUPLICATE_OBJECT_ID",
+                    message=f"Object id {item.id!r} is used twice.",
+                    path=_path(object_path, ("id",)),
+                )
+            )
+        seen_objects.add(item.id)
+
+        if item.kind in ("surface", "plane"):
+            errors.extend(
+                _check_interval(
+                    item.domain.x,
+                    prefix=_path(object_path, ("domain",)),
+                    name="x",
+                    min_width=limits.GRAPH3D_MIN_RANGE_WIDTH,
+                    max_width=limits.GRAPH3D_MAX_RANGE_WIDTH,
+                )
+            )
+            errors.extend(
+                _check_interval(
+                    item.domain.y,
+                    prefix=_path(object_path, ("domain",)),
+                    name="y",
+                    min_width=limits.GRAPH3D_MIN_RANGE_WIDTH,
+                    max_width=limits.GRAPH3D_MAX_RANGE_WIDTH,
+                )
+            )
+            ast, problem = _parse(
+                item.expression,
+                kind=item.kind,
+                parameters=frozenset(bindings),
+                prefix=object_path,
+                field="expression",
+            )
+            if problem is not None:
+                errors.append(problem)
+            elif item.kind == "surface":
+                surface_resolutions.append(item.resolution)
+                errors.extend(_check_surface_resolution(item.resolution, object_path))
+                if _coverage_is_zero(item, ast, bindings):
+                    errors.append(
+                        GraphError(
+                            code="EMPTY_SURFACE",
+                            message=(
+                                "This surface has no defined value anywhere on its domain, "
+                                "so it would draw nothing."
+                            ),
+                            path=_path(object_path, ("expression",)),
+                        )
+                    )
+
+        elif item.kind == "curve":
+            errors.extend(
+                _check_interval(
+                    item.tRange,
+                    prefix=object_path,
+                    name="tRange",
+                    min_width=limits.GRAPH3D_MIN_RANGE_WIDTH,
+                    max_width=limits.GRAPH3D_MAX_RANGE_WIDTH,
+                )
+            )
+            if not (
+                limits.GRAPH3D_MIN_CURVE_SAMPLES <= item.samples <= limits.GRAPH3D_MAX_CURVE_SAMPLES
+            ):
+                errors.append(
+                    GraphError(
+                        code="OUT_OF_RANGE",
+                        message=(
+                            f"samples must be between {limits.GRAPH3D_MIN_CURVE_SAMPLES} and "
+                            f"{limits.GRAPH3D_MAX_CURVE_SAMPLES}."
+                        ),
+                        path=_path(object_path, ("samples",)),
+                    )
+                )
+            else:
+                curve_sample_counts.append(item.samples)
+            parsed_components: list[Node] = []
+            for field, expression in (("x", item.x), ("y", item.y), ("z", item.z)):
+                ast, problem = _parse(
+                    expression,
+                    kind="curve",
+                    parameters=frozenset(bindings),
+                    prefix=object_path,
+                    field=field,
+                )
+                if problem is not None:
+                    errors.append(problem)
+                elif ast is not None:
+                    parsed_components.append(ast)
+            if len(parsed_components) == 3 and _curve_is_empty(item, parsed_components, bindings):
+                errors.append(
+                    GraphError(
+                        code="EMPTY_CURVE",
+                        message=(
+                            "This curve has no defined point anywhere on its interval, "
+                            "so it would draw nothing."
+                        ),
+                        path=_path(object_path, ("x",)),
+                    )
+                )
+
+        elif item.kind == "point":
+            parsed_components = []
+            for field, expression in (("x", item.x), ("y", item.y), ("z", item.z)):
+                ast, problem = _parse(
+                    expression,
+                    kind="point",
+                    parameters=frozenset(bindings),
+                    prefix=object_path,
+                    field=field,
+                )
+                if problem is not None:
+                    errors.append(problem)
+                elif ast is not None:
+                    parsed_components.append(ast)
+            if len(parsed_components) == 3:
+                probe = geometry.probe_point(tuple(parsed_components), bindings)  # type: ignore[arg-type]
+                if probe.values is None and probe.reason == "undefined":
+                    errors.append(
+                        GraphError(
+                            code="EMPTY_POINT",
+                            message="This point has no finite coordinate.",
+                            path=_path(object_path, ("x",)),
+                        )
+                    )
+                elif probe.values is None and probe.reason == "out-of-range":
+                    errors.append(
+                        GraphError(
+                            code="OUT_OF_RANGE",
+                            message=(
+                                "This point lies outside "
+                                f"+/-{limits.GRAPH3D_MAX_ABS_COORDINATE:g}."
+                            ),
+                            path=_path(object_path, ("x",)),
+                        )
+                    )
+
+    # --- aggregate geometry budget ---------------------------------------
+    estimate = geometry.estimate_geometry(
+        surfaces=surface_resolutions, curve_samples=curve_sample_counts
+    )
+    if estimate["vertices"] > limits.GRAPH3D_MAX_TOTAL_VERTICES:
+        errors.append(
+            GraphError(
+                code="TOO_MUCH_GEOMETRY",
+                message=(
+                    f"This scene would build {estimate['vertices']} vertices; the limit is "
+                    f"{limits.GRAPH3D_MAX_TOTAL_VERTICES}. Lower a surface's resolution."
+                ),
+                path=_path(definition_path, ("objects",)),
+            )
+        )
+    elif estimate["triangles"] > limits.GRAPH3D_MAX_TOTAL_TRIANGLES:
+        errors.append(
+            GraphError(
+                code="TOO_MUCH_GEOMETRY",
+                message=(
+                    f"This scene would build {estimate['triangles']} triangles; the limit is "
+                    f"{limits.GRAPH3D_MAX_TOTAL_TRIANGLES}."
+                ),
+                path=_path(definition_path, ("objects",)),
+            )
+        )
+
+    # --- camera -----------------------------------------------------------
+    camera = definition.camera
+    if not all(
+        math.isfinite(value)
+        for value in (*camera.position, *camera.target, *camera.up)
+    ):
+        errors.append(
+            GraphError(
+                code="NOT_FINITE",
+                message="Camera position, target and up must be finite.",
+                path=_path(prefix, ("definition", "camera")),
+            )
+        )
+    elif camera.position == camera.target:
+        errors.append(
+            GraphError(
+                code="INVALID_CAMERA",
+                message="Camera position and target must differ.",
+                path=_path(prefix, ("definition", "camera")),
+            )
+        )
+    elif camera.up == (0.0, 0.0, 0.0):
+        errors.append(
+            GraphError(
+                code="INVALID_CAMERA",
+                message="Camera up vector cannot be zero.",
+                path=_path(prefix, ("definition", "camera", "up")),
+            )
+        )
+
+    return errors
+
+
+def _check_surface_resolution(resolution: int, prefix: str) -> list[GraphError]:
+    if MIN_RESOLUTION <= resolution <= MAX_RESOLUTION:
+        return []
+    return [
+        GraphError(
+            code="OUT_OF_RANGE",
+            message=f"resolution must be between {MIN_RESOLUTION} and {MAX_RESOLUTION}.",
+            path=_path(prefix, ("resolution",)),
+        )
+    ]
+
+
+def _coverage_is_zero(item: Any, ast: Node | None, bindings: Mapping[str, float]) -> bool:
+    if ast is None:
+        return False
+    probe = geometry.probe_surface(
+        ast,
+        x_min=item.domain.x.min,
+        x_max=item.domain.x.max,
+        y_min=item.domain.y.min,
+        y_max=item.domain.y.max,
+        parameters=dict(bindings),
+    )
+    return probe.summary.all_undefined
+
+
+def _curve_is_empty(item: Any, components: list[Node], bindings: Mapping[str, float]) -> bool:
+    probe = geometry.probe_curve(
+        (components[0], components[1], components[2]),
+        t_min=item.tRange.min,
+        t_max=item.tRange.max,
+        parameters=dict(bindings),
+    )
+    return probe.summary.all_undefined

@@ -1,0 +1,221 @@
+"""3D scene contracts — the Python mirror of ``frontend/src/graph3d/spec.ts``.
+
+A ``scene-3d`` is a *new card kind*, not a variant of ``cartesian-function-2d``.
+That decision is in ``docs/adr/008-3d-renderer.md`` and it is what keeps M7's
+contract untouched: a 2D graph is still exactly what it was, and a 3D scene is a
+separate object with its own schema version, its own limits and its own validation
+module.
+
+Field names are camelCase for the same reason they are in ``app.graphs.schemas``:
+the spec is a wire contract that travels on HTTP and inside the camelCase
+WebSocket envelope, while the lesson payload around it stays snake_case.
+
+Nothing here evaluates an expression. Evaluation lives in
+``app.graph3d.evaluate`` and is used only by the bounded probe in
+``app.graph3d.geometry``, which exists to answer "is this expression evaluable at
+all" — never to produce pixels.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal, Union
+
+from pydantic import BaseModel, ConfigDict, Field
+
+SCENE3D_SCHEMA_VERSION = 1
+SCENE_3D_KIND = "scene-3d"
+SUPPORTED_SCENE_KINDS: frozenset[str] = frozenset({SCENE_3D_KIND})
+
+SCENE_ID_PATTERN = r"^scn_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+OBJECT_ID_PATTERN = r"^obj_[A-Za-z0-9_-]{1,32}$"
+COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
+PARAMETER_NAME_PATTERN = r"^[a-z][a-z0-9_]{0,15}$"
+
+
+class _Strict(BaseModel):
+    """Reject unknown keys: a typo must be a 422, not a silently dropped field."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class SceneInterval(_Strict):
+    min: float
+    max: float
+
+
+class PlanarInterval(_Strict):
+    """A domain on the `x`/`y` plane. Surfaces and planes both use one."""
+
+    x: SceneInterval
+    y: SceneInterval
+
+
+class SceneRange3(_Strict):
+    """The visible box. Display state, not mathematics — it never decides geometry."""
+
+    x: SceneInterval
+    y: SceneInterval
+    z: SceneInterval
+
+
+class SceneParameter(_Strict):
+    name: str = Field(pattern=PARAMETER_NAME_PATTERN)
+    value: float
+    min: float | None = None
+    max: float | None = None
+    step: float | None = Field(default=None, gt=0)
+
+
+class ObjectStyle(_Strict):
+    color: str = Field(pattern=COLOR_PATTERN)
+    opacity: float = Field(default=1.0, ge=0.05, le=1.0)
+    wireframe: bool = False
+
+
+class _ObjectBase(_Strict):
+    id: str = Field(pattern=OBJECT_ID_PATTERN)
+    label: str | None = Field(default=None, max_length=80)
+    visible: bool = True
+    style: ObjectStyle
+
+
+class SurfaceObject(_ObjectBase):
+    """``z = f(x, y)`` over its own domain, on its own grid."""
+
+    kind: Literal["surface"]
+    expression: str = Field(min_length=1, max_length=512)
+    domain: PlanarInterval
+    resolution: int
+
+
+class CurveObject(_ObjectBase):
+    """A parametric curve: three expressions in ``t``, plus the interval of ``t``."""
+
+    kind: Literal["curve"]
+    x: str = Field(min_length=1, max_length=512)
+    y: str = Field(min_length=1, max_length=512)
+    z: str = Field(min_length=1, max_length=512)
+    tRange: SceneInterval
+    samples: int
+
+
+class PointObject(_ObjectBase):
+    """A fixed coordinate. Three expressions with no variable in scope."""
+
+    kind: Literal["point"]
+    x: str = Field(min_length=1, max_length=512)
+    y: str = Field(min_length=1, max_length=512)
+    z: str = Field(min_length=1, max_length=512)
+
+
+class PlaneObject(_ObjectBase):
+    """A plane as ``z = f(x, y)``, evaluated at four corners."""
+
+    kind: Literal["plane"]
+    expression: str = Field(min_length=1, max_length=512)
+    domain: PlanarInterval
+
+
+SceneObject = Annotated[
+    Union[SurfaceObject, CurveObject, PointObject, PlaneObject],
+    Field(discriminator="kind"),
+]
+
+
+class SceneCamera(_Strict):
+    """Per-client view state. The server stores a default; it never broadcasts a
+    camera unless the host pushes one (see the M8.1 contract, §camera policy)."""
+
+    position: tuple[float, float, float]
+    target: tuple[float, float, float]
+    up: tuple[float, float, float] = (0.0, 0.0, 1.0)
+    projection: Literal["perspective", "orthographic"] = "perspective"
+    fov: float = Field(default=45.0, gt=0, le=120)
+
+
+class SceneAxes(_Strict):
+    show: bool = True
+    grid: bool = True
+    labels: bool = True
+    ticks: bool = True
+
+
+class SceneDefinition(_Strict):
+    range: SceneRange3
+    parameters: list[SceneParameter] = Field(default_factory=list)
+    objects: list[SceneObject]
+    camera: SceneCamera
+    axes: SceneAxes = Field(default_factory=SceneAxes)
+
+
+class ScenePlacement(_Strict):
+    x: float = Field(ge=-1_000_000, le=1_000_000)
+    y: float = Field(ge=-1_000_000, le=1_000_000)
+    width: float = Field(ge=240, le=4000)
+    height: float = Field(ge=180, le=4000)
+    zIndex: int = Field(ge=0, le=1000)
+
+
+class SceneMeta(_Strict):
+    createdBy: str = Field(max_length=36)
+    createdAt: str
+    updatedBy: str | None = Field(default=None, max_length=36)
+    updatedAt: str | None = None
+    revision: int = Field(ge=1)
+
+
+class Scene3DSpec(_Strict):
+    """One 3D card. ``meta`` is optional inbound and always server-authored."""
+
+    id: str = Field(pattern=SCENE_ID_PATTERN)
+    schemaVersion: int = SCENE3D_SCHEMA_VERSION
+    kind: str
+    definition: SceneDefinition
+    placement: ScenePlacement
+    meta: SceneMeta | None = None
+
+
+def dump_spec(spec: Scene3DSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
+    """Canonical stored/broadcast form: the model plus server-authored metadata."""
+    payload = spec.model_dump(mode="json", exclude={"meta"})
+    payload["meta"] = meta
+    return payload
+
+
+def spec_envelope(raw: Any) -> tuple[str | None, int | None, str | None]:
+    """Cheaply read ``(id, schemaVersion, kind)`` from an untrusted mapping.
+
+    Same purpose as the 2D version: an unknown kind must be recognisable as
+    *opaque* rather than malformed, so an older client can carry a newer scene
+    through a save without destroying it.
+    """
+    if not isinstance(raw, dict):
+        return None, None, None
+    identifier = raw.get("id")
+    version = raw.get("schemaVersion")
+    kind = raw.get("kind")
+    return (
+        identifier if isinstance(identifier, str) else None,
+        version if isinstance(version, int) and not isinstance(version, bool) else None,
+        kind if isinstance(kind, str) else None,
+    )
+
+
+# Which variable names each object kind may reference. Quoted from
+# `app.graphs.grammar` so the parser, the validator and the docs cannot disagree.
+def variables_for_kind(kind: str) -> tuple[str, ...]:
+    from app.graphs.grammar import (
+        VARIABLES_CURVE,
+        VARIABLES_POINT,
+        VARIABLES_SURFACE,
+    )
+
+    if kind == "surface":
+        return VARIABLES_SURFACE
+    if kind == "plane":
+        return VARIABLES_SURFACE
+    if kind == "curve":
+        return VARIABLES_CURVE
+    if kind == "point":
+        return VARIABLES_POINT
+    raise ValueError(f"unknown object kind {kind!r}")

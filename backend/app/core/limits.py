@@ -153,6 +153,78 @@ GRAPH_ANNOTATION_MAX_COORDINATE = _env_float(
 )
 GRAPH_ANNOTATION_EVENT_MAX_BYTES = _env_int("GRAPH_ANNOTATION_EVENT_MAX_BYTES", 32_000)
 
+# --- 3D scenes (M8.3) ----------------------------------------------------------
+#
+# A `scene-3d` is a different card from a 2D graph and gets its own budget. The
+# expression-shape limits (chars, AST nodes, AST depth, parameter count and
+# magnitude, numeric literal) are deliberately *shared* with the 2D section above:
+# it is one grammar, so a second set of numbers would be a second grammar.
+#
+# The new numbers are about geometry. A surface is a grid, so its cost is
+# resolution^2 and it grows fast: 192^2 is 36 864 vertices and ~73 k triangles for
+# ONE object. The ceilings below are what stops four of those from arriving in one
+# payload.
+
+GRAPH3D_MAX_OBJECTS_PER_SCENE = _env_int("GRAPH3D_MAX_OBJECTS_PER_SCENE", 8)
+GRAPH3D_MAX_SURFACES_PER_SCENE = _env_int("GRAPH3D_MAX_SURFACES_PER_SCENE", 3)
+
+# Samples per axis for a surface. 192 is the top of the M8.1 range and the point
+# where the measured frame time on software rasterisation leaves the 16.7 ms
+# budget; below 32 a paraboloid is a tent.
+GRAPH3D_MIN_RESOLUTION = _env_int("GRAPH3D_MIN_RESOLUTION", 8)
+GRAPH3D_MAX_RESOLUTION = _env_int("GRAPH3D_MAX_RESOLUTION", 192)
+GRAPH3D_DEFAULT_RESOLUTION = _env_int("GRAPH3D_DEFAULT_RESOLUTION", 64)
+
+# Samples along a parametric curve. A curve is 1D, so it is cheap and can afford
+# to be dense: 2 000 points is a smooth helix at any zoom a classroom uses.
+GRAPH3D_MIN_CURVE_SAMPLES = _env_int("GRAPH3D_MIN_CURVE_SAMPLES", 8)
+GRAPH3D_MAX_CURVE_SAMPLES = _env_int("GRAPH3D_MAX_CURVE_SAMPLES", 2_000)
+
+# Aggregate geometry ceilings for one scene, enforced at validation rather than at
+# render time so a refused scene never reaches a GPU.
+#
+# The vertex ceiling is the one that actually binds, and the numbers are chosen so
+# it binds *inside* the per-scene caps rather than after them. Three surfaces at the
+# maximum resolution of 192 would be 110 592 vertices — over this ceiling — while
+# three at 128 are 49 152 and pass. A ceiling that could never be reached would be
+# dead code pretending to be a defence, which is why it is 100 000 and not 200 000.
+#
+# The triangle ceiling matches the M8.1 architecture document (200 000). At the
+# vertex ceiling it is not reachable (100 000 vertices of grid is ~199 000
+# triangles), so it is defence in depth for a future non-grid object kind rather
+# than a number that fires today. Stated plainly so nobody later "discovers" it.
+GRAPH3D_MAX_TOTAL_VERTICES = _env_int("GRAPH3D_MAX_TOTAL_VERTICES", 100_000)
+GRAPH3D_MAX_TOTAL_TRIANGLES = _env_int("GRAPH3D_MAX_TOTAL_TRIANGLES", 200_000)
+
+# Coordinates. A 3D scene's axes are unbounded in principle; the visible ranges and
+# every stored coordinate are bounded here for the same reason the 2D domain is:
+# beyond this the renderer's depth precision is meaningless and a pick returns a
+# number nobody can use.
+GRAPH3D_MAX_ABS_COORDINATE = _env_float("GRAPH3D_MAX_ABS_COORDINATE", 1_000_000.0)
+GRAPH3D_MIN_RANGE_WIDTH = _env_float("GRAPH3D_MIN_RANGE_WIDTH", 0.000001)
+GRAPH3D_MAX_RANGE_WIDTH = _env_float("GRAPH3D_MAX_RANGE_WIDTH", 2_000_000.0)
+
+# The evaluation budget. The server does not sample a surface for rendering, but it
+# does run a bounded probe (see app/graph3d/geometry.py) to prove an expression is
+# evaluable and to report an all-undefined surface as an error rather than a blank
+# card. That probe is capped here so validation stays O(1) in the payload size.
+GRAPH3D_PROBE_GRID = _env_int("GRAPH3D_PROBE_GRID", 9)
+GRAPH3D_PROBE_MAX_EVALUATIONS = _env_int("GRAPH3D_PROBE_MAX_EVALUATIONS", 2_000)
+
+# One scene event carries one spec. Three surfaces at 192^2 with their parameters
+# measure ~1.5 KB of JSON, so 64 KB is ample headroom and still small next to the
+# 2 MB frame budget.
+GRAPH3D_EVENT_MAX_BYTES = _env_int("GRAPH3D_EVENT_MAX_BYTES", 64_000)
+
+# A camera drag is the 3D analogue of a slider drag and emits more often, because
+# the camera is per-client and never touches the stored spec. The stored-spec
+# budget matches the 2D one: a teacher dragging a parameter should not be punished
+# for a correct client.
+GRAPH3D_UPDATE_BURST = _env_int("GRAPH3D_UPDATE_BURST", 20)
+GRAPH3D_UPDATE_RATE_PER_SECOND = _env_float("GRAPH3D_UPDATE_RATE_PER_SECOND", 10.0)
+GRAPH3D_VALIDATE_ATTEMPTS = _env_int("GRAPH3D_VALIDATE_ATTEMPTS_PER_WINDOW", 60)
+GRAPH3D_VALIDATE_WINDOW_SECONDS = _env_float("GRAPH3D_VALIDATE_WINDOW_SECONDS", 60.0)
+
 # --- Access policy -------------------------------------------------------------
 
 # Invitation links are meant to be shared for one lesson, not kept forever.

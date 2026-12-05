@@ -1,0 +1,287 @@
+# 3D expressions, limits and validation (M8.3)
+
+A `scene-3d` card stores expressions, not triangles. This document is the contract
+for those expressions: what a teacher may type, what the server refuses, and where
+every number comes from.
+
+It is the companion to `docs/m8-1-3d-data-contract.md` (what a scene *is*) and
+`docs/adr/008-3d-renderer.md` (what draws it). This one is only about the
+mathematics.
+
+---
+
+## 1. One grammar, four variable sets
+
+There is **one** parser — `frontend/src/graph/expr.ts` and its Python mirror
+`backend/app/graphs/parser.py`. M8.3 did not add a second one; it taught the
+existing one which names count as coordinates.
+
+| Object kind | Variables in scope | Written as |
+| --- | --- | --- |
+| `surface` | `x`, `y` | `z = f(x, y)` |
+| `plane` | `x`, `y` | `z = ax + by + c` |
+| `curve` | `t` | `x(t), y(t), z(t)` — three expressions |
+| `point` | *(none)* | `(x, y, z)` — three expressions, each constant |
+| 2D `cartesian-function-2d` | `x` | `y = f(x)`, unchanged since M7 |
+
+A name that is not in the table's set for that kind is `UNDECLARED_PARAMETER`, even
+if it is a variable of another kind. That is deliberate: `t` inside a surface is
+almost always a mistake, and a surface that silently varied along a `t` nobody
+declared would be worse than an error.
+
+**The 2D default is unchanged.** `parseExpression(raw)` still parses against `['x']`
+and produces byte-identical S-expressions, so every stored M7 graph parses exactly
+as it did. `backend/tests/fixtures/expression-corpus.json` was not touched by this
+batch; that is the proof rather than the claim.
+
+### Reserved names
+
+A parameter may not take the name of a variable *in scope for the scene*, a
+constant, or a function.
+
+The scope is per scene, not global: `y` is still a legal parameter name in a 2D
+graph, and still legal in a 3D scene whose only object is a curve. Reserving every
+name the application knows about would have rejected stored lessons that validated
+last week, which is not a trade this batch was willing to make.
+
+---
+
+## 2. What may be typed
+
+### Operators
+
+`+` `-` `*` `/` `^`
+
+Precedence, loosest first: `+ -`, then `* /`, then unary `+ -`, then `^`. `^` is
+right-associative and binds tighter than unary minus, so `-x^2` is `-(x^2)` and
+`2^3^2` is `2^(3^2)`.
+
+### Implicit multiplication
+
+Allowed between a number and a name, a number and a parenthesis, a name and a
+parenthesis, and two parenthesised groups: `2x`, `3(x+1)`, `x(x+1)`, `(x+1)(x-1)`.
+
+**Refused between two names**: `x y` and `xy` are `AMBIGUOUS_IMPLICIT_MULTIPLICATION`
+and `UNDECLARED_PARAMETER` respectively. Two names in a row is at least as likely to
+be a typo as a product, and a silent `x*y` would plot a surface the teacher did not
+ask for.
+
+### Functions
+
+One argument, always parenthesised. `log` is base 10 and `ln` is natural — the
+school convention, and deliberately not what several JavaScript libraries do.
+
+`sin` `cos` `tan` `asin` `acos` `atan` `sqrt` `abs` `ln` `log` `exp` `floor` `ceil`
+
+### Constants
+
+`pi`, `e`.
+
+### Lookalikes
+
+Characters pasted from Word or an equation editor are folded to ASCII before
+tokenising: `−` `–` `—` `×` `·` `⋅` `÷` `⁄` `π` `²` `³` and two kinds of space. So
+`2x − 3` and `πr²` parse. Anything else outside ASCII is `UNEXPECTED_CHARACTER`.
+
+### Not allowed, by construction
+
+No variables beyond the set above, no assignment, no comparison, no `%`, no
+factorial, no indexing, no strings, no attribute access, no calls to anything that
+is not in the function table. The grammar is a whitelist: a name that is not
+enumerated does not exist.
+
+---
+
+## 3. Undefined values
+
+An expression that cannot produce a number at a point produces **no geometry
+there**, never a zero and never an exception.
+
+| Case | Value | What is drawn |
+| --- | --- | --- |
+| `sqrt(-1)` | `NaN` | nothing at that point |
+| `ln(0)`, `log(0)` | `-Infinity` | nothing |
+| `1/0` | `Infinity` | nothing |
+| `0/0` | `NaN` | nothing |
+| `(-8)^(1/3)` | `NaN` | nothing |
+| `exp(1000)` | `Infinity` | nothing |
+| `x` outside a function's domain | `NaN` | nothing |
+
+A **surface** corner that is undefined removes every cell that touches it, so
+`sqrt(x)` is drawn on the half-plane where it exists and simply absent on the other
+half. A **curve** sample that is undefined breaks the polyline into runs, so
+`(cos t, sin t, sqrt(t - π))` is a curve with a beginning and not an end.
+
+There is a second rule for surfaces: a cell whose four corner heights differ by more
+than the magnitude cut is dropped even when all four are finite, because that is a
+wall across an asymptote rather than a surface. It is the 3D counterpart of the 2D
+sampler's pole rule.
+
+A scene where an object is undefined **everywhere** on its declared domain is
+refused at validation (`EMPTY_SURFACE`, `EMPTY_CURVE`, `EMPTY_POINT`). A blank card
+is a mistake worth reporting when it is saved, not when it is projected.
+
+---
+
+## 4. Limits
+
+The server is authoritative. The client mirrors these numbers so the editor fails
+fast with the same message, but a deployment that lowers a limit wins.
+
+### Expression shape — shared with 2D
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| `maxExpressionChars` | 512 | one line a teacher can read; also bounds tokenising |
+| `maxAstNodes` | 256 | bounds evaluation cost per sample |
+| `maxAstDepth` | 32 | refused *during* parsing, so `((((…))))` never builds a deep tree |
+| `maxParameters` | 8 | more than a slider panel can show |
+| `maxParameterMagnitude` | 1e6 | a parameter outside this makes every surface a spike |
+| `maxNumericLiteral` | 1e12 | beyond this a literal is a typo, not a value |
+
+These are the 2D values, imported rather than restated. A second set would be the
+first step to a second grammar.
+
+### Scene composition
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| `maxObjectsPerScene` | 8 | one card, one lesson moment |
+| `maxSurfacesPerScene` | 3 | each surface is a full grid; see the geometry ceilings |
+| `maxTotalVertices` | 100 000 | **binds first.** Three surfaces at 192² is 110 592 and is refused; three at 128² is 49 152 and passes |
+| `maxTotalTriangles` | 200 000 | matches the M8.1 architecture document; not reachable through grids at the vertex ceiling, so it is defence in depth for a future non-grid kind |
+
+The vertex ceiling is the one that matters and it is set so it can actually fire.
+A ceiling that no valid scene could reach would be dead code pretending to be a
+defence — an earlier draft used 200 000, which three surfaces at 192² (110 592) do
+not breach, and it was wrong for exactly that reason.
+
+### Sampling
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| `minResolution` | 8 | below this a paraboloid is a tent |
+| `maxResolution` | 192 | 36 864 vertices per surface; measured at the edge of the 16.7 ms frame budget on software rasterisation |
+| `defaultResolution` | 64 | 4 096 vertices, ~8 ms, the sensible default for a new card |
+| `minCurveSamples` | 8 | a curve needs a beginning and an end |
+| `maxCurveSamples` | 2 000 | a curve is 1D, so it can afford to be dense |
+
+### Coordinates
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| `maxAbsCoordinate` | 1e6 | beyond this a pick returns a number nobody can use and depth precision is meaningless |
+| `minRangeWidth` | 1e-6 | a zero-width range has no geometry |
+| `maxRangeWidth` | 2e6 | same as the 2D domain width |
+
+### Evaluation budget
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| `probeGrid` | 9 | the server's probe is 9 × 9 = 81 evaluations per surface, independent of the payload |
+| `probeMaxEvaluations` | 2 000 | hard cap on the whole probe, so validation is O(1) in scene size |
+
+The client has a matching counter (`EvaluationBudget`). When it is exhausted the
+geometry comes back marked `budgetExceeded` rather than silently truncated, so the
+UI can say "too complex to draw" instead of drawing three-quarters of a surface.
+
+### Transport
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| `GRAPH3D_EVENT_MAX_BYTES` | 64 000 | three surfaces at 192² with parameters is ~1.5 KB of JSON; this is ample and far below the 2 MB frame budget |
+| `GRAPH3D_UPDATE_BURST` / `RATE` | 20 / 10 per s | a parameter drag, same budget as 2D |
+| `GRAPH3D_VALIDATE_ATTEMPTS` | 60 per 60 s | validation is cheap but it is still a CPU path |
+
+Camera drags are **not** on this budget: the camera is per-client and never touches
+the stored spec.
+
+---
+
+## 5. Why this cannot execute code
+
+There is no `eval`, no `exec`, no `compile`, no `new Function`, no template-generated
+source, no dynamic import and no `getattr` in the math path. That is not a promise;
+three tests fail if it stops being true:
+
+- `backend/tests/test_scene3d_purity.py` walks the **AST** of every math module and
+  refuses a call to `eval`/`exec`/`compile`/`__import__`/`getattr`, an import of
+  `importlib`/`subprocess`/`pickle`/`marshal`/`ctypes`, and an import of any renderer.
+- `frontend/src/graph3d/purity.test.ts` does the same over the TypeScript sources,
+  and additionally asserts that `graph3d/` imports neither Three.js nor MathBox.
+- `backend/tests/test_scene3d_specs.py` submits `__import__('os').system(...)`,
+  `open('/etc/passwd')`, `x.__class__`, `lambda: 1` and `exec('1')` as surface
+  expressions and asserts each is refused by the grammar.
+
+The parser produces a tree of tuples (`("bin", "+", ("var", "x"), ("num", 1))`) and
+the evaluator is a `switch` over the node kinds it can produce. There is no path from
+an expression to a Python or JavaScript object that is not a float.
+
+The CSP would refuse `eval` at runtime anyway. This is about the code not depending
+on that.
+
+---
+
+## 6. The differential contract
+
+Two implementations of one grammar only stay honest if a single set of inputs has to
+produce a single set of outputs.
+
+| Fixture | Cases | Read by |
+| --- | --- | --- |
+| `expression-corpus.json` | 63 | the **2D** contract — untouched by M8.3 |
+| `scene3d-corpus.json` | 61 parse + 47 numeric | both suites, curated by hand |
+| `scene3d-fuzz.json` | 160 generated | both suites, from a fixed seed |
+
+The fuzz fixture is generated by `backend/tests/fixtures/_generate_scene3d_fuzz.py`
+and committed, because a fuzz test that invents its own inputs in one language is
+two unrelated tests. Values are compared at a relative tolerance of 1e-12: that is
+the line between a real divergence and a last-bit difference between `libm` and V8.
+
+It found one on its first run: `Math.pow(NaN, 0)` is `1` in JavaScript and was `NaN`
+in Python, so `(0.2 + NaN)^0` disagreed between the validator and the renderer. The
+Python side now follows ECMA-262.
+
+### Where the two runtimes disagree, and what was done
+
+| Expression | JavaScript | Python `math` | Both now return |
+| --- | --- | --- | --- |
+| `ln(0)`, `log(0)` | `-Infinity` | raises | `-Infinity` |
+| `exp(1000)` | `Infinity` | raises | `Infinity` |
+| `floor(Infinity)` | `Infinity` | raises | `Infinity` |
+| `1/0` | `Infinity` | raises | `Infinity` |
+| `0^-1` | `Infinity` | raises | `Infinity` |
+| `NaN^0` | `1` | `1` (after the fix) | `1` |
+| `(-8)^(1/3)` | `NaN` | complex | `NaN` |
+
+Every row is a case in the corpus, so none of them can regress silently.
+
+---
+
+## 7. What M8.3 does not do
+
+- **No endpoint, no storage, no broadcast.** `backend/app/graph3d/` is a
+  self-contained, fully tested module that nothing routes to yet. Wiring a
+  `scene-3d` into the lesson payload, the WebSocket envelope and the board is M8.4,
+  and it needs the storage decision (a new card kind, or a field on the existing
+  graph collection) that has not been made.
+- **No renderer integration.** No Three.js import exists in `frontend/src/graph3d/`,
+  and a test asserts that. The geometry module produces positions and indices; what
+  draws them is ADR-008's business.
+- **No UI.** There is no 3D editor, so nothing in the product can create a scene yet.
+- **No `resolution` in the stored spec decision.** It is per-surface and validated,
+  but whether a teacher may change it is a product question still open from M8.1.
+
+---
+
+## 8. Where the code lives
+
+| Concern | File |
+| --- | --- |
+| Grammar, tokens, precedence | `frontend/src/graph/expr.ts`, `backend/app/graphs/parser.py` |
+| Whitelists, constants, variable sets | `backend/app/graphs/grammar.py`, `frontend/src/graph/expr.ts` |
+| 3D limits | `frontend/src/graph3d/limits.ts`, `backend/app/core/limits.py` |
+| Geometry (renderer-free) | `frontend/src/graph3d/evaluate.ts` |
+| Server evaluator and probe | `backend/app/graph3d/evaluate.py`, `backend/app/graph3d/geometry.py` |
+| Scene contract | `backend/app/graph3d/schemas.py` |
+| Scene validation | `backend/app/graph3d/validate.py` |

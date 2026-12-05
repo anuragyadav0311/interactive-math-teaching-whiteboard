@@ -641,10 +641,12 @@ Two things worth knowing from here:
 
 ## 9. What is not here
 
-- No 3D, no polar, parametric, implicit or inequality plots. 3D is designed but not
-  built: `docs/m8-1-3d-architecture.md` and `docs/m8-1-3d-data-contract.md` describe a
-  new `scene-3d` kind that leaves this contract untouched, and no 3D graph can be
-  stored by this build.
+- No 3D, no polar, parametric, implicit or inequality plots. 3D is designed and its
+  expression system is built, but no 3D graph can be stored by this build:
+  `docs/m8-1-3d-architecture.md` and `docs/m8-1-3d-data-contract.md` describe a new
+  `scene-3d` kind that leaves this contract untouched,
+  `docs/graph3d-expressions.md` specifies its grammar and limits, and
+  `backend/app/graph3d/` validates it — with nothing routed to it yet.
 - No AI integration.
 - No graph revision history beyond the current spec.
 - No graph undo or per-graph revision history. Annotations are outside the graph
