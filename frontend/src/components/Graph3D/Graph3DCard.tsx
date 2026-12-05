@@ -38,6 +38,11 @@ interface Graph3DCardProps {
   onDelete: (id: string) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
   onCommitParameter: (id: string, name: string, value: number) => void
+  /** A camera the host shared, with a nonce so a repeat of the same pose still applies. */
+  remoteCamera?: { camera: SceneCamera; nonce: number } | null
+  /** True for the host, who is the only one allowed to share a camera. */
+  canShareView?: boolean
+  onShareView?: (id: string, camera: SceneCamera) => void
   onPreviewPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onCommitPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
 }
@@ -56,6 +61,9 @@ export function Graph3DCard({
   onDelete,
   onPreviewParameter,
   onCommitParameter,
+  remoteCamera,
+  canShareView,
+  onShareView,
   onPreviewPlacement,
   onCommitPlacement,
 }: Graph3DCardProps) {
@@ -71,7 +79,7 @@ export function Graph3DCard({
     last: { x: number; y: number; width: number; height: number }
   } | null>(null)
 
-  const [camera, setCamera] = useState<SceneCamera>(spec.definition.camera)
+  const [localCamera, setLocalCamera] = useState<SceneCamera>(spec.definition.camera)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [emptied, setEmptied] = useState(false)
   /**
@@ -82,8 +90,27 @@ export function Graph3DCard({
    * is what reaches the socket and the undo stack.
    */
   const [parameterValues, setParameterValues] = useState<Record<string, number>>({})
+  /**
+   * Whether the viewer has taken manual control of their own camera.
+   *
+   * A shared camera applies only while this is false. The moment someone orbits,
+   * pans, zooms or picks a preset they have expressed an intent that outranks the
+   * host's, and silently snapping them back would make the card unusable during a
+   * demonstration. "Follow" re-attaches.
+   */
+  const [detached, setDetached] = useState(false)
 
   const summary = summariseScene(spec)
+
+  /**
+   * Which camera to draw from, derived rather than synchronised.
+   *
+   * A shared camera wins while the viewer has not taken control. Deriving it here
+   * instead of copying it into state in an effect avoids a second render per shared
+   * frame — and avoids the subtle bug where a fast sequence of shared poses races
+   * the effect that applies them.
+   */
+  const camera = !detached && remoteCamera ? remoteCamera.camera : localCamera
 
   const startDrag = (event: ReactPointerEvent<HTMLElement>, mode: 'move' | 'resize') => {
     if (!canWrite) return
@@ -261,6 +288,26 @@ export function Graph3DCard({
           >
             {projection === 'perspective' ? 'Persp' : 'Ortho'}
           </button>
+          {canShareView && onShareView && (
+            <button
+              type="button"
+              className="graph-mini-btn"
+              aria-label="Share 3D camera"
+              onClick={() => onShareView(spec.id, camera)}
+            >
+              Share view
+            </button>
+          )}
+          {detached && remoteCamera && (
+            <button
+              type="button"
+              className="graph-mini-btn"
+              aria-label="Follow the shared camera"
+              onClick={() => setDetached(false)}
+            >
+              Follow
+            </button>
+          )}
           {canWrite && (
             <button
               type="button"
@@ -290,7 +337,10 @@ export function Graph3DCard({
           definition={spec.definition}
           parameters={parameterValues}
           camera={camera}
-          onCameraChange={setCamera}
+          onCameraChange={(next) => {
+            setLocalCamera(next)
+            setDetached(true)
+          }}
           onPick={() => {}}
           onStatus={setStatus}
           onBuilt={(stats) => setEmptied(stats.emptyObjectIds.length > 0)}

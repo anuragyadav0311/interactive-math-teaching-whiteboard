@@ -131,10 +131,30 @@ async function main() {
       token: hostAuth.access_token,
       body: { name: '3D scenes' },
     })
+    // The participant joins the 3D room too: the 3D checks are the only ones that
+    // exercise a second browser looking at the same *scene*, which is the whole
+    // point of the batch.
+    const sceneInvitation = await apiRequest(
+      stack.apiUrl,
+      'POST',
+      `/rooms/${sceneRoom.id}/invitations`,
+      { token: hostAuth.access_token, body: {} },
+    )
+    await apiRequest(stack.apiUrl, 'POST', '/rooms/join', {
+      token: participantAuth.access_token,
+      body: { token: sceneInvitation.token },
+    })
+    await apiRequest(
+      stack.apiUrl,
+      'POST',
+      `/rooms/${sceneRoom.id}/members/${participantAuth.user.id}/admit`,
+      { token: hostAuth.access_token, body: {} },
+    )
     await runGraph3DSuite({
       stack,
       report,
       teacherToken: hostAuth.access_token,
+      studentToken: participantAuth.access_token,
       room: sceneRoom,
     })
 

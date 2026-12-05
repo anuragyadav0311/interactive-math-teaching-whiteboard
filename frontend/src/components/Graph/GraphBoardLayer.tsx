@@ -11,7 +11,7 @@ import {
   type GraphView,
 } from '../../types/graph.ts'
 import type { HighlightStroke } from '../../types/board.ts'
-import type { Scene3DSpec } from '../../graph3d/spec.ts'
+import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
 import { GraphCard } from './GraphCard.tsx'
 import { Graph3DCard } from '../Graph3D/Graph3DCard.tsx'
 
@@ -39,6 +39,9 @@ interface GraphBoardLayerProps {
   onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onEditScene3D: (id: string) => void
+  remoteCameras: Record<string, { camera: SceneCamera; nonce: number }>
+  canShareScene3DView: boolean
+  onShareScene3DView: (id: string, camera: SceneCamera) => void
   onPreviewScene3DParameter: (id: string, name: string, value: number) => void
   onCommitScene3DParameter: (id: string, name: string, value: number) => void
   onPreviewView: (id: string, view: GraphView) => void
@@ -87,6 +90,9 @@ export function GraphBoardLayer({
   onPreviewScene3DPlacement,
   onCommitScene3DPlacement,
   onEditScene3D,
+  remoteCameras,
+  canShareScene3DView,
+  onShareScene3DView,
   onPreviewScene3DParameter,
   onCommitScene3DParameter,
   onPreviewView,
@@ -185,6 +191,9 @@ export function GraphBoardLayer({
                 zoom={zoom}
                 onSelect={onSelect}
                 onEdit={onEditScene3D}
+                remoteCamera={remoteCameras[graph.id] ?? null}
+                canShareView={canShareScene3DView}
+                onShareView={onShareScene3DView}
                 onDelete={onDelete}
                 onPreviewParameter={onPreviewScene3DParameter}
                 onCommitParameter={onCommitScene3DParameter}

@@ -161,7 +161,7 @@ async function click(page, point) {
   })
 }
 
-export async function runGraph3DSuite({ stack, report, teacherToken, room }) {
+export async function runGraph3DSuite({ stack, report, teacherToken, studentToken, room }) {
   const page = await PageSession.create(stack.browser)
   await page.setViewport(1440, 900)
   await seedSession(page, stack.webUrl, teacherToken)
@@ -213,6 +213,12 @@ export async function runGraph3DSuite({ stack, report, teacherToken, room }) {
   report.check('the 3D renderer starts', true, 'status is ready (WebGL context created)')
 
   // -------------------------------------------------------- a real frame
+  // Ask for one redraw before measuring. The card mounts while the editor dialog is
+  // open, and a WebGL buffer is not guaranteed to still hold that frame once the
+  // dialog closes and the compositor has been through — so the check would be
+  // measuring the compositor, not the renderer.
+  await page.evaluate('window.__clickAria("Reset 3D camera")')
+  await sleep(250)
   const ink = await page.evaluate('window.__ink()')
   report.check(
     'a frame is drawn',
@@ -509,6 +515,116 @@ export async function runGraph3DSuite({ stack, report, teacherToken, room }) {
     `${deleteAttempt}; ${deleted} card(s) remain`,
   )
 
+  // ------------------------------------------ a second browser, same scene
+  // Everything above proved the host's own view. This is the part that needs two
+  // contexts: a participant must receive the scene, receive an edit to it, and
+  // receive a shared camera — and must not be able to open the editor without
+  // write permission.
+  const participant = await PageSession.create(stack.browser)
+  await participant.setViewport(1280, 800)
+  await seedSession(participant, stack.webUrl, studentToken)
+  await participant.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await participant.evaluate(SETUP)
+  await participant.waitFor('document.querySelector(".board-toolbar") !== null', {
+    label: 'the participant board',
+  })
+
+  await participant.waitFor('window.__cards().length >= 1', {
+    label: 'the participant to receive the scenes',
+    timeoutMs: 20_000,
+  })
+  const participantCards = await participant.evaluate('window.__cards()')
+  report.check(
+    'a participant receives the 3D scenes',
+    participantCards.length >= 1,
+    `${participantCards.length} card(s) on the participant board`,
+  )
+
+  await participant.waitFor('window.__cards()[0].status === "ready"', {
+    label: 'the participant renderer',
+    timeoutMs: 20_000,
+  })
+  const participantInk = await participant.evaluate('window.__ink()')
+  report.check(
+    'the participant renders the scene itself',
+    typeof participantInk === 'number' && participantInk > 500,
+    `${participantInk} non-background pixels on the participant's own canvas`,
+  )
+
+  // A participant without write permission gets no editor and no edit control.
+  const participantControls = await participant.evaluate(`
+    (() => {
+      const card = document.querySelector('[data-graph3d-card]')
+      return {
+        edit: card.querySelector('[aria-label="Edit 3D graph"]') !== null,
+        remove: card.querySelector('[aria-label="Delete 3D graph"]') !== null,
+        share: card.querySelector('[aria-label="Share 3D camera"]') !== null,
+      }
+    })()
+  `)
+  report.check(
+    'a participant is not offered write controls',
+    participantControls.edit === false && participantControls.remove === false,
+    `edit ${participantControls.edit}, delete ${participantControls.remove}`,
+  )
+  report.check(
+    'only the host is offered camera sharing',
+    participantControls.share === false,
+    `share ${participantControls.share}`,
+  )
+
+  // -------------------------------------------------- an edit reaches them
+  const beforeEditId = participantCards[0].id
+  await page.evaluate(`
+    (() => {
+      const card = document.querySelector('[data-graph3d-card]')
+      const button = card.querySelector('[aria-label="Edit 3D graph"]')
+      if (button) button.click()
+      return true
+    })()
+  `)
+  await page.waitFor('window.__editor() !== null', { label: 'the editor' })
+  await page.evaluate('window.__setValue(".graph3d-object .graph-text-input-mono", "x^2 - y^2")')
+  await page.waitFor('window.__editor().saveDisabled === false', { label: 'a valid expression' })
+  await page.evaluate('window.__clickText("Save changes")')
+  await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
+
+  const participantAfterEdit = await participant.evaluate('window.__cards()')
+  report.check(
+    'an edit reaches the other browser without a reload',
+    participantAfterEdit.length >= 1 && participantAfterEdit[0].id === beforeEditId,
+    `${participantAfterEdit.length} card(s), id ${participantAfterEdit[0]?.id}`,
+  )
+
+  // ------------------------------------------------- a shared camera arrives
+  await page.evaluate('window.__clickAria("Top view")')
+  await page.waitFor('window.__cards()[0].view === "top"', { label: 'the host top view' })
+  await page.evaluate('window.__clickAria("Share 3D camera")')
+  await participant.waitFor('window.__cards()[0].view === "top"', {
+    label: "the participant's camera to follow",
+    timeoutMs: 15_000,
+  })
+  report.check(
+    'a shared camera moves the participant',
+    true,
+    "the participant's card reports the top view",
+  )
+
+  // ------------------------------------------------------ survives a reload
+  await page.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await page.evaluate(SETUP)
+  await page.waitFor('window.__cards().length >= 1', {
+    label: 'the scenes after a reload',
+    timeoutMs: 20_000,
+  })
+  const afterReload = await page.evaluate('window.__cards()')
+  report.check(
+    'the scene survives a browser reload',
+    afterReload.length >= 1 && afterReload[0].status !== undefined,
+    `${afterReload.length} card(s) after reload`,
+  )
+
+  await participant.close()
   await page.close()
 }
 

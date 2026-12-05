@@ -1,4 +1,4 @@
-import type { Scene3DSpec } from '../../graph3d/spec.ts'
+import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
 import { Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -74,6 +74,9 @@ interface ExcalidrawWrapperProps {
   onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onEditScene3D: (id: string) => void
+  remoteCameras: Record<string, { camera: SceneCamera; nonce: number }>
+  canShareScene3DView: boolean
+  onShareScene3DView: (id: string, camera: SceneCamera) => void
   onPreviewScene3DParameter: (id: string, name: string, value: number) => void
   onCommitScene3DParameter: (id: string, name: string, value: number) => void
   onCommitGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
@@ -144,6 +147,9 @@ export default function ExcalidrawWrapper({
   onCommitScene3DPlacement,
   onPreviewScene3DPlacement,
   onEditScene3D,
+  remoteCameras,
+  canShareScene3DView,
+  onShareScene3DView,
   onPreviewScene3DParameter,
   onCommitScene3DParameter,
   onCommitGraphPlacement,
@@ -323,6 +329,9 @@ export default function ExcalidrawWrapper({
           onPreviewScene3DPlacement={onPreviewScene3DPlacement}
           onCommitScene3DPlacement={onCommitScene3DPlacement}
           onEditScene3D={onEditScene3D}
+          remoteCameras={remoteCameras}
+          canShareScene3DView={canShareScene3DView}
+          onShareScene3DView={onShareScene3DView}
           onPreviewScene3DParameter={onPreviewScene3DParameter}
           onCommitScene3DParameter={onCommitScene3DParameter}
           onPreviewView={onPreviewGraphView}

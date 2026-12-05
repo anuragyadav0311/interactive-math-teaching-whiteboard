@@ -80,6 +80,7 @@ import {
   removeGraph,
 } from '../store/graphs.ts'
 import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
+import type { SceneCamera } from '../graph3d/spec.ts'
 import type { Scene3DSpec } from '../graph3d/spec.ts'
 import {
   canRedo as canRedoGraph,
@@ -223,6 +224,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [isGraphEditorOpen, setIsGraphEditorOpen] = useState(false)
   const [editingGraphId, setEditingGraphId] = useState<string | null>(null)
   const [isScene3DEditorOpen, setIsScene3DEditorOpen] = useState(false)
+  /**
+   * Cameras the host has shared, keyed by graph.
+   *
+   * A nonce rather than the camera alone, so sharing the *same* pose twice still
+   * re-applies it — a participant who drifted away and is told "look here" again
+   * should move.
+   */
+  const [remoteCameras, setRemoteCameras] = useState<
+    Record<string, { camera: SceneCamera; nonce: number }>
+  >({})
   const [editingScene3DId, setEditingScene3DId] = useState<string | null>(null)
   const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null)
 
@@ -1001,6 +1012,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'GRAPH_CAMERA_CHANGED') {
+          // Relayed, never stored: the camera is view state, so this touches no
+          // spec and bumps no revision. A card applies it only if its viewer has
+          // not taken manual control.
+          setRemoteCameras((prev) => ({
+            ...prev,
+            [event.payload.graphId]: {
+              camera: event.payload.camera,
+              nonce: (prev[event.payload.graphId]?.nonce ?? 0) + 1,
+            },
+          }))
+          return
+        }
+
         if (event.type === 'GRAPH_VIEW_CHANGED') {
           setGraphs((prev) =>
             prev.map((graph) =>
@@ -1613,6 +1638,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
     setIsScene3DEditorOpen(false)
     setEditingScene3DId(null)
+  }
+
+  /** Share this card's camera with the room. Host only, enforced by the server. */
+  const handleShareScene3DView = (id: string, camera: SceneCamera) => {
+    if (!isHostView) return
+    wsClientRef.current?.sendCameraPush(id, camera)
   }
 
   const handlePreviewScene3DParameter = (id: string, name: string, value: number) => {
@@ -2264,6 +2295,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onPreviewScene3DPlacement={handlePreviewScene3DPlacement}
             onCommitScene3DPlacement={handleCommitScene3DPlacement}
             onEditScene3D={handleEditScene3D}
+            remoteCameras={remoteCameras}
+            canShareScene3DView={isHostView}
+            onShareScene3DView={handleShareScene3DView}
             onPreviewScene3DParameter={handlePreviewScene3DParameter}
             onCommitScene3DParameter={handleCommitScene3DParameter}
             onCommitGraphPlacement={handleCommitGraphPlacement}

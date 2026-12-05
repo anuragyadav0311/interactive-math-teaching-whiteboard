@@ -220,6 +220,17 @@ range, the axes, parameters and display style, with per-field errors and a previ
 that is the same component the card uses. Parameter sliders live on the card and
 preview without a revision bump.
 
+**Synchronisation landed in M8.6** — `docs/graph3d-sync.md`. The batch found one
+real defect that no client-side test could have caught: the socket path validated
+every graph with the **2D** validator, so a scene update was refused with
+`UNSUPPORTED_GRAPH_KIND` while the sender had already applied it optimistically. The
+UI looked correct; the server had rejected every 3D edit. The event path now
+dispatches by kind for validation, parsing, canonicalisation and the payload ceiling.
+
+Camera sharing was added as a host-only, unstored relay: a camera has no revision, so
+it cannot conflict, and writing it into the scene would rewrite a scene two people
+may be looking at from different angles.
+
 **Still not done, and deliberately:** PDF export of a 3D card (the 2D path is
 untouched and a 3D card is simply not included in an export), and transparency or
 intersection highlighting beyond what the surface material already does.

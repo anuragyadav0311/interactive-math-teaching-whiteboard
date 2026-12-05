@@ -1,4 +1,4 @@
-import type { Scene3DSpec } from '../graph3d/spec.ts'
+import type { Scene3DSpec, SceneCamera } from '../graph3d/spec.ts'
 import type {
   EquationObject,
   HighlightLayerMap,
@@ -264,6 +264,19 @@ export interface GraphViewChangedEvent {
   }
 }
 
+/**
+ * A host shared a 3D camera.
+ *
+ * Relayed and dropped: no revision, no storage. A participant applies it unless
+ * they have taken manual control of their own camera.
+ */
+export interface GraphCameraChangedEvent {
+  type: 'GRAPH_CAMERA_CHANGED'
+  roomId: string
+  senderId: string
+  payload: { graphId: string; camera: SceneCamera }
+}
+
 export interface GraphAnnotationAddedEvent {
   type: 'GRAPH_ANNOTATION_ADDED'
   roomId: string
@@ -336,6 +349,7 @@ export type ClassroomSocketEvent =
   | GraphUpdatedEvent
   | GraphDeletedEvent
   | GraphViewChangedEvent
+  | GraphCameraChangedEvent
   | GraphAnnotationAddedEvent
   | GraphAnnotationRemovedEvent
   | SocketErrorEvent
@@ -525,6 +539,20 @@ export class ClassroomWebSocketClient {
   }
 
   /** Owner-only: share this graph's viewport with the classroom. */
+  /**
+   * Share a 3D camera with the room.
+   *
+   * Not a graph mutation: the server relays it and stores nothing, so it carries no
+   * base revision and cannot conflict with an edit. Only the host may send it.
+   */
+  sendCameraPush(graphId: string, camera: SceneCamera): void {
+    this.send({
+      type: 'GRAPH_CAMERA_PUSH',
+      roomId: this.roomCode,
+      payload: { graphId, camera },
+    })
+  }
+
   sendGraphViewPush(graphId: string, view: GraphView): void {
     this.send({
       type: 'GRAPH_VIEW_PUSH',

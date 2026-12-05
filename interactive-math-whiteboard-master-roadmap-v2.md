@@ -95,7 +95,7 @@ work must respect the dependency chain.
 
 ## Milestone status
 
-Last updated by the M8.5 editor batch. "Complete" means the exit gate
+Last updated by the M8.6 synchronisation batch. "Complete" means the exit gate
 ran and is recorded — a green suite plus a CI run on the pushed SHA — not that
 the code exists.
 
@@ -108,7 +108,7 @@ the code exists.
 | M5 — Collaborative whiteboard | complete | Board sync, equations, highlights, cursors, reconnect; `docs/websocket-events.md`. |
 | M6 — Save and share class work | complete | `docs/lessons.md`; durable lessons, reopen, restart recovery, PDF export. |
 | M7 — Interactive 2D graphing | complete | `docs/graphs.md`, `docs/adr/007-graph-renderer.md` (accepted). 2D `y = f(x)` only. |
-| M8 — Interactive 3D graphing | **M8.1–M8.5 complete** | ADR-008 (Three.js), `docs/graph3d-expressions.md`. Surfaces, curves, points and planes render on the board with axes, camera presets, picking and a coordinate readout; the editor covers every kind, ranges, axes, parameters and display style, with per-field validation and a live preview. Three.js is a lazy 137 KB chunk. 3D cards are still not in PDF export. |
+| M8 — Interactive 3D graphing | **M8.1–M8.6 complete** | ADR-008 (Three.js), `docs/graph3d-expressions.md`, `docs/graph3d-sync.md`. Surfaces, curves, points and planes render with axes, presets, picking and a readout; the editor covers every kind and control; scenes sync over the socket with revisions, host-only camera sharing, and recovery on reconnect. Three.js is a lazy 137 KB chunk. 3D cards are still not in PDF export. |
 | M9 — Verified AI math assistance | not started | — |
 | M10 — Teaching workflow and advanced math | not started | — |
 | M11 — Deployment and release | not started | Docker Compose and a local stack exist; managed hosting, backups and load testing do not. |
