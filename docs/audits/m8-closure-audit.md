@@ -837,24 +837,24 @@ export defect; P3 maintainability.
 
 ### P2
 
-| ID | Finding | Evidence |
-| --- | --- | --- |
-| **P2-01** | Narrow valid interval renders nothing silently: arc 2e-4 wide in a 2-unit window → 0 runs | §3.7 |
-| **P2-02** | High-frequency function drawn as a flat line at zero: `sin(1758πx)` sampled peak `1.4e-12` | §3.7 |
-| **P2-03** | `Float32` position buffers receive `Infinity`: `(t,10^40,t)` → 64 of 64 non-finite | §3.8 |
-| **P2-04** | PDF caption projection read from the stored spec while the raster uses the live camera | §5.3 |
-| **P2-05** | 3D pick reports a mesh intersection as an exact coordinate; deviation 0.16 at res 8 | §5.4 |
-| **P2-06** | A failed delivery invalidates the previously issued verification link (token committed before send) | §7.2 |
-| **P2-07** | No unique constraint on `email_verification_tokens.user_id`; "one live token" is not enforced under concurrency (structural, not reproduced) | §7.3 |
-| **P2-08** | No `EMAIL_*`/`SMTP_*` in `.env.example` or `docker-compose.yml`; the feature is unreachable in the documented deployment | §7.4 |
-| **P2-09** | SMTP availability checks configuration, not connectivity; no retry or backoff | §7.4 |
-| **P2-10** | A username without a password is accepted at startup and silently unauthenticated at send time | §7.4 |
-| **P2-11** | A broken write-authorization hangs the suite instead of failing it (no receive timeout, no `pytest` timeout) | §6.3 |
-| **P2-12** | Zero tests run against PostgreSQL; no CI service — the reason P0-01 survived | §8.5 |
-| **P2-13** | 12 production dependency advisories, all transitive via `@excalidraw/excalidraw`: `nanoid` 3.3.3 (nested), `lodash-es` 4.17.21 (`_.template` injection, CVSS 8.1), `katex` 0.16.47 (nested under `mermaid`; top-level is 0.19.1 and unaffected). **Reachability not demonstrated** — the app uses no mermaid and no `_.template`. Fix requires downgrading Excalidraw, which the brief forbids in an audit batch | §12 |
-| **P2-14** | No `pool_pre_ping`, pool sizing or `statement_timeout` for PostgreSQL; a database restart surfaces as `OperationalError` | §9.3 |
-| **P2-15** | Multi-page export covered only by tiling arithmetic; the browser check cannot distinguish a range from the whole board | §5.6 |
-| **P2-16** | 3D annotations: model and tests exist, no UI, and storage is structurally impossible (`scn_` id vs `grf_` annotation key). Disclosed in the roadmap | §4.2 |
+| ID | Finding | Evidence | Acceptance |
+| --- | --- | --- | --- |
+| **P2-01** | Narrow valid interval renders nothing silently: arc 2e-4 wide in a 2-unit window → 0 runs | §3.7 | a curve with no samples is reported, not silently omitted |
+| **P2-02** | High-frequency function drawn as a flat line at zero: `sin(1758πx)` sampled peak `1.4e-12` | §3.7 | aliasing detected; the curve is refined or the view reports it cannot resolve the function |
+| **P2-03** | `Float32` position buffers receive `Infinity`: `(t,10^40,t)` → 64 of 64 non-finite | §3.8 | every value in every returned run is finite |
+| **P2-04** | PDF caption projection read from the stored spec while the raster uses the live camera | §5.3 | the caption's projection comes from the camera used to render |
+| **P2-05** | 3D pick reports a mesh intersection as an exact coordinate; deviation 0.16 at res 8 | §5.4 | the readout is the exact `f(x,y)`, or is labelled approximate with its resolution |
+| **P2-06** | A failed delivery invalidates the previously issued verification link (token committed before send) | §7.2 | a failed send leaves the previously issued link valid |
+| **P2-07** | No unique constraint on `email_verification_tokens.user_id`; "one live token" is not enforced under concurrency (structural, not reproduced) | §7.3 | a unique constraint on `user_id`; concurrent issuance leaves exactly one row |
+| **P2-08** | No `EMAIL_*`/`SMTP_*` in `.env.example` or `docker-compose.yml`; the feature is unreachable in the documented deployment | §7.4 | every variable documented in `.env.example` and forwarded by compose |
+| **P2-09** | SMTP availability checks configuration, not connectivity; no retry or backoff | §7.4 | bounded retry plus a startup reachability report that does not block boot |
+| **P2-10** | A username without a password is accepted at startup and silently unauthenticated at send time | §7.4 | exactly one credential present → `EmailConfigurationError` at startup |
+| **P2-11** | A broken write-authorization hangs the suite instead of failing it (no receive timeout, no `pytest` timeout) | §6.3 | mutating `can_member_write` fails in < 60 s instead of hanging |
+| **P2-12** | Zero tests run against PostgreSQL; no CI service — the reason P0-01 survived | §8.5 | the backend suite passes against SQLite **and** PostgreSQL in CI |
+| **P2-13** | 12 production dependency advisories, all transitive via `@excalidraw/excalidraw`: `nanoid` 3.3.3 (nested), `lodash-es` 4.17.21 (`_.template` injection, CVSS 8.1), `katex` 0.16.47 (nested under `mermaid`; top-level is 0.19.1 and unaffected). **Reachability not demonstrated** — the app uses no mermaid and no `_.template`. Fix requires downgrading Excalidraw, which the brief forbids in an audit batch | §12 | a recorded decision: upgrade Excalidraw in a dedicated batch, or document acceptance |
+| **P2-14** | No `pool_pre_ping`, pool sizing or `statement_timeout` for PostgreSQL; a database restart surfaces as `OperationalError` | §9.3 | `pool_pre_ping` on, pools sized, a statement timeout set; a database restart recovers |
+| **P2-15** | Multi-page export covered only by tiling arithmetic; the browser check cannot distinguish a range from the whole board | §5.6 | a real two-page export inspected, not only the tiling arithmetic |
+| **P2-16** | 3D annotations: model and tests exist, no UI, and storage is structurally impossible (`scn_` id vs `grf_` annotation key). Disclosed in the roadmap | §4.2 | a 3D mark is drawn, stored, attributed, synced, deleted and restored |
 
 ### P3
 
