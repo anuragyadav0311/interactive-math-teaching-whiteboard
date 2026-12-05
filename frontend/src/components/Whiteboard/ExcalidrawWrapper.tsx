@@ -73,6 +73,9 @@ interface ExcalidrawWrapperProps {
   onPreviewGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
   onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+  onEditScene3D: (id: string) => void
+  onPreviewScene3DParameter: (id: string, name: string, value: number) => void
+  onCommitScene3DParameter: (id: string, name: string, value: number) => void
   onCommitGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
   onPreviewGraphView: (id: string, view: GraphView) => void
   onCommitGraphView: (id: string, view: GraphView) => void
@@ -140,6 +143,9 @@ export default function ExcalidrawWrapper({
   onPreviewGraphPlacement,
   onCommitScene3DPlacement,
   onPreviewScene3DPlacement,
+  onEditScene3D,
+  onPreviewScene3DParameter,
+  onCommitScene3DParameter,
   onCommitGraphPlacement,
   onPreviewGraphView,
   onCommitGraphView,
@@ -316,6 +322,9 @@ export default function ExcalidrawWrapper({
           onCommitPlacement={onCommitGraphPlacement}
           onPreviewScene3DPlacement={onPreviewScene3DPlacement}
           onCommitScene3DPlacement={onCommitScene3DPlacement}
+          onEditScene3D={onEditScene3D}
+          onPreviewScene3DParameter={onPreviewScene3DParameter}
+          onCommitScene3DParameter={onCommitScene3DParameter}
           onPreviewView={onPreviewGraphView}
           onCommitView={onCommitGraphView}
           onPreviewParameter={onPreviewGraphParameter}

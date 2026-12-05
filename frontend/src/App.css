@@ -3748,3 +3748,126 @@
   color: var(--text-muted);
   pointer-events: none;
 }
+
+/* ---------------------------------------------------------------------------
+ * 3D editor (M8.5)
+ *
+ * Reuses the 2D editor's dialog, fieldset, label and error classes so the two
+ * editors look like one product. Only what is new to 3D is declared here: an object
+ * block with its own header, the parameter sliders on the card, and a layout that
+ * collapses to a single column before the fields become unusable.
+ * ------------------------------------------------------------------------- */
+
+.graph3d-object {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  margin-block-end: 8px;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 8px;
+  background: var(--surface-muted, #f8fafc);
+}
+
+.graph3d-object-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.graph3d-object-kind {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong, #4338ca);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.graph3d-object-hint {
+  flex: 1 1 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.graph3d-object-head .graph-text-input {
+  max-width: 140px;
+}
+
+/* The expression inputs are code, so they get a monospace face and no spellcheck. */
+.graph-text-input-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.graph3d-opacity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+
+.graph3d-opacity input[type='range'] {
+  inline-size: 110px;
+}
+
+.graph3d-parameters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 4px 2px 0;
+}
+
+.graph3d-parameter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+}
+
+.graph3d-parameter-name {
+  min-inline-size: 1ch;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.graph3d-parameter input[type='range'] {
+  inline-size: 96px;
+}
+
+.graph3d-parameter-value {
+  min-inline-size: 3.2ch;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.graph-editor-preview-empty {
+  margin: 0;
+  padding: 16px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/*
+ * Responsive: below 820 px the preview column would squeeze the fields to an
+ * unusable width, so the preview is dropped and the form goes full width. Dropping
+ * the preview rather than shrinking it is deliberate — a 3D viewport 120 px wide
+ * shows nothing worth seeing.
+ */
+@media (max-width: 820px) {
+  .graph-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .graph-editor-preview {
+    display: none;
+  }
+
+  .graph3d-object-head {
+    flex-wrap: wrap;
+  }
+}

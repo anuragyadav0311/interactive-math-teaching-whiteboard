@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addObject,
+  addParameter,
+  createObject,
+  removeObject,
+  removeParameter,
+  renameParameter,
+  setAxes,
+  setCurveInterval,
+  setObjectExpression,
+  setObjectStyle,
+  setParameterValue,
+  setRange,
+  setSampling,
+  setSurfaceDomain,
+  updateObject,
+  updateParameter,
+} from './editorModel.ts'
+import { GRAPH3D_LIMITS } from './limits.ts'
+import { createDefaultScene3D, validateScene, type Scene3DSpec } from './spec.ts'
+
+/**
+ * Editing operations, and the property the brief asks for in §3: *"changing a
+ * parameter must update the graph without recreating its identity."*
+ *
+ * That is not something a component can promise, so it is asserted here on the
+ * functions: the id survives, the server-authored `meta` survives, and the objects
+ * survive. A component that rebuilt the spec on every keystroke would reset the
+ * revision and make the card a different object to everyone else in the room.
+ */
+
+function scene(): Scene3DSpec {
+  const base = createDefaultScene3D()
+  return {
+    ...base,
+    meta: { createdBy: 'user-1', createdAt: '2026-12-05T00:00:00Z', revision: 7 },
+  }
+}
+
+function surfaceId(spec: Scene3DSpec): string {
+  const object = spec.definition.objects[0]
+  if (object.kind !== 'surface') throw new Error('expected a surface')
+  return object.id
+}
+
+describe('identity', () => {
+  it('a parameter change keeps the id, the meta and the objects', () => {
+    const before = scene()
+    const after = setParameterValue(before, 'a', 3)
+    expect(after.id).toBe(before.id)
+    expect(after.meta).toEqual(before.meta)
+    expect(after.definition.objects).toEqual(before.definition.objects)
+  })
+
+  it('an expression change keeps the id and the meta', () => {
+    const before = scene()
+    const after = setObjectExpression(before, surfaceId(before), 'expression', 'sin(x)*cos(y)')
+    expect(after.id).toBe(before.id)
+    expect(after.meta).toEqual(before.meta)
+  })
+
+  it('does not mutate the scene it was given', () => {
+    const before = scene()
+    const snapshot = structuredClone(before)
+    setObjectExpression(before, surfaceId(before), 'expression', 'x + y')
+    setRange(before, 'x', { min: -9, max: 9 })
+    setAxes(before, { grid: false })
+    expect(before).toEqual(snapshot)
+  })
+
+  it('keeps the object in place in the list', () => {
+    const before = addObject(scene(), 'curve')
+    const first = before.definition.objects[0].id
+    const after = setObjectExpression(before, first, 'expression', 'x*y')
+    expect(after.definition.objects[0].id).toBe(first)
+    expect(after.definition.objects).toHaveLength(2)
+  })
+})
+
+describe('objects', () => {
+  it('creates an object of each kind that validates', () => {
+    for (const kind of ['surface', 'curve', 'point', 'plane'] as const) {
+      const spec = scene()
+      spec.definition.objects = [createObject(kind, 0)]
+      expect(validateScene(spec), kind).toEqual([])
+    }
+  })
+
+  it('gives each kind its own variable set in the default expression', () => {
+    // A curve default that used `x` would be refused by the parser, which is the
+    // kind of mistake a default is supposed to prevent.
+    const curve = createObject('curve', 0)
+    if (curve.kind !== 'curve') throw new Error('expected a curve')
+    expect(curve.x).toContain('t')
+    expect(curve.x).not.toContain('x')
+  })
+
+  it('adds and removes without disturbing the others', () => {
+    const before = scene()
+    const withCurve = addObject(before, 'curve')
+    expect(withCurve.definition.objects).toHaveLength(2)
+    const curveId = withCurve.definition.objects[1].id
+    const after = removeObject(withCurve, curveId)
+    expect(after.definition.objects).toHaveLength(1)
+    expect(after.definition.objects[0].id).toBe(surfaceId(before))
+  })
+
+  it('refuses to write an expression field the kind does not have', () => {
+    // A surface has no `x` field; spreading one on would add a property the schema
+    // forbids, so the update must be a no-op rather than a silent extra key.
+    const before = scene()
+    const after = setObjectExpression(before, surfaceId(before), 'x', 'cos(t)')
+    expect(after.definition.objects[0]).toEqual(before.definition.objects[0])
+  })
+
+  it('sets style without touching the expression', () => {
+    const before = scene()
+    const after = setObjectStyle(before, surfaceId(before), { wireframe: true, opacity: 0.5 })
+    const object = after.definition.objects[0]
+    expect(object.style).toMatchObject({ wireframe: true, opacity: 0.5 })
+    if (object.kind !== 'surface') throw new Error('expected a surface')
+    expect(object.expression).toBe('x^2 + y^2')
+  })
+
+  it('clamps the resolution into the validated range', () => {
+    const before = scene()
+    const low = setSampling(before, surfaceId(before), 1)
+    const high = setSampling(before, surfaceId(before), 10_000)
+    const resolutionOf = (spec: Scene3DSpec) => {
+      const object = spec.definition.objects[0]
+      return object.kind === 'surface' ? object.resolution : -1
+    }
+    expect(resolutionOf(low)).toBe(GRAPH3D_LIMITS.minResolution)
+    expect(resolutionOf(high)).toBe(GRAPH3D_LIMITS.maxResolution)
+  })
+
+  it('clamps curve samples separately from surface resolution', () => {
+    const spec = addObject(scene(), 'curve')
+    const curveId = spec.definition.objects[1].id
+    const after = setSampling(spec, curveId, 99_999)
+    const curve = after.definition.objects[1]
+    if (curve.kind !== 'curve') throw new Error('expected a curve')
+    expect(curve.samples).toBe(GRAPH3D_LIMITS.maxCurveSamples)
+  })
+
+  it('updates a domain on one axis only', () => {
+    const before = scene()
+    const after = setSurfaceDomain(before, surfaceId(before), 'x', { min: -4, max: 4 })
+    const object = after.definition.objects[0]
+    if (object.kind !== 'surface') throw new Error('expected a surface')
+    expect(object.domain.x).toEqual({ min: -4, max: 4 })
+    expect(object.domain.y).toEqual({ min: -2, max: 2 })
+  })
+
+  it('updates a curve interval only on a curve', () => {
+    const before = scene()
+    const unchanged = setCurveInterval(before, surfaceId(before), { min: 0, max: 1 })
+    expect(unchanged.definition.objects[0]).toEqual(before.definition.objects[0])
+  })
+
+  it('patches an object through updateObject', () => {
+    const before = scene()
+    const after = updateObject(before, surfaceId(before), { label: 'Bowl' })
+    expect(after.definition.objects[0].label).toBe('Bowl')
+  })
+})
+
+describe('range and axes', () => {
+  it('changes one axis of the visible range', () => {
+    const after = setRange(scene(), 'z', { min: -10, max: 10 })
+    expect(after.definition.range.z).toEqual({ min: -10, max: 10 })
+    expect(after.definition.range.x).toEqual({ min: -3, max: 3 })
+  })
+
+  it('toggles one axes flag at a time', () => {
+    const after = setAxes(scene(), { grid: false })
+    expect(after.definition.axes.grid).toBe(false)
+    expect(after.definition.axes.show).toBe(true)
+    expect(after.definition.axes.labels).toBe(true)
+  })
+
+  it('never touches the camera', () => {
+    // The camera is view state. Editing a range must not move it, or a teacher
+    // would lose their angle every time they adjusted what they can see.
+    const before = scene()
+    const after = setRange(before, 'x', { min: -20, max: 20 })
+    expect(after.definition.camera).toEqual(before.definition.camera)
+  })
+})
+
+describe('parameters', () => {
+  it('adds a parameter with a name that is not taken', () => {
+    let spec = scene()
+    spec = addParameter(spec)
+    spec = addParameter(spec)
+    expect(spec.definition.parameters.map((parameter) => parameter.name)).toEqual(['a', 'b'])
+  })
+
+  it('stops adding when the limit is reached', () => {
+    let spec = scene()
+    for (let index = 0; index < GRAPH3D_LIMITS.maxParameters + 2; index += 1) {
+      spec = addParameter(spec)
+    }
+    expect(spec.definition.parameters).toHaveLength(GRAPH3D_LIMITS.maxParameters)
+  })
+
+  it('removes a parameter by name', () => {
+    const spec = addParameter(addParameter(scene()))
+    const after = removeParameter(spec, 'a')
+    expect(after.definition.parameters.map((parameter) => parameter.name)).toEqual(['b'])
+  })
+
+  it('refuses a rename that collides with another parameter', () => {
+    const spec = addParameter(addParameter(scene()))
+    const after = renameParameter(spec, 1, 'a')
+    expect(after.definition.parameters.map((parameter) => parameter.name)).toEqual(['a', 'b'])
+  })
+
+  it('renames when the name is free', () => {
+    const spec = addParameter(scene())
+    const after = renameParameter(spec, 0, 'k')
+    expect(after.definition.parameters[0].name).toBe('k')
+  })
+
+  it('updates bounds without changing the value', () => {
+    const spec = addParameter(scene())
+    const after = updateParameter(spec, 0, { min: -10, max: 10, step: 0.5 })
+    expect(after.definition.parameters[0]).toMatchObject({ min: -10, max: 10, step: 0.5, value: 1 })
+  })
+
+  it('a scene with a parameter still validates', () => {
+    let spec = scene()
+    spec = addParameter(spec)
+    spec = setObjectExpression(spec, surfaceId(spec), 'expression', 'a*x^2 + y^2')
+    expect(validateScene(spec)).toEqual([])
+  })
+})

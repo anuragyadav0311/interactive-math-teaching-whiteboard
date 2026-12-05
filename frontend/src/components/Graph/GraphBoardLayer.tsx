@@ -38,6 +38,9 @@ interface GraphBoardLayerProps {
   onCommitPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
   onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+  onEditScene3D: (id: string) => void
+  onPreviewScene3DParameter: (id: string, name: string, value: number) => void
+  onCommitScene3DParameter: (id: string, name: string, value: number) => void
   onPreviewView: (id: string, view: GraphView) => void
   onCommitView: (id: string, view: GraphView) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
@@ -83,6 +86,9 @@ export function GraphBoardLayer({
   onCommitPlacement,
   onPreviewScene3DPlacement,
   onCommitScene3DPlacement,
+  onEditScene3D,
+  onPreviewScene3DParameter,
+  onCommitScene3DParameter,
   onPreviewView,
   onCommitView,
   onPreviewParameter,
@@ -178,7 +184,10 @@ export function GraphBoardLayer({
                 canWrite={canWrite}
                 zoom={zoom}
                 onSelect={onSelect}
+                onEdit={onEditScene3D}
                 onDelete={onDelete}
+                onPreviewParameter={onPreviewScene3DParameter}
+                onCommitParameter={onCommitScene3DParameter}
                 onPreviewPlacement={onPreviewScene3DPlacement}
                 onCommitPlacement={onCommitScene3DPlacement}
               />

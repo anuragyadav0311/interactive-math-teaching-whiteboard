@@ -34,7 +34,10 @@ interface Graph3DCardProps {
   canWrite: boolean
   zoom: number
   onSelect: (id: string) => void
+  onEdit: (id: string) => void
   onDelete: (id: string) => void
+  onPreviewParameter: (id: string, name: string, value: number) => void
+  onCommitParameter: (id: string, name: string, value: number) => void
   onPreviewPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onCommitPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
 }
@@ -49,7 +52,10 @@ export function Graph3DCard({
   canWrite,
   zoom,
   onSelect,
+  onEdit,
   onDelete,
+  onPreviewParameter,
+  onCommitParameter,
   onPreviewPlacement,
   onCommitPlacement,
 }: Graph3DCardProps) {
@@ -68,6 +74,14 @@ export function Graph3DCard({
   const [camera, setCamera] = useState<SceneCamera>(spec.definition.camera)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [emptied, setEmptied] = useState(false)
+  /**
+   * Live parameter values during a drag.
+   *
+   * Held here rather than pushed straight into the store so a slider move redraws
+   * the surface immediately without a spec write per frame; the commit on release
+   * is what reaches the socket and the undo stack.
+   */
+  const [parameterValues, setParameterValues] = useState<Record<string, number>>({})
 
   const summary = summariseScene(spec)
 
@@ -250,6 +264,16 @@ export function Graph3DCard({
           {canWrite && (
             <button
               type="button"
+              className="graph-mini-btn"
+              aria-label="Edit 3D graph"
+              onClick={() => onEdit(spec.id)}
+            >
+              Edit
+            </button>
+          )}
+          {canWrite && (
+            <button
+              type="button"
               className="graph-mini-btn is-danger"
               aria-label="Delete 3D graph"
               onClick={() => onDelete(spec.id)}
@@ -264,6 +288,7 @@ export function Graph3DCard({
         <Graph3DCanvas
           ref={controls}
           definition={spec.definition}
+          parameters={parameterValues}
           camera={camera}
           onCameraChange={setCamera}
           onPick={() => {}}
@@ -276,6 +301,52 @@ export function Graph3DCard({
           </p>
         )}
       </div>
+
+      {canWrite && spec.definition.parameters.length > 0 && (
+        <div className="graph3d-parameters" role="group" aria-label="Parameters">
+          {spec.definition.parameters.map((parameter) => {
+            const minimum = parameter.min ?? -5
+            const maximum = parameter.max ?? 5
+            const step = parameter.step ?? 0.1
+            const live = parameterValues[parameter.name] ?? parameter.value
+            return (
+              <label className="graph3d-parameter" key={parameter.name}>
+                <span className="graph3d-parameter-name">{parameter.name}</span>
+                <input
+                  type="range"
+                  min={minimum}
+                  max={maximum}
+                  step={step}
+                  value={live}
+                  aria-label={`Parameter ${parameter.name}`}
+                  onChange={(event) => {
+                    const value = Number(event.target.value)
+                    // Preview only: no revision bump, no network. A drag would
+                    // otherwise emit a write per pixel.
+                    setParameterValues((prev) => ({ ...prev, [parameter.name]: value }))
+                    onPreviewParameter(spec.id, parameter.name, value)
+                  }}
+                  onPointerUp={(event) => {
+                    onCommitParameter(
+                      spec.id,
+                      parameter.name,
+                      Number((event.target as HTMLInputElement).value),
+                    )
+                  }}
+                  onKeyUp={(event) => {
+                    onCommitParameter(
+                      spec.id,
+                      parameter.name,
+                      Number((event.target as HTMLInputElement).value),
+                    )
+                  }}
+                />
+                <span className="graph3d-parameter-value">{live.toFixed(2)}</span>
+              </label>
+            )
+          })}
+        </div>
+      )}
 
       {canWrite && (
         <button

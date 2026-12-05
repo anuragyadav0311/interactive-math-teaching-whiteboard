@@ -79,7 +79,7 @@ import {
   canEditGraphs,
   removeGraph,
 } from '../store/graphs.ts'
-import { createDefaultScene3D } from '../graph3d/spec.ts'
+import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
 import type { Scene3DSpec } from '../graph3d/spec.ts'
 import {
   canRedo as canRedoGraph,
@@ -222,6 +222,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [graphAnnotations, setGraphAnnotations] = useState<GraphAnnotation[]>([])
   const [isGraphEditorOpen, setIsGraphEditorOpen] = useState(false)
   const [editingGraphId, setEditingGraphId] = useState<string | null>(null)
+  const [isScene3DEditorOpen, setIsScene3DEditorOpen] = useState(false)
+  const [editingScene3DId, setEditingScene3DId] = useState<string | null>(null)
   const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null)
 
   /**
@@ -1566,25 +1568,87 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }
 
   /**
-   * Add a 3D scene to the board.
+   * Add or edit a 3D scene.
    *
-   * It goes through the same create path as a 2D graph — local upsert, socket
-   * create, undo record — because a 3D card is a board object like any other. The
-   * only difference is that there is no editor to open: a new scene arrives with a
-   * paraboloid already in it, which is more useful than an empty card.
+   * Creation opens the editor rather than dropping a canned paraboloid on the board:
+   * a teacher who pressed "+ 3D" wants to say what the surface *is*. The save path is
+   * the same one a 2D graph uses — local upsert, socket create, undo record — so a
+   * 3D card is a board object like any other.
    */
   const handleAddScene3D = () => {
     if (!canEditGraphObjects) return
-    const existing = graphs.length
-    const spec = createDefaultScene3D({
-      x: 80 + (existing % 6) * 28,
-      y: 80 + (existing % 6) * 28,
-      zIndex: 10 + existing,
-    })
-    setGraphs((prev) => applyCreatedGraph(prev, spec, currentUser.id))
-    if (isAuthenticated) wsClientRef.current?.sendGraphCreated(spec)
-    recordGraphEdit(spec.id, spec, 'add 3d graph')
-    setSelectedGraphId(spec.id)
+    setEditingScene3DId(null)
+    setIsScene3DEditorOpen(true)
+  }
+
+  const handleEditScene3D = (id: string) => {
+    if (!canEditGraphObjects) return
+    setSelectedGraphId(id)
+    setEditingScene3DId(id)
+    setIsScene3DEditorOpen(true)
+  }
+
+  const handleSaveScene3D = (spec: Scene3DSpec) => {
+    if (!canEditGraphObjects) return
+    const existing = anyGraphById(spec.id)
+    if (existing) {
+      const baseRevision = graphRevisionOf(existing)
+      setGraphs((prev) => prev.map((graph) => (graph.id === spec.id ? spec : graph)))
+      sendGraphUpdate(spec, baseRevision)
+      recordGraphEdit(spec.id, spec, 'edit 3d graph')
+    } else {
+      const placed: Scene3DSpec = {
+        ...spec,
+        placement: {
+          ...spec.placement,
+          x: 80 + (graphs.length % 6) * 28,
+          y: 80 + (graphs.length % 6) * 28,
+          zIndex: 10 + graphs.length,
+        },
+      }
+      setGraphs((prev) => applyCreatedGraph(prev, placed, currentUser.id))
+      if (isAuthenticated) wsClientRef.current?.sendGraphCreated(placed)
+      recordGraphEdit(placed.id, placed, 'add 3d graph')
+      setSelectedGraphId(placed.id)
+    }
+    setIsScene3DEditorOpen(false)
+    setEditingScene3DId(null)
+  }
+
+  const handlePreviewScene3DParameter = (id: string, name: string, value: number) => {
+    setGraphs((prev) =>
+      prev.map((graph) =>
+        graph.id === id && isScene3DSpec(graph)
+          ? {
+              ...graph,
+              definition: {
+                ...graph.definition,
+                parameters: graph.definition.parameters.map((parameter) =>
+                  parameter.name === name ? { ...parameter, value } : parameter,
+                ),
+              },
+            }
+          : graph,
+      ),
+    )
+  }
+
+  const handleCommitScene3DParameter = (id: string, name: string, value: number) => {
+    if (!canEditGraphObjects) return
+    const existing = anyGraphById(id)
+    if (!existing || !isScene3DSpec(existing)) return
+    const next: Scene3DSpec = {
+      ...existing,
+      definition: {
+        ...existing.definition,
+        parameters: existing.definition.parameters.map((parameter) =>
+          parameter.name === name ? { ...parameter, value } : parameter,
+        ),
+      },
+    }
+    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
+    sendGraphUpdate(next, graphRevisionOf(existing))
+    recordGraphEdit(id, next, 'change 3d parameter')
   }
 
   const handlePreviewScene3DPlacement = (
@@ -2199,6 +2263,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onPreviewGraphPlacement={handlePreviewGraphPlacement}
             onPreviewScene3DPlacement={handlePreviewScene3DPlacement}
             onCommitScene3DPlacement={handleCommitScene3DPlacement}
+            onEditScene3D={handleEditScene3D}
+            onPreviewScene3DParameter={handlePreviewScene3DParameter}
+            onCommitScene3DParameter={handleCommitScene3DParameter}
             onCommitGraphPlacement={handleCommitGraphPlacement}
             onPreviewGraphView={handlePreviewGraphView}
             onCommitGraphView={handleCommitGraphView}
@@ -2362,6 +2429,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         onClose={() => {
           setIsEquationEditorOpen(false)
           setEditingEquation(null)
+        }}
+      />
+
+      <Graph3DEditor
+        open={isScene3DEditorOpen}
+        initialSpec={
+          editingScene3DId
+            ? ((graphs.find((graph) => graph.id === editingScene3DId) as Scene3DSpec | undefined) ??
+              null)
+            : null
+        }
+        onSave={handleSaveScene3D}
+        onClose={() => {
+          setIsScene3DEditorOpen(false)
+          setEditingScene3DId(null)
         }}
       />
 
