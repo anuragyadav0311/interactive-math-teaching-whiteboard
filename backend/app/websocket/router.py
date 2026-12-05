@@ -25,6 +25,7 @@ from app.graphs.annotations import (
     validate_annotation,
 )
 from app.graphs.grammar import GraphError
+from app.graph3d.schemas import SCENE_3D_KIND
 from app.graphs.schemas import GraphSpec, GraphView, spec_envelope
 from app.graphs.validate import (
     build_meta,
@@ -32,7 +33,10 @@ from app.graphs.validate import (
     clamp_view,
     spec_matches,
     utc_now_iso,
-    validate_graph_spec,
+    validate_any_graph,
+    graph_model,
+    canonical_graph,
+    graph_event_max_bytes,
 )
 from app.permissions.service import (
     can_member_highlight,
@@ -99,6 +103,7 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "GRAPH_UPDATED",
         "GRAPH_DELETED",
         "GRAPH_VIEW_PUSH",
+        "GRAPH_CAMERA_PUSH",
         "GRAPH_ANNOTATION_ADDED",
         "GRAPH_ANNOTATION_REMOVED",
         "RAISE_HAND",
@@ -255,20 +260,26 @@ async def _admit_graph_event(
     user_id: str,
     event: str,
     payload: dict[str, Any],
+    max_bytes: int | None = None,
 ) -> bool:
     """Per-event size ceiling and a rate limit of its own.
 
     Graph edits are throttled on a dedicated bucket so a slider drag cannot
     exhaust the budget for ``BOARD_UPDATE`` on the same connection.
+
+    The ceiling depends on the kind: a 3D scene carries a range, a camera and up to
+    eight objects with their own domains, so it is judged against the 3D budget
+    rather than being refused by the 2D one.
     """
+    ceiling = max_bytes if max_bytes is not None else limits.GRAPH_EVENT_MAX_BYTES
     size = room_manager.serialized_size(payload)
-    if size > limits.GRAPH_EVENT_MAX_BYTES:
+    if size > ceiling:
         await _reject_event(
             websocket,
             room_code,
             code="GRAPH_LIMIT_EXCEEDED",
             message=(
-                f"A graph event may be at most {limits.GRAPH_EVENT_MAX_BYTES} bytes."
+                f"A graph event may be at most {ceiling} bytes."
             ),
             event=event,
             user_id=user_id,
@@ -440,6 +451,58 @@ class _FreshMember(NamedTuple):
 
     member: RoomMember
     room: Room
+
+
+def _validated_camera(raw: Any) -> dict[str, Any] | None:
+    """A camera payload the client may trust, or None.
+
+    The server does not render, so this is not a geometry check — it is a check that
+    the numbers a participant will be moved to are finite and form a usable camera.
+    A NaN position would blank every screen in the room at once, which is a much
+    worse failure than a refused frame.
+    """
+    if not isinstance(raw, dict):
+        return None
+    position = raw.get("position")
+    target = raw.get("target")
+    up = raw.get("up", [0, 0, 1])
+    projection = raw.get("projection", "perspective")
+    fov = raw.get("fov", 45)
+
+    def triple(value: Any) -> tuple[float, float, float] | None:
+        if not isinstance(value, (list, tuple)) or len(value) != 3:
+            return None
+        if not all(isinstance(item, (int, float)) and not isinstance(item, bool) for item in value):
+            return None
+        numbers = tuple(float(item) for item in value)
+        if not all(math.isfinite(item) for item in numbers):
+            return None
+        if any(abs(item) > limits.GRAPH3D_MAX_ABS_COORDINATE for item in numbers):
+            return None
+        return numbers  # type: ignore[return-value]
+
+    position_tuple = triple(position)
+    target_tuple = triple(target)
+    up_tuple = triple(up)
+    if position_tuple is None or target_tuple is None or up_tuple is None:
+        return None
+    if position_tuple == target_tuple:
+        return None
+    if up_tuple == (0.0, 0.0, 0.0):
+        return None
+    if projection not in ("perspective", "orthographic"):
+        return None
+    if not isinstance(fov, (int, float)) or isinstance(fov, bool):
+        return None
+    if not math.isfinite(float(fov)) or not 0 < float(fov) <= 120:
+        return None
+    return {
+        "position": list(position_tuple),
+        "target": list(target_tuple),
+        "up": list(up_tuple),
+        "projection": projection,
+        "fov": float(fov),
+    }
 
 
 def _check_member_in_fresh_session(
@@ -1206,11 +1269,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     user_id,
                     "GRAPH_CREATED",
                     payload,
+                    graph_event_max_bytes(payload.get("graph")),
                 ):
                     continue
 
                 raw_graph = payload.get("graph")
-                errors = validate_graph_spec(raw_graph, prefix="graph")
+                errors = validate_any_graph(raw_graph, prefix="graph")
                 if errors:
                     await _send_graph_errors(
                         websocket,
@@ -1220,7 +1284,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         errors=errors,
                     )
                     continue
-                spec = GraphSpec.model_validate(raw_graph)
+                spec = graph_model(raw_graph)
 
                 if room_manager.find_graph(canonical_room_id, spec.id) is not None:
                     await _reject_event(
@@ -1253,7 +1317,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     continue
 
                 now = utc_now_iso()
-                canonical = canonical_spec(
+                canonical = canonical_graph(
                     spec,
                     meta=build_meta(
                         created_by=user_id,
@@ -1326,6 +1390,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     user_id,
                     "GRAPH_UPDATED",
                     payload,
+                    graph_event_max_bytes(payload.get("graph")),
                 ):
                     continue
 
@@ -1383,7 +1448,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
-                errors = validate_graph_spec(raw_graph, prefix="graph")
+                errors = validate_any_graph(raw_graph, prefix="graph")
                 if errors:
                     await _send_graph_errors(
                         websocket,
@@ -1393,7 +1458,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         errors=errors,
                     )
                     continue
-                spec = GraphSpec.model_validate(raw_graph)
+                spec = graph_model(raw_graph)
 
                 # A retry of the exact same content is a no-op: no broadcast and
                 # no revision bump, so a duplicated frame cannot fork the state.
@@ -1401,7 +1466,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     continue
 
                 now = utc_now_iso()
-                canonical = canonical_spec(
+                canonical = canonical_graph(
                     spec,
                     meta=build_meta(
                         created_by=str(stored_meta.get("createdBy", user_id)),
@@ -1683,6 +1748,107 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "revision": current_revision + 1,
                             "graphRevision": graph_revision,
                         },
+                    },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "GRAPH_CAMERA_PUSH":
+                checked = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                # Sharing a camera is a teaching action, like sharing a view: it is
+                # owner-only even when a participant holds write permission. A
+                # participant who could move everyone's camera would be able to take
+                # the room's attention away from the board.
+                if (
+                    checked is None
+                    or checked.member.admission_status != "ADMITTED"
+                    or not is_host
+                ):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": user_id,
+                            "payload": {
+                                "code": "FORBIDDEN_ACTION",
+                                "message": "Only the host can share a 3D camera.",
+                            },
+                        }
+                    )
+                    continue
+
+                if not await _admit_graph_event(
+                    websocket,
+                    room_code,
+                    canonical_room_id,
+                    user_id,
+                    "GRAPH_CAMERA_PUSH",
+                    payload,
+                ):
+                    continue
+
+                graph_id = payload.get("graphId")
+                raw_camera = payload.get("camera")
+                stored = (
+                    room_manager.find_graph(canonical_room_id, graph_id)
+                    if isinstance(graph_id, str) and graph_id
+                    else None
+                )
+                if stored is None:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="GRAPH_NOT_FOUND",
+                        message="That graph is no longer in this room.",
+                        event="GRAPH_CAMERA_PUSH",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+                if spec_envelope(stored)[2] != SCENE_3D_KIND:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="WRONG_GRAPH_KIND",
+                        message="Only a 3D scene has a camera to share.",
+                        event="GRAPH_CAMERA_PUSH",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                camera = _validated_camera(raw_camera)
+                if camera is None:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message=(
+                            "GRAPH_CAMERA_PUSH needs a camera with a finite position, "
+                            "a finite target that differs from it, and a projection of "
+                            "'perspective' or 'orthographic'."
+                        ),
+                        event="GRAPH_CAMERA_PUSH",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                # Deliberately **not** stored and not revisioned. The camera is view
+                # state: writing it into the scene would rewrite a scene two people
+                # may be looking at from different angles, and it would bump the
+                # revision on every orbit frame the host chose to share.
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "GRAPH_CAMERA_CHANGED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {"graphId": graph_id, "camera": camera},
                     },
                     exclude_websocket=websocket,
                 )

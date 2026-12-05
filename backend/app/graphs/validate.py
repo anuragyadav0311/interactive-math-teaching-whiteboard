@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from app.core import limits
 from app.graphs.grammar import GraphError, RESERVED_NAMES
 from app.graphs.parser import ExpressionError, parse_expression
-from app.graph3d.schemas import SCENE3D_SCHEMA_VERSION, SCENE_3D_KIND
+from app.graph3d.schemas import SCENE3D_SCHEMA_VERSION, SCENE_3D_KIND, Scene3DSpec, dump_spec
 from app.graph3d.validate import validate_scene_spec
 from app.graphs.schemas import (
     GRAPH_SCHEMA_VERSION,
@@ -379,7 +379,7 @@ def _strip_meta(value: Any) -> Any:
 
 def spec_fingerprint(value: Any) -> str:
     """Stable text for one spec, ignoring server-authored ``meta``."""
-    if isinstance(value, GraphSpec):
+    if isinstance(value, (GraphSpec, Scene3DSpec)):
         value = value.model_dump(mode="json", exclude={"meta"})
     return canonical_json(_strip_meta(value))
 
@@ -394,6 +394,61 @@ def spec_matches(raw_a: Any, raw_b: Any) -> bool:
         return spec_fingerprint(raw_a) == spec_fingerprint(raw_b)
     except (TypeError, ValueError):
         return False
+
+
+# --- kind dispatch ------------------------------------------------------------
+#
+# A `scene-3d` shares the collection with a 2D graph, so every boundary that used to
+# assume one kind has to dispatch. These are the four functions the WebSocket path
+# needs, kept here so the router does not grow a second copy of the rules.
+
+def graph_kind_of(raw: Any) -> str | None:
+    """The declared kind of an untrusted payload, or None."""
+    _, _, kind = spec_envelope(raw)
+    return kind
+
+
+def validate_any_graph(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
+    """Validate a graph of either known kind.
+
+    An unknown kind is *not* validated here — it is preserved verbatim by the
+    collection validator and never accepted as a mutation, so reaching this with an
+    unknown kind means a caller that skipped that check.
+    """
+    kind = graph_kind_of(raw)
+    if kind == SCENE_3D_KIND:
+        return validate_scene_spec(raw, prefix=prefix)
+    return validate_graph_spec(raw, prefix=prefix)
+
+
+def graph_model(raw: Any) -> Any:
+    """Parse a graph of either known kind. Raises ``ValidationError``.
+
+    Callers must have run ``validate_any_graph`` first; this is the typed view of an
+    already-validated payload, not a second check.
+    """
+    if graph_kind_of(raw) == SCENE_3D_KIND:
+        return Scene3DSpec.model_validate(raw)
+    return GraphSpec.model_validate(raw)
+
+
+def canonical_graph(spec: Any, *, meta: Mapping[str, Any]) -> dict[str, Any]:
+    """The stored and broadcast form of either kind, with server metadata."""
+    if isinstance(spec, Scene3DSpec):
+        return dump_spec(spec, meta=dict(meta))
+    return canonical_spec(spec, meta=meta)
+
+
+def graph_event_max_bytes(raw: Any) -> int:
+    """The size ceiling for an event carrying this kind.
+
+    A scene is larger than a 2D graph — three surfaces carry three domains, three
+    resolutions and a range — so it gets its own ceiling rather than being squeezed
+    into the 2D one.
+    """
+    if graph_kind_of(raw) == SCENE_3D_KIND:
+        return limits.GRAPH3D_EVENT_MAX_BYTES
+    return limits.GRAPH_EVENT_MAX_BYTES
 
 
 def validate_graph_collection(
