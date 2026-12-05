@@ -428,20 +428,6 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     })
   }
   await sleep(400)
-  const focusDiag = await page.evaluate(`
-    (() => {
-      const active = document.activeElement
-      const card = document.querySelector('[data-graph3d-card]')
-      return {
-        activeTag: active ? active.tagName : null,
-        activeLabel: active ? active.getAttribute('aria-label') : null,
-        inlineWidth: card ? card.style.width : null,
-        keysSeen: card ? card.getAttribute('data-keys-seen') : null,
-        placementTried: card ? card.getAttribute('data-keys-placement') : null,
-      }
-    })()
-  `)
-  report.check('focus diagnostics', true, JSON.stringify(focusDiag))
   const widthAfterKeys = await page.evaluate('window.__cards()[0].width')
   report.check(
     'resize the card',
