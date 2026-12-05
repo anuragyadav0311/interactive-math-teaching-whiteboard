@@ -18,8 +18,24 @@ from dataclasses import dataclass
 
 from app.core import limits
 
-# The only variable. A graph is y = f(x); x is not a parameter.
+# The only variable in a 2D graph. A graph is y = f(x); x is not a parameter.
 INDEPENDENT_VARIABLE = "x"
+
+# What a 2D graph is parsed against, and the default for every call site.
+#
+# M8.3 gave the grammar a *variable set* rather than one hard-coded name, because
+# a 3D surface is `z = f(x, y)` and a parametric curve is `x(t), y(t), z(t)`.
+# There is still one parser and one grammar; only the names it will accept as a
+# coordinate differ. The default is the 2D contract, so nothing that worked before
+# M8.3 parses differently — the shared corpus is what holds that down.
+DEFAULT_VARIABLES: tuple[str, ...] = (INDEPENDENT_VARIABLE,)
+
+# The variable sets the 3D scene kinds use. Enumerated here so the client, the
+# server and the documentation all quote the same lists.
+VARIABLES_2D: tuple[str, ...] = ("x",)
+VARIABLES_SURFACE: tuple[str, ...] = ("x", "y")
+VARIABLES_CURVE: tuple[str, ...] = ("t",)
+VARIABLES_POINT: tuple[str, ...] = ()
 
 # One argument, always parenthesised. `log` is base 10 and `ln` is natural, which
 # is the school convention and is deliberately *not* what several JS libraries do.
@@ -46,9 +62,20 @@ CONSTANTS: dict[str, float] = {
 
 # Names a parameter may never take: shadowing any of these would silently change
 # the meaning of an existing expression.
+#
+# This is the *2D* set, computed from `DEFAULT_VARIABLES` on purpose. `y` and `t`
+# stay legal parameter names in a 2D graph because they were legal before M8.3 and
+# a stored lesson may depend on it; reserving every name the app knows about would
+# reject graphs that validated last week. `reserved_names_for` is the same rule
+# for any other variable set.
 RESERVED_NAMES: frozenset[str] = frozenset(
-    {INDEPENDENT_VARIABLE, *CONSTANTS, *FUNCTIONS}
+    {*DEFAULT_VARIABLES, *CONSTANTS, *FUNCTIONS}
 )
+
+
+def reserved_names_for(variables: tuple[str, ...]) -> frozenset[str]:
+    """The names a parameter may not take, for the variable set in use."""
+    return frozenset({*variables, *CONSTANTS, *FUNCTIONS})
 
 IDENTIFIER_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,15}$")
 

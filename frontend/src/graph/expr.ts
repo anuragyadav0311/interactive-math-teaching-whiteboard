@@ -10,12 +10,23 @@
  * The two implementations must agree, and they are held to that by one shared
  * corpus (`backend/tests/fixtures/expression-corpus.json`) read by both test
  * suites. If precedence or an error code drifts, one side fails CI.
+ *
+ * **One grammar, several variable sets (M8.3).** A 2D curve is `y = f(x)`; a 3D
+ * surface is `z = f(x, y)`; a parametric curve is `x(t), y(t), z(t)`; a point has
+ * no variable at all. Rather than grow a second parser, `parseExpression` takes
+ * the variable names its caller allows. The default is `['x']`, so every 2D
+ * expression parses to exactly the same tree and the same S-expression as before
+ * this existed — the shared corpus is what proves it.
  */
 
 import { ExpressionError, type GraphError } from './errors.ts'
 import { GRAPH_LIMITS } from './limits.ts'
 
+/** The 2D independent variable. Kept as a name for the 2D call sites. */
 export const INDEPENDENT_VARIABLE = 'x'
+
+/** What a 2D graph is parsed against, and the default for every caller. */
+export const DEFAULT_VARIABLES: readonly string[] = [INDEPENDENT_VARIABLE]
 
 export const FUNCTIONS: readonly string[] = [
   'sin',
@@ -38,11 +49,25 @@ export const CONSTANTS: Record<string, number> = {
   e: Math.E,
 }
 
+/**
+ * Names a parameter may never take **in a 2D graph**: the variable, the
+ * constants and the functions.
+ *
+ * Deliberately computed from the 2D variable set and not from a global list of
+ * every variable the app knows. `y` and `t` are still legal parameter names in a
+ * 2D graph, because they were before M8.3 and a stored lesson may rely on it.
+ * `reservedNamesFor` is the same rule for any other variable set.
+ */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
-  INDEPENDENT_VARIABLE,
+  ...DEFAULT_VARIABLES,
   ...Object.keys(CONSTANTS),
   ...FUNCTIONS,
 ])
+
+/** The names a parameter may not take, for the variable set in use. */
+export function reservedNamesFor(variables: readonly string[]): ReadonlySet<string> {
+  return new Set([...variables, ...Object.keys(CONSTANTS), ...FUNCTIONS])
+}
 
 const IDENTIFIER_PATTERN = /^[a-z][a-z0-9_]{0,15}$/
 
@@ -65,7 +90,8 @@ const LOOKALIKES: Array<[string, string]> = [
 export type Node =
   | { t: 'num'; v: number }
   | { t: 'const'; name: string }
-  | { t: 'var' }
+  /** `name` is one of the variable names the caller allowed. */
+  | { t: 'var'; name: string }
   | { t: 'param'; name: string }
   | { t: 'neg'; a: Node }
   | { t: 'bin'; op: '+' | '-' | '*' | '/' | '^'; a: Node; b: Node }
@@ -78,6 +104,17 @@ export interface ParsedExpression {
   nodeCount: number
   depth: number
   normalised: string
+  /** The variable names this parse was allowed to use, in declaration order. */
+  variables: readonly string[]
+}
+
+export interface ParseOptions {
+  /**
+   * The variable names the expression may reference. Defaults to `['x']`, which
+   * is the 2D contract. An empty list means "no variables", which is how a 3D
+   * point is written: `(1.5, -2, 3)` cannot depend on anything.
+   */
+  variables?: readonly string[]
 }
 
 interface Token {
@@ -207,10 +244,12 @@ class Parser {
   private maxDepth = 0
   private readonly tokens: Token[]
   private readonly parameters: ReadonlySet<string>
+  private readonly variables: ReadonlySet<string>
 
-  constructor(tokens: Token[], parameters: ReadonlySet<string>) {
+  constructor(tokens: Token[], parameters: ReadonlySet<string>, variables: ReadonlySet<string>) {
     this.tokens = tokens
     this.parameters = parameters
+    this.variables = variables
   }
 
   private peek(): Token {
@@ -411,7 +450,7 @@ class Parser {
         )
       }
 
-      if (name === INDEPENDENT_VARIABLE) return this.node({ t: 'var' }, depth)
+      if (this.variables.has(name)) return this.node({ t: 'var', name }, depth)
       if (name in CONSTANTS) return this.node({ t: 'const', name }, depth)
       if (this.parameters.has(name)) return this.node({ t: 'param', name }, depth)
 
@@ -425,11 +464,19 @@ class Parser {
       }
 
       // `xy` is one identifier, not `x` then `y`, so the adjacency rule cannot
-      // catch it — but it is still the usual way a product gets typed.
-      if (name.length === 2 && name[0] === INDEPENDENT_VARIABLE && /[a-z]/.test(name[1])) {
+      // catch it — but it is still the usual way a product gets typed. With a
+      // variable set, `xy` on a surface is the one that matters; on a 2D graph it
+      // is `x` followed by an undeclared name, as before.
+      const firstVariable = [...this.variables].find((variable) => variable.length === 1)
+      if (
+        firstVariable &&
+        name.length === 2 &&
+        name[0] === firstVariable &&
+        /[a-z]/.test(name[1])
+      ) {
         fail(
           'UNDECLARED_PARAMETER',
-          `Unknown name ${JSON.stringify(name)}. Write x*${name[1]} to multiply.`,
+          `Unknown name ${JSON.stringify(name)}. Write ${firstVariable}*${name[1]} to multiply.`,
           token.pos,
           token.len,
         )
@@ -462,7 +509,7 @@ export function toSexpr(node: Node): string {
     case 'const':
       return node.name
     case 'var':
-      return INDEPENDENT_VARIABLE
+      return node.name
     case 'param':
       return node.name
     case 'neg':
@@ -477,6 +524,7 @@ export function toSexpr(node: Node): string {
 export function parseExpression(
   raw: string,
   parameters: readonly string[] = [],
+  options: ParseOptions = {},
 ): ParsedExpression {
   const text = normaliseExpression(raw).trim()
   if (!text) fail('EMPTY_EXPRESSION', 'Enter an expression.')
@@ -487,7 +535,8 @@ export function parseExpression(
     )
   }
 
-  const parser = new Parser(tokenize(text), new Set(parameters))
+  const variables = options.variables ?? DEFAULT_VARIABLES
+  const parser = new Parser(tokenize(text), new Set(parameters), new Set(variables))
   const ast = parser.parse()
   return {
     ast,
@@ -495,6 +544,7 @@ export function parseExpression(
     nodeCount: parser.nodeCount,
     depth: parser.depth,
     normalised: text,
+    variables,
   }
 }
 
@@ -515,13 +565,32 @@ const FUNCTION_IMPL: Record<string, (v: number) => number> = {
 }
 
 /**
- * Evaluate at one x. Returns NaN or Infinity rather than throwing: the sampler
- * decides what a non-finite value means, and a per-sample throw would turn a
- * 2000-point render into an exception storm.
+ * Evaluate at one point. Returns NaN or Infinity rather than throwing: the
+ * sampler decides what a non-finite value means, and a per-sample throw would
+ * turn a 2000-point render into an exception storm.
+ *
+ * This is the 2D entry point and it stays `(node, x, bindings)`. It is a thin
+ * wrapper over `evaluateIn` so there is exactly one evaluator — a second copy is
+ * how a grammar drifts.
  */
 export function evaluate(
   node: Node,
   x: number,
+  bindings: Readonly<Record<string, number>> = {},
+): number {
+  return evaluateIn(node, { x }, bindings)
+}
+
+/**
+ * Evaluate with an explicit variable environment.
+ *
+ * A variable that is not in `vars` yields NaN rather than an error: the parser
+ * already refused any name it was not told about, so a missing key here means a
+ * caller bug, and NaN surfaces it as a gap instead of a wrong number.
+ */
+export function evaluateIn(
+  node: Node,
+  vars: Readonly<Record<string, number>>,
   bindings: Readonly<Record<string, number>> = {},
 ): number {
   switch (node.t) {
@@ -530,14 +599,14 @@ export function evaluate(
     case 'const':
       return CONSTANTS[node.name]
     case 'var':
-      return x
+      return vars[node.name] ?? NaN
     case 'param':
       return bindings[node.name] ?? NaN
     case 'neg':
-      return -evaluate(node.a, x, bindings)
+      return -evaluateIn(node.a, vars, bindings)
     case 'bin': {
-      const a = evaluate(node.a, x, bindings)
-      const b = evaluate(node.b, x, bindings)
+      const a = evaluateIn(node.a, vars, bindings)
+      const b = evaluateIn(node.b, vars, bindings)
       switch (node.op) {
         case '+':
           return a + b
@@ -555,7 +624,32 @@ export function evaluate(
     case 'call': {
       const fn = FUNCTION_IMPL[node.name]
       if (!fn) return NaN
-      return fn(evaluate(node.a, x, bindings))
+      return fn(evaluateIn(node.a, vars, bindings))
     }
   }
 }
+
+/** Every variable a tree actually references, for validation and diagnostics. */
+export function collectVariables(node: Node, into: Set<string> = new Set()): Set<string> {
+  switch (node.t) {
+    case 'var':
+      into.add(node.name)
+      break
+    case 'neg':
+      collectVariables(node.a, into)
+      break
+    case 'bin':
+      collectVariables(node.a, into)
+      collectVariables(node.b, into)
+      break
+    case 'call':
+      collectVariables(node.a, into)
+      break
+    case 'num':
+    case 'const':
+    case 'param':
+      break
+  }
+  return into
+}
+

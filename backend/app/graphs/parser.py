@@ -18,6 +18,7 @@ from typing import Iterable
 from app.core import limits
 from app.graphs.grammar import (
     CONSTANTS,
+    DEFAULT_VARIABLES,
     FUNCTIONS,
     INDEPENDENT_VARIABLE,
     OPERATORS,
@@ -47,6 +48,7 @@ class ParsedExpression:
     node_count: int
     depth: int
     normalised: str
+    variables: tuple[str, ...] = DEFAULT_VARIABLES
 
 
 def _fail(code: str, message: str, position: int | None = None, length: int | None = None) -> None:
@@ -137,10 +139,19 @@ def _format_number(value: float) -> str:
 
 
 class _Parser:
-    def __init__(self, tokens: list[_Token], parameters: frozenset[str]) -> None:
+    def __init__(
+        self,
+        tokens: list[_Token],
+        parameters: frozenset[str],
+        variables: tuple[str, ...] = DEFAULT_VARIABLES,
+    ) -> None:
         self._tokens = tokens
         self._index = 0
         self._parameters = parameters
+        # A tuple, not a set: `_primary` needs a stable order to pick the
+        # single-character variable for the `xy` hint, and a set's iteration order
+        # is not something two languages agree on.
+        self._variables = variables
         self._nodes = 0
         self._max_depth = 0
 
@@ -341,8 +352,8 @@ class _Parser:
                     token.length,
                 )
 
-            if name == INDEPENDENT_VARIABLE:
-                return self._node(("var",), depth)
+            if name in self._variables:
+                return self._node(("var", name), depth)
 
             if name in CONSTANTS:
                 return self._node(("const", name), depth)
@@ -363,11 +374,18 @@ class _Parser:
             # `xy` is one identifier, not `x` then `y`, so it cannot be caught by
             # the adjacency rule. It is still the most common way a teacher types
             # a product, so say so rather than asking them to declare a parameter
-            # called "xy".
-            if len(name) == 2 and name[0] == INDEPENDENT_VARIABLE and name[1].isalpha():
+            # called "xy". On a surface the pair that matters is `xy`; on a 2D
+            # graph it is the same rule as before M8.3.
+            first_variable = next((v for v in self._variables if len(v) == 1), None)
+            if (
+                first_variable is not None
+                and len(name) == 2
+                and name[0] == first_variable
+                and name[1].isalpha()
+            ):
                 _fail(
                     "UNDECLARED_PARAMETER",
-                    f"Unknown name {name!r}. Write x*{name[1]} to multiply.",
+                    f"Unknown name {name!r}. Write {first_variable}*{name[1]} to multiply.",
                     token.position,
                     token.length,
                 )
@@ -395,7 +413,7 @@ def to_sexpr(node: Node) -> str:
     if kind == "const":
         return node[1]
     if kind == "var":
-        return INDEPENDENT_VARIABLE
+        return node[1]
     if kind == "param":
         return node[1]
     if kind == "neg":
@@ -407,12 +425,21 @@ def to_sexpr(node: Node) -> str:
     raise AssertionError(f"unknown node kind {kind}")
 
 
-def parse_expression(raw: str, parameters: Iterable[str] = ()) -> ParsedExpression:
+def parse_expression(
+    raw: str,
+    parameters: Iterable[str] = (),
+    variables: tuple[str, ...] = DEFAULT_VARIABLES,
+) -> ParsedExpression:
     """Parse one expression or raise :class:`ExpressionError`.
 
     ``parameters`` is the set of names the caller declared; anything else is
     ``UNDECLARED_PARAMETER``. This is why a graph's parameter list must be
     validated before its curves.
+
+    ``variables`` is the set of names that refer to a coordinate. It defaults to
+    the 2D contract (``("x",)``), so every existing call site keeps the same
+    behaviour and the same S-expression. A 3D surface passes ``("x", "y")``, a
+    parametric curve ``("t",)`` and a point ``()``.
     """
     text = normalise_expression(raw).strip()
     if not text:
@@ -424,7 +451,7 @@ def parse_expression(raw: str, parameters: Iterable[str] = ()) -> ParsedExpressi
         )
 
     tokens = _tokenize(text)
-    parser = _Parser(tokens, frozenset(parameters))
+    parser = _Parser(tokens, frozenset(parameters), variables)
     ast = parser.parse()
     return ParsedExpression(
         ast=ast,
@@ -432,4 +459,5 @@ def parse_expression(raw: str, parameters: Iterable[str] = ()) -> ParsedExpressi
         node_count=parser._nodes,
         depth=parser._max_depth,
         normalised=text,
+        variables=variables,
     )
