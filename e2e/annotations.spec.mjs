@@ -548,8 +548,16 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await student.key('ArrowLeft')
   await sleep(250)
   await student.key('Enter')
-  await sleep(300)
-  const viewerPin = await student.evaluate('window.__g.pin()')
+  // Polled rather than a fixed sleep: the pin is rendered from React state after the
+  // key handler runs, and under CI load 300 ms was sometimes not enough — the check
+  // then reported "pin none" for a feature that works. Waiting for the condition is
+  // both faster in the common case and correct in the slow one.
+  let viewerPin = null
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    viewerPin = await student.evaluate('window.__g.pin()')
+    if (viewerPin) break
+    await sleep(50)
+  }
   report.check(
     'a participant can read a coordinate with the keyboard alone',
     viewerPlot.focusable &&
