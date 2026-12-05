@@ -157,6 +157,25 @@ async function addScene3D(page, expression = 'x^2 + y^2') {
   await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
 }
 
+/**
+ * Wait until the renderer has drawn at least `target` frames.
+ *
+ * The frame counter advances inside `requestAnimationFrame`, so a check that reads it
+ * immediately after a click is racing the compositor. That raced in CI twice — once
+ * reporting "0 frames for four preset changes" for a camera that had moved correctly.
+ * Polling is the honest measurement of "did it redraw".
+ */
+async function framesAdvance(page, target, timeoutMs = 4000) {
+  const deadline = Date.now() + timeoutMs
+  let last = await page.evaluate('window.__frames()')
+  while (Date.now() < deadline) {
+    if (last >= target) return last
+    await sleep(50)
+    last = await page.evaluate('window.__frames()')
+  }
+  return last
+}
+
 async function click(page, point) {
   await page.send('Input.dispatchMouseEvent', {
     type: 'mousePressed',
@@ -287,7 +306,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   await page.waitFor('window.__cards()[0].view === "isometric"', { label: 'the isometric view' })
   report.check('front, side and isometric views', true, 'each preset is reported by the camera')
 
-  const afterPresets = await page.evaluate('window.__frames()')
+  const afterPresets = await framesAdvance(page, beforeOrbit + 1)
   report.check(
     'camera changes redraw',
     afterPresets > beforeOrbit,
@@ -317,7 +336,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   const framesBeforeDrag = await page.evaluate('window.__frames()')
   await drag(page, centre, { x: centre.x + 90, y: centre.y + 30 })
-  const framesAfterDrag = await page.evaluate('window.__frames()')
+  const framesAfterDrag = await framesAdvance(page, framesBeforeDrag + 1)
   const viewAfterDrag = await page.evaluate('window.__cards()[0].view')
   report.check(
     'orbit by dragging',
@@ -520,8 +539,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
       return true
     })()
   `)
-  await sleep(300)
-  const framesAfterParam = await page.evaluate('window.__frames()')
+  const framesAfterParam = await framesAdvance(page, framesBeforeParam + 1)
   const idAfterParam = await page.evaluate('window.__cards()[0].id')
   report.check(
     'moving a parameter redraws the surface',
@@ -632,8 +650,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   await page.evaluate('window.__setValue(\'[aria-label="Slice 1 exact value"]\', "6")')
   await page.evaluate('window.__clickText("Save changes")')
   await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
-  await sleep(400)
-  const framesAfterSlice = await page.evaluate('window.__frames()')
+  const framesAfterSlice = await framesAdvance(page, framesBeforeSlice + 1)
   report.check(
     'moving a slice redraws the scene',
     framesAfterSlice > framesBeforeSlice,
