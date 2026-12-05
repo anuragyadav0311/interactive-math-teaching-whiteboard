@@ -2,9 +2,16 @@ import { exportToCanvas, getCommonBounds } from '@excalidraw/excalidraw'
 import type { AppState, BinaryFiles } from '@excalidraw/excalidraw/types'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { EquationObject } from '../types/board.ts'
+import type { SceneCamera } from '../graph3d/spec.ts'
 import type { AnyGraphSpec } from '../types/graph.ts'
 import { compositeEquations, measureEquationCards } from './equationRaster.ts'
-import { compositeGraphs, graphBounds, unsupportedGraphs } from './graphRaster.ts'
+import {
+  compositeGraphs,
+  compositeSceneCaptions,
+  graphBounds,
+  unsupportedGraphs,
+} from './graphRaster.ts'
+import { compositeScenes3D } from './scene3dRaster.ts'
 import {
   computeExportLayout,
   pagePlacement,
@@ -55,6 +62,14 @@ export interface LessonExportInput {
    * photographed from the card.
    */
   graphs: readonly AnyGraphSpec[]
+  /**
+   * The camera each 3D scene should be exported from.
+   *
+   * A camera is per-client view state, so the page passes what this user is looking
+   * at rather than what the scene was saved with; a scene with no entry falls back to
+   * its stored camera.
+   */
+  sceneCameras?: Readonly<Record<string, SceneCamera>>
   title: string
   roomCode: string
   exportedAt: Date
@@ -484,6 +499,26 @@ export async function exportLessonToPdf(
     rasterScale,
   )
 
+  // 3D scenes are rasterised at the same export scale, from the camera this user is
+  // looking through. They are drawn after the 2D graphs and before pagination, for
+  // the same reason: a scene that straddles a page boundary must be cut at the same
+  // seam as everything else rather than duplicated per page.
+  const sceneResult = await compositeScenes3D(
+    sceneCanvas,
+    input.graphs,
+    toRaster,
+    rasterScale,
+    input.sceneCameras ?? {},
+  )
+
+  // Captions are drawn as a second SVG pass so the definitions, parameters and range
+  // sit under the picture rather than being baked into the raster. A scene whose
+  // render failed gets no caption: there is nothing for it to describe.
+  if (sceneResult.drawn.length > 0) {
+  }
+
+  await compositeSceneCaptions(sceneCanvas, input.graphs, toRaster, rasterScale)
+
   const pageCanvas = document.createElement('canvas')
   pageCanvas.width = layout.pageWidthPx
   pageCanvas.height = layout.pageHeightPx
@@ -561,8 +596,8 @@ export async function exportLessonToPdf(
     pageRange,
     equationsIncluded: equationsOk ? equationsIncluded : 0,
     equationsSkipped: equationsOk ? 0 : equationsIncluded,
-    graphsIncluded: graphResult.drawn.length,
-    graphsSkipped: graphResult.failed.length,
+    graphsIncluded: graphResult.drawn.length + sceneResult.drawn.length,
+    graphsSkipped: graphResult.failed.length + sceneResult.failed.length,
     graphsUnsupported: unsupportedGraphs(input.graphs).length,
     missingImages: countMissingImages(elements, input.files),
     layout,

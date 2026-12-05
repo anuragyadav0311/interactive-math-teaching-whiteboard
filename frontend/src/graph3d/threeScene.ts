@@ -538,6 +538,21 @@ export class ThreeSceneRenderer {
     })
   }
 
+  /**
+   * Draw one frame immediately, ignoring the dirty flag.
+   *
+   * The export renders into a detached canvas, where `requestAnimationFrame` may
+   * never fire because nothing is on screen. This is the synchronous path for that
+   * case; the interactive path keeps using `requestRender`.
+   */
+  renderNow(): void {
+    if (this.disposed) return
+    this.dirty = false
+    this.renderer.render(this.scene, this.camera)
+    this.frameCount += 1
+    this.canvas.dataset.graph3dFrames = String(this.frameCount)
+  }
+
   resize(width: number, height: number): void {
     if (width <= 0 || height <= 0) return
     this.width = width

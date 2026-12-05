@@ -11,8 +11,9 @@
  */
 
 import { buildScene } from '../graph/scene.ts'
+import { buildSceneCaption } from './scene3dRaster.ts'
 import { sampleGraph } from '../graph/sampler.ts'
-import { isGraphSpec, type AnyGraphSpec, type GraphSpec } from '../types/graph.ts'
+import { isGraphSpec, isScene3DSpec, type AnyGraphSpec, type GraphSpec } from '../types/graph.ts'
 
 export interface GraphPlacement {
   spec: GraphSpec
@@ -204,7 +205,10 @@ export function buildGraphOverlaySvg(input: {
  * graph looks complete and is not.
  */
 export function unsupportedGraphs(graphs: readonly AnyGraphSpec[]): AnyGraphSpec[] {
-  return graphs.filter((graph) => !isGraphSpec(graph))
+  // A 3D scene is drawable — it is rasterised by `scene3dRaster.ts` — so it is not
+  // "unsupported" here. Only a kind this build genuinely cannot draw belongs in
+  // this list, which is what the "not included in this export" notice reports.
+  return graphs.filter((graph) => !isGraphSpec(graph) && !isScene3DSpec(graph))
 }
 
 /**
@@ -306,6 +310,47 @@ export async function compositeGraphs(
   } catch {
     return { drawn: [], failed: [...new Set([...failed, ...pendingIds])] }
   }
+}
+
+/**
+ * Draw the caption block under every 3D scene that made it onto the page.
+ *
+ * Kept here rather than in `scene3dRaster.ts` because the SVG-to-canvas machinery is
+ * here, and a third private copy of `loadSvgImage` would be one more thing to keep in
+ * step. The caption is vector-sharp at any export scale.
+ */
+export async function compositeSceneCaptions(
+  target: HTMLCanvasElement,
+  graphs: readonly AnyGraphSpec[],
+  toRaster: (sceneX: number, sceneY: number) => { x: number; y: number },
+  rasterScale: number,
+): Promise<void> {
+  const groups: string[] = []
+  for (const graph of graphs) {
+    if (!isScene3DSpec(graph)) continue
+    const origin = toRaster(graph.placement.x, graph.placement.y)
+    groups.push(
+      buildSceneCaption(graph, {
+        x: origin.x,
+        y: origin.y + graph.placement.height * rasterScale + 4,
+        width: graph.placement.width * rasterScale,
+        height: 0,
+      }),
+    )
+  }
+  if (groups.length === 0) return
+
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${target.width}" height="${target.height}">` +
+    groups.join('') +
+    `</svg>`
+  const image = await loadSvgImage(svg, target.width, target.height)
+  const context = target.getContext('2d')
+  if (!context) return
+  context.save()
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  context.drawImage(image, 0, 0, target.width, target.height)
+  context.restore()
 }
 
 /** Board-space rectangle a graph occupies, for the export bounds. */

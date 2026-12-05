@@ -1,6 +1,8 @@
 # Interactive Mathematics Teaching Whiteboard
 
-A real-time collaborative mathematics workspace built with **React**, **TypeScript**, **Excalidraw**, **MathLive**, **KaTeX**, and **FastAPI**. It combines a shared 2D whiteboard with live mathematical equation editing, versioned 2D function graphs, non-destructive participant pointing, and durable lessons. Any signed-in account can host a room; authority belongs to the room, not to the account. Calls are handled separately in Google Meet; this app is the shared board.
+A **general-purpose real-time collaborative mathematics workspace**, built with **React**, **TypeScript**, **Excalidraw**, **MathLive**, **KaTeX**, **Three.js** and **FastAPI**. It combines a shared whiteboard with live equation editing, versioned 2D and 3D graphs, cross-sections, non-destructive participant pointing, and durable lessons.
+
+It is not only a classroom tool. A room is a workspace for anyone working on mathematics together — a tutorial, a study group, a research conversation, a homework session with one other person. Accounts are role-neutral: any signed-in account can host a room, and authority belongs to the room rather than to the account. Nothing in the product requires a teacher and a student to exist. Calls are handled outside the app; this is the shared board.
 
 ---
 
@@ -38,6 +40,16 @@ A real-time collaborative mathematics workspace built with **React**, **TypeScri
 
 - **Non-Destructive Participant Highlight Layer (Layer 2)** (`HighlightOverlay.tsx`):
   - Separate SVG overlay anchored to Excalidraw scene coordinates so participants can annotate and point with colour swatches (`HIGHLIGHT_UPDATE`) without modifying the board's own elements. Includes `Undo Highlight`, `Clear Mine`, `Show/Hide Highlights`, and the host's `Clear All` (`HIGHLIGHT_CLEAR_ALL`).
+
+### Interactive 3D Graphing (M8)
+- **Surfaces, curves, points and planes as board objects** (`frontend/src/components/Graph3D/`): `z = f(x, y)`, parametric curves `(x(t), y(t), z(t))`, fixed points, and planes. A `scene-3d` is a **versioned specification** in the same lesson collection as a 2D graph, dispatched by kind — never a screenshot, never a stored mesh. See [docs/graph3d-expressions.md](./docs/graph3d-expressions.md).
+- **One grammar, four variable sets** (`frontend/src/graph/expr.ts`, `backend/app/graphs/parser.py`): the same restricted parser that draws `y = f(x)` draws `z = f(x, y)` and `x(t)`. Still no `eval`, `new Function`, `exec` or attribute access anywhere in the path, asserted by AST-walking tests on both sides.
+- **Renderer: Three.js directly** (`docs/adr/008-3d-renderer.md`), chosen on measured evidence over MathBox and Plotly. Lazy-loaded as its own 137 KB chunk, so a lesson without a 3D card downloads none of it; the renderer draws on demand and an idle card draws zero frames.
+- **Camera** (`graph3d/camera.ts`): orbit, pan, zoom, reset, top/front/side/isometric presets, and perspective or orthographic projection. The camera is per-client view state; a host may share theirs with the room, and a participant follows until they take control.
+- **Cross-sections** (`graph3d/crossSection.ts`): `x = c` and `y = c` are computed exactly; `z = c` is a marching-squares level set that reports itself as an approximation. The curve is drawn in the scene and, when a slice exists, as a flat view beside it — labelled with the two axes it keeps and the one it drops.
+- **Coordinate picking**: a raycast against the rendered geometry returns a point on the surface, re-evaluated at the hit so it sits on the mathematics rather than on a triangle. Clicking empty space produces nothing.
+- **Collaboration and persistence**: `GRAPH_CREATED` / `GRAPH_UPDATED` / `GRAPH_DELETED` / `GRAPH_CAMERA_PUSH` with per-graph revisions and `STALE_GRAPH` rebasing. See [docs/graph3d-sync.md](./docs/graph3d-sync.md).
+- **PDF export includes 3D scenes**: a real render at print resolution from the scene's spec and the exporting user's camera, with the equation, parameter values and range printed beneath it. A scene that cannot be drawn is reported by name rather than silently dropped.
 
 ### Calls (handled outside the app)
 - Rooms use **Google Meet** for voice and video. This application does not provide audio, video, or WebRTC calling.
@@ -94,6 +106,31 @@ A real-time collaborative mathematics workspace built with **React**, **TypeScri
 > [Dependency management](#dependency-management) for how to update either lock.
 
 ---
+
+## Browser requirements
+
+| Requirement | Why |
+| --- | --- |
+| **WebGL 2** for 3D cards | The renderer is Three.js on a WebGL context. A browser without WebGL still shows 2D graphs, equations and the board; a 3D card reports itself unavailable instead of failing silently. |
+| A current evergreen browser | Tested on Chrome 158. The app uses `<dialog>`, `ResizeObserver`, `structuredClone` and CSS `inset`. |
+| No `eval`-permissive CSP needed | The expression path never generates code; `security/csp.ts` asserts the bundle contains no `eval(` or `new Function`. |
+
+A 3D card degrades rather than breaks: without WebGL the card shows "3D view unavailable on this device" and the rest of the lesson — including the equation, parameters and range in its accessible description — is unaffected.
+
+## Performance budgets
+
+Measured on this machine and asserted in `graph3d/performance.test.ts` (loose bounds, to catch an order-of-magnitude regression rather than police milliseconds):
+
+| Work | Budget |
+| --- | --- |
+| One 96² surface, full rebuild | 40 ms |
+| Three 96² surfaces | 120 ms |
+| A parameter change (same as any rebuild) | 40 ms |
+| Idle 3D card | **0 frames** — the renderer draws on demand |
+| First 3D card | +137 KB gzip, lazy chunk |
+| Entry chunk growth for 3D | ~6 KB gzip; no Three.js in it |
+
+GPU-side measurements (frame times, picking latency, resolution sweep) are in [docs/m8-1-security-and-performance.md](./docs/m8-1-security-and-performance.md) and were taken with a pipeline flush — `render()` alone reports submit time and is ~58× too optimistic.
 
 ## Installation & Running
 
@@ -426,9 +463,11 @@ See [interactive-math-teaching-platform-implementation-plan_1.md](./interactive-
 
 **Shipped:** M1–M6 (accounts, whiteboard collaboration, moderation, equations, highlights, durable lessons, PDF export), **M7 (interactive 2D Cartesian graphing)**, and three pre-M8 batches: role-neutral accounts with general room hosting — any account can host a room, and there is no teacher/student role ([docs/pre-m8.2-role-neutral-accounts.md](./docs/pre-m8.2-role-neutral-accounts.md)); verified email ownership with an optional per-room domain restriction ([docs/pre-m8.3-email-verification-and-domain-policy.md](./docs/pre-m8.3-email-verification-and-domain-policy.md)); and continuous graph navigation, coordinate inspection and durable graph annotations ([docs/graphs.md](./docs/graphs.md)).
 
-**Not started:** 3D graphing, AI-assisted graph generation, advanced calculus visualisations, and production deployment. M7 deliberately covers only 2D `y = f(x)` — see `docs/graphs.md` §9 for the exact boundary, which also lists what is intentionally *not* stored (highlighter and laser marks) and what is not yet exported (annotations do not appear in the PDF).
+**M8 (interactive 3D graphing) is complete** — see `docs/graph3d-views.md` for the known limitations, which are: a pen tool is not yet wired to the 3D annotation model, and 3D annotations do not appear in the PDF.
+
+**Not started:** AI-assisted graph generation, advanced calculus visualisations, and production deployment. M7 deliberately covers only 2D `y = f(x)` — see `docs/graphs.md` §9 for the exact boundary, which also lists what is intentionally *not* stored (highlighter and laser marks) and what is not yet exported (annotations do not appear in the PDF).
 
 Remaining phases per the implementation plan:
 
-- **3D workspace**: Three.js scene, surface sampling, calculus visualisations (tangent planes, gradients, double integrals), and real-time 3D object sync.
+- **Advanced calculus visualisations**: tangent planes, gradients and double integrals on top of the existing 3D surface renderer.
 - **Deployment and operations**: extended hardening, multi-user load testing, and production rollout.

@@ -232,6 +232,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * re-applies it — a participant who drifted away and is told "look here" again
    * should move.
    */
+  /**
+   * The camera each 3D card is currently looking through.
+   *
+   * A ref rather than state: it changes on every orbit frame and nothing renders from
+   * it. Its only consumer is the PDF export, which wants to print what this user is
+   * looking at rather than the camera the scene was saved with.
+   */
+  const liveSceneCameras = useRef<Record<string, SceneCamera>>({})
   const [remoteCameras, setRemoteCameras] = useState<
     Record<string, { camera: SceneCamera; nonce: number }>
   >({})
@@ -1875,6 +1883,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         files: api.getFiles(),
         equations: equationsRef.current,
         graphs: graphsRef.current,
+        sceneCameras: liveSceneCameras.current,
         title: room?.name ?? 'Lesson',
         roomCode: room?.roomCode ?? '',
         exportedAt: new Date(),
@@ -2309,6 +2318,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onPreviewScene3DPlacement={handlePreviewScene3DPlacement}
             onCommitScene3DPlacement={handleCommitScene3DPlacement}
             onEditScene3D={handleEditScene3D}
+            onScene3DCameraChange={(id, camera) => {
+              liveSceneCameras.current[id] = camera
+            }}
             remoteCameras={remoteCameras}
             canShareScene3DView={isHostView}
             onShareScene3DView={handleShareScene3DView}

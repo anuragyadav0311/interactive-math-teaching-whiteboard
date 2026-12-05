@@ -1,6 +1,6 @@
 # ADR-008 — 3D graph renderer
 
-**Status:** accepted and **integrated** (M8.4). Decided on M8.1 evidence, confirmed by the M8.2 prototype, shipped behind one adapter.
+**Status:** accepted, integrated (M8.4) and **complete through M8.8** — exported, accessible, and covered by the browser suite. Decided on M8.1 evidence, confirmed by the M8.2 prototype, shipped behind one adapter.
 **Date:** 2026-12-05.
 **Supersedes:** ADR-005's 3D line — *"Prototype Plotly.js for standard 3D surfaces;
 use Three.js only where custom 3D geometry/interaction is required"* — for the 3D
@@ -237,10 +237,15 @@ marching-squares level set that reports itself as an approximation rather than c
 exactness. The annotation model separates screen-space marks from surface-attached
 ones in the type system, so a screen stroke cannot be described as attached.
 
-**Still not done, and deliberately:** PDF export of a 3D card (the 2D path is
-untouched and a 3D card is simply not included in an export); a pen tool wired to the
-annotation model; and transparency or intersection highlighting beyond what the
-surface material already does.
+**Export landed in M8.8.** A scene is re-rendered at print resolution into the lesson
+PDF — from its spec and the exporting user's own camera — with the equation, parameter
+values and range printed beneath it, and each scene's context disposed before the next
+one starts so a long lesson never holds more than one WebGL context.
+
+**Still not done, and deliberately:** a pen tool wired to the annotation model (the
+model itself is implemented and tested; there is no way to draw one from the UI yet),
+3D annotations in the PDF, and transparency or intersection highlighting beyond what
+the surface material already does.
 
 ---
 

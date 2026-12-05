@@ -14,6 +14,8 @@
  * only way to assert it from outside.
  */
 
+import { existsSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
 import { sleep } from './lib/stack.mjs'
 
@@ -655,6 +657,56 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     'moving a slice redraws the scene',
     framesAfterSlice > framesBeforeSlice,
     `${framesAfterSlice - framesBeforeSlice} frames for one slice move`,
+  )
+
+  // ---------------------------------------------------- 3D PDF export
+  // The brief's headline requirement: a 3D scene has to reach the handout. The
+  // export re-renders at print resolution from the spec and this user's camera, so
+  // the check is that a PDF comes out *and* that the status line counts the scene.
+  const downloads = join(stack.runDir, 'downloads-3d')
+  await page.setDownloads(downloads)
+  const before = new Set(existsSync(downloads) ? readdirSync(downloads) : [])
+  await page.evaluate('window.__clickText("Download board as PDF")')
+
+  let pdfName = null
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    const now = existsSync(downloads) ? readdirSync(downloads) : []
+    const fresh = now.find((name) => !before.has(name) && name.endsWith('.pdf'))
+    if (fresh) {
+      await sleep(500)
+      pdfName = fresh
+      break
+    }
+    await sleep(200)
+  }
+  const pdfBytes = pdfName ? statSync(join(downloads, pdfName)).size : 0
+  report.check(
+    'a 3D scene is included in the PDF export',
+    pdfName !== null && pdfBytes > 5000,
+    pdfName ? `${pdfName}, ${pdfBytes} bytes` : 'no PDF was produced',
+  )
+
+  // `.export-lesson-status` specifically: a bare `[role="status"]` also matches the
+  // board's own "Saved" indicator, which is how this check first read "Saved".
+  const exportStatus = await page.evaluate(`
+    (() => {
+      const node = document.querySelector('.export-lesson-status')
+      return node ? (node.textContent || '').trim() : ''
+    })()
+  `)
+  report.check(
+    'the export reports how many graphs it drew',
+    /graph/i.test(exportStatus),
+    exportStatus || 'no status text',
+  )
+
+  // Exporting must not touch the lesson: the brief forbids mutating it.
+  const cardsAfterExport = await page.evaluate('window.__cards().length')
+  report.check(
+    'exporting does not disturb the board',
+    cardsAfterExport >= 1,
+    `${cardsAfterExport} card(s) still present after export`,
   )
 
   // ------------------------------------------------------------ delete

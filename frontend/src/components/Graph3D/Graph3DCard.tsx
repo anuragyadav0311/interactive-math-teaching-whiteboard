@@ -4,6 +4,7 @@ import { classifyView } from '../../graph3d/camera.ts'
 import type { SliceCurve } from '../../graph3d/crossSection.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
 import { summariseScene } from '../../graph3d/summary.ts'
+import { sceneCaptionLines } from '../../services/scene3dRaster.ts'
 import type { Graph3DControls } from './Graph3DCanvas.tsx'
 import { Graph3DCanvas } from './Graph3DCanvas.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
@@ -45,6 +46,8 @@ interface Graph3DCardProps {
   /** True for the host, who is the only one allowed to share a camera. */
   canShareView?: boolean
   onShareView?: (id: string, camera: SceneCamera) => void
+  /** Publishes the live camera, for the PDF export. */
+  onCameraChange?: (id: string, camera: SceneCamera) => void
   onPreviewPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onCommitPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
 }
@@ -66,6 +69,7 @@ export function Graph3DCard({
   remoteCamera,
   canShareView,
   onShareView,
+  onCameraChange,
   onPreviewPlacement,
   onCommitPlacement,
 }: Graph3DCardProps) {
@@ -104,6 +108,16 @@ export function Graph3DCard({
   const [detached, setDetached] = useState(false)
 
   const summary = summariseScene(spec)
+
+  /**
+   * A description of the mathematics, for anyone who cannot see the canvas.
+   *
+   * The same strings the PDF prints, so the accessible description and the printed
+   * caption cannot disagree. This is the non-3D fallback the brief asks for: a
+   * canvas is opaque to a screen reader, and an equation is not.
+   */
+  const descriptionId = `${spec.id}-description`
+  const description = sceneCaptionLines(spec).join('. ')
 
   /**
    * Which camera to draw from, derived rather than synchronised.
@@ -229,11 +243,16 @@ export function Graph3DCard({
       data-graph3d-view={classifyView(camera) ?? 'free'}
       data-graph3d-projection={camera.projection}
       aria-label={`3D graph: ${summary}`}
+      aria-describedby={descriptionId}
       onPointerDown={(event) => {
         event.stopPropagation()
         onSelect(spec.id)
       }}
     >
+      <p className="visually-hidden" id={descriptionId}>
+        {description}
+      </p>
+
       <header className="graph-card-header">
         <button
           type="button"
@@ -357,6 +376,7 @@ export function Graph3DCard({
           onCameraChange={(next) => {
             setLocalCamera(next)
             setDetached(true)
+            onCameraChange?.(spec.id, next)
           }}
           onPick={() => {}}
           onStatus={setStatus}

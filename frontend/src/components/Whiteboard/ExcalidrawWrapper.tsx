@@ -77,6 +77,7 @@ interface ExcalidrawWrapperProps {
   remoteCameras: Record<string, { camera: SceneCamera; nonce: number }>
   canShareScene3DView: boolean
   onShareScene3DView: (id: string, camera: SceneCamera) => void
+  onScene3DCameraChange: (id: string, camera: SceneCamera) => void
   onPreviewScene3DParameter: (id: string, name: string, value: number) => void
   onCommitScene3DParameter: (id: string, name: string, value: number) => void
   onCommitGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
@@ -150,6 +151,7 @@ export default function ExcalidrawWrapper({
   remoteCameras,
   canShareScene3DView,
   onShareScene3DView,
+  onScene3DCameraChange,
   onPreviewScene3DParameter,
   onCommitScene3DParameter,
   onCommitGraphPlacement,
@@ -332,6 +334,7 @@ export default function ExcalidrawWrapper({
           remoteCameras={remoteCameras}
           canShareScene3DView={canShareScene3DView}
           onShareScene3DView={onShareScene3DView}
+          onScene3DCameraChange={onScene3DCameraChange}
           onPreviewScene3DParameter={onPreviewScene3DParameter}
           onCommitScene3DParameter={onCommitScene3DParameter}
           onPreviewView={onPreviewGraphView}

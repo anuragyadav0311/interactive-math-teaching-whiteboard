@@ -42,6 +42,7 @@ interface GraphBoardLayerProps {
   remoteCameras: Record<string, { camera: SceneCamera; nonce: number }>
   canShareScene3DView: boolean
   onShareScene3DView: (id: string, camera: SceneCamera) => void
+  onScene3DCameraChange: (id: string, camera: SceneCamera) => void
   onPreviewScene3DParameter: (id: string, name: string, value: number) => void
   onCommitScene3DParameter: (id: string, name: string, value: number) => void
   onPreviewView: (id: string, view: GraphView) => void
@@ -93,6 +94,7 @@ export function GraphBoardLayer({
   remoteCameras,
   canShareScene3DView,
   onShareScene3DView,
+  onScene3DCameraChange,
   onPreviewScene3DParameter,
   onCommitScene3DParameter,
   onPreviewView,
@@ -194,6 +196,7 @@ export function GraphBoardLayer({
                 remoteCamera={remoteCameras[graph.id] ?? null}
                 canShareView={canShareScene3DView}
                 onShareView={onShareScene3DView}
+                onCameraChange={onScene3DCameraChange}
                 onDelete={onDelete}
                 onPreviewParameter={onPreviewScene3DParameter}
                 onCommitParameter={onCommitScene3DParameter}

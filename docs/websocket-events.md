@@ -87,6 +87,21 @@ departure, even if a host already evicted the participant.
 
 ## Events
 
+### Graph events (2D and 3D)
+
+A 3D scene travels in the same `GRAPH_CREATED` / `GRAPH_UPDATED` / `GRAPH_DELETED`
+envelope as a 2D graph and is dispatched by `kind` on the server, so one collection
+and one revision mechanism cover both. Two camera events exist for 3D only:
+
+| Event | Direction | Stored? |
+| --- | --- | --- |
+| `GRAPH_CAMERA_PUSH` | host → room | **no** — host-only, relayed and dropped |
+| `GRAPH_CAMERA_CHANGED` | server → room | no |
+
+A camera is view state: it carries no revision, cannot conflict with an edit, and a
+participant applies it only until they take manual control of their own view. The
+full contract is in [docs/graph3d-sync.md](./graph3d-sync.md).
+
 ### 1. `JOIN_ROOM` (Server → Room)
 Broadcast when a member connects to a room WebSocket.
 
