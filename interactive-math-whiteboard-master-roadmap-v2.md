@@ -95,7 +95,7 @@ work must respect the dependency chain.
 
 ## Milestone status
 
-Last updated by the M8.3 expression-system batch. "Complete" means the exit gate
+Last updated by the M8.4 integration batch. "Complete" means the exit gate
 ran and is recorded — a green suite plus a CI run on the pushed SHA — not that
 the code exists.
 
@@ -108,7 +108,7 @@ the code exists.
 | M5 — Collaborative whiteboard | complete | Board sync, equations, highlights, cursors, reconnect; `docs/websocket-events.md`. |
 | M6 — Save and share class work | complete | `docs/lessons.md`; durable lessons, reopen, restart recovery, PDF export. |
 | M7 — Interactive 2D graphing | complete | `docs/graphs.md`, `docs/adr/007-graph-renderer.md` (accepted). 2D `y = f(x)` only. |
-| M8 — Interactive 3D graphing | **M8.1 design, M8.2 renderer prototype and M8.3 expression system complete** | Design: `docs/m8-1-3d-architecture.md`, `docs/m8-1-3d-data-contract.md`, `docs/adr/008-3d-renderer.md` (accepted: Three.js), harness in `prototypes/graph3d-eval/`. Expressions: `docs/graph3d-expressions.md`, `backend/app/graph3d/`, `frontend/src/graph3d/` — validated but not routed, no renderer imported, no dependency added. |
+| M8 — Interactive 3D graphing | **M8.1–M8.4 complete: designed, prototyped, validated, integrated** | ADR-008 (Three.js, integrated), `docs/m8-1-*`, `docs/graph3d-expressions.md`. Surfaces, curves, points and planes render on the board with axes, camera presets, picking and a coordinate readout; Three.js is a lazy 137 KB chunk and the entry chunk is unchanged in substance. No 3D editor yet, and 3D cards are not in PDF export. |
 | M9 — Verified AI math assistance | not started | — |
 | M10 — Teaching workflow and advanced math | not started | — |
 | M11 — Deployment and release | not started | Docker Compose and a local stack exist; managed hosting, backups and load testing do not. |
