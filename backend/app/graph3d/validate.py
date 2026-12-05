@@ -42,10 +42,16 @@ MAX_RESOLUTION = limits.GRAPH3D_MAX_RESOLUTION
 
 
 def _path(prefix: str, parts: tuple[Any, ...]) -> str:
-    path = prefix
+    """Dotted path, matching `app.graphs.validate._path`.
+
+    Indexes are dots too (`graphs.0.definition.objects.1.expression`). The 2D
+    validator already reports paths this way and the editor highlights by them, so a
+    second bracket style for 3D would be two conventions in one API for no gain.
+    """
+    text = prefix
     for part in parts:
-        path = f"{path}[{part}]" if isinstance(part, int) else f"{path}.{part}"
-    return path
+        text = f"{text}.{part}" if text else str(part)
+    return text
 
 
 def _pydantic_errors(error: ValidationError, prefix: str) -> list[GraphError]:

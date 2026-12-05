@@ -19,6 +19,8 @@ from pydantic import ValidationError
 from app.core import limits
 from app.graphs.grammar import GraphError, RESERVED_NAMES
 from app.graphs.parser import ExpressionError, parse_expression
+from app.graph3d.schemas import SCENE3D_SCHEMA_VERSION, SCENE_3D_KIND
+from app.graph3d.validate import validate_scene_spec
 from app.graphs.schemas import (
     GRAPH_SCHEMA_VERSION,
     SUPPORTED_GRAPH_KINDS,
@@ -455,6 +457,14 @@ def validate_graph_collection(
             )
             continue
         seen_ids.add(identifier)
+
+        # A 3D scene lives in the same collection as a 2D graph (M8.4's storage
+        # decision). It is a *known* kind and is validated by its own module, so
+        # `scene-3d` is dispatched rather than treated as opaque — an opaque kind is
+        # only preserved verbatim, and a scene must be judged before it is stored.
+        if version == SCENE3D_SCHEMA_VERSION and kind == SCENE_3D_KIND:
+            errors.extend(validate_scene_spec(raw, prefix=item_path))
+            continue
 
         known = version == GRAPH_SCHEMA_VERSION and kind in SUPPORTED_GRAPH_KINDS
         if not known:

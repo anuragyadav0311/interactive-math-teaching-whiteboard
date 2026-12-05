@@ -179,7 +179,7 @@ class TestExpressions:
     def test_a_syntax_error_carries_a_path_and_a_position(self) -> None:
         errors = validate_scene_spec(with_objects(surface(expression="x +")))
         assert [error.code for error in errors] == ["UNEXPECTED_TOKEN"]
-        assert errors[0].path == "scene.definition.objects[0].expression"
+        assert errors[0].path == "scene.definition.objects.0.expression"
         assert errors[0].position is not None
 
     def test_a_variable_of_the_wrong_kind_is_refused(self) -> None:
