@@ -8,7 +8,8 @@
  * therefore ignored, and a higher one replaces what is held.
  */
 
-import { isGraphSpec, type AnyGraphSpec, type GraphSpec } from '../types/graph.ts'
+import { isGraphSpec, isScene3DSpec, type AnyGraphSpec, type GraphSpec } from '../types/graph.ts'
+import type { Scene3DSpec } from '../graph3d/spec.ts'
 import { clampView } from '../graph/spec.ts'
 
 export function canEditGraphs(input: { canWrite: boolean }): boolean {
@@ -102,7 +103,7 @@ export function applyLocalPatch(
  */
 export function applyCreatedGraph(
   graphs: readonly AnyGraphSpec[],
-  spec: GraphSpec,
+  spec: GraphSpec | Scene3DSpec,
   createdBy: string,
 ): AnyGraphSpec[] {
   return upsertGraph(graphs, {
@@ -113,6 +114,25 @@ export function applyCreatedGraph(
       revision: 1,
     },
   })
+}
+
+/**
+ * Placement-only patch for a 3D scene, the common case while dragging.
+ *
+ * Separate from `applyPlacement` rather than generalising it: the 2D version
+ * narrows with `isGraphSpec`, and teaching it about a second kind would mean every
+ * 2D drag runs a branch that cannot be true for it.
+ */
+export function applyScene3DPlacement(
+  graphs: readonly AnyGraphSpec[],
+  id: string,
+  placement: Partial<Scene3DSpec['placement']>,
+): AnyGraphSpec[] {
+  return graphs.map((graph) =>
+    graph.id === id && isScene3DSpec(graph)
+      ? { ...graph, placement: { ...graph.placement, ...placement } }
+      : graph,
+  )
 }
 
 /** Placement-only patch, the common case while dragging. */

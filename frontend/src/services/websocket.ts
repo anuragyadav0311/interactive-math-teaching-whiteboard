@@ -1,3 +1,4 @@
+import type { Scene3DSpec } from '../graph3d/spec.ts'
 import type {
   EquationObject,
   HighlightLayerMap,
@@ -499,7 +500,7 @@ export class ClassroomWebSocketClient {
     })
   }
 
-  sendGraphCreated(graph: GraphSpec): void {
+  sendGraphCreated(graph: GraphSpec | Scene3DSpec): void {
     this.send({
       type: 'GRAPH_CREATED',
       roomId: this.roomCode,
@@ -507,7 +508,7 @@ export class ClassroomWebSocketClient {
     })
   }
 
-  sendGraphUpdated(graph: GraphSpec, baseRevision: number): void {
+  sendGraphUpdated(graph: GraphSpec | Scene3DSpec, baseRevision: number): void {
     this.send({
       type: 'GRAPH_UPDATED',
       roomId: this.roomCode,

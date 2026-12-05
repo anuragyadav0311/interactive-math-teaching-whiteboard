@@ -64,12 +64,39 @@ describe('the math path is not code generation', () => {
   }
 })
 
+/**
+ * Exactly one module may import a renderer, and it is the adapter.
+ *
+ * Before M8.4 the rule was "nothing in graph3d/ imports a renderer", because there
+ * was no adapter yet. Now there is one, and the claim has to be sharper rather than
+ * dropped: the *mathematics* must stay renderer-free, and the only file allowed to
+ * reach for Three.js is `threeScene.ts`. A second importer would mean geometry or
+ * validation had moved into a drawing dependency.
+ */
+const RENDERER_IMPORTERS = new Set(['threeScene.ts'])
+
 describe('geometry does not depend on a renderer', () => {
   for (const entry of sources(GRAPH3D_DIR)) {
+    if (RENDERER_IMPORTERS.has(entry.file)) continue
     it(`${entry.file} imports no renderer`, () => {
       expect(entry.text).not.toMatch(/from\s+['"]three['"]/)
       expect(entry.text).not.toMatch(/from\s+['"]mathbox['"]/)
       expect(entry.text).not.toMatch(/from\s+['"]three\//)
     })
   }
+
+  it('lets exactly the adapter import Three.js, and nothing else', () => {
+    const importers = sources(GRAPH3D_DIR)
+      .filter((entry) => /from\s+['"]three['"]/.test(entry.text))
+      .map((entry) => entry.file)
+    expect(importers.sort()).toEqual(['threeScene.ts'])
+  })
+
+  it('still imports no MathBox anywhere', () => {
+    // MathBox was rejected in ADR-008; it must not creep back in as a "quick" second
+    // renderer for one object kind.
+    for (const entry of sources(GRAPH3D_DIR)) {
+      expect(entry.text).not.toMatch(/from\s+['"]mathbox['"]/)
+    }
+  })
 })

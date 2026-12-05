@@ -3657,3 +3657,94 @@
 .policy-option .field-hint {
   margin: 0;
 }
+
+/* ---------------------------------------------------------------------------
+ * 3D graph card (M8.4)
+ *
+ * The card reuses `.graph-card`, `.graph-card-header`, `.graph-drag-handle` and
+ * `.graph-resize-handle` so a 3D card moves, resizes and selects exactly like a 2D
+ * one. Only the viewport is new: it is a canvas host, and everything inside it is
+ * drawn by Three.js rather than by the DOM.
+ *
+ * `.graph3d-viewport` takes `touch-action: none` because a drag on it is a camera
+ * orbit, not a scroll: without it a touch device scrolls the page while the user is
+ * rotating the surface.
+ * ------------------------------------------------------------------------- */
+
+.graph3d-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.graph3d-viewport {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  /* The native focus ring is kept deliberately: the viewport is keyboard-operable
+     (arrows orbit, +/- zoom, 0 resets) and a hand-drawn indicator is one more thing
+     that can drift out of step with the theme. */
+}
+
+.graph3d-viewport:active {
+  cursor: grabbing;
+}
+
+.graph3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.graph3d-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  background: #ffffff;
+}
+
+.graph3d-error {
+  color: var(--danger, #b91c1c);
+}
+
+/*
+ * The coordinate readout.
+ *
+ * Positioned at the picked point and offset so it does not sit under the cursor.
+ * `pointer-events: none` matters: the readout must never intercept the next click,
+ * or picking a second point would require clicking around it.
+ */
+.graph3d-readout {
+  position: absolute;
+  transform: translate(10px, -50%);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.graph3d-empty {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-start: 8px;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-muted, #f1f5f9);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}

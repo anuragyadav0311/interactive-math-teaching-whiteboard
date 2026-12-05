@@ -1,0 +1,295 @@
+import { useRef, useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { classifyView } from '../../graph3d/camera.ts'
+import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
+import { summariseScene } from '../../graph3d/summary.ts'
+import type { Graph3DControls } from './Graph3DCanvas.tsx'
+import { Graph3DCanvas } from './Graph3DCanvas.tsx'
+
+/**
+ * A 3D scene as a board object.
+ *
+ * Deliberately the same shape as `GraphCard`: a header with a drag handle, a body,
+ * a resize corner, and `onPreviewPlacement` / `onCommitPlacement` for the drag. That
+ * is not laziness — the placement path is what feeds the store, the socket and undo,
+ * and a second implementation of it would be a second set of bugs.
+ *
+ * What is *not* shared with the 2D card, on purpose:
+ *
+ * - **The camera is local state.** It is per-client by contract: two people looking
+ *   at the same surface from different angles are looking at the same mathematics.
+ *   Writing it to the spec on every orbit frame would spam the socket and rewrite the
+ *   shared scene, so it stays here and `Reset` returns to the stored camera.
+ * - **The drag handle is a separate element from the canvas.** A camera drag and a
+ *   card drag are different gestures, and the only reliable way to keep them apart is
+ *   for them to be different targets.
+ */
+
+const MIN_WIDTH = 240
+const MIN_HEIGHT = 180
+
+interface Graph3DCardProps {
+  spec: Scene3DSpec
+  selected: boolean
+  canWrite: boolean
+  zoom: number
+  onSelect: (id: string) => void
+  onDelete: (id: string) => void
+  onPreviewPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+  onCommitPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+}
+
+function clampSize(value: number, minimum: number): number {
+  return Math.max(minimum, Math.round(value))
+}
+
+export function Graph3DCard({
+  spec,
+  selected,
+  canWrite,
+  zoom,
+  onSelect,
+  onDelete,
+  onPreviewPlacement,
+  onCommitPlacement,
+}: Graph3DCardProps) {
+  const controls = useRef<Graph3DControls | null>(null)
+  const dragRef = useRef<{
+    mode: 'move' | 'resize'
+    startClientX: number
+    startClientY: number
+    originX: number
+    originY: number
+    originWidth: number
+    originHeight: number
+    last: { x: number; y: number; width: number; height: number }
+  } | null>(null)
+
+  const [camera, setCamera] = useState<SceneCamera>(spec.definition.camera)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [emptied, setEmptied] = useState(false)
+
+  const summary = summariseScene(spec)
+
+  const startDrag = (event: ReactPointerEvent<HTMLElement>, mode: 'move' | 'resize') => {
+    if (!canWrite) return
+    event.stopPropagation()
+    event.preventDefault()
+    onSelect(spec.id)
+    ;(event.target as HTMLElement).setPointerCapture?.(event.pointerId)
+    dragRef.current = {
+      mode,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      originX: spec.placement.x,
+      originY: spec.placement.y,
+      originWidth: spec.placement.width,
+      originHeight: spec.placement.height,
+      last: {
+        x: spec.placement.x,
+        y: spec.placement.y,
+        width: spec.placement.width,
+        height: spec.placement.height,
+      },
+    }
+  }
+
+  const moveDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current
+    if (!drag) return
+    const scale = zoom > 0 ? zoom : 1
+    const dx = (event.clientX - drag.startClientX) / scale
+    const dy = (event.clientY - drag.startClientY) / scale
+
+    const next =
+      drag.mode === 'move'
+        ? { ...drag.last, x: Math.round(drag.originX + dx), y: Math.round(drag.originY + dy) }
+        : {
+            ...drag.last,
+            width: clampSize(drag.originWidth + dx, MIN_WIDTH),
+            height: clampSize(drag.originHeight + dy, MIN_HEIGHT),
+          }
+
+    if (
+      next.x === drag.last.x &&
+      next.y === drag.last.y &&
+      next.width === drag.last.width &&
+      next.height === drag.last.height
+    ) {
+      return
+    }
+    drag.last = next
+    onPreviewPlacement(spec.id, next)
+  }
+
+  const finishDrag = () => {
+    const drag = dragRef.current
+    if (!drag) return
+    dragRef.current = null
+    onCommitPlacement(spec.id, drag.last)
+  }
+
+  const nudge = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (!canWrite) return
+    const step = event.shiftKey ? 24 : 8
+    let dx = 0
+    let dy = 0
+    if (event.key === 'ArrowLeft') dx = -step
+    else if (event.key === 'ArrowRight') dx = step
+    else if (event.key === 'ArrowUp') dy = -step
+    else if (event.key === 'ArrowDown') dy = step
+    else return
+    event.preventDefault()
+    const placement = {
+      x: Math.round(spec.placement.x + dx),
+      y: Math.round(spec.placement.y + dy),
+    }
+    onPreviewPlacement(spec.id, placement)
+    onCommitPlacement(spec.id, placement)
+  }
+
+  const resizeByKeys = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (!canWrite) return
+    const step = event.shiftKey ? 24 : 8
+    let dw = 0
+    let dh = 0
+    if (event.key === 'ArrowLeft') dw = -step
+    else if (event.key === 'ArrowRight') dw = step
+    else if (event.key === 'ArrowUp') dh = -step
+    else if (event.key === 'ArrowDown') dh = step
+    else return
+    event.preventDefault()
+    const placement = {
+      width: clampSize(spec.placement.width + dw, MIN_WIDTH),
+      height: clampSize(spec.placement.height + dh, MIN_HEIGHT),
+    }
+    onPreviewPlacement(spec.id, placement)
+    onCommitPlacement(spec.id, placement)
+  }
+
+  const view = (name: 'top' | 'front' | 'side' | 'isometric') => controls.current?.setNamedView(name)
+  const projection = camera.projection
+
+  return (
+    <article
+      className={`graph-card graph3d-card${selected ? ' is-selected' : ''}${canWrite ? '' : ' is-readonly'}`}
+      style={{
+        left: spec.placement.x,
+        top: spec.placement.y,
+        width: spec.placement.width,
+        height: spec.placement.height,
+        zIndex: spec.placement.zIndex,
+      }}
+      data-graph3d-card={spec.id}
+      data-graph3d-status={status}
+      data-graph3d-view={classifyView(camera) ?? 'free'}
+      data-graph3d-projection={camera.projection}
+      aria-label={`3D graph: ${summary}`}
+      onPointerDown={(event) => {
+        event.stopPropagation()
+        onSelect(spec.id)
+      }}
+    >
+      <header className="graph-card-header">
+        <button
+          type="button"
+          className="graph-drag-handle"
+          aria-label={`Move 3D graph ${summary}. Use arrow keys to nudge.`}
+          onPointerDown={(event) => startDrag(event, 'move')}
+          onPointerMove={moveDrag}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onKeyDown={nudge}
+        >
+          <span aria-hidden="true">⠿</span>
+        </button>
+        <span className="graph-card-summary">{summary}</span>
+        <div className="graph-card-actions">
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label="Reset 3D camera"
+            onClick={() => controls.current?.resetCamera()}
+          >
+            Reset
+          </button>
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label="Top view"
+            aria-pressed={classifyView(camera) === 'top'}
+            onClick={() => view('top')}
+          >
+            Top
+          </button>
+          <button type="button" className="graph-mini-btn" aria-label="Front view" onClick={() => view('front')}>
+            Front
+          </button>
+          <button type="button" className="graph-mini-btn" aria-label="Side view" onClick={() => view('side')}>
+            Side
+          </button>
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label="Isometric view"
+            onClick={() => view('isometric')}
+          >
+            Iso
+          </button>
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label={projection === 'perspective' ? 'Switch to orthographic' : 'Switch to perspective'}
+            aria-pressed={projection === 'orthographic'}
+            onClick={() =>
+              controls.current?.setProjection(projection === 'perspective' ? 'orthographic' : 'perspective')
+            }
+          >
+            {projection === 'perspective' ? 'Persp' : 'Ortho'}
+          </button>
+          {canWrite && (
+            <button
+              type="button"
+              className="graph-mini-btn is-danger"
+              aria-label="Delete 3D graph"
+              onClick={() => onDelete(spec.id)}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="graph3d-body" data-graph3d-body>
+        <Graph3DCanvas
+          ref={controls}
+          definition={spec.definition}
+          camera={camera}
+          onCameraChange={setCamera}
+          onPick={() => {}}
+          onStatus={setStatus}
+          onBuilt={(stats) => setEmptied(stats.emptyObjectIds.length > 0)}
+        />
+        {emptied && (
+          <p className="graph3d-empty" role="status">
+            Nothing to draw: an object has no defined value on its domain.
+          </p>
+        )}
+      </div>
+
+      {canWrite && (
+        <button
+          type="button"
+          className="graph-resize-handle"
+          aria-label="Resize 3D graph. Use arrow keys with Shift to resize."
+          onPointerDown={(event) => startDrag(event, 'resize')}
+          onPointerMove={moveDrag}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onKeyDown={resizeByKeys}
+        />
+      )}
+    </article>
+  )
+}
+

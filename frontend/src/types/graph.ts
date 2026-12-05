@@ -9,6 +9,8 @@
  * derived on every render so a stored graph can never drift from what is drawn.
  */
 
+import type { Scene3DSpec } from '../graph3d/spec.ts'
+
 export type GraphKind = 'cartesian-function-2d'
 
 export interface GraphInterval {
@@ -101,15 +103,28 @@ export interface OpaqueGraphSpec {
   [key: string]: unknown
 }
 
-export type AnyGraphSpec = GraphSpec | OpaqueGraphSpec
+/**
+ * A 3D scene lives in the **same collection** as a 2D graph.
+ *
+ * That is the storage decision M8.3 left open, and this is it: one list, two kinds,
+ * a dispatcher at every boundary. Reusing the collection means placement, revisions,
+ * conflict detection, undo and the socket envelope all work for a 3D card without a
+ * second implementation — and `isGraphSpec` still narrows to 2D only, so every
+ * existing code path continues to ignore 3D rather than mishandle it.
+ */
+export type AnyGraphSpec = GraphSpec | Scene3DSpec | OpaqueGraphSpec
 
 export function isGraphSpec(spec: AnyGraphSpec): spec is GraphSpec {
   return spec.schemaVersion === 1 && spec.kind === 'cartesian-function-2d'
 }
 
+export function isScene3DSpec(spec: AnyGraphSpec): spec is Scene3DSpec {
+  return spec.schemaVersion === 1 && spec.kind === 'scene-3d'
+}
+
 /** Revision the client last saw, or 0 when the spec has never been acknowledged. */
 export function graphRevisionOf(spec: AnyGraphSpec): number {
-  if (!isGraphSpec(spec)) return 0
+  if (!isGraphSpec(spec) && !isScene3DSpec(spec)) return 0
   return spec.meta?.revision ?? 0
 }
 

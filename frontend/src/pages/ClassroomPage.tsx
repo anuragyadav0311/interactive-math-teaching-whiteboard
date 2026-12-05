@@ -74,10 +74,13 @@ import {
   applyCreatedGraph,
   applyLocalPatch,
   applyPlacement,
+  applyScene3DPlacement,
   applyServerGraph,
   canEditGraphs,
   removeGraph,
 } from '../store/graphs.ts'
+import { createDefaultScene3D } from '../graph3d/spec.ts'
+import type { Scene3DSpec } from '../graph3d/spec.ts'
 import {
   canRedo as canRedoGraph,
   canUndo as canUndoGraph,
@@ -99,7 +102,9 @@ import {
   upsertAnnotation,
 } from '../graph/annotations.ts'
 import {
+  graphRevisionOf,
   isGraphSpec,
+  isScene3DSpec,
   type AnnotationDraft,
   type AnyGraphSpec,
   type GraphAnnotation,
@@ -1383,7 +1388,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     return found && isGraphSpec(found) ? found : null
   }, [])
 
-  const sendGraphUpdate = (next: GraphSpec, baseRevision: number) => {
+  /**
+   * The same lookup without narrowing to 2D.
+   *
+   * Delete, placement and revision reads are kind-agnostic: a board object is
+   * removed by id whatever it draws. Using `graphById` for those made a 3D card
+   * silently undeletable, because it returns null for anything that is not a 2D
+   * graph and the handler then returned early.
+   */
+  const anyGraphById = useCallback((id: string): AnyGraphSpec | null => {
+    return graphsRef.current.find((graph) => graph.id === id) ?? null
+  }, [])
+
+  const sendGraphUpdate = (next: GraphSpec | Scene3DSpec, baseRevision: number) => {
     if (!isAuthenticated) return
     wsClientRef.current?.sendGraphUpdated(next, baseRevision)
   }
@@ -1537,15 +1554,58 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const handleDeleteGraph = (id: string) => {
     if (!canEditGraphObjects) return
-    const existing = graphById(id)
+    const existing = anyGraphById(id)
     if (!existing) return
     // Recorded before the removal so undo has the content to bring back.
     recordGraphEdit(id, null, 'delete graph')
     setGraphs((prev) => removeGraph(prev, id))
     setSelectedGraphId(null)
     if (isAuthenticated) {
-      wsClientRef.current?.sendGraphDeleted(id, existing.meta?.revision ?? 0)
+      wsClientRef.current?.sendGraphDeleted(id, graphRevisionOf(existing))
     }
+  }
+
+  /**
+   * Add a 3D scene to the board.
+   *
+   * It goes through the same create path as a 2D graph — local upsert, socket
+   * create, undo record — because a 3D card is a board object like any other. The
+   * only difference is that there is no editor to open: a new scene arrives with a
+   * paraboloid already in it, which is more useful than an empty card.
+   */
+  const handleAddScene3D = () => {
+    if (!canEditGraphObjects) return
+    const existing = graphs.length
+    const spec = createDefaultScene3D({
+      x: 80 + (existing % 6) * 28,
+      y: 80 + (existing % 6) * 28,
+      zIndex: 10 + existing,
+    })
+    setGraphs((prev) => applyCreatedGraph(prev, spec, currentUser.id))
+    if (isAuthenticated) wsClientRef.current?.sendGraphCreated(spec)
+    recordGraphEdit(spec.id, spec, 'add 3d graph')
+    setSelectedGraphId(spec.id)
+  }
+
+  const handlePreviewScene3DPlacement = (
+    id: string,
+    placement: Partial<Scene3DSpec['placement']>,
+  ) => {
+    setGraphs((prev) => applyScene3DPlacement(prev, id, placement))
+  }
+
+  const handleCommitScene3DPlacement = (
+    id: string,
+    placement: Partial<Scene3DSpec['placement']>,
+  ) => {
+    if (!canEditGraphObjects) return
+    const existing = anyGraphById(id)
+    if (!existing || !isScene3DSpec(existing)) return
+    const baseRevision = existing.meta?.revision ?? 0
+    const next = { ...existing, placement: { ...existing.placement, ...placement } }
+    setGraphs((prev) => applyScene3DPlacement(prev, id, placement))
+    sendGraphUpdate(next, baseRevision)
+    recordGraphEdit(id, next, placement.width !== undefined ? 'resize 3d graph' : 'move 3d graph')
   }
 
   const handleResetGraphView = (id: string) => {
@@ -2025,6 +2085,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               setIsEquationEditorOpen(true)
             }}
             onAddGraph={handleAddGraph}
+            onAddScene3D={handleAddScene3D}
             isFocusMode={isFocusMode}
             onToggleFocusMode={() => {
               if (isFocusMode) exitFocusMode()
@@ -2136,6 +2197,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onDeleteGraph={handleDeleteGraph}
             onResetGraphView={handleResetGraphView}
             onPreviewGraphPlacement={handlePreviewGraphPlacement}
+            onPreviewScene3DPlacement={handlePreviewScene3DPlacement}
+            onCommitScene3DPlacement={handleCommitScene3DPlacement}
             onCommitGraphPlacement={handleCommitGraphPlacement}
             onPreviewGraphView={handlePreviewGraphView}
             onCommitGraphView={handleCommitGraphView}

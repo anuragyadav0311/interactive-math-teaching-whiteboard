@@ -3,6 +3,7 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
 import {
   isGraphSpec,
+  isScene3DSpec,
   type AnnotationDraft,
   type AnyGraphSpec,
   type GraphAnnotation,
@@ -10,7 +11,9 @@ import {
   type GraphView,
 } from '../../types/graph.ts'
 import type { HighlightStroke } from '../../types/board.ts'
+import type { Scene3DSpec } from '../../graph3d/spec.ts'
 import { GraphCard } from './GraphCard.tsx'
+import { Graph3DCard } from '../Graph3D/Graph3DCard.tsx'
 
 interface GraphBoardLayerProps {
   excalidrawAPI: ExcalidrawImperativeAPI | null
@@ -33,6 +36,8 @@ interface GraphBoardLayerProps {
   onResetView: (id: string) => void
   onPreviewPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
   onCommitPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
+  onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+  onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onPreviewView: (id: string, view: GraphView) => void
   onCommitView: (id: string, view: GraphView) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
@@ -76,6 +81,8 @@ export function GraphBoardLayer({
   onResetView,
   onPreviewPlacement,
   onCommitPlacement,
+  onPreviewScene3DPlacement,
+  onCommitScene3DPlacement,
   onPreviewView,
   onCommitView,
   onPreviewParameter,
@@ -154,6 +161,30 @@ export function GraphBoardLayer({
           (graph as { placement?: { x?: number } }).placement?.x ?? 0,
           (graph as { placement?: { y?: number } }).placement?.y ?? 0,
         )
+
+        if (isScene3DSpec(graph)) {
+          return (
+            <div
+              key={graph.id}
+              className="graph-card-anchor"
+              style={{
+                transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
+                zIndex: graph.placement.zIndex,
+              }}
+            >
+              <Graph3DCard
+                spec={graph}
+                selected={selectedId === graph.id}
+                canWrite={canWrite}
+                zoom={zoom}
+                onSelect={onSelect}
+                onDelete={onDelete}
+                onPreviewPlacement={onPreviewScene3DPlacement}
+                onCommitPlacement={onCommitScene3DPlacement}
+              />
+            </div>
+          )
+        }
 
         if (!isGraphSpec(graph)) {
           // The spec is opaque (a newer kind), so its placement is read

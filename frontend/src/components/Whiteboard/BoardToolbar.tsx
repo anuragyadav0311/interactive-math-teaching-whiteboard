@@ -40,6 +40,7 @@ interface BoardToolbarProps {
   onClearAllHighlights: () => void
   onAddEquation: () => void
   onAddGraph: () => void
+  onAddScene3D: () => void
   onToggleFocusMode: () => void
   /** Rendered at the very start of the bar (used for the full-screen menu). */
   leading?: ReactNode
@@ -85,6 +86,7 @@ export function BoardToolbar({
   onClearAllHighlights,
   onAddEquation,
   onAddGraph,
+  onAddScene3D,
   onToggleFocusMode,
   leading,
 }: BoardToolbarProps) {
@@ -193,6 +195,20 @@ export function BoardToolbar({
           }
         >
           {graphCount > 0 ? `+ Graph (${graphCount})` : '+ Graph'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs"
+          disabled={!canWriteGraphs}
+          aria-label="Add 3D graph"
+          onClick={onAddScene3D}
+          title={
+            canWriteGraphs
+              ? 'Add a 3D surface, curve, point or plane'
+              : 'Graph editing needs board write access'
+          }
+        >
+          + 3D
         </button>
       </div>
 

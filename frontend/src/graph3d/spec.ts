@@ -304,7 +304,7 @@ export function validateScene(raw: unknown): SceneValidationError[] {
 
   const seen = new Set<string>()
   for (const [index, parameter] of parameters.entries()) {
-    const path = `${base}.parameters[${index}].name`
+    const path = `${base}.parameters.${index}.name`
     if (!IDENTIFIER.test(parameter.name)) {
       errors.push(problem('INVALID_PARAMETER_NAME', `${parameter.name} is not a valid name.`, path))
     }
@@ -322,7 +322,7 @@ export function validateScene(raw: unknown): SceneValidationError[] {
         problem(
           'OUT_OF_RANGE',
           `${parameter.name} must be finite and within +/-${GRAPH3D_LIMITS.maxParameterMagnitude}.`,
-          `${base}.parameters[${index}].value`,
+          `${base}.parameters.${index}.value`,
         ),
       )
     }
@@ -358,7 +358,7 @@ export function validateScene(raw: unknown): SceneValidationError[] {
   const curves: number[] = []
 
   for (const [index, object] of objects.entries()) {
-    const path = `${base}.objects[${index}]`
+    const path = `${base}.objects.${index}`
     if (!OBJECT_ID.test(object.id)) {
       errors.push(problem('INVALID_FIELD', 'Object id must be an obj_ id.', `${path}.id`))
     }
@@ -452,4 +452,68 @@ export function validateScene(raw: unknown): SceneValidationError[] {
   }
 
   return errors
+}
+
+/**
+ * A uuid4 with the documented prefix, minted on the client.
+ *
+ * Same fallback as `newAnnotationId`: `crypto.randomUUID` is unavailable on a plain
+ * HTTP origin, and a classroom on a LAN address is exactly that.
+ */
+export function newScene3DId(): string {
+  const bytes = new Uint8Array(16)
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes)
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = Math.floor(Math.random() * 256)
+    }
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `scn_${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+/**
+ * A new 3D card: one paraboloid, which is the example every 3D graphing tool opens
+ * with because it shows curvature, a minimum and symmetry in one picture.
+ *
+ * The range is wider than the surface's domain on purpose: the axes must extend past
+ * the function so a teacher can see where it ends.
+ */
+export function createDefaultScene3D(options: {
+  x?: number
+  y?: number
+  zIndex?: number
+} = {}): Scene3DSpec {
+  return {
+    id: newScene3DId(),
+    schemaVersion: SCENE3D_SCHEMA_VERSION,
+    kind: SCENE_3D_KIND,
+    definition: {
+      range: { x: { min: -3, max: 3 }, y: { min: -3, max: 3 }, z: { min: -2, max: 10 } },
+      parameters: [],
+      objects: [
+        {
+          id: 'obj_surface_1',
+          kind: 'surface',
+          expression: 'x^2 + y^2',
+          domain: { x: { min: -2, max: 2 }, y: { min: -2, max: 2 } },
+          resolution: 64,
+          visible: true,
+          style: { color: '#2563eb', opacity: 1, wireframe: false },
+        },
+      ],
+      camera: { ...DEFAULT_SCENE_CAMERA },
+      axes: { ...DEFAULT_SCENE_AXES },
+    },
+    placement: {
+      x: options.x ?? 80,
+      y: options.y ?? 80,
+      width: 520,
+      height: 420,
+      zIndex: options.zIndex ?? 10,
+    },
+  }
 }

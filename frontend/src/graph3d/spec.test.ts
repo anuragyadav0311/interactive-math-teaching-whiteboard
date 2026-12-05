@@ -3,9 +3,13 @@ import {
   DEFAULT_SCENE_AXES,
   DEFAULT_SCENE_CAMERA,
   SCENE3D_SCHEMA_VERSION,
+  SCENE_3D_KIND,
+  createDefaultScene3D,
+  newScene3DId,
   validateScene,
   type Scene3DSpec,
 } from './spec.ts'
+import { summariseScene } from './summary.ts'
 import { GRAPH3D_LIMITS } from './limits.ts'
 
 /**
@@ -220,7 +224,7 @@ describe('expressions', () => {
     const errors = validateScene(withSurface({ expression: 'x +' }))
     expect(errors).toHaveLength(1)
     expect(errors[0].code).toBe('UNEXPECTED_TOKEN')
-    expect(errors[0].path).toBe('scene.definition.objects[0].expression')
+    expect(errors[0].path).toBe('scene.definition.objects.0.expression')
     expect(errors[0].position).toBeDefined()
   })
 
@@ -277,5 +281,78 @@ describe('camera', () => {
     const spec = scene()
     spec.definition.camera = { ...DEFAULT_SCENE_CAMERA, up: [0, 0, 0] }
     expect(codes(spec)).toContain('INVALID_CAMERA')
+  })
+})
+
+/**
+ * The integration surface: the default scene a teacher gets, the summary a card
+ * header shows, and the id shape the server will accept.
+ *
+ * Every one of these sits between the board and the renderer, so a wrong id shape or
+ * a default that does not validate would surface as a card that fails to save rather
+ * than as a unit-test failure.
+ */
+
+describe('newScene3DId', () => {
+  it('matches the shape the server enforces', () => {
+    const id = newScene3DId()
+    expect(id).toMatch(/^scn_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  })
+
+  it('does not repeat', () => {
+    const ids = new Set(Array.from({ length: 200 }, () => newScene3DId()))
+    expect(ids.size).toBe(200)
+  })
+})
+
+describe('createDefaultScene3D', () => {
+  it('produces a scene the client validator accepts', () => {
+    expect(validateScene(createDefaultScene3D())).toEqual([])
+  })
+
+  it('opens with a surface, so a new card is not empty', () => {
+    const scene = createDefaultScene3D()
+    expect(scene.definition.objects).toHaveLength(1)
+    expect(scene.definition.objects[0].kind).toBe('surface')
+  })
+
+  it('shows more range than the surface occupies, so the axes extend past it', () => {
+    // The brief is explicit that axes span the workspace rather than stopping at the
+    // function's own domain.
+    const scene = createDefaultScene3D()
+    const surface = scene.definition.objects[0]
+    if (surface.kind !== 'surface') throw new Error('expected a surface')
+    expect(scene.definition.range.x.max).toBeGreaterThan(surface.domain.x.max)
+    expect(scene.definition.range.z.max).toBeGreaterThan(0)
+  })
+
+  it('carries the declared schema version and kind', () => {
+    const scene = createDefaultScene3D()
+    expect(scene.schemaVersion).toBe(SCENE3D_SCHEMA_VERSION)
+    expect(scene.kind).toBe(SCENE_3D_KIND)
+  })
+
+  it('places a new card where it was asked to', () => {
+    const scene = createDefaultScene3D({ x: 140, y: 90, zIndex: 12 })
+    expect(scene.placement).toMatchObject({ x: 140, y: 90, zIndex: 12 })
+  })
+})
+
+describe('summariseScene', () => {
+  it('names a single object by its kind', () => {
+    expect(summariseScene(createDefaultScene3D())).toBe('3D: surface')
+  })
+
+  it('counts repeated kinds', () => {
+    const scene = createDefaultScene3D()
+    const surface = scene.definition.objects[0]
+    scene.definition.objects = [surface, { ...surface, id: 'obj_surface_2' }]
+    expect(summariseScene(scene)).toBe('3D: 2 surfaces')
+  })
+
+  it('handles an empty scene without claiming an object', () => {
+    const scene = createDefaultScene3D()
+    scene.definition.objects = []
+    expect(summariseScene(scene)).toBe('3D scene')
   })
 })

@@ -1,0 +1,238 @@
+/**
+ * Camera state as pure mathematics — no Three.js, no DOM.
+ *
+ * The camera is a *view* of a scene, never part of it: it is not stored in the
+ * scene spec, it is not synchronised unless the host pushes one, and two people
+ * looking at the same surface from different angles are looking at the same
+ * mathematics. Keeping the arithmetic here rather than in the renderer is what
+ * makes orbit/pan/zoom testable without a GPU, and what makes the camera policy in
+ * the M8.1 contract implementable at all.
+ *
+ * Convention: **z is up**, which is the mathematical convention a teacher expects
+ * (`z = f(x, y)`), not the graphics convention where y is up. Every named view is
+ * defined against it.
+ */
+
+import type { SceneCamera } from './spec.ts'
+import type { Vec3 } from './evaluate.ts'
+
+export type NamedView = 'top' | 'front' | 'side' | 'isometric'
+export type Projection = 'perspective' | 'orthographic'
+
+export const DEFAULT_CAMERA: SceneCamera = {
+  position: [8, -8, 6],
+  target: [0, 0, 0],
+  up: [0, 0, 1],
+  projection: 'perspective',
+  fov: 45,
+}
+
+/** The three axes, in the order the scene range uses them. */
+export const AXES = ['x', 'y', 'z'] as const
+
+function subtract(a: readonly number[], b: readonly number[]): Vec3 {
+  return { x: a[0] - b[0], y: a[1] - b[1], z: a[2] - b[2] }
+}
+
+function length(v: Vec3): number {
+  return Math.hypot(v.x, v.y, v.z)
+}
+
+function normalise(v: Vec3): Vec3 {
+  const magnitude = length(v)
+  if (magnitude === 0 || !Number.isFinite(magnitude)) return { x: 0, y: 0, z: 1 }
+  return { x: v.x / magnitude, y: v.y / magnitude, z: v.z / magnitude }
+}
+
+function cross(a: Vec3, b: Vec3): Vec3 {
+  return {
+    x: a.y * b.z - a.z * b.y,
+    y: a.z * b.x - a.x * b.z,
+    z: a.x * b.y - a.y * b.x,
+  }
+}
+
+export function cameraDistance(camera: SceneCamera): number {
+  return length(subtract(camera.position, camera.target))
+}
+
+/** Spherical coordinates of the camera around its target, with z as the pole. */
+export function cameraSpherical(camera: SceneCamera): {
+  radius: number
+  azimuth: number
+  polar: number
+} {
+  const offset = subtract(camera.position, camera.target)
+  const radius = length(offset)
+  if (radius === 0) return { radius: 0, azimuth: 0, polar: 0 }
+  // `polar` is measured from +z, so 0 is straight above and pi/2 is the horizon.
+  const polar = Math.acos(Math.max(-1, Math.min(1, offset.z / radius)))
+  const azimuth = Math.atan2(offset.y, offset.x)
+  return { radius, azimuth, polar }
+}
+
+export function cameraFromSpherical(
+  target: readonly number[],
+  radius: number,
+  azimuth: number,
+  polar: number,
+  base: SceneCamera = DEFAULT_CAMERA,
+): SceneCamera {
+  // Clamped away from the poles so the up vector never becomes parallel to the
+  // view direction, which is the one configuration that makes a camera matrix
+  // singular and the view vanish.
+  const epsilon = 1e-3
+  const clamped = Math.max(epsilon, Math.min(Math.PI - epsilon, polar))
+  const sinPolar = Math.sin(clamped)
+  return {
+    ...base,
+    position: [
+      target[0] + radius * sinPolar * Math.cos(azimuth),
+      target[1] + radius * sinPolar * Math.sin(azimuth),
+      target[2] + radius * Math.cos(clamped),
+    ],
+    target: [target[0], target[1], target[2]],
+  }
+}
+
+/**
+ * Orbit by two angles, in radians.
+ *
+ * The distance and the target are preserved exactly: orbiting is a rotation, and a
+ * camera that drifts while you rotate it is the most common way a 3D view feels
+ * broken.
+ */
+export function orbit(camera: SceneCamera, deltaAzimuth: number, deltaPolar: number): SceneCamera {
+  const { radius, azimuth, polar } = cameraSpherical(camera)
+  return cameraFromSpherical(camera.target, radius, azimuth + deltaAzimuth, polar + deltaPolar, camera)
+}
+
+/**
+ * Pan in the camera's own screen plane.
+ *
+ * `scale` converts pointer pixels to world units, which the caller derives from the
+ * visible extent so a pan feels the same at every zoom level. Panning moves the
+ * target and the position together, so the viewing direction is unchanged.
+ */
+export function pan(camera: SceneCamera, dx: number, dy: number, scale: number): SceneCamera {
+  const forward = normalise(subtract(camera.target, camera.position))
+  const up = normalise({ x: camera.up[0], y: camera.up[1], z: camera.up[2] })
+  const right = normalise(cross(forward, up))
+  // `right x forward` gives the screen-up direction, which keeps panning intuitive
+  // regardless of how the camera is rolled.
+  const screenUp = normalise(cross(right, forward))
+  const offset = {
+    x: -dx * scale * right.x - dy * scale * screenUp.x,
+    y: -dx * scale * right.y - dy * scale * screenUp.y,
+    z: -dx * scale * right.z - dy * scale * screenUp.z,
+  }
+  return {
+    ...camera,
+    position: [
+      camera.position[0] + offset.x,
+      camera.position[1] + offset.y,
+      camera.position[2] + offset.z,
+    ],
+    target: [
+      camera.target[0] + offset.x,
+      camera.target[1] + offset.y,
+      camera.target[2] + offset.z,
+    ],
+  }
+}
+
+/**
+ * Zoom by a multiplicative factor, clamped to a safe range.
+ *
+ * Dolly rather than field-of-view change: moving the camera keeps the perspective
+ * honest, whereas widening the fov distorts the surface and makes a sphere look
+ * like a barrel.
+ */
+export function zoom(camera: SceneCamera, factor: number): SceneCamera {
+  const { radius, azimuth, polar } = cameraSpherical(camera)
+  const next = Math.max(0.05, Math.min(10_000, radius * factor))
+  return cameraFromSpherical(camera.target, next, azimuth, polar, camera)
+}
+
+/**
+ * The four presets, defined against z-up.
+ *
+ * `top` looks down -z at the xy plane, which is the 2D view a teacher already knows
+ * — that is the whole point of having it.
+ */
+export function namedView(view: NamedView, camera: SceneCamera): SceneCamera {
+  const { radius } = cameraSpherical(camera)
+  const distance = radius > 0 ? radius : cameraDistance(DEFAULT_CAMERA)
+  const target = camera.target
+
+  switch (view) {
+    case 'top':
+      // Straight down -z. The polar clamp keeps this a hair off the pole so the up
+      // vector stays well defined.
+      return cameraFromSpherical(target, distance, -Math.PI / 2, 1e-3, camera)
+    case 'front':
+      // Looking along +y, so the xz plane faces the viewer.
+      return cameraFromSpherical(target, distance, -Math.PI / 2, Math.PI / 2, camera)
+    case 'side':
+      // Looking along +x, so the yz plane faces the viewer.
+      return cameraFromSpherical(target, distance, 0, Math.PI / 2, camera)
+    case 'isometric':
+      // Equal contribution from all three axes, the standard 35.264° elevation.
+      return cameraFromSpherical(target, distance, -Math.PI / 4, Math.atan(Math.SQRT2), camera)
+  }
+}
+
+/**
+ * Fit the camera to a box, leaving a margin.
+ *
+ * A fixed camera cannot show a tall surface — the prototype clipped a paraboloid at
+ * the top of the frame for exactly this reason. Fitting is therefore not a
+ * convenience: it is what makes an arbitrary `z = f(x, y)` visible at all.
+ */
+export function fitToRange(
+  range: { x: { min: number; max: number }; y: { min: number; max: number }; z: { min: number; max: number } },
+  camera: SceneCamera,
+): SceneCamera {
+  const centre: [number, number, number] = [
+    (range.x.min + range.x.max) / 2,
+    (range.y.min + range.y.max) / 2,
+    (range.z.min + range.z.max) / 2,
+  ]
+  const extent = Math.max(
+    range.x.max - range.x.min,
+    range.y.max - range.y.min,
+    range.z.max - range.z.min,
+    1e-6,
+  )
+  // The diagonal of the box is the worst case for "does it all fit", and 1.35 is a
+  // margin that keeps the axis labels off the edge.
+  const radius = extent * 1.35
+  const { azimuth, polar } = cameraSpherical(camera)
+  return cameraFromSpherical(centre, radius, azimuth, polar, camera)
+}
+
+/** Where the camera is in relation to its target, for the "which view is this" UI. */
+export function classifyView(camera: SceneCamera): NamedView | null {
+  const { azimuth, polar } = cameraSpherical(camera)
+  const close = (a: number, b: number, tolerance = 0.05) =>
+    Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < tolerance
+
+  if (polar < 0.05) return 'top'
+  if (close(polar, Math.PI / 2)) {
+    if (close(azimuth, -Math.PI / 2)) return 'front'
+    if (close(azimuth, 0)) return 'side'
+  }
+  if (close(polar, Math.atan(Math.SQRT2)) && close(azimuth, -Math.PI / 4)) return 'isometric'
+  return null
+}
+
+/** A serialisable camera, so a pushed view survives a reconnect. */
+export function serialiseCamera(camera: SceneCamera): Record<string, unknown> {
+  return {
+    position: [...camera.position],
+    target: [...camera.target],
+    up: [...camera.up],
+    projection: camera.projection,
+    fov: camera.fov,
+  }
+}

@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_CAMERA,
+  cameraDistance,
+  cameraSpherical,
+  classifyView,
+  fitToRange,
+  namedView,
+  orbit,
+  pan,
+  serialiseCamera,
+  zoom,
+} from './camera.ts'
+import type { SceneCamera } from './spec.ts'
+
+/**
+ * Camera arithmetic, tested without a GPU.
+ *
+ * The properties asserted here are the ones a teacher notices immediately when they
+ * are wrong: an orbit that drifts, a pan that moves the wrong way, a named view that
+ * is not actually axis-aligned, a fit that clips the surface.
+ */
+
+const RANGE = {
+  x: { min: -3, max: 3 },
+  y: { min: -3, max: 3 },
+  z: { min: -2, max: 6 },
+}
+
+function near(actual: readonly number[], expected: readonly number[], tolerance = 1e-6): void {
+  for (let index = 0; index < expected.length; index += 1) {
+    expect(Math.abs(actual[index] - expected[index])).toBeLessThanOrEqual(tolerance)
+  }
+}
+
+describe('orbit', () => {
+  it('keeps the distance to the target', () => {
+    const before = cameraDistance(DEFAULT_CAMERA)
+    const after = cameraDistance(orbit(DEFAULT_CAMERA, 0.7, 0.3))
+    expect(after).toBeCloseTo(before, 9)
+  })
+
+  it('keeps the target', () => {
+    const moved = orbit(DEFAULT_CAMERA, 1.1, -0.4)
+    expect(moved.target).toEqual(DEFAULT_CAMERA.target)
+  })
+
+  it('actually changes the direction', () => {
+    const before = cameraSpherical(DEFAULT_CAMERA)
+    const after = cameraSpherical(orbit(DEFAULT_CAMERA, 0.5, 0))
+    expect(after.azimuth).not.toBeCloseTo(before.azimuth, 3)
+  })
+
+  it('clamps at the pole so the up vector never becomes singular', () => {
+    // Ten radians of polar rotation would otherwise take the camera exactly onto
+    // the +z axis, where `lookAt` has no unique solution and the view vanishes.
+    const extreme = orbit(DEFAULT_CAMERA, 0, 10)
+    const { polar } = cameraSpherical(extreme)
+    expect(polar).toBeGreaterThan(1e-4)
+    expect(polar).toBeLessThan(Math.PI - 1e-4)
+  })
+})
+
+describe('pan', () => {
+  it('moves position and target by the same vector', () => {
+    const moved = pan(DEFAULT_CAMERA, 40, -25, 0.1)
+    for (const axis of [0, 1, 2] as const) {
+      const positionDelta = moved.position[axis] - DEFAULT_CAMERA.position[axis]
+      const targetDelta = moved.target[axis] - DEFAULT_CAMERA.target[axis]
+      expect(positionDelta).toBeCloseTo(targetDelta, 9)
+    }
+  })
+
+  it('does not change the viewing direction', () => {
+    const moved = pan(DEFAULT_CAMERA, 12, 34, 0.2)
+    expect(cameraDistance(moved)).toBeCloseTo(cameraDistance(DEFAULT_CAMERA), 9)
+  })
+
+  it('moves perpendicular to the view direction', () => {
+    const moved = pan(DEFAULT_CAMERA, 50, 0, 0.1)
+    const forward = {
+      x: DEFAULT_CAMERA.target[0] - DEFAULT_CAMERA.position[0],
+      y: DEFAULT_CAMERA.target[1] - DEFAULT_CAMERA.position[1],
+      z: DEFAULT_CAMERA.target[2] - DEFAULT_CAMERA.position[2],
+    }
+    const delta = {
+      x: moved.target[0] - DEFAULT_CAMERA.target[0],
+      y: moved.target[1] - DEFAULT_CAMERA.target[1],
+      z: moved.target[2] - DEFAULT_CAMERA.target[2],
+    }
+    const dot = forward.x * delta.x + forward.y * delta.y + forward.z * delta.z
+    expect(Math.abs(dot)).toBeLessThan(1e-6)
+  })
+})
+
+describe('zoom', () => {
+  it('multiplies the distance', () => {
+    const before = cameraDistance(DEFAULT_CAMERA)
+    expect(cameraDistance(zoom(DEFAULT_CAMERA, 0.5))).toBeCloseTo(before * 0.5, 9)
+  })
+
+  it('clamps so the camera cannot reach the target or run to infinity', () => {
+    expect(cameraDistance(zoom(DEFAULT_CAMERA, 1e-9))).toBeGreaterThan(0)
+    // The upper clamp is 10 000; floating-point multiplication lands a hair over.
+    expect(cameraDistance(zoom(DEFAULT_CAMERA, 1e9))).toBeLessThanOrEqual(10_001)
+  })
+})
+
+describe('named views', () => {
+  const cases: Array<[Parameters<typeof namedView>[0], string, (camera: SceneCamera) => void]> = [
+    [
+      'top',
+      'looks down -z from above the target',
+      (camera) => {
+        expect(camera.position[2]).toBeGreaterThan(camera.target[2])
+        // Not exactly zero horizontal offset: the polar angle is clamped to 1e-3
+        // away from the pole so `lookAt` stays solvable, which leaves a sliver of
+        // offset proportional to the distance. Well under a pixel on screen.
+        const offset = Math.hypot(
+          camera.position[0] - camera.target[0],
+          camera.position[1] - camera.target[1],
+        )
+        expect(offset).toBeLessThan(cameraDistance(camera) * 1e-2)
+      },
+    ],
+    [
+      'front',
+      'looks along +y so the xz plane faces the viewer',
+      (camera) => {
+        expect(camera.position[1]).toBeLessThan(camera.target[1])
+        expect(Math.abs(camera.position[2] - camera.target[2])).toBeLessThan(1e-6)
+      },
+    ],
+    [
+      'side',
+      'looks along +x so the yz plane faces the viewer',
+      (camera) => {
+        expect(camera.position[0]).toBeGreaterThan(camera.target[0])
+        expect(Math.abs(camera.position[2] - camera.target[2])).toBeLessThan(1e-6)
+      },
+    ],
+    [
+      'isometric',
+      'sees all three axes equally',
+      (camera) => {
+        const offset = [
+          camera.position[0] - camera.target[0],
+          camera.position[1] - camera.target[1],
+          camera.position[2] - camera.target[2],
+        ]
+        const magnitudes = offset.map(Math.abs)
+        expect(magnitudes[0]).toBeCloseTo(magnitudes[1], 6)
+        expect(magnitudes[1]).toBeCloseTo(magnitudes[2], 6)
+      },
+    ],
+  ]
+
+  for (const [view, description, assertion] of cases) {
+    it(`${view} ${description}`, () => {
+      assertion(namedView(view, DEFAULT_CAMERA))
+    })
+  }
+
+  it('preserves the distance and the target', () => {
+    for (const view of ['top', 'front', 'side', 'isometric'] as const) {
+      const moved = namedView(view, DEFAULT_CAMERA)
+      expect(cameraDistance(moved)).toBeCloseTo(cameraDistance(DEFAULT_CAMERA), 6)
+      expect(moved.target).toEqual(DEFAULT_CAMERA.target)
+    }
+  })
+
+  it('round-trips through classifyView', () => {
+    for (const view of ['top', 'front', 'side', 'isometric'] as const) {
+      expect(classifyView(namedView(view, DEFAULT_CAMERA))).toBe(view)
+    }
+  })
+
+  it('reports no preset for an arbitrary angle', () => {
+    expect(classifyView(orbit(DEFAULT_CAMERA, 0.4, 0.3))).toBeNull()
+  })
+})
+
+describe('fitToRange', () => {
+  it('centres on the box', () => {
+    const fitted = fitToRange(RANGE, DEFAULT_CAMERA)
+    near(fitted.target, [0, 0, 2])
+  })
+
+  it('pulls back far enough to contain the box', () => {
+    const fitted = fitToRange(RANGE, DEFAULT_CAMERA)
+    const extent = Math.max(6, 6, 8)
+    expect(cameraDistance(fitted)).toBeGreaterThanOrEqual(extent)
+  })
+
+  it('keeps the viewing direction, so fit is not a reset', () => {
+    const angled = orbit(DEFAULT_CAMERA, 0.8, 0.2)
+    const fitted = fitToRange(RANGE, angled)
+    expect(cameraSpherical(fitted).azimuth).toBeCloseTo(cameraSpherical(angled).azimuth, 6)
+    expect(cameraSpherical(fitted).polar).toBeCloseTo(cameraSpherical(angled).polar, 6)
+  })
+
+  it('handles a degenerate box without producing NaN', () => {
+    const fitted = fitToRange(
+      { x: { min: 1, max: 1 }, y: { min: 1, max: 1 }, z: { min: 1, max: 1 } },
+      DEFAULT_CAMERA,
+    )
+    expect(fitted.position.every(Number.isFinite)).toBe(true)
+    expect(cameraDistance(fitted)).toBeGreaterThan(0)
+  })
+})
+
+describe('serialiseCamera', () => {
+  it('produces plain JSON', () => {
+    const serialised = serialiseCamera(DEFAULT_CAMERA)
+    expect(() => JSON.stringify(serialised)).not.toThrow()
+    expect(serialised).toMatchObject({ projection: 'perspective', fov: 45 })
+  })
+})

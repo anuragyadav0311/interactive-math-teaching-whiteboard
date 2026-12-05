@@ -1,3 +1,4 @@
+import type { Scene3DSpec } from '../../graph3d/spec.ts'
 import { Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -70,6 +71,8 @@ interface ExcalidrawWrapperProps {
   onDeleteGraph: (id: string) => void
   onResetGraphView: (id: string) => void
   onPreviewGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
+  onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+  onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onCommitGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
   onPreviewGraphView: (id: string, view: GraphView) => void
   onCommitGraphView: (id: string, view: GraphView) => void
@@ -135,6 +138,8 @@ export default function ExcalidrawWrapper({
   onDeleteGraph,
   onResetGraphView,
   onPreviewGraphPlacement,
+  onCommitScene3DPlacement,
+  onPreviewScene3DPlacement,
   onCommitGraphPlacement,
   onPreviewGraphView,
   onCommitGraphView,
@@ -309,6 +314,8 @@ export default function ExcalidrawWrapper({
           onResetView={onResetGraphView}
           onPreviewPlacement={onPreviewGraphPlacement}
           onCommitPlacement={onCommitGraphPlacement}
+          onPreviewScene3DPlacement={onPreviewScene3DPlacement}
+          onCommitScene3DPlacement={onCommitScene3DPlacement}
           onPreviewView={onPreviewGraphView}
           onCommitView={onCommitGraphView}
           onPreviewParameter={onPreviewGraphParameter}
