@@ -548,6 +548,98 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     'both cards still render after the edit',
   )
 
+  // ---------------------------------------------------- slice planes
+  // A cross-section must be the real intersection, so the checks look at the curve
+  // that comes out rather than at the controls that asked for it.
+  await page.evaluate(`
+    (() => {
+      const card = document.querySelector('[data-graph3d-card]')
+      const button = card.querySelector('[aria-label="Edit 3D graph"]')
+      if (button) button.click()
+      return true
+    })()
+  `)
+  await page.waitFor('window.__editor() !== null', { label: 'the editor' })
+  await page.evaluate('window.__clickAria("Add slice z = c")')
+  await page.waitFor('window.__editor() !== null', { label: 'the slice row' })
+  await page.evaluate('window.__clickText("Save changes")')
+  await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
+
+  await page.waitFor('document.querySelector("[data-graph3d-cross]") !== null', {
+    label: 'the cross-section panel',
+    timeoutMs: 15_000,
+  })
+  const cross = await page.evaluate(`
+    (() => {
+      const panel = document.querySelector('[data-graph3d-cross]')
+      return {
+        state: panel.getAttribute('data-graph3d-cross'),
+        paths: panel.querySelectorAll('.graph3d-cross-line').length,
+        caption: (panel.querySelector('.graph3d-cross-caption') || {}).textContent || '',
+        note: (panel.querySelector('.graph3d-cross-note') || {}).textContent || '',
+      }
+    })()
+  `)
+  report.check(
+    'a z slice produces a cross-section curve',
+    cross.state === 'ready' && cross.paths > 0,
+    `${cross.paths} path(s), caption "${cross.caption.trim()}"`,
+  )
+  report.check(
+    'a z slice is labelled as recovered from the grid, not as exact',
+    /grid/i.test(cross.note),
+    cross.note.trim() || 'no note',
+  )
+
+  // An x slice is exact, and the label has to say so — that is the difference the
+  // brief asks to be visible rather than buried.
+  await page.evaluate(`
+    (() => {
+      const card = document.querySelector('[data-graph3d-card]')
+      const button = card.querySelector('[aria-label="Edit 3D graph"]')
+      if (button) button.click()
+      return true
+    })()
+  `)
+  await page.waitFor('window.__editor() !== null', { label: 'the editor' })
+  await page.evaluate('window.__clickAria("Add slice x = c")')
+  await page.evaluate('window.__clickText("Save changes")')
+  await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
+  await sleep(300)
+
+  const exactness = await page.evaluate(`
+    Array.from(document.querySelectorAll('[data-graph3d-cross] .graph3d-cross-note')).map(
+      (node) => (node.textContent || '').trim(),
+    )
+  `)
+  report.check(
+    'an x slice is labelled exact, a z slice is not',
+    exactness.some((note) => /exact/i.test(note)) && exactness.some((note) => /grid/i.test(note)),
+    exactness.join(' / ') || 'no notes',
+  )
+
+  // Moving the slice must redraw, and must not change the surface.
+  const framesBeforeSlice = await page.evaluate('window.__frames()')
+  await page.evaluate(`
+    (() => {
+      const card = document.querySelector('[data-graph3d-card]')
+      const button = card.querySelector('[aria-label="Edit 3D graph"]')
+      if (button) button.click()
+      return true
+    })()
+  `)
+  await page.waitFor('window.__editor() !== null', { label: 'the editor' })
+  await page.evaluate('window.__setValue(\'[aria-label="Slice 1 exact value"]\', "6")')
+  await page.evaluate('window.__clickText("Save changes")')
+  await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
+  await sleep(400)
+  const framesAfterSlice = await page.evaluate('window.__frames()')
+  report.check(
+    'moving a slice redraws the scene',
+    framesAfterSlice > framesBeforeSlice,
+    `${framesAfterSlice - framesBeforeSlice} frames for one slice move`,
+  )
+
   // ------------------------------------------------------------ delete
   const deleteAttempt = await page.evaluate(`
     (() => {

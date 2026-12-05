@@ -20,7 +20,6 @@ from app.core import limits
 from app.graphs.grammar import GraphError, RESERVED_NAMES
 from app.graphs.parser import ExpressionError, parse_expression
 from app.graph3d.schemas import SCENE3D_SCHEMA_VERSION, SCENE_3D_KIND, Scene3DSpec, dump_spec
-from app.graph3d.validate import validate_scene_spec
 from app.graphs.schemas import (
     GRAPH_SCHEMA_VERSION,
     SUPPORTED_GRAPH_KINDS,
@@ -417,6 +416,12 @@ def validate_any_graph(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
     """
     kind = graph_kind_of(raw)
     if kind == SCENE_3D_KIND:
+        # Imported here rather than at module scope: `app.graph3d.validate` imports
+        # `app.graphs.grammar`, which runs this package's `__init__`, which imports
+        # this module. A module-level import closes that loop and fails with
+        # "partially initialized module" for anyone who imports `app.graph3d` first.
+        from app.graph3d.validate import validate_scene_spec
+
         return validate_scene_spec(raw, prefix=prefix)
     return validate_graph_spec(raw, prefix=prefix)
 
@@ -518,6 +523,9 @@ def validate_graph_collection(
         # `scene-3d` is dispatched rather than treated as opaque — an opaque kind is
         # only preserved verbatim, and a scene must be judged before it is stored.
         if version == SCENE3D_SCHEMA_VERSION and kind == SCENE_3D_KIND:
+            # Lazy, for the same reason as `validate_any_graph`.
+            from app.graph3d.validate import validate_scene_spec
+
             errors.extend(validate_scene_spec(raw, prefix=item_path))
             continue
 

@@ -231,9 +231,16 @@ Camera sharing was added as a host-only, unstored relay: a camera has no revisio
 it cannot conflict, and writing it into the scene would rewrite a scene two people
 may be looking at from different angles.
 
+**Viewing tools landed in M8.7** — `docs/graph3d-views.md`. Cross-sections are
+computed, not drawn: `x = c` and `y = c` are exact parametric slices, and `z = c` is a
+marching-squares level set that reports itself as an approximation rather than claiming
+exactness. The annotation model separates screen-space marks from surface-attached
+ones in the type system, so a screen stroke cannot be described as attached.
+
 **Still not done, and deliberately:** PDF export of a 3D card (the 2D path is
-untouched and a 3D card is simply not included in an export), and transparency or
-intersection highlighting beyond what the surface material already does.
+untouched and a 3D card is simply not included in an export); a pen tool wired to the
+annotation model; and transparency or intersection highlighting beyond what the
+surface material already does.
 
 ---
 

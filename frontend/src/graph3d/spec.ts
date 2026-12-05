@@ -114,12 +114,35 @@ export interface SceneAxes {
   ticks: boolean
 }
 
+/**
+ * One slice plane: `x = value`, `y = value` or `z = value`.
+ *
+ * A slice is part of the *lesson*, not of the view: a teacher who sets up a
+ * cross-section demonstration wants it to survive a reload and to reach everyone in
+ * the room. That is why it lives in the spec and not beside the camera.
+ */
+export interface SceneSlice {
+  id: string
+  axis: 'x' | 'y' | 'z'
+  value: number
+  visible: boolean
+  color: string
+}
+
 export interface SceneDefinition {
   range: SceneRange3
   parameters: SceneParameter[]
   objects: SceneObject[]
   camera: SceneCamera
   axes: SceneAxes
+  /**
+   * Optional, and read with `?? []` everywhere.
+   *
+   * A scene stored before slices existed has no `slices` key at all, and the client
+   * reads stored JSON directly. Making the field required would be a type-level lie
+   * that crashes on the first older scene a teacher opens.
+   */
+  slices?: SceneSlice[]
 }
 
 export interface ScenePlacement {
@@ -507,6 +530,7 @@ export function createDefaultScene3D(options: {
       ],
       camera: { ...DEFAULT_SCENE_CAMERA },
       axes: { ...DEFAULT_SCENE_AXES },
+      slices: [],
     },
     placement: {
       x: options.x ?? 80,

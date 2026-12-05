@@ -25,6 +25,7 @@ function definition(objects: SceneObject[], overrides: Partial<SceneDefinition> 
       fov: 45,
     },
     axes: { show: true, grid: true, labels: true, ticks: true },
+    slices: [],
     ...overrides,
   }
 }
@@ -219,5 +220,73 @@ describe('robustness', () => {
   it('passes the visible range through for the renderer to draw axes on', () => {
     const { scene } = buildScene(definition([surface()]))
     expect(scene.range).toEqual({ x: { min: -3, max: 3 }, y: { min: -3, max: 3 }, z: { min: -2, max: 6 } })
+  })
+})
+
+describe('slice planes', () => {
+  function withSlice(axis: 'x' | 'y' | 'z', value: number) {
+    return definition([surface({ resolution: 32 })], {
+      slices: [{ id: `slice_${axis}`, axis, value, visible: true, color: '#dc2626' }],
+    })
+  }
+
+  it('adds the intersection as a drawable curve', () => {
+    const { scene, slices } = buildScene(withSlice('x', 1))
+    expect(slices).toHaveLength(1)
+    expect(slices[0].kind).toBe('exact')
+    // The curve is drawn in the scene as well, with the slice's own colour.
+    const drawn = scene.objects.filter((object) => object.id.startsWith('slice:'))
+    expect(drawn).toHaveLength(1)
+    expect(drawn[0].style.color).toBe('#dc2626')
+  })
+
+  it('keeps the surface as well as the slice', () => {
+    const { scene } = buildScene(withSlice('z', 2))
+    expect(scene.objects.some((object) => object.kind === 'surface')).toBe(true)
+  })
+
+  it('marches a level set at the surface resolution', () => {
+    const { slices } = buildScene(withSlice('z', 2))
+    expect(slices[0].kind).toBe('marching')
+    // 32² corners for a 32-resolution surface.
+    expect(slices[0].work).toBe(32 * 32)
+  })
+
+  it('draws nothing for a plane that misses the surface', () => {
+    const { scene, slices } = buildScene(withSlice('z', 999))
+    expect(slices[0].runs).toHaveLength(0)
+    expect(scene.objects.filter((object) => object.id.startsWith('slice:'))).toHaveLength(0)
+  })
+
+  it('honours a hidden slice by omitting it entirely', () => {
+    const spec = definition([surface()], {
+      slices: [{ id: 'slice_z', axis: 'z', value: 2, visible: false, color: '#dc2626' }],
+    })
+    const { slices } = buildScene(spec)
+    expect(slices).toHaveLength(0)
+  })
+
+  it('follows a parameter change, because the slice is recomputed each build', () => {
+    const spec = definition([surface({ expression: 'a*x^2 + y^2', resolution: 32 })], {
+      parameters: [{ name: 'a', value: 1 }],
+      slices: [{ id: 'slice_z', axis: 'z', value: 2, visible: true, color: '#dc2626' }],
+    })
+    const narrow = buildScene(spec)
+    const wide = buildScene(spec, { parameters: { a: 4 } })
+    const extent = (built: ReturnType<typeof buildScene>) => {
+      const run = built.slices[0].runs[0]
+      let maxX = 0
+      for (let index = 0; index < run.length; index += 3) maxX = Math.max(maxX, Math.abs(run[index]))
+      return maxX
+    }
+    // a = 4 pulls the ellipse in along x.
+    expect(extent(wide)).toBeLessThan(extent(narrow))
+  })
+
+  it('tolerates a scene stored before slices existed', () => {
+    const spec = definition([surface()])
+    delete (spec as { slices?: unknown }).slices
+    expect(() => buildScene(spec)).not.toThrow()
+    expect(buildScene(spec).slices).toHaveLength(0)
   })
 })

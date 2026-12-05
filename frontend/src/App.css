@@ -3871,3 +3871,89 @@
     flex-wrap: wrap;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Cross-sections (M8.7)
+ *
+ * When a scene has a slice, the card splits: the 3D viewport keeps the left and the
+ * flat cross-section takes the right. The panel is deliberately narrow — it is a
+ * reading aid beside the scene, not a second graph — and it says which axis it is
+ * missing, because a flat view of a 3D curve is easy to misread as the curve itself.
+ * ------------------------------------------------------------------------- */
+
+.graph3d-body.has-cross {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 4px;
+}
+
+.graph3d-body.has-cross .graph3d-viewport {
+  position: relative;
+  inset: auto;
+}
+
+.graph3d-cross {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow: auto;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--surface-muted, #f8fafc);
+}
+
+.graph3d-cross-figure {
+  margin: 0;
+}
+
+.graph3d-cross-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 108px;
+}
+
+.graph3d-cross-frame {
+  fill: #ffffff;
+  stroke: var(--border-subtle, #e2e8f0);
+  stroke-width: 0.6;
+}
+
+.graph3d-cross-line {
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.graph3d-cross-axis {
+  font-size: 7px;
+  fill: var(--text-muted, #64748b);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.graph3d-cross-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.66rem;
+  color: var(--text-strong);
+}
+
+.graph3d-cross-note {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.graph3d-cross-depth {
+  margin: 0;
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+
+.graph3d-cross-empty {
+  margin: 0;
+  padding: 8px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}

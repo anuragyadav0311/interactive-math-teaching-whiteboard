@@ -464,6 +464,39 @@ def validate_scene_spec(raw: Any, *, prefix: str = "scene") -> list[GraphError]:
             )
         )
 
+    # --- slice planes ------------------------------------------------------
+    if len(definition.slices) > 4:
+        errors.append(
+            GraphError(
+                code="TOO_MANY_SLICES",
+                message="A scene may hold at most 4 slice planes.",
+                path=_path(definition_path, ("slices",)),
+            )
+        )
+    seen_slices: set[str] = set()
+    for index, slice_plane in enumerate(definition.slices):
+        slice_path = _path(definition_path, ("slices", index))
+        if slice_plane.id in seen_slices:
+            errors.append(
+                GraphError(
+                    code="DUPLICATE_SLICE_ID",
+                    message=f"Slice id {slice_plane.id!r} is used twice.",
+                    path=_path(slice_path, ("id",)),
+                )
+            )
+        seen_slices.add(slice_plane.id)
+        if not math.isfinite(slice_plane.value) or abs(slice_plane.value) > limits.GRAPH3D_MAX_ABS_COORDINATE:
+            errors.append(
+                GraphError(
+                    code="OUT_OF_RANGE",
+                    message=(
+                        "A slice value must be finite and within "
+                        f"+/-{limits.GRAPH3D_MAX_ABS_COORDINATE:g}."
+                    ),
+                    path=_path(slice_path, ("value",)),
+                )
+            )
+
     # --- camera -----------------------------------------------------------
     camera = definition.camera
     if not all(

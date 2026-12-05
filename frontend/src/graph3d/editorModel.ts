@@ -265,6 +265,59 @@ export function setAxes(scene: Scene3DSpec, patch: Partial<Scene3DSpec['definiti
 }
 
 // ---------------------------------------------------------------------------
+// Slice planes
+// ---------------------------------------------------------------------------
+
+/** A new slice, placed at the middle of the visible range on its axis. */
+export function addSlice(scene: Scene3DSpec, axis: 'x' | 'y' | 'z'): Scene3DSpec {
+  if ((scene.definition.slices ?? []).length >= MAX_SLICES) return scene
+  const range = scene.definition.range[axis]
+  return {
+    ...scene,
+    definition: {
+      ...scene.definition,
+      slices: [
+        ...(scene.definition.slices ?? []),
+        {
+          id: `slice_${axis}_${(scene.definition.slices ?? []).length + 1}`,
+          axis,
+          value: Number(((range.min + range.max) / 2).toFixed(2)),
+          visible: true,
+          color: SLICE_COLOURS[(scene.definition.slices ?? []).length % SLICE_COLOURS.length],
+        },
+      ],
+    },
+  }
+}
+
+export function removeSlice(scene: Scene3DSpec, sliceId: string): Scene3DSpec {
+  return {
+    ...scene,
+    definition: {
+      ...scene.definition,
+      slices: (scene.definition.slices ?? []).filter((slice) => slice.id !== sliceId),
+    },
+  }
+}
+
+/** Move a slice. Only the value changes: its axis, colour and id stay put. */
+export function setSliceValue(scene: Scene3DSpec, sliceId: string, value: number): Scene3DSpec {
+  return {
+    ...scene,
+    definition: {
+      ...scene.definition,
+      slices: (scene.definition.slices ?? []).map((slice) =>
+        slice.id === sliceId ? { ...slice, value } : slice,
+      ),
+    },
+  }
+}
+
+/** Four slices is already four cross-section curves on one card. */
+export const MAX_SLICES = 4
+const SLICE_COLOURS = ['#dc2626', '#0f766e', '#7c3aed', '#ea580c'] as const
+
+// ---------------------------------------------------------------------------
 // Parameters
 // ---------------------------------------------------------------------------
 

@@ -15,6 +15,9 @@ import {
   setSampling,
   setSurfaceDomain,
   updateObject,
+  addSlice,
+  removeSlice,
+  setSliceValue,
   updateParameter,
   withNextRevision,
 } from './editorModel.ts'
@@ -272,5 +275,48 @@ describe('optimistic revision', () => {
     const next = withNextRevision(spec, 7, 'user-1')
     expect(next.definition).toEqual(spec.definition)
     expect(next.id).toBe(spec.id)
+  })
+})
+
+describe('slice planes', () => {
+  it('adds a slice at the middle of the visible range', () => {
+    const spec = addSlice(scene(), 'z')
+    expect(spec.definition.slices).toHaveLength(1)
+    expect(spec.definition.slices?.[0].axis).toBe('z')
+    // The default scene's z range is -2..10.
+    expect(spec.definition.slices?.[0].value).toBe(4)
+  })
+
+  it('moves only the value', () => {
+    const spec = addSlice(scene(), 'z')
+    const id = spec.definition.slices![0].id
+    const moved = setSliceValue(spec, id, 7)
+    expect(moved.definition.slices?.[0]).toMatchObject({ id, axis: 'z', value: 7 })
+  })
+
+  it('removes by id', () => {
+    let spec = addSlice(scene(), 'x')
+    spec = addSlice(spec, 'y')
+    const first = spec.definition.slices![0].id
+    expect(removeSlice(spec, first).definition.slices).toHaveLength(1)
+  })
+
+  it('stops at four, which is already four curves on one card', () => {
+    let spec = scene()
+    for (const axis of ['x', 'y', 'z', 'x', 'y'] as const) spec = addSlice(spec, axis)
+    expect(spec.definition.slices).toHaveLength(4)
+  })
+
+  it('keeps identity: a slice edit does not touch the id, meta or objects', () => {
+    const before = scene()
+    const withSlice = addSlice(before, 'z')
+    const moved = setSliceValue(withSlice, withSlice.definition.slices![0].id, 1)
+    expect(moved.id).toBe(before.id)
+    expect(moved.meta).toEqual(before.meta)
+    expect(moved.definition.objects).toEqual(before.definition.objects)
+  })
+
+  it('a scene with a slice still validates', () => {
+    expect(validateScene(addSlice(scene(), 'z'))).toEqual([])
   })
 })

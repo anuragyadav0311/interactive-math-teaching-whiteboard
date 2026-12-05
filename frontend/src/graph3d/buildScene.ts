@@ -22,6 +22,7 @@ import {
   sampleSurface,
 } from './evaluate.ts'
 import type { Object3DKind } from './limits.ts'
+import { sliceSurface, type SliceCurve } from './crossSection.ts'
 import type { RenderCurve, RenderObject, RenderScene, SceneStats } from './renderTypes.ts'
 import type { SceneDefinition, SceneObject } from './spec.ts'
 
@@ -42,6 +43,14 @@ export interface BuildOptions {
 export interface BuiltScene {
   scene: RenderScene
   stats: SceneStats
+  /**
+   * The slice curves, in the form a 2D plot wants.
+   *
+   * Returned separately from the render scene because the two consumers need
+   * different things: the renderer wants polylines in space, and the side panel
+   * wants the two coordinates the plane keeps.
+   */
+  slices: SliceCurve[]
 }
 
 function parameterBindings(
@@ -195,6 +204,41 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
     }
   }
 
+  // --- slice planes ------------------------------------------------------
+  //
+  // A slice is computed per surface, because two surfaces in one scene can have
+  // different domains and the same plane cuts them differently.
+  const slices: SliceCurve[] = []
+  for (const slice of definition.slices ?? []) {
+    if (!slice.visible) continue
+    for (const object of definition.objects) {
+      if (object.kind !== 'surface' || !object.visible) continue
+      let ast
+      try {
+        ast = compileExpression(object.expression, 'surface', parameterNames).ast
+      } catch {
+        continue
+      }
+      const curve = sliceSurface(ast, object.id, slice.axis, {
+        domain: object.domain,
+        value: slice.value,
+        // A level set is marched on a grid, so it is bounded by the surface's own
+        // resolution; an exact slice is one evaluation per sample.
+        resolution: slice.axis === 'z' ? object.resolution : Math.max(64, object.resolution * 2),
+        parameters: bindings,
+      })
+      slices.push(curve)
+      if (curve.runs.length > 0) {
+        objects.push({
+          kind: 'curve',
+          id: `slice:${object.id}:${slice.id}`,
+          runs: curve.runs,
+          style: { color: slice.color, opacity: 1, wireframe: false },
+        })
+      }
+    }
+  }
+
   const totals = checkSceneBudget(geometryForBudget)
 
   return {
@@ -203,6 +247,7 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
       range: definition.range,
       axes: definition.axes,
     },
+    slices,
     stats: {
       vertices: totals.vertices,
       triangles: totals.triangles,

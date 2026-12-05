@@ -140,12 +140,29 @@ class SceneAxes(_Strict):
     ticks: bool = True
 
 
+class SceneSlice(_Strict):
+    """One slice plane: `x = value`, `y = value` or `z = value`.
+
+    Stored with the scene rather than beside the camera, because a cross-section is
+    part of the lesson: a teacher who sets one up wants it to survive a reload and to
+    reach everyone in the room.
+    """
+
+    id: str = Field(min_length=1, max_length=40)
+    axis: Literal["x", "y", "z"]
+    value: float
+    visible: bool = True
+    color: str = Field(pattern=COLOR_PATTERN)
+
+
 class SceneDefinition(_Strict):
     range: SceneRange3
     parameters: list[SceneParameter] = Field(default_factory=list)
     objects: list[SceneObject]
     camera: SceneCamera
     axes: SceneAxes = Field(default_factory=SceneAxes)
+    # Defaulted, so a scene stored before slices existed still validates.
+    slices: list[SceneSlice] = Field(default_factory=list)
 
 
 class ScenePlacement(_Strict):

@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 import { buildScene } from '../../graph3d/buildScene.ts'
 import { DEFAULT_CAMERA, classifyView } from '../../graph3d/camera.ts'
 import type { NamedView, Projection } from '../../graph3d/camera.ts'
+import type { SliceCurve } from '../../graph3d/crossSection.ts'
 import type { PickHit, SceneStats } from '../../graph3d/renderTypes.ts'
 import type { SceneCamera, SceneDefinition } from '../../graph3d/spec.ts'
 import type { ThreeSceneRenderer } from '../../graph3d/threeScene.ts'
@@ -43,6 +44,8 @@ interface Graph3DCanvasProps {
   onStatus?: (status: 'loading' | 'ready' | 'error') => void
   /** What the last build produced, so the card can report an empty scene. */
   onBuilt?: (stats: SceneStats) => void
+  /** The slice curves, for the 2D panel beside the viewport. */
+  onSlices?: (slices: SliceCurve[]) => void
   ref?: React.Ref<Graph3DControls>
 }
 
@@ -56,6 +59,7 @@ export function Graph3DCanvas({
   onPick,
   onStatus,
   onBuilt,
+  onSlices,
   ref,
 }: Graph3DCanvasProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
@@ -132,7 +136,8 @@ export function Graph3DCanvas({
     // finished loading is still drawn: the renderer does not exist until it is ready.
     renderer.setScene(built.scene)
     onBuilt?.(built.stats)
-  }, [built, status, onBuilt])
+    onSlices?.(built.slices)
+  }, [built, status, onBuilt, onSlices])
 
   // --- camera -------------------------------------------------------------
   useEffect(() => {

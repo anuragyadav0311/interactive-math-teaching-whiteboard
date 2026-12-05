@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { classifyView } from '../../graph3d/camera.ts'
+import type { SliceCurve } from '../../graph3d/crossSection.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
 import { summariseScene } from '../../graph3d/summary.ts'
 import type { Graph3DControls } from './Graph3DCanvas.tsx'
 import { Graph3DCanvas } from './Graph3DCanvas.tsx'
+import { CrossSectionPanel } from './CrossSectionPanel.tsx'
 
 /**
  * A 3D scene as a board object.
@@ -82,6 +84,7 @@ export function Graph3DCard({
   const [localCamera, setLocalCamera] = useState<SceneCamera>(spec.definition.camera)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [emptied, setEmptied] = useState(false)
+  const [slices, setSlices] = useState<SliceCurve[]>([])
   /**
    * Live parameter values during a drag.
    *
@@ -280,8 +283,22 @@ export function Graph3DCard({
           <button
             type="button"
             className="graph-mini-btn"
-            aria-label={projection === 'perspective' ? 'Switch to orthographic' : 'Switch to perspective'}
+            aria-label={
+              projection === 'perspective' ? 'Switch to orthographic' : 'Switch to perspective'
+            }
             aria-pressed={projection === 'orthographic'}
+            // The difference is not obvious from a picture, so it is stated where the
+            // control is rather than left to a manual.
+            title={
+              projection === 'perspective'
+                ? 'Perspective: nearer things look larger, as the eye sees them. Switch to orthographic to compare and measure.'
+                : 'Orthographic: parallel lines stay parallel, so equal lengths look equal. Use it to compare and measure; use perspective for depth.'
+            }
+            aria-description={
+              projection === 'perspective'
+                ? 'Perspective projection: distance affects size.'
+                : 'Orthographic projection: distance does not affect size, so measurements compare.'
+            }
             onClick={() =>
               controls.current?.setProjection(projection === 'perspective' ? 'orthographic' : 'perspective')
             }
@@ -331,7 +348,7 @@ export function Graph3DCard({
         </div>
       </header>
 
-      <div className="graph3d-body" data-graph3d-body>
+      <div className={`graph3d-body${slices.length > 0 ? ' has-cross' : ''}`} data-graph3d-body>
         <Graph3DCanvas
           ref={controls}
           definition={spec.definition}
@@ -344,6 +361,7 @@ export function Graph3DCard({
           onPick={() => {}}
           onStatus={setStatus}
           onBuilt={(stats) => setEmptied(stats.emptyObjectIds.length > 0)}
+          onSlices={setSlices}
         />
         {emptied && (
           <p className="graph3d-empty" role="status">
@@ -351,6 +369,15 @@ export function Graph3DCard({
           </p>
         )}
       </div>
+
+      {slices.length > 0 && (
+        <CrossSectionPanel
+          slices={slices}
+          // The plane equation is the whole caption: a reader needs to know which
+          // slice they are looking at, and the axis they are *not* seeing.
+          labelFor={(curve) => `${curve.axis} = ${Number(curve.value.toFixed(2))}`}
+        />
+      )}
 
       {canWrite && spec.definition.parameters.length > 0 && (
         <div className="graph3d-parameters" role="group" aria-label="Parameters">

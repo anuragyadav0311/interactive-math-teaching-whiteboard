@@ -16,6 +16,9 @@ import {
   setParameterValue,
   setRange,
   setSampling,
+  setSliceValue,
+  addSlice,
+  removeSlice,
   setSurfaceDomain,
   updateParameter,
 } from '../../graph3d/editorModel.ts'
@@ -299,6 +302,64 @@ function Graph3DEditorForm({ initialSpec, onSave, onCancel }: Graph3DEditorFormP
             >
               + Parameter
             </button>
+          </fieldset>
+
+          {/* ------------------------------------------------------ slices */}
+          <fieldset className="graph-fieldset">
+            <legend>Slice planes</legend>
+            <p className="graph-editor-note">
+              A slice shows where a plane meets the surface. <code>x = c</code> and{' '}
+              <code>y = c</code> are exact; <code>z = c</code> is recovered from the
+              sampled grid, so it is as accurate as the surface resolution.
+            </p>
+
+            {(draft.definition.slices ?? []).map((slice, index) => (
+              <div className="graph-parameter-row" key={slice.id}>
+                <span className="graph3d-object-kind">{slice.axis} = c</span>
+                <label className="graph-field-label graph3d-slice-value">
+                  <span className="visually-hidden">Slice {index + 1} value</span>
+                  <input
+                    type="range"
+                    min={draft.definition.range[slice.axis].min}
+                    max={draft.definition.range[slice.axis].max}
+                    step={(draft.definition.range[slice.axis].max - draft.definition.range[slice.axis].min) / 100}
+                    value={slice.value}
+                    aria-label={`Slice ${index + 1} value`}
+                    onChange={(event) =>
+                      setDraft(setSliceValue(draft, slice.id, Number(event.target.value)))
+                    }
+                  />
+                </label>
+                <NumberField
+                  label={`Slice ${index + 1} exact value`}
+                  value={slice.value}
+                  onChange={(value) => setDraft(setSliceValue(draft, slice.id, value))}
+                />
+                <button
+                  type="button"
+                  className="graph-mini-btn is-danger"
+                  aria-label={`Remove slice ${index + 1}`}
+                  onClick={() => setDraft(removeSlice(draft, slice.id))}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+
+            <div className="graph-template-row" role="group" aria-label="Add a slice plane">
+              {(['x', 'y', 'z'] as const).map((axis) => (
+                <button
+                  key={axis}
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  aria-label={`Add slice ${axis} = c`}
+                  disabled={(draft.definition.slices ?? []).length >= 4}
+                  onClick={() => setDraft(addSlice(draft, axis))}
+                >
+                  + {axis} = c
+                </button>
+              ))}
+            </div>
           </fieldset>
         </div>
 
@@ -626,6 +687,7 @@ function createBlankScene(): Scene3DSpec {
       objects: [],
       camera: { ...DEFAULT_SCENE_CAMERA },
       axes: { ...DEFAULT_SCENE_AXES },
+      slices: [],
     },
     placement: { x: 80, y: 80, width: 520, height: 420, zIndex: 10 },
   }
