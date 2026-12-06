@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { buildScene, type GraphScene } from '../../graph/scene.ts'
+import { plotStatus } from '../../graph/plotStatus.ts'
 import { sampleGraph } from '../../graph/sampler.ts'
 import { clampView } from '../../graph/spec.ts'
 import {
@@ -171,11 +172,12 @@ export function GraphCanvas({
   const sceneWidth = box?.width ?? width
   const sceneHeight = box?.height ?? height
 
+  const { definition, view } = spec
+  // Only the current render can publish these results. Server acknowledgments
+  // or board movement do not resample when the definition and view are reused.
   const sampled = useMemo(
-    () => sampleGraph(spec, sceneWidth),
-    // Re-sample when the mathematics or the window changes. `spec` identity
-    // changes on every edit, which is exactly the trigger we want.
-    [spec, sceneWidth],
+    () => sampleGraph({ definition, view }, sceneWidth),
+    [definition, view, sceneWidth],
   )
 
   const scene = useMemo(
@@ -414,13 +416,15 @@ export function GraphCanvas({
     setHover(hitAt(px, py))
   }
 
-  const curveErrors = sampled.curves.filter((curve) => curve.error)
   const empty = !scene.hasContent
+  const message = plotStatus(sampled, !empty)
 
   // The pin is resolved against the *current* geometry, so it moves with its
   // curve instead of staying where it was dropped.
-  const pinned =
-    pin && !empty ? pointOnCurveAt(sampled, pin.curveId, pin.x) : null
+  const candidate = pin && !empty ? pointOnCurveAt(sampled, pin.curveId, pin.x) : null
+  const pinned = candidate && candidate.y >= spec.view.yMin && candidate.y <= spec.view.yMax
+    ? candidate
+    : null
   const pinnedPixels = pinned ? toScenePixels(pinned.x, pinned.y) : null
 
   return (
@@ -562,10 +566,12 @@ export function GraphCanvas({
         `aria-hidden` SVG group is invisible to a screen reader, and the clear
         action needs to be a real button, not a hit region.
       */}
-      {pin && pinned ? (
+      {pin ? (
         <div className="graph-pin-readout">
           <span className="graph-pin-curve">{pin.label}</span>
-          <span className="graph-pin-value">{formatHit(pinned)}</span>
+          {pinned ? (
+            <span aria-hidden="true">≈ <span className="graph-pin-value">{formatHit(pinned)}</span></span>
+          ) : <span>Point unavailable</span>}
           <button
             type="button"
             className="graph-pin-clear"
@@ -576,7 +582,7 @@ export function GraphCanvas({
             ✕
           </button>
           <span className="sr-only" role="status">
-            {describeHit({ x: pinned.x, y: pinned.y, label: pin.label })}
+            {pinned ? `Approximate. ${describeHit({ ...pinned, label: pin.label })}` : 'Pinned point unavailable in this view.'}
           </span>
         </div>
       ) : null}
@@ -600,13 +606,7 @@ export function GraphCanvas({
         </div>
       ) : null}
 
-      {empty ? (
-        <p className="graph-canvas-empty" role="status">
-          {curveErrors.length > 0
-            ? 'This graph cannot be drawn: check the expression.'
-            : 'No visible points in this window.'}
-        </p>
-      ) : null}
+      {message ? <p className="graph-canvas-empty" role="status">{message}</p> : null}
     </div>
   )
 }

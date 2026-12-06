@@ -69,48 +69,31 @@ Rules that the validator enforces:
 - `meta` is server-authored. A client may send it; it is ignored and replaced.
 - No derived data is stored: no AST, no samples, no SVG, no screenshot.
 
-### `domain` versus `view`
+### Authoring interval, viewport and mathematical restriction
 
-They are separate on purpose: zooming changes what you look at, not what the
-function is.
+- `definition.domain` sets the initial horizontal range and the range that
+  **Fit** examines. Older graphs keep their unrestricted navigation.
+- `view` is the display window. Sampling follows the visible x range even when
+  the viewport is far from the authoring interval.
+- A curve may set `restriction: { "min": -2, "max": 4 }` to draw only on
+  that closed x interval. Its bounds must be finite and ordered, using the same
+  limits as the authoring interval. Omission leaves a curve unrestricted.
+  Every curve still obeys the expression's own domain inside those bounds.
+- The numerical envelope bounds viewport coordinates and computational work.
+  It does not change the function's domain. In-range finite values are plotted
+  and resolved segments are clipped geometrically at the viewport.
 
-- **`view` is what is visible, and what is sampled.** The renderer samples the
-  window it draws into, so the sample density stays at roughly two samples per
-  scene unit however far you pan or zoom.
-- **`definition.domain` is the authoring interval.** It is the interval the graph
-  is *about*: the window a new card opens with, and the frame "Fit" measures the
-  vertical range over. It is **not a clip** — panning past `x = 10` reveals more
-  of `x²` rather than an empty plot.
-- **Where a curve ends is decided by the function**, never by either interval.
-  `sqrt(x)` stops at `x = 0` and `1/x` breaks at the axis because those samples
-  are non-finite or straddle a pole (see §2 and `graph/sampler.ts`).
-
-Two corrections are recorded here because the earlier wording was wrong and one
-of them was wrong in a way that cost resolution:
-
-1. This document used to say "the sampler draws only over the domain, so panning
-   past it ends the curve honestly". It never did — the shipped renderer has
-   followed the window since M7.4. The sentence described an intention, not the
-   code.
-2. The code then sampled the **union** of the domain and the window, which is
-   worse than either: at a 20-unit window with a declared domain starting at
-   `x = -10`, a pan to `[1000, 1020]` spent 98 % of the sample budget on clipped
-   pixels and left ~18 points across the visible 440 px. `graph/navigation.test.ts`
-   pins the fix.
-
-Neither correction changes a stored specification: no field changed meaning and
-nothing is rewritten on load. A graph authored in M7 draws identically; only the
-points that the clip path already hid are no longer computed.
-
-**View bounds are clamped, not rejected** (§3), and a window that is degenerate or
-non-finite is repaired rather than refused, because the view is display state.
+The editor sets a restriction per function. The same optional field travels on
+the existing graph schema through HTTP, WebSocket and lesson persistence.
+Reading an older lesson requires no migration. SVG rendering, coordinate
+inspection and PDF export use the same sampled geometry.
 
 ---
 
 ## 1a. Coordinate inspection
 
 Clicking (or tabbing to the plot and pressing an arrow key) puts a **pin** on the
-nearest drawn curve and reports `(x, y)`.
+nearest drawn curve and reports approximate coordinates `(x, y)`.
 
 - The hit test is against **rendered segments**, not stored samples. Projecting
   onto a segment and interpolating gives the point the user is actually pointing
@@ -122,8 +105,8 @@ nearest drawn curve and reports `(x, y)`.
   produces no point either. There is no coordinate where no curve is drawn.
 - A pin is stored as `(curveId, x)` and its `y` is re-read from the current
   geometry every render, so it follows its curve through a pan, a zoom, a resize
-  and a parameter drag, and it disappears if the curve stops passing through that
-  `x`.
+  and a parameter drag. It is marked unavailable while its current position is
+  outside the viewport or on an omitted part of the curve.
 - With several curves near the pointer, the nearest wins and the read-out names
   it (`y = x^2`, or the curve's own label).
 - Display precision adapts to magnitude (about four significant digits); the full
@@ -243,7 +226,8 @@ a denial-of-service lever.
 | AST depth | 32 | `GRAPH_MAX_AST_DEPTH` |
 | Parameters per graph | 8 | `GRAPH_MAX_PARAMETERS` |
 | Parameter magnitude | ±1e6 | `GRAPH_MAX_PARAM_MAGNITUDE` |
-| Domain bound magnitude | ±1e6 | `GRAPH_MAX_ABS_DOMAIN` |
+| Authoring, restriction and x view bound magnitude | ±1e6 | `GRAPH_MAX_ABS_DOMAIN` |
+| Vertical viewport bound magnitude | ±2e6 | `GRAPH_MAX_ABS_Y_VIEW` |
 | Domain width | 1e-6 … 2e6 | `GRAPH_MIN_DOMAIN_WIDTH`, `GRAPH_MAX_DOMAIN_WIDTH` |
 | Numeric literal | ±1e12 | `GRAPH_MAX_NUMERIC_LITERAL` |
 | Label length | 80 | `GRAPH_MAX_LABEL_CHARS` |
@@ -251,8 +235,16 @@ a denial-of-service lever.
 | Graph updates | 10/s, burst 20 | `GRAPH_UPDATE_RATE_PER_SECOND`, `GRAPH_UPDATE_BURST` |
 | Validation requests | 60/min per user | `GRAPH_VALIDATE_ATTEMPTS_PER_WINDOW` |
 
-Sampling limits (2000 samples per curve, 8000 per graph, 50 ms render budget) are
-client-side and documented in M7.1 §9. The server never samples.
+The browser evaluates up to 4,000 points per curve and 8,000 across the visible
+curves. Interval inspections have a separate deterministic budget, with at most
+16 subdivision levels. A pair of interior probes checks geometric error.
+AST range enclosures screen for denominator zeroes, function-domain boundaries,
+tangent poles, step functions and unresolved phase variation. Affine sine and
+cosine use a phase-based grid for wide views. Near overflow, unresolved detail,
+or a domain boundary, the sampler can leave gaps. The plot and PDF explain
+resolution and numeric limitations. This is a bounded numerical method, so
+unusual dependent subexpressions can leave additional conservative gaps.
+The server validates the specification and does not sample it.
 
 **View bounds are clamped, not rejected.** The view is display state: a client that
 scrolls to an absurd coordinate has not made the graph wrong. A degenerate window

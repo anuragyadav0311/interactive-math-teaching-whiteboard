@@ -367,6 +367,9 @@ export function validateGraphSpec(spec: AnyGraphSpec, prefix = ''): GraphError[]
         path: `${curvePath}.style.width`,
       })
     }
+    if (curve.restriction != null) {
+      errors.push(...intervalErrors(curve.restriction, `${curvePath}.restriction`, 'Restricted x range'))
+    }
     const result = validateExpression(curve.expression, declared)
     for (const error of result.errors) {
       errors.push({ ...error, path: `${curvePath}.expression` })
@@ -438,16 +441,16 @@ export const FUNCTION_HELP = FUNCTIONS.join(', ')
  */
 export function clampView(view: GraphView): GraphView {
   const limit = GRAPH_LIMITS.maxAbsDomain
-  const clamp = (value: number, fallback: number) =>
+  const clamp = (value: number, fallback: number, limit: number) =>
     Number.isFinite(value) ? Math.max(-limit, Math.min(limit, value)) : fallback
 
-  const xMin = clamp(view.xMin, DEFAULT_VIEW.xMin)
-  const xMax = clamp(view.xMax, DEFAULT_VIEW.xMax)
-  const yMin = clamp(view.yMin, DEFAULT_VIEW.yMin)
-  const yMax = clamp(view.yMax, DEFAULT_VIEW.yMax)
+  const xMin = clamp(view.xMin, DEFAULT_VIEW.xMin, limit)
+  const xMax = clamp(view.xMax, DEFAULT_VIEW.xMax, limit)
+  const yMin = clamp(view.yMin, DEFAULT_VIEW.yMin, GRAPH_LIMITS.maxAbsYView)
+  const yMax = clamp(view.yMax, DEFAULT_VIEW.yMax, GRAPH_LIMITS.maxAbsYView)
 
-  const [nextXMin, nextXMax] = clampSpan(xMin, xMax, DEFAULT_VIEW.xMin, DEFAULT_VIEW.xMax)
-  const [nextYMin, nextYMax] = clampSpan(yMin, yMax, DEFAULT_VIEW.yMin, DEFAULT_VIEW.yMax)
+  const [nextXMin, nextXMax] = clampSpan(xMin, xMax, DEFAULT_VIEW.xMin, DEFAULT_VIEW.xMax, limit)
+  const [nextYMin, nextYMax] = clampSpan(yMin, yMax, DEFAULT_VIEW.yMin, DEFAULT_VIEW.yMax, GRAPH_LIMITS.maxAbsYView)
 
   return { ...view, xMin: nextXMin, xMax: nextXMax, yMin: nextYMin, yMax: nextYMax }
 }
@@ -457,24 +460,24 @@ function clampSpan(
   max: number,
   fallbackMin: number,
   fallbackMax: number,
+  limit: number,
 ): [number, number] {
   const width = max - min
   if (
     Number.isFinite(width) &&
     width >= GRAPH_LIMITS.minDomainWidth &&
-    width <= GRAPH_LIMITS.maxDomainWidth
+    width <= limit * 2
   ) {
     return [min, max]
   }
 
   const target = Math.min(
-    GRAPH_LIMITS.maxDomainWidth,
+    limit * 2,
     Math.max(GRAPH_LIMITS.minDomainWidth, Number.isFinite(width) && width > 0 ? width : fallbackMax - fallbackMin),
   )
   const rawCentre = (min + max) / 2
   const centre = Number.isFinite(rawCentre) ? rawCentre : (fallbackMin + fallbackMax) / 2
   const half = target / 2
-  const limit = GRAPH_LIMITS.maxAbsDomain
 
   // Growing a window around a centre near the bound must not push a side past it.
   let lo = Math.max(-limit, centre - half)

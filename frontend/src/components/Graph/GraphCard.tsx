@@ -4,6 +4,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
+import { visibleRuns } from '../../graph/clip.ts'
+import { GRAPH_LIMITS } from '../../graph/limits.ts'
 import { summariseGraph } from '../../graph/spec.ts'
 import { sampleGraph } from '../../graph/sampler.ts'
 import type {
@@ -301,10 +303,12 @@ export function GraphCard({
       { ...spec, view: { ...spec.view, xMin: domain.min, xMax: domain.max } },
       spec.placement.width,
     )
+    const yLimit = GRAPH_LIMITS.maxAbsYView
+    const fitView = { ...spec.view, yMin: -yLimit, yMax: yLimit }
     let minY = Infinity
     let maxY = -Infinity
     for (const series of sampled.curves) {
-      for (const run of series.runs) {
+      for (const run of visibleRuns(series.runs, fitView)) {
         for (const point of run.points) {
           if (point.y < minY) minY = point.y
           if (point.y > maxY) maxY = point.y

@@ -19,6 +19,7 @@
  *   user is pointing at, at any zoom, for the same tolerance in screen pixels.
  */
 
+import { clipSegment } from './clip.ts'
 import type { SampledGraph } from './sampler.ts'
 import type { GraphCurve, GraphSpec } from '../types/graph.ts'
 
@@ -125,8 +126,9 @@ export function findNearestCurve(input: HitTestInput): CurveHit | null {
       if (run.points.length < 2) continue
 
       for (let index = 0; index < run.points.length - 1; index += 1) {
-        const a = run.points[index]
-        const b = run.points[index + 1]
+        const segment = clipSegment(run.points[index], run.points[index + 1], view)
+        if (!segment) continue
+        const [a, b] = segment
         const ax = toX(a.x)
         const ay = toY(a.y)
         const bx = toX(b.x)
@@ -195,7 +197,7 @@ export function pointOnCurveAt(
       const span = b.x - a.x
       if (span === 0) return { x: a.x, y: a.y }
       const t = (x - a.x) / span
-      return { x, y: a.y + t * (b.y - a.y) }
+      return { x, y: a.y * (1 - t) + t * b.y }
     }
   }
   return null

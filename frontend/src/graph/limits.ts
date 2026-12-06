@@ -15,6 +15,7 @@ export const GRAPH_LIMITS = {
   maxParameters: 8,
   maxParameterMagnitude: 1_000_000,
   maxAbsDomain: 1_000_000,
+  maxAbsYView: 2_000_000,
   minDomainWidth: 0.000001,
   maxDomainWidth: 2_000_000,
   maxNumericLiteral: 1e12,
@@ -26,9 +27,6 @@ export const SAMPLING = {
   /** ~2 samples per scene unit, floored so a small card still shows shape. */
   samplesPerUnit: 2,
   minSamples: 256,
-  maxSamples: 2000,
+  maxSamples: 4000,
   maxTotalSamples: 8000,
-  /** Soft budget: past this a re-render drops to a coarser grid once. */
-  softBudgetMs: 50,
-  hardBudgetMs: 250,
 } as const

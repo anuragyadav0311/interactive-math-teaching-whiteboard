@@ -19,7 +19,8 @@ from pydantic import ValidationError
 from app.core import limits
 from app.graphs.grammar import GraphError, RESERVED_NAMES
 from app.graphs.parser import ExpressionError, parse_expression
-from app.graph3d.schemas import SCENE3D_SCHEMA_VERSION, SCENE_3D_KIND, Scene3DSpec, dump_spec
+from app.graph3d.schemas import SCENE3D_SCHEMA_VERSION, SCENE_3D_KIND, Scene3DSpec
+from app.graph3d.schemas import dump_spec as dump_scene_spec
 from app.graphs.schemas import (
     GRAPH_SCHEMA_VERSION,
     SUPPORTED_GRAPH_KINDS,
@@ -161,14 +162,15 @@ def clamp_view(spec: GraphSpec) -> GraphSpec:
     """
     limit = limits.GRAPH_MAX_ABS_DOMAIN
     view = spec.view
+    y_limit = limits.GRAPH_MAX_ABS_Y_VIEW
     return spec.model_copy(
         update={
             "view": view.model_copy(
                 update={
                     "xMin": max(-limit, min(limit, view.xMin)),
                     "xMax": max(-limit, min(limit, view.xMax)),
-                    "yMin": max(-limit, min(limit, view.yMin)),
-                    "yMax": max(-limit, min(limit, view.yMax)),
+                    "yMin": max(-y_limit, min(y_limit, view.yMin)),
+                    "yMax": max(-y_limit, min(y_limit, view.yMax)),
                 }
             )
         }
@@ -309,6 +311,14 @@ def validate_graph_spec(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
                 )
             )
         seen_curves.add(curve.id)
+        if curve.restriction is not None:
+            errors.extend(_check_interval(
+                curve.restriction,
+                prefix=curve_path,
+                name="restriction",
+                min_width=limits.GRAPH_MIN_DOMAIN_WIDTH,
+                max_width=limits.GRAPH_MAX_DOMAIN_WIDTH,
+            ))
         try:
             parse_expression(curve.expression, seen_parameters)
         except ExpressionError as error:
@@ -378,7 +388,9 @@ def _strip_meta(value: Any) -> Any:
 
 def spec_fingerprint(value: Any) -> str:
     """Stable text for one spec, ignoring server-authored ``meta``."""
-    if isinstance(value, (GraphSpec, Scene3DSpec)):
+    if isinstance(value, GraphSpec):
+        value = dump_spec(value, meta={})
+    elif isinstance(value, Scene3DSpec):
         value = value.model_dump(mode="json", exclude={"meta"})
     return canonical_json(_strip_meta(value))
 
@@ -440,7 +452,7 @@ def graph_model(raw: Any) -> Any:
 def canonical_graph(spec: Any, *, meta: Mapping[str, Any]) -> dict[str, Any]:
     """The stored and broadcast form of either kind, with server metadata."""
     if isinstance(spec, Scene3DSpec):
-        return dump_spec(spec, meta=dict(meta))
+        return dump_scene_spec(spec, meta=dict(meta))
     return canonical_spec(spec, meta=meta)
 
 

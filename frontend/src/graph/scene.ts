@@ -7,6 +7,7 @@
  * primitives to elements.
  */
 
+import { visibleRuns } from './clip.ts'
 import type { SampledGraph } from './sampler.ts'
 import type { GraphSpec } from '../types/graph.ts'
 
@@ -194,7 +195,7 @@ export function buildScene(
     if (series.error) continue
 
     const dash = dashArray(curve.style.dash)
-    for (const run of series.runs) {
+    for (const run of visibleRuns(series.runs, view)) {
       if (run.points.length < 2) continue
       let d = ''
       for (let i = 0; i < run.points.length; i += 1) {

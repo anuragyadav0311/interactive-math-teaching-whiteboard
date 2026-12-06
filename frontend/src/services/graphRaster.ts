@@ -12,7 +12,9 @@
 
 import { buildScene } from '../graph/scene.ts'
 import { buildSceneCaption } from './scene3dRaster.ts'
+import { plotStatus } from '../graph/plotStatus.ts'
 import { sampleGraph } from '../graph/sampler.ts'
+import { validateExpression } from '../graph/spec.ts'
 import { isGraphSpec, isScene3DSpec, type AnyGraphSpec, type GraphSpec } from '../types/graph.ts'
 
 export interface GraphPlacement {
@@ -64,10 +66,12 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string): string {
   const paramsHeight = parameters.length > 0 ? PARAM_HEIGHT : 0
   const width = spec.placement.width
   const height = spec.placement.height
-  const plotHeight = Math.max(80, height - legendHeight - paramsHeight)
-
   const sampled = sampleGraph(spec, width)
-  const scene = buildScene(spec, sampled, { width, height: plotHeight })
+  const availableHeight = height - legendHeight - paramsHeight
+  const initialScene = buildScene(spec, sampled, { width, height: Math.max(80, availableHeight) })
+  const status = plotStatus(sampled, initialScene.hasContent)
+  const plotHeight = Math.max(80, availableHeight - (status ? 17 : 0))
+  const scene = status ? buildScene(spec, sampled, { width, height: plotHeight }) : initialScene
 
   const parts: string[] = []
   parts.push(
@@ -138,6 +142,13 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string): string {
     parts.push(
       `<text x="10" y="${y.toFixed(2)}" font-size="10" fill="${MUTED_TEXT}" ` +
         `font-family="Helvetica, Arial, sans-serif">${escapeText(line)}</text>`,
+    )
+  }
+
+  if (status) {
+    parts.push(
+      `<text x="10" y="${height - 5}" font-size="10" fill="${MUTED_TEXT}" ` +
+        `font-family="Helvetica, Arial, sans-serif">${escapeText(status)}</text>`,
     )
   }
 
@@ -225,8 +236,8 @@ export function unsupportedGraphs(graphs: readonly AnyGraphSpec[]): AnyGraphSpec
 export function graphHasInvalidExpression(spec: GraphSpec): boolean {
   const visible = spec.definition.curves.filter((curve) => curve.visible)
   if (visible.length === 0) return false
-  const sampled = sampleGraph(spec, spec.placement.width)
-  return sampled.curves.length > 0 && sampled.curves.every((curve) => Boolean(curve.error))
+  const parameters = spec.definition.parameters.map(({ name }) => name)
+  return visible.every((curve) => !validateExpression(curve.expression, parameters).ok)
 }
 
 function loadSvgImage(svg: string, width: number, height: number): Promise<HTMLImageElement> {

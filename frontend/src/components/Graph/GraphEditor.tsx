@@ -91,13 +91,13 @@ function GraphEditorForm({ initialSpec, onSave, onCancel }: GraphEditorFormProps
   const errors = useMemo(() => validateGraphSpec(draft), [draft])
   const errorsFor = (path: string) => errors.filter((error) => error.path === path)
 
-  const patchCurve = (id: string, patch: Partial<GraphCurve>) => {
+  const patchCurve = (id: string, patch: Partial<GraphCurve> | ((curve: GraphCurve) => Partial<GraphCurve>)) => {
     setDraft((current) => ({
       ...current,
       definition: {
         ...current.definition,
         curves: current.definition.curves.map((curve) =>
-          curve.id === id ? { ...curve, ...patch } : curve,
+          curve.id === id ? { ...curve, ...(typeof patch === 'function' ? patch(curve) : patch) } : curve,
         ),
       },
     }))
@@ -232,6 +232,7 @@ function GraphEditorForm({ initialSpec, onSave, onCancel }: GraphEditorFormProps
 
               {draft.definition.curves.map((curve, index) => {
                 const expressionErrors = errorsFor(`definition.curves.${index}.expression`)
+                const restrictionErrors = errorsFor(`definition.curves.${index}.restriction`)
                 const inputId = `graph-expression-${curve.id}`
                 const errorId = `${inputId}-error`
                 return (
@@ -268,6 +269,34 @@ function GraphEditorForm({ initialSpec, onSave, onCancel }: GraphEditorFormProps
                         <p className="graph-field-error" id={errorId} role="alert">
                           {expressionErrors[0].message}
                         </p>
+                      ) : null}
+                      <Toggle
+                        label="Restrict x range"
+                        checked={curve.restriction != null}
+                        onChange={(enabled) => patchCurve(curve.id, {
+                          restriction: enabled ? { ...draft.definition.domain } : undefined,
+                        })}
+                      />
+                      {curve.restriction ? (
+                        <div className="graph-domain-row" role="group" aria-label={`Restricted x range for function ${index + 1}`}>
+                          <NumberField
+                            label="Restricted x minimum"
+                            value={curve.restriction.min}
+                            onChange={(min) => patchCurve(curve.id, (current) => ({
+                              restriction: current.restriction && { ...current.restriction, min },
+                            }))}
+                          />
+                          <NumberField
+                            label="Restricted x maximum"
+                            value={curve.restriction.max}
+                            onChange={(max) => patchCurve(curve.id, (current) => ({
+                              restriction: current.restriction && { ...current.restriction, max },
+                            }))}
+                          />
+                        </div>
+                      ) : null}
+                      {restrictionErrors.length > 0 ? (
+                        <p className="graph-field-error" role="alert">{restrictionErrors[0].message}</p>
                       ) : null}
                     </div>
 
@@ -381,8 +410,7 @@ function GraphEditorForm({ initialSpec, onSave, onCancel }: GraphEditorFormProps
                 </p>
               ) : (
                 <p className="graph-help">
-                  The interval the function is sampled on. Panning past it ends the curve rather
-                  than inventing values.
+                  Sets the starting view and Fit range. To limit where a curve is drawn, use Restrict x range.
                 </p>
               )}
             </fieldset>

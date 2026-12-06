@@ -40,13 +40,15 @@ export interface GraphCurve {
   /** Source text exactly as typed. Never rewritten by the app. */
   expression: string
   label?: string
+  /** Optional closed x interval for this curve. */
+  restriction?: GraphInterval | null
   visible: boolean
   style: GraphCurveStyle
 }
 
 export interface GraphDefinition {
   independentVariable: 'x'
-  /** Sampling interval. Mathematical, not visual. */
+  /** Initial authoring interval and Fit range. */
   domain: GraphInterval
   yRange: GraphInterval | null
   parameters: GraphParameter[]

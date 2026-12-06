@@ -36,6 +36,11 @@ class GraphInterval(_Strict):
     max: float
 
 
+class GraphRestriction(_Strict):
+    min: float = Field(strict=True)
+    max: float = Field(strict=True)
+
+
 class GraphParameter(_Strict):
     name: str = Field(pattern=PARAMETER_NAME_PATTERN)
     value: float
@@ -54,6 +59,7 @@ class GraphCurve(_Strict):
     id: str = Field(pattern=CURVE_ID_PATTERN)
     expression: str = Field(min_length=1, max_length=512)
     label: str | None = Field(default=None, max_length=80)
+    restriction: GraphRestriction | None = None
     visible: bool = True
     style: GraphCurveStyle
 
@@ -115,6 +121,9 @@ class GraphSpec(_Strict):
 def dump_spec(spec: GraphSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
     """Canonical stored/broadcast form: the model plus server-authored metadata."""
     payload = spec.model_dump(mode="json", exclude={"meta"})
+    for curve in payload["definition"]["curves"]:
+        if curve["restriction"] is None:
+            del curve["restriction"]
     payload["meta"] = meta
     return payload
 
