@@ -58,28 +58,21 @@ button beside the camera controls, a slice is a row in the editor with its own v
 A slice plane is `x = c`, `y = c` or `z = c`, with `c` movable, and it is part of the
 **stored scene** — a cross-section is lesson content, not view state.
 
-Two different computations, and the difference is visible in the result:
+| Plane | How the intersection is found | Panel label |
+| --- | --- | --- |
+| `x = c` | Evaluate `(c, y, f(c, y))` at samples on y | Expression samples |
+| `y = c` | Evaluate `(x, c, f(x, c))` at samples on x | Expression samples |
+| `z = c` | Marching squares with evaluated edge probes | Approximate grid contour |
 
-| Plane | How the intersection is found | Cost | Reported as |
-| --- | --- | --- | --- |
-| `x = c` | `(c, y, f(c, y))` — one evaluation per sample | 1 eval/sample | `exact` |
-| `y = c` | `(x, c, f(x, c))` — one evaluation per sample | 1 eval/sample | `exact` |
-| `z = c` | marching squares on the sampled field | 1 eval/grid corner | `from the grid` |
+Vertical sections share the parametric discontinuity checks. Their points use direct
+expression evaluations and their chords approximate the curve between samples.
+Horizontal sections use the surface interval checks before refining an edge crossing.
+Saddle cases evaluate the centre to choose the connections. Each two-point segment
+is one cell's contribution, so segment boundaries are independent of discontinuities.
 
-`z = c` is a level set and has no closed form, so it is recovered from the grid by
-finding where the field crosses the value along each cell edge and joining the
-crossings. The saddle cases (5 and 10) are resolved by the cell's centre value, which
-is what stops the contour crossing itself. The result is the intersection of the
-*sampled* surface, accurate to the grid spacing — and the panel says "from the grid"
-rather than pretending otherwise.
-
-Verified against closed forms in `crossSection.test.ts`: the level set of
-`x² + y²` at height `c` is a circle of radius `√c`, every crossing lies on it to
-within the grid spacing, and refining the grid reduces the error.
-
-Undefined regions behave as they do everywhere else: a contour stops at a hole instead
-of cutting across it, and a slice that misses the surface produces nothing rather than
-an empty-looking line.
+The tests verify the endpoints and chords against analytic parabolas, circles,
+sphere sections and saddles. They also check that reciprocal poles create gaps
+and cannot produce a false zero contour.
 
 ### The flat view beside the scene
 
@@ -96,14 +89,11 @@ misread as the curve itself.
 
 ## 4. Coordinate inspection
 
-A click raycasts the rendered geometry. A hit returns the object and a scene
-coordinate; re-evaluating the surface at the hit's `(x, y)` gives the height exactly,
-so the readout is a point *on* the mathematics rather than a point on a triangle.
-Clicking empty background returns nothing and clears the marker — the M8.1 contract is
-explicit that empty space must not invent a coordinate.
-
-Because a cross-section is drawn as real geometry, it is pickable like any other
-curve: clicking the intersection returns a point on it.
+A click first intersects a drawn primitive inside the visible box. Mesh picks
+report an approximate x and y and re-evaluate the surface or plane expression at
+that location. Curve and cross-section picks report approximate positions on the
+drawn segments. Point picks use the stored vertex coordinates, displayed at the
+readout's rounded precision. A miss clears the marker.
 
 ---
 

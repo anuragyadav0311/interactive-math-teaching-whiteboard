@@ -107,19 +107,26 @@ there**, never a zero and never an exception.
 | `exp(1000)` | `Infinity` | nothing |
 | `x` outside a function's domain | `NaN` | nothing |
 
-A **surface** corner that is undefined removes every cell that touches it, so
-`sqrt(x)` is drawn on the half-plane where it exists and simply absent on the other
-half. A **curve** sample that is undefined breaks the polyline into runs, so
-`(cos t, sin t, sqrt(t - π))` is a curve with a beginning and not an end.
+The sampler checks the safe expression tree over each surface cell and parametric
+interval. A cell that may contain a pole or an undefined span never contributes
+triangles across it. Bounded subdivision can find narrow valid regions between grid
+points. Every coordinate of a parametric curve receives the same check.
 
-There is a second rule for surfaces: a cell whose four corner heights differ by more
-than the magnitude cut is dropped even when all four are finite, because that is a
-wall across an asymptote rather than a surface. It is the 3D counterpart of the 2D
-sampler's pole rule.
+Mathematical domains, the visible range and camera pose are independent. Three.js
+clips continuous geometry to the visible box. Expression-derived coordinates beyond
+±1e9 are outside the drawing range and have their own status. Uncertain geometry
+can be omitted at the work or resolution limit, which the card reports.
 
-A scene where an object is undefined **everywhere** on its declared domain is
-refused at validation (`EMPTY_SURFACE`, `EMPTY_CURVE`, `EMPTY_POINT`). A blank card
-is a mistake worth reporting when it is saved, not when it is projected.
+The validators reject a surface or curve when shared conservative arithmetic proves
+its domain empty. An inconclusive expression remains admissible. A card whose sampler
+finds no drawable samples reports that outcome. Fixed points have no sampling
+problem and are evaluated directly.
+
+Plane expressions must be structurally affine in x and y. Safe parameter-only
+functions are valid in their coefficients, including horizontal constant planes.
+The editor can convert a historical nonlinear plane to a surface while preserving
+its expression and domain. The stored plane remains available for repair and is
+omitted from the render until repaired.
 
 ---
 
@@ -176,14 +183,14 @@ not breach, and it was wrong for exactly that reason.
 
 ### Evaluation budget
 
-| Limit | Value | Why |
-| --- | --- | --- |
-| `probeGrid` | 9 | the server's probe is 9 × 9 = 81 evaluations per surface, independent of the payload |
-| `probeMaxEvaluations` | 2 000 | hard cap on the whole probe, so validation is O(1) in scene size |
+Each scene build shares one counter across surfaces, curves, points, planes and
+cross-sections. A build is limited to 2,000,000 expression evaluations, 300,000 AST
+interval inspections, 100,000 vertices and 200,000 triangles. Adaptive paths and
+cells stop at eight subdivision levels. Slider previews use half resolution and the
+committed value restores full resolution. Camera changes reuse the existing geometry.
 
-The client has a matching counter (`EvaluationBudget`). When it is exhausted the
-geometry comes back marked `budgetExceeded` rather than silently truncated, so the
-UI can say "too complex to draw" instead of drawing three-quarters of a surface.
+The server performs structural checks and conservative proofs. Its diagnostic probes
+remain available for inspecting expressions and are separate from save-time acceptance.
 
 ### Transport
 

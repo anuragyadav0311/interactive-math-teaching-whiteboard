@@ -57,7 +57,8 @@ export function CrossSectionPanel({ slices, labelFor }: CrossSectionPanelProps) 
   if (plots.length === 0) {
     return (
       <div className="graph3d-cross" data-graph3d-cross="empty">
-        <p className="graph3d-cross-empty">No slice crosses this surface.</p>
+        <p className="graph3d-cross-empty">{slices.some(({ budgetExceeded, issues }) => budgetExceeded || issues.length)
+          ? 'No section was resolved within the drawing limits.' : 'No section found at the sampled resolution.'}</p>
       </div>
     )
   }
@@ -92,7 +93,7 @@ export function CrossSectionPanel({ slices, labelFor }: CrossSectionPanelProps) 
           <figcaption className="graph3d-cross-caption">
             {labelFor(plot.curve)}
             <span className="graph3d-cross-note">
-              {plot.curve.kind === 'exact' ? 'exact' : 'from the grid'}
+              {plot.curve.kind === 'exact' ? 'expression samples' : 'approximate grid contour'}
             </span>
           </figcaption>
         </figure>

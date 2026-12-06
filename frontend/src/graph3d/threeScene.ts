@@ -273,6 +273,7 @@ export class ThreeSceneRenderer {
       color: new THREE.Color(object.style.color),
       size: 0.09 * this.visibleExtent() * 0.1 + 0.06,
       sizeAttenuation: true,
+      clippingPlanes: this.clipPlanes(range),
     })
     const points = new THREE.Points(geometry, material)
     points.name = object.id
@@ -495,17 +496,50 @@ export class ThreeSceneRenderer {
     this.raycaster.params.Points = { threshold: this.visibleExtent() * 0.02 }
 
     const hits = this.raycaster.intersectObjects(this.pickables, false)
+    const candidates = new Map<string, { hit: PickHit; pixels: number }>()
     for (const hit of hits) {
       const owner = this.objectIdOf.get(hit.object)
       if (!owner) continue
-      return {
-        objectId: owner.id,
-        kind: owner.kind,
-        point: { x: hit.point.x, y: hit.point.y, z: hit.point.z },
-        distance: hit.distance,
+      const point = hit.point
+      const positions = (hit.object as THREE.Points).geometry.getAttribute('position')
+      if (owner.kind === 'point' && hit.index !== undefined) {
+        // Three's point hit is a projection onto the ray. Report the actual vertex.
+        point.fromBufferAttribute(positions, hit.index).applyMatrix4(hit.object.matrixWorld)
       }
+      const material = (hit.object as THREE.Mesh).material
+      if (!Array.isArray(material) && material instanceof THREE.MeshStandardMaterial &&
+          material.wireframe && hit.face) {
+        const corners = [hit.face.a, hit.face.b, hit.face.c].map((index) =>
+          new THREE.Vector3().fromBufferAttribute(positions, index).applyMatrix4(hit.object.matrixWorld))
+        const candidates = corners.map((corner, index) =>
+          new THREE.Line3(corner, corners[(index + 1) % 3]).closestPointToPoint(point, true, new THREE.Vector3()))
+        candidates.sort((a, b) => a.distanceToSquared(point) - b.distanceToSquared(point))
+        point.copy(candidates[0])
+      }
+      if (!Array.isArray(material) && material.clippingPlanes?.some((plane) => plane.distanceToPoint(point) < 0)) continue
+      const screen = this.project(point)
+      const pixels = Math.hypot(screen.x - clientX, screen.y - clientY)
+      if (!screen.visible || pixels > 6) continue
+      const previous = candidates.get(owner.id)
+      // The nearest segment on screen represents the clicked location on a
+      // polyline. The best candidate from each object then competes by depth.
+      if (previous && (owner.kind !== 'curve' || pixels >= previous.pixels)) continue
+      candidates.set(owner.id, {
+        pixels,
+        hit: {
+          objectId: owner.id,
+          kind: owner.kind,
+          point: { x: point.x, y: point.y, z: point.z },
+          distance: hit.distance,
+        },
+      })
     }
-    return null
+
+    let closest: PickHit | null = null
+    for (const { hit } of candidates.values()) {
+      if (!closest || hit.distance < closest.distance) closest = hit
+    }
+    return closest
   }
 
   /** Convert a scene point to client pixels, for anchoring a readout. */

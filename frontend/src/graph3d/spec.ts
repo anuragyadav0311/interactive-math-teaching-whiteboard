@@ -10,15 +10,14 @@
  * points. Those are derived on every render, so a stored scene can never drift from
  * what is drawn. The same rule as `types/graph.ts`.
  *
- * **`validateScene` is a convenience, not the authority.** It checks shape, limits
- * and whether each expression parses, because an editor should underline a mistake
- * as it is typed. It does *not* probe whether a surface has any defined value —
- * that needs an evaluator and a bounded budget, and the server does it. A scene that
- * passes here can still be refused on save, and the server's verdict wins.
+ * The client mirrors the server's conservative validation. A sparse probe
+ * missing every valid point cannot establish an empty mathematical domain.
  */
 
+import { evaluateIn } from '../graph/expr.ts'
 import { ExpressionError } from '../graph/errors.ts'
-import { compileExpression } from './evaluate.ts'
+import { isAffinePlane, provedUndefined } from './validationMath.ts'
+import { compileExpression, evaluatePoint } from './evaluate.ts'
 import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from './limits.ts'
 
 export const SCENE3D_SCHEMA_VERSION = 1
@@ -90,7 +89,7 @@ export interface PointObject extends ObjectBase {
   z: string
 }
 
-/** A plane as `z = f(x, y)`, evaluated at four corners. */
+/** An affine height plane over a rectangular mathematical domain. */
 export interface PlaneObject extends ObjectBase {
   kind: 'plane'
   expression: string
@@ -375,6 +374,7 @@ export function validateScene(raw: unknown): SceneValidationError[] {
     )
   }
 
+  const bindings = Object.fromEntries(parameters.map(({ name, value }) => [name, value]))
   const parameterNames = parameters.map((parameter) => parameter.name)
   const seenObjects = new Set<string>()
   const surfaces: number[] = []
@@ -431,9 +431,28 @@ export function validateScene(raw: unknown): SceneValidationError[] {
       }
     }
 
+    const compiled = []
     for (const [field, expression] of expressionsOf(object)) {
       try {
-        compileExpression(expression, object.kind as Object3DKind, parameterNames)
+        const { ast } = compileExpression(expression, object.kind as Object3DKind, parameterNames)
+        compiled.push(ast)
+        if (object.kind === 'plane') {
+          if (!isAffinePlane(ast)) {
+            errors.push(problem('NON_AFFINE_PLANE',
+              'Use an affine expression in x and y, or convert this plane to a surface.', `${path}.expression`))
+          } else if (object.domain?.x && object.domain?.y &&
+                     [object.domain.x.min, object.domain.x.max].some((x) =>
+                       [object.domain.y.min, object.domain.y.max].some((y) =>
+                         !Number.isFinite(evaluateIn(ast, { x, y }, bindings))))) {
+            errors.push(problem('UNDEFINED_PLANE',
+              'This plane must have finite coordinates at the current parameter values.', `${path}.expression`))
+          }
+        }
+        if (object.kind === 'surface' && object.domain?.x && object.domain?.y && provedUndefined(ast, {
+          x: [object.domain.x.min, object.domain.x.max], y: [object.domain.y.min, object.domain.y.max],
+        })) {
+          errors.push(problem('EMPTY_SURFACE', 'This surface has no defined value on its domain.', `${path}.expression`))
+        }
       } catch (error) {
         if (error instanceof ExpressionError) {
           errors.push({
@@ -448,6 +467,19 @@ export function validateScene(raw: unknown): SceneValidationError[] {
         }
       }
     }
+    if (object.kind === 'curve' && object.tRange && compiled.length === 3 &&
+        compiled.some((ast) => provedUndefined(ast, { t: [object.tRange.min, object.tRange.max] }))) {
+      errors.push(problem('EMPTY_CURVE', 'This curve has no defined point on its interval.', `${path}.x`))
+    }
+    if (object.kind === 'point' && compiled.length === 3) {
+      const point = evaluatePoint([compiled[0], compiled[1], compiled[2]], parameters)
+      if (point.reason === 'undefined') {
+        errors.push(problem('EMPTY_POINT', 'This point has no finite coordinate.', `${path}.x`))
+      } else if (point.reason === 'out-of-range') {
+        errors.push(problem('OUT_OF_RANGE', 'This point lies outside the supported coordinate range.', `${path}.x`))
+      }
+    }
+
   }
 
   // --- aggregate geometry ----------------------------------------------

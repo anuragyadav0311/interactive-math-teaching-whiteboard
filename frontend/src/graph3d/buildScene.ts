@@ -11,17 +11,19 @@
  * Node with no canvas.
  */
 
-import type { EvaluationBudget } from './evaluate.ts'
+import { evaluateIn } from '../graph/expr.ts'
+import type { EvaluationBudget, GeometryIssue } from './evaluate.ts'
 import {
   EvaluationBudget as Budget,
-  checkSceneBudget,
   compileExpression,
   evaluatePoint,
+  isRenderCoordinate,
   planeGeometry,
   sampleCurve,
   sampleSurface,
 } from './evaluate.ts'
-import type { Object3DKind } from './limits.ts'
+import { isAffinePlane } from './validationMath.ts'
+import { GRAPH3D_LIMITS, type Object3DKind } from './limits.ts'
 import { sliceSurface, type SliceCurve } from './crossSection.ts'
 import type { RenderCurve, RenderObject, RenderScene, SceneStats } from './renderTypes.ts'
 import type { SceneDefinition, SceneObject } from './spec.ts'
@@ -51,6 +53,8 @@ export interface BuiltScene {
    * wants the two coordinates the plane keeps.
    */
   slices: SliceCurve[]
+  /** Evaluate one field at approximate x/y coordinates from a mesh hit. */
+  heightAt: (objectId: string, x: number, y: number) => number | null
 }
 
 function parameterBindings(
@@ -88,16 +92,27 @@ function expressionsFor(object: SceneObject): Array<[string, string]> {
  */
 export function buildScene(definition: SceneDefinition, options: BuildOptions = {}): BuiltScene {
   const bindings = parameterBindings(definition, options.parameters)
+  const parametersByName = Object.fromEntries(bindings.map(({ name, value }) => [name, value]))
   const parameterNames = bindings.map((binding) => binding.name)
   const budget = options.budget ?? new Budget()
   const scale = Math.max(0.1, Math.min(1, options.resolutionScale ?? 1))
-  const zSpan = Math.max(1e-6, definition.range.z.max - definition.range.z.min)
 
   const objects: RenderObject[] = []
   const errors: SceneStats['errors'] = []
   const emptyObjectIds: string[] = []
   let budgetExceeded = false
-  const geometryForBudget: Array<{ vertices: number; triangles: number }> = []
+  const issues = new Set<GeometryIssue>()
+  const fields = new Map<string, ReturnType<typeof compileExpression>['ast']>()
+  let vertices = 0
+  let triangles = 0
+  const roomForGeometry = () => ({
+    maxVertices: GRAPH3D_LIMITS.maxTotalVertices - vertices,
+    maxTriangles: GRAPH3D_LIMITS.maxTotalTriangles - triangles,
+  })
+  const record = (count: number, faces = 0) => {
+    vertices += count
+    triangles += faces
+  }
 
   for (const object of definition.objects) {
     if (!object.visible) continue
@@ -122,17 +137,18 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
 
     if (object.kind === 'surface') {
       const resolution = Math.max(2, Math.round(object.resolution * scale))
-      const geometry = sampleSurface(compiled.get('expression')!.ast, {
+      const ast = compiled.get('expression')!.ast
+      fields.set(object.id, ast)
+      const geometry = sampleSurface(ast, {
+        ...roomForGeometry(),
         x: object.domain.x,
         y: object.domain.y,
         resolution,
-        // The visible z span drives both the magnitude cut and the pole rule, so a
-        // surface is clipped to what can actually be seen rather than to a constant.
-        zSpan,
         parameters: bindings,
         budget,
       })
       if (geometry.budgetExceeded) budgetExceeded = true
+      for (const issue of geometry.issues) issues.add(issue)
       if (geometry.triangles === 0) {
         emptyObjectIds.push(object.id)
         continue
@@ -145,10 +161,7 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
         style: object.style,
         resolution: geometry.resolution,
       })
-      geometryForBudget.push({
-        vertices: geometry.gridVertices,
-        triangles: geometry.triangles,
-      })
+      record(geometry.positions.length / 3, geometry.triangles)
     } else if (object.kind === 'curve') {
       const components = [
         compiled.get('x')!.ast,
@@ -156,12 +169,14 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
         compiled.get('z')!.ast,
       ] as const
       const geometry = sampleCurve(components, {
+        ...roomForGeometry(),
         t: object.tRange,
         samples: Math.max(2, Math.round(object.samples * scale)),
         parameters: bindings,
         budget,
       })
       if (geometry.budgetExceeded) budgetExceeded = true
+      for (const issue of geometry.issues) issues.add(issue)
       if (geometry.points === 0) {
         emptyObjectIds.push(object.id)
         continue
@@ -173,26 +188,43 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
         style: object.style,
       }
       objects.push(curve)
-      geometryForBudget.push({ vertices: geometry.points, triangles: 0 })
+      record(geometry.points)
     } else if (object.kind === 'point') {
       const components = [
         compiled.get('x')!.ast,
         compiled.get('y')!.ast,
         compiled.get('z')!.ast,
       ] as const
+      if (roomForGeometry().maxVertices < 1 || !budget.spend(3)) {
+        budgetExceeded = true
+        continue
+      }
       const result = evaluatePoint(components, bindings)
+      if (result.reason === 'out-of-range') issues.add('numeric-range')
       if (!result.point) {
         emptyObjectIds.push(object.id)
         continue
       }
       objects.push({ kind: 'point', id: object.id, position: result.point, style: object.style })
-      geometryForBudget.push({ vertices: 1, triangles: 0 })
+      record(1)
     } else {
-      const geometry = planeGeometry(compiled.get('expression')!.ast, object.domain, bindings)
+      const ast = compiled.get('expression')!.ast
+      if (!isAffinePlane(ast)) {
+        errors.push({ objectId: object.id, message: 'Convert this nonlinear plane to a surface to draw it.' })
+        continue
+      }
+      const available = roomForGeometry()
+      if (available.maxVertices < 4 || available.maxTriangles < 2) {
+        budgetExceeded = true
+        continue
+      }
+      const geometry = planeGeometry(ast, object.domain, bindings, budget)
+      if (!geometry && !budget.exceeded) issues.add('numeric-range')
       if (!geometry) {
         emptyObjectIds.push(object.id)
         continue
       }
+      fields.set(object.id, ast)
       objects.push({
         kind: 'plane',
         id: object.id,
@@ -200,7 +232,7 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
         indices: geometry.indices,
         style: object.style,
       })
-      geometryForBudget.push({ vertices: 4, triangles: 2 })
+      record(4, 2)
     }
   }
 
@@ -213,21 +245,22 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
     if (!slice.visible) continue
     for (const object of definition.objects) {
       if (object.kind !== 'surface' || !object.visible) continue
-      let ast
-      try {
-        ast = compileExpression(object.expression, 'surface', parameterNames).ast
-      } catch {
-        continue
-      }
+      const ast = fields.get(object.id)
+      if (!ast) continue
       const curve = sliceSurface(ast, object.id, slice.axis, {
+        ...roomForGeometry(),
+        budget,
         domain: object.domain,
         value: slice.value,
         // A level set is marched on a grid, so it is bounded by the surface's own
         // resolution; an exact slice is one evaluation per sample.
-        resolution: slice.axis === 'z' ? object.resolution : Math.max(64, object.resolution * 2),
+        resolution: slice.axis === 'z' ? Math.max(8, Math.round(object.resolution * scale)) : Math.max(32, Math.round(object.resolution * scale * 2)),
         parameters: bindings,
       })
       slices.push(curve)
+      budgetExceeded ||= curve.budgetExceeded
+      for (const issue of curve.issues) issues.add(issue)
+      record(curve.runs.reduce((count, run) => count + run.length / 3, 0))
       if (curve.runs.length > 0) {
         objects.push({
           kind: 'curve',
@@ -239,8 +272,6 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
     }
   }
 
-  const totals = checkSceneBudget(geometryForBudget)
-
   return {
     scene: {
       objects,
@@ -248,11 +279,21 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
       axes: definition.axes,
     },
     slices,
+    heightAt: (objectId, x, y) => {
+      const field = fields.get(objectId)
+      if (!field) return null
+      const height = evaluateIn(field, { x, y }, parametersByName)
+      return isRenderCoordinate(height) && height >= definition.range.z.min && height <= definition.range.z.max
+        ? height : null
+    },
     stats: {
-      vertices: totals.vertices,
-      triangles: totals.triangles,
+      vertices,
+      triangles,
+      evaluations: budget.used,
+      inspections: budget.inspected,
+      issues: [...issues],
       emptyObjectIds,
-      budgetExceeded,
+      budgetExceeded: budgetExceeded || budget.exceeded,
       errors,
     },
   }

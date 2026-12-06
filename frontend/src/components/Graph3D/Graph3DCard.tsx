@@ -1,3 +1,4 @@
+import type { SceneStats } from '../../graph3d/renderTypes.ts'
 import { useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { classifyView } from '../../graph3d/camera.ts'
@@ -87,16 +88,14 @@ export function Graph3DCard({
 
   const [localCamera, setLocalCamera] = useState<SceneCamera>(spec.definition.camera)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [emptied, setEmptied] = useState(false)
+  const [sceneStats, setSceneStats] = useState<SceneStats>()
+  const geometryMessage = sceneStats?.errors[0]?.message ??
+    (sceneStats?.budgetExceeded ? 'Drawing limit reached. Reduce the scene resolution or remove a slice.'
+      : sceneStats?.issues.includes('resolution') ? 'Some detail could not be resolved at this resolution.'
+      : sceneStats?.issues.includes('numeric-range') ? 'Some coordinates exceed the drawing range.'
+      : sceneStats?.emptyObjectIds.length ? 'No drawable samples found for an object in this scene.' : null)
   const [slices, setSlices] = useState<SliceCurve[]>([])
-  /**
-   * Live parameter values during a drag.
-   *
-   * Held here rather than pushed straight into the store so a slider move redraws
-   * the surface immediately without a spec write per frame; the commit on release
-   * is what reaches the socket and the undo stack.
-   */
-  const [parameterValues, setParameterValues] = useState<Record<string, number>>({})
+  const [parameterPreview, setParameterPreview] = useState(false)
   /**
    * Whether the viewer has taken manual control of their own camera.
    *
@@ -371,7 +370,7 @@ export function Graph3DCard({
         <Graph3DCanvas
           ref={controls}
           definition={spec.definition}
-          parameters={parameterValues}
+          interactive={parameterPreview}
           camera={camera}
           onCameraChange={(next) => {
             setLocalCamera(next)
@@ -380,12 +379,12 @@ export function Graph3DCard({
           }}
           onPick={() => {}}
           onStatus={setStatus}
-          onBuilt={(stats) => setEmptied(stats.emptyObjectIds.length > 0)}
+          onBuilt={setSceneStats}
           onSlices={setSlices}
         />
-        {emptied && (
+        {geometryMessage && (
           <p className="graph3d-empty" role="status">
-            Nothing to draw: an object has no defined value on its domain.
+            {geometryMessage}
           </p>
         )}
       </div>
@@ -405,7 +404,7 @@ export function Graph3DCard({
             const minimum = parameter.min ?? -5
             const maximum = parameter.max ?? 5
             const step = parameter.step ?? 0.1
-            const live = parameterValues[parameter.name] ?? parameter.value
+            const live = parameter.value
             return (
               <label className="graph3d-parameter" key={parameter.name}>
                 <span className="graph3d-parameter-name">{parameter.name}</span>
@@ -420,17 +419,21 @@ export function Graph3DCard({
                     const value = Number(event.target.value)
                     // Preview only: no revision bump, no network. A drag would
                     // otherwise emit a write per pixel.
-                    setParameterValues((prev) => ({ ...prev, [parameter.name]: value }))
+                    setParameterPreview(true)
                     onPreviewParameter(spec.id, parameter.name, value)
                   }}
                   onPointerUp={(event) => {
+                    setParameterPreview(false)
                     onCommitParameter(
                       spec.id,
                       parameter.name,
                       Number((event.target as HTMLInputElement).value),
                     )
                   }}
+                  onPointerCancel={() => setParameterPreview(false)}
+                  onBlur={() => setParameterPreview(false)}
                   onKeyUp={(event) => {
+                    setParameterPreview(false)
                     onCommitParameter(
                       spec.id,
                       parameter.name,

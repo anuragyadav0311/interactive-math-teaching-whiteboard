@@ -3731,7 +3731,8 @@
   color: #f8fafc;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.7rem;
-  white-space: nowrap;
+  max-inline-size: min(100%, 17rem);
+  overflow-wrap: anywhere;
   pointer-events: none;
   z-index: 2;
 }
@@ -3740,6 +3741,7 @@
   position: absolute;
   inset-block-end: 8px;
   inset-inline-start: 8px;
+  max-inline-size: calc(100% - 16px);
   margin: 0;
   padding: 2px 6px;
   border-radius: 6px;

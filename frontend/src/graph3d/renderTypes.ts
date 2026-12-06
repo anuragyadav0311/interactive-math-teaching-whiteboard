@@ -11,13 +11,13 @@
  * them, `threeScene.ts` consumes them, and the two can be tested separately.
  */
 
-import type { Vec3 } from './evaluate.ts'
+import type { GeometryIssue, Vec3 } from './evaluate.ts'
 import type { ObjectStyle, SceneAxes, SceneRange3 } from './spec.ts'
 
 export interface RenderSurface {
   kind: 'surface'
   id: string
-  /** `x, y, z` triples, grid order. Undefined corners are present but unreferenced. */
+  /** `x, y, z` triples. Adaptive vertices can follow the base grid. */
   positions: Float32Array
   indices: Uint32Array
   style: ObjectStyle
@@ -28,7 +28,7 @@ export interface RenderSurface {
 export interface RenderCurve {
   kind: 'curve'
   id: string
-  /** One array per contiguous run; a run boundary is a discontinuity. */
+  /** Polylines or independent contour segments. */
   runs: Float32Array[]
   style: ObjectStyle
 }
@@ -69,6 +69,9 @@ export interface PickHit {
 export interface SceneStats {
   vertices: number
   triangles: number
+  evaluations: number
+  inspections: number
+  issues: GeometryIssue[]
   /** Objects whose geometry came back empty, with the reason. */
   emptyObjectIds: string[]
   /** True when any object stopped early because its evaluation budget ran out. */

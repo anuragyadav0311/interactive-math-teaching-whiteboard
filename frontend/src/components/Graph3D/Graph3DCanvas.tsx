@@ -35,8 +35,8 @@ export interface Graph3DControls {
 
 interface Graph3DCanvasProps {
   definition: SceneDefinition
-  /** Live parameter values from a slider drag, overriding the stored defaults. */
-  parameters?: Record<string, number>
+  /** Use a lower geometry resolution while a parameter slider is moving. */
+  interactive?: boolean
   camera: SceneCamera
   onCameraChange: (camera: SceneCamera) => void
   onPick: (hit: PickHit | null) => void
@@ -53,7 +53,7 @@ const PICK_TRAVEL_PX = 4
 
 export function Graph3DCanvas({
   definition,
-  parameters,
+  interactive = false,
   camera,
   onCameraChange,
   onPick,
@@ -65,7 +65,7 @@ export function Graph3DCanvas({
   const hostRef = useRef<HTMLDivElement | null>(null)
   const rendererRef = useRef<ThreeSceneRenderer | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [readout, setReadout] = useState<{ text: string; x: number; y: number } | null>(null)
+  const [readout, setReadout] = useState<{ text: string; x: number; y: number; scene: ReturnType<typeof buildScene> } | null>(null)
 
   // The camera is owned by the card. A ref mirrors it so the imperative handle can
   // answer `camera()` without re-creating itself on every orbit frame. Written in an
@@ -127,7 +127,8 @@ export function Graph3DCanvas({
   }, [report])
 
   // --- scene: rebuild whenever the definition or a parameter changes ------
-  const built = useMemo(() => buildScene(definition, { parameters }), [definition, parameters])
+  const built = useMemo(() => buildScene(definition, { resolutionScale: interactive ? 0.5 : 1 }),
+    [definition, interactive])
 
   useEffect(() => {
     const renderer = rendererRef.current
@@ -135,6 +136,7 @@ export function Graph3DCanvas({
     // `status` is in the dependency list so a scene that arrives before Three.js has
     // finished loading is still drawn: the renderer does not exist until it is ready.
     renderer.setScene(built.scene)
+    renderer.setMarker(null)
     onBuilt?.(built.stats)
     onSlices?.(built.slices)
   }, [built, status, onBuilt, onSlices])
@@ -206,11 +208,23 @@ export function Graph3DCanvas({
       onPick(null)
       return
     }
+    const { x, y } = hit.point
+    const isField = hit.kind === 'surface' || hit.kind === 'plane'
+    const height = isField ? built.heightAt(hit.objectId, x, y) : hit.point.z
+    if (height === null) {
+      renderer.setMarker(null)
+      setReadout(null)
+      onPick(null)
+      return
+    }
+    const label = hit.kind === 'surface' ? 'Surface sample' : hit.kind === 'plane' ? 'Plane sample'
+      : hit.kind === 'point' ? 'Point' : hit.objectId.startsWith('slice:') ? 'Cross-section' : 'Curve'
     renderer.setMarker(hit.point)
     const projected = renderer.project(hit.point)
     const rect = hostRef.current?.getBoundingClientRect()
     setReadout({
-      text: `${hit.objectId} · (${formatCoordinate(hit.point.x)}, ${formatCoordinate(hit.point.y)}, ${formatCoordinate(hit.point.z)})`,
+      text: `${label} ≈ (${formatCoordinate(x)}, ${formatCoordinate(y)}, ${formatCoordinate(height)})`,
+      scene: built,
       x: projected.x - (rect?.left ?? 0),
       y: projected.y - (rect?.top ?? 0),
     })
@@ -327,7 +341,7 @@ export function Graph3DCanvas({
           3D view unavailable on this device.
         </div>
       )}
-      {readout && (
+      {readout?.scene === built && (
         <div className="graph3d-readout" role="status" style={{ left: readout.x, top: readout.y }}>
           {readout.text}
         </div>
@@ -339,6 +353,7 @@ export function Graph3DCanvas({
 /** Three decimals is a coordinate a teacher can read; more is noise. */
 function formatCoordinate(value: number): string {
   if (!Number.isFinite(value)) return '—'
+  if (Math.abs(value) >= 1e6 || (value !== 0 && Math.abs(value) < 0.001)) return value.toExponential(3)
   const rounded = Number(value.toFixed(3))
   return String(rounded)
 }

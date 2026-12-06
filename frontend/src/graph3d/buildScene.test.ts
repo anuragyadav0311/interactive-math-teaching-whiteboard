@@ -246,10 +246,21 @@ describe('slice planes', () => {
   })
 
   it('marches a level set at the surface resolution', () => {
-    const { slices } = buildScene(withSlice('z', 2))
+    const { stats, slices } = buildScene(withSlice('z', 2))
     expect(slices[0].kind).toBe('marching')
-    // 32² corners for a 32-resolution surface.
-    expect(slices[0].work).toBe(32 * 32)
+    expect(slices[0].work).toBeGreaterThan(32 * 32)
+    expect(stats.evaluations).toBe(32 * 32 + slices[0].work)
+    expect(stats.vertices).toBe(32 * 32 + 2 * slices[0].runs.length)
+  })
+
+  it('does not run a cross-section on an independent budget', () => {
+    const budget = new EvaluationBudget(1_050)
+    const { scene, stats, slices } = buildScene(withSlice('z', 2), { budget })
+    expect(scene.objects.some(({ kind }) => kind === 'surface')).toBe(true)
+    expect(budget.used).toBe(1_050)
+    expect(slices[0].work).toBe(26)
+    expect(slices[0].runs).toHaveLength(0)
+    expect(stats.budgetExceeded).toBe(true)
   })
 
   it('draws nothing for a plane that misses the surface', () => {

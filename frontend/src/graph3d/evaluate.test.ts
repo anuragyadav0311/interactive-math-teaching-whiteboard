@@ -174,21 +174,18 @@ describe('surface geometry', () => {
   })
 
   it('turns an undefined region into a hole, not a zero', () => {
-    // sqrt(x) has no value for x < 0. On a 16-point grid the left 8 columns are
-    // undefined (128 of 256 corners) and every cell touching them is dropped (120
-    // of 225) — the right half is still drawn, which is what makes this a hole
-    // rather than a failure.
     const geometry = surface('sqrt(x)')
     expect(geometry.undefinedVertices).toBe(128)
     expect(geometry.holes).toBe(120)
-    expect(geometry.triangles).toBe(210)
+    expect(geometry.triangles).toBeGreaterThanOrEqual(210)
+    for (const index of geometry.indices) {
+      const [x, , z] = geometry.positions.slice(index * 3, index * 3 + 3)
+      expect(x).toBeGreaterThanOrEqual(0)
+      expect(z).toBeCloseTo(Math.sqrt(x), 6)
+    }
   })
 
-  it('drops a pole instead of drawing a wall', () => {
-    // The pole rule only fires when both sides of an asymptote are individually
-    // finite but their jump exceeds the clip — so the case has to be constructed.
-    // `1/x` on [-0.01, 0.01] at 8 points straddles the axis with values around
-    // +/-700: inside the 1 000 clip individually, 1 400 apart as a jump.
+  it('detects a reciprocal pole independently of the scene span', () => {
     const compiled = compileExpression('1/x', 'surface')
     const geometry = sampleSurface(compiled.ast, {
       x: { min: -0.01, max: 0.01 },
@@ -198,20 +195,16 @@ describe('surface geometry', () => {
     })
     expect(geometry.poles).toBe(7)
     expect(geometry.undefinedVertices).toBe(0)
+    expect(geometry.triangles).toBe(84)
   })
 
-  it('lets a sampled singularity be cut by magnitude when the grid reaches it', () => {
-    // At 16 points the grid never samples near enough to x*y = 0 for any value to
-    // exceed the cut, so the surface is complete — correctly. At 192 the nearest
-    // corner is close enough that the magnitude cut removes it.
-    const coarse = surface('1/(x*y)', 16, {}, 8)
-    expect(coarse.undefinedVertices).toBe(0)
-    expect(coarse.triangles).toBe(450)
-
-    const fine = surface('1/(x*y)', 192, {}, 8)
-    expect(fine.undefinedVertices).toBeGreaterThan(0)
-    expect(fine.holes).toBeGreaterThan(0)
-    expect(fine.triangles).toBeLessThan(2 * 191 * 191)
+  it('cuts poles between every pair of grid rows that crosses a reciprocal axis', () => {
+    for (const n of [16, 192]) {
+      const geometry = surface('1/(x*y)', n)
+      expect(geometry.undefinedVertices).toBe(0)
+      expect(geometry.poles).toBe(2 * (n - 1) - 1)
+      expect(geometry.triangles).toBe(2 * (n - 2) ** 2)
+    }
   })
 
   it('reports the resolution it actually used, clamped to the limits', () => {

@@ -1,3 +1,4 @@
+import validationCases from '../../../backend/tests/fixtures/scene3d-validation.json' with { type: 'json' }
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SCENE_AXES,
@@ -17,9 +18,7 @@ import { GRAPH3D_LIMITS } from './limits.ts'
  *
  * These cases mirror `backend/tests/test_scene3d_specs.py` on purpose: the same
  * malformed scene should produce the same code on both sides, so an editor that
- * underlines a mistake agrees with the server that will refuse it. Where the two
- * legitimately differ is documented — the client cannot probe whether a surface is
- * defined anywhere, so it never emits `EMPTY_SURFACE`.
+ * underlines a mistake agrees with the server that will refuse it.
  */
 
 function scene(overrides: Partial<Scene3DSpec> = {}): Scene3DSpec {
@@ -236,10 +235,9 @@ describe('expressions', () => {
     expect(codes(withSurface({ expression: 'a*x' }))).toEqual(['UNDECLARED_PARAMETER'])
   })
 
-  it('does not claim a surface is empty — only the server can know that', () => {
-    // `sqrt(-1 - x^2 - y^2)` has no value anywhere, which the server reports as
-    // EMPTY_SURFACE. The client has no evaluator budget and does not guess.
-    expect(codes(withSurface({ expression: 'sqrt(-1 - x^2 - y^2)' }))).toEqual([])
+  it('rejects proven empty geometry and accepts uncertain narrow geometry', () => {
+    expect(codes(withSurface({ expression: 'sqrt(-1 - x^2 - y^2)' }))).toEqual(['EMPTY_SURFACE'])
+    expect(codes(withSurface({ expression: 'sqrt(0.0001-(x-1.3)^2-(y-0.7)^2)' }))).toEqual([])
   })
 })
 
@@ -355,4 +353,24 @@ describe('summariseScene', () => {
     scene.definition.objects = []
     expect(summariseScene(scene)).toBe('3D scene')
   })
+})
+
+describe('shared 3D validation corpus', () => {
+  for (const { kind, expression, parameters, codes: expected } of validationCases) {
+    it(`${kind}: ${expression}`, () => {
+      const spec = scene()
+      spec.definition.parameters = parameters ?? []
+      const base = spec.definition.objects[0]
+      const range = { min: -10, max: 10 }
+      const domain = { x: range, y: range }
+      if (kind === 'curve') {
+        spec.definition.objects = [{ ...base, kind, x: 't', y: expression, z: '0', samples: 64, tRange: { min: -2, max: 2 } }]
+      } else if (kind === 'plane') {
+        spec.definition.objects = [{ ...base, kind, expression, domain }]
+      } else {
+        spec.definition.objects = [{ ...base, kind: 'surface', expression, domain, resolution: 64 }]
+      }
+      expect(codes(spec)).toEqual(expected)
+    })
+  }
 })

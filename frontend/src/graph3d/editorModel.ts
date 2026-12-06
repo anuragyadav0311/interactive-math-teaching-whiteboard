@@ -31,7 +31,7 @@ export const KIND_HINT: Record<Object3DKind, string> = {
   surface: 'z = f(x, y)',
   curve: 'x(t), y(t), z(t)',
   point: '(x, y, z)',
-  plane: 'z = f(x, y)',
+  plane: 'z = ax + by + c',
 }
 
 /** The variables a kind may reference, for the editor's help text. */

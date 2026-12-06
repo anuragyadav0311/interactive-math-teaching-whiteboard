@@ -1,27 +1,7 @@
-/**
- * 3D geometry — expressions in, positions and indices out. No renderer.
- *
- * This file is the whole point of the M8.1 boundary: a `scene-3d` stores
- * expressions, this module turns them into triangles and polylines, and the
- * renderer draws what it is given. Nothing here imports Three.js, MathBox or any
- * DOM API, so it runs in a test, in a worker, and on a machine with no GPU.
- *
- * Three rules decide what geometry exists, and all three are about honesty rather
- * than looks:
- *
- * 1. **Undefined is a gap, never a zero.** A corner of the grid that evaluates to
- *    NaN or Infinity is dropped and every cell touching it is omitted. `sqrt(x)`
- *    has no surface for `x < 0`; drawing a flat sheet there would be a lie.
- * 2. **A pole is a break, not a wall.** Four corners can all be finite and still
- *    describe a spike — `1/(x*y)` next to an axis. A cell whose corner heights
- *    differ by more than the clip is dropped, for the same reason the 2D sampler
- *    refuses to join `1/x` across the origin.
- * 3. **A budget is a refusal, not a truncation nobody notices.** Evaluation is
- *    counted, and a scene that exceeds the budget comes back marked, so the UI can
- *    say "too complex to draw" instead of drawing three-quarters of a surface.
- */
-
+/** Bounded 3D geometry from the shared safe AST. This module is renderer-independent. */
 import { evaluateIn, parseExpression, type Node } from '../graph/expr.ts'
+import { isAffinePlane } from './validationMath.ts'
+import { inspectBox, type Range } from '../graph/interval.ts'
 import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from './limits.ts'
 
 export interface Interval3 {
@@ -40,6 +20,7 @@ export class EvaluationBudget {
   readonly limit: number
   used = 0
   exceeded = false
+  inspected = 0
 
   constructor(limit: number = GRAPH3D_LIMITS.probeMaxEvaluations * 1000) {
     this.limit = limit
@@ -53,6 +34,15 @@ export class EvaluationBudget {
       return false
     }
     this.used += count
+    return true
+  }
+
+  inspect(count = 1): boolean {
+    if (this.exceeded || this.inspected + count > Math.min(this.limit, 300_000)) {
+      this.exceeded = true
+      return false
+    }
+    this.inspected += count
     return true
   }
 }
@@ -93,145 +83,214 @@ function bindingsOf(parameters: readonly { name: string; value: number }[]): Rec
   return bindings
 }
 
-/**
- * The magnitude at which a value stops being part of the surface.
- *
- * Same reasoning as the 2D `magnitudeCut`: relative to the visible span, floored
- * so a tiny viewport does not clip a legitimate curve, and capped so a huge one
- * does not defeat the point. A sample beyond it is treated as undefined, which is
- * what stops `tan` from painting a wall.
- */
-export function magnitudeCut(span: number): number {
-  const safe = Number.isFinite(span) && span > 0 ? span : 1
-  return Math.max(1e3, Math.min(1e6, 1e3 * safe))
+export type GeometryIssue = 'numeric-range' | 'resolution'
+
+export interface GeometryOptions {
+  parameters?: readonly { name: string; value: number }[]
+  budget?: EvaluationBudget
+  maxVertices?: number
 }
 
-// ---------------------------------------------------------------------------
-// Surface: z = f(x, y)
-// ---------------------------------------------------------------------------
+// A renderer-independent safety envelope for expressions. This leaves headroom
+// for Float32 normal and distance arithmetic, independently of the scene box.
+const MAX_RENDER_COORDINATE = 1e9
+export const isRenderCoordinate = (value: number) =>
+  Number.isFinite(value) && Math.abs(value) <= MAX_RENDER_COORDINATE
+
+export function coordinateIssue(
+  ast: Node,
+  vars: Record<string, number>,
+  bindings: Readonly<Record<string, number>>,
+  value: number,
+  budget: EvaluationBudget,
+): 'undefined' | 'numeric-range' | null {
+  if (isRenderCoordinate(value)) return null
+  if (Number.isFinite(value)) return 'numeric-range'
+  if (!budget.inspect()) return null
+  const box = Object.fromEntries(Object.entries(vars).map(([name, input]) => [name, [input, input] as const]))
+  return inspectBox(ast, box, bindings).enclosure ? 'numeric-range' : 'undefined'
+}
+
+const MAX_REFINEMENT_DEPTH = 8
+
+/** Enclose the mathematical input and any outward Float32 rounding. */
+function meshRange(a: number, b: number): Range {
+  return [Math.min(a, Math.fround(a)), Math.max(b, Math.fround(b))]
+}
 
 export interface SurfaceGeometry {
-  /** `x, y, z` triples. Undefined corners are present but never referenced. */
+  /** Grid corners followed by adaptive vertices. Only referenced corners are drawn. */
   positions: Float32Array
   indices: Uint32Array
   resolution: number
   gridVertices: number
   triangles: number
   undefinedVertices: number
-  /** Cells dropped because a corner was undefined. */
   holes: number
-  /** Cells dropped because they spanned a pole. */
   poles: number
   evaluated: number
   budgetExceeded: boolean
   elapsedMs: number
+  issues: GeometryIssue[]
 }
 
-export interface SurfaceOptions {
+export interface SurfaceOptions extends GeometryOptions {
   x: Interval3
   y: Interval3
   resolution: number
-  /** Visible z extent, used for the magnitude cut and the pole rule. */
-  zSpan: number
-  parameters?: readonly { name: string; value: number }[]
-  budget?: EvaluationBudget
+  /** Legacy caller input. The scene box is applied by the renderer. */
+  zSpan?: number
+  maxTriangles?: number
 }
 
 export function sampleSurface(ast: Node, options: SurfaceOptions): SurfaceGeometry {
-  const started = typeof performance !== 'undefined' ? performance.now() : Date.now()
-  const resolution = Math.max(
-    GRAPH3D_LIMITS.minResolution,
-    Math.min(GRAPH3D_LIMITS.maxResolution, Math.floor(options.resolution)),
-  )
-  const n = resolution
-  const { x, y } = options
+  const started = performance.now()
+  const n = Math.max(GRAPH3D_LIMITS.minResolution, Math.min(GRAPH3D_LIMITS.maxResolution, Math.floor(options.resolution)))
+  const { x, y, maxVertices = GRAPH3D_LIMITS.maxTotalVertices, maxTriangles = GRAPH3D_LIMITS.maxTotalTriangles } = options
   const budget = options.budget ?? new EvaluationBudget()
+  const before = budget.used
   const bindings = bindingsOf(options.parameters ?? [])
-  const clip = magnitudeCut(options.zSpan)
-
-  const positions = new Float32Array(n * n * 3)
-  const valid = new Uint8Array(n * n)
-  const heights = new Float64Array(n * n)
-
+  const issues = new Set<GeometryIssue>()
+  const positions: number[] = []
+  const indices: number[] = []
+  const values = new Map<number, Map<number, number>>()
+  const heights: number[] = []
+  const undefinedPoints = new Set<number>()
   const dx = (x.max - x.min) / (n - 1)
   const dy = (y.max - y.min) / (n - 1)
-  const vars: Record<string, number> = { x: 0, y: 0 }
   let undefinedVertices = 0
-
-  for (let j = 0; j < n; j += 1) {
-    const yv = y.min + j * dy
-    vars.y = yv
-    for (let i = 0; i < n; i += 1) {
-      if (!budget.spend(1)) break
-      const xv = x.min + i * dx
-      vars.x = xv
-      const z = evaluateIn(ast, vars, bindings)
-      const index = j * n + i
-      positions[index * 3] = xv
-      positions[index * 3 + 1] = yv
-      if (!Number.isFinite(z) || Math.abs(z) > clip) {
-        undefinedVertices += 1
-        continue
-      }
-      valid[index] = 1
-      heights[index] = z
-      positions[index * 3 + 2] = z
-    }
-  }
-
-  const indices = new Uint32Array((n - 1) * (n - 1) * 6)
-  let cursor = 0
   let holes = 0
   let poles = 0
+  let refinements = n * n
+  let limited = n * n > maxVertices
 
-  for (let j = 0; j < n - 1; j += 1) {
-    for (let i = 0; i < n - 1; i += 1) {
-      const a = j * n + i
-      const b = a + 1
-      const c = a + n
-      const d = c + 1
-      if (!(valid[a] && valid[b] && valid[c] && valid[d])) {
-        holes += 1
-        continue
-      }
-      const low = Math.min(heights[a], heights[b], heights[c], heights[d])
-      const high = Math.max(heights[a], heights[b], heights[c], heights[d])
-      if (high - low > clip) {
-        poles += 1
-        continue
-      }
-      indices[cursor] = a
-      indices[cursor + 1] = b
-      indices[cursor + 2] = d
-      indices[cursor + 3] = a
-      indices[cursor + 4] = d
-      indices[cursor + 5] = c
-      cursor += 6
+  function vertex(px: number, py: number): number {
+    if (!isRenderCoordinate(px) || !isRenderCoordinate(py)) {
+      issues.add('numeric-range')
+      return -1
+    }
+    let row = values.get(py)
+    if (!row) {
+      row = new Map()
+      values.set(py, row)
+    }
+    const cached = row.get(px)
+    if (cached !== undefined) return cached
+    if (heights.length >= maxVertices) {
+      limited = true
+      return -1
+    }
+    if (!budget.spend()) return -1
+    const vars = { x: px, y: py }
+    const z = evaluateIn(ast, vars, bindings)
+    const id = heights.length
+    heights.push(z)
+    positions.push(px, py, isRenderCoordinate(z) ? z : 0)
+    row.set(px, id)
+    const issue = coordinateIssue(ast, vars, bindings, z, budget)
+    if (issue === 'undefined') undefinedPoints.add(id)
+    if (issue === 'numeric-range') issues.add(issue)
+    return id
+  }
+
+  for (let j = 0; j < n && !limited && !budget.exceeded; j += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const id = vertex(x.min + i * dx, y.min + j * dy)
+      if (id < 0) break
+      if (undefinedPoints.has(id)) undefinedVertices += 1
     }
   }
 
-  const finished = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  function cell(left: number, right: number, bottom: number, top: number, depth: number): void {
+    if (limited || budget.exceeded || !budget.inspect()) return
+    if (Math.fround(left) === Math.fround(right) || Math.fround(bottom) === Math.fround(top)) {
+      issues.add('numeric-range')
+      return
+    }
+    const info = inspectBox(ast, { x: meshRange(left, right), y: meshRange(bottom, top) }, bindings)
+    if (!info.enclosure) {
+      if (depth === 0) holes += 1
+      return
+    }
+    const a = vertex(left, bottom)
+    const b = vertex(right, bottom)
+    const c = vertex(left, top)
+    const d = vertex(right, top)
+    if (Math.min(a, b, c, d) < 0) return
+    const drawable = [a, b, c, d].every((id) => isRenderCoordinate(heights[id]))
+    if (drawable && info.enclosure.every(isRenderCoordinate) && !info.boundary && !info.numeric && info.phaseSpan <= Math.PI) {
+      if (indices.length / 3 + 2 > maxTriangles) limited = true
+      else indices.push(a, b, d, a, d, c)
+      return
+    }
+
+    if (depth === 0) {
+      if (info.boundary && drawable) poles += 1
+      else holes += 1
+    }
+    // A fully sampled cell that contains a possible pole is left open. With
+    // missing corners, subdivision can still find an island between grid points.
+    if (info.boundary && drawable) return
+    if (info.numeric) {
+      issues.add('numeric-range')
+      return
+    }
+    if (info.enclosure[0] > MAX_RENDER_COORDINATE || info.enclosure[1] < -MAX_RENDER_COORDINATE) {
+      issues.add('numeric-range')
+      return
+    }
+    if (depth >= MAX_REFINEMENT_DEPTH || refinements === 0) {
+      if (!info.enclosure.every(isRenderCoordinate)) issues.add('numeric-range')
+      else if (!info.boundary || refinements === 0) issues.add('resolution')
+      return
+    }
+    refinements -= 1
+    const midX = (left + right) / 2
+    const midY = (bottom + top) / 2
+    cell(left, midX, bottom, midY, depth + 1)
+    cell(midX, right, bottom, midY, depth + 1)
+    cell(left, midX, midY, top, depth + 1)
+    cell(midX, right, midY, top, depth + 1)
+  }
+
+  const whole = budget.inspect()
+    ? inspectBox(ast, { x: meshRange(x.min, x.max), y: meshRange(y.min, y.max) }, bindings)
+    : null
+  const entireGridResolved = whole && !whole.boundary && !whole.numeric &&
+    whole.phaseSpan <= Math.PI && whole.enclosure?.every(isRenderCoordinate) &&
+    heights.length === n * n && undefinedVertices === 0 && issues.size === 0
+  for (let j = 0; j < n - 1 && !limited && !budget.exceeded; j += 1) {
+    for (let i = 0; i < n - 1 && !limited && !budget.exceeded; i += 1) {
+      if (entireGridResolved) {
+        const a = j * n + i
+        const b = a + 1
+        const c = a + n
+        const d = c + 1
+        if (Math.fround(positions[a * 3]) === Math.fround(positions[b * 3]) ||
+            Math.fround(positions[a * 3 + 1]) === Math.fround(positions[c * 3 + 1])) {
+          issues.add('numeric-range')
+        } else if (indices.length / 3 + 2 > maxTriangles) {
+          limited = true
+        } else {
+          indices.push(a, b, d, a, d, c)
+        }
+      } else {
+        cell(x.min + i * dx, x.min + (i + 1) * dx, y.min + j * dy, y.min + (j + 1) * dy, 0)
+      }
+    }
+  }
+
   return {
-    positions,
-    indices: indices.subarray(0, cursor),
-    resolution,
-    gridVertices: n * n,
-    triangles: cursor / 3,
-    undefinedVertices,
-    holes,
-    poles,
-    evaluated: budget.used,
-    budgetExceeded: budget.exceeded,
-    elapsedMs: finished - started,
+    positions: Float32Array.from(positions), indices: Uint32Array.from(indices),
+    resolution: n, gridVertices: n * n, triangles: indices.length / 3,
+    undefinedVertices, holes, poles, evaluated: budget.used - before,
+    budgetExceeded: budget.exceeded || limited, elapsedMs: performance.now() - started,
+    issues: [...issues],
   }
 }
 
-// ---------------------------------------------------------------------------
-// Parametric curve: (x(t), y(t), z(t))
-// ---------------------------------------------------------------------------
-
 export interface CurveGeometry {
-  /** Contiguous runs of finite samples. A run boundary is a discontinuity. */
+  /** Polylines of resolved segments. Gaps can also be caused by numerical limits. */
   runs: Float32Array[]
   samples: number
   points: number
@@ -239,77 +298,118 @@ export interface CurveGeometry {
   evaluated: number
   budgetExceeded: boolean
   elapsedMs: number
+  issues: GeometryIssue[]
 }
 
-export interface CurveOptions {
+export interface CurveOptions extends GeometryOptions {
   t: Interval3
   samples: number
-  parameters?: readonly { name: string; value: number }[]
-  budget?: EvaluationBudget
 }
 
-/**
- * Sample a parametric curve.
- *
- * Three expressions are evaluated per sample, which is why the budget is spent
- * three at a time. A sample is dropped if *any* component is non-finite: half a
- * coordinate is not a point.
- */
-export function sampleCurve(
-  components: readonly [Node, Node, Node],
-  options: CurveOptions,
+/** Shared by parametric curves and exact-expression vertical sections. */
+export function samplePath(
+  nodes: readonly Node[],
+  bounds: (min: number, max: number) => Record<string, Range>,
+  position: (t: number, values: number[]) => number[],
+  interval: Interval3,
+  count: number,
+  options: GeometryOptions,
 ): CurveGeometry {
-  const started = typeof performance !== 'undefined' ? performance.now() : Date.now()
-  const count = Math.max(
-    GRAPH3D_LIMITS.minCurveSamples,
-    Math.min(GRAPH3D_LIMITS.maxCurveSamples, Math.floor(options.samples)),
-  )
+  const started = performance.now()
   const budget = options.budget ?? new EvaluationBudget()
+  const before = budget.used
   const bindings = bindingsOf(options.parameters ?? [])
-  const step = (options.t.max - options.t.min) / (count - 1)
-  const vars: Record<string, number> = { t: 0 }
-
+  const issues = new Set<GeometryIssue>()
+  const values = new Map<number, number[] | null>()
+  const maxVertices = Math.min(options.maxVertices ?? GRAPH3D_LIMITS.maxCurveSamples, GRAPH3D_LIMITS.maxCurveSamples)
   const runs: Float32Array[] = []
   let current: number[] = []
+  let end: number | undefined
   let points = 0
   let undefinedSamples = 0
+  let limited = false
 
-  for (let i = 0; i < count; i += 1) {
-    if (!budget.spend(components.length)) break
-    const t = options.t.min + i * step
-    vars.t = t
-    const x = evaluateIn(components[0], vars, bindings)
-    const y = evaluateIn(components[1], vars, bindings)
-    const z = evaluateIn(components[2], vars, bindings)
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
-      undefinedSamples += 1
-      if (current.length > 0) {
-        runs.push(Float32Array.from(current))
-        current = []
-      }
-      continue
-    }
-    current.push(x, y, z)
-    points += 1
+  function finish(): void {
+    if (current.length >= 6) runs.push(Float32Array.from(current))
+    current = []
+    end = undefined
   }
 
-  if (current.length > 0) runs.push(Float32Array.from(current))
+  function sample(t: number): number[] | null {
+    if (values.has(t)) return values.get(t) ?? null
+    if (!budget.spend(nodes.length)) return null
+    const vars = Object.fromEntries(Object.entries(bounds(t, t)).map(([key, [value]]) => [key, value]))
+    const coordinates = nodes.map((node) => evaluateIn(node, vars, bindings))
+    const statuses = coordinates.map((value, i) => coordinateIssue(nodes[i], vars, bindings, value, budget))
+    if (statuses.includes('undefined')) undefinedSamples += 1
+    if (statuses.includes('numeric-range')) issues.add('numeric-range')
+    const raw = position(t, coordinates)
+    const value = raw.every(isRenderCoordinate) ? raw : null
+    values.set(t, value)
+    return value
+  }
 
-  const finished = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  function visit(left: number, right: number, depth: number): void {
+    if (limited || budget.exceeded || !budget.inspect(nodes.length)) return
+    const box = bounds(left, right)
+    const checks = nodes.map((node) => inspectBox(node, box, bindings))
+    const a = sample(left)
+    const b = sample(right)
+    if (checks.some(({ enclosure }) => !enclosure)) {
+      finish()
+      return
+    }
+    if (checks.some(({ numeric, enclosure }) => numeric ||
+      (enclosure && (enclosure[0] > MAX_RENDER_COORDINATE || enclosure[1] < -MAX_RENDER_COORDINATE)))) {
+      issues.add('numeric-range')
+      finish()
+      return
+    }
+    const boundary = checks.some((info) => info.boundary)
+    const resolved = checks.every((info) =>
+      info.phaseSpan <= Math.PI / 2 && info.enclosure?.every(isRenderCoordinate))
+    if (a && b && !boundary && resolved) {
+      const additions = end === left ? 1 : 2
+      if (points + additions > maxVertices) {
+        limited = true
+        return
+      }
+      if (end !== left) {
+        finish()
+        current.push(...a)
+      }
+      current.push(...b)
+      end = right
+      points += additions
+      return
+    }
+    const middle = (left + right) / 2
+    if (depth < MAX_REFINEMENT_DEPTH && middle > left && middle < right) {
+      visit(left, middle, depth + 1)
+      visit(middle, right, depth + 1)
+    } else {
+      if (!boundary) {
+        issues.add(checks.some(({ enclosure }) => !enclosure?.every(isRenderCoordinate)) ? 'numeric-range' : 'resolution')
+      }
+      finish()
+    }
+  }
+
+  const step = (interval.max - interval.min) / (count - 1)
+  for (let i = 1; i < count && !limited && !budget.exceeded; i += 1) {
+    visit(interval.min + (i - 1) * step, interval.min + i * step, 0)
+  }
+  finish()
   return {
-    runs,
-    samples: count,
-    points,
-    undefinedSamples,
-    evaluated: budget.used,
-    budgetExceeded: budget.exceeded,
-    elapsedMs: finished - started,
+    runs, samples: count, points, undefinedSamples, issues: [...issues],
+    evaluated: budget.used - before, budgetExceeded: budget.exceeded || limited, elapsedMs: performance.now() - started,
   }
 }
 
-// ---------------------------------------------------------------------------
-// Point and plane
-// ---------------------------------------------------------------------------
+export function sampleCurve(components: readonly [Node, Node, Node], options: CurveOptions): CurveGeometry {
+  const count = Math.max(GRAPH3D_LIMITS.minCurveSamples, Math.min(GRAPH3D_LIMITS.maxCurveSamples, Math.floor(options.samples)))
+  return samplePath(components, (left, right) => ({ t: [left, right] }), (_, coords) => coords, options.t, count, options)
+}
 
 export interface PointResult {
   point: Vec3 | null
@@ -355,8 +455,10 @@ export function planeGeometry(
   ast: Node,
   box: { x: Interval3; y: Interval3 },
   parameters: readonly { name: string; value: number }[] = [],
+  budget = new EvaluationBudget(),
 ): PlaneGeometry | null {
   const bindings = bindingsOf(parameters)
+  if (!isAffinePlane(ast)) return null
   const corners: Array<[number, number]> = [
     [box.x.min, box.y.min],
     [box.x.max, box.y.min],
@@ -366,8 +468,9 @@ export function planeGeometry(
   const positions = new Float32Array(12)
   for (let index = 0; index < corners.length; index += 1) {
     const [x, y] = corners[index]
+    if (!budget.spend()) return null
     const z = evaluateIn(ast, { x, y }, bindings)
-    if (!Number.isFinite(z)) return null
+    if (![x, y, z].every(isRenderCoordinate)) return null
     positions[index * 3] = x
     positions[index * 3 + 1] = y
     positions[index * 3 + 2] = z

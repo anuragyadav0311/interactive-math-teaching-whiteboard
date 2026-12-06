@@ -1,7 +1,7 @@
-/** Range enclosures for the real-valued, univariate plotting subset of the safe AST. */
+/** Range enclosures of the safe AST over real-valued variable intervals. */
 import { CONSTANTS, type Node } from './expr.ts'
 
-type Range = readonly [min: number, max: number]
+export type Range = readonly [min: number, max: number]
 const unbounded: Range = [-Infinity, Infinity]
 
 function bounds(...values: number[]): Range {
@@ -18,6 +18,14 @@ export function inspectInterval(
   max: number,
   bindings: Readonly<Record<string, number>>,
 ) {
+  return inspectBox(ast, { x: [min, max] }, bindings)
+}
+
+export function inspectBox(
+  ast: Node,
+  variables: Readonly<Record<string, Range>>,
+  bindings: Readonly<Record<string, number>>,
+) {
   let boundary = false
   let phaseSpan = 0
   let numeric = false
@@ -26,7 +34,7 @@ export function inspectInterval(
     switch (node.t) {
       case 'num': return [node.v, node.v]
       case 'const': return [CONSTANTS[node.name], CONSTANTS[node.name]]
-      case 'var': return [min, max]
+      case 'var': return variables[node.name] ?? null
       case 'param': {
         const value = bindings[node.name]
         return Number.isFinite(value) ? [value, value] : null

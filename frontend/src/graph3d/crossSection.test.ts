@@ -137,7 +137,8 @@ describe('z = c is a level set, and says so', () => {
     const radius = Math.sqrt(2)
     const worstError = (resolution: number) => {
       const curve = sliceAtZ(surface('x^2 + y^2'), 'obj', { domain: DOMAIN, value: 2, resolution })
-      return Math.max(...pointsOf(curve).map(([x, y]) => Math.abs(Math.hypot(x, y) - radius)))
+      return Math.max(...curve.runs.map(([x, y, , u, v]) =>
+        Math.abs(Math.hypot((x + u) / 2, (y + v) / 2) - radius)))
     }
     expect(worstError(96)).toBeLessThan(worstError(24))
   })
@@ -235,9 +236,10 @@ describe('bounds', () => {
 })
 
 describe('work is bounded', () => {
-  it('a z slice costs one evaluation per grid corner', () => {
+  it('a z slice counts both grid evaluations and contour probes', () => {
     const curve = sliceAtZ(surface('x^2 + y^2'), 'obj', { domain: DOMAIN, value: 2, resolution: 32 })
-    expect(curve.work).toBe(32 * 32)
+    expect(curve.work).toBeGreaterThan(32 * 32)
+    expect(curve.work).toBeLessThanOrEqual(32 * 32 + curve.runs.length * 19)
   })
 
   it('an x slice costs one evaluation per sample', () => {
@@ -247,6 +249,8 @@ describe('work is bounded', () => {
 
   it('refuses a grid larger than the surface limit', () => {
     const curve = sliceAtZ(surface('x^2 + y^2'), 'obj', { domain: DOMAIN, value: 2, resolution: 10_000 })
-    expect(curve.work).toBe(192 * 192)
+    const atLimit = sliceAtZ(surface('x^2 + y^2'), 'obj', { domain: DOMAIN, value: 2, resolution: 192 })
+    expect(curve.work).toBe(atLimit.work)
+    expect(curve.runs).toEqual(atLimit.runs)
   })
 })

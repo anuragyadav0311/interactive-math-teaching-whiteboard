@@ -309,7 +309,7 @@ function Graph3DEditorForm({ initialSpec, onSave, onCancel }: Graph3DEditorFormP
             <legend>Slice planes</legend>
             <p className="graph-editor-note">
               A slice shows where a plane meets the surface. <code>x = c</code> and{' '}
-              <code>y = c</code> are exact; <code>z = c</code> is recovered from the
+              <code>y = c</code> sample the expression directly. <code>z = c</code> is approximated from the
               sampled grid, so it is as accurate as the surface resolution.
             </p>
 
@@ -409,6 +409,7 @@ interface ObjectFieldsProps {
 function ObjectFields({ object, index, draft, errorsAt, onChange }: ObjectFieldsProps) {
   const base = `scene.definition.objects.${index}`
   const variables = OBJECT_VARIABLES[object.kind]
+  const expressionErrors = errorsAt(`${base}.expression`)
   const hint = variables.length > 0 ? `in ${variables.join(', ')}` : 'a constant'
 
   return (
@@ -443,7 +444,7 @@ function ObjectFields({ object, index, draft, errorsAt, onChange }: ObjectFields
           label={`Expression for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1} (${hint})`}
           value={object.expression}
           onChange={(value) => onChange(setObjectExpression(draft, object.id, 'expression', value))}
-          errors={errorsAt(`${base}.expression`)}
+          errors={expressionErrors}
         />
       ) : (
         <div className="graph-field-pair">
@@ -457,6 +458,24 @@ function ObjectFields({ object, index, draft, errorsAt, onChange }: ObjectFields
             />
           ))}
         </div>
+      )}
+
+      {object.kind === 'plane' && expressionErrors.some(({ code }) => code === 'NON_AFFINE_PLANE') && (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => onChange({
+            ...draft,
+            definition: {
+              ...draft.definition,
+              objects: draft.definition.objects.map((entry) => entry.id === object.id
+                ? { ...object, kind: 'surface', resolution: GRAPH3D_LIMITS.defaultResolution }
+                : entry),
+            },
+          })}
+        >
+          Convert to surface
+        </button>
       )}
 
       {object.kind === 'surface' || object.kind === 'plane' ? (
