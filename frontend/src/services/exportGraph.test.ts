@@ -270,3 +270,21 @@ describe('graphs across page boundaries', () => {
     expect(target.target.minY + target.target.height).toBeGreaterThanOrEqual(6000)
   })
 })
+
+
+it('exports only the supported x interval and identifies unresolved detail', () => {
+  const bounded = specWith(['x'])
+  bounded.definition.curves[0].restriction = { min: -2, max: 2 }
+  const group = buildGraphGroup(bounded, 'restricted')
+  const path = group.match(/<path d="([^"]+)"/)?.[1]
+  expect(path).toBeDefined()
+  const points = path!.split(/[ML]/).filter(Boolean).map((pair) => Number(pair.split(',')[0]))
+  const plotWidth = bounded.placement.width - 60
+  expect(Math.min(...points)).toBeCloseTo(46 + 0.4 * plotWidth, 2)
+  expect(Math.max(...points)).toBeCloseTo(46 + 0.6 * plotWidth, 2)
+
+  const dense = specWith(['sin(1758*pi*x)'], {
+    view: { ...createGraphSpec().view, xMin: 0, xMax: 1 },
+  })
+  expect(buildGraphGroup(dense, 'limited')).toContain('Some detail is unresolved.')
+})

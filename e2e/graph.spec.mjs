@@ -192,12 +192,69 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
     JSON.stringify(readOnly),
   )
 
+  // ----------------------------------------------- explicit curve restrictions
+  await openEditor(teacher)
+  await teacher.evaluate(`
+    window.__setValue('dialog input.graph-text-input', 'a*sin(x)')
+    Array.from(document.querySelectorAll('dialog label'))
+      .find((label) => label.textContent.trim() === 'Restrict x range').querySelector('input').click()
+  `)
+  await teacher.waitFor(`document.querySelector('input[aria-label="Restricted x minimum"]') !== null`)
+  await teacher.evaluate(`
+    window.__setValue('input[aria-label="Restricted x minimum"]', '-2')
+    window.__setValue('input[aria-label="Restricted x maximum"]', '2')
+    window.__clickText('+ Add function')
+  `)
+  await teacher.waitFor('document.querySelectorAll("dialog .graph-expression-input").length === 2')
+  await teacher.evaluate('window.__clickText("Save changes")')
+
+  const restrictedPlot = `(() => {
+    const svg = document.querySelector('[data-graph-id] .graph-canvas-svg')
+    const clip = svg?.querySelector('clipPath rect')
+    const paths = svg?.querySelectorAll('g[clip-path] path')
+    if (!clip || paths.length !== 2) return false
+    const width = Number(clip.getAttribute('width'))
+    const ratio = paths[0].getBBox().width / width
+    return ratio > 0.05 && ratio < 0.7 && paths[1].getBBox().width / width > 0.95
+  })()`
+  await teacher.waitFor(restrictedPlot, { label: 'host geometry obeys only the edited curve restriction' })
+  await student.waitFor(restrictedPlot, { label: 'participant receives the same independent bounds' })
+  report.check('per-curve restriction reaches the participant', true, 'restricted curve ends inside the plot while the unrestricted curve spans it')
+
+  const currentHeight = `document.querySelector('[data-graph-id] .graph-canvas-svg g[clip-path] path').getBBox().height`
+  const beforeSlider = await student.evaluate(currentHeight)
+  await teacher.evaluate(`
+    (() => {
+      const slider = document.getElementById('param-a')
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      for (const value of [1, 3, 2]) {
+        set.call(slider, String(value))
+        slider.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      slider.dispatchEvent(new Event('change', { bubbles: true }))
+    })()
+  `)
+  await student.waitFor(`(${currentHeight}) < ${beforeSlider * 0.8}`, {
+    label: 'participant displays the final slider geometry',
+  })
+  report.check('rapid parameter previews converge on the final plot', true)
+
   // --------------------------------------------- save, reopen, restart, restore
   const beforeReload = await teacher.evaluate('window.__graphCards()')
   await teacher.evaluate('window.__clickText("Save now")')
-  await sleep(1200)
+  await teacher.waitFor(`fetch(${JSON.stringify(`${stack.apiUrl}/rooms/${room.id}/lesson`)}, {
+    headers: { Authorization: 'Bearer ' + localStorage.getItem('math-classroom-auth-token-v1') },
+  }).then(async (res) => {
+    if (!res.ok) return false
+    const graph = (await res.json()).graphs?.[0]
+    return graph?.definition.curves[0].restriction?.min === -2 &&
+      graph.definition.curves[0].restriction?.max === 2 &&
+      graph.definition.parameters.find((item) => item.name === 'a')?.value === 2
+  })`, { label: 'persisted graph contains the restriction and final parameter' })
   await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await teacher.evaluate(SET_VALUE)
+  await teacher.waitFor(restrictedPlot, { label: 'restricted geometry after a reload' })
+  report.check('curve restriction and latest parameter persist', true)
   const afterReload = await waitForGraphCount(teacher, 1)
   report.check(
     'save and reopen the lesson',

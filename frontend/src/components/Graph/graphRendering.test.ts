@@ -195,7 +195,22 @@ describe('empty and error states are explained, not blank', () => {
       },
       view: { ...DEFAULT_VIEW, xMin: -10, xMax: -1 },
     })
-    expect(cardMarkup(spec, true)).toContain('No visible points in this window')
+    expect(cardMarkup(spec, true)).toContain('No defined points were found in this window.')
+  })
+
+  it('distinguishes an offscreen function from an undefined expression', () => {
+    const spec = specWith(['2000'])
+    const markup = cardMarkup(spec, true)
+    expect(pathCount(markup)).toBe(0)
+    expect(markup).toContain('No curve intersects this window.')
+  })
+
+  it('announces a sampling limit even when some geometry can be drawn', () => {
+    const markup = cardMarkup(specWith(['sin(1758*pi*x)'], {
+      view: { ...DEFAULT_VIEW, xMin: 0, xMax: 1 },
+    }), true)
+    expect(markup).toContain('Some detail is unresolved.')
+    expect(pathCount(markup)).toBeGreaterThan(0)
   })
 
   it('says an invalid expression cannot be drawn', () => {

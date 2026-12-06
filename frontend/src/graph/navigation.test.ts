@@ -84,7 +84,7 @@ describe('the sampled interval', () => {
 describe('panning into a region that was not initially visible', () => {
   it('draws the curve there instead of an empty plot', () => {
     // The default spec declares [-10, 10]; the window is far to the right of it.
-    const spec = specFor(['x^2'], { xMin: 100, xMax: 120, yMin: 0, yMax: 200 })
+    const spec = specFor(['x^2'], { xMin: 100, xMax: 120, yMin: 9000, yMax: 15000 })
     const sampled = sampleGraph(spec, SIZE.width)
     const scene = buildScene(spec, sampled, SIZE)
     expect(scene.paths).toHaveLength(1)
@@ -104,8 +104,8 @@ describe('panning into a region that was not initially visible', () => {
     // The regression this guards: sampling the union of the declared domain and
     // the window gave a far pan ~18 points across the visible 20 units, and the
     // curve visibly coarsened.
-    const near = sampleGraph(specFor(['x'], { xMin: 0, xMax: 20 }), SIZE.width)
-    const far = sampleGraph(specFor(['x'], { xMin: 1000, xMax: 1020 }), SIZE.width)
+    const near = sampleGraph(specFor(['x'], { xMin: 0, xMax: 20, yMin: 0, yMax: 20 }), SIZE.width)
+    const far = sampleGraph(specFor(['x'], { xMin: 1000, xMax: 1020, yMin: 1000, yMax: 1020 }), SIZE.width)
     expect(far.curves[0].runs[0].points.length).toBe(near.curves[0].runs[0].points.length)
   })
 

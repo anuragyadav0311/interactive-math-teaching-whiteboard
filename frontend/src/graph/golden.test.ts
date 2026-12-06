@@ -176,8 +176,14 @@ describe('no NaN or infinity reaches the output', () => {
     spec.view = { ...spec.view, yMin: -10, yMax: 10 }
     const sampled = sampleGraph(spec, 480)
     const points = sampled.curves[0].runs.flatMap((run) => run.points)
-    // |y| > 1e3 is dropped, so only |x| < 1 survives.
-    expect(points.every((point) => Math.abs(point.x) <= 1.0001)).toBe(true)
+    expect(points.every((point) => Number.isFinite(point.y))).toBe(true)
+    expect(sampled.curves[0].issues).toContain('numeric')
+    const scene = buildScene(spec, sampled, { width: 480, height: 360 })
+    expect(scene.paths).toHaveLength(1)
+    const xs = scene.paths[0].d.split(/[ML]/).filter(Boolean).map((pair) => Number(pair.split(',')[0]))
+    const xEdge = 10 ** (1 / 1000)
+    const projected = scene.plot.x + ((xEdge - spec.view.xMin) / (spec.view.xMax - spec.view.xMin)) * scene.plot.width
+    expect(Math.abs(Math.max(...xs) - projected)).toBeLessThanOrEqual(0.65)
   })
 })
 
@@ -209,9 +215,11 @@ describe('multiple roots', () => {
     // (-sqrt(3), 0, sqrt(3)); it is not a proof that those are the only roots.
     const spec = specWith('x^3 - 3x')
     const points = sampleGraph(spec, 480).curves[0].runs.flatMap((run) => run.points)
+    // An exactly sampled zero lies between the two signs and is one crossing.
+    const signs = points.filter(({ y }) => y !== 0).map(({ y }) => Math.sign(y))
     let crossings = 0
-    for (let index = 1; index < points.length; index += 1) {
-      if (Math.sign(points[index - 1].y) !== Math.sign(points[index].y)) crossings += 1
+    for (let index = 1; index < signs.length; index += 1) {
+      if (signs[index - 1] !== signs[index]) crossings += 1
     }
     expect(crossings).toBe(3)
     for (const root of golden.roots.values) {
