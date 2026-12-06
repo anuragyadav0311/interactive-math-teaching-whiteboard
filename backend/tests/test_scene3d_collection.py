@@ -9,6 +9,7 @@ stored unvalidated, and a 2D-validated one would be refused for having no curves
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 import pytest
@@ -179,3 +180,22 @@ class TestPersistence:
         }
         spec["definition"]["objects"] = [objects[kind]]
         assert validate_graph_collection([spec]) == []
+
+
+def test_legacy_plane_is_preserved_but_cannot_be_introduced_or_changed() -> None:
+    stored = scene3d()
+    plane = stored["definition"]["objects"][0]
+    plane["kind"] = "plane"
+    del plane["resolution"]
+    assert codes([stored]) == ["NON_AFFINE_PLANE"]
+
+    incoming = deepcopy(stored)
+    incoming["placement"]["x"] = 20
+    assert validate_graph_collection([incoming], stored=[stored]) == []
+
+    incoming["definition"]["objects"][0]["expression"] = "exp(x)"
+    assert [issue.code for issue in validate_graph_collection([incoming], stored=[stored])] == ["NON_AFFINE_PLANE"]
+
+    incoming["definition"]["objects"][0].update(kind="surface", expression=plane["expression"], resolution=64)
+    assert validate_graph_collection([incoming], stored=[stored]) == []
+    assert plane["expression"] == "x^2 + y^2"

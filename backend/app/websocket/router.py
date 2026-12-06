@@ -1448,7 +1448,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
-                errors = validate_any_graph(raw_graph, prefix="graph")
+                errors = validate_any_graph(raw_graph, prefix="graph", stored=stored)
                 if errors:
                     await _send_graph_errors(
                         websocket,

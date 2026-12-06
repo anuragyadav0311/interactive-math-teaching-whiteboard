@@ -6,9 +6,8 @@ stored, broadcast or exported unless it passed here.
 
 The order matters and follows the 2D validator: parameters are checked first, then
 each object's expressions are parsed against the variable set its *kind* implies,
-then the geometry budget is applied, and only then is the scene probed for
-evaluability. Parsing before probing means a malformed expression is reported as a
-syntax error with a position, not as "undefined everywhere".
+then the geometry budget and conservative domain proofs are applied.
+A finite sample grid cannot establish that a scene is undefined everywhere.
 """
 
 from __future__ import annotations
@@ -20,6 +19,8 @@ from pydantic import ValidationError
 
 from app.core import limits
 from app.graph3d import geometry
+from app.graph3d.evaluate import evaluate
+from app.graph3d.validation_math import is_affine_plane, proved_undefined
 from app.graph3d.schemas import (
     SCENE3D_SCHEMA_VERSION,
     SUPPORTED_SCENE_KINDS,
@@ -145,7 +146,9 @@ def _parse(
         )
 
 
-def validate_scene_spec(raw: Any, *, prefix: str = "scene") -> list[GraphError]:
+def validate_scene_spec(
+    raw: Any, *, prefix: str = "scene", stored: Mapping[str, Any] | None = None
+) -> list[GraphError]:
     """Validate one 3D scene. Returns every problem found, not just the first."""
     identifier, version, kind = spec_envelope(raw)
     if identifier is None:
@@ -180,6 +183,17 @@ def validate_scene_spec(raw: Any, *, prefix: str = "scene") -> list[GraphError]:
         spec = Scene3DSpec.model_validate(raw)
     except ValidationError as error:
         return _pydantic_errors(error, prefix)
+
+    # Historical plane expressions can be carried through edits. The same
+    # authoritative record must already contain that exact mathematical object.
+    legacy_planes: dict[str, Any] = {}
+    if stored is not None and stored.get("id") == spec.id:
+        try:
+            previous = Scene3DSpec.model_validate(stored)
+        except ValidationError:
+            pass
+        else:
+            legacy_planes = {obj.id: obj for obj in previous.definition.objects if obj.kind == "plane"}
 
     errors: list[GraphError] = []
     definition = spec.definition
@@ -336,10 +350,13 @@ def validate_scene_spec(raw: Any, *, prefix: str = "scene") -> list[GraphError]:
             )
             if problem is not None:
                 errors.append(problem)
-            elif item.kind == "surface":
+            if item.kind == "surface":
                 surface_resolutions.append(item.resolution)
                 errors.extend(_check_surface_resolution(item.resolution, object_path))
-                if _coverage_is_zero(item, ast, bindings):
+                if ast is not None and proved_undefined(ast, {
+                    "x": (item.domain.x.min, item.domain.x.max),
+                    "y": (item.domain.y.min, item.domain.y.max),
+                }):
                     errors.append(
                         GraphError(
                             code="EMPTY_SURFACE",
@@ -350,6 +367,31 @@ def validate_scene_spec(raw: Any, *, prefix: str = "scene") -> list[GraphError]:
                             path=_path(object_path, ("expression",)),
                         )
                     )
+
+            elif ast is not None:
+                previous_plane = legacy_planes.get(item.id)
+                unchanged = (
+                    previous_plane is not None
+                    and previous_plane.expression == item.expression
+                    and previous_plane.domain == item.domain
+                )
+                if not is_affine_plane(ast):
+                    if not unchanged:
+                        errors.append(GraphError(
+                            code="NON_AFFINE_PLANE",
+                            message="Use an affine expression in x and y, or convert this plane to a surface.",
+                            path=_path(object_path, ("expression",)),
+                        ))
+                elif not unchanged and any(
+                    not math.isfinite(evaluate(ast, {"x": x, "y": y}, bindings))
+                    for x in (item.domain.x.min, item.domain.x.max)
+                    for y in (item.domain.y.min, item.domain.y.max)
+                ):
+                    errors.append(GraphError(
+                        code="UNDEFINED_PLANE",
+                        message="This plane must have finite coordinates at the current parameter values.",
+                        path=_path(object_path, ("expression",)),
+                    ))
 
         elif item.kind == "curve":
             errors.extend(
@@ -389,7 +431,10 @@ def validate_scene_spec(raw: Any, *, prefix: str = "scene") -> list[GraphError]:
                     errors.append(problem)
                 elif ast is not None:
                     parsed_components.append(ast)
-            if len(parsed_components) == 3 and _curve_is_empty(item, parsed_components, bindings):
+            if len(parsed_components) == 3 and any(
+                proved_undefined(ast, {"t": (item.tRange.min, item.tRange.max)})
+                for ast in parsed_components
+            ):
                 errors.append(
                     GraphError(
                         code="EMPTY_CURVE",
@@ -540,27 +585,3 @@ def _check_surface_resolution(resolution: int, prefix: str) -> list[GraphError]:
             path=_path(prefix, ("resolution",)),
         )
     ]
-
-
-def _coverage_is_zero(item: Any, ast: Node | None, bindings: Mapping[str, float]) -> bool:
-    if ast is None:
-        return False
-    probe = geometry.probe_surface(
-        ast,
-        x_min=item.domain.x.min,
-        x_max=item.domain.x.max,
-        y_min=item.domain.y.min,
-        y_max=item.domain.y.max,
-        parameters=dict(bindings),
-    )
-    return probe.summary.all_undefined
-
-
-def _curve_is_empty(item: Any, components: list[Node], bindings: Mapping[str, float]) -> bool:
-    probe = geometry.probe_curve(
-        (components[0], components[1], components[2]),
-        t_min=item.tRange.min,
-        t_max=item.tRange.max,
-        parameters=dict(bindings),
-    )
-    return probe.summary.all_undefined

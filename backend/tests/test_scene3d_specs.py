@@ -9,6 +9,8 @@ what makes the server the answer.
 from __future__ import annotations
 
 import copy
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -381,3 +383,23 @@ class TestNoEvaluationOfUntrustedCode:
         before = copy.deepcopy(spec)
         validate_scene_spec(spec)
         assert spec == before
+
+VALIDATION_CASES = json.loads((Path(__file__).parent / "fixtures" / "scene3d-validation.json").read_text())
+
+
+@pytest.mark.parametrize("case", VALIDATION_CASES, ids=lambda case: f"{case['kind']}:{case['expression']}")
+def test_validation_corpus(case: dict[str, Any]) -> None:
+    kind, expression = case["kind"], case["expression"]
+    if kind == "curve":
+        item = {
+            "id": "obj_c1", "kind": "curve", "x": "t", "y": expression, "z": "0",
+            "tRange": {"min": -2, "max": 2}, "samples": 64, "style": {"color": "#dc2626"},
+        }
+    else:
+        item = surface(kind=kind, expression=expression)
+        item["domain"] = {axis: {"min": -10, "max": 10} for axis in ("x", "y")}
+        if kind == "plane":
+            del item["resolution"]
+    spec = with_objects(item)
+    spec["definition"]["parameters"] = case.get("parameters", [])
+    assert codes(spec) == case["codes"]

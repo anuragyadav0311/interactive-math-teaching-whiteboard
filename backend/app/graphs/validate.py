@@ -419,7 +419,9 @@ def graph_kind_of(raw: Any) -> str | None:
     return kind
 
 
-def validate_any_graph(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
+def validate_any_graph(
+    raw: Any, *, prefix: str = "graph", stored: Mapping[str, Any] | None = None
+) -> list[GraphError]:
     """Validate a graph of either known kind.
 
     An unknown kind is *not* validated here — it is preserved verbatim by the
@@ -434,7 +436,7 @@ def validate_any_graph(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
         # "partially initialized module" for anyone who imports `app.graph3d` first.
         from app.graph3d.validate import validate_scene_spec
 
-        return validate_scene_spec(raw, prefix=prefix)
+        return validate_scene_spec(raw, prefix=prefix, stored=stored)
     return validate_graph_spec(raw, prefix=prefix)
 
 
@@ -538,7 +540,7 @@ def validate_graph_collection(
             # Lazy, for the same reason as `validate_any_graph`.
             from app.graph3d.validate import validate_scene_spec
 
-            errors.extend(validate_scene_spec(raw, prefix=item_path))
+            errors.extend(validate_scene_spec(raw, prefix=item_path, stored=stored_by_id.get(identifier)))
             continue
 
         known = version == GRAPH_SCHEMA_VERSION and kind in SUPPORTED_GRAPH_KINDS

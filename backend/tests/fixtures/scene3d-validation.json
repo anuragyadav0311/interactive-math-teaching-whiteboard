@@ -1,0 +1,17 @@
+[
+  {"kind":"plane","expression":"2*x-3*y+1","codes":[]},
+  {"kind":"plane","expression":"sin(a)*x + y/(a+1) + sqrt(a)","parameters":[{"name":"a","value":2}],"codes":[]},
+  {"kind":"plane","expression":"4","codes":[]},
+  {"kind":"plane","expression":"x^1+2*y","codes":[]},
+  {"kind":"plane","expression":"x^2+y^2","codes":["NON_AFFINE_PLANE"]},
+  {"kind":"plane","expression":"exp(x)","codes":["NON_AFFINE_PLANE"]},
+  {"kind":"plane","expression":"x*y","codes":["NON_AFFINE_PLANE"]},
+  {"kind":"plane","expression":"x/(a-1)","parameters":[{"name":"a","value":1}],"codes":["UNDEFINED_PLANE"]},
+  {"kind":"plane","expression":"sin(x-x)","codes":["NON_AFFINE_PLANE"]},
+  {"kind":"surface","expression":"sqrt(-1-x^2-y^2)","codes":["EMPTY_SURFACE"]},
+  {"kind":"surface","expression":"sqrt(0.0001-(x-1.3)^2-(y-0.7)^2)","codes":[]},
+  {"kind":"surface","expression":"sqrt(0.25-(x-1.3)^2-(y-0.7)^2)","codes":[]},
+  {"kind":"surface","expression":"sqrt(a-x^2-y^2)","parameters":[{"name":"a","value":-1}],"codes":[]},
+  {"kind":"curve","expression":"sqrt(0.000001-(t-0.12345)^2)","codes":[]},
+  {"kind":"curve","expression":"sqrt(-1-t^2)","codes":["EMPTY_CURVE"]}
+]
