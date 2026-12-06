@@ -9,13 +9,12 @@ refused rather than stamped.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import inspect, text
+from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from app.database.migrations import (
@@ -27,7 +26,6 @@ from app.database.migrations import (
     head_revision,
 )
 from app.database.models import Base
-from app.database.session import build_engine
 
 HEAD = "0006_graph_annotations"
 
@@ -35,7 +33,7 @@ LEGACY_ROWS = (
     "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"
     " VALUES ('u1','Teacher','t@example.edu','h','EDUCATOR',0,'2026-01-01 00:00:00')",
     "INSERT INTO rooms (id,room_code,name,subject,owner_id,active,board_had_content,created_at)"
-    " VALUES ('r1','MATH-OLD','Legacy','Mathematics','u1',1,0,'2026-01-01 00:00:00')",
+    " VALUES ('r1','MATH-OLD','Legacy','Mathematics','u1',true,false,'2026-01-01 00:00:00')",
     "INSERT INTO lessons (id,room_id,title,created_by,board_state_json,equations_json,"
     "graphs_json,notes,created_at) VALUES ('l1','r1','Legacy lesson','u1',"
     "'[{\"id\":\"rect-1\"}]','[{\"id\":\"eq-1\"}]','[]','note','2026-01-01 00:00:00')",
@@ -44,16 +42,12 @@ LEGACY_ROWS = (
 MEMBER_ROW = (
     "INSERT INTO room_members (id,room_id,user_id,role,admission_status,"
     "can_view,can_write,can_highlight,joined_at)"
-    " VALUES ('m1','r1','u1','EDUCATOR','ADMITTED',1,1,1,'2026-01-01 00:00:00')"
+    " VALUES ('m1','r1','u1','EDUCATOR','ADMITTED',true,true,true,'2026-01-01 00:00:00')"
 )
 
 
-def _engine(tmp_path: Path, name: str = "migrate.db"):
-    return build_engine(f"sqlite:///{tmp_path / name}")
-
-
 def _at(engine, revision: str) -> None:
-    command.upgrade(config_for(str(engine.url)), revision)
+    command.upgrade(config_for(engine.url), revision)
 
 
 def _insert_legacy_rows(engine) -> None:
@@ -62,8 +56,8 @@ def _insert_legacy_rows(engine) -> None:
             connection.execute(text(statement))
 
 
-def test_fresh_database_reaches_head_and_matches_the_models(tmp_path: Path) -> None:
-    engine = _engine(tmp_path)
+def test_fresh_database_reaches_head_and_matches_the_models(db_engine: Engine) -> None:
+    engine = db_engine
 
     assert ensure_current(engine) == HEAD
     assert current_revision(engine) == HEAD
@@ -75,15 +69,15 @@ def test_fresh_database_reaches_head_and_matches_the_models(tmp_path: Path) -> N
         assert compare_metadata(context, Base.metadata) == []
 
 
-def test_rerunning_at_head_is_a_no_op(tmp_path: Path) -> None:
-    engine = _engine(tmp_path)
+def test_rerunning_at_head_is_a_no_op(db_engine: Engine) -> None:
+    engine = db_engine
     ensure_current(engine)
     ensure_current(engine)
     assert current_revision(engine) == HEAD
 
 
-def test_pre_m6_database_is_adopted_and_upgraded(tmp_path: Path) -> None:
-    engine = _engine(tmp_path, "pre_m6.db")
+def test_pre_m6_database_is_adopted_and_upgraded(db_engine: Engine) -> None:
+    engine = db_engine
     _at(engine, "0001_pre_m6")
     _insert_legacy_rows(engine)
 
@@ -109,8 +103,8 @@ def test_pre_m6_database_is_adopted_and_upgraded(tmp_path: Path) -> None:
     assert bool(row[5]) is False
 
 
-def test_m6_database_gains_only_the_file_table(tmp_path: Path) -> None:
-    engine = _engine(tmp_path, "m6.db")
+def test_m6_database_gains_only_the_file_table(db_engine: Engine) -> None:
+    engine = db_engine
     _at(engine, "0002_lessons_durable")
     _insert_legacy_rows(engine)
 
@@ -123,11 +117,11 @@ def test_m6_database_gains_only_the_file_table(tmp_path: Path) -> None:
         assert connection.execute(text("SELECT COUNT(*) FROM lessons")).scalar() == 1
 
 
-def test_an_unrecognised_database_is_refused_not_stamped(tmp_path: Path) -> None:
-    engine = _engine(tmp_path, "bad.db")
+def test_an_unrecognised_database_is_refused_not_stamped(db_engine: Engine) -> None:
+    engine = db_engine
     _at(engine, "0001_pre_m6")
     # Someone recorded head against a schema that is still pre-M6.
-    command.stamp(config_for(str(engine.url)), "0003_lesson_files")
+    command.stamp(config_for(engine.url), "0003_lesson_files")
 
     with pytest.raises(SchemaMismatch) as error:
         ensure_current(engine)
@@ -135,8 +129,8 @@ def test_an_unrecognised_database_is_refused_not_stamped(tmp_path: Path) -> None
     assert "0001_pre_m6" in str(error.value)
 
 
-def test_a_database_missing_base_tables_is_refused(tmp_path: Path) -> None:
-    engine = _engine(tmp_path, "foreign.db")
+def test_a_database_missing_base_tables_is_refused(db_engine: Engine) -> None:
+    engine = db_engine
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE unrelated (id INTEGER PRIMARY KEY)"))
 
@@ -145,12 +139,12 @@ def test_a_database_missing_base_tables_is_refused(tmp_path: Path) -> None:
     assert "missing base tables" in str(error.value)
 
 
-def test_downgrade_to_the_baseline_keeps_the_lesson_row(tmp_path: Path) -> None:
-    engine = _engine(tmp_path, "down.db")
+def test_downgrade_to_the_baseline_keeps_the_lesson_row(db_engine: Engine) -> None:
+    engine = db_engine
     ensure_current(engine)
     _insert_legacy_rows(engine)
 
-    command.downgrade(config_for(str(engine.url)), "0001_pre_m6")
+    command.downgrade(config_for(engine.url), "0001_pre_m6")
 
     columns = {column["name"] for column in inspect(engine).get_columns("lessons")}
     assert "revision" not in columns
@@ -159,7 +153,7 @@ def test_downgrade_to_the_baseline_keeps_the_lesson_row(tmp_path: Path) -> None:
         assert connection.execute(text("SELECT COUNT(*) FROM lessons")).scalar() == 1
 
 
-def test_role_neutral_migration_keeps_every_row(tmp_path: Path) -> None:
+def test_role_neutral_migration_keeps_every_row(db_engine: Engine) -> None:
     """0004 retires the role labels without touching rooms, members or lessons.
 
     This is the migration that had to be written carefully: dropping ``users.role``
@@ -168,7 +162,7 @@ def test_role_neutral_migration_keeps_every_row(tmp_path: Path) -> None:
     membership. So the test seeds a host, a room, a membership and a lesson, then
     asserts all four survive and that no label still claims authority.
     """
-    engine = _engine(tmp_path, "roles.db")
+    engine = db_engine
     _at(engine, "0003_lesson_files")
     _insert_legacy_rows(engine)
     with engine.begin() as connection:
@@ -200,16 +194,16 @@ def test_role_neutral_migration_keeps_every_row(tmp_path: Path) -> None:
 
 
 def test_role_neutral_migration_downgrade_reconstructs_labels_from_ownership(
-    tmp_path: Path,
+    db_engine: Engine,
 ) -> None:
-    engine = _engine(tmp_path, "roles_down.db")
+    engine = db_engine
     _at(engine, "0003_lesson_files")
     _insert_legacy_rows(engine)
     with engine.begin() as connection:
         connection.execute(text(MEMBER_ROW))
     ensure_current(engine)
 
-    command.downgrade(config_for(str(engine.url)), "0003_lesson_files")
+    command.downgrade(config_for(engine.url), "0003_lesson_files")
 
     with engine.connect() as connection:
         # The owner gets the host label back; nobody else does.
@@ -221,7 +215,7 @@ def test_role_neutral_migration_downgrade_reconstructs_labels_from_ownership(
 
 
 def test_existing_accounts_can_still_sign_in_after_the_migration(
-    tmp_path: Path,
+    db_engine: Engine,
 ) -> None:
     """The migration must not disturb credentials.
 
@@ -235,7 +229,7 @@ def test_existing_accounts_can_still_sign_in_after_the_migration(
     from app.auth.security import hash_password, verify_password
 
     password = "StrongPassword123!"
-    engine = _engine(tmp_path, "credentials.db")
+    engine = db_engine
     _at(engine, "0003_lesson_files")
     with engine.begin() as connection:
         connection.execute(
@@ -265,13 +259,13 @@ def test_existing_accounts_can_still_sign_in_after_the_migration(
     assert role == "MEMBER"
 
 
-def test_head_revision_is_what_the_config_reports(tmp_path: Path) -> None:
-    engine = _engine(tmp_path)
-    assert head_revision(config_for(str(engine.url))) == HEAD
+def test_head_revision_is_what_the_config_reports(db_engine: Engine) -> None:
+    engine = db_engine
+    assert head_revision(config_for(engine.url)) == HEAD
 
 
 def test_email_verification_migration_is_additive_and_preserves_every_row(
-    tmp_path: Path,
+    db_engine: Engine,
 ) -> None:
     """0005 adds two columns and two tables, and rewrites nothing.
 
@@ -281,7 +275,7 @@ def test_email_verification_migration_is_additive_and_preserves_every_row(
     lesson and an invitation, then asserts all five survive with their values
     intact and that the new columns hold the safe defaults.
     """
-    engine = _engine(tmp_path, "policy.db")
+    engine = db_engine
     _at(engine, "0004_role_neutral_accounts")
     _insert_legacy_rows(engine)
     with engine.begin() as connection:
@@ -332,9 +326,9 @@ def test_email_verification_migration_is_additive_and_preserves_every_row(
         assert row[1] == '[{"id":"rect-1"}]'
 
 
-def test_a_partially_migrated_verification_schema_is_refused(tmp_path: Path) -> None:
+def test_a_partially_migrated_verification_schema_is_refused(db_engine: Engine) -> None:
     """Half of 0005 is a database to stop on, not to guess about."""
-    engine = _engine(tmp_path, "half.db")
+    engine = db_engine
     _at(engine, "0004_role_neutral_accounts")
     with engine.begin() as connection:
         connection.execute(
@@ -348,7 +342,7 @@ def test_a_partially_migrated_verification_schema_is_refused(tmp_path: Path) -> 
 
 
 def test_graph_annotation_migration_adds_one_column_and_preserves_every_row(
-    tmp_path: Path,
+    db_engine: Engine,
 ) -> None:
     """0006 adds ``lessons.graph_annotations_json`` and nothing else.
 
@@ -358,7 +352,7 @@ def test_graph_annotation_migration_adds_one_column_and_preserves_every_row(
     every room and membership). Every existing lesson must read as "no
     annotations" — a migration cannot invent marks on a graph.
     """
-    engine = _engine(tmp_path, "annotations.db")
+    engine = db_engine
     _at(engine, "0005_email_verification_and_join_policy")
     _insert_legacy_rows(engine)
     with engine.begin() as connection:
@@ -387,7 +381,7 @@ def test_graph_annotation_migration_adds_one_column_and_preserves_every_row(
         assert row[4] == "[]"
 
 
-def test_a_stored_graph_spec_survives_the_annotation_migration(tmp_path: Path) -> None:
+def test_a_stored_graph_spec_survives_the_annotation_migration(db_engine: Engine) -> None:
     """The lesson's graphs must come back byte for byte, not merely non-empty.
 
     The row in the other annotation test stores ``[]``, which would pass even if
@@ -404,7 +398,7 @@ def test_a_stored_graph_spec_survives_the_annotation_migration(tmp_path: Path) -
     )
     stored = json.dumps([spec])
 
-    engine = _engine(tmp_path, "graph_spec.db")
+    engine = db_engine
     _at(engine, "0005_email_verification_and_join_policy")
     with engine.begin() as connection:
         connection.execute(
@@ -418,7 +412,7 @@ def test_a_stored_graph_spec_survives_the_annotation_migration(tmp_path: Path) -
             text(
                 "INSERT INTO rooms (id,room_code,name,subject,owner_id,active,"
                 "board_had_content,created_at) VALUES ('r1','MATH-GRF','Graphs',"
-                "'Mathematics','u1',1,0,'2026-01-01 00:00:00')"
+                "'Mathematics','u1',true,false,'2026-01-01 00:00:00')"
             )
         )
         connection.execute(
@@ -441,14 +435,14 @@ def test_a_stored_graph_spec_survives_the_annotation_migration(tmp_path: Path) -
     assert annotations_json == "[]"
 
 
-def test_migration_preserves_denials_and_revoked_invitations(tmp_path: Path) -> None:
+def test_migration_preserves_denials_and_revoked_invitations(db_engine: Engine) -> None:
     """A host's refusal and a revoked link must outlive the upgrade.
 
     A denial row is what stops a declined account from re-entering through a
     still-valid invitation, so losing it during a migration would silently undo a
     decision a person made. A revoked invitation is the same kind of record.
     """
-    engine = _engine(tmp_path, "denials.db")
+    engine = db_engine
     _at(engine, "0004_role_neutral_accounts")
     _insert_legacy_rows(engine)
     with engine.begin() as connection:
@@ -498,7 +492,7 @@ def test_migration_preserves_denials_and_revoked_invitations(tmp_path: Path) -> 
         assert tuple(denial) == ("r1", "u2", "u1")
 
 
-def test_a_restricted_room_keeps_its_policy_and_allowlist(tmp_path: Path) -> None:
+def test_a_restricted_room_keeps_its_policy_and_allowlist(db_engine: Engine) -> None:
     """A room that chose to restrict itself must stay restricted after an upgrade.
 
     0006 touches only ``lessons``, so this cannot fail today — which is exactly why
@@ -507,7 +501,7 @@ def test_a_restricted_room_keeps_its_policy_and_allowlist(tmp_path: Path) -> Non
     simply start admitting anyone. The verified-email state is checked in the same
     place because it is the other half of the rule.
     """
-    engine = _engine(tmp_path, "policy_survives.db")
+    engine = db_engine
     _at(engine, "0005_email_verification_and_join_policy")
     with engine.begin() as connection:
         connection.execute(
@@ -522,7 +516,7 @@ def test_a_restricted_room_keeps_its_policy_and_allowlist(tmp_path: Path) -> Non
             text(
                 "INSERT INTO rooms (id,room_code,name,subject,owner_id,active,"
                 "board_had_content,created_at,join_domain_policy) VALUES "
-                "('r1','MATH-DOM','Restricted','Mathematics','u1',1,0,"
+                "('r1','MATH-DOM','Restricted','Mathematics','u1',true,false,"
                 "'2026-01-01 00:00:00','EMAIL_DOMAIN')"
             )
         )
@@ -559,7 +553,7 @@ def test_a_restricted_room_keeps_its_policy_and_allowlist(tmp_path: Path) -> Non
         )
 
 
-def test_cascades_still_fire_on_the_migrated_schema(tmp_path: Path) -> None:
+def test_cascades_still_fire_on_the_migrated_schema(db_engine: Engine) -> None:
     """Deleting a room must still take everything that belonged to it.
 
     This is the behaviour the SQLite rebuild hazard was about, so it is asserted
@@ -567,7 +561,7 @@ def test_cascades_still_fire_on_the_migrated_schema(tmp_path: Path) -> None:
     room removes its members, invitations, denials, allowed domains, lesson and
     the lesson's files — while the accounts themselves stay.
     """
-    engine = _engine(tmp_path, "cascade.db")
+    engine = db_engine
     ensure_current(engine)
     with engine.begin() as connection:
         connection.execute(
@@ -582,14 +576,14 @@ def test_cascades_still_fire_on_the_migrated_schema(tmp_path: Path) -> None:
             text(
                 "INSERT INTO rooms (id,room_code,name,subject,owner_id,active,"
                 "board_had_content,created_at) VALUES ('r1','MATH-CAS','Cascade',"
-                "'Mathematics','u1',1,0,'2026-01-01 00:00:00')"
+                "'Mathematics','u1',true,false,'2026-01-01 00:00:00')"
             )
         )
         connection.execute(
             text(
                 "INSERT INTO room_members (id,room_id,user_id,role,admission_status,"
                 "can_view,can_write,can_highlight,joined_at) VALUES ('m1','r1','u2',"
-                "'MEMBER','ADMITTED',1,0,1,'2026-01-01 00:00:00')"
+                "'MEMBER','ADMITTED',true,false,true,'2026-01-01 00:00:00')"
             )
         )
         connection.execute(
@@ -622,8 +616,9 @@ def test_cascades_still_fire_on_the_migrated_schema(tmp_path: Path) -> None:
             text(
                 "INSERT INTO lesson_files (id,lesson_id,file_id,mime_type,byte_size,"
                 "content,created_at) VALUES ('f1','l1','file-1','image/png',3,"
-                "X'010203','2026-01-01 00:00:00')"
-            )
+                " :content,'2026-01-01 00:00:00')"
+            ),
+            {"content": bytes([1, 2, 3])},
         )
 
     with engine.begin() as connection:
@@ -646,9 +641,9 @@ def test_cascades_still_fire_on_the_migrated_schema(tmp_path: Path) -> None:
         assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar() == 2
 
 
-def test_foreign_keys_are_enforced_on_the_migrated_schema(tmp_path: Path) -> None:
+def test_foreign_keys_are_enforced_on_the_migrated_schema(db_engine: Engine) -> None:
     """A membership for a room that does not exist must be refused, not stored."""
-    engine = _engine(tmp_path, "fk.db")
+    engine = db_engine
     ensure_current(engine)
     with pytest.raises(IntegrityError):
         with engine.begin() as connection:
@@ -656,7 +651,87 @@ def test_foreign_keys_are_enforced_on_the_migrated_schema(tmp_path: Path) -> Non
                 text(
                     "INSERT INTO room_members (id,room_id,user_id,role,"
                     "admission_status,can_view,can_write,can_highlight,joined_at)"
-                    " VALUES ('m1','missing','missing','MEMBER','ADMITTED',1,0,1,"
+                    " VALUES ('m1','missing','missing','MEMBER','ADMITTED',true,false,true,"
                     "'2026-01-01 00:00:00')"
                 )
             )
+
+
+@pytest.mark.parametrize("revision", [
+    "0001_pre_m6",
+    "0002_lessons_durable",
+    "0003_lesson_files",
+    "0004_role_neutral_accounts",
+    "0005_email_verification_and_join_policy",
+    HEAD,
+])
+def test_each_shipped_revision_preserves_lessons_and_ownership(db_engine: Engine, revision: str) -> None:
+    _at(db_engine, revision)
+    _insert_legacy_rows(db_engine)
+    with db_engine.begin() as connection:
+        connection.execute(text(MEMBER_ROW))
+        connection.execute(text(
+            "INSERT INTO room_invitations (id, room_id, token_hash, created_by, expires_at, created_at)"
+            " VALUES ('i1','r1','fixture-digest','u1','2030-01-01','2026-01-01')"
+        ))
+        connection.execute(text(
+            "INSERT INTO room_join_denials (id, room_id, user_id, denied_by, denied_at)"
+            " VALUES ('d1','r1','u1','u1','2026-01-02')"
+        ))
+        connection.execute(text("UPDATE lessons SET graphs_json=:value"), {"value": '[{"id":"g1"}]'})
+        if revision >= "0003":
+            connection.execute(text(
+                "INSERT INTO lesson_files (id,lesson_id,file_id,mime_type,byte_size,content,created_at)"
+                " VALUES ('f1','l1','file-1','image/png',3,:content,'2026-01-01')"
+            ), {"content": b"png"})
+        if revision >= "0005":
+            connection.execute(text("UPDATE users SET email_verified_at='2026-01-01'"))
+            connection.execute(text("UPDATE rooms SET join_domain_policy='EMAIL_DOMAIN'"))
+            connection.execute(text(
+                "INSERT INTO room_allowed_domains (id,room_id,domain) VALUES ('a1','r1','example.edu')"
+            ))
+        if revision == HEAD:
+            connection.execute(text("UPDATE lessons SET graph_annotations_json=:value"),
+                               {"value": '[{"id":"mark-1"}]'})
+
+    assert ensure_current(db_engine) == HEAD
+    assert ensure_current(db_engine) == HEAD
+    with db_engine.connect() as connection:
+        assert connection.execute(text("SELECT id, password_hash FROM users")).one() == ("u1", "h")
+        assert connection.scalar(text("SELECT owner_id FROM rooms")) == "u1"
+        assert bool(connection.scalar(text("SELECT can_write FROM room_members"))) is True
+        assert connection.scalar(text("SELECT token_hash FROM room_invitations")) == "fixture-digest"
+        assert connection.scalar(text("SELECT id FROM room_join_denials")) == "d1"
+        assert connection.execute(text(
+            "SELECT board_state_json, equations_json, graphs_json, graph_annotations_json, archived FROM lessons"
+        )).one() == (
+            '[{"id":"rect-1"}]', '[{"id":"eq-1"}]', '[{"id":"g1"}]',
+            '[{"id":"mark-1"}]' if revision == HEAD else "[]", False,
+        )
+        assert connection.scalar(text("SELECT content FROM lesson_files")) == (b"png" if revision >= "0003" else None)
+        verified = connection.scalar(text("SELECT email_verified_at FROM users"))
+        policy = connection.scalar(text("SELECT join_domain_policy FROM rooms"))
+        if revision >= "0005":
+            assert verified is not None and str(verified).startswith("2026-01-01")
+            assert policy == "EMAIL_DOMAIN"
+            assert connection.scalar(text("SELECT domain FROM room_allowed_domains")) == "example.edu"
+        else:
+            assert verified is None
+            assert policy == "OPEN"
+
+
+def test_head_with_missing_index_refuses_startup(db_engine: Engine) -> None:
+    ensure_current(db_engine)
+    with db_engine.begin() as connection:
+        connection.execute(text("DROP INDEX ix_rooms_room_code"))
+    with pytest.raises(SchemaMismatch, match="schema drift"):
+        ensure_current(db_engine)
+
+
+def test_disposable_downgrade_then_reupgrade(db_engine: Engine) -> None:
+    ensure_current(db_engine)
+    _insert_legacy_rows(db_engine)
+    command.downgrade(config_for(db_engine.url), "0004_role_neutral_accounts")
+    assert ensure_current(db_engine) == HEAD
+    with db_engine.connect() as connection:
+        assert connection.scalar(text("SELECT title FROM lessons")) == "Legacy lesson"

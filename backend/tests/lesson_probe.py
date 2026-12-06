@@ -1,17 +1,16 @@
 """Standalone probe used by the restart test.
 
-Runs in a *fresh* interpreter against the same SQLite file, so the assertions in
+Runs in a *fresh* interpreter against the same isolated database, so the assertions in
 ``test_lesson_restart.py`` prove the board reached disk rather than a process
 dictionary. Invoked as::
 
-    python lesson_probe.py save|load <database-url>
+    python lesson_probe.py save|load with DATABASE_URL set
 
 It prints a single JSON line on stdout and exits non-zero on failure.
 """
 
 import base64
 import json
-import os
 from pathlib import Path
 import sys
 
@@ -40,6 +39,7 @@ PNG_DATA_URL = "data:image/png;base64," + base64.b64encode(PNG_1X1).decode()
 def main() -> int:
     from fastapi.testclient import TestClient
 
+    from app.database.session import engine
     from app.main import app
 
     with TestClient(app) as client:
@@ -48,7 +48,7 @@ def main() -> int:
                 "/auth/register",
                 json={"name": "Restart Teacher", "email": EMAIL, "password": PASSWORD},
             )
-            if registered.status_code not in (201, 409):
+            if registered.status_code != 201:
                 print(json.dumps({"error": registered.text}), flush=True)
                 return 1
 
@@ -59,6 +59,7 @@ def main() -> int:
             headers = {"Authorization": f"Bearer {token}"}
 
             room = client.post("/rooms", json={"name": ROOM_NAME}, headers=headers)
+            assert room.status_code == 201
             code = room.json()["room_code"]
 
             saved = client.put(
@@ -66,6 +67,14 @@ def main() -> int:
                 json={"elements": ELEMENTS, "equations": [], "notes": "", "base_revision": 0},
                 headers=headers,
             )
+            assert client.get(f"/rooms/{code}/lesson").status_code == 401
+            outsider = client.post(
+                "/auth/register",
+                json={"name": "Outsider", "email": "outsider@example.net", "password": PASSWORD},
+            )
+            assert outsider.status_code == 201
+            outsider_headers = {"Authorization": f"Bearer {outsider.json()['access_token']}"}
+            assert client.get(f"/rooms/{code}/lesson", headers=outsider_headers).status_code == 404
             uploaded = client.post(
                 f"/rooms/{code}/lesson/files",
                 json={"file_id": "probe-file", "data_url": PNG_DATA_URL},
@@ -74,6 +83,7 @@ def main() -> int:
             print(
                 json.dumps(
                     {
+                        "dialect": engine.dialect.name,
                         "room_code": code,
                         "revision": saved.json().get("revision"),
                         "status": saved.status_code,

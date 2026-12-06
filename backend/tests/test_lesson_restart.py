@@ -2,7 +2,7 @@
 
 These two tests deliberately avoid the in-memory TestClient fixture for the
 storage assertion: the write happens in one interpreter and the read in another,
-sharing only a SQLite file on disk.
+sharing only a database.
 """
 
 import json
@@ -12,9 +12,8 @@ import secrets
 import subprocess
 import sys
 
-from sqlalchemy import inspect, text
+from sqlalchemy import Engine, inspect, text
 
-from app.database.session import build_engine, init_db
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 PROBE = Path(__file__).resolve().parent / "lesson_probe.py"
@@ -29,7 +28,7 @@ def _run_probe(mode: str, database_url: str) -> dict:
         "APP_ENV": "development",
     }
     result = subprocess.run(
-        [sys.executable, str(PROBE), mode, database_url],
+        [sys.executable, str(PROBE), mode],
         cwd=str(BACKEND_DIR),
         env=env,
         capture_output=True,
@@ -44,16 +43,17 @@ def _run_probe(mode: str, database_url: str) -> dict:
     return payload
 
 
-def test_lesson_survives_a_fresh_process(tmp_path: Path) -> None:
-    db_file = tmp_path / "restart.db"
-    url = f"sqlite:///{db_file}"
+def test_lesson_survives_a_fresh_process(db_engine: Engine, db_dialect: str) -> None:
+    url = db_engine.url.render_as_string(hide_password=False)
 
     saved = _run_probe("save", url)
+    assert saved["dialect"] == db_dialect
     assert saved["status"] == 200, saved
+    assert saved["file_status"] in (200, 201), saved
     assert saved["revision"] == 1
 
     # The first process is gone by now. A brand-new interpreter reads the board
-    # back from the file alone.
+    # back from the database alone.
     loaded = _run_probe("load", url)
     assert loaded["status"] == 200, loaded
     assert loaded["revision"] == 1
@@ -67,7 +67,7 @@ def test_lesson_survives_a_fresh_process(tmp_path: Path) -> None:
     assert loaded["file_mime"] == "image/png"
 
 
-def test_migration_upgrades_an_existing_lessons_table(tmp_path: Path) -> None:
+def test_migration_upgrades_an_existing_lessons_table(db_engine: Engine) -> None:
     """The pre-M6 table must gain the new columns without losing its rows.
 
     Alembic owns this now; the migration suite covers the full matrix. This test
@@ -78,9 +78,8 @@ def test_migration_upgrades_an_existing_lessons_table(tmp_path: Path) -> None:
 
     from app.database.migrations import config_for, ensure_current
 
-    db_file = tmp_path / "legacy.db"
-    engine = build_engine(f"sqlite:///{db_file}")
-    command.upgrade(config_for(str(engine.url)), "0001_pre_m6")
+    engine = db_engine
+    command.upgrade(config_for(engine.url), "0001_pre_m6")
 
     with engine.begin() as conn:
         conn.execute(
@@ -93,7 +92,7 @@ def test_migration_upgrades_an_existing_lessons_table(tmp_path: Path) -> None:
             text(
                 "INSERT INTO rooms (id,room_code,name,subject,owner_id,active,"
                 "board_had_content,created_at)"
-                " VALUES ('r1','MATH-OLD','Legacy','Mathematics','u1',1,0,"
+                " VALUES ('r1','MATH-OLD','Legacy','Mathematics','u1',true,false,"
                 "'2026-01-01 00:00:00')"
             )
         )

@@ -1,7 +1,6 @@
 """Regression tests for the Batch 2.1 authentication/authorization hardening."""
 
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 import secrets
 
 from fastapi import HTTPException
@@ -19,7 +18,7 @@ from app.core.config import (
     settings,
 )
 from app.database.models import Room, RoomMember, User
-from app.database.session import Base, build_engine
+from app.database.session import init_db
 from app.permissions.service import can_member_write, get_room_member, require_room_host
 
 from api_helpers import join_with_invite, register_account
@@ -213,15 +212,15 @@ def test_unknown_user_and_wrong_password_are_indistinguishable(client: TestClien
 # ---------------------------------------------------------------------------
 
 
-def test_non_owner_with_educator_role_cannot_act_as_host(tmp_path: Path) -> None:
+def test_non_owner_with_educator_role_cannot_act_as_host(db_engine) -> None:
     """A member row claiming EDUCATOR must not confer host powers.
 
     The legacy ``role`` label is still written here on purpose: accounts are
     role-neutral now, so the only thing that may grant host authority is
     ``Room.owner_id``. Both rows say "EDUCATOR" and the impostor is still refused.
     """
-    engine = build_engine(f"sqlite:///{tmp_path / 'authz.db'}")
-    Base.metadata.create_all(bind=engine)
+    engine = db_engine
+    init_db(engine)
     TestingSessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
     with TestingSessionLocal() as db:
