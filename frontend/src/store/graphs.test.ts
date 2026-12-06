@@ -1,3 +1,4 @@
+import { createDefaultScene3D } from '../graph3d/spec.ts'
 import { describe, expect, it } from 'vitest'
 import {
   applyCreatedGraph,
@@ -150,6 +151,20 @@ describe('lesson signature', () => {
       },
     }
     expect(graphSignature([hidden])).not.toBe(graphSignature([base]))
+  })
+
+  it('registers 3D expression, slice and placement edits for autosave', () => {
+    const scene = createDefaultScene3D()
+    const revised = structuredClone(scene)
+    const surface = revised.definition.objects[0]
+    if (surface.kind !== 'surface') throw new Error('Expected a default surface')
+    surface.expression = 'sqrt(4-x^2-y^2)'
+    expect(graphSignature([revised])).not.toBe(graphSignature([scene]))
+    const withSlice = structuredClone(scene)
+    withSlice.definition.slices = [{ id: 'slice1', axis: 'x', value: -1, color: '#dc2626', visible: true }]
+    expect(graphSignature([withSlice])).not.toBe(graphSignature([scene]))
+    expect(graphSignature([{ ...scene, placement: { ...scene.placement, x: 20 } }]))
+      .not.toBe(graphSignature([scene]))
   })
 
   it('is stable for an unchanged graph', () => {

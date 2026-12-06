@@ -165,6 +165,9 @@ export function nextZIndex(graphs: readonly AnyGraphSpec[]): number {
 export function graphSignature(graphs: readonly AnyGraphSpec[]): string {
   return graphs
     .map((graph) => {
+      if (isScene3DSpec(graph)) {
+        return JSON.stringify([graph.id, graph.kind, graph.schemaVersion, graph.definition, graph.placement])
+      }
       if (!isGraphSpec(graph)) return `${graph.id}:opaque`
       const curves = graph.definition.curves
         .map(

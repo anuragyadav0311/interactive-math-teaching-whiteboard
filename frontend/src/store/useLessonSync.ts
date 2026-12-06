@@ -284,7 +284,7 @@ export function useLessonSync({
           // No saved copy yet: the first change creates one from revision 0.
           baseRevisionRef.current = 0
           const liveScene = getSceneRef.current()
-          if (hasLiveContentRef.current()) {
+          if (hasLiveContentRef.current() || liveScene.graphs.length > 0) {
             // The board already has content but nothing was ever saved: a
             // student drew before this page opened, or the first autosave never
             // landed. Recording the current signature as "saved" would strand

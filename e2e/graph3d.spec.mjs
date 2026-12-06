@@ -349,15 +349,16 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   // ----------------------------------------------------------- picking
   // Click the middle of the frame, where the paraboloid is. A hit must produce a
   // readout with three coordinates.
+  const beforePick = await page.evaluate('window.__frames()')
   await page.evaluate('window.__clickAria("Reset 3D camera")')
-  await sleep(120)
+  await framesAdvance(page, beforePick + 1)
   await click(page, centre)
-  await sleep(150)
   const picked = await page.evaluate('window.__cards()[0].readout')
   const coordinates = (picked || '').match(/\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)/)
+  const [px, py, pz] = coordinates ? coordinates.slice(1).map(Number) : [NaN, NaN, NaN]
   report.check(
-    'clicking the surface returns a coordinate',
-    coordinates !== null,
+    'surface picking evaluates the height at the approximate position',
+    /Surface sample.*≈/.test(picked || '') && Math.abs(px ** 2 + py ** 2 - pz) < 0.004,
     picked || 'no readout',
   )
 
@@ -597,8 +598,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     cross.note.trim() || 'no note',
   )
 
-  // An x slice is exact, and the label has to say so — that is the difference the
-  // brief asks to be visible rather than buried.
+  // An x slice directly evaluates the expression at each sample.
   await page.evaluate(`
     (() => {
       const card = document.querySelector('[data-graph3d-card]')
@@ -619,8 +619,8 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     )
   `)
   report.check(
-    'an x slice is labelled exact, a z slice is not',
-    exactness.some((note) => /exact/i.test(note)) && exactness.some((note) => /grid/i.test(note)),
+    'vertical sections label direct samples and level sets label interpolation',
+    exactness.some((note) => /expression samples/i.test(note)) && exactness.some((note) => /approximate grid/i.test(note)),
     exactness.join(' / ') || 'no notes',
   )
 
@@ -828,8 +828,127 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     `${afterReload.length} card(s) after reload`,
   )
 
+  await checkMathematicalPicks(page, participant, stack, room, report)
   await participant.close()
   await page.close()
+}
+
+async function checkMathematicalPicks(page, participant, stack, room, report) {
+  await page.waitFor('window.__cards()[0]?.status === "ready"', { label: 'the reopened renderer' })
+  await page.evaluate('window.__clickAria("Edit 3D graph")')
+  await page.waitFor('window.__editor()?.objects === 1', { label: 'the saved surface editor' })
+
+  const set = (selector, value) =>
+    page.evaluate(`window.__setValue(${JSON.stringify(selector)}, ${JSON.stringify(value)})`)
+  const setLabel = (label, value) => set(`[aria-label="${label}"]`, value)
+  const setDomain = async (object, bounds) => {
+    for (const [index, axis] of ['X minimum', 'X maximum', 'Y minimum', 'Y maximum'].entries()) {
+      await setLabel(`${axis} for ${object}`, bounds[index])
+    }
+  }
+
+  const surfaceExpression = '2-(x+1.5)^2-(y-1.5)^2'
+  await set('.graph3d-object .graph-text-input-mono', surfaceExpression)
+  await setDomain('surface 1', [-2.5, -0.5, 0.5, 2.5])
+  // Low resolution makes the mesh/expression distinction measurable.
+  await setLabel('Resolution for surface 1', 8)
+  await page.evaluate('window.__clickAria("Add plane")')
+  await page.waitFor('window.__editor()?.objects === 2', { label: 'the plane row' })
+  await setLabel('Expression for plane 2 (in x, y)', 'x^2+y^2')
+  const rejection = await page.evaluate('window.__editor()')
+  report.check('the plane editor rejects a nonlinear expression and offers conversion',
+    rejection.saveDisabled && rejection.errors.some((error) => /affine/i.test(error)))
+  await setLabel('Expression for plane 2 (in x, y)', '1+x/4-y/4')
+  await setDomain('plane 2', [0.5, 2.5, 0.5, 2.5])
+
+  await page.evaluate('window.__clickAria("Add curve")')
+  await page.waitFor('window.__editor()?.objects === 3', { label: 'the curve row' })
+  await setLabel('x(t) for curve 3 (in t)', 't')
+  await setLabel('y(t) for curve 3 (in t)', '-1.5')
+  await setLabel('z(t) for curve 3 (in t)', '1')
+  await setLabel('t maximum for curve 3', -0.5)
+  await setLabel('t minimum for curve 3', -2.5)
+
+  await page.evaluate('window.__clickAria("Add point")')
+  await page.waitFor('window.__editor()?.objects === 4', { label: 'the point row' })
+  await setLabel('x(t) for point 4 (a constant)', '1.5')
+  await setLabel('y(t) for point 4 (a constant)', '-1.5')
+  await setLabel('z(t) for point 4 (a constant)', '3')
+  await page.evaluate('window.__clickAria("Add slice x = c")')
+  await page.waitFor(`document.querySelector('[aria-label="Slice 1 exact value"]') !== null`, { label: 'the new slice value input' })
+  await setLabel('Slice 1 exact value', -1.5)
+  await page.waitFor('window.__editor()?.saveDisabled === false', { label: 'the mathematical picking fixture' })
+  await page.evaluate('window.__clickText("Save changes")')
+  await page.waitFor('window.__editor() === null', { label: 'save the mathematical picking fixture' })
+  await page.waitFor('document.querySelector("[data-graph3d-cross] .graph3d-cross-line") !== null', {
+    label: 'the host draws the fixture cross-section',
+  })
+  const lesson = `${stack.apiUrl}/rooms/${room.id}/lesson`
+  const saved = (kind) => `fetch(${JSON.stringify(lesson)}, {
+    headers: { Authorization: 'Bearer ' + localStorage.getItem('math-classroom-auth-token-v1') },
+  }).then(async (res) => {
+    if (!res.ok) return false
+    const graph = (await res.json()).graphs?.find((item) => item.id === window.__cards()[0]?.id)
+    const { objects, slices } = graph?.definition ?? {}
+    return objects?.length === 4 && objects[0]?.expression === ${JSON.stringify(surfaceExpression)} &&
+      objects[1]?.kind === ${JSON.stringify(kind)} && slices?.[0]?.value === -1.5
+  })`
+  await page.evaluate('window.__clickText("Save now")')
+  await page.waitFor(saved('plane'), { label: 'the stored 3D objects and slice', timeoutMs: 20_000 })
+
+  await participant.waitFor('document.querySelector("[data-graph3d-cross] .graph3d-cross-line") !== null', {
+    label: 'the participant receives the new slice geometry',
+  })
+
+  // Reset to the stored default camera, then look down the z axis. The 0.001
+  // radian pole offset moves these targets by less than one pixel.
+  const priorFrame = await page.evaluate('window.__frames()')
+  await page.evaluate('window.__clickAria("Reset 3D camera")')
+  await page.evaluate('window.__clickAria("Top view")')
+  await page.evaluate('window.__clickAria("Switch to orthographic")')
+  await page.waitFor('window.__cards()[0].projection === "orthographic"', { label: 'the orthographic top view' })
+  await framesAdvance(page, priorFrame + 1)
+  const box = await page.evaluate(`(() => {
+    const { left, top, width, height } = window.__canvas().getBoundingClientRect()
+    return { left, top, width, height }
+  })()`)
+  const pixelsPerUnit = box.height / (2 * Math.hypot(8, -8, 6) * Math.tan(Math.PI / 8))
+  for (const target of [
+    { kind: 'Surface sample', x: -2, y: 1.8, z: 1.66, tolerance: 0.06 },
+    { kind: 'Plane sample', x: 1.8, y: 1.4, z: 1.1, tolerance: 0.03 },
+    { kind: 'Curve', x: -1.4, y: -1.5, z: 1, tolerance: 0.02 },
+    { kind: 'Point', x: 1.5, y: -1.5, z: 3, tolerance: 0.001 },
+    { kind: 'Cross-section', x: -1.5, y: 1.65, z: 1.978, tolerance: 0.03 },
+  ]) {
+    await click(page, {
+      x: box.left + box.width / 2 + target.x * pixelsPerUnit,
+      y: box.top + box.height / 2 - target.y * pixelsPerUnit,
+    })
+    const readout = await page.evaluate('window.__cards()[0].readout')
+    const match = readout?.match(/\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)/)
+    const expected = [target.x, target.y, target.z]
+    report.check(`renders and picks a ${target.kind.toLowerCase()} with qualified coordinates`,
+      readout?.startsWith(`${target.kind} ≈`) && match &&
+        match.slice(1).every((value, index) => Math.abs(Number(value) - expected[index]) < target.tolerance),
+      readout ?? 'no readout')
+  }
+
+  await page.evaluate('window.__clickAria("Edit 3D graph")')
+  await page.waitFor('window.__editor()?.objects === 4', { label: 'the stored fixture editor' })
+  await setLabel('Expression for plane 2 (in x, y)', 'x^2+y^2')
+  const converted = await page.evaluate('window.__clickText("Convert to surface", ".graph-editor-dialog")')
+  if (converted) {
+    await page.waitFor('window.__editor()?.saveDisabled === false', { label: 'an admissible converted surface' })
+    report.check('plane conversion preserves the expression and domain',
+      await page.evaluate(`document.querySelector('[aria-label="Expression for surface 2 (in x, y)"]').value === 'x^2+y^2' &&
+        document.querySelector('[aria-label="X minimum for surface 2"]').value === '0.5'`))
+    await page.evaluate('window.__clickText("Save changes")')
+    await page.waitFor('window.__editor() === null', { label: 'save the converted surface' })
+    await page.evaluate('window.__clickText("Save now")')
+    await page.waitFor(saved('surface'), { label: 'the converted object in the persisted lesson', timeoutMs: 20_000 })
+  } else {
+    report.check('plane conversion preserves the expression and domain', false, 'conversion was unavailable')
+  }
 }
 
 /** Sign in by writing the token the app's own login writes, as the other suites do. */
