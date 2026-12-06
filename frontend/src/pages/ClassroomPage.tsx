@@ -1425,6 +1425,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
     const sequence = ++authority.sequence
     pendingAnnotationActions.current.set(sequence, operation)
+    refreshAnnotationHistory((value) => value + 1)
     const sent = socket.sendAnnotationCommand({
       lease: authority.lease, sequence, baseRevision: operation.revision,
       action: operation.action, annotationId: operation.id,
@@ -1473,6 +1474,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }
 
   const annotationEditing = {
+    isPending: (id: string) => [...pendingAnnotationActions.current.values()].some((entry) => entry.id === id),
     canManage: (mark: GraphAnnotation) => canEditGraphObjects && (isHostView || mark.authorId === currentUser.id),
     edit: handleEditGraphAnnotation,
     canUndo: (graphId: string) => Boolean(annotationHistory.current.peek(graphId, 'undo')),

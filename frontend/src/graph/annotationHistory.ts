@@ -84,6 +84,7 @@ export class AnnotationHistory {
 
 export interface AnnotationEditing {
   canManage: (mark: GraphAnnotation) => boolean
+  isPending: (id: string) => boolean
   edit: (before: GraphAnnotation, draft: AnnotationDraft) => void
   canUndo: (graphId: string) => boolean
   canRedo: (graphId: string) => boolean

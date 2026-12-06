@@ -421,12 +421,12 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   const beforeLaser = await teacher.evaluate('window.__g.annotations().length')
   await ensureAnnotating(teacher)
   const laserButton = await teacher.evaluate('window.__g.clickTool("Laser pointer")')
-  await sleep(150)
+  await teacher.waitFor('window.__g.toolButton("Laser pointer").getAttribute("aria-pressed") === "true"', { label: 'laser mode' })
   const laserFrom = await teacher.evaluate('window.__g.at(0.4, 0.6)')
   const laserTo = await teacher.evaluate('window.__g.at(0.65, 0.45)')
   await teacher.drag(laserFrom, laserTo, 6)
   const laserSeen = await teacher.evaluate('window.__g.laserLines()')
-  await sleep(1400)
+  await teacher.waitFor('window.__g.laserLines() === 0', { label: 'the temporary laser fades' })
   const laserGone = await teacher.evaluate('window.__g.laserLines()')
   const afterLaser = await teacher.evaluate('window.__g.annotations().length')
   report.check(
@@ -581,6 +581,7 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   const editedId = await checkAnnotationEditing(teacher, student, stack, room, report)
   await checkRevokedGesture(teacher, student, stack, room, teacherToken, participantToken, report)
   await checkBoardInk(teacher, report)
+  await checkGraphEquationOverlap(teacher, report)
 
   // ------------------------------- 14. reload restores the saved annotations
   await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
@@ -638,12 +639,15 @@ async function checkAnnotationEditing(teacher, student, stack, room, report) {
   })()`)
   await click('Select annotation')
   await teacher.drag(selectedFrom, { x: selectedFrom.x + 30, y: selectedFrom.y + 12 }, 8)
-  await teacher.waitFor('document.querySelector("form[aria-label=\\"Edit selected annotation\\"]") !== null', { label: 'the selected mark editor' })
+  await teacher.waitFor(`Number(document.querySelector(${JSON.stringify(selector)})?.dataset.annotationRevision) >= 2 &&
+    document.querySelector('[aria-label="Edit annotation text"]')?.disabled === false`, {
+    label: 'authoritative move and ready mark editor',
+  })
 
   await teacher.evaluate(`window.__setValue('[aria-label="Edit annotation text"]', 'Edited and saved')`)
   await teacher.evaluate(`window.__setValue('[aria-label="Annotation colour"]', '#dc2626')`)
   await teacher.evaluate(`window.__setValue('[aria-label="Annotation width"]', '18')`)
-  await teacher.evaluate('window.__clickText("Apply", ".graph-annotation-selection")')
+  await teacher.evaluate('window.__clickText("Apply", ".graph-annotation-selection button")')
   await student.waitFor(markText(id, 'Edited and saved'), { label: 'participant sees the edit' })
   const moved = await teacher.evaluate(`(() => {
     const mark = document.querySelector(${JSON.stringify(selector)})
@@ -659,7 +663,7 @@ async function checkAnnotationEditing(teacher, student, stack, room, report) {
   await student.waitFor(markText(id, 'Edited and saved'), { label: 'participant sees annotation redo' })
   report.check('annotation undo and redo affect the selected mark in both browsers', true)
 
-  await teacher.evaluate('window.__clickText("Delete mark", ".graph-annotation-selection")')
+  await teacher.evaluate('window.__clickText("Delete mark", ".graph-annotation-selection button")')
   await student.waitFor(`document.querySelector(${JSON.stringify(selector)}) === null`, { label: 'participant sees the deleted mark' })
   await click('Undo annotation')
   await student.waitFor(markText(id, 'Edited and saved'), { label: 'participant sees the same id restored' })
@@ -689,10 +693,10 @@ async function checkBoundaryHighlights(student, host, report) {
   })()`)
   const strokeCount = 'document.querySelectorAll(\'[data-board-stroke="highlighter"]\').length'
   const before = await host.evaluate(strokeCount)
-  await student.drag(points.outside, points.inside, 10)
+  await student.drag(points.outside, points.inside, 4)
   await host.waitFor(`${strokeCount} > ${before}`, { label: 'board-to-graph highlight visible in the plot' })
   const middle = await host.evaluate(strokeCount)
-  await student.drag(points.inside, points.outside, 10)
+  await student.drag(points.inside, points.outside, 4)
   await host.waitFor(`${strokeCount} > ${middle}`, { label: 'graph-to-board highlight visible in the plot' })
   const crosses = await host.evaluate(`[...document.querySelectorAll('[data-board-stroke="highlighter"]')].every((node) => {
     const box = node.getBBox()
@@ -747,6 +751,32 @@ async function checkBoardInk(teacher, report) {
   })()`)
   report.check('board pen crosses the plot and graph controls keep their hit targets', controls)
   await teacher.evaluate(`document.querySelector('[data-testid="toolbar-selection"]')?.click()`)
+}
+
+async function checkGraphEquationOverlap(teacher, report) {
+  await teacher.evaluate('window.__clickText("+ Equation")')
+  await teacher.waitFor('document.querySelector("#equation-raw-latex") !== null', { label: 'the equation editor' })
+  await teacher.evaluate(`window.__setValue('#equation-raw-latex', 'x^2+1')`)
+  await teacher.evaluate('window.__clickText("Add to Board", "dialog[open] button")')
+  await teacher.waitFor('document.querySelector(".equation-card") !== null', { label: 'the placed equation' })
+  const geometry = await teacher.evaluate(`(() => {
+    const equation = document.querySelector(".equation-card").getBoundingClientRect()
+    const graph = window.__g.card().getBoundingClientRect()
+    const handle = document.querySelector(".graph-drag-handle").getBoundingClientRect()
+    const from = { x: handle.left + handle.width / 2, y: handle.top + handle.height / 2 }
+    return { from, to: { x: from.x + equation.left + equation.width / 2 - graph.left - graph.width / 2,
+      y: from.y + equation.top + equation.height / 2 - graph.top - graph.height / 2 } }
+  })()`)
+  await teacher.drag(geometry.from, geometry.to, 4)
+  await teacher.waitFor(`(() => {
+    const equation = document.querySelector(".equation-card").getBoundingClientRect()
+    const graph = window.__g.card().getBoundingClientRect()
+    const x = equation.left + equation.width / 2
+    const y = equation.top + equation.height / 2
+    return x > graph.left && x < graph.right && y > graph.top && y < graph.bottom &&
+      document.elementFromPoint(x, y)?.closest('[data-graph-id]') === window.__g.card()
+  })()`, { label: 'the plot stays visible and interactive above the overlapped equation' })
+  report.check('a graph can overlap an equation without hidden equation input capture', true)
 }
 
 // ------------------------------------------------------------------ helpers
@@ -859,11 +889,14 @@ async function drawMark(page, toolLabel, from, to) {
   if (!(await ensureAnnotating(page))) return
   const selected = await page.evaluate(`window.__g.clickTool(${JSON.stringify(toolLabel)})`)
   if (!selected) return
-  await sleep(120)
+  await page.waitFor(`window.__g.toolButton(${JSON.stringify(toolLabel)})?.getAttribute("aria-pressed") === "true"`, {
+    label: `the ${toolLabel} tool`,
+  })
+  const count = await page.evaluate('window.__g.annotations().length')
   const start = await page.evaluate(`window.__g.at(${from.fx}, ${from.fy})`)
   const end = await page.evaluate(`window.__g.at(${to.fx}, ${to.fy})`)
   await page.drag(start, end, 4)
-  await sleep(320)
+  await page.waitFor(`window.__g.annotations().length > ${count}`, { label: `the confirmed ${toolLabel} mark` })
 }
 
 /**
@@ -876,7 +909,7 @@ async function drawText(page, text, at) {
   if (!(await ensureAnnotating(page))) return false
   const selected = await page.evaluate('window.__g.clickTool("Text label")')
   if (!selected) return false
-  await sleep(120)
+  await page.waitFor('window.__g.toolButton("Text label")?.getAttribute("aria-pressed") === "true"', { label: 'text label mode' })
   const point = await page.evaluate(`window.__g.at(${at.fx}, ${at.fy})`)
   await page.click(point.x, point.y)
   const ready = await page
@@ -892,7 +925,8 @@ async function drawText(page, text, at) {
   )
   if (!typed) return false
   await page.key('Enter')
-  await sleep(320)
+  await page.waitFor(`window.__g.annotations().some((mark) => mark.kind === "text" &&
+    mark.path === ${JSON.stringify(text)})`, { label: 'the confirmed annotation label' })
   return true
 }
 
@@ -933,12 +967,12 @@ async function highlightOverGraph(page, hostPage) {
     })()
   `)
   if (!started) return { sent: false, visibleToHost: false, drawn: 0 }
-  await sleep(300)
+  await page.waitFor('document.querySelector(".graph-board-layer.is-passthru") !== null', { label: 'board highlighter mode' })
 
   const start = await page.evaluate('window.__g.at(0.35, 0.55)')
   const end = await page.evaluate('window.__g.at(0.6, 0.62)')
-  await page.drag(start, end, 10)
-  await sleep(900)
+  await page.drag(start, end, 4)
+  await page.waitFor('document.querySelector("[data-my-highlight]") !== null', { label: 'local graph highlight' })
 
   const drawn = await page.evaluate(
     "document.querySelectorAll('[data-my-highlight]').length",

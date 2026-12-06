@@ -400,6 +400,7 @@ export function GraphAnnotationLayer({
                 data-annotation-id={annotation.id}
                 data-kind={annotation.kind}
                 data-selected={annotation.id === selectedMarkId || undefined}
+                data-annotation-revision={annotation.revision ?? 0}
                 x={anchor.x}
                 y={anchor.y}
                 fill={annotation.color}
@@ -416,7 +417,7 @@ export function GraphAnnotationLayer({
           }
           return (
             <g key={annotation.id} data-annotation-id={annotation.id} data-kind={annotation.kind}
-              data-selected={annotation.id === selectedMarkId || undefined}>
+              data-selected={annotation.id === selectedMarkId || undefined} data-annotation-revision={annotation.revision ?? 0}>
               <path
                 d={d}
                 fill="none"

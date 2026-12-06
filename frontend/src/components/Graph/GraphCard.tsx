@@ -66,7 +66,7 @@ interface GraphCardProps {
 }
 
 const NO_ANNOTATION_EDITING: AnnotationEditing = {
-  canManage: () => false, edit: () => {}, canUndo: () => false, canRedo: () => false,
+  canManage: () => false, isPending: () => false, edit: () => {}, canUndo: () => false, canRedo: () => false,
   undo: () => {}, redo: () => {},
 }
 
@@ -647,6 +647,7 @@ export function GraphCard({
         <AnnotationSelectionEditor
           key={selectedMark.id}
           mark={selectedMark}
+          pending={annotationEditing.isPending(selectedMark.id)}
           onEdit={annotationEditing.edit}
           onDelete={() => onEraseAnnotation(selectedMark.id)}
         />
@@ -769,9 +770,10 @@ function ParameterControl({ parameter, onChange, onCommit }: ParameterControlPro
 
 
 function AnnotationSelectionEditor({
-  mark, onEdit, onDelete,
+  mark, pending, onEdit, onDelete,
 }: {
   mark: GraphAnnotation
+  pending: boolean
   onEdit: AnnotationEditing['edit']
   onDelete: () => void
 }) {
@@ -783,19 +785,19 @@ function AnnotationSelectionEditor({
     <form className="graph-toolstrip graph-annotation-selection" aria-label="Edit selected annotation"
       onSubmit={(event) => {
         event.preventDefault()
-        if (!draft || stale || (mark.kind === 'text' && !text.trim())) return
+        if (!draft || stale || pending || (mark.kind === 'text' && !text.trim())) return
         onEdit(draft.base, { id: mark.id, graphId: mark.graphId, kind: mark.kind, points: draft.base.points,
           color, width, text: mark.kind === 'text' ? text.trim() : undefined })
         setDraft(null)
       }}>
-      <label>Colour <input type="color" aria-label="Annotation colour" value={color}
+      <label>Colour <input type="color" aria-label="Annotation colour" disabled={pending} value={color}
         onChange={(event) => setDraft({ ...current, color: event.target.value })} /></label>
-      <label>Width <input type="number" aria-label="Annotation width" min={0.5} max={40} step={0.5}
+      <label>Width <input type="number" aria-label="Annotation width" disabled={pending} min={0.5} max={40} step={0.5}
         value={width} onChange={(event) => setDraft({ ...current, width: event.target.valueAsNumber || 0.5 })} /></label>
-      {mark.kind === 'text' && <label>Text <input aria-label="Edit annotation text" required maxLength={200}
+      {mark.kind === 'text' && <label>Text <input aria-label="Edit annotation text" disabled={pending} required maxLength={200}
         value={text} onChange={(event) => setDraft({ ...current, text: event.target.value })} /></label>}
-      <button type="submit" className="graph-mini-btn" disabled={!draft || stale}>Apply</button>
-      <button type="button" className="graph-mini-btn is-danger" onClick={onDelete}>Delete mark</button>
+      <button type="submit" className="graph-mini-btn" disabled={!draft || stale || pending}>Apply</button>
+      <button type="button" className="graph-mini-btn is-danger" disabled={pending} onClick={onDelete}>Delete mark</button>
       {stale && (
         <span role="status">This mark changed in the room.{' '}
           <button type="button" className="graph-mini-btn" onClick={() => setDraft(null)}>Use latest values</button>
