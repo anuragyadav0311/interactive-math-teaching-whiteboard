@@ -15,8 +15,9 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend (install from lock, run tests)
+    name: Backend (SQLite)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -36,11 +37,64 @@ jobs:
         working-directory: backend
         # The test suite generates its own throwaway JWT secret, so CI needs no
         # repository secrets, local files, or environment variables.
-        run: pytest -v
+        run: timeout --signal=TERM --kill-after=10s 8m pytest -v --db-engine=sqlite
+
+  backend-postgresql:
+    name: Backend (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: mathclass_test
+          POSTGRES_USER: mathclass_ci
+          # Per-run value for the disposable service, never used by a deployment.
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U mathclass_ci -d mathclass_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      MATHCLASS_TEST_POSTGRES_URL: postgresql+psycopg://mathclass_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/mathclass_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies from hashed lock
+        working-directory: backend
+        run: pip install --require-hashes -r requirements.lock
+      - name: Run PostgreSQL tests including migration, restart and WebSocket coverage
+        working-directory: backend
+        run: timeout --signal=TERM --kill-after=10s 8m pytest -v --db-engine=postgresql
+
+  docker-postgresql:
+    name: Fresh Docker Compose startup (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: m8-closure-ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the shipped Compose stack
+        run: |
+          export JWT_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          docker compose up --build --wait --wait-timeout 90
+          curl -fsS --retry 20 --retry-all-errors --retry-max-time 60 http://127.0.0.1:8000/health
+      - name: Remove the disposable stack
+        if: always()
+        run: |
+          export JWT_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          docker compose down -v
 
   frontend:
     name: Frontend (npm ci, lint, type-check, build)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -71,6 +125,7 @@ jobs:
   browser:
     name: Browser (graph scenarios against a real stack)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # The suite starts its own backend, frontend, database and browser; nothing
     # is reused from another job.
     steps:
@@ -107,6 +162,7 @@ jobs:
   dependency-drift:
     name: Dependency drift report (non-blocking)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
