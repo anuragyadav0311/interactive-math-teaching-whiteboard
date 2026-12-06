@@ -577,6 +577,11 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
     `participant drew ${highlighted.drawn} stroke(s); host sees ${highlighted.visibleToHost ? 'it' : 'nothing'}`,
   )
 
+  if (highlighted.sent && highlighted.visibleToHost) await checkBoundaryHighlights(student, teacher, report)
+  const editedId = await checkAnnotationEditing(teacher, student, stack, room, report)
+  await checkRevokedGesture(teacher, student, stack, room, teacherToken, participantToken, report)
+  await checkBoardInk(teacher, report)
+
   // ------------------------------- 14. reload restores the saved annotations
   await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await teacher.evaluate(HELPERS)
@@ -602,8 +607,146 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
       `all points within ±${stored.maxCoordinate}`,
   )
 
+  const copied = await apiRequest(stack.apiUrl, 'POST', `/rooms/${room.id}/lesson/duplicate`, {
+    token: teacherToken, body: {},
+  })
+  report.check('lesson duplication preserves the edited geometry and id',
+    copied.lesson.graph_annotations.some((mark) => mark.id === editedId && mark.text === 'Edited and saved'))
+  await stack.restartBackend()
+  await student.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await student.evaluate(HELPERS)
+  await student.waitFor(`window.__g.annotations().some((mark) => mark.id === ${JSON.stringify(editedId)} &&
+    mark.path === 'Edited and saved')`, { label: 'stored annotations after backend restart', timeoutMs: 25_000 })
+  report.check('a participant sees the edited mark after a backend restart', true)
+
   await teacher.close()
   await student.close()
+}
+
+async function checkAnnotationEditing(teacher, student, stack, room, report) {
+  await teacher.evaluate(SET_VALUE)
+  const click = (label) => teacher.evaluate(`document.querySelector(${JSON.stringify(`[aria-label="${label}"]`)})?.click()`)
+  const markText = (id, text) => `document.querySelector(${JSON.stringify(`[data-annotation-id="${id}"]`)})?.textContent === ${JSON.stringify(text)}`
+  await drawText(teacher, 'Edit this label', { fx: 0.47, fy: 0.47 })
+  await teacher.waitFor('window.__g.annotations().some((mark) => mark.path === "Edit this label")', { label: 'authoritative new label' })
+  const id = await teacher.evaluate('window.__g.annotations().find((mark) => mark.path === "Edit this label").id')
+  const selector = `[data-annotation-id="${id}"]`
+  const selectedFrom = await teacher.evaluate(`(() => {
+    const node = document.querySelector(${JSON.stringify(selector)})
+    const rect = node.getBoundingClientRect()
+    return { x: rect.left + Math.min(4, rect.width / 2), y: rect.top + rect.height / 2 }
+  })()`)
+  await click('Select annotation')
+  await teacher.drag(selectedFrom, { x: selectedFrom.x + 30, y: selectedFrom.y + 12 }, 8)
+  await teacher.waitFor('document.querySelector("form[aria-label=\\"Edit selected annotation\\"]") !== null', { label: 'the selected mark editor' })
+
+  await teacher.evaluate(`window.__setValue('[aria-label="Edit annotation text"]', 'Edited and saved')`)
+  await teacher.evaluate(`window.__setValue('[aria-label="Annotation colour"]', '#dc2626')`)
+  await teacher.evaluate(`window.__setValue('[aria-label="Annotation width"]', '18')`)
+  await teacher.evaluate('window.__clickText("Apply", ".graph-annotation-selection")')
+  await student.waitFor(markText(id, 'Edited and saved'), { label: 'participant sees the edit' })
+  const moved = await teacher.evaluate(`(() => {
+    const mark = document.querySelector(${JSON.stringify(selector)})
+    const rect = mark.getBoundingClientRect()
+    return rect.left > ${selectedFrom.x + 14} && mark.getAttribute('fill') === '#dc2626' &&
+      mark.getAttribute('font-size') === '18'
+  })()`)
+  report.check('selected annotation moves and applies colour, width and text', moved)
+
+  await click('Undo annotation')
+  await student.waitFor(markText(id, 'Edit this label'), { label: 'participant sees annotation undo' })
+  await click('Redo annotation')
+  await student.waitFor(markText(id, 'Edited and saved'), { label: 'participant sees annotation redo' })
+  report.check('annotation undo and redo affect the selected mark in both browsers', true)
+
+  await teacher.evaluate('window.__clickText("Delete mark", ".graph-annotation-selection")')
+  await student.waitFor(`document.querySelector(${JSON.stringify(selector)}) === null`, { label: 'participant sees the deleted mark' })
+  await click('Undo annotation')
+  await student.waitFor(markText(id, 'Edited and saved'), { label: 'participant sees the same id restored' })
+  report.check('delete and undo restore the same annotation id', true)
+
+  const lesson = JSON.stringify(`${stack.apiUrl}/rooms/${room.id}/lesson`)
+  await teacher.waitFor(`fetch(${lesson}, {
+    headers: { Authorization: 'Bearer ' + localStorage.getItem('math-classroom-auth-token-v1') },
+  }).then(async (res) => {
+    if (!res.ok) return false
+    const mark = (await res.json()).graph_annotations.find((item) => item.id === ${JSON.stringify(id)})
+    return mark?.schemaVersion === 2 && mark.coordinateSpace === 'graph-data' &&
+      mark.revision >= 5 && mark.text === 'Edited and saved' && mark.width === 18 && mark.color === '#dc2626'
+  })`, { label: 'persisted 2D editing revision, geometry and style', timeoutMs: 20_000 })
+  report.check('the lesson endpoint confirms the edited annotation and revision', true)
+  return id
+}
+
+async function checkBoundaryHighlights(student, host, report) {
+  const points = await student.evaluate(`(() => {
+    const plot = document.querySelector(".graph-annotation-svg").getBoundingClientRect()
+    const card = window.__g.card().getBoundingClientRect()
+    return {
+      outside: { x: card.left - 28, y: plot.top + plot.height * 0.55 },
+      inside: { x: plot.left + plot.width * 0.24, y: plot.top + plot.height * 0.55 },
+    }
+  })()`)
+  const strokeCount = 'document.querySelectorAll(\'[data-board-stroke="highlighter"]\').length'
+  const before = await host.evaluate(strokeCount)
+  await student.drag(points.outside, points.inside, 10)
+  await host.waitFor(`${strokeCount} > ${before}`, { label: 'board-to-graph highlight visible in the plot' })
+  const middle = await host.evaluate(strokeCount)
+  await student.drag(points.inside, points.outside, 10)
+  await host.waitFor(`${strokeCount} > ${middle}`, { label: 'graph-to-board highlight visible in the plot' })
+  const crosses = await host.evaluate(`[...document.querySelectorAll('[data-board-stroke="highlighter"]')].every((node) => {
+    const box = node.getBBox()
+    return box.x < 0 && box.x + box.width > 0
+  })`)
+  report.check('highlighting crosses both directions with visible plot geometry', crosses)
+}
+
+async function checkRevokedGesture(teacher, student, stack, room, teacherToken, participantToken, report) {
+  const account = await apiRequest(stack.apiUrl, 'GET', '/auth/me', { token: participantToken })
+  const changeWrite = (canWrite) => apiRequest(stack.apiUrl, 'PATCH',
+    `/rooms/${room.id}/members/${account.id}/permissions`,
+    { token: teacherToken, body: { can_write: canWrite } })
+  await changeWrite(true)
+  await student.evaluate('document.querySelector(\'[aria-label="2D Board"]\')?.click()')
+  await student.waitFor('window.__g.hasAnnotateToggle()', { label: 'participant write grant' })
+  await ensureAnnotating(student)
+  await student.evaluate('window.__g.clickTool("Pen")')
+  const start = await student.evaluate('window.__g.at(0.48, 0.58)')
+  const before = await teacher.evaluate('window.__g.annotations().map((mark) => mark.id).sort().join(",")')
+  await student.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', clickCount: 1 })
+  await student.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: start.x + 35, y: start.y + 15, button: 'left', buttons: 1 })
+  await changeWrite(false)
+  await student.waitFor('!window.__g.card().classList.contains("is-editable")', { label: 'revoked write permission mid-gesture' })
+  await student.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: start.x + 40, y: start.y + 20, button: 'left', clickCount: 1 })
+  const after = await teacher.evaluate('window.__g.annotations().map((mark) => mark.id).sort().join(",")')
+  const studentAfter = await student.evaluate('window.__g.annotations().map((mark) => mark.id).sort().join(",")')
+  report.check('revoking write during a gesture commits no mark in either browser',
+    before === after && before === studentAfter)
+}
+
+async function checkBoardInk(teacher, report) {
+  if (await teacher.evaluate('document.querySelector(".graph-toolstrip") !== null')) {
+    await teacher.evaluate('window.__g.annotateToggle()')
+  }
+  await teacher.evaluate(`document.querySelector('[data-testid="toolbar-freedraw"]')?.click()`)
+  await teacher.waitFor('document.querySelector(".graph-board-layer.is-board-ink") !== null', { label: 'board pen routes through the plot' })
+  const positions = await teacher.evaluate(`(() => {
+    const plot = document.querySelector(".graph-annotation-svg").getBoundingClientRect()
+    const card = window.__g.card().getBoundingClientRect()
+    return { outside: { x: card.left - 22, y: plot.top + 32 }, inside: { x: plot.left + 75, y: plot.top + 56 } }
+  })()`)
+  await teacher.drag(positions.outside, positions.inside, 4)
+  await teacher.waitFor(`[...document.querySelectorAll('[data-board-stroke="ink"]')].some((node) => {
+    const span = node.getBBox()
+    return span.x < 0 && span.x + span.width > 0
+  })`, { label: 'a board pen path crosses visibly into the graph' })
+  const controls = await teacher.evaluate(`(() => {
+    const button = document.querySelector('[aria-label^="Annotate graph"]')
+    const { left, top, width, height } = button.getBoundingClientRect()
+    return document.elementFromPoint(left + width / 2, top + height / 2)?.closest('button') === button
+  })()`)
+  report.check('board pen crosses the plot and graph controls keep their hit targets', controls)
+  await teacher.evaluate(`document.querySelector('[data-testid="toolbar-selection"]')?.click()`)
 }
 
 // ------------------------------------------------------------------ helpers
@@ -719,7 +862,7 @@ async function drawMark(page, toolLabel, from, to) {
   await sleep(120)
   const start = await page.evaluate(`window.__g.at(${from.fx}, ${from.fy})`)
   const end = await page.evaluate(`window.__g.at(${to.fx}, ${to.fy})`)
-  await page.drag(start, end, 10)
+  await page.drag(start, end, 4)
   await sleep(320)
 }
 
