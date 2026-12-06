@@ -18,16 +18,19 @@ import logging
 from pathlib import Path
 
 from alembic import command
+from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, inspect
+from sqlalchemy.engine import URL
 
 logger = logging.getLogger(__name__)
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 ALEMBIC_INI = BACKEND_DIR / "alembic.ini"
 ALEMBIC_DIR = BACKEND_DIR / "alembic"
+VERSION_ID_CAPACITY = 128
 
 # The tables every known revision has. Their absence means this is not a
 # database this project created.
@@ -76,16 +79,38 @@ class SchemaMismatch(RuntimeError):
     """The database matches no revision this project knows how to migrate."""
 
 
-def config_for(url: str) -> Config:
+def config_for(url: str | URL) -> Config:
     """Alembic config pointed at this checkout and this database URL."""
     config = Config(str(ALEMBIC_INI))
     config.set_main_option("script_location", str(ALEMBIC_DIR))
-    config.set_main_option("sqlalchemy.url", url)
+    # INI interpolation misreads percent escapes, and str(URL) masks passwords.
+    config.attributes["database_url"] = url
     return config
 
 
 def head_revision(config: Config) -> str:
     return ScriptDirectory.from_config(config).get_current_head()
+
+
+def validate_revision_ids(config: Config) -> None:
+    for revision in ScriptDirectory.from_config(config).walk_revisions():
+        if len(revision.revision) > VERSION_ID_CAPACITY:
+            raise ValueError(
+                f"Alembic revision {revision.revision!r} exceeds "
+                f"the {VERSION_ID_CAPACITY}-character version-table capacity"
+            )
+
+
+def _verify_head_schema(engine: Engine) -> None:
+    from app.database.models import Base
+
+    with engine.connect() as connection:
+        context = MigrationContext.configure(connection, opts={"compare_type": True})
+        differences = compare_metadata(context, Base.metadata)
+    if differences:
+        # Report operations, without dumping raw column defaults or connection data.
+        changes = sorted({diff[0] for row in differences for diff in (row if isinstance(row, list) else [row])})
+        raise SchemaMismatch("Database at Alembic head has schema drift: " + ", ".join(changes))
 
 
 def current_revision(engine: Engine) -> str | None:
@@ -104,7 +129,7 @@ def detect_revision(engine: Engine) -> str | None:
     """
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
-    if not tables:
+    if not (tables - {"alembic_version"}):
         return None
 
     missing = BASE_TABLES - tables
@@ -162,6 +187,9 @@ def detect_revision(engine: Engine) -> str | None:
             return "0005_email_verification_and_join_policy"
         return "0006_graph_annotations"
 
+    if ANNOTATIONS_COLUMN in lesson_columns:
+        raise SchemaMismatch("graph annotations exist before the email-verification schema")
+
     # 0004 adds no DDL, so this is also the shape of a database at 0004.
     # ensure_current() knows that and does not treat it as a mismatch.
     return "0003_lesson_files"
@@ -173,16 +201,22 @@ def ensure_current(engine: Engine) -> str:
     Returns the revision the database is at afterwards. Never drops data: the
     only writes are the ``alembic_version`` row and the migrations themselves.
     """
-    config = config_for(str(engine.url))
+    config = config_for(engine.url)
+    config.attributes["engine"] = engine
     head = head_revision(config)
 
     detected = detect_revision(engine)
     stamped = current_revision(engine)
 
     if detected is None:
+        if stamped is not None:
+            raise SchemaMismatch("Alembic records a revision but the application tables are missing")
         logger.info("migrations: empty database, creating schema at %s", head)
         command.upgrade(config, "head")
         return head
+
+    if detected == head:
+        _verify_head_schema(engine)
 
     if stamped is None:
         logger.info("migrations: adopting existing database at %s", detected)

@@ -25,7 +25,17 @@ services:
       # message rather than starting the API with a public signing key.
       JWT_SECRET_KEY: "${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set to a cryptographically random value of at least 32 characters}"
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
+      DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:-5}
+      DB_POOL_TIMEOUT_SECONDS: ${DB_POOL_TIMEOUT_SECONDS:-5}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-5}
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-30000}
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
     depends_on:
       postgres:
         condition: service_healthy

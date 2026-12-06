@@ -104,12 +104,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Remove the feature, not the data it does not own.
+    """Remove the verification feature without rebuilding users or rooms.
 
-    Dropping the two columns would require rebuilding ``users`` and ``rooms`` on
-    SQLite, which cascades into memberships and lessons. That is a worse outcome
-    than leaving two unused nullable columns behind, so this downgrade drops only
-    the tables it created and leaves the columns in place.
+    Use native DROP COLUMN (SQLite 3.35+) to keep foreign-key cascades away
+    from memberships and lessons. This downgrade discards verification and
+    domain policy data, so it is for disposable databases only.
     """
     op.drop_index(
         "ix_email_verification_tokens_token_hash",
@@ -123,3 +122,6 @@ def downgrade() -> None:
 
     op.drop_index("ix_room_allowed_domains_room_id", table_name="room_allowed_domains")
     op.drop_table("room_allowed_domains")
+
+    op.drop_column("rooms", "join_domain_policy")
+    op.drop_column("users", "email_verified_at")
