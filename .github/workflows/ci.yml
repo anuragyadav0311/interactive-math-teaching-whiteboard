@@ -58,8 +58,6 @@ jobs:
           --health-interval 2s
           --health-timeout 3s
           --health-retries 20
-    env:
-      MATHCLASS_TEST_POSTGRES_URL: postgresql+psycopg://mathclass_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/mathclass_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -70,6 +68,8 @@ jobs:
         run: pip install --require-hashes -r requirements.lock
       - name: Run PostgreSQL tests including migration, restart and WebSocket coverage
         working-directory: backend
+        env:
+          MATHCLASS_TEST_POSTGRES_URL: postgresql+psycopg://mathclass_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/mathclass_test
         run: timeout --signal=TERM --kill-after=10s 8m pytest -v --db-engine=postgresql
 
   docker-postgresql:
