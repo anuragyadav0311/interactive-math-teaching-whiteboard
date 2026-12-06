@@ -1,5 +1,7 @@
+import type { BoardStroke } from '../../graph/boardStrokes.ts'
+import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
-import { Excalidraw } from '@excalidraw/excalidraw'
+import { Excalidraw, getSceneVersion } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
@@ -13,7 +15,7 @@ import { GraphBoardLayer } from '../Graph/GraphBoardLayer.tsx'
 import type {
   AnnotationDraft,
   AnyGraphSpec,
-  GraphAnnotation,
+  AnyGraphAnnotation,
   GraphSpec,
   GraphView,
 } from '../../types/graph.ts'
@@ -61,9 +63,10 @@ interface ExcalidrawWrapperProps {
   highlightMap: HighlightLayerMap
   equations: EquationObject[]
   graphs: readonly AnyGraphSpec[]
-  graphAnnotations: readonly GraphAnnotation[]
+  graphAnnotations: readonly AnyGraphAnnotation[]
   onAddGraphAnnotation: (draft: AnnotationDraft) => void
   onEraseGraphAnnotation: (annotationId: string) => void
+  annotationEditing: AnnotationEditing
   canEditGraphs: boolean
   selectedGraphId: string | null
   onSelectGraph: (id: string | null) => void
@@ -138,6 +141,7 @@ export default function ExcalidrawWrapper({
   graphAnnotations,
   onAddGraphAnnotation,
   onEraseGraphAnnotation,
+  annotationEditing,
   canEditGraphs,
   selectedGraphId,
   onSelectGraph,
@@ -216,6 +220,9 @@ export default function ExcalidrawWrapper({
 
   const showEmptyHint = !hasContent && equations.length === 0 && graphs.length === 0 && !desync
 
+  const [inkFrame, setInkFrame] = useState<{ version: number; drawing: boolean; strokes: BoardStroke[] }>({
+    version: -1, drawing: false, strokes: [],
+  })
   const pointerMode = !canEdit && !viewModeEnabled
 
   return (
@@ -276,7 +283,30 @@ export default function ExcalidrawWrapper({
             viewModeEnabled={viewModeEnabled}
             isCollaborating={isCollaborating}
             excalidrawAPI={onExcalidrawAPI}
-            onChange={(elements) => {
+            onChange={(elements, state) => {
+              const version = getSceneVersion(elements)
+              const drawing = state.activeTool.type === 'freedraw' && !viewModeEnabled
+              setInkFrame((previous) => previous.version === version && previous.drawing === drawing ? previous : {
+                version,
+                drawing,
+                strokes: elements.flatMap((element): BoardStroke[] => {
+                  if (element.type !== 'freedraw' || element.isDeleted || element.points.length === 0) return []
+                  const centreX = element.x + element.width / 2
+                  const centreY = element.y + element.height / 2
+                  const cos = Math.cos(element.angle)
+                  const sin = Math.sin(element.angle)
+                  return [{
+                    id: element.id,
+                    source: 'ink',
+                    points: element.points.map(([px, py]) => {
+                      const dx = element.x + px - centreX
+                      const dy = element.y + py - centreY
+                      return { x: centreX + dx * cos - dy * sin, y: centreY + dx * sin + dy * cos }
+                    }),
+                    color: element.strokeColor, width: element.strokeWidth, opacity: element.opacity / 100,
+                  }]
+                }),
+              })
               if (elements.length > 0) setHasContent(true)
               onSceneChange?.(elements)
             }}
@@ -317,10 +347,14 @@ export default function ExcalidrawWrapper({
           isHighlightActive={isHighlightActive}
           canHighlight={canHighlight}
           graphAnnotations={graphAnnotations}
+          showClassHighlights={showClassHighlights}
+          boardInk={inkFrame.strokes}
+          boardDrawing={inkFrame.drawing}
           highlightMap={highlightMap}
           currentUserId={currentUserId}
           onAddAnnotation={onAddGraphAnnotation}
           onEraseAnnotation={onEraseGraphAnnotation}
+          annotationEditing={annotationEditing}
           onUpdateMyStrokes={onUpdateMyHighlights}
           onSelect={onSelectGraph}
           onEdit={onEditGraph}

@@ -1,12 +1,15 @@
-import { sceneCoordsToViewportCoords } from '@excalidraw/excalidraw'
+import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
+import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
+import { sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
 import {
+  isGraphDataAnnotation,
   isGraphSpec,
   isScene3DSpec,
   type AnnotationDraft,
   type AnyGraphSpec,
-  type GraphAnnotation,
+  type AnyGraphAnnotation,
   type GraphSpec,
   type GraphView,
 } from '../../types/graph.ts'
@@ -22,13 +25,17 @@ interface GraphBoardLayerProps {
   canWrite: boolean
   isHighlightActive: boolean
   canHighlight: boolean
+  showClassHighlights: boolean
+  boardInk: readonly BoardStroke[]
+  boardDrawing: boolean
   /** Durable marks, for every graph; each card filters its own. */
-  graphAnnotations: readonly GraphAnnotation[]
+  graphAnnotations: readonly AnyGraphAnnotation[]
   /** Highlight layers, so a card can render the strokes anchored to it. */
   highlightMap: Record<string, { userId: string; userName: string; strokes: HighlightStroke[] }>
   currentUserId: string
   onAddAnnotation: (draft: AnnotationDraft) => void
   onEraseAnnotation: (annotationId: string) => void
+  annotationEditing: AnnotationEditing
   onUpdateMyStrokes: (strokes: HighlightStroke[]) => void
   onSelect: (id: string | null) => void
   onEdit: (id: string) => void
@@ -76,11 +83,15 @@ export function GraphBoardLayer({
   canWrite,
   isHighlightActive,
   canHighlight,
+  showClassHighlights = true,
+  boardInk = [],
+  boardDrawing = false,
   graphAnnotations,
   highlightMap,
   currentUserId,
   onAddAnnotation,
   onEraseAnnotation,
+  annotationEditing,
   onUpdateMyStrokes,
   onSelect,
   onEdit,
@@ -129,7 +140,7 @@ export function GraphBoardLayer({
   if (graphs.length === 0) {
     return (
       <div
-        className={`graph-board-layer ${isHighlightActive ? 'is-passthru' : ''}`}
+        className={`graph-board-layer ${isHighlightActive ? 'is-passthru' : boardDrawing ? 'is-board-ink' : ''}`}
         aria-label="Board graphs layer"
       />
     )
@@ -137,6 +148,15 @@ export function GraphBoardLayer({
 
   const appState = excalidrawAPI ? excalidrawAPI.getAppState() : null
   const zoom = appState?.zoom?.value ?? 1
+  const readableHighlights = Object.values(highlightMap).filter((layer) => layer.userId === currentUserId || showClassHighlights)
+  const boardStrokes: BoardStroke[] = [
+    ...boardInk,
+    ...readableHighlights.flatMap((layer) => layer.strokes.filter((stroke) => !stroke.graphId)
+      .map((stroke): BoardStroke => ({ ...stroke, opacity: 0.48, source: 'highlighter' }))),
+  ]
+  const boardProjection: BoardProjection | undefined = appState ? {
+    zoom, toScene: (clientX, clientY) => viewportCoordsToSceneCoords({ clientX, clientY }, appState),
+  } : undefined
 
   /**
    * Replace only *this* graph's strokes, keeping the rest.
@@ -149,7 +169,7 @@ export function GraphBoardLayer({
   const updateStrokesFor = (graphId: string, next: HighlightStroke[]) => {
     const mine = highlightMap[currentUserId]?.strokes ?? []
     const kept = mine.filter((stroke) => stroke.graphId !== graphId)
-    onUpdateMyStrokes([...kept, ...next.filter((stroke) => stroke.graphId === graphId)])
+    onUpdateMyStrokes([...kept, ...next.filter((stroke) => stroke.graphId === graphId || !stroke.graphId)])
   }
 
   const toLocalPixel = (sceneX: number, sceneY: number) => {
@@ -163,7 +183,7 @@ export function GraphBoardLayer({
 
   return (
     <div
-      className={`graph-board-layer ${isHighlightActive ? 'is-passthru' : ''}`}
+      className={`graph-board-layer ${isHighlightActive ? 'is-passthru' : boardDrawing ? 'is-board-ink' : ''}`}
       aria-label="Board graphs layer"
       // A click on empty layer space clears the selection; the click still
       // reaches Excalidraw because the layer itself is pointer-events: none and
@@ -247,11 +267,11 @@ export function GraphBoardLayer({
               selected={selectedId === graph.id}
               canWrite={canWrite}
               zoom={zoom}
-              annotations={graphAnnotations.filter((item) => item.graphId === graph.id)}
+              annotations={graphAnnotations.filter(isGraphDataAnnotation).filter((item) => item.graphId === graph.id)}
               myStrokes={(highlightMap[currentUserId]?.strokes ?? []).filter(
                 (stroke) => stroke.graphId === graph.id,
               )}
-              peerStrokes={Object.values(highlightMap)
+              peerStrokes={readableHighlights
                 .filter((layer) => layer.userId !== currentUserId)
                 .flatMap((layer) =>
                   layer.strokes
@@ -260,8 +280,12 @@ export function GraphBoardLayer({
                 )}
               isHighlightActive={isHighlightActive}
               canHighlight={canHighlight}
+              boardStrokes={boardStrokes}
+              boardProjection={boardProjection}
+              boardDrawing={boardDrawing}
               onAddAnnotation={onAddAnnotation}
               onEraseAnnotation={onEraseAnnotation}
+              annotationEditing={annotationEditing}
               onUpdateMyStrokes={(strokes) => updateStrokesFor(graph.id, strokes)}
               onSelect={onSelect}
               onEdit={onEdit}

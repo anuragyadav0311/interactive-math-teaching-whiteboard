@@ -4,7 +4,7 @@ import type {
   LessonSummary,
 } from '../types/lesson.ts'
 import type { EquationObject } from '../types/board.ts'
-import type { AnyGraphSpec, GraphAnnotation } from '../types/graph.ts'
+import type { AnyGraphSpec, AnyGraphAnnotation } from '../types/graph.ts'
 import { ApiError, apiRequest } from './api.ts'
 
 /**
@@ -38,7 +38,7 @@ interface BackendLesson {
   elements: unknown[]
   equations: EquationObject[]
   graphs: AnyGraphSpec[]
-  graph_annotations: GraphAnnotation[]
+  graph_annotations: AnyGraphAnnotation[]
   notes: string
   created_at: string
   updated_at: string | null

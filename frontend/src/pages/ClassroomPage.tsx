@@ -1,3 +1,5 @@
+import { AnnotationHistory, type AnnotationOperation } from '../graph/annotationHistory.ts'
+import { isGraphDataAnnotation, type GraphAnnotation } from '../types/graph.ts'
 import { viewportCoordsToSceneCoords, getSceneVersion } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import {
@@ -109,7 +111,7 @@ import {
   isScene3DSpec,
   type AnnotationDraft,
   type AnyGraphSpec,
-  type GraphAnnotation,
+  type AnyGraphAnnotation,
   type GraphSpec,
   type GraphView,
 } from '../types/graph.ts'
@@ -221,7 +223,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * Separate from `graphs` because a mark is append/remove-only and must not
    * compete with a spec's `baseRevision` — see `backend/app/graphs/annotations.py`.
    */
-  const [graphAnnotations, setGraphAnnotations] = useState<GraphAnnotation[]>([])
+  const [graphAnnotations, setGraphAnnotations] = useState<AnyGraphAnnotation[]>([])
+  const annotationHistory = useRef(new AnnotationHistory())
+  const [, refreshAnnotationHistory] = useState(0)
+  const annotationSocket = useRef({ lease: '', sequence: 0 })
+  const annotationVersions = useRef(new Map<string, number>())
+  const deletedAnnotationTargets = useRef(new Set<string>())
+  const pendingAnnotationActions = useRef(new Map<number, AnnotationOperation>())
+
   const [isGraphEditorOpen, setIsGraphEditorOpen] = useState(false)
   const [editingGraphId, setEditingGraphId] = useState<string | null>(null)
   const [isScene3DEditorOpen, setIsScene3DEditorOpen] = useState(false)
@@ -469,7 +478,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // Same reasoning for graphs: `getScene` is called from a timer, not a render.
   const graphsRef = useRef<AnyGraphSpec[]>(graphs)
   // And for annotations, which the socket and the autosave both read.
-  const graphAnnotationsRef = useRef<GraphAnnotation[]>(graphAnnotations)
+  const graphAnnotationsRef = useRef<AnyGraphAnnotation[]>(graphAnnotations)
   // Ids already published to the live room in this epoch. Publishing twice is a
   // GRAPH_EXISTS error, and the restore path can legitimately run twice (React
   // invokes mount effects twice in development), so it is made idempotent here
@@ -532,8 +541,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }, [])
 
   /** Publish marks to the live room, once per id per epoch. */
-  const publishAnnotations = useCallback((items: readonly GraphAnnotation[]) => {
+  const publishAnnotations = useCallback((items: readonly AnyGraphAnnotation[]) => {
     for (const annotation of items) {
+      if (annotation.schemaVersion !== 1) continue
       if (publishedAnnotationIdsRef.current.has(annotation.id)) continue
       publishedAnnotationIdsRef.current.add(annotation.id)
       // The server overwrites authorship, so the stored copy is only reused for
@@ -549,10 +559,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * it from the autosave timer, and a save that ran between the two would write
    * the pre-edit collection.
    */
-  const adoptAnnotations = useCallback((next: GraphAnnotation[]) => {
+  const adoptAnnotations = useCallback((next: AnyGraphAnnotation[]) => {
     graphAnnotationsRef.current = next
     setGraphAnnotations(next)
   }, [setGraphAnnotations])
+
+  const finishAnnotationCommand = useCallback((
+    sequence: number | undefined,
+    result?: { mark: GraphAnnotation | null; revision: number },
+  ) => {
+    if (sequence === undefined) return
+    const operation = pendingAnnotationActions.current.get(sequence)
+    if (!operation) return
+    pendingAnnotationActions.current.delete(sequence)
+    if (result) annotationHistory.current.accept(operation, result.mark, result.revision)
+    else annotationHistory.current.reject(operation)
+    refreshAnnotationHistory((value) => value + 1)
+  }, [refreshAnnotationHistory])
 
   const applyRestoredSceneToBoard = useCallback(
     (api: ExcalidrawImperativeAPI, scene: LessonScene) => {
@@ -642,7 +665,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   )
 
   const handleRestoredAnnotations = useCallback(
-    (restored: readonly GraphAnnotation[]) => {
+    (restored: readonly AnyGraphAnnotation[]) => {
       adoptAnnotations([...restored])
       publishAnnotations(restored)
     },
@@ -720,6 +743,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // Graph edits are board edits: they belong in the saved lesson too.
   useEffect(() => {
     graphsRef.current = graphs
+    for (const graph of graphs) deletedAnnotationTargets.current.delete(graph.id)
     // Notify unconditionally. An earlier version skipped the empty list to avoid
     // a spurious save on mount, which meant **deleting the last graph never
     // marked the lesson dirty** — the deletion reached the room over the socket
@@ -793,6 +817,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'BOARD_SNAPSHOT') {
+          const lease = event.payload.annotationLease
+          if (lease && lease !== annotationSocket.current.lease) {
+            if (pendingAnnotationActions.current.size > 0) {
+              setSyncNotice('The connection changed before the last annotation action was confirmed.')
+            }
+            annotationSocket.current = { lease, sequence: 0 }
+            pendingAnnotationActions.current.clear()
+            annotationVersions.current.clear()
+            deletedAnnotationTargets.current.clear()
+            annotationHistory.current = new AnnotationHistory()
+            refreshAnnotationHistory((value) => value + 1)
+          }
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
           // The server states this connection's own standing in every snapshot.
           // Adopting it here is what makes a reconnect recover a permission
@@ -850,30 +886,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           }
           if (event.payload.graphAnnotations) {
             const incoming = event.payload.graphAnnotations
-            const local = graphAnnotationsRef.current
-            if (incoming.length === 0 && local.length > 0) {
-              // An empty list while this client holds marks has two causes, and
-              // they need opposite answers.
-              if (lessonSyncRef.current.shouldIgnoreEmptySnapshot()) {
-                // A stale echo of the pre-restore room. The restore already
-                // re-published the marks, so nothing to adopt and nothing to push.
-              } else if (event.payload.stateLost) {
-                // The server lost the room with the previous process: push them
-                // back. `stateLost` is the honest signal for that; "the list is
-                // empty" alone is not, because a mark erased while this client
-                // was offline looks identical and re-publishing it would
-                // resurrect the erasure permanently.
-                publishAnnotations(local)
-              } else {
-                adoptAnnotations([])
-              }
-            } else {
-              adoptAnnotations([...incoming])
-              // The room already holds these, so a later restore in this epoch
-              // must not push them again.
-              for (const annotation of incoming) {
-                publishedAnnotationIdsRef.current.add(annotation.id)
-              }
+            adoptAnnotations([...incoming])
+            for (const mark of incoming) {
+              publishedAnnotationIdsRef.current.add(mark.id)
+              annotationVersions.current.set(mark.id, mark.revision ?? 0)
             }
           }
           const snapshotOptions = {
@@ -998,6 +1014,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           )
           lastCommittedGraphRef.current.delete(event.payload.graphId)
           syncGraphHistoryView()
+          deletedAnnotationTargets.current.add(event.payload.graphId)
+          annotationHistory.current.removeGraph(event.payload.graphId)
+          for (const [sequence, pending] of pendingAnnotationActions.current) {
+            if (pending.graphId === event.payload.graphId) finishAnnotationCommand(sequence)
+          }
+          refreshAnnotationHistory((value) => value + 1)
           setSelectedGraphId((current) =>
             current === event.payload.graphId ? null : current,
           )
@@ -1005,19 +1027,32 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'GRAPH_ANNOTATION_ADDED') {
-          // Idempotent by id: a retried frame, or a mark this client already holds
-          // from the lesson restore, must not duplicate the stroke.
-          adoptAnnotations(
-            upsertAnnotation(graphAnnotationsRef.current, event.payload.annotation),
-          )
-          publishedAnnotationIdsRef.current.add(event.payload.annotation.id)
+          const { annotation, sequence } = event.payload
+          const revision = annotation.revision ?? 0
+          if ((annotationVersions.current.get(annotation.id) ?? -1) <= revision &&
+              !deletedAnnotationTargets.current.has(annotation.graphId)) {
+            annotationVersions.current.set(annotation.id, revision)
+            adoptAnnotations(upsertAnnotation(graphAnnotationsRef.current, annotation))
+            publishedAnnotationIdsRef.current.add(annotation.id)
+          }
+          if (isGraphDataAnnotation(annotation)) finishAnnotationCommand(sequence, { mark: annotation, revision })
           return
         }
 
         if (event.type === 'GRAPH_ANNOTATION_REMOVED') {
-          adoptAnnotations(
-            removeAnnotation(graphAnnotationsRef.current, event.payload.annotationId),
-          )
+          const { annotationId, sequence } = event.payload
+          const revision = event.payload.revision ?? 0
+          if ((annotationVersions.current.get(annotationId) ?? -1) <= revision) {
+            annotationVersions.current.set(annotationId, revision)
+            adoptAnnotations(removeAnnotation(graphAnnotationsRef.current, annotationId))
+          }
+          finishAnnotationCommand(sequence, { mark: null, revision })
+          return
+        }
+
+        if (event.type === 'GRAPH_ANNOTATION_REJECTED') {
+          finishAnnotationCommand(event.payload.sequence)
+          setSyncNotice(event.payload.message)
           return
         }
 
@@ -1136,15 +1171,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           } else {
             setSyncNotice(event.payload.message)
           }
-          // The sender is excluded from the broadcast of its own mark, so a
-          // refused one would otherwise stay on screen and in the lesson as work
-          // the room never accepted. The server echoes the id for exactly this.
           if (event.payload.annotationId) {
-            const refused = event.payload.annotationId
-            adoptAnnotations(
-              removeAnnotation(graphAnnotationsRef.current, refused),
-            )
-            publishedAnnotationIdsRef.current.delete(refused)
+            publishedAnnotationIdsRef.current.delete(event.payload.annotationId)
+            client.requestSnapshot()
           }
           // A refused graph write leaves the client holding a revision the
           // server does not have. Adopting the spec the server returned is what
@@ -1192,6 +1221,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     publishAnnotations,
     adoptAnnotations,
     adoptServerGraph,
+    finishAnnotationCommand,
   ])
 
   const handleExcalidrawAPI = useCallback(
@@ -1381,42 +1411,80 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // handlers: the card draws it itself and it travels on HIGHLIGHT_UPDATE with a
   // `graphId`, so that permission is left exactly as it was.
 
+  const sendAnnotationOperation = (operation: AnnotationOperation) => {
+    if (!canEditGraphObjects) return
+    const socket = wsClientRef.current
+    const authority = annotationSocket.current
+    if (!socket || !authority.lease || connectionStatus !== 'connected') {
+      setSyncNotice('Reconnect to the room before changing annotations.')
+      return
+    }
+    if ([...pendingAnnotationActions.current.values()].some((item) => item.id === operation.id)) {
+      setSyncNotice('Wait for the current change to this mark.')
+      return
+    }
+    const sequence = ++authority.sequence
+    pendingAnnotationActions.current.set(sequence, operation)
+    const sent = socket.sendAnnotationCommand({
+      lease: authority.lease, sequence, baseRevision: operation.revision,
+      action: operation.action, annotationId: operation.id,
+      annotation: operation.draft && { ...operation.draft, schemaVersion: 2, coordinateSpace: 'graph-data' },
+    })
+    if (!sent) {
+      finishAnnotationCommand(sequence)
+      setSyncNotice('The annotation was not sent. Reconnect and try again.')
+      return
+    }
+    window.setTimeout(() => {
+      if (annotationSocket.current !== authority || pendingAnnotationActions.current.get(sequence) !== operation) return
+      finishAnnotationCommand(sequence)
+      setSyncNotice('The annotation action was not confirmed. Refreshing the room marks.')
+      socket.requestSnapshot()
+    }, 6000)
+  }
+
   const handleAddGraphAnnotation = (draft: AnnotationDraft) => {
     if (!canEditGraphObjects) return
-    // Applied optimistically, and that is not a shortcut: the server excludes the
-    // sender from the broadcast of its own mark, so this local copy is the only
-    // one this client will ever see. If the room refuses it, the ERROR frame
-    // carries the id and takes it back again.
-    const optimistic: GraphAnnotation = {
-      ...draft,
-      schemaVersion: 1,
-      authorId: currentUser.id,
-      authorName: currentUser.name,
-      createdAt: new Date().toISOString(),
-    }
-    adoptAnnotations(upsertAnnotation(graphAnnotationsRef.current, optimistic))
-    // The room holds it now, so a later lesson restore must not push it again.
-    publishedAnnotationIdsRef.current.add(optimistic.id)
-    if (isAuthenticated) {
-      wsClientRef.current?.sendGraphAnnotationAdded(draft)
-    }
+    sendAnnotationOperation({ action: 'create', id: draft.id, graphId: draft.graphId, revision: 0, before: null, draft })
   }
 
   const handleEraseGraphAnnotation = (annotationId: string) => {
     if (!canEditGraphObjects) return
     const target = graphAnnotationsRef.current.find((item) => item.id === annotationId)
-    if (!target) return
-    // The server lets the author take back their own mark and the host take back
-    // anyone's. Refusing here rather than at the server is what makes the eraser
-    // say why, instead of appearing to work and doing nothing.
+    if (!target || !isGraphDataAnnotation(target)) return
     if (target.authorId !== currentUser.id && !isHostView) {
       setSyncNotice('You can only erase annotations you drew.')
       return
     }
-    adoptAnnotations(removeAnnotation(graphAnnotationsRef.current, annotationId))
-    if (isAuthenticated) {
-      wsClientRef.current?.sendGraphAnnotationRemoved(annotationId)
+    sendAnnotationOperation({
+      action: 'remove', id: target.id, graphId: target.graphId, revision: target.revision ?? 0, before: target,
+    })
+  }
+
+  const handleEditGraphAnnotation = (before: GraphAnnotation, draft: AnnotationDraft) => {
+    if (!canEditGraphObjects) return
+    if (before.authorId !== currentUser.id && !isHostView) {
+      setSyncNotice('You can only edit annotations you drew.')
+      return
     }
+    sendAnnotationOperation({
+      action: 'edit', id: before.id, graphId: before.graphId, revision: before.revision ?? 0, before, draft,
+    })
+  }
+
+  const annotationEditing = {
+    canManage: (mark: GraphAnnotation) => canEditGraphObjects && (isHostView || mark.authorId === currentUser.id),
+    edit: handleEditGraphAnnotation,
+    canUndo: (graphId: string) => Boolean(annotationHistory.current.peek(graphId, 'undo')),
+    canRedo: (graphId: string) => Boolean(annotationHistory.current.peek(graphId, 'redo')),
+    undo: (graphId: string) => {
+      const operation = annotationHistory.current.operation(graphId, 'undo')
+      if (operation) sendAnnotationOperation(operation)
+    },
+    redo: (graphId: string) => {
+      const operation = annotationHistory.current.operation(graphId, 'redo')
+      if (operation) sendAnnotationOperation(operation)
+    },
   }
 
   const graphById = useCallback((id: string): GraphSpec | null => {
@@ -2308,6 +2376,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             graphAnnotations={graphAnnotations}
             onAddGraphAnnotation={handleAddGraphAnnotation}
             onEraseGraphAnnotation={handleEraseGraphAnnotation}
+            annotationEditing={annotationEditing}
             canEditGraphs={canEditGraphObjects}
             selectedGraphId={selectedGraphId}
             onSelectGraph={handleSelectGraph}

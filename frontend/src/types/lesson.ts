@@ -1,5 +1,5 @@
 import type { EquationObject } from './board.ts'
-import type { AnyGraphSpec, GraphAnnotation } from './graph.ts'
+import type { AnyGraphSpec, AnyGraphAnnotation } from './graph.ts'
 
 /**
  * Durable lesson types.
@@ -31,7 +31,7 @@ export interface LessonRecord {
   equations: EquationObject[]
   graphs: AnyGraphSpec[]
   /** Durable marks over graphs. Stored beside the specs, not inside them. */
-  graphAnnotations: GraphAnnotation[]
+  graphAnnotations: AnyGraphAnnotation[]
   notes: string
   createdAt: string
   updatedAt: string | null
@@ -44,7 +44,7 @@ export interface LessonSavePayload {
   /** Canonical graph specifications — never rendered pixels. */
   graphs: readonly AnyGraphSpec[]
   /** Canonical marks, in graph data coordinates — never a screenshot. */
-  graphAnnotations: readonly GraphAnnotation[]
+  graphAnnotations: readonly AnyGraphAnnotation[]
   notes: string
   baseRevision: number
 }

@@ -5,7 +5,7 @@ import {
   saveRoomLesson,
 } from '../services/lessons.ts'
 import type { EquationObject } from '../types/board.ts'
-import type { AnyGraphSpec, GraphAnnotation } from '../types/graph.ts'
+import type { AnyGraphSpec, AnyGraphAnnotation } from '../types/graph.ts'
 import type { LessonRecord } from '../types/lesson.ts'
 import { LessonAutosave } from './lessonAutosave.ts'
 import {
@@ -43,7 +43,7 @@ export interface LessonScene {
    * compared. Keeping it out of `graphs` is what stops a stroke from competing
    * with a card drag over the same spec revision.
    */
-  graphAnnotations: readonly GraphAnnotation[]
+  graphAnnotations: readonly AnyGraphAnnotation[]
 }
 
 export type LessonLoadStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -84,7 +84,7 @@ export interface UseLessonSyncOptions {
    * process-local, so "keep the live board" must still take the stored marks or
    * the next save would erase them.
    */
-  onRestoreAnnotations: (annotations: readonly GraphAnnotation[]) => void
+  onRestoreAnnotations: (annotations: readonly AnyGraphAnnotation[]) => void
   /**
    * Whether the live board (or a snapshot that has not been applied yet)
    * already holds content. Used to avoid replacing newer live work.
@@ -115,6 +115,7 @@ export interface LessonSync {
 }
 
 interface SaveSnapshot {
+  force?: boolean
   scene: LessonScene
   signature: string
 }
@@ -202,7 +203,7 @@ export function useLessonSync({
   const [autosave] = useState(
     () =>
       new LessonAutosave<SaveSnapshot>({
-        save: (snapshot) => performSaveRef.current(snapshot, false),
+        save: (snapshot) => performSaveRef.current(snapshot, snapshot.force ?? false),
         // performSave reports failures through state; the controller must not
         // reject, or a failed save would stop the next one from being armed.
         onError: () => {},
@@ -449,11 +450,9 @@ export function useLessonSync({
 
   const saveNow = useCallback(async () => {
     const scene = getSceneRef.current()
-    await performSaveRef.current(
-      { scene, signature: signatureOfRef.current(scene) },
-      true,
-    )
-  }, [])
+    autosave.schedule({ scene, signature: signatureOfRef.current(scene), force: true })
+    await autosave.flush()
+  }, [autosave])
 
   const reloadSaved = useCallback(async () => {
     const code = roomCodeRef.current
@@ -487,12 +486,8 @@ export function useLessonSync({
     if (revision === null || revision < 0) return
     // Adopt the revision the server reported, then write this board over it.
     baseRevisionRef.current = revision
-    const scene = getSceneRef.current()
-    await performSaveRef.current(
-      { scene, signature: signatureOfRef.current(scene) },
-      true,
-    )
-  }, [])
+    await saveNow()
+  }, [saveNow])
 
   const flush = useCallback(async () => {
     await autosave.flush()

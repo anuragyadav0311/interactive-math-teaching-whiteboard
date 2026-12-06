@@ -7,7 +7,8 @@ import type {
 import type {
   AnnotationDraft,
   AnyGraphSpec,
-  GraphAnnotation,
+  AnyGraphAnnotation,
+  AnnotationCommand,
   GraphSpec,
   GraphView,
 } from '../types/graph.ts'
@@ -46,8 +47,9 @@ export interface BoardSnapshotEvent {
      * stroke behind the same `baseRevision` as a drag, so annotating while
      * another tab dragged would lose one of them.
      */
-    graphAnnotations?: GraphAnnotation[]
+    graphAnnotations?: AnyGraphAnnotation[]
     graphAnnotationRevision?: number
+    annotationLease?: string
     version: number
     onlineUserIds: string[]
     /**
@@ -283,8 +285,9 @@ export interface GraphAnnotationAddedEvent {
   senderId: string
   payload: {
     /** The server's canonical copy: authorship and `createdAt` are its own. */
-    annotation: GraphAnnotation
+    annotation: AnyGraphAnnotation
     graphAnnotationRevision: number
+    sequence?: number
   }
 }
 
@@ -294,8 +297,17 @@ export interface GraphAnnotationRemovedEvent {
   senderId: string
   payload: {
     annotationId: string
+    revision?: number
     graphAnnotationRevision: number
+    sequence?: number
   }
+}
+
+export interface GraphAnnotationRejectedEvent {
+  type: 'GRAPH_ANNOTATION_REJECTED'
+  roomId: string
+  senderId: string
+  payload: { sequence: number; code: string; message: string }
 }
 
 export interface SocketErrorEvent {
@@ -352,6 +364,7 @@ export type ClassroomSocketEvent =
   | GraphCameraChangedEvent
   | GraphAnnotationAddedEvent
   | GraphAnnotationRemovedEvent
+  | GraphAnnotationRejectedEvent
   | SocketErrorEvent
   | PongEvent
 
@@ -575,6 +588,12 @@ export class ClassroomWebSocketClient {
       roomId: this.roomCode,
       payload: { annotation },
     })
+  }
+
+  sendAnnotationCommand(payload: AnnotationCommand): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false
+    this.send({ type: 'GRAPH_ANNOTATION_COMMAND', roomId: this.roomCode, payload })
+    return true
   }
 
   /** Erase one mark. The server allows its author or the host. */

@@ -218,7 +218,7 @@ describe('graph annotations', () => {
     expect(textBranch).toContain('data-kind={annotation.kind}')
     // …and the shapes that wrap a <path> keep theirs.
     expect(annotationLayer).toContain(
-      '<g key={annotation.id} data-annotation-id={annotation.id} data-kind={annotation.kind}>',
+      '<g key={annotation.id} data-annotation-id={annotation.id} data-kind={annotation.kind}',
     )
   })
 

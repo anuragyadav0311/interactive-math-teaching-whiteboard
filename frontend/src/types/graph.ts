@@ -160,7 +160,9 @@ export type AnnotationKind =
  */
 export interface GraphAnnotation {
   id: string
-  schemaVersion: 1
+  schemaVersion: 1 | 2
+  coordinateSpace?: 'graph-data'
+  revision?: number
   graphId: string
   kind: AnnotationKind
   /** Server-authored. A client may send it; it is replaced. */
@@ -170,12 +172,45 @@ export interface GraphAnnotation {
   width: number
   points: [number, number][]
   /** Only `text` carries text. */
-  text?: string
+  text?: string | null
   createdAt: string
 }
 
 /** What a client sends: authorship and timestamps are the server's business. */
 export type AnnotationDraft = Omit<
   GraphAnnotation,
-  'schemaVersion' | 'authorId' | 'authorName' | 'createdAt'
+  'schemaVersion' | 'coordinateSpace' | 'revision' | 'authorId' | 'authorName' | 'createdAt'
 >
+
+
+export type SceneAnnotation = Omit<GraphAnnotation, 'schemaVersion' | 'coordinateSpace'> & {
+  schemaVersion: 2
+} & (
+  | { coordinateSpace: 'scene-screen'; surfaceId?: never }
+  | { coordinateSpace: 'scene-surface'; surfaceId: string }
+)
+
+export type GraphDataAnnotation =
+  | (GraphAnnotation & { schemaVersion: 1; coordinateSpace?: never; revision?: never })
+  | (GraphAnnotation & { schemaVersion: 2; coordinateSpace: 'graph-data' })
+
+export type AnyGraphAnnotation = GraphDataAnnotation | SceneAnnotation
+
+type SceneAnnotationDraft = SceneAnnotation extends infer Mark
+  ? Mark extends SceneAnnotation ? Omit<Mark, 'authorId' | 'authorName' | 'createdAt' | 'revision'> : never
+  : never
+
+export function isGraphDataAnnotation(mark: AnyGraphAnnotation): mark is GraphDataAnnotation {
+  return mark.coordinateSpace === undefined || mark.coordinateSpace === 'graph-data'
+}
+
+export interface AnnotationCommand {
+  lease: string
+  sequence: number
+  action: 'create' | 'edit' | 'remove' | 'restore'
+  baseRevision: number
+  annotationId: string
+  annotation?:
+    | (AnnotationDraft & { schemaVersion: 2; coordinateSpace: 'graph-data' })
+    | SceneAnnotationDraft
+}

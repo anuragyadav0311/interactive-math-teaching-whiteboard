@@ -396,112 +396,67 @@ cursor activity leaves the collection byte-identical.
 
 ## 6a. Annotations over a graph
 
-### The problem, measured
+### Coordinate spaces
 
-The host wants to mark the curve: circle the maximum, arrow the asymptote, write
-"here". The obvious answer — reuse the board's Excalidraw tools — does not work,
-and the reason is structural rather than a matter of wiring:
+Durable marks live in a separate collection from graph definitions. A 2D mark
+stores `[x, y]` pairs in graph-data coordinates. The plot converts them for each
+render, so a mark follows its graph through pan, zoom, card movement and resize.
+Stroke width is stored in scene pixels.
 
-| Fact | Where |
-| --- | --- |
-| The graph layer is a DOM overlay **above** Excalidraw's canvas: graph `7`, interactive canvas `2`, static canvas `1` | `App.css` |
-| The plot is drawn with an opaque `#ffffff` background rect | `GraphCanvas.tsx` |
-| An editable card takes the pointer (`pointer-events: auto`); a read-only card does not | `App.css` |
-| Excalidraw has no per-card hit region — it only knows scene coordinates | — |
-
-So a stroke drawn into Excalidraw would be painted **under** the plot and be
-invisible. Three options were prototyped:
-
-| Option | What it needs | Verdict |
+| Annotation version | Space | Target |
 | --- | --- | --- |
-| **A. A graph-aware annotation layer above the renderer** | A second surface, graph-local tools, its own storage | **Chosen** |
-| **B. Route board tools into Excalidraw** | Either a translucent plot (the curve becomes unreadable against board content) or promoting Excalidraw's canvas above the cards (which then eats every card click, because there is no per-card hit region to give it back) | Rejected on evidence |
-| **C. Hybrid** | A for drawing, B for erasing through the board's own eraser | No capability B adds that A lacks |
+| 1 | Implicit graph-data pairs | A 2D graph |
+| 2 | `graph-data` pairs | A 2D graph |
+| 2 | `scene-screen` normalized pairs in [0,1] | A 3D scene |
+| 2 | `scene-surface` mathematical x/y pairs and `surfaceId` | A named surface in a 3D scene |
 
-Option A also happens to be the only one that can store a mark in **graph
-coordinates**, which is what keeps it attached to the curve rather than to the
-screen. That is the decisive argument, not just the pointer routing.
+The server checks the target in the actual room and validates the geometry for its
+space. Existing version 1 marks keep their data values and can be edited in place.
+The 3D spaces have a wire and storage contract. The 3D drawing controls are a
+separate feature.
 
-### Coordinate model
+### Editing and permissions
 
-- `points` are **graph data coordinates**, as `[x, y]` pairs. Rendering converts
-  through `toLocal`; a pointer converts back through `toData`. There is no
-  per-graph pixel offset to keep in sync, so a mark survives a pan, a zoom, a
-  resize and a move on the board by construction.
-- `width` is in **scene pixels**, so a pen keeps its weight while the graph zooms
-  underneath it. A width in data units would be a filled shape at 400 %.
-- Pairs, not objects: a 500-point stroke is ~9 KB as pairs and ~26 KB as
-  `{"x":…,"y":…}`, which is the difference between one event and two.
+Turn on **Annotate graph** for pen, lines, arrows, rectangles, ellipses and labels.
+Use **Select** to drag a mark or edit its colour, width and text. **Undo mark** and
+**Redo mark** apply only to acknowledged annotation actions in your connection.
+Graph definition history stays separate.
 
-### Tools
+The eraser removes whole marks. A brush pass can erase several marks, with one
+history entry for each removal. Pen paths are left intact until the whole mark is
+erased, so there are no split IDs or partial replacements to synchronize.
 
-| Tool | Stored? | Channel |
-| --- | --- | --- |
-| Pen | yes | `GRAPH_ANNOTATION_ADDED` |
-| Line, arrow, rectangle, ellipse | yes | `GRAPH_ANNOTATION_ADDED` |
-| Text | yes (one anchor point + `text`) | `GRAPH_ANNOTATION_ADDED` |
-| Highlighter | **no** — ephemeral | `HIGHLIGHT_UPDATE` with a `graphId` on the stroke |
-| Laser | **no** — fades in 450 ms | client only |
-| Eraser | **no** — removes | `GRAPH_ANNOTATION_REMOVED` |
+Creating or changing durable marks requires write authority. An author with
+write authority can manage their own marks. The host can manage anyone's. The
+highlighter and laser require highlight authority and remain temporary. Durable
+writes are rechecked on the server even when the gesture started before a
+permission change.
 
-Shapes are drawn as **outlines**, never fills: a filled rectangle would hide the
-curve the mark is about.
+### Board boundaries
 
-The highlighter is the only tool a participant without `can_write` gets, and it
-is deliberately not stored. See "Permissions" below.
+Graph annotation gestures start on the plot and retain graph-data coordinates.
+Native board freehand retains board coordinates and is also painted within the
+plot it crosses. A highlight wholly contained in a plot attaches to it. A
+highlighter stroke that leaves its starting plot is stored in board coordinates,
+like a stroke that starts on the ordinary board. The portion inside a graph is
+painted through that graph's clipped plot overlay. Graph controls keep their
+own hit targets. The board freehand copy uses a uniform stroke width in the plot.
 
-### Permissions
+### Synchronization and storage
 
-A durable mark is board content, so it needs the same permission the graph spec
-needs. The split is preserved rather than widened:
+`BOARD_SNAPSHOT` carries `graphAnnotations`, `graphAnnotationRevision`, and the
+connection's `annotationLease`. Clients send a `GRAPH_ANNOTATION_COMMAND` with
+the lease, monotonic sequence, annotation ID, action and expected mark revision.
+The server sends back the canonical mark or a rejection. Other clients receive
+canonical add/update or remove events without the sender's sequence. Duplicate
+and stale commands cannot overwrite a newer mark.
 
-| Action | Requirement |
-| --- | --- |
-| Add a stored annotation | `can_write` (`FORBIDDEN_WRITE` otherwise) |
-| Erase your own annotation | any admitted participant |
-| Erase someone else's | host (`FORBIDDEN_ACTION` otherwise) |
-| Draw a highlighter stroke | `can_highlight` — ephemeral, never persisted |
-
-A participant's highlighter is drawn **by the card, above the plot**. That is the
-point of anchoring it to the graph: the board's own highlight overlay sits at
-z-index `2`, *under* the graph layer, so a scene-space stroke over a graph would
-be invisible. A read-only card is normally click-through so the laser and board
-tools reach the canvas underneath; while a mark is being drawn it opts back in
-(`.graph-card.is-readonly.is-drawing`), and the layer's `is-passthru` state is
-overridden the same way.
-
-The laser keeps working over a graph because it is a different mode: the card's
-overlay is `pointer-events: none` unless a tool is held, so the pointer falls
-through to Excalidraw.
-
-### Events
-
-| Direction | Event | Payload |
-| --- | --- | --- |
-| C→S | `GRAPH_ANNOTATION_ADDED` | `{ "annotation": <draft> }` |
-| S→Room | `GRAPH_ANNOTATION_ADDED` | `{ "annotation": <canonical>, "graphAnnotationRevision": n }` |
-| C→S | `GRAPH_ANNOTATION_REMOVED` | `{ "annotationId": "…" }` |
-| S→Room | `GRAPH_ANNOTATION_REMOVED` | `{ "annotationId": "…", "graphAnnotationRevision": n }` |
-
-`BOARD_SNAPSHOT` gains `graphAnnotations: []` and `graphAnnotationRevision: n`.
-`GRAPH_DELETED` also carries `graphAnnotationRevision`, because deleting a graph
-cascades its marks server-side.
-
-**`authorId`, `authorName` and `createdAt` are the server's.** They are optional
-inbound and always overwritten from the authenticated session, so a client cannot
-attribute a mark to someone else. A lesson save that echoes a *member* id keeps
-it (multi-author round trip); anything else is attributed to the saver.
-
-**`graphAnnotationRevision` is a third counter**, separate from `graphRevision`
-and from `meta.revision`. It exists because a mark is append/remove-only: folding
-it into the spec would put every stroke behind the same `baseRevision` as a card
-drag, so annotating while a colleague dragged would lose one of the two. It resets
-with the process, like the others.
-
-**A refused mark is taken back.** The sender is excluded from the broadcast of its
-own annotation, so it applies the mark optimistically and would otherwise keep a
-mark the room never accepted. Every annotation refusal therefore echoes
-`annotationId`, and the client removes exactly that mark.
+Authorship and timestamps are assigned on the server. Lesson saves preserve the
+author on recognized marks, and a saved lesson is the recovery source after a
+backend restart. An annotation's revision is independent of the graph definition
+and placement. Deleting a graph cascades its live marks. The server keeps a bounded
+history of 128 recent removals per room so an undo can restore the original ID.
+Undo history clears when the connection is replaced.
 
 ### Limits
 

@@ -1,5 +1,5 @@
 import type { EquationObject } from '../types/board.ts'
-import type { AnyGraphSpec, GraphAnnotation } from '../types/graph.ts'
+import type { AnyGraphSpec, AnyGraphAnnotation } from '../types/graph.ts'
 import { graphSignature } from './graphs.ts'
 import { annotationSignature } from '../graph/annotations.ts'
 import type { LessonSavePayload } from '../types/lesson.ts'
@@ -237,7 +237,7 @@ export function buildLessonPayload(input: {
    */
   graphs: readonly AnyGraphSpec[]
   /** Required for exactly the same reason: the save replaces this collection. */
-  graphAnnotations: readonly GraphAnnotation[]
+  graphAnnotations: readonly AnyGraphAnnotation[]
   notes?: string
   baseRevision: number
 }): LessonSavePayload {
@@ -290,7 +290,7 @@ export function sceneSignature(
   sceneVersion: number,
   equations: readonly EquationObject[],
   graphs: readonly AnyGraphSpec[] = [],
-  annotations: readonly GraphAnnotation[] = [],
+  annotations: readonly AnyGraphAnnotation[] = [],
 ): string {
   const equationKey = equations
     .map(

@@ -44,6 +44,7 @@ export function HighlightOverlay({
 }: HighlightOverlayProps) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [draftStroke, setDraftStroke] = useState<HighlightStroke | null>(null)
+  const heldPointer = useRef<number | null>(null)
   const [, setCameraTick] = useState(0)
 
   useEffect(() => {
@@ -91,10 +92,11 @@ export function HighlightOverlay({
   const interactive = isDrawActive && canHighlight
 
   const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
-    if (!interactive || event.button !== 0) return
+    if (!interactive || event.button !== 0 || heldPointer.current !== null) return
     const scenePt = toScenePoint(event.clientX, event.clientY)
     if (!scenePt) return
 
+    heldPointer.current = event.pointerId
     event.currentTarget.setPointerCapture(event.pointerId)
     setDraftStroke({
       id: `hl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -105,7 +107,7 @@ export function HighlightOverlay({
   }
 
   const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
-    if (!draftStroke) return
+    if (!interactive || heldPointer.current !== event.pointerId || !draftStroke) return
     const scenePt = toScenePoint(event.clientX, event.clientY)
     if (!scenePt) return
 
@@ -117,16 +119,27 @@ export function HighlightOverlay({
       }
       return {
         ...prev,
-        points: [...prev.points, scenePt],
+        points: [...prev.points.slice(0, 499), scenePt],
       }
     })
   }
 
-  const commitDraftStroke = () => {
-    if (!draftStroke) return
-    const existing = highlightMap[currentUserId]?.strokes ?? []
-    onUpdateMyStrokes([...existing, draftStroke])
+  const cancelDraftStroke = (event: PointerEvent<SVGSVGElement>) => {
+    if (heldPointer.current !== event.pointerId) return
+    heldPointer.current = null
     setDraftStroke(null)
+  }
+
+  const commitDraftStroke = (event: PointerEvent<SVGSVGElement>) => {
+    if (heldPointer.current !== event.pointerId) return
+    cancelDraftStroke(event)
+    if (!interactive || !draftStroke) return
+    const existing = highlightMap[currentUserId]?.strokes ?? []
+    const end = toScenePoint(event.clientX, event.clientY)
+    onUpdateMyStrokes([...existing, {
+      ...draftStroke,
+      points: end ? [...draftStroke.points.slice(0, 499), end] : draftStroke.points,
+    }])
   }
 
   const zoomValue = excalidrawAPI ? excalidrawAPI.getAppState().zoom.value : 1
@@ -160,7 +173,8 @@ export function HighlightOverlay({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={commitDraftStroke}
-      onPointerCancel={() => setDraftStroke(null)}
+      onPointerCancel={cancelDraftStroke}
+      onLostPointerCapture={cancelDraftStroke}
     >
       {layersToRender.map((layer) => (
         <g key={layer.userId}>

@@ -19,6 +19,7 @@
 import { GRAPH_LIMITS } from './limits.ts'
 import type {
   AnnotationDraft,
+  AnyGraphAnnotation,
   AnnotationKind,
   GraphAnnotation,
   GraphView,
@@ -370,7 +371,7 @@ export function findAnnotationAt(
 }
 
 /** Total stored points, so the client can warn before the server refuses a save. */
-export function totalAnnotationPoints(annotations: readonly GraphAnnotation[]): number {
+export function totalAnnotationPoints(annotations: readonly AnyGraphAnnotation[]): number {
   return annotations.reduce((total, annotation) => total + annotation.points.length, 0)
 }
 
@@ -383,18 +384,18 @@ export function annotationsForGraph(
 }
 
 /** Remove one annotation by id, preserving order. */
-export function removeAnnotation(
-  annotations: readonly GraphAnnotation[],
+export function removeAnnotation<T extends AnyGraphAnnotation>(
+  annotations: readonly T[],
   annotationId: string,
-): GraphAnnotation[] {
+): T[] {
   return annotations.filter((annotation) => annotation.id !== annotationId)
 }
 
 /** Add or replace by id. A retried frame must not duplicate a stroke. */
-export function upsertAnnotation(
-  annotations: readonly GraphAnnotation[],
-  annotation: GraphAnnotation,
-): GraphAnnotation[] {
+export function upsertAnnotation<T extends AnyGraphAnnotation>(
+  annotations: readonly T[],
+  annotation: T,
+): T[] {
   const index = annotations.findIndex((item) => item.id === annotation.id)
   if (index === -1) return [...annotations, annotation]
   const next = [...annotations]
@@ -403,29 +404,18 @@ export function upsertAnnotation(
 }
 
 /** Drop every annotation belonging to a graph the room no longer has. */
-export function removeAnnotationsForGraph(
-  annotations: readonly GraphAnnotation[],
+export function removeAnnotationsForGraph<T extends AnyGraphAnnotation>(
+  annotations: readonly T[],
   graphId: string,
-): GraphAnnotation[] {
+): T[] {
   return annotations.filter((annotation) => annotation.graphId !== graphId)
 }
 
-/**
- * Content signature for the lesson autosave.
- *
- * **Deliberately cheap.** This runs on every board change, so it is O(marks) and
- * never O(points): the collection can hold 40 000 stored points and serialising
- * them on every keystroke would be the most expensive thing on the page.
- *
- * That is sound because a stored mark is **immutable**. The overlay only ever
- * creates a mark or erases one; nothing moves, reshapes or recolours an existing
- * one. So identity, style and the two endpoints pin down the content exactly. If
- * a future gesture does move a mark, this function must grow with it — a
- * signature that quietly ignored the move would make the autosave skip it.
- */
-export function annotationSignature(annotations: readonly GraphAnnotation[]): string {
+/** Revisioned content key for autosave. Legacy rows keep their endpoint signature. */
+export function annotationSignature(annotations: readonly AnyGraphAnnotation[]): string {
   return annotations
     .map((annotation) => {
+      if (annotation.revision !== undefined) return `${annotation.id}:${annotation.revision}`
       const first = annotation.points[0]
       const last = annotation.points[annotation.points.length - 1]
       return `${annotation.id}:${annotation.graphId}:${annotation.kind}:${annotation.color}:${annotation.width}:${annotation.points.length}:${first?.join(',') ?? ''}:${last?.join(',') ?? ''}:${annotation.text ?? ''}`

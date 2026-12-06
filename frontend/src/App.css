@@ -2744,6 +2744,14 @@
   pointer-events: auto;
 }
 
+.graph-board-layer.is-board-ink .graph-card:not(.is-drawing) {
+  pointer-events: none;
+}
+
+.graph-board-layer.is-board-ink .graph-card.is-editable > :is(.graph-card-header, .graph-resize-handle, .graph-parameters, .graph-conflict) {
+  pointer-events: auto;
+}
+
 .graph-card.is-selected {
   border-color: var(--accent);
   box-shadow:
@@ -3084,6 +3092,24 @@
  * The tool strip lives under the plot, never over it: a toolbar that covered a
  * curve would hide the thing the mark is about.
  */
+.graph-annotation-svg [data-selected] {
+  filter: drop-shadow(0 0 2px #335cff);
+}
+
+.graph-annotation-selection label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.graph-annotation-selection input[type="number"] {
+  inline-size: 4.5rem;
+}
+
+.graph-annotation-selection input[aria-label="Edit annotation text"] {
+  inline-size: min(12rem, 100%);
+}
+
 .graph-toolstrip {
   display: flex;
   flex-wrap: wrap;

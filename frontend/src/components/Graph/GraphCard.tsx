@@ -1,3 +1,5 @@
+import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
+import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import {
   useRef,
   useState,
@@ -34,8 +36,12 @@ interface GraphCardProps {
   /** True while the board is in highlighter mode. */
   isHighlightActive: boolean
   canHighlight: boolean
+  boardStrokes?: readonly BoardStroke[]
+  boardProjection?: BoardProjection
+  boardDrawing?: boolean
   onAddAnnotation: (draft: AnnotationDraft) => void
   onEraseAnnotation: (annotationId: string) => void
+  annotationEditing?: AnnotationEditing
   onUpdateMyStrokes: (strokes: HighlightStroke[]) => void
   onSelect: (id: string) => void
   onEdit: (id: string) => void
@@ -57,6 +63,11 @@ interface GraphCardProps {
   conflict: string | null
   onResolveConflict: () => void
   onDismissConflict: () => void
+}
+
+const NO_ANNOTATION_EDITING: AnnotationEditing = {
+  canManage: () => false, edit: () => {}, canUndo: () => false, canRedo: () => false,
+  undo: () => {}, redo: () => {},
 }
 
 const MIN_WIDTH = 240
@@ -119,8 +130,12 @@ export function GraphCard({
   peerStrokes,
   isHighlightActive,
   canHighlight,
+  boardStrokes = [],
+  boardProjection,
+  boardDrawing,
   onAddAnnotation,
   onEraseAnnotation,
+  annotationEditing = NO_ANNOTATION_EDITING,
   onUpdateMyStrokes,
   onSelect,
   onEdit,
@@ -158,11 +173,14 @@ export function GraphCard({
   const [tool, setTool] = useState<AnnotationTool>('pen')
   const [annotationColor, setAnnotationColor] = useState('#2563eb')
   const [annotationWidth, setAnnotationWidth] = useState(2)
+  const [selectedMarkId, setSelectedMarkId] = useState<string | null>(null)
+  const selectedMark = annotations.find((mark) => mark.id === selectedMarkId)
+  const canManageSelected = selectedMark && annotationEditing.canManage(selectedMark)
 
   // A participant's highlighter is the board-level mode, not this card's toggle.
   const highlighting = isHighlightActive && canHighlight
   const annotationMode = (canWrite && annotating) || highlighting
-  const interactiveCanvas = canWrite && !annotationMode
+  const interactiveCanvas = canWrite && !annotationMode && !boardDrawing
 
   const startDrag = (event: ReactPointerEvent<HTMLElement>, mode: DragState['mode']) => {
     if (!canWrite || event.button !== 0) return
@@ -526,7 +544,7 @@ export function GraphCard({
           // Inspection is read-only, so a viewer keeps it: their card is
           // click-through, which leaves the keyboard as their only way to ask
           // "what is the value here?". Drawing mode takes the keys away.
-          inspectable={!annotationMode}
+          inspectable={!annotationMode && !boardDrawing}
           boardZoom={zoom}
           onViewPreview={interactiveCanvas ? handleViewPreview : undefined}
           onViewCommit={interactiveCanvas ? handleViewCommit : undefined}
@@ -548,7 +566,13 @@ export function GraphCard({
               strokeWidth={annotationWidth}
               onAdd={onAddAnnotation}
               onErase={onEraseAnnotation}
+              selectedMarkId={annotating && tool === 'select' ? selectedMarkId : null}
+              onSelectMark={setSelectedMarkId}
+              onEditMark={annotationEditing.edit}
+              canManage={annotationEditing.canManage}
               onUpdateMyStrokes={onUpdateMyStrokes}
+              boardStrokes={boardStrokes}
+              boardProjection={boardProjection}
             />
           )}
         />
@@ -561,6 +585,18 @@ export function GraphCard({
       */}
       {canWrite && annotating ? (
         <div className="graph-toolstrip" role="toolbar" aria-label="Graph drawing tools">
+          <button type="button" className="graph-mini-btn" aria-pressed={tool === 'select'}
+            aria-label="Select annotation" onClick={() => setTool('select')}>
+            Select
+          </button>
+          <button type="button" className="graph-mini-btn" aria-label="Undo annotation"
+            disabled={!annotationEditing.canUndo(spec.id)} onClick={() => annotationEditing.undo(spec.id)}>
+            Undo mark
+          </button>
+          <button type="button" className="graph-mini-btn" aria-label="Redo annotation"
+            disabled={!annotationEditing.canRedo(spec.id)} onClick={() => annotationEditing.redo(spec.id)}>
+            Redo mark
+          </button>
           {ANNOTATION_TOOLS.map((item) => (
             <button
               key={item.tool}
@@ -569,7 +605,11 @@ export function GraphCard({
               aria-pressed={tool === item.tool}
               aria-label={item.label}
               title={item.label}
-              onClick={() => setTool(item.tool)}
+              disabled={(item.tool === 'highlight' || item.tool === 'laser') && !canHighlight}
+              onClick={() => {
+                setSelectedMarkId(null)
+                setTool(item.tool)
+              }}
             >
               {item.glyph}
             </button>
@@ -602,6 +642,15 @@ export function GraphCard({
           </label>
         </div>
       ) : null}
+
+      {canWrite && annotating && tool === 'select' && canManageSelected && (
+        <AnnotationSelectionEditor
+          key={selectedMark.id}
+          mark={selectedMark}
+          onEdit={annotationEditing.edit}
+          onDelete={() => onEraseAnnotation(selectedMark.id)}
+        />
+      )}
 
       {spec.view.showLegend && spec.definition.curves.length > 0 ? (
         <ul className="graph-legend" aria-label="Plotted functions">
@@ -715,5 +764,43 @@ function ParameterControl({ parameter, onChange, onCommit }: ParameterControlPro
         {Number(parameter.value.toFixed(4))}
       </output>
     </label>
+  )
+}
+
+
+function AnnotationSelectionEditor({
+  mark, onEdit, onDelete,
+}: {
+  mark: GraphAnnotation
+  onEdit: AnnotationEditing['edit']
+  onDelete: () => void
+}) {
+  const [draft, setDraft] = useState<{ base: GraphAnnotation; color: string; width: number; text: string } | null>(null)
+  const current = draft ?? { base: mark, color: mark.color, width: mark.width, text: mark.text ?? '' }
+  const { color, width, text } = current
+  const stale = Boolean(draft && draft.base.revision !== mark.revision)
+  return (
+    <form className="graph-toolstrip graph-annotation-selection" aria-label="Edit selected annotation"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!draft || stale || (mark.kind === 'text' && !text.trim())) return
+        onEdit(draft.base, { id: mark.id, graphId: mark.graphId, kind: mark.kind, points: draft.base.points,
+          color, width, text: mark.kind === 'text' ? text.trim() : undefined })
+        setDraft(null)
+      }}>
+      <label>Colour <input type="color" aria-label="Annotation colour" value={color}
+        onChange={(event) => setDraft({ ...current, color: event.target.value })} /></label>
+      <label>Width <input type="number" aria-label="Annotation width" min={0.5} max={40} step={0.5}
+        value={width} onChange={(event) => setDraft({ ...current, width: event.target.valueAsNumber || 0.5 })} /></label>
+      {mark.kind === 'text' && <label>Text <input aria-label="Edit annotation text" required maxLength={200}
+        value={text} onChange={(event) => setDraft({ ...current, text: event.target.value })} /></label>}
+      <button type="submit" className="graph-mini-btn" disabled={!draft || stale}>Apply</button>
+      <button type="button" className="graph-mini-btn is-danger" onClick={onDelete}>Delete mark</button>
+      {stale && (
+        <span role="status">This mark changed in the room.{' '}
+          <button type="button" className="graph-mini-btn" onClick={() => setDraft(null)}>Use latest values</button>
+        </span>
+      )}
+    </form>
   )
 }

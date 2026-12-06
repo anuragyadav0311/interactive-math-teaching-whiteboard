@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
+  ANNOTATION_LIMITS,
   annotationPath,
   arrowHead,
   canProject,
@@ -22,6 +24,7 @@ import type { HighlightStroke } from '../../types/board.ts'
  * write permission gets, because it is non-destructive.
  */
 export type AnnotationTool =
+  | 'select'
   | 'pen'
   | 'highlight'
   | 'laser'
@@ -68,7 +71,13 @@ interface GraphAnnotationLayerProps {
   strokeWidth: number
   onAdd: (draft: AnnotationDraft) => void
   onErase: (annotationId: string) => void
+  selectedMarkId: string | null
+  onSelectMark: (id: string | null) => void
+  onEditMark: (before: GraphAnnotation, draft: AnnotationDraft) => void
+  canManage: (mark: GraphAnnotation) => boolean
   onUpdateMyStrokes: (strokes: HighlightStroke[]) => void
+  boardStrokes: readonly BoardStroke[]
+  boardProjection?: BoardProjection
 }
 
 interface Draft {
@@ -117,9 +126,23 @@ export function GraphAnnotationLayer({
   strokeWidth,
   onAdd,
   onErase,
+  selectedMarkId,
+  onSelectMark,
+  onEditMark,
+  canManage,
   onUpdateMyStrokes,
+  boardStrokes,
+  boardProjection,
 }: GraphAnnotationLayerProps) {
   const [draft, setDraft] = useState<Draft | null>(null)
+  const draftRef = useRef<Draft | null>(null)
+  const [moved, setMoved] = useState<GraphAnnotation | null>(null)
+  const active = useRef<{
+    id: number
+    tool: AnnotationTool
+    erased: Set<string>
+    move?: { mark: GraphAnnotation; start: LocalPoint }
+  } | null>(null)
   const [laser, setLaser] = useState<LaserPoint[]>([])
   const [pendingText, setPendingText] = useState<{ at: LocalPoint; value: string } | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -134,9 +157,24 @@ export function GraphAnnotationLayer({
    */
   const highlighting = isHighlightActive && canHighlight
   const effectiveTool: AnnotationTool = highlighting ? 'highlight' : tool
-  const drawing = canAnnotate || highlighting
+  const ephemeral = effectiveTool === 'highlight' || effectiveTool === 'laser'
+  const drawing = (canAnnotate || highlighting) && (!ephemeral || canHighlight)
   const size = { width, height }
   const projectable = canProject(view)
+
+  const [boardPlot, setBoardPlot] = useState<{ x: number; y: number; sx: number; sy: number } | null>(null)
+  useLayoutEffect(() => {
+    const rect = svgRef.current?.getBoundingClientRect()
+    if (!rect?.width || !rect.height || !boardProjection || !boardStrokes.length) return
+    const origin = boardProjection.toScene(rect.left, rect.top)
+    const next = {
+      ...origin,
+      sx: boardProjection.zoom * width / rect.width,
+      sy: boardProjection.zoom * height / rect.height,
+    }
+    setBoardPlot((previous) => previous && previous.x === next.x && previous.y === next.y &&
+      previous.sx === next.sx && previous.sy === next.sy ? previous : next)
+  }, [boardProjection, boardStrokes.length, width, height])
 
   useEffect(() => {
     if (laser.length === 0) return undefined
@@ -176,21 +214,56 @@ export function GraphAnnotationLayer({
     if (built) onAdd(built)
   }
 
+  const setGestureDraft = (next: Draft | null) => {
+    draftRef.current = next
+    setDraft(next)
+  }
+
+  const resetGesture = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (active.current?.id !== event.pointerId) return
+    active.current = null
+    setGestureDraft(null)
+    setMoved(null)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }
+
+  const erase = (point: LocalPoint, seen: Set<string>) => {
+    const hit = findAnnotationAt(annotations, point, view, size, 6)
+    if (hit && !seen.has(hit.id)) {
+      seen.add(hit.id)
+      onErase(hit.id)
+    }
+  }
+
+  const positionMark = (mark: GraphAnnotation, from: LocalPoint, to: LocalPoint): GraphAnnotation => {
+    const start = toData(from, view, size)
+    const end = toData(to, view, size)
+    const bound = ANNOTATION_LIMITS.maxCoordinate
+    const xs = mark.points.map(([x]) => x)
+    const ys = mark.points.map(([, y]) => y)
+    const dx = Math.max(-bound - Math.min(...xs), Math.min(bound - Math.max(...xs), end.x - start.x))
+    const dy = Math.max(-bound - Math.min(...ys), Math.min(bound - Math.max(...ys), end.y - start.y))
+    return { ...mark, points: mark.points.map(([x, y]) => [x + dx, y + dy]) }
+  }
+
   const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (!drawing || event.button !== 0 || !projectable) return
-    // The card must not start a board selection behind the overlay, and the canvas
-    // underneath must not start a pan.
+    if (!drawing || active.current || event.button !== 0 || !projectable) return
     event.stopPropagation()
     event.preventDefault()
     const point = localFromEvent(event)
     if (!point) return
+    active.current = { id: event.pointerId, tool: effectiveTool, erased: new Set() }
     event.currentTarget.setPointerCapture(event.pointerId)
 
-    if (effectiveTool === 'eraser') {
+    if (effectiveTool === 'select') {
       const hit = findAnnotationAt(annotations, point, view, size, 6)
-      if (hit) onErase(hit.id)
+      onSelectMark(hit?.id ?? null)
+      if (hit && canManage(hit)) active.current.move = { mark: hit, start: point }
       return
     }
+    if (effectiveTool === 'eraser') return erase(point, active.current.erased)
     if (effectiveTool === 'laser') {
       setLaser([{ ...point, at: nowMs() }])
       return
@@ -199,71 +272,74 @@ export function GraphAnnotationLayer({
       setPendingText({ at: point, value: '' })
       return
     }
-    const kind: AnnotationKind =
-      effectiveTool === 'highlight' ? 'highlight' : (effectiveTool as AnnotationKind)
-    setDraft({ kind, points: [point, point] })
+    setGestureDraft({ kind: effectiveTool, points: [point, point] })
   }
 
   const handlePointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (!drawing) return
+    const gesture = active.current
+    if (!gesture || gesture.id !== event.pointerId) return
+    if (!drawing || gesture.tool !== effectiveTool) return resetGesture(event)
     const point = localFromEvent(event)
     if (!point) return
 
-    if (effectiveTool === 'eraser') {
-      if (event.buttons !== 1) return
-      const hit = findAnnotationAt(annotations, point, view, size, 6)
-      if (hit) onErase(hit.id)
+    if (effectiveTool === 'select' && gesture.move) {
+      const { mark, start } = gesture.move
+      if (Math.hypot(point.x - start.x, point.y - start.y) >= 2) setMoved(positionMark(mark, start, point))
       return
     }
+    if (effectiveTool === 'eraser') return erase(point, gesture.erased)
     if (effectiveTool === 'laser') {
-      if (event.buttons !== 1) return
-      setLaser((points) => [...points, { ...point, at: nowMs() }])
+      setLaser((points) => [...points.slice(-199), { ...point, at: nowMs() }])
       return
     }
-    if (!draft) return
-
-    if (draft.kind === 'pen' || draft.kind === 'highlight') {
-      const last = draft.points[draft.points.length - 1]
-      // One point per ~1.5 px: dense enough to look hand-drawn, sparse enough that
-      // a slow stroke does not spend the whole point budget on one finger wobble.
+    const pending = draftRef.current
+    if (!pending) return
+    if (pending.kind === 'pen' || pending.kind === 'highlight') {
+      const last = pending.points[pending.points.length - 1]
       if (last && Math.hypot(point.x - last.x, point.y - last.y) < 1.5) return
-      setDraft({ ...draft, points: [...draft.points, point] })
-      return
+      const keep = pending.points.length < ANNOTATION_LIMITS.maxPointsPerStroke
+        ? pending.points : pending.points.slice(0, -1)
+      setGestureDraft({ ...pending, points: [...keep, point] })
+    } else {
+      setGestureDraft({ ...pending, points: [pending.points[0], point] })
     }
-    setDraft({ ...draft, points: [draft.points[0], point] })
   }
 
   const finish = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    }
-    if (effectiveTool === 'laser') return
-    if (!draft) return
-    const { kind, points } = draft
-    setDraft(null)
+    const gesture = active.current
+    if (!gesture || gesture.id !== event.pointerId) return
+    const pending = draftRef.current
+    const end = localFromEvent(event)
+    resetGesture(event)
+    if (!drawing || !end || gesture.tool !== effectiveTool) return
 
-    // The highlighter is the participant path and is ephemeral: it goes over the
-    // existing highlight channel, anchored to this graph, and never into the
-    // durable collection. That is what keeps `can_highlight` from becoming a
-    // write permission.
-    if (kind === 'highlight') {
-      const dataPoints = points.map((point) => {
-        const data = toData(point, view, size)
-        return { x: data.x, y: data.y }
-      })
-      onUpdateMyStrokes([
-        ...myStrokes,
-        {
-          id: newAnnotationId(),
-          color,
-          width: 14,
-          points: dataPoints,
-          graphId,
-        },
-      ])
+    if (gesture.move) {
+      const { mark, start } = gesture.move
+      if (canManage(mark) && Math.hypot(end.x - start.x, end.y - start.y) >= 2) {
+        const { id, graphId, kind, color, width, points, text } = positionMark(mark, start, end)
+        onEditMark(mark, { id, graphId, kind, color, width, points, text })
+      }
       return
     }
-    commit(points, kind)
+    if (!pending) return
+    const { kind } = pending
+    const points = kind === 'pen' || kind === 'highlight'
+      ? [...pending.points, end] : [pending.points[0], end]
+    if (kind === 'highlight') {
+      const samples = points.slice(0, ANNOTATION_LIMITS.maxPointsPerStroke)
+      const rect = svgRef.current?.getBoundingClientRect()
+      // Crossing strokes use board coordinates from end to end. Fully contained
+      // strokes stay attached to the plot's mathematical data.
+      const crosses = rect && boardProjection && samples.some(({ x, y }) => x < 0 || x > width || y < 0 || y > height)
+      const dataPoints = crosses
+        ? samples.map(({ x, y }) => boardProjection.toScene(rect.left + x * scale, rect.top + y * scale))
+        : samples.map((point) => toData(point, view, size))
+      onUpdateMyStrokes([...myStrokes, {
+        id: newAnnotationId(), color, width: 14, points: dataPoints, ...(crosses ? {} : { graphId }),
+      }])
+      return
+    }
+    if (canAnnotate) commit(points, kind)
   }
 
   const submitText = () => {
@@ -271,7 +347,7 @@ export function GraphAnnotationLayer({
     const { at, value } = pendingText
     setPendingText(null)
     const text = value.trim()
-    if (!text) return
+    if (!text || !canAnnotate || effectiveTool !== 'text') return
     commit([at], 'text', text)
   }
 
@@ -293,9 +369,22 @@ export function GraphAnnotationLayer({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finish}
-        onPointerCancel={() => setDraft(null)}
+        onPointerCancel={resetGesture}
+        onLostPointerCapture={resetGesture}
       >
-        {annotations.map((annotation) => {
+        {boardPlot && boardStrokes.map((stroke) => {
+          const { x, y, sx, sy } = boardPlot
+          const points = stroke.points.map((point) => ({ x: (point.x - x) * sx, y: (point.y - y) * sy }))
+          if (!points.length || points.every((p) => p.x < -stroke.width) ||
+              points.every((p) => p.x > width + stroke.width) || points.every((p) => p.y < -stroke.width) ||
+              points.every((p) => p.y > height + stroke.width)) return null
+          const path = points.map((p, i) => `${i ? 'L' : 'M'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ')
+          return <path key={stroke.id} d={path} data-board-stroke={stroke.source}
+            fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeOpacity={stroke.opacity}
+            strokeLinecap="round" strokeLinejoin="round" />
+        })}
+        {annotations.map((stored) => {
+          const annotation = drawing && effectiveTool === 'select' && moved?.id === stored.id ? moved : stored
           const d = annotationPath(annotation, view, size)
           if (!d) return null
           if (annotation.kind === 'text') {
@@ -310,6 +399,7 @@ export function GraphAnnotationLayer({
                 // anything that asks "what marks are on this graph?".
                 data-annotation-id={annotation.id}
                 data-kind={annotation.kind}
+                data-selected={annotation.id === selectedMarkId || undefined}
                 x={anchor.x}
                 y={anchor.y}
                 fill={annotation.color}
@@ -325,7 +415,8 @@ export function GraphAnnotationLayer({
             )
           }
           return (
-            <g key={annotation.id} data-annotation-id={annotation.id} data-kind={annotation.kind}>
+            <g key={annotation.id} data-annotation-id={annotation.id} data-kind={annotation.kind}
+              data-selected={annotation.id === selectedMarkId || undefined}>
               <path
                 d={d}
                 fill="none"
@@ -377,7 +468,7 @@ export function GraphAnnotationLayer({
           />
         ))}
 
-        {draft ? (
+        {draft && drawing && draft.kind === effectiveTool ? (
           <path
             d={draftPath(draft, view, size)}
             fill="none"
@@ -403,7 +494,7 @@ export function GraphAnnotationLayer({
         ) : null}
       </svg>
 
-      {pendingText ? (
+      {pendingText && canAnnotate && effectiveTool === 'text' ? (
         <input
           className="graph-annotation-text-input"
           style={{ left: `${pendingText.at.x}px`, top: `${pendingText.at.y}px` }}
@@ -424,7 +515,7 @@ export function GraphAnnotationLayer({
               setPendingText(null)
             }
           }}
-          onBlur={submitText}
+          onBlur={() => setPendingText(null)}
         />
       ) : null}
     </>
