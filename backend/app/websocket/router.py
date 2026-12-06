@@ -19,6 +19,7 @@ from app.database.models import Room, RoomMember, User
 from app.database.session import get_db
 from app.equations.router import validate_latex_expression
 from app.graphs.annotations import (
+    annotation_target_error,
     canonical_annotation,
     parse_annotation,
     total_points,
@@ -44,6 +45,7 @@ from app.permissions.service import (
     get_room_member,
 )
 from app.rooms import policy as room_policy
+from app.websocket.annotation_commands import AnnotationConflict, apply_annotation_command
 from app.websocket.manager import room_manager
 
 router = APIRouter(tags=["websocket"])
@@ -104,6 +106,7 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "GRAPH_DELETED",
         "GRAPH_VIEW_PUSH",
         "GRAPH_CAMERA_PUSH",
+        "GRAPH_ANNOTATION_COMMAND",
         "GRAPH_ANNOTATION_ADDED",
         "GRAPH_ANNOTATION_REMOVED",
         "RAISE_HAND",
@@ -655,6 +658,26 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
         viewer_can_write = can_member_write(room, member)
         viewer_can_highlight = can_member_highlight(room, member)
         had_content = bool(room.board_had_content)
+        if admission_status == "ADMITTED" and room_manager.get_graph_revision(canonical_room_id) == 0:
+            from app.lessons.service import load_lesson, to_response
+
+            lesson = load_lesson(db, canonical_room_id)
+            if lesson is not None:
+                saved = to_response(lesson, room)
+                if saved["graph_annotations"]:
+                    graphs = {
+                        graph["id"]: graph for graph in saved["graphs"]
+                        if isinstance(graph, dict) and isinstance(graph.get("id"), str)
+                    }
+                    annotations = [
+                        raw for raw in saved["graph_annotations"]
+                        if not validate_annotation(raw)
+                        and annotation_target_error(parse_annotation(raw), graphs.get(raw.get("graphId"))) is None
+                    ]
+                    if annotations:
+                        for graph in graphs.values():
+                            room_manager.put_graph(canonical_room_id, graph, created=True)
+                        room_manager.set_graph_annotations(canonical_room_id, annotations)
         # Re-checked on every (re)connection, but only for someone who is not
         # already admitted. An admitted participant keeps their access when the
         # host changes the policy - a setting change must not end a lesson - while
@@ -678,6 +701,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
     # above reaches the client as a PERMISSION_CHANGED frame that arrives after
     # this snapshot, so the later frame always wins. Registering first would let
     # a frame overtake the snapshot and be overwritten by stale data.
+    annotation_lease = uuid.uuid4().hex
+    last_annotation_sequence = 0
     snapshot_elements, snapshot_version = room_manager.get_snapshot(canonical_room_id)
     online_ids = sorted({*room_manager.get_online_user_ids(canonical_room_id), user_id})
     await websocket.send_json(
@@ -691,6 +716,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 "equations": room_manager.get_equations(canonical_room_id),
                 "graphs": room_manager.get_graphs(canonical_room_id),
                 "graphRevision": room_manager.get_graph_revision(canonical_room_id),
+                "annotationLease": annotation_lease,
                 "graphAnnotations": room_manager.get_graph_annotations(canonical_room_id),
                 "graphAnnotationRevision": room_manager.get_graph_annotation_revision(
                     canonical_room_id
@@ -840,6 +866,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "graphRevision": room_manager.get_graph_revision(
                                 canonical_room_id
                             ),
+                            "annotationLease": annotation_lease,
                             "graphAnnotations": room_manager.get_graph_annotations(
                                 canonical_room_id
                             ),
@@ -1854,6 +1881,37 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 )
                 continue
 
+            if event_type == "GRAPH_ANNOTATION_COMMAND":
+                sequence = payload.get("sequence")
+                if type(sequence) is not int or not 0 < sequence <= 2_147_483_647:
+                    await _send_protocol_error(websocket, room_code, "INVALID_ANNOTATION", "Invalid annotation sequence.")
+                    continue
+                try:
+                    if payload.get("lease") != annotation_lease or sequence <= last_annotation_sequence:
+                        raise AnnotationConflict("STALE_ANNOTATION", "This annotation action has expired.")
+                    last_annotation_sequence = sequence
+                    checked = _check_member_in_fresh_session(websocket, canonical_room_id, user_id)
+                    if checked is None or not can_member_write(checked.room, checked.member):
+                        raise AnnotationConflict("FORBIDDEN_WRITE", "Write permission is required to change annotations.")
+                    result_type, result = apply_annotation_command(
+                        room_manager, canonical_room_id, payload,
+                        actor_id=user_id, actor_name=user_name, is_host=checked.room.owner_id == user_id,
+                    )
+                except AnnotationConflict as error:
+                    await websocket.send_json({
+                        "type": "GRAPH_ANNOTATION_REJECTED", "roomId": room_code, "senderId": "server",
+                        "payload": {"sequence": sequence, "code": error.code, "message": str(error)},
+                    })
+                else:
+                    event = {
+                        "type": result_type, "roomId": room_code, "senderId": user_id, "payload": result,
+                    }
+                    await websocket.send_json({
+                        **event, "payload": {**result, "sequence": sequence},
+                    })
+                    await room_manager.broadcast_to_room(canonical_room_id, event, exclude_websocket=websocket)
+                continue
+
             if event_type == "GRAPH_ANNOTATION_ADDED":
                 checked = _check_member_in_fresh_session(
                     websocket,
@@ -1900,12 +1958,22 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     continue
                 annotation = parse_annotation(raw_annotation)
 
-                if room_manager.find_graph(canonical_room_id, annotation.graphId) is None:
+                if annotation.schemaVersion != 1:
+                    await _send_protocol_error(
+                        websocket, room_code, "INVALID_ANNOTATION",
+                        "Use an annotation command for version 2 marks.",
+                        annotation_id=annotation.id,
+                    )
+                    continue
+
+                target = room_manager.find_graph(canonical_room_id, annotation.graphId)
+                target_error = annotation_target_error(annotation, target)
+                if target_error:
                     await _reject_event(
                         websocket,
                         room_code,
-                        code="GRAPH_NOT_FOUND",
-                        message="This annotation is for a graph that is not in this room.",
+                        code="GRAPH_NOT_FOUND" if target is None else "INVALID_ANNOTATION_TARGET",
+                        message=target_error,
                         event="GRAPH_ANNOTATION_ADDED",
                         user_id=user_id,
                         room_id=canonical_room_id,
@@ -1916,6 +1984,25 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 existing = room_manager.find_graph_annotation(
                     canonical_room_id, annotation.id
                 )
+                if room_manager.find_removed_annotation(canonical_room_id, annotation.id) is not None:
+                    await _send_protocol_error(
+                        websocket, room_code, "STALE_ANNOTATION", "This annotation was removed.",
+                        annotation_id=annotation.id,
+                    )
+                    continue
+                if existing is not None:
+                    existing_mark = parse_annotation(existing)
+                    same_draft = annotation.model_dump(exclude={"authorId", "authorName", "createdAt", "revision"}) == existing_mark.model_dump(
+                        exclude={"authorId", "authorName", "createdAt", "revision"}
+                    )
+                    if existing.get("authorId") != user_id or not same_draft:
+                        await _send_protocol_error(
+                            websocket, room_code, "ANNOTATION_EXISTS",
+                            "This annotation ID already belongs to a saved mark.",
+                            annotation_id=annotation.id,
+                        )
+                    # An exact duplicate has no effect, including on the saved author and timestamp.
+                    continue
                 if existing is None and (
                     len(room_manager.get_graph_annotations(canonical_room_id))
                     >= limits.GRAPH_ANNOTATION_MAX_PER_ROOM
@@ -2040,6 +2127,13 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                if not can_member_write(checked.room, checked.member):
+                    await _send_protocol_error(
+                        websocket, room_code, "FORBIDDEN_WRITE",
+                        "Write permission is required to remove annotations.",
+                    )
+                    continue
+
                 annotation_id = payload.get("annotationId")
                 if not isinstance(annotation_id, str) or not annotation_id.strip():
                     await _reject_event(
@@ -2079,6 +2173,16 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                if existing.get("schemaVersion") == 2:
+                    await _send_protocol_error(
+                        websocket, room_code, "STALE_ANNOTATION",
+                        "Reload the board before removing this mark.",
+                        annotation_id=annotation_id,
+                    )
+                    continue
+                room_manager.remember_removed_annotation(canonical_room_id, {
+                    **existing, "schemaVersion": 2, "coordinateSpace": "graph-data", "revision": 1,
+                })
                 annotation_revision = room_manager.remove_graph_annotation(
                     canonical_room_id, annotation_id
                 )

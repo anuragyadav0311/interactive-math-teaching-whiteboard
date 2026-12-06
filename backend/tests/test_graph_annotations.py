@@ -186,3 +186,30 @@ class TestCollection:
         count = limits.GRAPH_ANNOTATION_MAX_TOTAL_POINTS // per_stroke + 1
         errors = validate_collection([annotation(points=points) for _ in range(count)])
         assert any("points in total" in message for message in errors)
+
+
+
+def test_version_two_coordinate_spaces_are_strictly_discriminated() -> None:
+    graph_id = f"grf_{uuid.uuid4()}"
+    scene_id = f"scn_{uuid.uuid4()}"
+    base = {
+        "id": f"ann_{uuid.uuid4()}", "graphId": graph_id, "schemaVersion": 2,
+        "coordinateSpace": "graph-data", "kind": "pen", "color": "#2563eb",
+        "width": 2, "points": [[0.25, 0.5], [0.75, 0.5]],
+    }
+    assert validate_annotation(base) == []
+    screen = {**base, "graphId": scene_id, "coordinateSpace": "scene-screen"}
+    assert validate_annotation(screen) == []
+    surface = {**screen, "coordinateSpace": "scene-surface", "surfaceId": "obj_surface"}
+    assert validate_annotation(surface) == []
+    for invalid in (
+        {**base, "graphId": scene_id},
+        {**screen, "graphId": graph_id},
+        {**screen, "points": [[0, 0], [1.01, 0]]},
+        {**screen, "points": [[0, 0], [True, 0]]},
+        {**surface, "surfaceId": None},
+        {**surface, "schemaVersion": 1},
+        {**base, "coordinateSpace": "pixels"},
+        {**base, "schemaVersion": 999},
+    ):
+        assert validate_annotation(invalid)

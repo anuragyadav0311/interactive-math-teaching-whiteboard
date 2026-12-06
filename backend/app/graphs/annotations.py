@@ -28,12 +28,17 @@ model refuses unknown keys so a typo is a rejection rather than a dropped field.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core import limits
 from app.graphs.schemas import COLOR_PATTERN, GRAPH_ID_PATTERN
+
+SCENE_TARGET_PATTERN = GRAPH_ID_PATTERN.replace("grf_", "scn_")
+SURFACE_TARGET_PATTERN = r"^obj_[A-Za-z0-9_-]{1,32}$"
+CoordinateSpace = Literal["graph-data", "scene-screen", "scene-surface"]
 
 ANNOTATION_SCHEMA_VERSION = 1
 ANNOTATION_ID_PATTERN = (
@@ -63,8 +68,11 @@ class GraphAnnotation(_Strict):
     """
 
     id: str = Field(pattern=ANNOTATION_ID_PATTERN)
-    schemaVersion: int = ANNOTATION_SCHEMA_VERSION
-    graphId: str = Field(pattern=GRAPH_ID_PATTERN)
+    schemaVersion: Literal[1, 2] = ANNOTATION_SCHEMA_VERSION
+    graphId: str
+    coordinateSpace: CoordinateSpace | None = None
+    surfaceId: str | None = Field(default=None, pattern=SURFACE_TARGET_PATTERN, max_length=60)
+    revision: int | None = Field(default=None, ge=1, le=2_147_483_647, strict=True)
     kind: StoredKind
     # Optional inbound and always overwritten: a client has no business naming an
     # author, and requiring the field would make every client send a lie it knows
@@ -79,6 +87,25 @@ class GraphAnnotation(_Strict):
     )
     text: str | None = Field(default=None, max_length=limits.GRAPH_ANNOTATION_MAX_TEXT_CHARS)
     createdAt: str = Field(default="", max_length=40)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _strict_version_two_numbers(cls, raw: Any) -> Any:
+        if not isinstance(raw, dict):
+            return raw
+        if "schemaVersion" in raw and type(raw["schemaVersion"]) is not int:
+            raise ValueError("annotation schemaVersion must be an integer")
+        if raw.get("schemaVersion") != 2:
+            return raw
+        if type(raw.get("width")) not in (int, float):
+            raise ValueError("annotation width must be a JSON number")
+        points = raw.get("points")
+        if not isinstance(points, list) or any(
+            not isinstance(point, list) or any(type(value) not in (float, int) for value in point)
+            for point in points
+        ):
+            raise ValueError("annotation points must contain JSON numbers")
+        return raw
 
     @field_validator("points")
     @classmethod
@@ -110,8 +137,25 @@ class GraphAnnotation(_Strict):
 
     @model_validator(mode="after")
     def _shape_matches_kind(self) -> GraphAnnotation:
+        if self.schemaVersion == 1:
+            if self.model_fields_set & {"coordinateSpace", "surfaceId", "revision"}:
+                raise ValueError("version 1 annotations use graph-data coordinates")
+        elif self.coordinateSpace is None:
+            raise ValueError("version 2 annotations require a coordinateSpace")
+
+        space = self.coordinateSpace or "graph-data"
+        identifier_pattern = GRAPH_ID_PATTERN if space == "graph-data" else SCENE_TARGET_PATTERN
+        if re.fullmatch(identifier_pattern, self.graphId) is None:
+            raise ValueError("graphId does not match the annotation coordinate space")
+        if (space == "scene-surface") != (self.surfaceId is not None):
+            raise ValueError("a surfaceId is required only for scene-surface annotations")
+        if space == "scene-screen" and any(not 0 <= value <= 1 for point in self.points for value in point):
+            raise ValueError("scene-screen points must be normalized to [0, 1]")
+
         if self.kind in _SHAPE_KINDS and len(self.points) < 2:
             raise ValueError(f"a {self.kind} annotation needs at least two points")
+        if self.schemaVersion == 2 and self.kind in {"line", "arrow", "rectangle", "ellipse"} and len(self.points) != 2:
+            raise ValueError(f"a {self.kind} annotation needs exactly two endpoints")
         if self.kind == "text":
             if len(self.points) != 1:
                 raise ValueError("a text annotation needs exactly one anchor point")
@@ -154,6 +198,28 @@ def parse_annotation(raw: Any) -> GraphAnnotation:
     return GraphAnnotation.model_validate(raw)
 
 
+def annotation_target_error(annotation: GraphAnnotation, target: dict[str, Any] | None) -> str | None:
+    """Validate against the authoritative graph or scene, independently of the id format."""
+    if target is None or target.get("id") != annotation.graphId:
+        return "The annotation target is not in this room."
+    expected = "cartesian-function-2d" if annotation.coordinateSpace in (None, "graph-data") else "scene-3d"
+    if target.get("kind") != expected or target.get("schemaVersion") != 1:
+        return "The annotation coordinate space does not match its target."
+    if annotation.coordinateSpace == "scene-surface":
+        objects = target.get("definition", {}).get("objects", [])
+        surface = next(
+            (obj for obj in objects if obj.get("id") == annotation.surfaceId and obj.get("kind") == "surface"),
+            None,
+        )
+        if surface is None:
+            return "The referenced surface does not exist in this scene."
+        domain = surface["domain"]
+        if any(not (domain["x"]["min"] <= x <= domain["x"]["max"] and
+                    domain["y"]["min"] <= y <= domain["y"]["max"]) for x, y in annotation.points):
+            return "The annotation is outside the referenced surface domain."
+    return None
+
+
 def canonical_annotation(
     annotation: GraphAnnotation,
     *,
@@ -166,7 +232,13 @@ def canonical_annotation(
     The payload's own ``authorId``/``authorName``/``createdAt`` are overwritten, so
     a client cannot attribute a mark to someone else.
     """
-    payload = annotation.model_dump(mode="json")
+    payload = annotation.model_dump(mode="json", exclude={"coordinateSpace", "surfaceId", "revision"}
+                                    if annotation.schemaVersion == 1 else set())
+    if annotation.schemaVersion == 2:
+        if annotation.surfaceId is None:
+            payload.pop("surfaceId", None)
+        if annotation.revision is None:
+            payload.pop("revision", None)
     payload["authorId"] = author_id
     payload["authorName"] = author_name
     payload["createdAt"] = created_at

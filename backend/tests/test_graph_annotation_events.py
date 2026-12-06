@@ -404,3 +404,123 @@ def test_annotations_survive_a_reconnect_through_the_snapshot(
         snapshot = _receive_until_type(again, "BOARD_SNAPSHOT")["payload"]
         assert [item["id"] for item in snapshot["graphAnnotations"]] == [mark["id"]]
         assert snapshot["graphAnnotationRevision"] == 1
+
+
+
+def test_reused_annotation_id_cannot_replace_another_authors_work(client: TestClient) -> None:
+    owner, room, writer = _setup(client)
+    code = room["room_code"]
+    _grant_write(client, code, owner["access_token"], writer["user"]["id"])
+    graph = graph_spec()
+    mark = annotation(graph["id"])
+    with room_socket(client, code, owner["access_token"]) as owner_ws:
+        _receive_until_type(owner_ws, "BOARD_SNAPSHOT")
+        owner_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": graph}})
+        owner_ws.send_json({"type": "GRAPH_ANNOTATION_ADDED", "payload": {"annotation": mark}})
+        assert _snapshot(owner_ws)["graphAnnotations"][0]["authorId"] == owner["user"]["id"]
+        with room_socket(client, code, writer["access_token"]) as writer_ws:
+            _receive_until_type(writer_ws, "BOARD_SNAPSHOT")
+            writer_ws.send_json({"type": "GRAPH_ANNOTATION_ADDED", "payload": {
+                "annotation": {**mark, "color": "#dc2626"},
+            }})
+            items = _snapshot(writer_ws)["graphAnnotations"]
+            assert [(item["authorId"], item["color"]) for item in items] == [(owner["user"]["id"], mark["color"])]
+
+
+
+def test_annotation_commands_compare_revisions_and_restore_the_same_id(client: TestClient) -> None:
+    owner, room, _ = _setup(client)
+    code = room["room_code"]
+    graph = graph_spec()
+    mark = annotation(graph["id"], schemaVersion=2, coordinateSpace="graph-data")
+    with room_socket(client, code, owner["access_token"]) as ws:
+        hello = _receive_until_type(ws, "BOARD_SNAPSHOT")["payload"]
+        lease = hello.get("annotationLease")
+        ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": graph}})
+
+        def command(sequence, action, base=0, draft=None):
+            ws.send_json({"type": "GRAPH_ANNOTATION_COMMAND", "payload": {
+                "lease": lease, "sequence": sequence, "action": action, "baseRevision": base,
+                "annotationId": mark["id"], "annotation": draft,
+            }})
+            return _snapshot(ws)["graphAnnotations"]
+
+        items = command(1, "create", draft=mark)
+        assert len(items) == 1 and items[0]["revision"] == 1
+        items = command(2, "edit", base=1, draft={**mark, "color": "#dc2626"})
+        assert items[0]["revision"] == 2 and items[0]["color"] == "#dc2626"
+        assert command(2, "remove", base=2) == items
+        assert command(3, "edit", base=1, draft=mark) == items
+        assert command(4, "remove", base=2) == []
+        items = command(5, "restore", base=3)
+        assert items[0]["id"] == mark["id"] and items[0]["revision"] == 4
+        assert items[0]["authorId"] == owner["user"]["id"]
+
+
+
+def test_scene_annotations_require_the_actual_surface_and_room(client: TestClient) -> None:
+    from test_scene3d_events import scene_spec
+
+    owner, room, _ = _setup(client)
+    code = room["room_code"]
+    scene = scene_spec()
+    surface = scene["definition"]["objects"][0]
+    mark = annotation(scene["id"], schemaVersion=2, coordinateSpace="scene-surface",
+                      surfaceId=surface["id"])
+    with room_socket(client, code, owner["access_token"]) as ws:
+        lease = _receive_until_type(ws, "BOARD_SNAPSHOT")["payload"]["annotationLease"]
+        ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": scene}})
+
+        def create(sequence, draft):
+            ws.send_json({"type": "GRAPH_ANNOTATION_COMMAND", "payload": {
+                "lease": lease, "sequence": sequence, "action": "create", "baseRevision": 0,
+                "annotationId": mark["id"], "annotation": draft,
+            }})
+            return _snapshot(ws)["graphAnnotations"]
+
+        assert create(1, {**mark, "graphId": f"scn_{uuid.uuid4()}"}) == []
+        assert create(2, {**mark, "surfaceId": "obj_missing"}) == []
+        assert create(3, {**mark, "points": [[0, 0], [999, 999]]}) == []
+        assert create(4, {**mark, "coordinateSpace": "graph-data"}) == []
+        saved = create(5, mark)
+        assert len(saved) == 1
+        assert saved[0]["surfaceId"] == surface["id"]
+        assert saved[0]["authorId"] == owner["user"]["id"]
+
+
+def test_pending_annotation_action_is_rechecked_after_revocation_and_reconnect(client: TestClient) -> None:
+    owner, room, writer = _setup(client)
+    code = room["room_code"]
+    _grant_write(client, code, owner["access_token"], writer["user"]["id"])
+    graph = graph_spec()
+    mark = annotation(graph["id"], schemaVersion=2, coordinateSpace="graph-data")
+
+    def command(ws, lease, sequence, action, base, draft=None):
+        ws.send_json({"type": "GRAPH_ANNOTATION_COMMAND", "payload": {
+            "lease": lease, "sequence": sequence, "action": action, "baseRevision": base,
+            "annotationId": mark["id"], "annotation": draft,
+        }})
+        return _snapshot(ws)["graphAnnotations"]
+
+    with room_socket(client, code, owner["access_token"]) as host:
+        _receive_until_type(host, "BOARD_SNAPSHOT")
+        host.send_json({"type": "GRAPH_CREATED", "payload": {"graph": graph}})
+        _snapshot(host)
+        with room_socket(client, code, writer["access_token"]) as ws:
+            lease = _receive_until_type(ws, "BOARD_SNAPSHOT")["payload"]["annotationLease"]
+            items = command(ws, lease, 1, "create", 0, mark)
+            assert len(items) == 1
+            result = client.patch(
+                f"/rooms/{code}/members/{writer['user']['id']}/permissions",
+                json={"can_write": False}, headers=auth_headers(owner["access_token"]),
+            )
+            assert result.status_code == 200
+            assert command(ws, lease, 2, "edit", 1, {**mark, "color": "#dc2626"}) == items
+        _grant_write(client, code, owner["access_token"], writer["user"]["id"])
+        with room_socket(client, code, writer["access_token"]) as ws:
+            new_lease = _receive_until_type(ws, "BOARD_SNAPSHOT")["payload"]["annotationLease"]
+            assert lease != new_lease
+            assert command(ws, lease, 3, "edit", 1, {**mark, "color": "#dc2626"}) == items
+            host.send_json({"type": "GRAPH_DELETED", "payload": {"graphId": graph["id"], "baseRevision": 1}})
+            assert _snapshot(host)["graphAnnotations"] == []
+            assert command(ws, new_lease, 1, "edit", 1, {**mark, "color": "#dc2626"}) == []

@@ -281,3 +281,23 @@ def test_a_duplicated_lesson_copies_its_annotations(client: TestClient) -> None:
     copy = duplicated.json()["lesson"]
     assert [item["id"] for item in copy["graph_annotations"]] == [mark["id"]]
     assert copy["revision"] == 1
+
+
+
+def test_save_refuses_missing_annotation_target(client: TestClient) -> None:
+    owner = _owner(client, "missing_target")
+    room = create_room(client, owner["access_token"])
+    response = _save(client, room["room_code"], owner["access_token"], graphs=[],
+                     annotations=[annotation(f"grf_{uuid.uuid4()}")], schema_version=3)
+    assert response.status_code == 422
+
+
+def test_save_derives_a_new_marks_author_name(client: TestClient) -> None:
+    owner = _owner(client, "author_name")
+    room = create_room(client, owner["access_token"])
+    spec = graph_spec()
+    mark = annotation(spec["id"], authorName="Unverified name")
+    response = _save(client, room["room_code"], owner["access_token"], graphs=[spec],
+                     annotations=[mark], schema_version=3)
+    assert response.status_code == 200
+    assert response.json()["graph_annotations"][0]["authorName"] == owner["user"]["name"]

@@ -39,6 +39,7 @@ class RoomConnectionManager:
         # order they were added. A separate collection from `_graphs` on purpose:
         # adding a mark is append-only, so it never contends with a spec's
         # `baseRevision` (see app/graphs/annotations.py).
+        self._removed_graph_annotations: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
         self._graph_annotations: dict[str, list[dict[str, Any]]] = defaultdict(list)
         self._graph_annotation_revisions: dict[str, int] = defaultdict(int)
         # Hand raises: room_id -> user_id -> { userId, userName, requestedAt }
@@ -307,6 +308,26 @@ class RoomConnectionManager:
         )
         return self._graph_annotation_revisions[room_id]
 
+    def find_removed_annotation(self, room_id: str, annotation_id: str) -> dict[str, Any] | None:
+        return self._removed_graph_annotations.get(room_id, {}).get(annotation_id)
+
+    def remember_removed_annotation(self, room_id: str, annotation: dict[str, Any]) -> None:
+        removed = self._removed_graph_annotations[room_id]
+        removed[annotation["id"]] = annotation
+        if len(removed) > 128:
+            del removed[next(iter(removed))]
+
+    def forget_removed_annotation(self, room_id: str, annotation_id: str) -> None:
+        self._removed_graph_annotations.get(room_id, {}).pop(annotation_id, None)
+
+    def upsert_graph_annotation(self, room_id: str, annotation: dict[str, Any]) -> int:
+        previous = self.find_graph_annotation(room_id, annotation["id"])
+        revision = self.add_graph_annotation(room_id, annotation)
+        if previous is not None:
+            revision += 1
+            self._graph_annotation_revisions[room_id] = revision
+        return revision
+
     def remove_graph_annotation(self, room_id: str, annotation_id: str) -> int:
         items = self._graph_annotations.get(room_id, [])
         next_items = [item for item in items if item.get("id") != annotation_id]
@@ -326,6 +347,10 @@ class RoomConnectionManager:
         gone can never be drawn again, so keeping it would be a leak that the room
         budget eventually reports as "too many annotations".
         """
+        removed = self._removed_graph_annotations.get(room_id, {})
+        for identifier, mark in list(removed.items()):
+            if mark["graphId"] == graph_id:
+                del removed[identifier]
         items = self._graph_annotations.get(room_id, [])
         next_items = [item for item in items if item.get("graphId") != graph_id]
         if len(next_items) == len(items):
@@ -363,6 +388,7 @@ class RoomConnectionManager:
         self._graphs.pop(room_id, None)
         self._graph_revisions.pop(room_id, None)
         self._graph_annotations.pop(room_id, None)
+        self._removed_graph_annotations.pop(room_id, None)
         self._graph_annotation_revisions.pop(room_id, None)
         self._highlights.pop(room_id, None)
         self._waiting.pop(room_id, None)

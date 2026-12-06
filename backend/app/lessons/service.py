@@ -14,7 +14,9 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.database.models import Lesson, LessonFile, Room, RoomMember
+from app.database.models import Lesson, LessonFile, Room, RoomMember, User
+from app.graphs.annotations import annotation_target_error, canonical_annotation, parse_annotation
+from app.websocket.manager import room_manager
 from app.graphs.schemas import (
     GRAPH_SCHEMA_VERSION,
     SUPPORTED_GRAPH_KINDS,
@@ -129,26 +131,43 @@ def canonicalise_annotations(
     annotations: list[dict[str, Any]],
     *,
     actor_id: str,
-    member_ids: set[str],
+    actor_name: str,
+    graphs: list[dict[str, Any]],
+    stored: list[dict[str, Any]],
+    authoritative: bool,
 ) -> list[dict[str, Any]]:
-    """Give every annotation an author the room can vouch for.
-
-    The socket is the authoritative path for authorship: it overwrites whatever the
-    payload claims. A *save* is different — it round-trips a whole collection that
-    legitimately holds marks by several people, so the saver's id cannot simply
-    replace every author.
-
-    What the save path must not allow is an invented author. An annotation whose
-    ``authorId`` is empty, or names someone who is not a member of this room, is
-    attributed to the person saving. That keeps per-user ownership meaningful
-    without destroying real multi-author attribution.
-    """
-    canonical: list[dict[str, Any]] = []
-    for annotation in annotations:
-        author = annotation.get("authorId")
-        resolved = author if isinstance(author, str) and author in member_ids else actor_id
-        canonical.append({**annotation, "authorId": resolved})
-    return canonical
+    targets = {item.get("id"): item for item in graphs}
+    saved = {item.get("id"): item for item in stored}
+    result: list[dict[str, Any]] = []
+    for raw in annotations:
+        annotation = parse_annotation(raw)
+        target = targets.get(annotation.graphId)
+        error = annotation_target_error(annotation, target)
+        if error:
+            if authoritative:
+                # The lesson can omit a graph and its attached marks together.
+                continue
+            raise HTTPException(status_code=422, detail=error)
+        if authoritative:
+            result.append(raw)
+            continue
+        previous = saved.get(annotation.id)
+        if previous is not None and previous.get("graphId") != annotation.graphId:
+            raise HTTPException(status_code=422, detail="An annotation cannot change its target.")
+        if previous is not None and previous.get("schemaVersion") == 2:
+            # Version 2 edits are accepted through the revision-checked live channel.
+            result.append(previous)
+            continue
+        canonical = canonical_annotation(
+            annotation,
+            author_id=(previous or {}).get("authorId") or actor_id,
+            author_name=(previous or {}).get("authorName") or actor_name,
+            created_at=(previous or {}).get("createdAt") or utc_now_iso(),
+        )
+        if annotation.schemaVersion == 2:
+            canonical["revision"] = 1
+        result.append(canonical)
+    return result
 
 
 def _payload_bytes(payload: LessonSaveRequest) -> int:
@@ -283,18 +302,18 @@ def save_lesson(
     graphs_json = _dump_graphs(
         canonicalise_graphs(payload.graphs, actor_id=user_id, stored=stored_graphs)
     )
-    annotations_json = _dump_graphs(
-        canonicalise_annotations(
-            payload.graph_annotations,
+    annotations_json = "[]"
+    if payload.schema_version >= ANNOTATIONS_SCHEMA_VERSION:
+        actor = db.get(User, user_id)
+        live = room_manager.get_graph_annotation_revision(room.id) > 0
+        annotations_json = _dump_graphs(canonicalise_annotations(
+            room_manager.get_graph_annotations(room.id) if live else payload.graph_annotations,
             actor_id=user_id,
-            member_ids={
-                row
-                for row in db.scalars(
-                    select(RoomMember.user_id).where(RoomMember.room_id == room.id)
-                ).all()
-            },
-        )
-    )
+            actor_name=actor.name if actor is not None else "",
+            graphs=payload.graphs,
+            stored=_json_list(lesson.graph_annotations_json) if lesson is not None else [],
+            authoritative=live,
+        ))
     now = _utc_now()
 
     if lesson is None:
