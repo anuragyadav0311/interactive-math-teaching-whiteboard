@@ -111,12 +111,27 @@ The supported deployment is one process. Making it multi-worker is a separate ar
 
 | Gate | Result |
 | --- | --- |
-| Backend SQLite | **1,164 passed, 18 skipped** (3 dialect-specific, 13 PostgreSQL-only transfer/backup, 2 advisory-lock) |
-| Backend PostgreSQL 16 | **1,182 passed**, 0 skipped |
-| Frontend | **1,482 passed**; no frontend file changed |
-| Browser | **146/146** against a disposable stack |
+| Backend SQLite (local and CI) | **1,164 passed, 18 skipped** (3 dialect-specific, 13 PostgreSQL-only transfer/backup, 2 advisory-lock) |
+| Backend PostgreSQL 16 (local and CI) | **1,182 passed**, 0 skipped |
+| Frontend (CI) | **1,482 passed**; no frontend file changed |
+| Browser (local, twice; and CI) | **146/146** against a disposable stack |
+| Hosted CI at `e6ee6be` | All six jobs green: SQLite, PostgreSQL 16, Compose startup, browser, frontend, dependency report |
 | CLI rehearsal | migrate → transfer → check-schema → refusal, as transcribed above |
 | Migration chain | 0001–0007 upgrade, preserve rows, and match the models on both engines |
+
+Two CI failures were found and are recorded rather than smoothed over:
+
+- **PostgreSQL job, backup rehearsal.** CI's `pg_dump` is newer than the 16
+  server, and the PostgreSQL 17 client writes `SET transaction_timeout = 0`,
+  which a 16 server rejects — so a perfectly good dump restored with a non-zero
+  exit. The rehearsal now dumps plain SQL and restores with `psql` under
+  `ON_ERROR_STOP`, dropping exactly those client-only settings and nothing else.
+- **Browser job, one check timed out**: "peer receives the identical restored
+  attachment geometry" (the two-browser 3D annotation scenario). It passed on the
+  re-run and on both local runs, and nothing in this batch touches annotation
+  relay, so this is an observed flake in an earlier batch's timing wait, not a
+  regression here. It is recorded because a green re-run does not prove the wait
+  is sound, and hardening it belongs to the batch that owns it.
 
 ## Files
 
