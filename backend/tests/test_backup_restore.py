@@ -42,7 +42,7 @@ def _postgres_only(db_dialect: str) -> None:
 
 
 def _require_binaries() -> None:
-    missing = [name for name in ("pg_dump", "pg_restore", "createdb", "dropdb")
+    missing = [name for name in ("pg_dump", "psql", "createdb", "dropdb")
                if shutil.which(name) is None]
     if missing:
         pytest.skip(f"PostgreSQL client tools are not installed: {', '.join(missing)}")
@@ -68,6 +68,40 @@ def _conn_args() -> list[str]:
 
 def _run(args: list[str], *, timeout: int = 60) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, env=_psql_env(), capture_output=True, text=True, timeout=timeout)
+
+
+# A client newer than the server emits settings the server has never heard of.
+# PostgreSQL 17's pg_dump writes `SET transaction_timeout = 0;`, which a 16
+# server rejects. That is a property of the runner's client tools, not of the
+# backup, so the rehearsal drops exactly those lines and nothing else — a dump
+# that is genuinely broken still fails, because psql runs with ON_ERROR_STOP.
+_NEWER_CLIENT_SETTINGS = ("SET transaction_timeout",)
+
+
+def _strip_client_only_settings(path: Path) -> int:
+    kept: list[str] = []
+    dropped = 0
+    for line in path.read_text().splitlines(keepends=True):
+        if any(line.startswith(prefix) for prefix in _NEWER_CLIENT_SETTINGS):
+            dropped += 1
+            continue
+        kept.append(line)
+    path.write_text("".join(kept))
+    return dropped
+
+
+def _dump(database: str, schema: str, path: Path) -> None:
+    """A plain-SQL dump, which restores with psql and fails loudly on error."""
+    result = _run(["pg_dump", *_conn_args(), "--schema", schema, "--no-owner",
+                   "--format=plain", "--file", str(path), database])
+    assert result.returncode == 0, result.stderr
+    assert path.exists() and path.stat().st_size > 0
+    _strip_client_only_settings(path)
+
+
+def _restore(database: str, path: Path) -> subprocess.CompletedProcess[str]:
+    return _run(["psql", *_conn_args(), "--dbname", database, "--set", "ON_ERROR_STOP=1",
+                 "--quiet", "--file", str(path)])
 
 
 def _schema_engine(schema: str) -> Engine:
@@ -127,17 +161,13 @@ def test_a_logical_backup_restores_into_a_separate_database(populated_schema, tm
     target_db = f"restore_{uuid4().hex[:12]}"
     dump_file = tmp_path / "backup.dump"
 
-    dump = _run(["pg_dump", *_conn_args(), "--schema", schema, "--no-owner",
-                 "--format=custom", "--file", str(dump_file), url.database])
-    assert dump.returncode == 0, dump.stderr
-    assert dump_file.exists() and dump_file.stat().st_size > 0
+    _dump(url.database, schema, dump_file)
 
     created = _run(["createdb", *_conn_args(), target_db])
     if created.returncode != 0:
         pytest.skip(f"the test role cannot create databases: {created.stderr.strip()}")
     try:
-        restore = _run(["pg_restore", *_conn_args(), "--no-owner", "--dbname", target_db,
-                        str(dump_file)])
+        restore = _restore(target_db, dump_file)
         assert restore.returncode == 0, restore.stderr
 
         restored_url = url.set(database=target_db).update_query_dict(
@@ -169,10 +199,8 @@ def test_the_source_is_untouched_by_the_rehearsal(populated_schema, tmp_path: Pa
     before = {table.table: table for table in measure(source)}
 
     url = _base_url()
-    dump_file = tmp_path / "backup.dump"
-    dump = _run(["pg_dump", *_conn_args(), "--schema", schema, "--no-owner",
-                 "--format=custom", "--file", str(dump_file), url.database])
-    assert dump.returncode == 0, dump.stderr
+    dump_file = tmp_path / "backup.sql"
+    _dump(url.database, schema, dump_file)
 
     after = {table.table: table for table in measure(source)}
     assert {name: (table.rows, table.digest) for name, table in before.items()} == {
@@ -184,20 +212,22 @@ def test_restoring_a_truncated_dump_fails_loudly(populated_schema, tmp_path: Pat
     """A corrupt backup must be an error, not a smaller database that looks fine."""
     schema, _source = populated_schema
     url = _base_url()
-    dump_file = tmp_path / "truncated.dump"
-    dump = _run(["pg_dump", *_conn_args(), "--schema", schema, "--no-owner",
-                 "--format=custom", "--file", str(dump_file), url.database])
-    assert dump.returncode == 0, dump.stderr
-    data = dump_file.read_bytes()
-    dump_file.write_bytes(data[: len(data) // 2])
+    dump_file = tmp_path / "truncated.sql"
+    _dump(url.database, schema, dump_file)
+    # Cut inside a COPY block, not at an arbitrary byte: half a dump that happens
+    # to end on a statement boundary is a valid dump of fewer rows, which is
+    # exactly the silent partial restore this test exists to rule out.
+    data = dump_file.read_text()
+    start = data.rindex("COPY ")
+    end = data.index("\n\\.\n", start)
+    dump_file.write_text(data[: (start + end) // 2])
 
     target_db = f"restore_{uuid4().hex[:12]}"
     created = _run(["createdb", *_conn_args(), target_db])
     if created.returncode != 0:
         pytest.skip(f"the test role cannot create databases: {created.stderr.strip()}")
     try:
-        restore = _run(["pg_restore", *_conn_args(), "--no-owner", "--dbname", target_db,
-                        str(dump_file)])
+        restore = _restore(target_db, dump_file)
         assert restore.returncode != 0
     finally:
         _run(["dropdb", *_conn_args(), "--if-exists", target_db])
