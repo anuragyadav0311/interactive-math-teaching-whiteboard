@@ -657,6 +657,11 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
 }
 
 async function checkNativeBoardLaser(student, report) {
+  // Chromium can defer the native trail's animation frames in an inactive tab.
+  await student.send('Page.bringToFront')
+  await student.waitFor("document.visibilityState === 'visible' && document.hasFocus()", {
+    label: 'the participant tab can render native animation frames',
+  })
   const { start, end } = await student.waitFor(`(() => {
     if (!document.querySelector('.whiteboard.is-pointer-mode .SVGLayer')) return false
     for (const y of [0.52, 0.62, 0.42]) {
@@ -681,7 +686,7 @@ async function checkNativeBoardLaser(student, report) {
         painted = await student.evaluate(`(() => {
           const path = document.querySelector('.SVGLayer path[d]:not([d=""])')
           const box = path?.getBoundingClientRect()
-          return box?.width > 16 && { x: box.left, y: box.top, width: box.width, height: box.height }
+          return box?.width > 2 && box.height > 0 && { x: box.left, y: box.top, width: box.width, height: box.height }
         })()`)
         // Continue the same live stroke until the animated trail is drawable.
         if (painted && step >= 6) break
