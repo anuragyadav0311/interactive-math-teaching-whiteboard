@@ -485,3 +485,84 @@ def test_the_policy_endpoint_is_hidden_from_non_members(client: TestClient) -> N
     )
     assert own.status_code == 200
     assert own.json()["enforcement_available"] is True
+
+
+def test_a_room_code_is_a_label_and_not_a_credential(client: TestClient) -> None:
+    """Joining needs an invitation token. A code that is printed on the board is
+    not a secret, so it must not open anything on its own."""
+    host = _account(client, "Host", "host@mathclass.edu")
+    room = _room(client, host["access_token"])
+    guest = _account(client, "Guest", "guest@mathclass.edu")
+
+    response = client.post(
+        "/rooms/join", json={"token": room["room_code"]}, headers=auth_headers(guest["access_token"])
+    )
+    assert response.status_code == 404
+
+
+def test_an_admitted_member_reconnects_after_the_policy_tightens(
+    client: TestClient,
+) -> None:
+    """A policy change is forward-only, and the socket path must agree.
+
+    The participant was admitted while the room was open. Tightening the policy
+    afterwards must not strand a lesson in progress — the same rule that keeps
+    them in the room keeps them able to reconnect to it.
+    """
+    host = _account(client, "Host", "host@mathclass.edu")
+    guest = _account(client, "Guest", "guest@elsewhere.edu")
+    room = _room(client, host["access_token"])
+    _join(client, room["id"], host["access_token"], guest["access_token"])
+    client.post(
+        f"/rooms/{room['id']}/members/{guest['user']['id']}/admit",
+        headers=auth_headers(host["access_token"]),
+    )
+
+    client.patch(
+        f"/rooms/{room['id']}/policy",
+        json={"join_domain_policy": "EMAIL_DOMAIN", "allowed_domains": ["mathclass.edu"]},
+        headers=auth_headers(host["access_token"]),
+    )
+
+    with room_socket(client, room["room_code"], guest["access_token"]) as ws:
+        assert ws.receive_json()["type"] == "BOARD_SNAPSHOT"
+
+
+def test_the_host_opens_their_own_restricted_room_over_the_socket(
+    client: TestClient,
+) -> None:
+    """The exemption is not only for HTTP entry; the host must reach their board."""
+    host = _account(client, "Host", "host@elsewhere.edu")
+    room = _room(
+        client,
+        host["access_token"],
+        join_domain_policy="EMAIL_DOMAIN",
+        allowed_domains=["mathclass.edu"],
+    )
+
+    with room_socket(client, room["room_code"], host["access_token"]) as ws:
+        assert ws.receive_json()["type"] == "BOARD_SNAPSHOT"
+
+
+def test_a_restriction_accepts_the_accounts_domain_spelled_differently(
+    client: TestClient,
+) -> None:
+    """Case and a trailing dot are the same domain, on the join path.
+
+    Normalization is one function used by both sides; this drives it through the
+    real entry point rather than calling it directly.
+    """
+    host = _account(client, "Host", "host@mathclass.edu")
+    room = _room(
+        client,
+        host["access_token"],
+        join_domain_policy="EMAIL_DOMAIN",
+        allowed_domains=["MathClass.EDU."],
+    )
+    assert room["allowed_domains"] == ["mathclass.edu"]
+
+    guest = _account(client, "Guest", "Guest@MathClass.EDU")
+    # Registration stores its own canonical form; verify the address as stored.
+    _verify(client, guest["user"]["email"])
+    response = _join(client, room["id"], host["access_token"], guest["access_token"])
+    assert response.status_code == 200

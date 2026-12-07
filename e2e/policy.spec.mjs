@@ -70,7 +70,7 @@ async function verifyInBrowser(page, stack, account) {
 }
 
 /** Open an invite link and press Join. Returns the text the page settled on. */
-async function attemptJoin(page, inviteUrl, account, stack) {
+async function attemptJoin(page, inviteUrl, account, stack, expected) {
   await page.navigate(inviteUrl)
   await page.evaluate(PAGE_HELPERS)
   await page.waitFor(signedInAs(account.name), { label: 'the session to rehydrate' })
@@ -82,6 +82,17 @@ async function attemptJoin(page, inviteUrl, account, stack) {
     `window.location.pathname.startsWith('/classroom/') || document.querySelector('.error-banner') !== null`,
     { label: 'the join to settle' },
   )
+  // The route changes before the page it renders has finished filling in, so a
+  // text read straight after the navigation can catch a loading state and report
+  // the wrong outcome. Wait for the outcome the caller expects, then read once.
+  if (expected) {
+    await page
+      .waitFor(`window.__text().includes(${JSON.stringify(expected)})`, {
+        label: `the "${expected}" outcome`,
+        timeoutMs: 8_000,
+      })
+      .catch(() => {})
+  }
   return page.evaluate(`window.__text()`)
 }
 
@@ -221,6 +232,7 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
     restrictedInviteUrl,
     INSIDER,
     stack,
+    'verified email address',
   )
   report.check(
     'an unverified account is refused, and told to verify',
@@ -240,6 +252,7 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
     restrictedInviteUrl,
     INSIDER,
     stack,
+    'waiting room',
   )
   report.check(
     'a verified address on the allowed domain gets in',
@@ -259,6 +272,7 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
     restrictedInviteUrl,
     OUTSIDER,
     stack,
+    'only accepts email addresses at',
   )
   report.check(
     'a verified address on another domain is still refused',
@@ -266,12 +280,23 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
     'the refusal names the domains the room accepts',
   )
 
-  const joinedOpenRoom = await attemptJoin(outsider, openRoomInviteUrl, OUTSIDER, stack)
+  const joinedOpenRoom = await attemptJoin(
+    outsider,
+    openRoomInviteUrl,
+    OUTSIDER,
+    stack,
+    'waiting room',
+  )
+  const inWaitingRoom =
+    joinedOpenRoom.includes('waiting room') || joinedOpenRoom.includes('Waiting for the host')
   report.check(
     'the same account joins an open room, so the rule is per room',
-    joinedOpenRoom.includes('waiting room') ||
-      joinedOpenRoom.includes('Waiting for the host'),
-    'the outsider is in the waiting room of the unrestricted room',
+    inWaitingRoom,
+    // Quote the page when it disagrees, so a failure says what the joiner saw
+    // instead of only that the text was unexpected.
+    inWaitingRoom
+      ? 'the outsider is in the waiting room of the unrestricted room'
+      : joinedOpenRoom.replace(/\s+/g, ' ').slice(0, 180),
   )
 
   await host.close()
