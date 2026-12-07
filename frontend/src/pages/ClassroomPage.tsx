@@ -1,5 +1,6 @@
+import { LASER_TTL_MS, type ScenePointer } from '../graph3d/annotations3d.ts'
 import { AnnotationHistory, type AnnotationOperation } from '../graph/annotationHistory.ts'
-import { isGraphDataAnnotation, type GraphAnnotation } from '../types/graph.ts'
+import type { GraphAnnotation } from '../types/graph.ts'
 import { viewportCoordsToSceneCoords, getSceneVersion } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import {
@@ -109,9 +110,10 @@ import {
   graphRevisionOf,
   isGraphSpec,
   isScene3DSpec,
-  type AnnotationDraft,
+  type AnyAnnotationDraft,
   type AnyGraphSpec,
   type AnyGraphAnnotation,
+  type SceneAnnotation,
   type GraphSpec,
   type GraphView,
 } from '../types/graph.ts'
@@ -223,6 +225,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * Separate from `graphs` because a mark is append/remove-only and must not
    * compete with a spec's `baseRevision` — see `backend/app/graphs/annotations.py`.
    */
+  const [scenePointers, setScenePointers] = useState<Record<string, ScenePointer & { expires: number }>>({})
   const [graphAnnotations, setGraphAnnotations] = useState<AnyGraphAnnotation[]>([])
   const annotationHistory = useRef(new AnnotationHistory())
   const [, refreshAnnotationHistory] = useState(0)
@@ -566,7 +569,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const finishAnnotationCommand = useCallback((
     sequence: number | undefined,
-    result?: { mark: GraphAnnotation | null; revision: number },
+    result?: { mark: AnyGraphAnnotation | null; revision: number },
   ) => {
     if (sequence === undefined) return
     const operation = pendingAnnotationActions.current.get(sequence)
@@ -948,6 +951,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'SCENE_POINTER') {
+          const key = `${event.senderId}:${event.payload.sceneId}:${event.payload.kind}`
+          const ttl = event.payload.kind === 'laser' ? LASER_TTL_MS : 3000
+          const pointer = { ...event.payload, expires: Date.now() + ttl }
+          setScenePointers((current) => ({ ...current, [key]: pointer }))
+          window.setTimeout(() => setScenePointers((current) => {
+            if (current[key] !== pointer) return current
+            const next = { ...current }
+            delete next[key]
+            return next
+          }), ttl)
+          return
+        }
+
         if (event.type === 'HIGHLIGHT_UPDATE') {
           const { userId, userName, strokes } = event.payload
           setHighlightMap((prev) => {
@@ -966,6 +983,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'HIGHLIGHT_CLEAR_ALL') {
           setHighlightMap({})
+          setScenePointers({})
           setSyncNotice('The host cleared all highlight overlays.')
           return
         }
@@ -1030,7 +1048,24 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             adoptAnnotations(upsertAnnotation(graphAnnotationsRef.current, annotation))
             publishedAnnotationIdsRef.current.add(annotation.id)
           }
-          if (isGraphDataAnnotation(annotation)) finishAnnotationCommand(sequence, { mark: annotation, revision })
+          finishAnnotationCommand(sequence, { mark: annotation, revision })
+          return
+        }
+
+        if (event.type === 'SCENE_ANNOTATIONS_PRUNED') {
+          const ids = new Set<string>()
+          for (const { annotationId, revision } of event.payload.marks) {
+            if ((annotationVersions.current.get(annotationId) ?? -1) <= revision) {
+              annotationVersions.current.set(annotationId, revision)
+              ids.add(annotationId)
+            }
+          }
+          adoptAnnotations(graphAnnotationsRef.current.filter((mark) => !ids.has(mark.id)))
+          annotationHistory.current.removeMarks(ids)
+          for (const [sequence, pending] of pendingAnnotationActions.current) {
+            if (ids.has(pending.id)) finishAnnotationCommand(sequence)
+          }
+          refreshAnnotationHistory((value) => value + 1)
           return
         }
 
@@ -1141,6 +1176,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'PERMISSION_CHANGED') {
+          if (event.payload.userId && event.payload.canHighlight === false) {
+            const prefix = event.payload.userId + ':'
+            setScenePointers((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(prefix))))
+          }
           applyPermissionEvent(roomCode, event.payload)
           if (event.payload.revokeAll && !isHostView) {
             setSyncNotice('The host turned off board editing for everyone else.')
@@ -1424,7 +1463,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const sent = socket.sendAnnotationCommand({
       lease: authority.lease, sequence, baseRevision: operation.revision,
       action: operation.action, annotationId: operation.id,
-      annotation: operation.draft && { ...operation.draft, schemaVersion: 2, coordinateSpace: 'graph-data' },
+      annotation: operation.draft && ('coordinateSpace' in operation.draft
+        ? operation.draft : { ...operation.draft, schemaVersion: 2, coordinateSpace: 'graph-data' }),
     })
     if (!sent) {
       finishAnnotationCommand(sequence)
@@ -1439,7 +1479,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }, 6000)
   }
 
-  const handleAddGraphAnnotation = (draft: AnnotationDraft) => {
+  const handleAddGraphAnnotation = (draft: AnyAnnotationDraft) => {
     if (!canEditGraphObjects) return
     sendAnnotationOperation({ action: 'create', id: draft.id, graphId: draft.graphId, revision: 0, before: null, draft })
   }
@@ -1447,7 +1487,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const handleEraseGraphAnnotation = (annotationId: string) => {
     if (!canEditGraphObjects) return
     const target = graphAnnotationsRef.current.find((item) => item.id === annotationId)
-    if (!target || !isGraphDataAnnotation(target)) return
+    if (!target) return
     if (target.authorId !== currentUser.id && !isHostView) {
       setSyncNotice('You can only erase annotations you drew.')
       return
@@ -1457,7 +1497,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     })
   }
 
-  const handleEditGraphAnnotation = (before: GraphAnnotation, draft: AnnotationDraft) => {
+  const handleEditGraphAnnotation = (before: GraphAnnotation | SceneAnnotation, draft: AnyAnnotationDraft) => {
     if (!canEditGraphObjects) return
     if (before.authorId !== currentUser.id && !isHostView) {
       setSyncNotice('You can only edit annotations you drew.')
@@ -1470,7 +1510,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const annotationEditing = {
     isPending: (id: string) => [...pendingAnnotationActions.current.values()].some((entry) => entry.id === id),
-    canManage: (mark: GraphAnnotation) => canEditGraphObjects && (isHostView || mark.authorId === currentUser.id),
+    canManage: (mark: Pick<GraphAnnotation, 'authorId'>) => canEditGraphObjects && (isHostView || mark.authorId === currentUser.id),
     edit: handleEditGraphAnnotation,
     canUndo: (graphId: string) => Boolean(annotationHistory.current.peek(graphId, 'undo')),
     canRedo: (graphId: string) => Boolean(annotationHistory.current.peek(graphId, 'redo')),
@@ -2371,6 +2411,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onDeleteEquation={handleDeleteEquation}
             graphs={graphs}
             graphAnnotations={graphAnnotations}
+            scenePointers={showClassHighlights ? Object.values(scenePointers) : []}
+            onScenePointer={(pointer) => { if (canViewerHighlight) wsClientRef.current?.sendScenePointer(pointer) }}
             onAddGraphAnnotation={handleAddGraphAnnotation}
             onEraseGraphAnnotation={handleEraseGraphAnnotation}
             annotationEditing={annotationEditing}

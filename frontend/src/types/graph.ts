@@ -196,9 +196,11 @@ export type GraphDataAnnotation =
 
 export type AnyGraphAnnotation = GraphDataAnnotation | SceneAnnotation
 
-type SceneAnnotationDraft = SceneAnnotation extends infer Mark
+export type SceneAnnotationDraft = SceneAnnotation extends infer Mark
   ? Mark extends SceneAnnotation ? Omit<Mark, 'authorId' | 'authorName' | 'createdAt' | 'revision'> : never
   : never
+
+export type AnyAnnotationDraft = AnnotationDraft | SceneAnnotationDraft
 
 export function isGraphDataAnnotation(mark: AnyGraphAnnotation): mark is GraphDataAnnotation {
   return mark.coordinateSpace === undefined || mark.coordinateSpace === 'graph-data'

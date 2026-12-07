@@ -412,8 +412,21 @@ Stroke width is stored in scene pixels.
 
 The server checks the target in the actual room and validates the geometry for its
 space. Existing version 1 marks keep their data values and can be edited in place.
-The 3D spaces have a wire and storage contract. The 3D drawing controls are a
-separate feature.
+Use **Annotate** on a 3D card to switch between navigation, drawing on the view,
+and drawing on the surface. View marks are normalized to the actual WebGL
+viewport, with `[0, 0]` at the top left and `[1, 1]` at the bottom right. A
+surface stroke or label stores the height field's object ID and mathematical
+`(x, y)` coordinates from rendered geometry picks. It re-evaluates the height
+when parameters change and projects through the viewer's live camera. A stroke
+stops at the first gap or surface change. Unavailable attachments are hidden
+without losing their coordinates. Deleting a surface cascades its marks.
+
+Surface annotations are painted above the 3D renderer, including when another
+object would occlude the attached point. The viewport clips them at its edges.
+The temporary laser and highlighter use the current camera view. Viewers at the
+same camera pose see the signal with horizontal adjustment for viewport aspect.
+Other camera angles do not receive a visible trail. The server relays these
+signals without including them in board snapshots or lessons.
 
 ### Editing and permissions
 

@@ -1,3 +1,4 @@
+import type { ScenePointer } from '../../graph3d/annotations3d.ts'
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import { sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
@@ -7,7 +8,7 @@ import {
   isGraphDataAnnotation,
   isGraphSpec,
   isScene3DSpec,
-  type AnnotationDraft,
+  type AnyAnnotationDraft,
   type AnyGraphSpec,
   type AnyGraphAnnotation,
   type GraphSpec,
@@ -29,11 +30,13 @@ interface GraphBoardLayerProps {
   boardInk: readonly BoardStroke[]
   boardDrawing: boolean
   /** Durable marks, for every graph; each card filters its own. */
+  scenePointers: readonly ScenePointer[]
+  onScenePointer: (pointer: ScenePointer) => void
   graphAnnotations: readonly AnyGraphAnnotation[]
   /** Highlight layers, so a card can render the strokes anchored to it. */
   highlightMap: Record<string, { userId: string; userName: string; strokes: HighlightStroke[] }>
   currentUserId: string
-  onAddAnnotation: (draft: AnnotationDraft) => void
+  onAddAnnotation: (draft: AnyAnnotationDraft) => void
   onEraseAnnotation: (annotationId: string) => void
   annotationEditing: AnnotationEditing
   onUpdateMyStrokes: (strokes: HighlightStroke[]) => void
@@ -86,6 +89,8 @@ export function GraphBoardLayer({
   showClassHighlights = true,
   boardInk = [],
   boardDrawing = false,
+  scenePointers,
+  onScenePointer,
   graphAnnotations,
   highlightMap,
   currentUserId,
@@ -207,6 +212,13 @@ export function GraphBoardLayer({
               }}
             >
               <Graph3DCard
+                annotations={graphAnnotations.filter((mark) => !isGraphDataAnnotation(mark)).filter((mark) => mark.graphId === graph.id)}
+                scenePointers={scenePointers.filter((pointer) => pointer.sceneId === graph.id)}
+                annotationEditing={annotationEditing}
+                onAddAnnotation={onAddAnnotation}
+                onEraseAnnotation={onEraseAnnotation}
+                onScenePointer={onScenePointer}
+                canHighlight={canHighlight}
                 spec={graph}
                 selected={selectedId === graph.id}
                 canWrite={canWrite}

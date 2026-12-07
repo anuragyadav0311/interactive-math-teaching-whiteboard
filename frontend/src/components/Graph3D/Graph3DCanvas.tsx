@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 import { buildScene } from '../../graph3d/buildScene.ts'
 import { DEFAULT_CAMERA, classifyView } from '../../graph3d/camera.ts'
 import type { NamedView, Projection } from '../../graph3d/camera.ts'
 import type { SliceCurve } from '../../graph3d/crossSection.ts'
+import type { Projector } from '../../graph3d/annotations3d.ts'
 import type { PickHit, SceneStats } from '../../graph3d/renderTypes.ts'
 import type { SceneCamera, SceneDefinition } from '../../graph3d/spec.ts'
 import type { ThreeSceneRenderer } from '../../graph3d/threeScene.ts'
@@ -33,7 +34,14 @@ export interface Graph3DControls {
   camera: () => SceneCamera
 }
 
+export interface AnnotationViewport extends Projector {
+  pick: (clientX: number, clientY: number) => PickHit | null
+  width: number
+  height: number
+}
+
 interface Graph3DCanvasProps {
+  renderAnnotations?: (viewport: AnnotationViewport) => ReactNode
   definition: SceneDefinition
   /** Use a lower geometry resolution while a parameter slider is moving. */
   interactive?: boolean
@@ -60,10 +68,12 @@ export function Graph3DCanvas({
   onStatus,
   onBuilt,
   onSlices,
+  renderAnnotations,
   ref,
 }: Graph3DCanvasProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const rendererRef = useRef<ThreeSceneRenderer | null>(null)
+  const [annotationViewport, setAnnotationViewport] = useState<AnnotationViewport>()
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [readout, setReadout] = useState<{ text: string; x: number; y: number; scene: ReturnType<typeof buildScene> } | null>(null)
 
@@ -84,6 +94,7 @@ export function Graph3DCanvas({
     [onStatus],
   )
 
+  const hasAnnotationOverlay = Boolean(renderAnnotations)
   // --- mount: create the renderer once, lazily ---------------------------
   useEffect(() => {
     let cancelled = false
@@ -105,6 +116,15 @@ export function Graph3DCanvas({
         if (cancelled) return
         const renderer = new module.ThreeSceneRenderer(canvas)
         rendererRef.current = renderer
+        if (hasAnnotationOverlay) {
+          renderer.onRender = () => {
+            setAnnotationViewport({
+              ...renderer.viewportSize(),
+              pick: (x, y) => renderer.pick(x, y),
+              project: (point) => renderer.projectViewport(point),
+            })
+          }
+        }
         const rect = host.getBoundingClientRect()
         renderer.resize(rect.width || 480, rect.height || 360)
         // The camera effect below runs immediately after this one and applies the
@@ -124,7 +144,7 @@ export function Graph3DCanvas({
     }
     // Mount once. Camera and scene changes are pushed by the effects below, which is
     // what keeps a drag from tearing down the WebGL context on every frame.
-  }, [report])
+  }, [report, hasAnnotationOverlay])
 
   // --- scene: rebuild whenever the definition or a parameter changes ------
   const built = useMemo(() => buildScene(definition, { resolutionScale: interactive ? 0.5 : 1 }),
@@ -144,7 +164,7 @@ export function Graph3DCanvas({
   // --- camera -------------------------------------------------------------
   useEffect(() => {
     rendererRef.current?.setCamera(camera)
-  }, [camera])
+  }, [camera, status])
 
   // --- resize -------------------------------------------------------------
   useEffect(() => {
@@ -244,6 +264,7 @@ export function Graph3DCanvas({
     const handle = (event: WheelEvent) => {
       event.preventDefault()
       event.stopPropagation()
+      if (event.target instanceof Element && event.target.closest('.scene-annotation-layer.is-active')) return
       const renderer = rendererRef.current
       if (!renderer) return
       renderer.zoom(event.deltaY > 0 ? 1.12 : 1 / 1.12)
@@ -335,6 +356,7 @@ export function Graph3DCanvas({
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
     >
+      {status === 'ready' && annotationViewport && renderAnnotations?.(annotationViewport)}
       {status === 'loading' && <div className="graph3d-placeholder">Preparing 3D view…</div>}
       {status === 'error' && (
         <div className="graph3d-placeholder graph3d-error">

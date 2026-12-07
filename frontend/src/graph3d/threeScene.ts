@@ -542,6 +542,22 @@ export class ThreeSceneRenderer {
     return closest
   }
 
+  onRender?: () => void
+
+  viewportSize(): { width: number; height: number } {
+    return { width: this.width, height: this.height }
+  }
+
+  projectViewport(point: { x: number; y: number; z: number }): { x: number; y: number; visible: boolean } {
+    const value = new THREE.Vector3(point.x, point.y, point.z)
+    const range = this.lastRange
+    const clipped = range && (point.x < range.x.min || point.x > range.x.max ||
+      point.y < range.y.min || point.y > range.y.max || point.z < range.z.min || point.z > range.z.max)
+    value.project(this.camera)
+    return { x: (value.x + 1) / 2 * this.width, y: (1 - value.y) / 2 * this.height,
+      visible: !clipped && value.z > -1 && value.z < 1 }
+  }
+
   /** Convert a scene point to client pixels, for anchoring a readout. */
   project(point: { x: number; y: number; z: number }): { x: number; y: number; visible: boolean } {
     const vector = new THREE.Vector3(point.x, point.y, point.z).project(this.camera)
@@ -569,6 +585,7 @@ export class ThreeSceneRenderer {
       // Read by the browser suite: a card that never stops drawing would be a
       // second animation loop competing with Excalidraw's.
       this.canvas.dataset.graph3dFrames = String(this.frameCount)
+      this.onRender?.()
     })
   }
 

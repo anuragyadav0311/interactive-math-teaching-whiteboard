@@ -1,25 +1,16 @@
-/**
- * The 3D annotation model, and the one distinction it exists to keep.
- *
- * Three kinds of mark, and they behave differently when the camera moves:
- *
- * | Kind | Stored as | On orbit |
- * | --- | --- | --- |
- * | `laser` | screen pixels, transient | follows the pointer, expires |
- * | `screen` | screen pixels | **stays put** — the mathematics moves under it |
- * | `world` | surface parameters `(u, v)` on a named object | **moves with the surface** |
- *
- * The brief forbids claiming a screen-space stroke is attached to a surface, so the
- * two are different types with different storage, and `kind` is what a renderer must
- * branch on. There is no conversion between them: a screen stroke has no surface
- * point, and inventing one at the moment of drawing would be exactly the false claim
- * the distinction exists to prevent.
- *
- * `world` strokes are re-projected on every frame, which is what keeps them on their
- * surface point while the camera turns. A stroke whose object has been deleted is
- * skipped rather than drawn at a stale position.
- */
+import { evaluateIn } from '../graph/expr.ts'
+import { inspectBox } from '../graph/interval.ts'
+import { compileExpression, isRenderCoordinate } from './evaluate.ts'
+import type { SceneAnnotation, SceneAnnotationDraft } from '../types/graph.ts'
+import type { SceneCamera, SceneDefinition } from './spec.ts'
 
+/**
+ * Scene annotations keep viewport coordinates and mathematical attachments
+ * distinct. The versioned room contract stores normalized view points or
+ * (x, y) on a named height field. Projection happens against each viewer's
+ * live camera. The original projection helpers also serve the prototype models
+ * kept below for older callers and the geometry tests.
+ */
 export interface ScreenPoint {
   x: number
   y: number
@@ -147,4 +138,82 @@ export function describeAnnotation(annotation: Annotation3D): string {
     case 'world':
       return `Mark attached to ${annotation.objectId}`
   }
+}
+
+
+type Pair = [number, number]
+export interface AnnotationSurface {
+  height: (x: number, y: number) => number
+  connected: (from: Pair, to: Pair) => boolean
+}
+
+export function annotationSurfaces(definition: SceneDefinition): Map<string, AnnotationSurface> {
+  const bindings = Object.fromEntries(definition.parameters.map(({ name, value }) => [name, value]))
+  const result = new Map<string, AnnotationSurface>()
+  for (const surface of definition.objects) {
+    if (surface.kind !== 'surface' || !surface.visible) continue
+    try {
+      const { ast } = compileExpression(surface.expression, 'surface', Object.keys(bindings))
+      const { x, y } = surface.domain
+      const height = (u: number, v: number) => {
+        if (u < x.min - 1e-7 || u > x.max + 1e-7 || v < y.min - 1e-7 || v > y.max + 1e-7) return NaN
+        const value = evaluateIn(ast, { x: u, y: v }, bindings)
+        return isRenderCoordinate(value) ? value : NaN
+      }
+      const connected = (from: Pair, to: Pair, depth = 0): boolean => {
+        const box = inspectBox(ast, {
+          x: [Math.min(from[0], to[0]), Math.max(from[0], to[0])],
+          y: [Math.min(from[1], to[1]), Math.max(from[1], to[1])],
+        }, bindings)
+        if (!box.boundary && !box.numeric && box.enclosure?.every(isRenderCoordinate)) return true
+        const middle: Pair = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]
+        return depth < 4 && Number.isFinite(height(...middle)) &&
+          connected(from, middle, depth + 1) && connected(middle, to, depth + 1)
+      }
+      result.set(surface.id, { height, connected })
+    } catch {
+      // An unavailable expression yields no attachment until it becomes drawable.
+    }
+  }
+  return result
+}
+
+export function sceneAnnotationPath(
+  mark: SceneAnnotation | SceneAnnotationDraft,
+  viewport: Projector & { width: number; height: number },
+  surfaces: ReadonlyMap<string, AnnotationSurface>,
+): ScreenPoint[] | null {
+  if (mark.coordinateSpace === 'scene-screen') {
+    return mark.points.map(([x, y]) => ({ x: x * viewport.width, y: y * viewport.height }))
+  }
+  const surface = surfaces.get(mark.surfaceId)
+  if (!surface || mark.points.some((point, index) => index > 0 && !surface.connected(mark.points[index - 1], point))) {
+    return null
+  }
+  const { id, color, width } = mark
+  return worldStrokePath({ kind: 'world', id, objectId: mark.surfaceId, params: mark.points, color, width },
+    surface.height, viewport)
+}
+
+export function annotationViewKey(camera: SceneCamera, aspect: number): string {
+  return [camera.projection, ...[...camera.position, ...camera.target, ...camera.up, camera.fov, aspect]
+    .map((value) => value.toFixed(4))].join(',')
+}
+
+export interface ScenePointer {
+  sceneId: string
+  viewKey: string
+  kind: 'laser' | 'highlight'
+  points: Pair[]
+  color: string
+}
+
+/** A wider camera shows more horizontally at the same vertical field of view. */
+export function scenePointerPath(pointer: ScenePointer, viewKey: string, width: number, height: number): ScreenPoint[] | null {
+  const separator = viewKey.lastIndexOf(',')
+  const sourceSeparator = pointer.viewKey.lastIndexOf(',')
+  if (pointer.viewKey.slice(0, sourceSeparator) !== viewKey.slice(0, separator)) return null
+  const sourceAspect = Number(pointer.viewKey.slice(sourceSeparator + 1))
+  if (!(sourceAspect > 0) || !(height > 0)) return null
+  return pointer.points.map(([x, y]) => ({ x: width / 2 + (x - 0.5) * sourceAspect * height, y: y * height }))
 }

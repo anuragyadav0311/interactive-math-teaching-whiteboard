@@ -1,3 +1,4 @@
+import type { ScenePointer } from '../../graph3d/annotations3d.ts'
 import type { BoardStroke } from '../../graph/boardStrokes.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
@@ -13,7 +14,7 @@ import type {
 import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
 import { GraphBoardLayer } from '../Graph/GraphBoardLayer.tsx'
 import type {
-  AnnotationDraft,
+  AnyAnnotationDraft,
   AnyGraphSpec,
   AnyGraphAnnotation,
   GraphSpec,
@@ -64,8 +65,10 @@ interface ExcalidrawWrapperProps {
   highlightMap: HighlightLayerMap
   equations: EquationObject[]
   graphs: readonly AnyGraphSpec[]
+  scenePointers: readonly ScenePointer[]
+  onScenePointer: (pointer: ScenePointer) => void
   graphAnnotations: readonly AnyGraphAnnotation[]
-  onAddGraphAnnotation: (draft: AnnotationDraft) => void
+  onAddGraphAnnotation: (draft: AnyAnnotationDraft) => void
   onEraseGraphAnnotation: (annotationId: string) => void
   annotationEditing: AnnotationEditing
   canEditGraphs: boolean
@@ -139,6 +142,8 @@ export default function ExcalidrawWrapper({
   highlightMap,
   equations,
   graphs,
+  scenePointers,
+  onScenePointer,
   graphAnnotations,
   onAddGraphAnnotation,
   onEraseGraphAnnotation,
@@ -350,6 +355,8 @@ export default function ExcalidrawWrapper({
           canWrite={canEditGraphs}
           isHighlightActive={isHighlightActive}
           canHighlight={canHighlight}
+          scenePointers={scenePointers}
+          onScenePointer={onScenePointer}
           graphAnnotations={graphAnnotations}
           showClassHighlights={showClassHighlights}
           boardInk={inkFrame.strokes}

@@ -214,7 +214,10 @@ export function annotationPath(
   view: GraphView,
   size: PlotSize,
 ): string {
-  const local = annotation.points.map((point) => toLocal({ x: point[0], y: point[1] }, view, size))
+  return localAnnotationPath(annotation.kind, annotation.points.map(([x, y]) => toLocal({ x, y }, view, size)))
+}
+
+export function localAnnotationPath(kind: GraphAnnotation['kind'], local: readonly LocalPoint[]): string {
   if (local.length === 0) return ''
   if (local.length === 1) {
     // A text anchor has no path; a single-point stroke would otherwise vanish.
@@ -224,11 +227,11 @@ export function annotationPath(
   const line = (from: LocalPoint, to: LocalPoint) =>
     `M ${from.x.toFixed(2)} ${from.y.toFixed(2)} L ${to.x.toFixed(2)} ${to.y.toFixed(2)}`
 
-  if (annotation.kind === 'line' || annotation.kind === 'arrow') {
+  if (kind === 'line' || kind === 'arrow') {
     return line(local[0], local[1])
   }
 
-  if (annotation.kind === 'rectangle') {
+  if (kind === 'rectangle') {
     const x = Math.min(local[0].x, local[1].x)
     const y = Math.min(local[0].y, local[1].y)
     const width = Math.abs(local[1].x - local[0].x)
@@ -236,7 +239,7 @@ export function annotationPath(
     return `M ${x.toFixed(2)} ${y.toFixed(2)} h ${width.toFixed(2)} v ${height.toFixed(2)} h ${(-width).toFixed(2)} Z`
   }
 
-  if (annotation.kind === 'ellipse') {
+  if (kind === 'ellipse') {
     const cx = (local[0].x + local[1].x) / 2
     const cy = (local[0].y + local[1].y) / 2
     const rx = Math.abs(local[1].x - local[0].x) / 2
@@ -257,10 +260,13 @@ export function arrowHead(
 ): string {
   if (annotation.kind !== 'arrow' || annotation.points.length < 2) return ''
   const local = annotation.points.map((point) => toLocal({ x: point[0], y: point[1] }, view, size))
-  const [from, to] = local
+  return localArrowHead(local, annotation.width)
+}
+
+export function localArrowHead([from, to]: readonly LocalPoint[], width: number): string {
   const angle = Math.atan2(to.y - from.y, to.x - from.x)
   // The head scales with the stroke so a thick arrow does not get a hairline tip.
-  const length = Math.max(8, annotation.width * 4)
+  const length = Math.max(8, width * 4)
   const spread = Math.PI / 7
   const left = {
     x: to.x - length * Math.cos(angle - spread),

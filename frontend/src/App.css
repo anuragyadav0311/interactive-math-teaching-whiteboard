@@ -4000,3 +4000,77 @@
   font-size: 0.7rem;
   color: var(--text-muted);
 }
+
+
+.scene-annotation-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.scene-annotation-layer.is-active {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.scene-annotation-layer path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scene-annotation-layer [data-selected] {
+  filter: drop-shadow(0 0 2px var(--accent));
+}
+
+.scene-annotation-tools {
+  position: absolute;
+  z-index: 2;
+  inset: 6px 6px auto;
+  display: grid;
+  gap: 4px;
+  max-height: 45%;
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+  box-shadow: 0 4px 12px rgb(15 23 42 / 14%);
+}
+
+.scene-annotation-tools .graph-toolstrip {
+  padding: 0;
+  flex-wrap: wrap;
+}
+
+.scene-annotation-tools .graph-mini-btn[aria-pressed='true'] {
+  color: var(--text-strong);
+  background: var(--surface-muted);
+  border-color: var(--accent);
+}
+
+.scene-annotation-tools input, .scene-annotation-tools select {
+  max-width: min(100%, 14rem);
+}
+
+.scene-annotation-tools input[type='number'] {
+  inline-size: 4rem;
+}
+
+.scene-annotation-tools input[type='color'] {
+  inline-size: 2rem;
+  block-size: 1.5rem;
+  padding: 1px;
+}
+
+.scene-annotation-width {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}

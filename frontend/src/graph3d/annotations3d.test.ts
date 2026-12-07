@@ -1,6 +1,11 @@
+import { createDefaultScene3D } from './spec.ts'
 import { describe, expect, it } from 'vitest'
 import {
   LASER_TTL_MS,
+  annotationSurfaces,
+  annotationViewKey,
+  sceneAnnotationPath,
+  scenePointerPath,
   describeAnnotation,
   laserVisible,
   paramsDistance,
@@ -160,5 +165,36 @@ describe('descriptions', () => {
     expect(describeAnnotation({ kind: 'laser', id: 'l', points: [], bornAt: 0 })).toMatch(/laser/i)
     expect(describeAnnotation(screenStroke())).toMatch(/view/i)
     expect(describeAnnotation(worldStroke([[0, 0]]))).toMatch(/attached/i)
+  })
+})
+
+describe('versioned scene annotation projection', () => {
+  it('refuses a connection across an off-centre pole, even with finite sampled endpoints', () => {
+    const { definition } = createDefaultScene3D()
+    const object = definition.objects[0]
+    if (object.kind !== 'surface') throw new Error('expected a surface')
+    object.expression = '1/(x-0.37)'
+    const result = annotationSurfaces(definition).get(object.id)!
+    expect(result.connected([0.6, 0], [0.8, 0])).toBe(true)
+    expect(result.connected([0, 0], [1, 0])).toBe(false)
+  })
+
+  it('scales view marks with their viewport independently of projection', () => {
+    const scene = createDefaultScene3D()
+    const mark = { id: 'mark', graphId: scene.id, schemaVersion: 2 as const,
+      coordinateSpace: 'scene-screen' as const, color: '#ef233c', width: 3, kind: 'pen' as const,
+      points: [[0.25, 0.4], [0.75, 0.5]] as [number, number][] }
+    const viewport = { width: 200, height: 100, project: () => { throw new Error('view mark should not project') } }
+    expect(sceneAnnotationPath(mark, viewport, new Map())).toEqual([{ x: 50, y: 40 }, { x: 150, y: 50 }])
+    expect(sceneAnnotationPath(mark, { ...viewport, width: 400 }, new Map())?.[0]?.x).toBe(100)
+    const camera = scene.definition.camera
+    const pointer = { sceneId: scene.id, viewKey: annotationViewKey(camera, 2), kind: 'laser' as const,
+      points: mark.points, color: mark.color }
+    expect(scenePointerPath(pointer, annotationViewKey(camera, 1), 100, 100))
+      .toEqual([{ x: 0, y: 40 }, { x: 100, y: 50 }])
+    expect(scenePointerPath(pointer, annotationViewKey({ ...camera, projection: 'orthographic' }, 1), 100, 100)).toBeNull()
+    expect(annotationViewKey(scene.definition.camera, 2)).not.toBe(annotationViewKey({
+      ...scene.definition.camera, projection: 'orthographic',
+    }, 2))
   })
 })

@@ -1,3 +1,6 @@
+import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
+import type { ScenePointer } from '../../graph3d/annotations3d.ts'
+import type { SceneAnnotation, SceneAnnotationDraft } from '../../types/graph.ts'
 import type { SceneStats } from '../../graph3d/renderTypes.ts'
 import { useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
@@ -8,6 +11,7 @@ import { summariseScene } from '../../graph3d/summary.ts'
 import { sceneCaptionLines } from '../../services/scene3dRaster.ts'
 import type { Graph3DControls } from './Graph3DCanvas.tsx'
 import { Graph3DCanvas } from './Graph3DCanvas.tsx'
+import { Graph3DAnnotationLayer } from './Graph3DAnnotationLayer.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
 
 /**
@@ -36,6 +40,13 @@ interface Graph3DCardProps {
   spec: Scene3DSpec
   selected: boolean
   canWrite: boolean
+  canHighlight: boolean
+  annotations: readonly SceneAnnotation[]
+  scenePointers: readonly ScenePointer[]
+  annotationEditing: AnnotationEditing
+  onAddAnnotation: (draft: SceneAnnotationDraft) => void
+  onEraseAnnotation: (id: string) => void
+  onScenePointer: (pointer: ScenePointer) => void
   zoom: number
   onSelect: (id: string) => void
   onEdit: (id: string) => void
@@ -60,7 +71,8 @@ function clampSize(value: number, minimum: number): number {
 export function Graph3DCard({
   spec,
   selected,
-  canWrite,
+  canWrite, canHighlight, annotations, scenePointers, annotationEditing,
+  onAddAnnotation, onEraseAnnotation, onScenePointer,
   zoom,
   onSelect,
   onEdit,
@@ -74,6 +86,7 @@ export function Graph3DCard({
   onPreviewPlacement,
   onCommitPlacement,
 }: Graph3DCardProps) {
+  const [annotationsOpen, setAnnotationsOpen] = useState(false)
   const controls = useRef<Graph3DControls | null>(null)
   const dragRef = useRef<{
     mode: 'move' | 'resize'
@@ -343,6 +356,12 @@ export function Graph3DCard({
               Follow
             </button>
           )}
+          {(canWrite || canHighlight || annotations.length > 0) && (
+            <button className="graph-mini-btn" aria-label="Annotate 3D graph" type="button"
+              aria-expanded={annotationsOpen} onClick={() => setAnnotationsOpen((open) => !open)}>
+              Annotate
+            </button>
+          )}
           {canWrite && (
             <button
               type="button"
@@ -370,6 +389,13 @@ export function Graph3DCard({
         <Graph3DCanvas
           ref={controls}
           definition={spec.definition}
+          renderAnnotations={(viewport) => (
+            <Graph3DAnnotationLayer sceneId={spec.id} definition={spec.definition} camera={camera}
+              viewport={viewport} open={annotationsOpen && (canWrite || canHighlight || annotations.length > 0)}
+              canWrite={canWrite} canHighlight={canHighlight} marks={annotations} pointers={scenePointers}
+              editing={annotationEditing} onAdd={onAddAnnotation} onErase={onEraseAnnotation}
+              onPointer={onScenePointer} onClose={() => setAnnotationsOpen(false)} />
+          )}
           interactive={parameterPreview}
           camera={camera}
           onCameraChange={(next) => {

@@ -1,3 +1,4 @@
+import type { ScenePointer } from '../graph3d/annotations3d.ts'
 import type { Scene3DSpec, SceneCamera } from '../graph3d/spec.ts'
 import type {
   EquationObject,
@@ -348,6 +349,7 @@ export type ClassroomSocketEvent =
   | UserPresenceEvent
   | JoinLeaveRoomEvent
   | PermissionChangedEvent
+  | { type: 'SCENE_POINTER'; roomId: string; senderId: string; payload: ScenePointer }
   | HighlightUpdateEvent
   | HighlightClearAllEvent
   | HandStateEvent
@@ -365,6 +367,8 @@ export type ClassroomSocketEvent =
   | GraphViewChangedEvent
   | GraphCameraChangedEvent
   | GraphAnnotationAddedEvent
+  | { type: 'SCENE_ANNOTATIONS_PRUNED'; roomId: string; senderId: string
+      payload: { marks: { annotationId: string; revision: number }[] } }
   | GraphAnnotationRemovedEvent
   | GraphAnnotationRejectedEvent
   | SocketErrorEvent
@@ -590,6 +594,10 @@ export class ClassroomWebSocketClient {
       roomId: this.roomCode,
       payload: { annotation },
     })
+  }
+
+  sendScenePointer(payload: ScenePointer): void {
+    this.send({ type: 'SCENE_POINTER', roomId: this.roomCode, payload })
   }
 
   sendAnnotationCommand(payload: AnnotationCommand): boolean {

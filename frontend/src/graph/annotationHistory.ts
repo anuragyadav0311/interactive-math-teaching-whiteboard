@@ -1,4 +1,6 @@
-import type { AnnotationCommand, AnnotationDraft, GraphAnnotation } from '../types/graph.ts'
+import type { AnnotationCommand, AnyAnnotationDraft, GraphAnnotation, SceneAnnotation } from '../types/graph.ts'
+
+type EditableAnnotation = GraphAnnotation | SceneAnnotation
 
 type Action = AnnotationCommand['action']
 type Direction = 'undo' | 'redo'
@@ -6,8 +8,8 @@ type Direction = 'undo' | 'redo'
 export interface AnnotationHistoryEntry {
   id: string
   graphId: string
-  before: GraphAnnotation | null
-  after: GraphAnnotation | null
+  before: EditableAnnotation | null
+  after: EditableAnnotation | null
   revision: number
 }
 
@@ -16,14 +18,17 @@ export interface AnnotationOperation {
   id: string
   graphId: string
   revision: number
-  before: GraphAnnotation | null
-  draft?: AnnotationDraft
+  before: EditableAnnotation | null
+  draft?: AnyAnnotationDraft
   history?: { direction: Direction; entry: AnnotationHistoryEntry }
 }
 
-function draftOf(mark: GraphAnnotation): AnnotationDraft {
+function draftOf(mark: EditableAnnotation): AnyAnnotationDraft {
   const { id, graphId, kind, color, width, points, text } = mark
-  return { id, graphId, kind, color, width, points, text }
+  const draft = { id, graphId, kind, color, width, points, text }
+  if (mark.coordinateSpace === 'scene-surface') return { ...draft, schemaVersion: 2, coordinateSpace: 'scene-surface', surfaceId: mark.surfaceId }
+  if (mark.coordinateSpace === 'scene-screen') return { ...draft, schemaVersion: 2, coordinateSpace: 'scene-screen' }
+  return draft
 }
 
 export class AnnotationHistory {
@@ -50,7 +55,7 @@ export class AnnotationHistory {
     }
   }
 
-  accept(operation: AnnotationOperation, after: GraphAnnotation | null, revision: number): void {
+  accept(operation: AnnotationOperation, after: EditableAnnotation | null, revision: number): void {
     const { id, graphId, before, history } = operation
     if (!history) {
       this.undo = [...this.undo, { id, graphId, before, after, revision }].slice(-128)
@@ -76,6 +81,11 @@ export class AnnotationHistory {
     }
   }
 
+  removeMarks(ids: ReadonlySet<string>): void {
+    this.undo = this.undo.filter((entry) => !ids.has(entry.id))
+    this.redo = this.redo.filter((entry) => !ids.has(entry.id))
+  }
+
   removeGraph(graphId: string): void {
     this.undo = this.undo.filter((entry) => entry.graphId !== graphId)
     this.redo = this.redo.filter((entry) => entry.graphId !== graphId)
@@ -83,9 +93,9 @@ export class AnnotationHistory {
 }
 
 export interface AnnotationEditing {
-  canManage: (mark: GraphAnnotation) => boolean
+  canManage: (mark: Pick<GraphAnnotation, 'authorId'>) => boolean
   isPending: (id: string) => boolean
-  edit: (before: GraphAnnotation, draft: AnnotationDraft) => void
+  edit: (before: EditableAnnotation, draft: AnyAnnotationDraft) => void
   canUndo: (graphId: string) => boolean
   canRedo: (graphId: string) => boolean
   undo: (graphId: string) => void
