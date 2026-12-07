@@ -737,13 +737,30 @@ async function checkBoardInk(teacher, report) {
   const positions = await teacher.evaluate(`(() => {
     const plot = document.querySelector(".graph-annotation-svg").getBoundingClientRect()
     const card = window.__g.card().getBoundingClientRect()
-    return { outside: { x: card.left - 22, y: plot.top + 32 }, inside: { x: plot.left + 75, y: plot.top + 56 } }
+    const hitsCanvas = ({x, y}) => document.elementFromPoint(x, y)?.matches("canvas.excalidraw__canvas.interactive")
+    for (const fraction of [0.55, 0.7, 0.4]) {
+      const y = plot.top + plot.height * fraction
+      for (const [outsideX, insideX] of [[card.right + 22, plot.right - 65], [card.left - 22, plot.left + 65]]) {
+        const outside = { x: outsideX, y }
+        const inside = { x: insideX, y }
+        if (hitsCanvas(outside) && hitsCanvas(inside)) return { outside, inside }
+      }
+    }
+    return null
   })()`)
-  await teacher.drag(positions.outside, positions.inside, 4)
-  await teacher.waitFor(`[...document.querySelectorAll('[data-board-stroke="ink"]')].some((node) => {
+  if (!positions) throw new Error('No exposed board canvas borders the graph in the ink fixture.')
+  const crossingCount = `[...document.querySelectorAll('[data-board-stroke="ink"]')].filter((node) => {
     const span = node.getBBox()
-    return span.x < 0 && span.x + span.width > 0
-  })`, { label: 'a board pen path crosses visibly into the graph' })
+    const width = node.ownerSVGElement.viewBox.baseVal.width
+    const end = span.x + span.width
+    return (span.x < 0 && end > 0) || (span.x < width && end > width)
+  }).length`
+  await teacher.drag(positions.outside, positions.inside, 4)
+  await teacher.waitFor(`${crossingCount} === 1`, { label: 'a board pen path crosses visibly into the graph' })
+  await teacher.evaluate(`document.querySelector('[data-testid="toolbar-freedraw"]')?.click()`)
+  await teacher.waitFor('document.querySelector(".graph-board-layer.is-board-ink") !== null', { label: 'the board pen is still active' })
+  await teacher.drag(positions.inside, positions.outside, 4)
+  await teacher.waitFor(`${crossingCount} === 2`, { label: 'a board pen path crosses visibly out of the graph' })
   const controls = await teacher.evaluate(`(() => {
     const button = document.querySelector('[aria-label^="Annotate graph"]')
     const { left, top, width, height } = button.getBoundingClientRect()
