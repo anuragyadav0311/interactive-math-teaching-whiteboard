@@ -677,17 +677,19 @@ async function checkNativeBoardLaser(student, report) {
   await student.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', buttons: 1, clickCount: 1 })
   let pixels
   try {
-    for (let step = 1; step <= 12; step += 1) {
-      await student.send('Input.dispatchMouseEvent', {
-        type: 'mouseMoved', x: start.x + (end.x - start.x) * step / 12, y: start.y, button: 'left', buttons: 1,
-      })
-    }
-    const bounds = await student.waitFor(`(() => {
+    const boundsDuringDrag = student.waitFor(`(() => {
       const line = document.querySelector('.board-laser-overlay polyline[points]')
       if (!line || line.getBBox().width < 20) return false
       const rect = line.getBoundingClientRect()
       return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }
-    })()`, { label: 'the live board laser spans the plot' })
+    })()`, { label: 'the live board laser spans the plot', intervalMs: 16, timeoutMs: 5_000 })
+    // Queue the browser inputs in order without one protocol round trip per
+    // point. Slow runners can otherwise let a live trail expire between points.
+    const moves = Array.from({ length: 12 }, (_, index) => student.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved', x: start.x + (end.x - start.x) * (index + 1) / 12,
+      y: start.y, button: 'left', buttons: 1,
+    }))
+    const [bounds] = await Promise.all([boundsDuringDrag, ...moves])
     const { data } = await student.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
     pixels = await student.evaluate(`(async () => {
       const capture = new Image()
