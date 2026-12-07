@@ -213,7 +213,7 @@ export default function ExcalidrawWrapper({
     // Excalidraw finishes mounting after the API callback fires, so the tool can
     // be reset to selection on the first frame; re-assert it once the board is up.
     const timer = window.setTimeout(() => {
-      excalidrawAPI.setActiveTool({ type: tool })
+      if (excalidrawAPI.getAppState().activeTool.type !== tool) excalidrawAPI.setActiveTool({ type: tool })
     }, 400)
     return () => window.clearTimeout(timer)
   }, [excalidrawAPI, viewModeEnabled, canEdit, canUseLaser])

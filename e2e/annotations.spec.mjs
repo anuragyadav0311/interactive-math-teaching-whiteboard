@@ -686,10 +686,10 @@ async function checkNativeBoardLaser(student, report) {
         painted = await student.evaluate(`(() => {
           const path = document.querySelector('.SVGLayer path[d]:not([d=""])')
           const box = path?.getBoundingClientRect()
-          return box?.width > 2 && box.height > 0 && { x: box.left, y: box.top, width: box.width, height: box.height }
+          return Boolean(box?.width > 10 && box.height > 0)
         })()`)
         // Continue the same live stroke until the animated trail is drawable.
-        if (painted && step >= 6) break
+        if (painted && step >= 10) break
       }
     }
     if (!painted) throw new Error('The native laser on the exposed canvas produced no live trail.')
@@ -703,11 +703,10 @@ async function checkNativeBoardLaser(student, report) {
       canvas.height = capture.height
       const context = canvas.getContext('2d')
       context.drawImage(capture, 0, 0)
-      const bounds = ${JSON.stringify(painted)}
       const scale = capture.width / innerWidth
       const pixels = context.getImageData(
-        Math.floor((bounds.x - 5) * scale), Math.floor((bounds.y - 4) * scale),
-        Math.ceil((bounds.width + 14) * scale), Math.ceil((bounds.height + 8) * scale),
+        Math.floor(${start.x} * scale), Math.floor((${start.y} - 10) * scale),
+        Math.ceil((${end.x - start.x} + 8) * scale), Math.ceil(20 * scale),
       ).data
       let red = 0
       for (let i = 0; i < pixels.length; i += 4) {
