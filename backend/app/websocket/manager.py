@@ -1,9 +1,28 @@
+import asyncio
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import datetime, timezone
 import json
+import os
 from typing import Any
 
 from fastapi import WebSocket, status
+
+# How long one socket may take to accept a message before it is treated as a slow
+# consumer. Long enough for a real client on a poor connection, short enough that
+# a stalled one cannot become the room's latency.
+DEFAULT_SEND_TIMEOUT_SECONDS = 5.0
+
+
+def _send_timeout_seconds() -> float:
+    raw = os.getenv("WS_SEND_TIMEOUT_SECONDS")
+    if raw is None or not raw.strip():
+        return DEFAULT_SEND_TIMEOUT_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_SEND_TIMEOUT_SECONDS
+    return value if value > 0 else DEFAULT_SEND_TIMEOUT_SECONDS
 
 
 def _utc_iso_now() -> str:
@@ -11,7 +30,11 @@ def _utc_iso_now() -> str:
 
 
 class RoomConnectionManager:
-    def __init__(self) -> None:
+    def __init__(self, *, send_timeout: float | None = None) -> None:
+        # One lock per socket, so two broadcasts cannot interleave a half-written
+        # frame on the same connection. Removed when the socket is.
+        self._send_locks: dict[WebSocket, asyncio.Lock] = {}
+        self._send_timeout = send_timeout if send_timeout is not None else _send_timeout_seconds()
         # Admitted sockets: room_id -> user_id -> active WebSocket connections
         self._rooms: dict[str, dict[str, set[WebSocket]]] = defaultdict(
             lambda: defaultdict(set)
@@ -90,6 +113,7 @@ class RoomConnectionManager:
         if not sockets or websocket not in sockets:
             return False
         sockets.remove(websocket)
+        self._send_locks.pop(websocket, None)
         if len(sockets) == 0:
             room_users.pop(user_id, None)
             if len(room_users) == 0:
@@ -518,12 +542,44 @@ class RoomConnectionManager:
 
         return total
 
+    async def _deliver(
+        self,
+        websocket: WebSocket,
+        message: dict[str, Any],
+        on_failure: Callable[[], None],
+    ) -> None:
+        """Send one message, bounded, and drop the socket if it cannot keep up.
+
+        A socket that has stopped draining is not a participant any more: its
+        backlog grows without limit, its queue is nobody's to read, and waiting on
+        it turns every other participant's update into a wait on the slowest
+        client. Closing it is the explicit rejection — the client reconnects and
+        receives an authoritative BOARD_SNAPSHOT, which is cheaper and safer than
+        replaying the messages it missed.
+        """
+        lock = self._send_locks.setdefault(websocket, asyncio.Lock())
+        try:
+            async with lock:
+                await asyncio.wait_for(
+                    websocket.send_json(message), timeout=self._send_timeout
+                )
+        except Exception:
+            on_failure()
+            try:
+                await websocket.close(
+                    code=status.WS_1013_TRY_AGAIN_LATER, reason="Slow consumer"
+                )
+            except Exception:
+                # The socket is already gone; nothing left to close.
+                pass
+
     async def broadcast_to_room(
         self,
         room_id: str,
         message: dict[str, Any],
         exclude_websocket: WebSocket | None = None,
     ) -> None:
+        """Fan out concurrently, so one participant's latency stays their own."""
         room_users = self._rooms.get(room_id)
         if not room_users:
             return
@@ -534,12 +590,15 @@ class RoomConnectionManager:
             for ws in list(sockets)
             if ws is not exclude_websocket
         ]
+        if not targets:
+            return
 
-        for uid, ws in targets:
-            try:
-                await ws.send_json(message)
-            except Exception:
-                self.disconnect(room_id, uid, ws)
+        await asyncio.gather(
+            *(
+                self._deliver(ws, message, lambda uid=uid, ws=ws: self.disconnect(room_id, uid, ws))
+                for uid, ws in targets
+            )
+        )
 
     async def send_to_waiting_user(
         self,
@@ -553,13 +612,18 @@ class RoomConnectionManager:
             return
         sockets = list(room_waiting.get(user_id, ()))
         for ws in sockets:
-            try:
-                await ws.send_json(message)
-                if close_after:
-                    await ws.close(code=status.WS_1000_NORMAL_CLOSURE)
-            except Exception:
-                pass
+            # A waiting socket that will not drain must not hold up the host's
+            # action, so the same bound applies here.
+            await self._deliver(
+                ws,
+                message,
+                lambda ws=ws: self.disconnect_waiting(room_id, user_id, ws),
+            )
             if close_after:
+                try:
+                    await ws.close(code=status.WS_1000_NORMAL_CLOSURE)
+                except Exception:
+                    pass
                 self.disconnect_waiting(room_id, user_id, ws)
 
     async def remove_user_connections(
@@ -572,8 +636,10 @@ class RoomConnectionManager:
         room_users = self._rooms.get(room_id)
         if room_users and user_id in room_users:
             for ws in list(room_users[user_id]):
+                await self._deliver(
+                    ws, message, lambda ws=ws: self.disconnect(room_id, user_id, ws)
+                )
                 try:
-                    await ws.send_json(message)
                     await ws.close(code=status.WS_1008_POLICY_VIOLATION, reason="Removed by host")
                 except Exception:
                     pass
