@@ -658,7 +658,11 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
 
 async function checkAnnotationEditing(teacher, student, stack, room, report) {
   await teacher.evaluate(SET_VALUE)
-  const click = (label) => teacher.evaluate(`document.querySelector(${JSON.stringify(`[aria-label="${label}"]`)})?.click()`)
+  const click = async (label) => {
+    const selector = JSON.stringify(`button[aria-label="${label}"]`)
+    await teacher.waitFor(`document.querySelector(${selector})?.disabled === false`, { label: `the ${label} control is ready` })
+    await teacher.evaluate(`document.querySelector(${selector}).click()`)
+  }
   const markText = (id, text) => `document.querySelector(${JSON.stringify(`[data-annotation-id="${id}"]`)})?.textContent === ${JSON.stringify(text)}`
   await drawText(teacher, 'Edit this label', { fx: 0.47, fy: 0.47 })
   await teacher.waitFor('window.__g.annotations().some((mark) => mark.path === "Edit this label")', { label: 'authoritative new label' })
@@ -695,6 +699,9 @@ async function checkAnnotationEditing(teacher, student, stack, room, report) {
   await student.waitFor(markText(id, 'Edited and saved'), { label: 'participant sees annotation redo' })
   report.check('annotation undo and redo affect the selected mark in both browsers', true)
 
+  await teacher.waitFor(`[...document.querySelectorAll('.graph-annotation-selection button')]
+    .some((button) => button.textContent.trim() === 'Delete mark' && !button.disabled)`,
+  { label: 'the acknowledged mark is ready to delete' })
   await teacher.evaluate('window.__clickText("Delete mark", ".graph-annotation-selection button")')
   await student.waitFor(`document.querySelector(${JSON.stringify(selector)}) === null`, { label: 'participant sees the deleted mark' })
   await click('Undo annotation')
@@ -752,7 +759,11 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   const selector = JSON.stringify(`[data-annotation-id="${id}"]`)
   const hasText = (markId, expected) => `window.__g.annotations().some((mark) =>
     mark.id === ${JSON.stringify(markId)} && mark.path === ${JSON.stringify(expected)})`
-  const click = (page, label) => page.evaluate(`document.querySelector(${JSON.stringify(`[aria-label="${label}"]`)})?.click()`)
+  const click = async (page, label) => {
+    const control = JSON.stringify(`button[aria-label="${label}"]`)
+    await page.waitFor(`document.querySelector(${control})?.disabled === false`, { label: `the ${label} control is ready` })
+    await page.evaluate(`document.querySelector(${control}).click()`)
+  }
   await click(teacher, 'Undo annotation')
   await student.waitFor(hasText(hostMark, 'Edit this label'), { label: 'host undo after a participant’s new mark' })
   const preserved = await student.evaluate(hasText(id, 'Participant label'))
