@@ -223,9 +223,7 @@ window.__g = {
   hasAnnotateToggle() {
     const card = this.card()
     if (!card) return false
-    return Array.from(card.querySelectorAll('button')).some((node) =>
-      (node.getAttribute('aria-label') || '').startsWith('Annotate graph'),
-    )
+    return Boolean(card.querySelector('button[aria-label="Annotate graph"], button[aria-label="Stop annotating graph"]'))
   },
 }
 true
@@ -771,18 +769,27 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   await student.waitFor(hasText(hostMark, 'Edited and saved'), { label: 'host redo after a participant’s new mark' })
   report.check('host annotation history leaves a participant’s unrelated mark intact', preserved && await student.evaluate(hasText(id, 'Participant label')))
 
-  const pointFor = (page) => page.evaluate(`(() => {
+  const pointFor = (page) => page.waitFor(`(() => {
     const mark = document.querySelector(${selector})
-    const rect = mark.getBoundingClientRect()
-    return { x: rect.left + 4, y: rect.top + rect.height / 2 }
-  })()`)
+    const svg = mark?.ownerSVGElement
+    if (!svg?.classList.contains('is-drawing')) return false
+    const anchor = new DOMPoint(Number(mark.getAttribute('x')) + 2, Number(mark.getAttribute('y')) - 3)
+      .matrixTransform(svg.getScreenCTM())
+    if (document.elementFromPoint(anchor.x, anchor.y)?.closest('.graph-annotation-svg') !== svg) return false
+    return { x: anchor.x, y: anchor.y }
+  })()`, { label: 'an exposed plot position at the participant mark anchor' })
   const editText = async (page, text) => {
     await click(page, 'Select annotation')
+    await page.waitFor(`document.querySelector('[aria-label="Select annotation"]')?.getAttribute('aria-pressed') === 'true'`, {
+      label: 'the mark selection tool is active',
+    })
     const point = await pointFor(page)
     await page.click(point.x, point.y)
     await page.waitFor(`document.querySelector(${selector})?.dataset.selected === 'true' &&
-      document.querySelector('[aria-label="Edit annotation text"]')?.disabled === false`, { label: 'the editable mark is selected' })
+      document.querySelector('[aria-label="Edit annotation text"]')?.disabled === false`, { label: `the mark editor is ready for “${text}”` })
     await page.evaluate(`window.__setValue('[aria-label="Edit annotation text"]', ${JSON.stringify(text)})`)
+    await page.waitFor(`[...document.querySelectorAll('.graph-annotation-selection button')]
+      .some((button) => button.textContent.trim() === 'Apply' && !button.disabled)`, { label: `the “${text}” draft is ready to apply` })
     await page.evaluate('window.__clickText("Apply", ".graph-annotation-selection button")')
   }
   await student.evaluate(`window.__staleMark = ${JSON.stringify(id)}`)
@@ -804,15 +811,7 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   await ensureAnnotating(student)
   await student.evaluate('window.__g.clickTool("Eraser")')
   await student.waitFor('window.__g.toolButton("Eraser")?.getAttribute("aria-pressed") === "true"', { label: 'the eraser is active' })
-  const point = await student.waitFor(`(() => {
-    const mark = document.querySelector(${selector})
-    const svg = mark?.ownerSVGElement
-    if (!svg?.classList.contains('is-drawing')) return false
-    const anchor = new DOMPoint(Number(mark.getAttribute('x')), Number(mark.getAttribute('y')))
-      .matrixTransform(svg.getScreenCTM())
-    if (document.elementFromPoint(anchor.x, anchor.y)?.closest('.graph-annotation-svg') !== svg) return false
-    return { x: anchor.x, y: anchor.y }
-  })()`, { label: 'the eraser can hit the text anchor' })
+  const point = await pointFor(student)
   await student.click(point.x, point.y)
   await teacher.waitFor(`document.querySelector(${selector}) === null`, { label: 'the author erases the whole mark in both browsers' })
   await student.waitFor(`document.querySelector(${selector}) === null`, { label: 'the author sees the confirmed erase' })
@@ -829,6 +828,7 @@ async function checkRevokedGesture(teacher, student, stack, room, teacherToken, 
   await student.waitFor('window.__g.hasAnnotateToggle()', { label: 'participant write grant' })
   await ensureAnnotating(student)
   await student.evaluate('window.__g.clickTool("Pen")')
+  await student.waitFor('window.__g.toolButton("Pen")?.getAttribute("aria-pressed") === "true"', { label: 'participant pen mode' })
   const start = await student.evaluate('window.__g.at(0.48, 0.58)')
   const before = await teacher.evaluate('window.__g.annotations().map((mark) => mark.id).sort().join(",")')
   await student.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', clickCount: 1 })
