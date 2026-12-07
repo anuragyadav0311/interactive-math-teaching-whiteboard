@@ -657,20 +657,37 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
 }
 
 async function checkNativeBoardLaser(student, report) {
-  const start = await student.evaluate('window.__g.at(0.38, 0.52)')
-  const end = await student.evaluate('window.__g.at(0.69, 0.52)')
+  const { start, end } = await student.waitFor(`(() => {
+    if (!document.querySelector('.whiteboard.is-pointer-mode .SVGLayer')) return false
+    for (const y of [0.52, 0.62, 0.42]) {
+      const start = window.__g.at(0.34, y)
+      const end = window.__g.at(0.72, y)
+      const canvas = document.elementFromPoint(start.x, start.y)
+      if (canvas?.matches('canvas.excalidraw__canvas.interactive') &&
+          canvas === document.elementFromPoint(end.x, end.y) &&
+          getComputedStyle(canvas).cursor.startsWith('url(')) return { start, end }
+    }
+    return false
+  })()`, { label: 'the participant’s native laser is active on the exposed board canvas' })
   await student.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', buttons: 1, clickCount: 1 })
   try {
-    for (let step = 1; step <= 10; step += 1) {
-      await student.send('Input.dispatchMouseEvent', {
-        type: 'mouseMoved', x: start.x + (end.x - start.x) * step / 10, y: start.y, button: 'left', buttons: 1,
-      })
+    let painted
+    for (let pass = 0; pass < 4 && !painted; pass += 1) {
+      const [from, to] = pass % 2 === 0 ? [start, end] : [end, start]
+      for (let step = 1; step <= 12; step += 1) {
+        await student.send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved', x: from.x + (to.x - from.x) * step / 12, y: from.y, button: 'left', buttons: 1,
+        })
+        painted = await student.evaluate(`(() => {
+          const path = document.querySelector('.SVGLayer path[d]:not([d=""])')
+          const box = path?.getBoundingClientRect()
+          return box?.width > 16 && { x: box.left, y: box.top, width: box.width, height: box.height }
+        })()`)
+        // Continue the same live stroke until the animated trail is drawable.
+        if (painted && step >= 6) break
+      }
     }
-    const painted = await student.waitFor(`(() => {
-      const path = document.querySelector('.SVGLayer path[d]:not([d=""])')
-      const box = path?.getBoundingClientRect()
-      return box?.width > 10 && { x: box.left, y: box.top, width: box.width, height: box.height }
-    })()`, { label: 'the native laser trail has paintable geometry', timeoutMs: 5000 })
+    if (!painted) throw new Error('The native laser on the exposed canvas produced no live trail.')
     const { data } = await student.send('Page.captureScreenshot', { format: 'png' })
     const pixels = await student.evaluate(`(async () => {
       const capture = new Image()
