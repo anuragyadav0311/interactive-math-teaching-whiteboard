@@ -180,7 +180,7 @@ def request_email_verification(
             detail="Email verification is not available on this server.",
         )
 
-    token, _row = email_verification.issue_token(
+    token, staged = email_verification.stage_token(
         db, current_user, ttl_hours=limits.EMAIL_VERIFICATION_TTL_HOURS
     )
     verify_url = email_verification.build_verify_url(settings.public_base_url, token)
@@ -189,12 +189,25 @@ def request_email_verification(
             to=current_user.email, verify_url=verify_url, config=config
         )
     except email_delivery.EmailDeliveryError:
+        # The staged token never became the live one, so the link the person
+        # already has — if any — is still the one that works. Deleting the
+        # staged row keeps the table honest about what was delivered.
+        email_verification.discard_token(db, staged.id)
         # The exception is not stringified: an SMTP banner can echo credentials.
         audit("email_verification_send_failed", user_id=current_user.id)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="We could not send the verification email. Please try again later.",
         ) from None
+
+    # Only now may the new link supersede the previous one: it is the first
+    # moment at which this token is known to have been delivered.
+    if not email_verification.activate_token(db, staged.id):
+        audit("email_verification_activate_failed", user_id=current_user.id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="We could not complete the verification request. Please try again.",
+        )
 
     # No token, no link, no address in the log — only the fact that a message was
     # handed to a relay.

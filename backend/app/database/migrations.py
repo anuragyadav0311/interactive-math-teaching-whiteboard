@@ -62,6 +62,13 @@ JOIN_POLICY_TABLES = frozenset({"room_allowed_domains", "email_verification_toke
 # because a database cannot reach 0006 without them.
 ANNOTATIONS_COLUMN = "graph_annotations_json"
 
+# Added by 0007: the token state column and the partial unique index that makes
+# "one live link per account" a storage guarantee. Both are markers, because a
+# database with the column but no index would silently allow the duplicate the
+# revision exists to prevent.
+TOKEN_STATE_COLUMN = "status"
+TOKEN_STATE_INDEX = "uq_email_verification_tokens_active_user"
+
 # Revisions that change data but no DDL. Their schema is indistinguishable from
 # the revision they follow, so detection cannot tell them apart and must not
 # report a mismatch when the recorded revision is one of these.
@@ -118,6 +125,25 @@ def current_revision(engine: Engine) -> str | None:
     with engine.connect() as connection:
         context = MigrationContext.configure(connection)
         return context.get_current_revision()
+
+
+def _has_token_state(inspector) -> bool:
+    """Whether 0007 is fully applied: the column *and* its unique index.
+
+    Half of it is worse than neither: a column without the index permits exactly
+    the duplicate live links the revision exists to prevent, so a database in
+    that state is reported as a mismatch rather than quietly upgraded.
+    """
+    columns = {column["name"] for column in inspector.get_columns("email_verification_tokens")}
+    indexes = {index["name"] for index in inspector.get_indexes("email_verification_tokens")}
+    has_column = TOKEN_STATE_COLUMN in columns
+    has_index = TOKEN_STATE_INDEX in indexes
+    if has_column != has_index:
+        raise SchemaMismatch(
+            "verification-token state is partially migrated: "
+            + ("column without its unique index" if has_column else "index without its column")
+        )
+    return has_column
 
 
 def detect_revision(engine: Engine) -> str | None:
@@ -185,7 +211,9 @@ def detect_revision(engine: Engine) -> str | None:
             )
         if ANNOTATIONS_COLUMN not in lesson_columns:
             return "0005_email_verification_and_join_policy"
-        return "0006_graph_annotations"
+        if not _has_token_state(inspector):
+            return "0006_graph_annotations"
+        return "0007_verification_token_state"
 
     if ANNOTATIONS_COLUMN in lesson_columns:
         raise SchemaMismatch("graph annotations exist before the email-verification schema")

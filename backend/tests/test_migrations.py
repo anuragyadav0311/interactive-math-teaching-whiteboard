@@ -27,7 +27,7 @@ from app.database.migrations import (
 )
 from app.database.models import Base
 
-HEAD = "0006_graph_annotations"
+HEAD = "0007_verification_token_state"
 
 LEGACY_ROWS = (
     "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"
@@ -663,6 +663,7 @@ def test_foreign_keys_are_enforced_on_the_migrated_schema(db_engine: Engine) -> 
     "0003_lesson_files",
     "0004_role_neutral_accounts",
     "0005_email_verification_and_join_policy",
+    "0006_graph_annotations",
     HEAD,
 ])
 def test_each_shipped_revision_preserves_lessons_and_ownership(db_engine: Engine, revision: str) -> None:
@@ -690,7 +691,7 @@ def test_each_shipped_revision_preserves_lessons_and_ownership(db_engine: Engine
             connection.execute(text(
                 "INSERT INTO room_allowed_domains (id,room_id,domain) VALUES ('a1','r1','example.edu')"
             ))
-        if revision == HEAD:
+        if revision >= "0006":
             connection.execute(text("UPDATE lessons SET graph_annotations_json=:value"),
                                {"value": '[{"id":"mark-1"}]'})
 
@@ -706,7 +707,7 @@ def test_each_shipped_revision_preserves_lessons_and_ownership(db_engine: Engine
             "SELECT board_state_json, equations_json, graphs_json, graph_annotations_json, archived FROM lessons"
         )).one() == (
             '[{"id":"rect-1"}]', '[{"id":"eq-1"}]', '[{"id":"g1"}]',
-            '[{"id":"mark-1"}]' if revision == HEAD else "[]", False,
+            '[{"id":"mark-1"}]' if revision >= "0006" else "[]", False,
         )
         assert connection.scalar(text("SELECT content FROM lesson_files")) == (b"png" if revision >= "0003" else None)
         verified = connection.scalar(text("SELECT email_verified_at FROM users"))
@@ -735,3 +736,59 @@ def test_disposable_downgrade_then_reupgrade(db_engine: Engine) -> None:
     assert ensure_current(db_engine) == HEAD
     with db_engine.connect() as connection:
         assert connection.scalar(text("SELECT title FROM lessons")) == "Legacy lesson"
+
+
+def test_the_token_state_migration_keeps_one_live_link_and_no_verification(
+    db_engine: Engine,
+) -> None:
+    """Existing rows become live links; duplicates keep the newest; nobody is unverified.
+
+    A database written by the previous code holds one row per account *unless* two
+    requests raced, which is exactly the defect 0007 closes. The migration must
+    resolve that without touching ``users.email_verified_at``: losing a
+    verification someone already earned would be worse than the duplicate.
+    """
+    _at(db_engine, "0006_graph_annotations")
+    with db_engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"
+            " VALUES ('u1','Racer','r@example.edu','h','EDUCATOR',0,'2026-01-01 00:00:00')"
+        ))
+        connection.execute(text(
+            "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"
+            " VALUES ('u2','Done','d@example.edu','h','EDUCATOR',0,'2026-01-01 00:00:00')"
+        ))
+        connection.execute(text("UPDATE users SET email_verified_at='2026-02-01' WHERE id='u2'"))
+        for token_id, user_id, created in (
+            ("t-old", "u1", "2026-03-01 00:00:00"),
+            ("t-new", "u1", "2026-03-02 00:00:00"),
+            ("t-verified", "u2", "2026-03-01 00:00:00"),
+        ):
+            connection.execute(text(
+                "INSERT INTO email_verification_tokens (id,user_id,email,token_hash,created_at,expires_at)"
+                " VALUES (:id,:user,:email,:digest,:created,'2030-01-01')"
+            ), {"id": token_id, "user": user_id, "email": f"{user_id}@example.edu",
+                "digest": f"digest-{token_id}", "created": created})
+
+    assert ensure_current(db_engine) == HEAD
+    with db_engine.connect() as connection:
+        rows = connection.execute(text(
+            "SELECT id, status FROM email_verification_tokens ORDER BY id"
+        )).all()
+        verified = connection.execute(text(
+            "SELECT id, email_verified_at FROM users ORDER BY id"
+        )).all()
+
+    # The newest row survives as the live link; the older duplicate is gone.
+    assert rows == [("t-new", "active"), ("t-verified", "active")]
+    # A verification already earned is untouched by the migration.
+    assert verified[0] == ("u1", None)
+    assert verified[1][1] is not None
+
+
+def test_a_half_applied_token_state_is_reported_not_guessed(db_engine: Engine) -> None:
+    ensure_current(db_engine)
+    with db_engine.begin() as connection:
+        connection.execute(text("DROP INDEX uq_email_verification_tokens_active_user"))
+    with pytest.raises(SchemaMismatch, match="partially migrated"):
+        detect_revision(db_engine)

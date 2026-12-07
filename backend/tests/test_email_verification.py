@@ -19,8 +19,11 @@ import pytest
 from sqlalchemy import select
 
 from api_helpers import auth_headers, create_room, register_account
+from sqlalchemy.exc import IntegrityError
+
 from app.database.models import EmailVerificationToken, User
 from app.email import delivery as email_delivery
+from app.email import verification as email_verification
 from app.email.delivery import DeliveryConfig, EmailConfigurationError, load_delivery_config
 from app.email.verification import issue_token
 
@@ -333,3 +336,218 @@ def test_production_without_a_relay_degrades_to_disabled(
         monkeypatch.delenv(name, raising=False)
     assert load_delivery_config("production").mode == "disabled"
     assert load_delivery_config("development").mode == "console"
+
+
+def test_a_failed_resend_leaves_the_previous_link_working(
+    client: TestClient,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A relay that refuses the second message must not burn the first link.
+
+    The person asked for a second email because the first never arrived, or
+    because they lost it. If the failed attempt supersedes the link that was
+    already delivered, the account can no longer be verified at all until the
+    relay recovers — the failure becomes destructive.
+    """
+    data = register_account(client, name="Resend", email="resend@mathclass.edu")
+    headers = auth_headers(data["access_token"])
+
+    assert client.post("/auth/email/verification", headers=headers).status_code == 200
+    first = _link_from_console(capsys.readouterr().out, "resend@mathclass.edu")
+
+    def refuse(**_: object) -> None:
+        raise email_delivery.EmailDeliveryError("SMTPException")
+
+    monkeypatch.setattr(email_delivery, "send_verification_email", refuse)
+    failed = client.post("/auth/email/verification", headers=headers)
+    assert failed.status_code == 503
+
+    monkeypatch.undo()
+    # The link that was actually delivered must still work.
+    assert client.post("/auth/email/verify", json={"token": first}).json()["status"] == (
+        "verified"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Token lifecycle: pending, active, superseded
+# ---------------------------------------------------------------------------
+
+
+def _active_tokens(client: TestClient, email: str) -> list[EmailVerificationToken]:
+    with _db_session(client) as db:
+        user = db.scalar(select(User).where(User.email == email))
+        assert user is not None
+        return list(
+            db.scalars(
+                select(EmailVerificationToken).where(
+                    EmailVerificationToken.user_id == user.id,
+                    EmailVerificationToken.status == "active",
+                )
+            )
+        )
+
+
+def test_a_staged_token_is_not_a_credential_until_it_is_delivered(
+    client: TestClient,
+) -> None:
+    """The link has to exist before the message does; it must not work yet.
+
+    This is the property that makes a failed resend harmless: the staged row is
+    inert, so the only live link remains the one that was actually delivered.
+    """
+    register_account(client, name="Staged", email="staged@mathclass.edu")
+    with _db_session(client) as db:
+        user = db.scalar(select(User).where(User.email == "staged@mathclass.edu"))
+        assert user is not None
+        token, row = email_verification.stage_token(db, user, ttl_hours=24)
+        assert row.status == "pending"
+
+    assert client.post("/auth/email/verify", json={"token": token}).json()["status"] == (
+        "invalid"
+    )
+
+
+def test_a_failed_resend_leaves_exactly_one_live_link(
+    client: TestClient,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Not just "the old link works" — the staged row is gone, not lingering."""
+    data = register_account(client, name="OneLive", email="onelive@mathclass.edu")
+    headers = auth_headers(data["access_token"])
+    assert client.post("/auth/email/verification", headers=headers).status_code == 200
+    capsys.readouterr()
+
+    monkeypatch.setattr(
+        email_delivery, "send_verification_email",
+        lambda **_: (_ for _ in ()).throw(email_delivery.EmailDeliveryError("SMTPException")),
+    )
+    assert client.post("/auth/email/verification", headers=headers).status_code == 503
+    monkeypatch.undo()
+
+    with _db_session(client) as db:
+        user = db.scalar(select(User).where(User.email == "onelive@mathclass.edu"))
+        assert user is not None
+        rows = list(
+            db.scalars(
+                select(EmailVerificationToken).where(EmailVerificationToken.user_id == user.id)
+            )
+        )
+    assert [row.status for row in rows] == ["active"]
+
+
+def test_a_successful_resend_leaves_exactly_one_live_link(
+    client: TestClient, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = register_account(client, name="Supersede2", email="supersede2@mathclass.edu")
+    headers = auth_headers(data["access_token"])
+    for _ in range(3):
+        assert client.post("/auth/email/verification", headers=headers).status_code == 200
+    capsys.readouterr()
+    assert len(_active_tokens(client, "supersede2@mathclass.edu")) == 1
+
+
+def test_the_database_refuses_a_second_live_link(client: TestClient) -> None:
+    """The invariant is enforced by storage, not by the issuing code.
+
+    Without this, two concurrent requests can both delete the previous row, both
+    insert, and leave two links live — which is what the old delete-then-send
+    code did under load.
+    """
+    register_account(client, name="TwoLive", email="twolive@mathclass.edu")
+    with _db_session(client) as db:
+        user = db.scalar(select(User).where(User.email == "twolive@mathclass.edu"))
+        assert user is not None
+        email_verification.stage_token(db, user, ttl_hours=24)
+        assert email_verification.activate_token(db, _first_pending_id(db, user.id))
+
+        db.add(
+            EmailVerificationToken(
+                user_id=user.id, email=user.email, token_hash=hashlib.sha256(b"x").hexdigest(),
+                expires_at=datetime.now(timezone.utc) + timedelta(hours=1), status="active",
+            )
+        )
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()
+
+    assert len(_active_tokens(client, "twolive@mathclass.edu")) == 1
+
+
+def _first_pending_id(db, user_id: str) -> str:
+    row = db.scalar(
+        select(EmailVerificationToken).where(
+            EmailVerificationToken.user_id == user_id,
+            EmailVerificationToken.status == "pending",
+        )
+    )
+    assert row is not None
+    return row.id
+
+
+def test_redemption_while_a_resend_is_in_flight_still_verifies(
+    client: TestClient,
+) -> None:
+    """The live link keeps working until its replacement is actually delivered."""
+    register_account(client, name="InFlight", email="inflight@mathclass.edu")
+    with _db_session(client) as db:
+        user = db.scalar(select(User).where(User.email == "inflight@mathclass.edu"))
+        assert user is not None
+        live, _row = email_verification.issue_token(db, user, ttl_hours=24)
+        _staged_token, staged = email_verification.stage_token(db, user, ttl_hours=24)
+
+    assert client.post("/auth/email/verify", json={"token": live}).json()["status"] == (
+        "verified"
+    )
+
+    # The send completes afterwards; the account is already verified, so the new
+    # link is recorded but cannot verify anything twice.
+    with _db_session(client) as db:
+        assert email_verification.activate_token(db, staged.id) is True
+    assert client.post("/auth/email/verify", json={"token": _staged_token}).json()[
+        "status"
+    ] == "already_verified"
+    assert len(_active_tokens(client, "inflight@mathclass.edu")) == 1
+
+
+def test_two_concurrent_activations_leave_one_live_link(client: TestClient) -> None:
+    """Two resends finishing at once must not leave two working links."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    register_account(client, name="Race", email="race@mathclass.edu")
+    factory = client.app.state.testing_session_factory
+    assert factory is not None
+
+    with factory() as db:
+        user = db.scalar(select(User).where(User.email == "race@mathclass.edu"))
+        assert user is not None
+        ids = [
+            email_verification.stage_token(db, user, ttl_hours=24)[1].id for _ in range(2)
+        ]
+
+    def activate(token_id: str) -> bool:
+        with factory() as db:
+            return email_verification.activate_token(db, token_id)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(activate, ids))
+
+    assert any(results)
+    assert len(_active_tokens(client, "race@mathclass.edu")) == 1
+
+
+def test_an_expired_staged_token_never_becomes_a_working_link(
+    client: TestClient,
+) -> None:
+    register_account(client, name="Late", email="late@mathclass.edu")
+    with _db_session(client) as db:
+        user = db.scalar(select(User).where(User.email == "late@mathclass.edu"))
+        assert user is not None
+        token, row = email_verification.stage_token(db, user, ttl_hours=-1)
+        email_verification.activate_token(db, row.id)
+
+    assert client.post("/auth/email/verify", json={"token": token}).json()["status"] == (
+        "expired"
+    )

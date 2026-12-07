@@ -10,7 +10,7 @@ from sqlalchemy import Engine, inspect, text
 from app.database.migrations import ALEMBIC_INI, current_revision
 from app.database.session import init_db
 
-HEAD = "0006_graph_annotations"
+HEAD = "0007_verification_token_state"
 
 
 def run_alembic(engine: Engine, *args: str) -> None:

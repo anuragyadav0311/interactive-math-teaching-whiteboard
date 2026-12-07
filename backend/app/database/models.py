@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -322,6 +323,19 @@ class EmailVerificationToken(Base):
 
     __tablename__ = "email_verification_tokens"
 
+    # One live link per account, enforced by the database rather than by the
+    # issuing code remembering to delete first. Partial, so the pending rows a
+    # failed send leaves behind do not collide with the live link.
+    __table_args__ = (
+        Index(
+            "uq_email_verification_tokens_active_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+            sqlite_where=text("status = 'active'"),
+        ),
+    )
+
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
@@ -340,4 +354,19 @@ class EmailVerificationToken(Base):
     )
     consumed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    # ``pending`` until the relay has accepted the message, then ``active``.
+    #
+    # The two states exist because the message has to be sent *after* the token
+    # exists (the link contains it) but *before* it may supersede the previous
+    # link. A partial unique index on (user_id) WHERE status = 'active' makes
+    # "one live link per account" a property of the database rather than a rule
+    # every writer has to remember. Pending rows are inert: redemption requires
+    # ``active``, so a staged token is never a credential.
+    #
+    # The server default is ``active`` so rows written before this column existed
+    # keep working after the migration without rewriting them, and so a caller
+    # that forgets to set it produces a usable link rather than a dead one.
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="active", default="active"
     )

@@ -25,6 +25,7 @@ from typing import Literal
 from urllib.parse import quote
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database.models import EmailVerificationToken, User
@@ -33,6 +34,7 @@ from app.database.models import EmailVerificationToken, User
 TOKEN_BYTES = 32
 
 ConsumeStatus = Literal["verified", "invalid", "expired", "already_verified"]
+TokenStatus = Literal["pending", "active"]
 
 
 def _now() -> datetime:
@@ -50,32 +52,103 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
 
 
-def issue_token(
+def stage_token(
     db: Session,
     user: User,
     *,
     ttl_hours: int,
 ) -> tuple[str, EmailVerificationToken]:
-    """Mint a new token for ``user``, invalidating any previous one.
+    """Mint a token that is not yet usable, and return its plaintext.
 
-    Returns the plaintext token — the only moment it exists outside the caller's
-    message. It is never logged, stored, or returned in an API response.
+    The token is written before the message is sent, because the link has to
+    contain it. It is written as ``pending`` so that the link is inert until the
+    relay has accepted the message: if delivery fails, the previous link is still
+    the only live one and the account is not stranded.
+
+    This is the whole reason the lifecycle has two steps. A database transaction
+    and an SMTP conversation cannot be made atomic, so the only question is which
+    side of the boundary to fail on. Failing on "old link survives, new link
+    never worked" costs the user one retry; failing the other way — deleting the
+    working link before discovering the relay is down — costs them the account
+    until the relay recovers.
     """
-    # Supersede first. Deleting rather than flagging keeps "the newest link wins"
-    # true in the data itself, with no reader that has to filter old rows.
-    db.execute(
-        delete(EmailVerificationToken).where(EmailVerificationToken.user_id == user.id)
-    )
-
     token = secrets.token_urlsafe(TOKEN_BYTES)
     row = EmailVerificationToken(
         user_id=user.id,
         email=user.email,
         token_hash=hash_token(token),
         expires_at=_now() + timedelta(hours=ttl_hours),
+        status="pending",
     )
     db.add(row)
     db.commit()
+    db.refresh(row)
+    return token, row
+
+
+def activate_token(db: Session, token_id: str) -> bool:
+    """Promote a delivered token to the account's one live link.
+
+    Superseding and promotion happen in a single transaction so there is no
+    instant at which the account has two live links or none. A partial unique
+    index on ``(user_id) WHERE status = 'active'`` is what actually enforces the
+    invariant under concurrency; this loop is how a loser of that race resolves
+    itself — it retries once and supersedes the winner, so the last activation to
+    commit wins and exactly one link remains live.
+    """
+    for _ in range(2):
+        try:
+            row = db.get(EmailVerificationToken, token_id)
+            if row is None or row.status != "pending":
+                # Discarded or consumed while we were waiting on the relay.
+                db.rollback()
+                return False
+            db.execute(
+                delete(EmailVerificationToken).where(
+                    EmailVerificationToken.user_id == row.user_id,
+                    EmailVerificationToken.status == "active",
+                )
+            )
+            row.status = "active"
+            db.commit()
+            return True
+        except IntegrityError:
+            # Another activation committed first. Roll back and supersede it.
+            db.rollback()
+    return False
+
+
+def discard_token(db: Session, token_id: str) -> None:
+    """Delete a staged token whose message never went out.
+
+    Only a ``pending`` row is removed: if it was activated or consumed in the
+    meantime, something else owns its fate and this must not delete it.
+    """
+    db.execute(
+        delete(EmailVerificationToken).where(
+            EmailVerificationToken.id == token_id,
+            EmailVerificationToken.status == "pending",
+        )
+    )
+    db.commit()
+
+
+def issue_token(
+    db: Session,
+    user: User,
+    *,
+    ttl_hours: int,
+) -> tuple[str, EmailVerificationToken]:
+    """Mint an immediately usable token, superseding any previous one.
+
+    For callers that are not sending mail — tests, and any future administrative
+    path. The request endpoint uses :func:`stage_token` and :func:`activate_token`
+    around the send instead, because it must not supersede a link it has not yet
+    delivered.
+    """
+    token, row = stage_token(db, user, ttl_hours=ttl_hours)
+    if not activate_token(db, row.id):
+        raise RuntimeError("a freshly staged token could not be activated")
     db.refresh(row)
     return token, row
 
@@ -100,7 +173,8 @@ def consume_token(db: Session, token: str) -> ConsumeResult:
 
     row = db.scalar(
         select(EmailVerificationToken).where(
-            EmailVerificationToken.token_hash == hash_token(candidate)
+            EmailVerificationToken.token_hash == hash_token(candidate),
+            EmailVerificationToken.status == "active",
         )
     )
     if row is None or row.consumed_at is not None:
@@ -111,12 +185,15 @@ def consume_token(db: Session, token: str) -> ConsumeResult:
         return ConsumeResult(status="expired")
 
     # Claim it atomically. Two tabs opening the same link must not both succeed,
-    # and the loser must not be told the token was fine.
+    # and the loser must not be told the token was fine. The status predicate is
+    # part of the claim: a token superseded by a concurrent activation is no
+    # longer a credential, even if it was live when it was read.
     claimed = db.execute(
         update(EmailVerificationToken)
         .where(
             EmailVerificationToken.id == row.id,
             EmailVerificationToken.consumed_at.is_(None),
+            EmailVerificationToken.status == "active",
         )
         .values(consumed_at=now)
     )
