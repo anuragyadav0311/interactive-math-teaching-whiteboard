@@ -74,6 +74,28 @@ window.__frames = function () {
   const canvas = window.__canvas()
   return canvas ? Number(canvas.dataset.graph3dFrames || 0) : -1
 }
+// A real context loss, not a synthetic event: the extension asks the driver to
+// drop the context the way a GPU reset or a driver update does.
+window.__loseContext = function () {
+  const canvas = window.__canvas()
+  if (!canvas) return false
+  const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
+  const extension = gl && gl.getExtension('WEBGL_lose_context')
+  if (!extension) return false
+  window.__loseExtension = extension
+  extension.loseContext()
+  return true
+}
+window.__restoreContext = function () {
+  if (!window.__loseExtension) return false
+  window.__loseExtension.restoreContext()
+  return true
+}
+window.__contextLost = function () {
+  const canvas = window.__canvas()
+  const gl = canvas && (canvas.getContext('webgl2') || canvas.getContext('webgl'))
+  return gl ? gl.isContextLost() : null
+}
 window.__setValue = function (selector, value) {
   const element = document.querySelector(selector)
   if (!element) return false
@@ -256,6 +278,22 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     'a frame is drawn',
     typeof ink === 'number' && ink > 500,
     `${ink} non-background pixels`,
+  )
+
+  // ------------------------------------------------- WebGL context lifecycle
+  // A driver reset, a GPU process restart or a laptop waking from sleep all drop
+  // the context. The renderer asks for it to be restorable and re-applies its
+  // clear colour on the way back; without that the card returns black.
+  const framesBeforeLoss = await page.evaluate('window.__frames()')
+  const askedToLose = await page.evaluate('window.__loseContext()')
+  const isLost = await page.evaluate('window.__contextLost()')
+  await page.evaluate('window.__restoreContext()')
+  const redrew = await framesAdvance(page, framesBeforeLoss + 1).catch(() => false)
+  const inkAfterRestore = await page.evaluate('window.__inkWhenReady()')
+  report.check(
+    'a lost WebGL context is restored and the scene redraws',
+    askedToLose === true && isLost === true && redrew !== false && inkAfterRestore > 500,
+    `lost=${isLost} redrew=${redrew} ${inkAfterRestore} non-background pixels after restore`,
   )
 
   // ------------------------------------------------------------ axes
