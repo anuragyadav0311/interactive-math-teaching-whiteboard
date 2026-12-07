@@ -88,6 +88,10 @@ class Settings:
     # email-verification link. Derived from the first allowed CORS origin when it
     # is not set explicitly, because that is already the origin the browser uses.
     public_base_url: str
+    # Whether starting the API may run migrations. False in production, where a
+    # schema change is an explicit deployment step rather than a side effect of
+    # a process booting — several replicas would otherwise race through it.
+    db_auto_migrate: bool
 
 
 def load_settings() -> Settings:
@@ -128,6 +132,7 @@ def load_settings() -> Settings:
         # or the proxy is known to force HTTPS.
         hsts_enabled=_env_flag("ENABLE_HSTS", default=False),
         public_base_url=public_base_url,
+        db_auto_migrate=_env_flag("DB_AUTO_MIGRATE", default=app_env != "production"),
     )
 
 settings = load_settings()

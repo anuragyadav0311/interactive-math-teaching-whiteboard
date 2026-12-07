@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response, status
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -81,6 +81,42 @@ async def _validation_error_handler(request: Request, exc: RequestValidationErro
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def readiness(response: Response) -> dict[str, str]:
+    """Whether this process can serve traffic: database reachable, schema current.
+
+    Separate from ``/health`` on purpose. ``/health`` answers "is the process
+    alive", which a load balancer needs; this answers "should it receive
+    requests", which is a different question and can be false for a process that
+    is running perfectly well against a database it cannot use.
+
+    Read-only: it never migrates. A readiness probe that repairs the schema would
+    turn every failed rollout into a migration.
+    """
+    from sqlalchemy import text
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.database.session import engine, schema_state
+
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        state = schema_state(engine)
+    except (SQLAlchemyError, RuntimeError) as exc:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"status": "unavailable", "database": "unreachable", "detail": type(exc).__name__}
+
+    if not state.ready:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {
+            "status": "unavailable",
+            "database": "reachable",
+            "schema": f"{state.current or 'unstamped'} != {state.head}",
+            "detail": "run `python -m app.cli migrate`",
+        }
+    return {"status": "ready", "database": "reachable", "schema": state.head}
 
 
 @app.get("/health/email")
