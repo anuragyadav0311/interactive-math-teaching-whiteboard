@@ -1989,6 +1989,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         equations: equationsRef.current,
         graphs: graphsRef.current,
         sceneCameras: liveSceneCameras.current,
+        graphAnnotations: graphAnnotationsRef.current,
+        liveBoard: true,
+        sceneViewportAspects: Object.fromEntries(
+          [...document.querySelectorAll<HTMLElement>('[data-graph3d-card]')].flatMap((card) => {
+            const canvas = card.querySelector('.graph3d-viewport')
+            const bounds = canvas?.getBoundingClientRect()
+            return card.dataset.graph3dCard && bounds && bounds.height > 0
+              ? [[card.dataset.graph3dCard, bounds.width / bounds.height]] : []
+          }),
+        ),
         title: room?.name ?? 'Lesson',
         roomCode: room?.roomCode ?? '',
         exportedAt: new Date(),
@@ -2546,6 +2556,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                           .filter((element) => !element.isDeleted),
                         equations: equationsRef.current,
                         graphs: graphsRef.current,
+                        sceneCameras: liveSceneCameras.current,
                         scope: 'board',
                         viewport: {
                           x: -appState.scrollX,

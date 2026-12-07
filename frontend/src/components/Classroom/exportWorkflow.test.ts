@@ -8,6 +8,7 @@ const read = (path: string) => readFileSync(join(SRC_ROOT, path), 'utf8')
 
 const classroomPage = read('pages/ClassroomPage.tsx')
 const exportService = read('services/exportLesson.ts')
+const contentPlan = read('services/exportContent.ts')
 const raster = read('services/equationRaster.ts')
 const button = read('components/Classroom/ExportLessonButton.tsx')
 const panel = read('components/Classroom/PermissionPanel.tsx')
@@ -134,8 +135,8 @@ describe('equations are never silently dropped', () => {
   })
 
   it('includes equations in the export bounds so they are not clipped', () => {
-    expect(exportService).toContain('measureEquationCards')
-    expect(exportService).toContain('equationBounds')
+    expect(exportService).toContain('planExportContent')
+    expect(contentPlan).toContain('measureEquationCards')
   })
 
   it('uses a data URL, which Chrome does not treat as tainting', () => {

@@ -128,8 +128,14 @@ export function ExportLessonButton({
         } not included.`,
       )
     }
-    if (state.result.layout.pageCount > 1 && state.result.layout.reducedResolution) {
-      warnings.push('The board was scaled down to fit the page limit.')
+    if (state.result.layout.reducedResolution || state.result.nativeRasterReduced) {
+      warnings.push('The export used a reduced scale to fit the page and rendering limits.')
+    }
+    if (state.result.equationsRepeated) {
+      warnings.push(`${state.result.equationsRepeated} covered equation(s) were also printed in clear space.`)
+    }
+    if (state.result.annotationsUnavailable) {
+      warnings.push(`${state.result.annotationsUnavailable} surface attachment(s) were unavailable in the exported view.`)
     }
   }
 
