@@ -21,6 +21,7 @@ import type {
 } from '../../types/graph.ts'
 import { CursorLayer } from './CursorLayer.tsx'
 import type { CursorMap } from '../../store/cursors.ts'
+import { BoardLaserOverlay } from './BoardLaserOverlay.tsx'
 import { HighlightOverlay } from './HighlightOverlay.tsx'
 import type { SceneElements } from './whiteboardSync.ts'
 
@@ -317,6 +318,7 @@ export default function ExcalidrawWrapper({
           />
         </div>
 
+        <BoardLaserOverlay api={excalidrawAPI} enabled={canUseLaser && !viewModeEnabled && !isHighlightActive} />
         <HighlightOverlay
           excalidrawAPI={excalidrawAPI}
           currentUserId={currentUserId}

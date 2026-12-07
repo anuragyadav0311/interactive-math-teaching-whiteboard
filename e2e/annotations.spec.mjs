@@ -725,7 +725,7 @@ async function checkNativeBoardLaser(student, report) {
   })()`)
   report.check('the participant’s native board laser is visible over the opaque plot', pixels >= 5,
     `${pixels} red pixels in the strongest of ${frames.length} composited frames`)
-  await student.waitFor(`document.querySelector('.SVGLayer path[d]:not([d=""])') === null`, { label: 'the native board laser fades' })
+  await student.waitFor(`!document.querySelector('.board-laser-overlay polyline[points]')`, { label: 'the native board laser fades' })
 }
 
 async function checkAnnotationEditing(teacher, student, stack, room, report) {
@@ -847,10 +847,17 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
     const mark = document.querySelector(${selector})
     const svg = mark?.ownerSVGElement
     if (!svg?.classList.contains('is-drawing')) return false
-    const anchor = new DOMPoint(Number(mark.getAttribute('x')) + 2, Number(mark.getAttribute('y')) - 3)
-      .matrixTransform(svg.getScreenCTM())
-    if (document.elementFromPoint(anchor.x, anchor.y)?.closest('.graph-annotation-svg') !== svg) return false
-    return { x: anchor.x, y: anchor.y }
+    const viewport = svg.getBoundingClientRect()
+    const view = svg.viewBox.baseVal
+    const x = viewport.left + Number(mark.getAttribute('x')) * viewport.width / view.width
+    const y = viewport.top + Number(mark.getAttribute('y')) * viewport.height / view.height
+    for (const dy of [-3, -7, 0]) {
+      for (const dx of [2, 10, 18]) {
+        const point = { x: x + dx, y: y + dy }
+        if (document.elementFromPoint(point.x, point.y)?.closest('.graph-annotation-svg') === svg) return point
+      }
+    }
+    return false
   })()`, { label: 'an exposed plot position at the participant mark anchor' })
   const editText = async (page, text) => {
     await click(page, 'Select annotation')
@@ -1125,6 +1132,18 @@ async function ensureAnnotating(page) {
     .catch(() => false)
 }
 
+async function exposedPlotPoint(page, { fx, fy }, toolLabel) {
+  return page.waitFor(`(() => {
+    const annotation = document.querySelector('.graph-annotation-svg.is-drawing')
+    if (!annotation) return false
+    for (const dy of [0, 0.06, -0.06, 0.12, -0.12]) {
+      const point = window.__g.at(${fx}, ${fy} + dy)
+      if (document.elementFromPoint(point.x, point.y)?.closest('.graph-annotation-svg') === annotation) return point
+    }
+    return false
+  })()`, { label: `an exposed plot position for the ${toolLabel} tool` })
+}
+
 async function drawMark(page, toolLabel, from, to) {
   if (!(await ensureAnnotating(page))) return
   const selected = await page.evaluate(`window.__g.clickTool(${JSON.stringify(toolLabel)})`)
@@ -1133,15 +1152,7 @@ async function drawMark(page, toolLabel, from, to) {
     label: `the ${toolLabel} tool`,
   })
   const before = await page.evaluate('window.__g.annotations().map((mark) => mark.id)')
-  const start = await page.waitFor(`(() => {
-    const annotation = document.querySelector('.graph-annotation-svg.is-drawing')
-    if (!annotation) return false
-    for (const dy of [0, 0.06, -0.06, 0.12, -0.12]) {
-      const point = window.__g.at(${from.fx}, ${from.fy} + dy)
-      if (document.elementFromPoint(point.x, point.y)?.closest('.graph-annotation-svg') === annotation) return point
-    }
-    return false
-  })()`, { label: `an exposed plot position for the ${toolLabel} tool` })
+  const start = await exposedPlotPoint(page, from, toolLabel)
   const end = await page.evaluate(`window.__g.at(${to.fx}, ${to.fy})`)
   try {
     await page.drag(start, end, 4)
@@ -1170,16 +1181,11 @@ async function drawText(page, text, at) {
   const selected = await page.evaluate('window.__g.clickTool("Text label")')
   if (!selected) return false
   await page.waitFor('window.__g.toolButton("Text label")?.getAttribute("aria-pressed") === "true"', { label: 'text label mode' })
-  const point = await page.evaluate(`window.__g.at(${at.fx}, ${at.fy})`)
+  const point = await exposedPlotPoint(page, at, 'Text label')
   await page.click(point.x, point.y)
-  const ready = await page
-    .waitFor("document.querySelector('.graph-annotation-text-input') !== null", {
-      label: 'the label input',
-      timeoutMs: 4_000,
-    })
-    .then(() => true)
-    .catch(() => false)
-  if (!ready) return false
+  await page.waitFor("document.querySelector('.graph-annotation-text-input') !== null", {
+    label: 'the label input',
+  })
   const typed = await page.evaluate(
     `window.__setValue('.graph-annotation-text-input', ${JSON.stringify(text)})`,
   )
