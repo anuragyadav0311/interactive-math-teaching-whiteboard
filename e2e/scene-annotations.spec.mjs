@@ -50,6 +50,23 @@ async function drag(page, nx, ny, ex, ey) {
   await page.drag(start, end, 7)
 }
 
+async function visibleStrokePoint(page, selector) {
+  return page.waitFor(`(() => {
+    const visible = ${element(selector + ' path')}
+    const svg = visible?.ownerSVGElement
+    if (!svg) return false
+    const rect = svg.getBoundingClientRect()
+    const view = svg.viewBox.baseVal
+    for (const fraction of [0.5, 0.7, 0.3, 0.9]) {
+      const point = visible.getPointAtLength(visible.getTotalLength() * fraction)
+      const x = rect.left + point.x * rect.width / view.width
+      const y = rect.top + point.y * rect.height / view.height
+      if (document.elementFromPoint(x, y)?.closest(${JSON.stringify(layer)}) === svg) return { x, y }
+    }
+    return false
+  })()`, { label: 'an exposed point on the annotation stroke' })
+}
+
 async function mode(page, name, tool) {
   await button(page, name, tools)
   if (tool) await button(page, tool, tools)
@@ -180,6 +197,24 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await button(host, 'Redo mark', tools)
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Revised label'`, { label: 'confirmed 3D redo' })
     report.check('3D label editing, undo and redo converge in both browsers', true)
+
+    const screenOriginal = await viewer.evaluate(path(screen))
+    const moveFrom = await visibleStrokePoint(host, screen)
+    await host.drag(moveFrom, { x: moveFrom.x + 26, y: moveFrom.y + 15 }, 5)
+    await viewer.waitFor(`${path(screen)} && ${path(screen)} !== ${JSON.stringify(screenOriginal)}`,
+      { label: 'the second browser sees moved view geometry' })
+    report.check('moving a selected screen mark updates both browsers', true)
+
+    await mode(host, 'Draw on surface', 'Eraser')
+    const attachedPen = surface + '[data-kind="pen"]'
+    const attachedOriginal = await viewer.evaluate(path(attachedPen))
+    const erase = await visibleStrokePoint(host, attachedPen)
+    await host.click(erase.x, erase.y)
+    await viewer.waitFor(`!${element(attachedPen)}`, { label: 'peer receives whole-stroke erasure' })
+    await button(host, 'Undo mark', tools)
+    await viewer.waitFor(`${path(attachedPen)} === ${JSON.stringify(attachedOriginal)}`,
+      { label: 'peer receives the identical restored attachment geometry' })
+    report.check('the surface eraser and undo preserve attachment geometry', true)
 
     await button(viewer, 'Annotate 3D graph', card)
     await mode(viewer, 'Draw on view', 'Highlighter')

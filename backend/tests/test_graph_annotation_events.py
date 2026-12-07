@@ -537,7 +537,15 @@ def test_scene_pointer_is_ephemeral_and_requires_highlight_authority(client: Tes
         host_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": scene}})
         assert _snapshot(host_ws)["graphs"]
         with room_socket(client, code, viewer["access_token"]) as viewer_ws:
-            _receive_until_type(viewer_ws, "BOARD_SNAPSHOT")
+            lease = _receive_until_type(viewer_ws, "BOARD_SNAPSHOT")["payload"]["annotationLease"]
+            draft = annotation(scene["id"], schemaVersion=2, coordinateSpace="scene-screen",
+                               points=[[0.1, 0.5], [0.2, 0.5]])
+            viewer_ws.send_json({"type": "GRAPH_ANNOTATION_COMMAND", "payload": {
+                "lease": lease, "sequence": 1, "action": "create", "baseRevision": 0,
+                "annotationId": draft["id"], "annotation": draft,
+            }})
+            refusal = _receive_until_type(viewer_ws, "GRAPH_ANNOTATION_REJECTED")
+            assert refusal["payload"]["code"] == "FORBIDDEN_WRITE"
             viewer_ws.send_json({"type": "SCENE_POINTER", "payload": signal})
             event = _receive_until_type(host_ws, "SCENE_POINTER")
             assert event["payload"] == signal
