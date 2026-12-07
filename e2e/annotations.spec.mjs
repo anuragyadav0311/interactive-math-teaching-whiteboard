@@ -666,9 +666,12 @@ async function checkNativeBoardLaser(student, report) {
         type: 'mouseMoved', x: start.x + (end.x - start.x) * step / 10, y: start.y, button: 'left', buttons: 1,
       })
     }
-    const { data } = await student.send('Page.captureScreenshot', { format: 'png', clip: {
-      x: Math.floor(start.x), y: Math.floor(start.y - 8), width: Math.ceil(end.x - start.x) + 8, height: 16, scale: 1,
-    } })
+    const painted = await student.waitFor(`(() => {
+      const path = document.querySelector('.SVGLayer path[d]:not([d=""])')
+      const box = path?.getBoundingClientRect()
+      return box?.width > 10 && { x: box.left, y: box.top, width: box.width, height: box.height }
+    })()`, { label: 'the native laser trail has paintable geometry', timeoutMs: 5000 })
+    const { data } = await student.send('Page.captureScreenshot', { format: 'png' })
     const pixels = await student.evaluate(`(async () => {
       const capture = new Image()
       capture.src = 'data:image/png;base64,' + ${JSON.stringify(data)}
@@ -678,7 +681,12 @@ async function checkNativeBoardLaser(student, report) {
       canvas.height = capture.height
       const context = canvas.getContext('2d')
       context.drawImage(capture, 0, 0)
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+      const bounds = ${JSON.stringify(painted)}
+      const scale = capture.width / innerWidth
+      const pixels = context.getImageData(
+        Math.floor((bounds.x - 5) * scale), Math.floor((bounds.y - 4) * scale),
+        Math.ceil((bounds.width + 14) * scale), Math.ceil((bounds.height + 8) * scale),
+      ).data
       let red = 0
       for (let i = 0; i < pixels.length; i += 4) {
         if (pixels[i] > 170 && pixels[i + 1] < 120 && pixels[i + 2] < 120) red += 1
