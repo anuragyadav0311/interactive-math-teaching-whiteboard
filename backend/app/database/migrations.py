@@ -14,6 +14,8 @@ its differences and left untouched.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 import logging
 from pathlib import Path
 
@@ -22,7 +24,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import Engine, inspect
+from sqlalchemy import Engine, inspect, text
 from sqlalchemy.engine import URL
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,11 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 ALEMBIC_INI = BACKEND_DIR / "alembic.ini"
 ALEMBIC_DIR = BACKEND_DIR / "alembic"
 VERSION_ID_CAPACITY = 128
+
+# An arbitrary constant, shared by every process that migrates this application.
+# PostgreSQL advisory locks are cluster-wide, so two replicas starting at once
+# take turns instead of both running the same migration.
+MIGRATION_LOCK_KEY = 0x6D617468  # "math"
 
 # The tables every known revision has. Their absence means this is not a
 # database this project created.
@@ -106,6 +113,28 @@ def validate_revision_ids(config: Config) -> None:
                 f"Alembic revision {revision.revision!r} exceeds "
                 f"the {VERSION_ID_CAPACITY}-character version-table capacity"
             )
+
+
+@contextmanager
+def migration_lock(engine: Engine) -> Iterator[None]:
+    """Serialise migration runs on PostgreSQL; a no-op elsewhere.
+
+    The lock is held on a connection that stays open for the whole upgrade, so a
+    second process blocks rather than interleaving DDL with this one. It is
+    advisory: it only protects processes that ask for it, which is why the CLI is
+    the documented way to migrate.
+    """
+    if engine.dialect.name != "postgresql":
+        yield
+        return
+    with engine.connect() as connection:
+        connection.execute(text("SELECT pg_advisory_lock(:key)"), {"key": MIGRATION_LOCK_KEY})
+        connection.commit()
+        try:
+            yield
+        finally:
+            connection.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": MIGRATION_LOCK_KEY})
+            connection.commit()
 
 
 def _verify_head_schema(engine: Engine) -> None:

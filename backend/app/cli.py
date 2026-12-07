@@ -24,6 +24,7 @@ Requires the same environment as the API (notably ``JWT_SECRET_KEY`` and
 
 import argparse
 import getpass
+from pathlib import Path
 import sys
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
@@ -31,7 +32,7 @@ from sqlalchemy import select
 
 from app.auth.security import hash_password
 from app.database.models import User
-from app.database.session import SessionLocal, init_db
+from app.database.session import SessionLocal, init_db, redacted_database_url
 from app.core.logging import audit, configure_logging
 
 # The API validates logins with the same EmailStr type. Without this check the
@@ -96,6 +97,111 @@ def provision_account(email: str, name: str, password: str | None) -> int:
         return 0
 
 
+def migrate() -> int:
+    """Bring the configured database to this build's revision, once.
+
+    This is the deployment step production uses instead of migrating on startup:
+    several replicas booting together must not race through the same schema
+    change, and a migration should be something an operator asked for. It is safe
+    to run repeatedly and safe to run concurrently — the second caller waits on an
+    advisory lock and then finds nothing to do.
+    """
+    configure_logging()
+    from app.database.migrations import (
+        config_for,
+        current_revision,
+        ensure_current,
+        migration_lock,
+    )
+    from app.database.session import engine, redacted_database_url
+
+    print(f"database: {redacted_database_url(engine.url)}")
+    with migration_lock(engine):
+        before = current_revision(engine)
+        after = ensure_current(engine)
+    print(f"schema: {before or 'unstamped'} -> {after}")
+    return 0
+
+
+def check_schema() -> int:
+    """Report whether this database is at the revision this build expects.
+
+    Exit code 0 means ready, 1 means outdated. Read-only by construction: a
+    readiness check that can change the schema is not a readiness check.
+    """
+    configure_logging()
+    from app.database.session import engine, redacted_database_url, schema_state
+
+    state = schema_state(engine)
+    print(f"database: {redacted_database_url(engine.url)}")
+    print(f"current:  {state.current or 'unstamped'}")
+    print(f"expected: {state.head}")
+    if state.ready:
+        print("schema: ready")
+        return 0
+    print("schema: OUTDATED — run `python -m app.cli migrate`")
+    return 1
+
+
+def migrate_sqlite(source_path: str, destination_url: str | None, *, dry_run: bool) -> int:
+    """Copy a SQLite database into an empty PostgreSQL database.
+
+    Prints counts and digests only. A digest is a hash: it proves the copy is
+    identical without putting a password hash or a lesson's content on a
+    terminal, in a log or in a CI transcript.
+    """
+    configure_logging()
+    from sqlalchemy.engine import make_url
+
+    from app.database.session import build_engine, engine as configured_engine
+    from app.database.transfer import TransferRefused, measure, transfer
+
+    source_file = Path(source_path).expanduser().resolve()
+    if not source_file.exists():
+        raise SystemExit(f"No such database file: {source_file}")
+
+    destination_url = destination_url or str(configured_engine.url)
+    if make_url(destination_url).get_backend_name() != "postgresql":
+        raise SystemExit(
+            "The destination must be a PostgreSQL URL (postgresql+psycopg://...). "
+            "Pass --destination or set DATABASE_URL."
+        )
+
+    source = build_engine(f"sqlite:///{source_file}")
+    destination = build_engine(destination_url)
+
+    if dry_run:
+        print(f"source:      {source_file}")
+        print(f"destination: {redacted_database_url(destination_url)}")
+        print(f"revision:    {_source_revision(source)}")
+        print("")
+        for table in measure(source):
+            print(f"  {table.table:<28} {table.rows:>7} rows  {table.digest[:16]}")
+        print("\nDry run: nothing was written.")
+        return 0
+
+    try:
+        report = transfer(source, destination)
+    except TransferRefused as error:
+        print(f"Refused: {error}")
+        return 1
+
+    print(f"source:      {report.source}")
+    print(f"destination: {report.destination}")
+    print(f"revision:    {report.revision}")
+    print("")
+    for table in report.tables:
+        print(f"  {table.table:<28} {table.rows:>7} rows  {table.digest[:16]}")
+    print(f"\nCopied {report.total_rows} rows into an empty database and verified every table.")
+    return 0
+
+
+def _source_revision(source) -> str:
+    from app.database.migrations import current_revision
+
+    return current_revision(source) or "unstamped"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -114,9 +220,39 @@ def main(argv: list[str] | None = None) -> int:
         help="Password to set (omit to be prompted; never logged)",
     )
 
+    subparsers.add_parser(
+        "migrate",
+        help="Bring the database to this build's schema revision (safe to repeat)",
+    )
+    subparsers.add_parser(
+        "check-schema",
+        help="Exit 0 when the schema is current, 1 when it is not (read-only)",
+    )
+
+    transfer_parser = subparsers.add_parser(
+        "migrate-sqlite",
+        help="Copy a SQLite database into an empty PostgreSQL database",
+    )
+    transfer_parser.add_argument("--source", required=True, help="Path to the SQLite file")
+    transfer_parser.add_argument(
+        "--destination",
+        help="PostgreSQL URL (defaults to DATABASE_URL)",
+    )
+    transfer_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Report counts and digests without writing anything",
+    )
+
     args = parser.parse_args(argv)
     if args.command in ("provision-account", "provision-teacher"):
         return provision_account(args.email, args.name, args.password)
+    if args.command == "migrate":
+        return migrate()
+    if args.command == "check-schema":
+        return check_schema()
+    if args.command == "migrate-sqlite":
+        return migrate_sqlite(args.source, args.destination, dry_run=args.dry_run)
 
     parser.print_help()
     return 2
