@@ -1003,6 +1003,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           const { graphId, acknowledged } = event.payload
           // The origin already applied the graph edit and must keep its undo entry.
           // Every client clears the marks only after the server confirms the cascade.
+          adoptAnnotations(removeAnnotationsForGraph(graphAnnotationsRef.current, graphId))
           publishedGraphIdsRef.current.delete(graphId)
           if (!acknowledged) {
             setGraphs((prev) => removeGraph(prev, graphId))
@@ -1011,7 +1012,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             syncGraphHistoryView()
             setSelectedGraphId((current) => (current === graphId ? null : current))
           }
-          adoptAnnotations(removeAnnotationsForGraph(graphAnnotationsRef.current, graphId))
           deletedAnnotationTargets.current.add(graphId)
           annotationHistory.current.removeGraph(graphId)
           for (const [sequence, pending] of pendingAnnotationActions.current) {

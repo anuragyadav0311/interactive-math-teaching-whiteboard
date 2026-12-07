@@ -285,7 +285,8 @@ export default function ExcalidrawWrapper({
             excalidrawAPI={onExcalidrawAPI}
             onChange={(elements, state) => {
               const version = getSceneVersion(elements)
-              const drawing = state.activeTool.type === 'freedraw' && !viewModeEnabled
+              const tool = state.activeTool.type
+              const drawing = !viewModeEnabled && (tool === 'freedraw' || (canEdit && canUseLaser && tool === 'laser'))
               setInkFrame((previous) => previous.version === version && previous.drawing === drawing ? previous : {
                 version,
                 drawing,

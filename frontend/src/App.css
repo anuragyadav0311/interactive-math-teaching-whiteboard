@@ -1024,6 +1024,12 @@
   z-index: 8;
 }
 
+/* Excalidraw's temporary laser and eraser trails contain no hit targets. Paint
+   that layer above opaque plots while leaving the drawing canvas in its layer. */
+.whiteboard-canvas-host .excalidraw .SVGLayer {
+  z-index: 8;
+}
+
 .cursor-layer {
   position: absolute;
   inset: 0;

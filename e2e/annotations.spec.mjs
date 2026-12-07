@@ -541,6 +541,8 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
     JSON.stringify(studentControls),
   )
 
+  await checkNativeBoardLaser(student, report)
+
   // ---------- 12a. a viewer reads a coordinate with the keyboard alone
   // A participant's card is click-through, so the pointer cannot reach the plot at
   // all. Reading a value is not a write, so the keyboard has to work for them —
@@ -652,6 +654,42 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
 
   await teacher.close()
   await student.close()
+}
+
+async function checkNativeBoardLaser(student, report) {
+  const start = await student.evaluate('window.__g.at(0.38, 0.52)')
+  const end = await student.evaluate('window.__g.at(0.69, 0.52)')
+  await student.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', buttons: 1, clickCount: 1 })
+  try {
+    for (let step = 1; step <= 10; step += 1) {
+      await student.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved', x: start.x + (end.x - start.x) * step / 10, y: start.y, button: 'left', buttons: 1,
+      })
+    }
+    const { data } = await student.send('Page.captureScreenshot', { format: 'png', clip: {
+      x: Math.floor(start.x), y: Math.floor(start.y - 8), width: Math.ceil(end.x - start.x) + 8, height: 16, scale: 1,
+    } })
+    const pixels = await student.evaluate(`(async () => {
+      const capture = new Image()
+      capture.src = 'data:image/png;base64,' + ${JSON.stringify(data)}
+      await capture.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = capture.width
+      canvas.height = capture.height
+      const context = canvas.getContext('2d')
+      context.drawImage(capture, 0, 0)
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+      let red = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 170 && pixels[i + 1] < 120 && pixels[i + 2] < 120) red += 1
+      }
+      return red
+    })()`)
+    report.check('the participant’s native board laser is visible over the opaque plot', pixels >= 5, `${pixels} red pixels`)
+  } finally {
+    await student.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...end, button: 'left', buttons: 0, clickCount: 1 })
+  }
+  await student.waitFor(`document.querySelector('.SVGLayer path[d]:not([d=""])') === null`, { label: 'the native board laser fades' })
 }
 
 async function checkAnnotationEditing(teacher, student, stack, room, report) {
