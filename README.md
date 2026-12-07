@@ -223,7 +223,8 @@ GPU-side measurements (frame times, picking latency, resolution sweep) are in [d
 | Backend | `SMTP_FROM` | unset | Envelope/From address; required when `EMAIL_DELIVERY_MODE=smtp` |
 | Backend | `SMTP_USE_TLS` | `false` | Implicit TLS (usually port 465) |
 | Backend | `SMTP_USE_STARTTLS` | `true` unless `SMTP_USE_TLS` | Upgrade an existing connection (usually port 587) |
-| Backend | `SMTP_TIMEOUT_SECONDS` | `10` | Relay timeout |
+| Backend | `SMTP_TIMEOUT_SECONDS` | `10` | Relay timeout, 1–120 seconds |
+| Backend | `SMTP_ALLOW_PLAINTEXT` | `false` | Permit an unencrypted relay. Development and test only; refused in production |
 | Frontend | `VITE_API_URL` | `http://localhost:8000` | Backend HTTP/WS base URL |
 | Frontend | `VITE_CSP` | unset | Set to `1` to inject the SPA Content-Security-Policy into the production build (see [docs/security.md](./docs/security.md)) |
 
@@ -336,6 +337,35 @@ This needs a working mail relay (`EMAIL_DELIVERY_MODE=smtp`). Without one the
 product still works, but hosts cannot switch the restriction on, because it could
 not be enforced. In development the link is printed to the backend console
 instead of being emailed. Details in [docs/security.md](./docs/security.md).
+
+#### Relay configuration rules
+
+A verification link is a credential, so the relay path is constrained rather than
+merely configurable:
+
+- **Exactly one encrypted transport.** Set `SMTP_USE_TLS=true` (implicit TLS,
+  usually port 465) *or* `SMTP_USE_STARTTLS=true` (upgrade, usually port 587).
+  Both, or neither, is refused at startup — there is no plaintext fallback, and a
+  failed TLS upgrade is an error, not a downgrade.
+- **Production requires an https public link.** `APP_PUBLIC_BASE_URL` must be an
+  absolute `https` URL that is not a loopback address, otherwise the API refuses
+  to start rather than mailing links nobody can open.
+- **Plaintext is a development affordance.** `SMTP_ALLOW_PLAINTEXT=true` permits
+  an unencrypted relay outside production; inside production it is ignored and
+  refused.
+- **Credentials are all or nothing.** `SMTP_USERNAME` and `SMTP_PASSWORD` must be
+  set together.
+- **`console` never runs in production.** A link printed to a server log proves
+  nothing about mailbox ownership.
+
+`GET /health/email` reports the delivery configuration with the password and
+username removed; add `?probe=true` for one bounded connection test that reports
+`reachable`, `auth_failed` or `temporary_failure`. A relay accepting a message is
+reported as accepted, never as delivered — the application cannot see an inbox.
+
+A failed resend does not invalidate the link that was already delivered. A new
+link is staged, sent, and only then promoted to the account's single live link,
+so an outage costs a retry rather than the account.
 
 Waiting entries expire after `WAITING_ENTRY_TTL_MINUTES` (default 30) and the
 queue is capped at `WAITING_ROOM_CAPACITY` (default 50).
