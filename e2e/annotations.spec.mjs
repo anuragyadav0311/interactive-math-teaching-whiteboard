@@ -490,7 +490,14 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await teacher.evaluate('window.__clickText("Fit")')
   await sleep(500)
   await teacher.evaluate('window.__clickText("Save now")')
-  await sleep(1500)
+  // Wait for the confirmed write rather than guessing at one: the pill only says
+  // "Saved" after the server answered, so this is exactly the state the next
+  // step depends on. A fixed sleep here was either too short (a flake) or too
+  // long (dead time on every run).
+  await teacher.waitFor(
+    `document.querySelector('.lesson-save-label')?.textContent?.trim() === 'Saved'`,
+    { label: 'the lesson to report a confirmed save', timeoutMs: 15_000 },
+  )
 
   const student = await PageSession.create(stack.browser)
   await student.setViewport(1280, 800)

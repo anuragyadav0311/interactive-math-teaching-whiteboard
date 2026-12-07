@@ -7,9 +7,14 @@ browser.
 node e2e/run.mjs
 ```
 
-That is the whole interface. The suite starts everything it needs, runs
-twenty-six checks (fourteen graph, twelve hosting), prints a PASS/FAIL line per
-check, and exits non-zero if any check fails.
+That is the whole interface. The suite starts everything it needs, runs 156
+checks across eight spec files, prints a PASS/FAIL line per check, and exits
+non-zero if any check fails.
+
+The count is measured, not remembered: `node e2e/run.mjs` prints it on the last
+line. It has grown every batch since this file was written, which is why the
+number here is stated with the command that produces it rather than trusted on
+its own.
 
 ## Why this exists
 
@@ -57,7 +62,7 @@ not be installed in the environment this work was done in: `npm install
 path rename, then with `EIO` on a `node_modules/.bin` rename) and left
 `node_modules` incomplete, which broke the production build until `npm ci`
 restored it. Adding a 300 MB browser download on top of a dependency that cannot
-be installed reliably is not a trade worth making for twenty-six checks.
+be installed reliably is not a trade worth making for a suite this size.
 
 What is left is ~200 lines of CDP client (`lib/cdp.mjs`) using only Node
 built-ins. It is smaller than a Playwright config plus fixtures, and it needs no
