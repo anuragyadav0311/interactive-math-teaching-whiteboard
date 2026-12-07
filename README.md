@@ -228,6 +228,52 @@ GPU-side measurements (frame times, picking latency, resolution sweep) are in [d
 | Frontend | `VITE_API_URL` | `http://localhost:8000` | Backend HTTP/WS base URL |
 | Frontend | `VITE_CSP` | unset | Set to `1` to inject the SPA Content-Security-Policy into the production build (see [docs/security.md](./docs/security.md)) |
 
+### Database
+
+SQLite (`sqlite:///./mathclass_dev.db`) is the zero-setup local option. A
+deployed instance uses PostgreSQL over `postgresql+psycopg://`, with TLS on by
+default at the provider.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | `sqlite:///./mathclass_dev.db` | Connection URL. Production refuses an explicit `sslmode` of `disable`, `allow` or `prefer` |
+| `DB_AUTO_MIGRATE` | on in dev, off in production | Whether starting the API may run migrations |
+| `DB_POOL_SIZE` | `5` | Connections kept per process |
+| `DB_MAX_OVERFLOW` | `5` | Extra connections under load |
+| `DB_POOL_TIMEOUT_SECONDS` | `5` | How long a request waits for a free connection |
+| `DB_POOL_RECYCLE_SECONDS` | `1800` | Recycle before a pooler or an idle-suspending provider drops it |
+| `DB_PREPARE_STATEMENTS` | `true` | Set `false` behind a transaction-mode pooler |
+| `DB_CONNECT_TIMEOUT_SECONDS` | `5` | TCP/authentication timeout |
+| `DB_STATEMENT_TIMEOUT_MS` | `30000` | Server-side statement timeout |
+| `DB_APPLICATION_NAME` | `mathclass` | Session label in `pg_stat_activity` |
+
+**Migrations are a deployment step in production.** Startup checks the recorded
+revision and refuses to serve a schema this build does not expect; it never
+migrates on its own, because several replicas booting together would race through
+the same change. Run once, before rolling out:
+
+```bash
+python -m app.cli migrate        # safe to repeat, serialised by an advisory lock
+python -m app.cli check-schema   # exit 0 when current, 1 when not (read-only)
+```
+
+`GET /health/ready` answers `503` until the database is reachable *and* the
+schema matches, so a load balancer holds traffic until the migration has landed.
+`GET /health` still reports only that the process is alive.
+
+Moving an existing SQLite database to PostgreSQL:
+
+```bash
+python -m app.cli migrate-sqlite --source ./mathclass_dev.db --dry-run   # counts and digests
+python -m app.cli migrate-sqlite --source ./mathclass_dev.db             # into DATABASE_URL
+```
+
+It refuses a destination that already holds rows, requires the source to be at
+this build's revision, copies in dependency order inside one transaction, and
+compares every table before committing. Details, including backup and the
+single-process deployment contract, are in
+[docs/deployment-postgresql.md](./docs/deployment-postgresql.md).
+
 > **Session behaviour.** Access tokens are bearer JWTs carrying a `ver` claim that
 > must match the user's `token_version` column. `POST /auth/logout` increments
 > that version, which immediately invalidates every outstanding token for that
