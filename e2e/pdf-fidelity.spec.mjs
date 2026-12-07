@@ -3,7 +3,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
 
-async function fixture() {
+/**
+ * The export fixture, as source that can be evaluated inside the browser.
+ *
+ * Exported so the committed visual evidence (`docs/audits/m8-c4-evidence.mjs`)
+ * renders the *same* lesson this suite asserts against. Two fixtures would drift
+ * and the evidence would stop describing the test.
+ */
+export async function pdfFidelityFixture() {
   const { convertToExcalidrawElements } = await import('/node_modules/.vite/deps/@excalidraw_excalidraw.js')
     .catch(() => import('/@id/@excalidraw/excalidraw'))
   const { createGraphSpec, createCurve } = await import('/src/graph/spec.ts')
@@ -61,8 +68,16 @@ async function fixture() {
     title: 'Lesson export fidelity fixture', roomCode: 'AUDIT', exportedAt: new Date('2026-12-05T12:00:00Z') }
   const inputs = [
     ['board', { ...common, scope: 'board' }],
-    ['current-view', { ...common, scope: 'view', viewport: { x: -190, y: 1605, width: 970, height: 910 } }],
+    // The current-view export is the one the UI marks as a live snapshot: it
+    // carries unsaved board state, so the page must say so.
+    ['current-view', { ...common, scope: 'view', liveBoard: true, viewport: { x: -190, y: 1605, width: 970, height: 910 } }],
     ['page-2', { ...common, scope: 'pages', pageRange: { from: 2, to: 2 } }],
+    // One equation lying wholly inside one graph card, and nothing else, so the
+    // stacking order is the only thing that decides where the equation's ink
+    // lands. The board paints equations above graphs; so must the page.
+    ['overlap', { ...common, elements: [], graphs: [flat], graphAnnotations: [], equations: [equations[0]], scope: 'board' }],
+    // The control for that comparison: the same equation with no graph over it.
+    ['equation-alone', { ...common, elements: [], graphs: [], graphAnnotations: [], equations: [equations[0]], scope: 'board' }],
   ]
   const before = JSON.stringify(common)
   const files = []
@@ -75,7 +90,7 @@ async function fixture() {
       reader.readAsDataURL(new Blob([result.bytes], { type: 'application/pdf' }))
     })
     files.push({ name, data, pages: result.pageCount, estimates: estimateBoardPageCount(input),
-      boardPages: result.boardPageCount, repeated: result.equationsRepeated, skipped: result.graphsSkipped + result.equationsSkipped })
+      boardPages: result.boardPageCount, skipped: result.graphsSkipped + result.equationsSkipped })
   }
   return { files, immutable: before === JSON.stringify(common) }
 }
@@ -92,6 +107,7 @@ function readPage(directory, name, page) {
   return { width: Number(header[2]), height: Number(header[3]), pixels: source.subarray(header[1].length) }
 }
 
+/** Pixels matching `filter` between two rows of the page, in page pixels. */
 function count(page, filter, top = 0, bottom = page.height) {
   let result = 0
   for (let offset = top * page.width * 3; offset < bottom * page.width * 3; offset += 3) {
@@ -107,7 +123,7 @@ export async function runPdfFidelitySuite({ stack, report, output = join(stack.r
   let result
   try {
     await page.navigate(stack.webUrl)
-    result = await page.evaluate(`(${fixture.toString()})()`, { timeoutMs: 120_000 })
+    result = await page.evaluate(`(${pdfFidelityFixture.toString()})()`, { timeoutMs: 120_000 })
   } finally {
     await page.close()
   }
@@ -135,8 +151,21 @@ export async function runPdfFidelitySuite({ stack, report, output = join(stack.r
   const orange = (r, g, b) => r > 145 && g > 55 && g < 155 && b < 70
   report.check('rendered PDF paints durable 2D annotations and rotated board ink', count(first, magenta) > 100 && count(first, blue) > 300)
   report.check('current-view PDF shows both 3D coordinate spaces', count(view, magenta) > 25 && count(view, attachedGreen) > 25)
-  report.check('the PDF contains a readable copy of the deliberately covered equation',
-    board.repeated >= 1 && count(first, equationGreen) > 30)
+  report.check('the deliberately overlapping equation is legible on the board page',
+    count(first, equationGreen) > 30)
+  // Stacking, without depending on page geometry: the same equation is exported
+  // once with a graph card painted over its area and once alone. A graph card is
+  // opaque, so ink that survived the overlap was painted after the graph — which
+  // is the order the board itself uses. Drawing equations first erases it here.
+  //
+  // The two exports paginate to different scales (the board is a different size),
+  // so the counts are not compared as a size ratio: the claim is present versus
+  // erased, and the 10% floor only rejects a few stray antialiased pixels.
+  const aloneInk = count(readPage(output, 'equation-alone', 1), equationGreen)
+  const overlapInk = count(readPage(output, 'overlap', 1), equationGreen)
+  report.check('an equation over a graph is printed above it, as the board shows it',
+    aloneInk > 30 && overlapInk > 30 && overlapInk > aloneInk * 0.1,
+    `alone ${aloneInk} px, under a graph ${overlapInk} px`)
   report.check('the selected PDF page matches the real second board page pixel for pixel',
     counts.get('page-2') === 1 && subset.width === second.width && subset.height === second.height &&
     subset.pixels.subarray(40 * second.width * 3, (second.height - 34) * second.width * 3)
@@ -145,4 +174,8 @@ export async function runPdfFidelitySuite({ stack, report, output = join(stack.r
     count(readPage(output, 'board', 3), orange) > 100)
   const footer = execFileSync('pdftotext', [join(output, 'page-2.pdf'), '-'], { encoding: 'utf8', timeout: 15_000 })
   report.check('PDF export preserves the input and identifies the actual selected board page', result.immutable && /board page 2 of/i.test(footer))
+  const liveFooter = execFileSync('pdftotext', [join(output, 'current-view.pdf'), '-'], { encoding: 'utf8', timeout: 15_000 })
+  const durableFooter = execFileSync('pdftotext', [join(output, 'board.pdf'), '-'], { encoding: 'utf8', timeout: 15_000 })
+  report.check('a live-board export says so on the page, and a durable one does not',
+    /live board snapshot/i.test(liveFooter) && !/live board snapshot/i.test(durableFooter))
 }
