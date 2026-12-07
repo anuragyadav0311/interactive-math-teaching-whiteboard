@@ -109,7 +109,7 @@ describe('caption markup', () => {
   it('names the projection, so a flat-looking page is not misread', () => {
     const spec = scene()
     spec.definition.camera = { ...spec.definition.camera, projection: 'orthographic' }
-    expect(buildSceneCaption(spec, { x: 0, y: 0, width: 100, height: 0 })).toContain('orthographic')
+    expect(buildSceneCaption(spec, { x: 0, y: 0, width: 100, height: 0 })).toContain('Orthographic')
   })
 })
 

@@ -25,6 +25,7 @@ export interface EquationPlacement {
   y: number
   /** Equation scale × raster scale. */
   scale: number
+  rotation?: number
 }
 
 /** Card chrome copied from `.equation-card` / `.equation-card-body` in App.css. */
@@ -71,7 +72,7 @@ export function buildEquationOverlaySvg(input: {
       (placement) =>
         `<div class="m6-equation" style="left:${Math.round(placement.x)}px;top:${Math.round(
           placement.y,
-        )}px;transform:scale(${Number(placement.scale.toFixed(4))})">` +
+        )}px;transform:scale(${Number(placement.scale.toFixed(4))})${placement.rotation ? ` rotate(${placement.rotation}deg)` : ''}">` +
         `<div class="m6-equation-body">${placement.html}</div></div>`,
     )
     .join('')
@@ -257,9 +258,10 @@ export async function compositeEquations(
       x: point.x,
       y: point.y,
       scale: equation.scale * rasterScale,
+      rotation: equation.rotation,
     })
   }
-  if (placements.length === 0) return true
+  if (placements.length === 0) return false
 
   try {
     const css = await getKatexCss()

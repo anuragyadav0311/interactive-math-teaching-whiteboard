@@ -23,9 +23,13 @@
  * with, and the visible range.
  */
 
+import { annotationSurfaces, sceneAnnotationPath } from '../graph3d/annotations3d.ts'
+import { classifyView } from '../graph3d/camera.ts'
+import { sliceBounds, sliceToPlane, type SliceCurve } from '../graph3d/crossSection.ts'
+import { paintAnnotation, escapeSvgText } from './annotationRaster.ts'
 import { buildScene } from '../graph3d/buildScene.ts'
 import type { SceneCamera, Scene3DSpec, SceneObject } from '../graph3d/spec.ts'
-import { isScene3DSpec, type AnyGraphSpec } from '../types/graph.ts'
+import { isScene3DSpec, type AnyGraphSpec, type SceneAnnotation } from '../types/graph.ts'
 
 export interface Scene3DPlacement {
   spec: Scene3DSpec
@@ -38,12 +42,6 @@ export interface Scene3DPlacement {
 const CAPTION_BACKGROUND = '#f8fafc'
 const CAPTION_BORDER = '#cbd5e1'
 const CAPTION_TEXT = '#334155'
-const CAPTION_MUTED = '#64748b'
-
-function escapeText(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
-
 /** The equation a printed page should show for one object. */
 function definitionOf(object: SceneObject): string {
   switch (object.kind) {
@@ -101,44 +99,113 @@ export function sceneCaptionLines(spec: Scene3DSpec): string[] {
   return lines
 }
 
-/** A caption block as an SVG group, drawn by the same rasteriser as the 2D path. */
+const CAPTION_LINE = 15
+const CAPTION_INSET = 8
+const SECTION_HEIGHT = 126
+
+function wrapLine(line: string, limit: number): string[] {
+  const result: string[] = []
+  let remainder = line
+  while (remainder.length > limit) {
+    const end = remainder.lastIndexOf(' ', limit)
+    const split = end > 0 ? end : limit
+    result.push(remainder.slice(0, split))
+    remainder = remainder.slice(split).trimStart()
+  }
+  result.push(remainder)
+  return result
+}
+
+export interface SceneSupplement {
+  rows: string[]
+  columns: number
+  height: number
+}
+
+export function sceneSupplement(spec: Scene3DSpec, width: number, camera = spec.definition.camera): SceneSupplement {
+  const projection = camera.projection === 'orthographic' ? 'Orthographic' : 'Perspective'
+  const view = classifyView(camera)
+  const rows = [view ? `${projection} · ${view} view` : `${projection} · custom view`,
+    ...sceneCaptionLines(spec)].flatMap((line) => wrapLine(line, Math.max(10, Math.floor((width - CAPTION_INSET * 2) / 7))))
+  const columns = Math.max(1, Math.floor((width - CAPTION_INSET * 2) / 172))
+  const slices = (spec.definition.slices ?? []).filter((slice) => slice.visible).length
+  const surfaces = spec.definition.objects.filter((object) => object.kind === 'surface' && object.visible).length
+  return { rows, columns, height: rows.length * CAPTION_LINE + CAPTION_INSET * 2 +
+    Math.ceil(slices * surfaces / columns) * SECTION_HEIGHT }
+}
+
+/** A caption as SVG for consumers that need markup before canvas composition. */
 export function buildSceneCaption(
   spec: Scene3DSpec,
   placement: { x: number; y: number; width: number; height: number },
+  camera = spec.definition.camera,
 ): string {
-  const lines = sceneCaptionLines(spec)
-  const lineHeight = 15
-  const padding = 6
-  const height = lines.length * lineHeight + padding * 2
+  const { rows } = sceneSupplement(spec, placement.width, camera)
+  const height = rows.length * CAPTION_LINE + CAPTION_INSET * 2
+  return `<g data-scene-caption="${escapeSvgText(spec.id)}" transform="translate(${placement.x} ${placement.y})">` +
+    `<rect width="${placement.width}" height="${height}" fill="${CAPTION_BACKGROUND}" stroke="${CAPTION_BORDER}" rx="3"/>` +
+    rows.map((line, index) => `<text x="${CAPTION_INSET}" y="${CAPTION_INSET + 11 + CAPTION_LINE * index}" ` +
+      `font-family="system-ui,sans-serif" font-size="11" fill="${CAPTION_TEXT}">${escapeSvgText(line)}</text>`).join('') + '</g>'
+}
 
-  const rows = lines
-    .map(
-      (line, index) =>
-        `<text x="${placement.x + padding}" y="${
-          placement.y + padding + lineHeight * (index + 0.8)
-        }" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="${CAPTION_TEXT}">${escapeText(
-          line,
-        )}</text>`,
-    )
-    .join('')
+export type SupplementPlacement = { x: number; y: number; width: number; height: number }
 
-  return (
-    `<g data-scene-caption="${escapeText(spec.id)}">` +
-    `<rect x="${placement.x}" y="${placement.y}" width="${placement.width}" height="${height}" ` +
-    `fill="${CAPTION_BACKGROUND}" stroke="${CAPTION_BORDER}" stroke-width="0.75" rx="3"/>` +
-    rows +
-    `<text x="${placement.x + placement.width - padding}" y="${placement.y + padding + 11}" ` +
-    `text-anchor="end" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" ` +
-    `fill="${CAPTION_MUTED}">${escapeText(
-      spec.definition.camera.projection === 'orthographic' ? 'orthographic' : 'perspective',
-    )}</text>` +
-    `</g>`
-  )
+function drawSection(ctx: CanvasRenderingContext2D, curve: SliceCurve, x: number, y: number, width: number): void {
+  const bounds = sliceBounds(curve)
+  const { horizontal, vertical, runs } = sliceToPlane(curve)
+  ctx.fillStyle = CAPTION_TEXT
+  ctx.fillText(`${curve.axis} = ${formatValue(curve.value)} · ${horizontal} / ${vertical}`, x, y + 11, width)
+  ctx.font = '10px system-ui, sans-serif'
+  ctx.fillText(curve.kind === 'exact' ? 'Expression samples' : 'Approximate grid contour', x, y + 25, width)
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(x, y + 32, width, 86)
+  ctx.strokeStyle = CAPTION_BORDER
+  ctx.strokeRect(x, y + 32, width, 86)
+  if (!bounds) {
+    ctx.fillStyle = CAPTION_TEXT
+    ctx.fillText('No resolved section', x + 6, y + 51, width - 12)
+  } else {
+    ctx.strokeStyle = curve.axis === 'z' ? '#dc2626' : '#0f766e'
+    ctx.beginPath()
+    for (const run of runs) {
+      run.forEach(([u, v], index) => {
+        const dx = x + 6 + ((u - bounds.horizontal.min) / Math.max(1e-9, bounds.horizontal.max - bounds.horizontal.min)) * (width - 12)
+        const dy = y + 110 - ((v - bounds.vertical.min) / Math.max(1e-9, bounds.vertical.max - bounds.vertical.min)) * 70
+        if (index === 0) ctx.moveTo(dx, dy)
+        else ctx.lineTo(dx, dy)
+      })
+    }
+    ctx.stroke()
+  }
+  ctx.font = '11px system-ui, sans-serif'
+}
+
+function paintSupplement(ctx: CanvasRenderingContext2D, spec: Scene3DSpec, camera: SceneCamera,
+  placement: SupplementPlacement, curves: readonly SliceCurve[], scale: number,
+  map: (x: number, y: number) => { x: number; y: number }): void {
+  const { rows, columns } = sceneSupplement(spec, placement.width, camera)
+  const origin = map(placement.x, placement.y)
+  ctx.save()
+  ctx.setTransform(scale, 0, 0, scale, origin.x, origin.y)
+  ctx.fillStyle = CAPTION_BACKGROUND
+  ctx.fillRect(0, 0, placement.width, placement.height)
+  ctx.strokeStyle = CAPTION_BORDER
+  ctx.strokeRect(0, 0, placement.width, placement.height)
+  ctx.fillStyle = CAPTION_TEXT
+  ctx.font = '11px system-ui, sans-serif'
+  const usable = placement.width - CAPTION_INSET * 2
+  rows.forEach((line, index) => ctx.fillText(line, CAPTION_INSET, CAPTION_INSET + 11 + index * CAPTION_LINE, usable))
+  const cellWidth = usable / columns
+  const start = CAPTION_INSET + rows.length * CAPTION_LINE
+  curves.forEach((curve, index) => drawSection(ctx, curve, CAPTION_INSET + index % columns * cellWidth,
+    start + Math.floor(index / columns) * SECTION_HEIGHT, cellWidth - 6))
+  ctx.restore()
 }
 
 export interface Scene3DCompositeResult {
   drawn: string[]
   failed: string[]
+  unavailableMarks: number
 }
 
 /**
@@ -154,14 +221,18 @@ export async function compositeScenes3D(
   toRaster: (sceneX: number, sceneY: number) => { x: number; y: number },
   rasterScale: number,
   cameras: Readonly<Record<string, SceneCamera>> = {},
+  annotations: readonly SceneAnnotation[] = [],
+  supplements: ReadonlyMap<string, SupplementPlacement> = new Map(),
+  viewportAspects: Readonly<Record<string, number>> = {},
 ): Promise<Scene3DCompositeResult> {
   const scenes = graphs.filter(isScene3DSpec)
-  if (scenes.length === 0) return { drawn: [], failed: [] }
+  if (scenes.length === 0) return { drawn: [], failed: [], unavailableMarks: 0 }
 
   const drawn: string[] = []
   const failed: string[] = []
+  let unavailableMarks = 0
   const context = target.getContext('2d')
-  if (!context) return { drawn: [], failed: scenes.map((scene) => scene.id) }
+  if (!context) return { drawn: [], failed: scenes.map((scene) => scene.id), unavailableMarks: 0 }
 
   // Imported lazily so a lesson with no 3D scene does not pull Three.js into the
   // export path either — the same rule the card follows.
@@ -169,15 +240,21 @@ export async function compositeScenes3D(
   try {
     ;({ ThreeSceneRenderer } = await import('../graph3d/threeScene.ts'))
   } catch {
-    return { drawn: [], failed: scenes.map((scene) => scene.id) }
+    return { drawn: [], failed: scenes.map((scene) => scene.id), unavailableMarks: 0 }
   }
 
   for (const spec of scenes) {
     let renderer: InstanceType<typeof ThreeSceneRenderer> | null = null
     let canvas: HTMLCanvasElement | null = null
     try {
-      const width = Math.max(1, Math.round(spec.placement.width * rasterScale))
-      const height = Math.max(1, Math.round(spec.placement.height * rasterScale))
+      const camera = cameras[spec.id] ?? spec.definition.camera
+      const liveAspect = viewportAspects[spec.id]
+      const aspect = Number.isFinite(liveAspect) && liveAspect > 0 ? liveAspect : spec.placement.width / spec.placement.height
+      const logicalWidth = Math.min(spec.placement.width, spec.placement.height * aspect)
+      const logicalHeight = logicalWidth / aspect
+      const quality = Math.min(rasterScale, 4096 / Math.max(logicalWidth, logicalHeight))
+      const width = Math.max(1, Math.round(logicalWidth * quality))
+      const height = Math.max(1, Math.round(logicalHeight * quality))
       canvas = document.createElement('canvas')
       canvas.width = width
       canvas.height = height
@@ -191,15 +268,42 @@ export async function compositeScenes3D(
         continue
       }
       renderer.setScene(built.scene)
-      renderer.resize(width, height)
-      renderer.setCamera(cameras[spec.id] ?? spec.definition.camera)
+      renderer.resize(width, height, 1)
+      renderer.setCamera(camera)
       renderer.renderNow()
 
       const origin = toRaster(spec.placement.x, spec.placement.y)
       context.save()
-      context.setTransform(1, 0, 0, 1, 0, 0)
-      context.drawImage(canvas, origin.x, origin.y, width, height)
-      context.restore()
+      try {
+        context.setTransform(1, 0, 0, 1, 0, 0)
+        context.fillStyle = '#fff'
+        context.fillRect(origin.x, origin.y, spec.placement.width * rasterScale, spec.placement.height * rasterScale)
+        const plotX = origin.x + (spec.placement.width - logicalWidth) * rasterScale / 2
+        const plotY = origin.y + (spec.placement.height - logicalHeight) * rasterScale / 2
+        context.drawImage(canvas, plotX, plotY, logicalWidth * rasterScale, logicalHeight * rasterScale)
+        context.setTransform(rasterScale, 0, 0, rasterScale, plotX, plotY)
+        context.beginPath()
+        context.rect(0, 0, logicalWidth, logicalHeight)
+        context.clip()
+        const markSurfaces = annotationSurfaces(spec.definition)
+        const projector = {
+          width: logicalWidth, height: logicalHeight,
+          project: (point: { x: number; y: number; z: number }) => {
+            const plotted = renderer!.projectViewport(point)
+            return { ...plotted, x: plotted.x * logicalWidth / width, y: plotted.y * logicalHeight / height }
+          },
+        }
+        for (const annotation of annotations) {
+          if (annotation.graphId !== spec.id) continue
+          const points = sceneAnnotationPath(annotation, projector, markSurfaces)
+          if (points) paintAnnotation(context, annotation, points)
+          else unavailableMarks += 1
+        }
+      } finally {
+        context.restore()
+      }
+      const supplement = supplements.get(spec.id)
+      if (supplement) paintSupplement(context, spec, camera, supplement, built.slices, rasterScale, toRaster)
       drawn.push(spec.id)
     } catch {
       // One scene failing must not take the page with it.
@@ -213,9 +317,9 @@ export async function compositeScenes3D(
         // A dispose that throws is still a released context on every browser that
         // matters; swallowing it keeps the export going.
       }
-      canvas = null
+      if (canvas) canvas.width = canvas.height = 1
     }
   }
 
-  return { drawn, failed }
+  return { drawn, failed, unavailableMarks }
 }

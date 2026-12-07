@@ -11,14 +11,16 @@
  */
 
 import { buildScene } from '../graph/scene.ts'
-import { buildSceneCaption } from './scene3dRaster.ts'
+import { annotationSvg } from './annotationRaster.ts'
+import { toLocal } from '../graph/annotations.ts'
 import { plotStatus } from '../graph/plotStatus.ts'
 import { sampleGraph } from '../graph/sampler.ts'
 import { validateExpression } from '../graph/spec.ts'
-import { isGraphSpec, isScene3DSpec, type AnyGraphSpec, type GraphSpec } from '../types/graph.ts'
+import { isGraphSpec, isScene3DSpec, type AnyGraphSpec, type GraphAnnotation, type GraphSpec } from '../types/graph.ts'
 
 export interface GraphPlacement {
   spec: GraphSpec
+  annotations?: readonly GraphAnnotation[]
   /** Card top-left in raster pixels. */
   x: number
   y: number
@@ -54,7 +56,7 @@ function formatParameter(value: number): string {
  * Pure: no DOM, no canvas. `scale` is applied by the caller's transform, so the
  * geometry is identical at every export resolution — only the rasteriser changes.
  */
-export function buildGraphGroup(spec: GraphSpec, clipId: string): string {
+export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: readonly GraphAnnotation[] = []): string {
   const legend = spec.view.showLegend
     ? spec.definition.curves.filter((curve) => curve.visible)
     : []
@@ -113,6 +115,13 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string): string {
         `stroke-width="${path.width}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`,
     )
   }
+  for (const mark of annotations) {
+    if (mark.graphId !== spec.id) continue
+    parts.push(annotationSvg(mark, mark.points.map(([x, y]) => {
+      const local = toLocal({ x, y }, spec.view, scene.plot)
+      return { x: scene.plot.x + local.x, y: scene.plot.y + local.y }
+    })))
+  }
   parts.push('</g>')
 
   // Legend: the same text the card shows, so a printed page identifies its curves.
@@ -120,7 +129,9 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string): string {
     // One row: entries share the legend strip, so they cannot overlap a curve.
     const y = plotHeight + 14
     const x = 10 + index * (width / Math.max(1, legend.length))
-    const label = curve.label?.trim() || `y = ${curve.expression}`
+    const fullLabel = curve.label?.trim() || `y = ${curve.expression}`
+    const limit = Math.max(1, Math.floor((width / legend.length - 30) / 6.5))
+    const label = fullLabel.length <= limit ? fullLabel : fullLabel.slice(0, Math.max(1, limit - 1)) + '…'
     parts.push(
       `<line x1="${x}" y1="${(y - 3).toFixed(2)}" x2="${(x + 12).toFixed(2)}" ` +
         `y2="${(y - 3).toFixed(2)}" stroke="${curve.style.color}" stroke-width="2.5"/>`,
@@ -180,7 +191,7 @@ export function buildGraphOverlay(input: {
   const groups: string[] = []
   placements.forEach((placement, index) => {
     try {
-      const inner = buildGraphGroup(placement.spec, `graph-clip-${index}`)
+      const inner = buildGraphGroup(placement.spec, `graph-clip-${index}`, placement.annotations)
       groups.push(
         `<g transform="translate(${placement.x.toFixed(2)} ${placement.y.toFixed(2)}) ` +
           `scale(${Number(placement.scale.toFixed(4))})">${inner}</g>`,
@@ -275,93 +286,41 @@ export async function compositeGraphs(
   graphs: readonly AnyGraphSpec[],
   toRaster: (sceneX: number, sceneY: number) => { x: number; y: number },
   rasterScale: number,
+  annotations: readonly GraphAnnotation[] = [],
 ): Promise<{ drawn: string[]; failed: string[] }> {
   const drawable = graphs.filter(isGraphSpec)
   if (drawable.length === 0) return { drawn: [], failed: [] }
 
   const failed: string[] = []
-  const placements: GraphPlacement[] = []
+  const drawn: string[] = []
+  const context = target.getContext('2d')
   for (const spec of drawable) {
-    // A graph that cannot produce a single point is reported, not silently
-    // drawn as an empty frame.
-    if (graphHasInvalidExpression(spec)) {
+    if (!context || graphHasInvalidExpression(spec)) {
       failed.push(spec.id)
       continue
     }
-    const point = toRaster(spec.placement.x, spec.placement.y)
-    placements.push({ spec, x: point.x, y: point.y, scale: rasterScale })
-  }
-  if (placements.length === 0) return { drawn: [], failed }
-
-  const pendingIds = placements.map((placement) => placement.spec.id)
-
-  try {
-    const overlay = buildGraphOverlay({
-      width: target.width,
-      height: target.height,
-      placements,
-    })
-    failed.push(...overlay.failed)
-    if (!overlay.svg) {
-      return { drawn: [], failed: [...new Set([...failed, ...pendingIds])] }
+    const { width, height } = spec.placement
+    const origin = toRaster(spec.placement.x, spec.placement.y)
+    try {
+      const scale = Math.min(rasterScale, 4096 / Math.max(width, height))
+      const w = Math.max(1, Math.ceil(width * scale))
+      const h = Math.max(1, Math.ceil(height * scale))
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">` +
+        buildGraphGroup(spec, 'export-plot-clip', annotations) + '</svg>'
+      const image = await loadSvgImage(svg, w, h)
+      context.save()
+      try {
+        context.setTransform(1, 0, 0, 1, 0, 0)
+        context.drawImage(image, origin.x, origin.y, width * rasterScale, height * rasterScale)
+      } finally {
+        context.restore()
+      }
+      drawn.push(spec.id)
+    } catch {
+      failed.push(spec.id)
     }
-    const image = await loadSvgImage(overlay.svg, target.width, target.height)
-    const context = target.getContext('2d')
-    if (!context) {
-      return { drawn: [], failed: [...new Set([...failed, ...pendingIds])] }
-    }
-    context.save()
-    // `exportToCanvas` leaves its scale on the context; resetting prevents the
-    // overlay being multiplied a second time (the M6 equation overlay bug).
-    context.setTransform(1, 0, 0, 1, 0, 0)
-    context.drawImage(image, 0, 0, target.width, target.height)
-    context.restore()
-    const drawn = pendingIds.filter((id) => !overlay.failed.includes(id))
-    return { drawn, failed }
-  } catch {
-    return { drawn: [], failed: [...new Set([...failed, ...pendingIds])] }
   }
-}
-
-/**
- * Draw the caption block under every 3D scene that made it onto the page.
- *
- * Kept here rather than in `scene3dRaster.ts` because the SVG-to-canvas machinery is
- * here, and a third private copy of `loadSvgImage` would be one more thing to keep in
- * step. The caption is vector-sharp at any export scale.
- */
-export async function compositeSceneCaptions(
-  target: HTMLCanvasElement,
-  graphs: readonly AnyGraphSpec[],
-  toRaster: (sceneX: number, sceneY: number) => { x: number; y: number },
-  rasterScale: number,
-): Promise<void> {
-  const groups: string[] = []
-  for (const graph of graphs) {
-    if (!isScene3DSpec(graph)) continue
-    const origin = toRaster(graph.placement.x, graph.placement.y)
-    groups.push(
-      buildSceneCaption(graph, {
-        x: origin.x,
-        y: origin.y + graph.placement.height * rasterScale + 4,
-        width: graph.placement.width * rasterScale,
-        height: 0,
-      }),
-    )
-  }
-  if (groups.length === 0) return
-
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${target.width}" height="${target.height}">` +
-    groups.join('') +
-    `</svg>`
-  const image = await loadSvgImage(svg, target.width, target.height)
-  const context = target.getContext('2d')
-  if (!context) return
-  context.save()
-  context.setTransform(1, 0, 0, 1, 0, 0)
-  context.drawImage(image, 0, 0, target.width, target.height)
-  context.restore()
+  return { drawn, failed }
 }
 
 /** Board-space rectangle a graph occupies, for the export bounds. */

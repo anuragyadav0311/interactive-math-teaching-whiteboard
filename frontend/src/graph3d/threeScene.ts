@@ -604,11 +604,11 @@ export class ThreeSceneRenderer {
     this.canvas.dataset.graph3dFrames = String(this.frameCount)
   }
 
-  resize(width: number, height: number): void {
+  resize(width: number, height: number, pixelRatio = Math.min(window.devicePixelRatio || 1, 2)): void {
     if (width <= 0 || height <= 0) return
     this.width = width
     this.height = height
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    this.renderer.setPixelRatio(pixelRatio)
     this.renderer.setSize(width, height, false)
     if (this.camera instanceof THREE.PerspectiveCamera) {
       this.camera.aspect = width / height

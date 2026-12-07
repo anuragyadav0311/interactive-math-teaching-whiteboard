@@ -49,6 +49,16 @@ function count(markup: string, needle: RegExp): number {
 }
 
 describe('one graph as a group', () => {
+  it('draws durable data-space ink inside the shared plot clip', () => {
+    const spec = specWith(['sin(x)'])
+    const mark = { id: 'ann_fixture', graphId: spec.id, schemaVersion: 1 as const, authorId: 'fixture',
+      authorName: 'Fixture', createdAt: '', kind: 'arrow' as const, color: '#e11d48', width: 4,
+      points: [[-2, 1], [3, 4]] as [number, number][] }
+    const group = buildGraphGroup(spec, 'ink-clip', [mark])
+    const clip = group.slice(group.indexOf('<g clip-path="url(#ink-clip)">'))
+    expect(clip.slice(0, clip.indexOf('</g>'))).toContain('stroke="#e11d48"')
+  })
+
   it('draws a path per contiguous branch', () => {
     const group = buildGraphGroup(specWith(['1/x']), 'clip-a')
     // 1/x is two branches, so two paths — the asymptote is a gap, not a line.
