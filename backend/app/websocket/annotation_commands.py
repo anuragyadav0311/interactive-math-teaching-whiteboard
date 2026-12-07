@@ -11,6 +11,7 @@ from app.graphs.annotations import (
     annotation_target_error,
     canonical_annotation,
     parse_annotation,
+    surface_geometry_error,
     total_points,
     validate_annotation,
 )
@@ -64,6 +65,8 @@ def apply_annotation_command(
         annotation = parse_annotation(raw)
         if action == "create" and annotation.kind == "highlight":
             raise AnnotationConflict("INVALID_ANNOTATION", "Highlighter strokes cannot be saved as new durable marks.")
+        if annotation.coordinateSpace != "graph-data" and annotation.model_fields_set & {"authorId", "authorName", "createdAt", "revision"}:
+            raise AnnotationConflict("INVALID_ANNOTATION", "The server assigns scene annotation authorship and revisions.")
         if annotation.id != identifier or annotation.schemaVersion != 2:
             raise AnnotationConflict("INVALID_ANNOTATION", "This command requires a matching version 2 annotation.")
         if prior is not None and (
@@ -81,6 +84,8 @@ def apply_annotation_command(
         raise AnnotationConflict("GRAPH_NOT_FOUND", "This mark's target was removed.")
     if action != "remove":
         error = annotation_target_error(annotation, target)
+        if not error and action in ("create", "edit") and (prior is None or annotation.points != prior["points"]):
+            error = surface_geometry_error(annotation, target)
         if error:
             raise AnnotationConflict("INVALID_ANNOTATION_TARGET", error)
 

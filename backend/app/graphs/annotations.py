@@ -28,12 +28,16 @@ model refuses unknown keys so a typo is a rejection rather than a dropped field.
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core import limits
+from app.graph3d.evaluate import Budget, evaluate
+from app.graph3d.validation_math import crosses_proven_boundary
+from app.graphs.parser import parse_expression
 from app.graphs.schemas import COLOR_PATTERN, GRAPH_ID_PATTERN
 
 SCENE_TARGET_PATTERN = GRAPH_ID_PATTERN.replace("grf_", "scn_")
@@ -56,6 +60,26 @@ _SHAPE_KINDS = frozenset({"pen", "highlight", "line", "arrow", "rectangle", "ell
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class ScenePointer(_Strict):
+    """A camera-local room signal. This type is never accepted in a lesson."""
+    sceneId: str = Field(pattern=SCENE_TARGET_PATTERN)
+    viewKey: str = Field(pattern=r"^(perspective|orthographic)(,-?[0-9]+[.][0-9]{4}){11}$", max_length=200)
+    kind: Literal["laser", "highlight"]
+    color: str = Field(pattern=COLOR_PATTERN)
+    points: list[tuple[float, float]] = Field(min_length=2, max_length=96)
+
+    @field_validator("points", mode="before")
+    @classmethod
+    def _normalized_points(cls, points: Any) -> Any:
+        if not isinstance(points, list) or any(
+            not isinstance(point, list) or len(point) != 2 or
+            any(type(axis) not in (float, int) or not 0 <= axis <= 1 for axis in point)
+            for point in points
+        ):
+            raise ValueError("scene pointer points must be normalized pairs")
+        return points
 
 
 class GraphAnnotation(_Strict):
@@ -217,6 +241,31 @@ def annotation_target_error(annotation: GraphAnnotation, target: dict[str, Any] 
         if any(not (domain["x"]["min"] <= x <= domain["x"]["max"] and
                     domain["y"]["min"] <= y <= domain["y"]["max"]) for x, y in annotation.points):
             return "The annotation is outside the referenced surface domain."
+    return None
+
+
+def surface_geometry_error(annotation: GraphAnnotation, target: dict[str, Any]) -> str | None:
+    """Check a new surface gesture with the same bounded evaluator as the scene."""
+    if annotation.coordinateSpace != "scene-surface":
+        return None
+    if annotation.kind not in {"pen", "text"}:
+        return "Only pen strokes and text labels can attach to a surface."
+    definition = target["definition"]
+    surface = next(obj for obj in definition["objects"] if obj["id"] == annotation.surfaceId)
+    if not surface.get("visible", True):
+        return "The annotation target surface is hidden."
+    bindings = {parameter["name"]: parameter["value"] for parameter in definition["parameters"]}
+    ast = parse_expression(surface["expression"], bindings, ("x", "y")).ast
+    budget = Budget(limit=200_000)
+    samples = list(annotation.points)
+    for (x0, y0), (x1, y1) in zip(annotation.points, annotation.points[1:]):
+        if crosses_proven_boundary(ast, (x0, y0), (x1, y1), bindings):
+            return "The annotation crosses a singularity or an unresolved surface boundary."
+        samples.extend((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) for t in (0.25, 0.5, 0.75))
+    for x, y in samples:
+        height = evaluate(ast, {"x": x, "y": y}, bindings, budget=budget)
+        if not math.isfinite(height) or abs(height) > 1e9:
+            return "The annotation touches an undefined or undrawable surface location."
     return None
 
 

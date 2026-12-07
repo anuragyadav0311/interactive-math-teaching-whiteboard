@@ -493,6 +493,69 @@ def test_scene_annotations_require_the_actual_surface_and_room(client: TestClien
         assert len(saved) == 1
         assert saved[0]["surfaceId"] == surface["id"]
         assert saved[0]["authorId"] == owner["user"]["id"]
+        replacement = {**surface, "id": "obj_replacement"}
+        revised_scene = {**scene, "definition": {**scene["definition"], "objects": [replacement]}}
+        ws.send_json({"type": "GRAPH_UPDATED", "payload": {"graph": revised_scene, "baseRevision": 1}})
+        assert _snapshot(ws)["graphAnnotations"] == []
+
+
+def test_surface_annotations_refuse_unavailable_math_and_ambiguous_shapes(client: TestClient) -> None:
+    from test_scene3d_events import scene_spec
+
+    owner, room, _ = _setup(client)
+    scene = scene_spec(expression="1/x")
+    surface_id = scene["definition"]["objects"][0]["id"]
+    with room_socket(client, room["room_code"], owner["access_token"]) as ws:
+        lease = _receive_until_type(ws, "BOARD_SNAPSHOT")["payload"]["annotationLease"]
+        ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": scene}})
+        drafts = [
+            {"points": [[0, 0], [1, 0]]},
+            {"points": [[-0.7, 0], [1.2, 0]]},
+            {"kind": "rectangle", "points": [[1, 0], [2, 1]]},
+            {"authorId": "forged", "points": [[1, 0], [2, 1]]},
+        ]
+        for sequence, fields in enumerate(drafts, 1):
+            mark = annotation(scene["id"], schemaVersion=2, coordinateSpace="scene-surface",
+                              surfaceId=surface_id, **fields)
+            ws.send_json({"type": "GRAPH_ANNOTATION_COMMAND", "payload": {
+                "lease": lease, "sequence": sequence, "action": "create", "baseRevision": 0,
+                "annotationId": mark["id"], "annotation": mark,
+            }})
+            assert _snapshot(ws)["graphAnnotations"] == []
+
+
+def test_scene_pointer_is_ephemeral_and_requires_highlight_authority(client: TestClient) -> None:
+    from test_scene3d_events import scene_spec
+
+    host, room, viewer = _setup(client)
+    code = room["room_code"]
+    scene = scene_spec()
+    signal = {"sceneId": scene["id"], "kind": "laser", "color": "#ef233c",
+              "viewKey": "perspective" + ",0.0000" * 11, "points": [[0.1, 0.5], [0.2, 0.5]]}
+    with room_socket(client, code, host["access_token"]) as host_ws:
+        _receive_until_type(host_ws, "BOARD_SNAPSHOT")
+        host_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": scene}})
+        assert _snapshot(host_ws)["graphs"]
+        with room_socket(client, code, viewer["access_token"]) as viewer_ws:
+            _receive_until_type(viewer_ws, "BOARD_SNAPSHOT")
+            viewer_ws.send_json({"type": "SCENE_POINTER", "payload": signal})
+            event = _receive_until_type(host_ws, "SCENE_POINTER")
+            assert event["payload"] == signal
+            assert event["senderId"] == viewer["user"]["id"]
+            snapshot = _snapshot(host_ws)
+            assert snapshot["graphAnnotations"] == []
+            assert "scenePointers" not in snapshot
+
+            for invalid in ({**signal, "points": [[-0.1, 0.5], [0.2, 0.5]]},
+                            {**signal, "sceneId": f"scn_{uuid.uuid4()}"}):
+                viewer_ws.send_json({"type": "SCENE_POINTER", "payload": invalid})
+                assert _receive_until_type(viewer_ws, "ERROR")["payload"]["code"] in {"INVALID_PAYLOAD", "GRAPH_NOT_FOUND"}
+
+            response = client.patch(f"/rooms/{code}/members/{viewer['user']['id']}/permissions",
+                                    headers=auth_headers(host["access_token"]), json={"can_highlight": False})
+            assert response.status_code == 200
+            viewer_ws.send_json({"type": "SCENE_POINTER", "payload": signal})
+            assert _receive_until_type(viewer_ws, "ERROR")["payload"]["code"] == "FORBIDDEN_HIGHLIGHT"
 
 
 def test_pending_annotation_action_is_rechecked_after_revocation_and_reconnect(client: TestClient) -> None:

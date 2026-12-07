@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database.models import Lesson, LessonFile, Room, RoomMember, User
-from app.graphs.annotations import annotation_target_error, canonical_annotation, parse_annotation
+from app.graphs.annotations import annotation_target_error, canonical_annotation, parse_annotation, surface_geometry_error
 from app.websocket.manager import room_manager
 from app.graphs.schemas import (
     GRAPH_SCHEMA_VERSION,
@@ -158,6 +158,12 @@ def canonicalise_annotations(
             # Version 2 edits are accepted through the revision-checked live channel.
             result.append(previous)
             continue
+        if previous is None:
+            if annotation.coordinateSpace in ("scene-screen", "scene-surface") and annotation.kind == "highlight":
+                raise HTTPException(status_code=422, detail="Scene highlights are temporary.")
+            error = surface_geometry_error(annotation, target)
+            if error:
+                raise HTTPException(status_code=422, detail=error)
         canonical = canonical_annotation(
             annotation,
             author_id=(previous or {}).get("authorId") or actor_id,

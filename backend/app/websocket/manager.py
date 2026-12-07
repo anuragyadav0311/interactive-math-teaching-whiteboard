@@ -339,6 +339,23 @@ class RoomConnectionManager:
         )
         return self._graph_annotation_revisions[room_id]
 
+    def remove_annotations_for_missing_surfaces(
+        self, room_id: str, scene_id: str, surface_ids: set[str],
+    ) -> list[dict[str, Any]]:
+        def orphan(mark: dict[str, Any]) -> bool:
+            return (mark["graphId"] == scene_id and mark.get("coordinateSpace") == "scene-surface"
+                    and mark.get("surfaceId") not in surface_ids)
+
+        tombstones = self._removed_graph_annotations.get(room_id, {})
+        for identifier in [key for key, mark in tombstones.items() if orphan(mark)]:
+            del tombstones[identifier]
+        items = self._graph_annotations.get(room_id, [])
+        removed = [mark for mark in items if orphan(mark)]
+        if removed:
+            self._graph_annotations[room_id] = [mark for mark in items if not orphan(mark)]
+            self._graph_annotation_revisions[room_id] = self.get_graph_annotation_revision(room_id) + 1
+        return [{"annotationId": mark["id"], "revision": (mark.get("revision") or 0) + 1} for mark in removed]
+
     def remove_annotations_for_graph(self, room_id: str, graph_id: str) -> int:
         """Drop every annotation belonging to one graph.
 

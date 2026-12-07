@@ -19,6 +19,7 @@ from app.database.models import Room, RoomMember, User
 from app.database.session import get_db
 from app.equations.router import validate_latex_expression
 from app.graphs.annotations import (
+    ScenePointer,
     annotation_target_error,
     canonical_annotation,
     parse_annotation,
@@ -97,6 +98,7 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "BOARD_REQUEST",
         "BOARD_UPDATE",
         "HIGHLIGHT_UPDATE",
+        "SCENE_POINTER",
         "HIGHLIGHT_CLEAR_ALL",
         "EQUATION_CREATED",
         "OBJECT_MOVED",
@@ -1001,6 +1003,28 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 )
                 continue
 
+            if event_type == "SCENE_POINTER":
+                checked = _check_member_in_fresh_session(websocket, canonical_room_id, user_id)
+                if checked is None or not can_member_highlight(checked.room, checked.member):
+                    await _send_protocol_error(websocket, room_code, "FORBIDDEN_HIGHLIGHT", "Highlight permission is disabled for your account.")
+                    continue
+                try:
+                    pointer = ScenePointer.model_validate(payload)
+                except ValueError:
+                    await _send_protocol_error(websocket, room_code, "INVALID_PAYLOAD", "Invalid scene pointer.")
+                    continue
+                target = room_manager.find_graph(canonical_room_id, pointer.sceneId)
+                if target is None or target.get("kind") != "scene-3d":
+                    await _send_protocol_error(websocket, room_code, "GRAPH_NOT_FOUND", "The pointer target is not a scene in this room.")
+                    continue
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {"type": "SCENE_POINTER", "roomId": room_code, "senderId": user_id,
+                     "payload": pointer.model_dump(mode="json")},
+                    exclude_websocket=websocket,
+                )
+                continue
+
             if event_type == "HIGHLIGHT_UPDATE":
                 checked = _check_member_in_fresh_session(
                     websocket,
@@ -1524,6 +1548,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 graph_revision = room_manager.put_graph(
                     canonical_room_id, canonical, created=False
                 )
+                removed_annotations = []
+                if canonical.get("kind") == "scene-3d":
+                    surfaces = {obj["id"] for obj in canonical["definition"]["objects"] if obj["kind"] == "surface"}
+                    removed_annotations = room_manager.remove_annotations_for_missing_surfaces(
+                        canonical_room_id, canonical["id"], surfaces,
+                    )
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
                     {
@@ -1537,6 +1567,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     },
                     exclude_websocket=websocket,
                 )
+                if removed_annotations:
+                    await room_manager.broadcast_to_room(
+                        canonical_room_id,
+                        {"type": "SCENE_ANNOTATIONS_PRUNED", "roomId": room_code, "senderId": "server",
+                         "payload": {"marks": removed_annotations}},
+                    )
                 continue
 
             if event_type == "GRAPH_DELETED":
