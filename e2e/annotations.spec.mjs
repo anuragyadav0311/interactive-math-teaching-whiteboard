@@ -496,6 +496,23 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
 
   const student = await PageSession.create(stack.browser)
   await student.setViewport(1280, 800)
+  await student.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `
+      const ActualWebSocket = window.WebSocket
+      window.WebSocket = class extends ActualWebSocket {
+        constructor(...args) {
+          super(...args)
+          this.addEventListener('message', (event) => {
+            if (!window.__staleMark) return
+            const frame = JSON.parse(event.data)
+            if (frame.type === 'GRAPH_ANNOTATION_ADDED' &&
+                frame.payload.annotation.id === window.__staleMark &&
+                frame.payload.sequence == null) event.stopImmediatePropagation()
+          }, true)
+        }
+      }
+    `,
+  })
   await seedSession(student, stack.webUrl, participantToken)
   await student.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await student.evaluate(HELPERS)
@@ -579,6 +596,7 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
 
   if (highlighted.sent && highlighted.visibleToHost) await checkBoundaryHighlights(student, teacher, report)
   const editedId = await checkAnnotationEditing(teacher, student, stack, room, report)
+  await checkConcurrentAnnotationEdit(teacher, student, stack, room, teacherToken, participantToken, editedId, report)
   await checkRevokedGesture(teacher, student, stack, room, teacherToken, participantToken, report)
   await checkBoardInk(teacher, report)
   await checkBoardTransforms(teacher, report)
@@ -620,6 +638,19 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await student.waitFor(`window.__g.annotations().some((mark) => mark.id === ${JSON.stringify(editedId)} &&
     mark.path === 'Edited and saved')`, { label: 'stored annotations after backend restart', timeoutMs: 25_000 })
   report.check('a participant sees the edited mark after a backend restart', true)
+  await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await teacher.evaluate(HELPERS)
+  await teacher.waitFor('window.__g.annotations().length > 0', { label: 'the host receives the stored graph and marks' })
+  const graphId = await teacher.evaluate('window.__g.card().dataset.graphId')
+  await teacher.evaluate(`document.querySelector('[aria-label="Delete graph"]')?.click()`)
+  await student.waitFor('window.__g.card() === null && window.__g.annotations().length === 0', { label: 'the participant receives the graph deletion' })
+  const lesson = JSON.stringify(`${stack.apiUrl}/rooms/${room.id}/lesson`)
+  await teacher.waitFor(`fetch(${lesson}, {
+    headers: { Authorization: 'Bearer ' + localStorage.getItem('math-classroom-auth-token-v1') },
+  }).then(async (response) => response.ok &&
+    !(await response.json()).graph_annotations.some((mark) => mark.graphId === ${JSON.stringify(graphId)}))`,
+  { label: 'the stored lesson drops the deleted graph’s marks', timeoutMs: 20_000 })
+  report.check('graph deletion cascades across the two browsers and the stored lesson', true)
 
   await teacher.close()
   await student.close()
@@ -704,6 +735,77 @@ async function checkBoundaryHighlights(student, host, report) {
     return box.x < 0 && box.x + box.width > 0
   })`)
   report.check('highlighting crosses both directions with visible plot geometry', crosses)
+}
+
+async function checkConcurrentAnnotationEdit(teacher, student, stack, room, hostToken, participantToken, hostMark, report) {
+  const participant = await apiRequest(stack.apiUrl, 'GET', '/auth/me', { token: participantToken })
+  await apiRequest(stack.apiUrl, 'PATCH', `/rooms/${room.id}/members/${participant.id}/permissions`, {
+    token: hostToken, body: { can_write: true },
+  })
+  await student.evaluate(`document.querySelector('[aria-label="2D Board"]')?.click()`)
+  await student.evaluate(SET_VALUE)
+  await student.waitFor('window.__g.hasAnnotateToggle()', { label: 'participant can write annotations' })
+  await drawText(student, 'Participant label', { fx: 0.69, fy: 0.69 })
+  const id = await teacher.waitFor(`window.__g.annotations().find((mark) => mark.path === 'Participant label')?.id`, {
+    label: 'the host sees the participant’s independently created mark',
+  })
+  const selector = JSON.stringify(`[data-annotation-id="${id}"]`)
+  const hasText = (markId, expected) => `window.__g.annotations().some((mark) =>
+    mark.id === ${JSON.stringify(markId)} && mark.path === ${JSON.stringify(expected)})`
+  const click = (page, label) => page.evaluate(`document.querySelector(${JSON.stringify(`[aria-label="${label}"]`)})?.click()`)
+  await click(teacher, 'Undo annotation')
+  await student.waitFor(hasText(hostMark, 'Edit this label'), { label: 'host undo after a participant’s new mark' })
+  const preserved = await student.evaluate(hasText(id, 'Participant label'))
+  await click(teacher, 'Redo annotation')
+  await student.waitFor(hasText(hostMark, 'Edited and saved'), { label: 'host redo after a participant’s new mark' })
+  report.check('host annotation history leaves a participant’s unrelated mark intact', preserved && await student.evaluate(hasText(id, 'Participant label')))
+
+  const pointFor = (page) => page.evaluate(`(() => {
+    const mark = document.querySelector(${selector})
+    const rect = mark.getBoundingClientRect()
+    return { x: rect.left + 4, y: rect.top + rect.height / 2 }
+  })()`)
+  const editText = async (page, text) => {
+    await click(page, 'Select annotation')
+    const point = await pointFor(page)
+    await page.click(point.x, point.y)
+    await page.waitFor(`document.querySelector(${selector})?.dataset.selected === 'true' &&
+      document.querySelector('[aria-label="Edit annotation text"]')?.disabled === false`, { label: 'the editable mark is selected' })
+    await page.evaluate(`window.__setValue('[aria-label="Edit annotation text"]', ${JSON.stringify(text)})`)
+    await page.evaluate('window.__clickText("Apply", ".graph-annotation-selection button")')
+  }
+  await student.evaluate(`window.__staleMark = ${JSON.stringify(id)}`)
+  await editText(teacher, 'Confirmed host edit')
+  await teacher.waitFor(hasText(id, 'Confirmed host edit'), { label: 'the host edit is confirmed' })
+  await editText(student, 'Rejected stale edit')
+  await student.waitFor(`document.querySelector('.board-sync-notice')?.textContent.includes('This mark changed elsewhere')`, {
+    label: 'the stale edit is rejected with a visible conflict',
+  })
+  report.check('a rejected edit leaves the authoritative mark intact and no optimistic mark visible',
+    await teacher.evaluate(hasText(id, 'Confirmed host edit')) &&
+    await student.evaluate(hasText(id, 'Participant label')) &&
+    !await student.evaluate(hasText(id, 'Rejected stale edit')))
+
+  await student.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+  await student.evaluate(HELPERS)
+  await student.waitFor(hasText(id, 'Confirmed host edit'), { label: 'the participant reconnects to the canonical mark' })
+  await student.waitFor('window.__g.hasAnnotateToggle()', { label: 'write authority restored on reconnect' })
+  await ensureAnnotating(student)
+  await student.evaluate('window.__g.clickTool("Eraser")')
+  await student.waitFor('window.__g.toolButton("Eraser")?.getAttribute("aria-pressed") === "true"', { label: 'the eraser is active' })
+  const point = await student.waitFor(`(() => {
+    const mark = document.querySelector(${selector})
+    const svg = mark?.ownerSVGElement
+    if (!svg?.classList.contains('is-drawing')) return false
+    const anchor = new DOMPoint(Number(mark.getAttribute('x')), Number(mark.getAttribute('y')))
+      .matrixTransform(svg.getScreenCTM())
+    if (document.elementFromPoint(anchor.x, anchor.y)?.closest('.graph-annotation-svg') !== svg) return false
+    return { x: anchor.x, y: anchor.y }
+  })()`, { label: 'the eraser can hit the text anchor' })
+  await student.click(point.x, point.y)
+  await teacher.waitFor(`document.querySelector(${selector}) === null`, { label: 'the author erases the whole mark in both browsers' })
+  await student.waitFor(`document.querySelector(${selector}) === null`, { label: 'the author sees the confirmed erase' })
+  report.check('reconnect restores the canonical edit and the author can erase the whole mark', true)
 }
 
 async function checkRevokedGesture(teacher, student, stack, room, teacherToken, participantToken, report) {
