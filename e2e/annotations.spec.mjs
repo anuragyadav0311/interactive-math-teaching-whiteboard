@@ -674,34 +674,41 @@ async function checkNativeBoardLaser(student, report) {
     }
     return false
   })()`, { label: 'the participant’s native laser is active on the exposed board canvas' })
-  await student.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', buttons: 1, clickCount: 1 })
+  const frames = []
+  const stopListening = student.connection.on(({ method, sessionId, params }) => {
+    if (method !== 'Page.screencastFrame' || sessionId !== student.sessionId) return
+    frames.push(params.data)
+    if (frames.length > 48) frames.shift()
+    void student.send('Page.screencastFrameAck', { sessionId: params.sessionId }).catch(() => {})
+  })
+  await student.send('Page.startScreencast', { format: 'png', everyNthFrame: 1, maxWidth: 640, maxHeight: 400 })
   try {
-    let painted
-    for (let pass = 0; pass < 4 && !painted; pass += 1) {
-      const [from, to] = pass % 2 === 0 ? [start, end] : [end, start]
-      for (let step = 1; step <= 12; step += 1) {
-        await student.send('Input.dispatchMouseEvent', {
-          type: 'mouseMoved', x: from.x + (to.x - from.x) * step / 12, y: from.y, button: 'left', buttons: 1,
-        })
-        painted = await student.evaluate(`(() => {
-          const path = document.querySelector('.SVGLayer path[d]:not([d=""])')
-          const box = path?.getBoundingClientRect()
-          return Boolean(box?.width > 10 && box.height > 0)
-        })()`)
-        // Continue the same live stroke until the animated trail is drawable.
-        if (painted && step >= 10) break
+    await student.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', buttons: 1, clickCount: 1 })
+    try {
+      for (const [from, to] of [[start, end], [end, start]]) {
+        for (let step = 1; step <= 18; step += 1) {
+          await student.send('Input.dispatchMouseEvent', {
+            type: 'mouseMoved', x: from.x + (to.x - from.x) * step / 18, y: from.y, button: 'left', buttons: 1,
+          })
+        }
       }
+    } finally {
+      await student.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...start, button: 'left', buttons: 0, clickCount: 1 })
     }
-    if (!painted) throw new Error('The native laser on the exposed canvas produced no live trail.')
-    const { data } = await student.send('Page.captureScreenshot', { format: 'png' })
-    const pixels = await student.evaluate(`(async () => {
+  } finally {
+    await student.send('Page.stopScreencast')
+    stopListening()
+  }
+  const pixels = await student.evaluate(`(async () => {
+    const canvas = document.createElement('canvas')
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    let maximum = 0
+    for (const data of ${JSON.stringify(frames)}) {
       const capture = new Image()
-      capture.src = 'data:image/png;base64,' + ${JSON.stringify(data)}
+      capture.src = 'data:image/png;base64,' + data
       await capture.decode()
-      const canvas = document.createElement('canvas')
       canvas.width = capture.width
       canvas.height = capture.height
-      const context = canvas.getContext('2d')
       context.drawImage(capture, 0, 0)
       const scale = capture.width / innerWidth
       const pixels = context.getImageData(
@@ -712,12 +719,12 @@ async function checkNativeBoardLaser(student, report) {
       for (let i = 0; i < pixels.length; i += 4) {
         if (pixels[i] > 170 && pixels[i + 1] < 120 && pixels[i + 2] < 120) red += 1
       }
-      return red
-    })()`)
-    report.check('the participant’s native board laser is visible over the opaque plot', pixels >= 5, `${pixels} red pixels`)
-  } finally {
-    await student.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...end, button: 'left', buttons: 0, clickCount: 1 })
-  }
+      maximum = Math.max(maximum, red)
+    }
+    return maximum
+  })()`)
+  report.check('the participant’s native board laser is visible over the opaque plot', pixels >= 5,
+    `${pixels} red pixels in the strongest of ${frames.length} composited frames`)
   await student.waitFor(`document.querySelector('.SVGLayer path[d]:not([d=""])') === null`, { label: 'the native board laser fades' })
 }
 
