@@ -1000,29 +1000,24 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'GRAPH_DELETED') {
-          // A deleted id may be created again later; let it publish again.
-          publishedGraphIdsRef.current.delete(event.payload.graphId)
-          setGraphs((prev) => removeGraph(prev, event.payload.graphId))
-          // The server drops that graph's marks with it, so the cards must not
-          // keep drawing strokes for a graph that is gone.
-          adoptAnnotations(
-            removeAnnotationsForGraph(graphAnnotationsRef.current, event.payload.graphId),
-          )
-          graphHistoryRef.current = dropGraphHistory(
-            graphHistoryRef.current,
-            event.payload.graphId,
-          )
-          lastCommittedGraphRef.current.delete(event.payload.graphId)
-          syncGraphHistoryView()
-          deletedAnnotationTargets.current.add(event.payload.graphId)
-          annotationHistory.current.removeGraph(event.payload.graphId)
+          const { graphId, acknowledged } = event.payload
+          // The origin already applied the graph edit and must keep its undo entry.
+          // Every client clears the marks only after the server confirms the cascade.
+          publishedGraphIdsRef.current.delete(graphId)
+          if (!acknowledged) {
+            setGraphs((prev) => removeGraph(prev, graphId))
+            graphHistoryRef.current = dropGraphHistory(graphHistoryRef.current, graphId)
+            lastCommittedGraphRef.current.delete(graphId)
+            syncGraphHistoryView()
+            setSelectedGraphId((current) => (current === graphId ? null : current))
+          }
+          adoptAnnotations(removeAnnotationsForGraph(graphAnnotationsRef.current, graphId))
+          deletedAnnotationTargets.current.add(graphId)
+          annotationHistory.current.removeGraph(graphId)
           for (const [sequence, pending] of pendingAnnotationActions.current) {
-            if (pending.graphId === event.payload.graphId) finishAnnotationCommand(sequence)
+            if (pending.graphId === graphId) finishAnnotationCommand(sequence)
           }
           refreshAnnotationHistory((value) => value + 1)
-          setSelectedGraphId((current) =>
-            current === event.payload.graphId ? null : current,
-          )
           return
         }
 

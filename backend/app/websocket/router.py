@@ -1631,20 +1631,23 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 annotation_revision = room_manager.remove_annotations_for_graph(
                     canonical_room_id, graph_id
                 )
-                await room_manager.broadcast_to_room(
-                    canonical_room_id,
-                    {
-                        "type": "GRAPH_DELETED",
-                        "roomId": room_code,
-                        "senderId": user_id,
-                        "payload": {
-                            "graphId": graph_id,
-                            "graphRevision": graph_revision,
-                            "revision": current_revision + 1,
-                            "graphAnnotationRevision": annotation_revision,
-                        },
+                deleted_graph = {
+                    "type": "GRAPH_DELETED",
+                    "roomId": room_code,
+                    "senderId": user_id,
+                    "payload": {
+                        "graphId": graph_id,
+                        "graphRevision": graph_revision,
+                        "revision": current_revision + 1,
+                        "graphAnnotationRevision": annotation_revision,
                     },
-                    exclude_websocket=websocket,
+                }
+                await websocket.send_json({
+                    **deleted_graph,
+                    "payload": {**deleted_graph["payload"], "acknowledged": True},
+                })
+                await room_manager.broadcast_to_room(
+                    canonical_room_id, deleted_graph, exclude_websocket=websocket,
                 )
                 continue
 

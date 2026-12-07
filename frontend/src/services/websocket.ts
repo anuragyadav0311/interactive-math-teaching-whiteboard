@@ -249,6 +249,8 @@ export interface GraphDeletedEvent {
     graphId: string
     revision: number
     graphRevision: number
+    /** Present only on the originating socket's confirmation. */
+    acknowledged?: boolean
     /** The server drops that graph's marks with it, so the collection moved too. */
     graphAnnotationRevision: number
   }

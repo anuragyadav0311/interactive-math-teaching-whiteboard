@@ -326,6 +326,13 @@ def test_deleting_a_graph_takes_its_annotations_with_it(client: TestClient) -> N
             )
             deleted = _receive_until_type(stu_ws, "GRAPH_DELETED")
             assert deleted["payload"]["graphAnnotationRevision"] == 2
+            edu_ws.send_json({"type": "BOARD_REQUEST", "payload": {}})
+            for _ in range(30):
+                acknowledgment = edu_ws.receive_json()
+                if acknowledgment["type"] in {"GRAPH_DELETED", "BOARD_SNAPSHOT"}:
+                    break
+            assert acknowledgment["type"] == "GRAPH_DELETED"
+            assert acknowledgment["payload"] == {**deleted["payload"], "acknowledged": True}
             snapshot = _snapshot(stu_ws)
             assert snapshot["graphs"] == []
             assert snapshot["graphAnnotations"] == []
