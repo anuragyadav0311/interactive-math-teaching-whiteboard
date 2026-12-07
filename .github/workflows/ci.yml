@@ -153,7 +153,14 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Run the graph browser suite
+      - name: Install Poppler for PDF raster checks
+        run: |
+          if ! command -v pdftoppm; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils
+          fi
+
+      - name: Run the browser suite
         env:
           # GitHub's Ubuntu image ships Chrome at this path.
           CHROME_PATH: /usr/bin/google-chrome

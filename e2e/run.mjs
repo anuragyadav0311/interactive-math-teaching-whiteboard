@@ -22,6 +22,7 @@ import { runSceneAnnotationSuite } from './scene-annotations.spec.mjs'
 import { runGraph3DSuite } from './graph3d.spec.mjs'
 import { runGraphSuite } from './graph.spec.mjs'
 import { runHostingSuite } from './hosting.spec.mjs'
+import { runPdfFidelitySuite } from './pdf-fidelity.spec.mjs'
 import { runPolicySuite } from './policy.spec.mjs'
 
 const results = []
@@ -198,6 +199,7 @@ async function main() {
 
     await runHostingSuite({ stack, report })
     await runPolicySuite({ stack, report, openRoomInviteUrl })
+    await runPdfFidelitySuite({ stack, report })
     ok = summarise()
   } catch (error) {
     console.error('')

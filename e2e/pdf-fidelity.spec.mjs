@@ -1,0 +1,148 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { PageSession } from './lib/cdp.mjs'
+
+async function fixture() {
+  const { convertToExcalidrawElements } = await import('/node_modules/.vite/deps/@excalidraw_excalidraw.js')
+    .catch(() => import('/@id/@excalidraw/excalidraw'))
+  const { createGraphSpec, createCurve } = await import('/src/graph/spec.ts')
+  const { createDefaultScene3D } = await import('/src/graph3d/spec.ts')
+  const { addSlice, setSliceValue } = await import('/src/graph3d/editorModel.ts')
+  const { namedView } = await import('/src/graph3d/camera.ts')
+  const { estimateBoardPageCount, exportLessonToPdf } = await import('/src/services/exportLesson.ts')
+  const flat = createGraphSpec({
+    curves: [createCurve(0, 'sin(x)'), { ...createCurve(1, 'cos(x)'), label: 'Cosine throughout the entire authoring interval without any truncation outside this card' }],
+    placement: { x: -160, y: -90, width: 570, height: 310, zIndex: 5 },
+  })
+  const small = createGraphSpec({
+    curves: [createCurve(0, 'x^2-3')],
+    placement: { x: 510, y: 40, width: 250, height: 185, zIndex: 3 },
+  })
+  let solid = addSlice(createDefaultScene3D(), 'z')
+  solid = setSliceValue(solid, solid.definition.slices[0].id, 2)
+  solid = addSlice(solid, 'x')
+  solid.definition.objects[0].label = 'Paraboloid with a deliberately long caption describing the sampled and exact cross sections'
+  solid.placement = { x: -110, y: 1660, width: 545, height: 325, zIndex: 4 }
+  const nearby = createDefaultScene3D()
+  nearby.placement = { x: 420, y: 1820, width: 310, height: 240, zIndex: 2 }
+  const equations = [
+    { id: 'overlap', type: 'equation', latex: '\\color{#0f9d50}{e^{i\\pi}+1=0}', x: 80, y: 110, scale: 1.3, rotation: 0 },
+    { id: 'caption-obstacle', type: 'equation', latex: '\\color{#0f9d50}{x^2+y^2=2}', x: 50, y: 1988, scale: 1.2, rotation: 0 },
+    { id: 'end', type: 'equation', latex: '\\color{#ca6702}{\\int_0^1 x^2\\,dx=\\frac13}', x: 10, y: 3460, scale: 1.5, rotation: 0 },
+  ]
+  const elements = convertToExcalidrawElements([
+    { type: 'rectangle', x: -230, y: 280, width: 140, height: 85, angle: 0.35,
+      strokeColor: '#0132af', backgroundColor: '#0132af', fillStyle: 'solid' },
+    { type: 'ellipse', x: 520, y: 1630, width: 130, height: 115, angle: 0.24,
+      strokeColor: '#0094a2', backgroundColor: '#0094a2', fillStyle: 'solid' },
+    { type: 'rectangle', x: 240, y: 3210, width: 100, height: 185, angle: 0.25,
+      strokeColor: '#ca6702', backgroundColor: '#ca6702', fillStyle: 'solid' },
+  ])
+  const mark = (graph, kind, color, points, space = 'graph-data', extra = {}) => ({
+    id: 'mark-' + kind + '-' + color, graphId: graph.id, schemaVersion: 2, coordinateSpace: space,
+    authorId: 'fixture', authorName: 'Fixture', createdAt: '', revision: 1,
+    kind, color, width: kind === 'text' ? 17 : 6, points, ...extra,
+  })
+  const graphAnnotations = [
+    mark(flat, 'pen', '#ef00c8', [[-7, 5], [-6, 4], [-4, 6]]),
+    mark(flat, 'arrow', '#ef00c8', [[-2, 3], [3, 6]]),
+    mark(flat, 'rectangle', '#ef00c8', [[3, 0], [7, 4]]),
+    mark(flat, 'ellipse', '#ef00c8', [[-6, -5], [-2, -2]]),
+    mark(flat, 'text', '#ef00c8', [[0, -3]], 'graph-data', { text: 'Data anchor\nSecond line' }),
+    mark(solid, 'arrow', '#f500b4', [[0.14, 0.28], [0.33, 0.32]], 'scene-screen'),
+    mark(solid, 'pen', '#35d400', [[-0.9, -0.4], [0, -0.4], [1.1, -0.4]], 'scene-surface',
+      { surfaceId: solid.definition.objects[0].id }),
+    mark(solid, 'text', '#35d400', [[-1, 0.8]], 'scene-surface',
+      { surfaceId: solid.definition.objects[0].id, text: 'Surface anchor' }),
+  ]
+  const common = { elements, files: {}, appState: {}, equations, graphs: [flat, small, nearby, solid], graphAnnotations,
+    sceneCameras: { [solid.id]: { ...namedView('top', solid.definition.camera), projection: 'orthographic' } },
+    title: 'Lesson export fidelity fixture', roomCode: 'AUDIT', exportedAt: new Date('2026-12-05T12:00:00Z') }
+  const inputs = [
+    ['board', { ...common, scope: 'board' }],
+    ['current-view', { ...common, scope: 'view', viewport: { x: -190, y: 1605, width: 970, height: 910 } }],
+    ['page-2', { ...common, scope: 'pages', pageRange: { from: 2, to: 2 } }],
+  ]
+  const before = JSON.stringify(common)
+  const files = []
+  for (const [name, input] of inputs) {
+    const result = await exportLessonToPdf(input)
+    const data = await new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result.split(',')[1])
+      reader.onerror = reject
+      reader.readAsDataURL(new Blob([result.bytes], { type: 'application/pdf' }))
+    })
+    files.push({ name, data, pages: result.pageCount, estimates: estimateBoardPageCount(input),
+      boardPages: result.boardPageCount, repeated: result.equationsRepeated, skipped: result.graphsSkipped + result.equationsSkipped })
+  }
+  return { files, immutable: before === JSON.stringify(common) }
+}
+
+function convertPdf(path, directory, name) {
+  const prefix = join(directory, name)
+  execFileSync('pdftoppm', ['-r', '86', path, prefix], { timeout: 30_000 })
+}
+
+function readPage(directory, name, page) {
+  const source = readFileSync(join(directory, `${name}-${page}.ppm`))
+  const header = /^(P6\n(\d+) (\d+)\n255\n)/.exec(source.subarray(0, 120).toString('ascii'))
+  if (!header) throw new Error('Poppler did not produce a binary PPM page.')
+  return { width: Number(header[2]), height: Number(header[3]), pixels: source.subarray(header[1].length) }
+}
+
+function count(page, filter, top = 0, bottom = page.height) {
+  let result = 0
+  for (let offset = top * page.width * 3; offset < bottom * page.width * 3; offset += 3) {
+    const [r, g, b] = [page.pixels[offset], page.pixels[offset + 1], page.pixels[offset + 2]]
+    if (filter(r, g, b)) result++
+  }
+  return result
+}
+
+export async function runPdfFidelitySuite({ stack, report, output = join(stack.runDir, 'pdf-fidelity') }) {
+  mkdirSync(output, { recursive: true })
+  const page = await PageSession.create(stack.browser)
+  let result
+  try {
+    await page.navigate(stack.webUrl)
+    result = await page.evaluate(`(${fixture.toString()})()`, { timeoutMs: 120_000 })
+  } finally {
+    await page.close()
+  }
+  const counts = new Map()
+  for (const file of result.files) {
+    const path = join(output, file.name + '.pdf')
+    writeFileSync(path, Buffer.from(file.data, 'base64'))
+    const info = execFileSync('pdfinfo', [path], { encoding: 'utf8', timeout: 15_000 })
+    counts.set(file.name, Number(/^Pages:\s+(\d+)/m.exec(info)?.[1]))
+    convertPdf(path, output, file.name)
+  }
+  const board = result.files[0]
+  report.check('PDF page estimates match actual PDF metadata across scopes',
+    board.pages >= 3 && result.files.every((file) => file.pages === counts.get(file.name) &&
+      file.estimates === file.boardPages && file.skipped === 0),
+    JSON.stringify(Object.fromEntries(counts)))
+  const first = readPage(output, 'board', 1)
+  const second = readPage(output, 'board', 2)
+  const subset = readPage(output, 'page-2', 1)
+  const view = readPage(output, 'current-view', 1)
+  const magenta = (r, g, b) => r > 145 && g < 100 && b > 125
+  const attachedGreen = (r, g, b) => g > 145 && r < 120 && b < 85
+  const equationGreen = (r, g, b) => g >= 85 && g > r * 1.45 && g > b * 1.23
+  const blue = (r, g, b) => b > 125 && r < 50 && g < 100
+  const orange = (r, g, b) => r > 145 && g > 55 && g < 155 && b < 70
+  report.check('rendered PDF paints durable 2D annotations and rotated board ink', count(first, magenta) > 100 && count(first, blue) > 300)
+  report.check('current-view PDF shows both 3D coordinate spaces', count(view, magenta) > 25 && count(view, attachedGreen) > 25)
+  report.check('the PDF contains a readable copy of the deliberately covered equation',
+    board.repeated >= 1 && count(first, equationGreen) > 30)
+  report.check('the selected PDF page matches the real second board page pixel for pixel',
+    counts.get('page-2') === 1 && subset.width === second.width && subset.height === second.height &&
+    subset.pixels.subarray(40 * second.width * 3, (second.height - 34) * second.width * 3)
+      .equals(second.pixels.subarray(40 * second.width * 3, (second.height - 34) * second.width * 3)) &&
+    count(second, magenta) > 25 && count(second, attachedGreen) > 25 && count(subset, orange) < 20 &&
+    count(readPage(output, 'board', 3), orange) > 100)
+  const footer = execFileSync('pdftotext', [join(output, 'page-2.pdf'), '-'], { encoding: 'utf8', timeout: 15_000 })
+  report.check('PDF export preserves the input and identifies the actual selected board page', result.immutable && /board page 2 of/i.test(footer))
+}
