@@ -674,57 +674,48 @@ async function checkNativeBoardLaser(student, report) {
     }
     return false
   })()`, { label: 'the participant’s native laser is active on the exposed board canvas' })
-  const frames = []
-  const stopListening = student.connection.on(({ method, sessionId, params }) => {
-    if (method !== 'Page.screencastFrame' || sessionId !== student.sessionId) return
-    frames.push(params.data)
-    if (frames.length > 48) frames.shift()
-    void student.send('Page.screencastFrameAck', { sessionId: params.sessionId }).catch(() => {})
-  })
-  await student.send('Page.startScreencast', { format: 'png', everyNthFrame: 1, maxWidth: 640, maxHeight: 400 })
+  await student.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', buttons: 1, clickCount: 1 })
+  let pixels
   try {
-    await student.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', buttons: 1, clickCount: 1 })
-    try {
-      for (const [from, to] of [[start, end], [end, start]]) {
-        for (let step = 1; step <= 18; step += 1) {
-          await student.send('Input.dispatchMouseEvent', {
-            type: 'mouseMoved', x: from.x + (to.x - from.x) * step / 18, y: from.y, button: 'left', buttons: 1,
-          })
-        }
-      }
-    } finally {
-      await student.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...start, button: 'left', buttons: 0, clickCount: 1 })
+    for (let step = 1; step <= 12; step += 1) {
+      await student.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved', x: start.x + (end.x - start.x) * step / 12, y: start.y, button: 'left', buttons: 1,
+      })
     }
-  } finally {
-    await student.send('Page.stopScreencast')
-    stopListening()
-  }
-  const pixels = await student.evaluate(`(async () => {
-    const canvas = document.createElement('canvas')
-    const context = canvas.getContext('2d', { willReadFrequently: true })
-    let maximum = 0
-    for (const data of ${JSON.stringify(frames)}) {
+    const bounds = await student.waitFor(`(() => {
+      const line = document.querySelector('.board-laser-overlay polyline[points]')
+      if (!line || line.getBBox().width < 20) return false
+      const rect = line.getBoundingClientRect()
+      return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }
+    })()`, { label: 'the live board laser spans the plot' })
+    const { data } = await student.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
+    pixels = await student.evaluate(`(async () => {
       const capture = new Image()
-      capture.src = 'data:image/png;base64,' + data
+      capture.src = 'data:image/png;base64,' + ${JSON.stringify(data)}
       await capture.decode()
+      const canvas = document.createElement('canvas')
       canvas.width = capture.width
       canvas.height = capture.height
+      const context = canvas.getContext('2d')
       context.drawImage(capture, 0, 0)
+      const bounds = ${JSON.stringify(bounds)}
       const scale = capture.width / innerWidth
-      const pixels = context.getImageData(
-        Math.floor(${start.x} * scale), Math.floor((${start.y} - 10) * scale),
-        Math.ceil((${end.x - start.x} + 8) * scale), Math.ceil(20 * scale),
+      const x = Math.floor((bounds.left - 5) * scale)
+      const y = Math.floor((bounds.top - 6) * scale)
+      const pixels = context.getImageData(x, y,
+        Math.ceil((bounds.right - bounds.left + 10) * scale),
+        Math.ceil((bounds.bottom - bounds.top + 12) * scale),
       ).data
       let red = 0
       for (let i = 0; i < pixels.length; i += 4) {
         if (pixels[i] > 170 && pixels[i + 1] < 120 && pixels[i + 2] < 120) red += 1
       }
-      maximum = Math.max(maximum, red)
-    }
-    return maximum
-  })()`)
-  report.check('the participant’s native board laser is visible over the opaque plot', pixels >= 5,
-    `${pixels} red pixels in the strongest of ${frames.length} composited frames`)
+      return red
+    })()`)
+  } finally {
+    await student.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...end, button: 'left', buttons: 0, clickCount: 1 })
+  }
+  report.check('the participant’s native board laser is visible over the opaque plot', pixels >= 5, `${pixels} red pixels`)
   await student.waitFor(`!document.querySelector('.board-laser-overlay polyline[points]')`, { label: 'the native board laser fades' })
 }
 
