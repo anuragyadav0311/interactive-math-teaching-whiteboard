@@ -102,7 +102,6 @@ export interface LessonExportResult {
   /** Pasted images referenced by the board whose bytes are not available. */
   missingImages: number
   layout: ExportLayout
-  equationsRepeated?: number
   annotationsUnavailable?: number
   nativeRasterReduced?: boolean
 }
@@ -342,15 +341,6 @@ export async function exportLessonToPdf(
 
   const equationIds = new Set<string>()
   const equationsDrawn = new Set<string>()
-  const repeated = new Set<string>()
-  for (const item of content.equations) {
-    if (!selected(item.bounds)) continue
-    equationIds.add(item.equation.id)
-    if (await compositeEquations(sceneCanvas, [item.equation], toRaster, rasterScale)) {
-      equationsDrawn.add(item.equation.id)
-      if (item.copy) repeated.add(item.equation.id)
-    }
-  }
 
   const annotations = input.graphAnnotations ?? []
   const flat = annotations.filter(isGraphDataAnnotation)
@@ -375,6 +365,20 @@ export async function exportLessonToPdf(
       const result = await compositeGraphs(sceneCanvas, [graph], toRaster, rasterScale, flat)
       graphsIncluded += result.drawn.length
       graphsSkipped += result.failed.length
+    }
+  }
+
+  // Equations are painted *after* the graphs, which is the board's own layer
+  // order: `EquationBoardLayer` is a later sibling of `GraphBoardLayer` and
+  // carries a higher z-index. Drawing them first made every overlapping card
+  // disappear under a graph and forced a duplicate copy into clear space — a
+  // layout the class never saw. The card an equation covers is a card it is
+  // in front of, so it is printed where the board put it.
+  for (const item of content.equations) {
+    if (!selected(item.bounds)) continue
+    equationIds.add(item.equation.id)
+    if (await compositeEquations(sceneCanvas, [item.equation], toRaster, rasterScale)) {
+      equationsDrawn.add(item.equation.id)
     }
   }
 
@@ -458,7 +462,6 @@ export async function exportLessonToPdf(
     pageRange,
     equationsIncluded: equationsDrawn.size,
     equationsSkipped: equationIds.size - equationsDrawn.size,
-    equationsRepeated: repeated.size,
     graphsIncluded,
     graphsSkipped,
     annotationsUnavailable,

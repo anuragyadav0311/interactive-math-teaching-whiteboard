@@ -131,9 +131,6 @@ export function ExportLessonButton({
     if (state.result.layout.reducedResolution || state.result.nativeRasterReduced) {
       warnings.push('The export used a reduced scale to fit the page and rendering limits.')
     }
-    if (state.result.equationsRepeated) {
-      warnings.push(`${state.result.equationsRepeated} covered equation(s) were also printed in clear space.`)
-    }
     if (state.result.annotationsUnavailable) {
       warnings.push(`${state.result.annotationsUnavailable} surface attachment(s) were unavailable in the exported view.`)
     }

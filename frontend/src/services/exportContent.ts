@@ -76,8 +76,8 @@ export function planExportContent(input: {
   sceneCameras?: Readonly<Record<string, SceneCamera>>
 }) {
   const equationSizes = measureEquationCards(input.equations)
-  const originalEquations = input.equations.map((equation) => ({
-    equation, bounds: equationRect(equation, equationSizes.get(equation.id)), copy: false,
+  const equations = input.equations.map((equation) => ({
+    equation, bounds: equationRect(equation, equationSizes.get(equation.id)),
   }))
   const graphs = input.graphs
     .flatMap((graph) => {
@@ -89,15 +89,10 @@ export function planExportContent(input: {
     const bounds = nativeBounds([element])
     return bounds ? [bounds] : []
   })
-  const occupied = [...elements, ...originalEquations.map(({ bounds }) => bounds), ...graphs.map(({ bounds }) => bounds)]
+  const occupied = [...elements, ...equations.map(({ bounds }) => bounds), ...graphs.map(({ bounds }) => bounds)]
 
-  const equations = [...originalEquations]
-  for (const { equation, bounds } of originalEquations) {
-    if (!graphs.some(({ bounds: graph }) => intersect(graph, bounds))) continue
-    const copy = reserve({ ...bounds, minY: bounds.minY + bounds.height + GAP }, occupied)
-    equations.push({ equation: { ...equation, y: equation.y + copy.minY - bounds.minY }, bounds: copy, copy: true })
-  }
-
+  // Equations need no clear-space copy: they are painted above the graphs, so an
+  // overlapping card is legible exactly where the board shows it.
   const supplements = new Map<string, SupplementPlacement>()
   for (const { graph, bounds } of graphs) {
     if (!isScene3DSpec(graph)) continue
