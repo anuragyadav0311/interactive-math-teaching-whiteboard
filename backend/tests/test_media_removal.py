@@ -12,7 +12,7 @@ import pytest
 from app.websocket.router import SUPPORTED_CLIENT_EVENTS
 
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
-from ws_helpers import room_socket
+from ws_helpers import room_socket, receive_json_within
 
 REMOVED_MEDIA_EVENTS = [
     ("AUDIO_STATE", {"micEnabled": True}),
@@ -37,7 +37,7 @@ def _student(client: TestClient, name: str, email: str) -> dict:
 
 def _receive_until(ws, target: str, tries: int = 12) -> dict:
     for _ in range(tries):
-        message = ws.receive_json()
+        message = receive_json_within(ws)
         if message.get("type") == target:
             return message
     raise AssertionError(f"did not receive {target}")

@@ -16,17 +16,9 @@ import time
 from fastapi.testclient import TestClient
 
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
-from ws_helpers import room_socket
+from ws_helpers import room_socket, receive_until_type as _receive_until_type, receive_json_within
 
 CURSOR_UPDATE = "CURSOR_UPDATE"
-
-
-def _receive_until_type(ws, target_type: str, limit: int = 20) -> dict:
-    for _ in range(limit):
-        msg = ws.receive_json()
-        if msg.get("type") == target_type:
-            return msg
-    raise AssertionError(f"Did not receive event of type {target_type}")
 
 
 def _setup_room(client: TestClient, *, label: str):
@@ -154,11 +146,11 @@ def test_waiting_student_cannot_emit_a_cursor(client: TestClient) -> None:
     join_with_invite(client, room["room_code"], owner["access_token"], outsider["access_token"])
 
     with room_socket(client, room["room_code"], outsider["access_token"]) as waiting_ws:
-        first = waiting_ws.receive_json()
+        first = receive_json_within(waiting_ws)
         assert first["type"] == "WAITING_STATUS"
         waiting_ws.send_json(
             {"type": "CURSOR_MOVE", "roomId": room["room_code"], "payload": {"x": 1, "y": 1}}
         )
-        reply = waiting_ws.receive_json()
+        reply = receive_json_within(waiting_ws)
         assert reply["type"] == "ERROR"
         assert reply["payload"]["code"] == "WAITING_ADMISSION"

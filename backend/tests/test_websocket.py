@@ -3,7 +3,7 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 from api_helpers import join_with_invite, register_account
-from ws_helpers import issue_ticket, room_socket
+from ws_helpers import issue_ticket, room_socket, receive_until_type as _receive_until_type, receive_json_within
 
 
 def _register_user(
@@ -18,14 +18,6 @@ def _register_user(
     # ``register_account`` ignores it.
     data = register_account(client, name=name, email=email, role=role)
     return data["user"]["id"], data["access_token"]
-
-
-def _receive_until_type(ws, target_type: str) -> dict:
-    for _ in range(10):
-        msg = ws.receive_json()
-        if msg.get("type") == target_type:
-            return msg
-    raise AssertionError(f"Did not receive event of type {target_type}")
 
 
 def test_websocket_rejects_unauthenticated_and_non_members(client: TestClient) -> None:
@@ -54,14 +46,14 @@ def test_websocket_rejects_unauthenticated_and_non_members(client: TestClient) -
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
             ws.send_json({"type": "AUTH", "ticket": "not-a-real-ticket"})
-            ws.receive_json()
+            receive_json_within(ws)
 
     # A valid ticket for a non-member is rejected just the same.
     outsider_ticket = issue_ticket(client, outsider_token)
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
             ws.send_json({"type": "AUTH", "ticket": outsider_ticket})
-            ws.receive_json()
+            receive_json_within(ws)
 
 
 def test_realtime_board_sync_presence_and_permission_enforcement(

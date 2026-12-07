@@ -21,7 +21,7 @@ from api_helpers import (
     join_with_invite,
     register_account,
 )
-from ws_helpers import issue_ticket, room_socket
+from ws_helpers import issue_ticket, room_socket, receive_json_within
 
 
 def _teacher(client: TestClient, name: str, email: str) -> dict:
@@ -34,7 +34,7 @@ def _student(client: TestClient, name: str, email: str) -> dict:
 
 def _until(ws, target: str, tries: int = 15) -> dict:
     for _ in range(tries):
-        message = ws.receive_json()
+        message = receive_json_within(ws)
         if message.get("type") == target:
             return message
     raise AssertionError(f"did not receive {target}")
@@ -130,7 +130,7 @@ def test_socket_uses_a_single_use_ticket_and_never_a_url_token(
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/rooms/{code}") as ws:
             ws.send_json({"type": "AUTH", "ticket": ticket})
-            ws.receive_json()
+            receive_json_within(ws)
 
 
 # ---------------------------------------------------------------------------

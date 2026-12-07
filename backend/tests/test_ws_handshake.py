@@ -8,7 +8,7 @@ from starlette.websockets import WebSocketDisconnect
 from app.auth import ws_tickets
 
 from api_helpers import join_with_invite, register_account
-from ws_helpers import auth_headers, issue_ticket, room_socket
+from ws_helpers import auth_headers, issue_ticket, room_socket, receive_json_within
 
 PASSWORD = "StrongPassword123!"
 
@@ -30,7 +30,7 @@ def _create_room(client: TestClient, token: str) -> str:
 
 def _receive_until(ws, target: str) -> dict:
     for _ in range(12):
-        message = ws.receive_json()
+        message = receive_json_within(ws)
         if message.get("type") == target:
             return message
     raise AssertionError(f"did not receive {target}")
@@ -77,7 +77,7 @@ def test_jwt_in_query_string_no_longer_authenticates(client: TestClient) -> None
         with client.websocket_connect(f"/ws/rooms/{room_code}?token={token}") as ws:
             # No AUTH frame follows, so the server refuses the connection.
             ws.send_json({"type": "PING"})
-            ws.receive_json()
+            receive_json_within(ws)
 
 
 def test_missing_ticket_is_rejected(client: TestClient) -> None:
@@ -88,12 +88,12 @@ def test_missing_ticket_is_rejected(client: TestClient) -> None:
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
             ws.send_json({"type": "AUTH"})
-            ws.receive_json()
+            receive_json_within(ws)
 
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
             ws.send_json({"type": "AUTH", "ticket": ""})
-            ws.receive_json()
+            receive_json_within(ws)
 
 
 def test_unknown_ticket_is_rejected(client: TestClient) -> None:
@@ -104,7 +104,7 @@ def test_unknown_ticket_is_rejected(client: TestClient) -> None:
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
             ws.send_json({"type": "AUTH", "ticket": "definitely-not-a-ticket"})
-            ws.receive_json()
+            receive_json_within(ws)
 
 
 def test_expired_ticket_is_rejected(
@@ -122,7 +122,7 @@ def test_expired_ticket_is_rejected(
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
             ws.send_json({"type": "AUTH", "ticket": ticket})
-            ws.receive_json()
+            receive_json_within(ws)
 
 
 def test_ticket_is_single_use(client: TestClient) -> None:
@@ -139,7 +139,7 @@ def test_ticket_is_single_use(client: TestClient) -> None:
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
             ws.send_json({"type": "AUTH", "ticket": ticket})
-            ws.receive_json()
+            receive_json_within(ws)
 
 
 def test_consumed_ticket_cannot_open_a_second_room(client: TestClient) -> None:
@@ -157,7 +157,7 @@ def test_consumed_ticket_cannot_open_a_second_room(client: TestClient) -> None:
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/rooms/{room_b}") as ws:
             ws.send_json({"type": "AUTH", "ticket": ticket})
-            ws.receive_json()
+            receive_json_within(ws)
 
 
 # ---------------------------------------------------------------------------

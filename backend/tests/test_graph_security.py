@@ -17,21 +17,13 @@ from api_helpers import (
     register_account,
 )
 from graph_helpers import graph_spec
-from ws_helpers import room_socket
+from ws_helpers import room_socket, receive_until_type as _receive_until_type
 
 
 def _educator(client: TestClient, label: str) -> dict:
     return register_account(
         client, name="Owner", email=f"graph_sec_{label}@mathclass.edu", role="EDUCATOR"
     )
-
-
-def _receive_until_type(ws, target: str, *, limit: int = 20) -> dict:
-    for _ in range(limit):
-        message = ws.receive_json()
-        if message.get("type") == target:
-            return message
-    raise AssertionError(f"did not receive {target}")
 
 
 def test_a_non_member_cannot_read_another_rooms_graphs(client: TestClient) -> None:

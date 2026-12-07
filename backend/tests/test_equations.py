@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from api_helpers import join_with_invite, register_account
-from ws_helpers import room_socket
+from ws_helpers import room_socket, receive_until_type as _receive_until_type
 
 
 def _register_user(
@@ -14,14 +14,6 @@ def _register_user(
     # Public registration yields a STUDENT; teachers are provisioned separately.
     data = register_account(client, name=name, email=email, role=role)
     return data["user"]["id"], data["access_token"]
-
-
-def _receive_until_type(ws, target_type: str) -> dict:
-    for _ in range(15):
-        msg = ws.receive_json()
-        if msg.get("type") == target_type:
-            return msg
-    raise AssertionError(f"Did not receive event of type {target_type}")
 
 
 def test_validate_equation_endpoint(client: TestClient) -> None:

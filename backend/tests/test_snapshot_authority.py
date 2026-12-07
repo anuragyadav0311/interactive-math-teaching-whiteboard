@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.websocket.manager import room_manager
 
 from api_helpers import auth_headers, create_room, register_account
-from ws_helpers import room_socket
+from ws_helpers import room_socket, receive_json_within
 
 
 def _teacher(client: TestClient, name: str, email: str) -> dict:
@@ -19,7 +19,7 @@ def _teacher(client: TestClient, name: str, email: str) -> dict:
 
 def _receive_until(ws, target: str, tries: int = 15) -> dict:
     for _ in range(tries):
-        message = ws.receive_json()
+        message = receive_json_within(ws)
         if message.get("type") == target:
             return message
     raise AssertionError(f"did not receive {target}")

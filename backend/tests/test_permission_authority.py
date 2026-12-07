@@ -8,7 +8,7 @@ student through grant → write → revoke → read-only.
 from fastapi.testclient import TestClient
 
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
-from ws_helpers import issue_ticket, room_socket
+from ws_helpers import issue_ticket, receive_json_within, receive_until_type, room_socket
 
 
 def _room_with_two_students(client: TestClient):
@@ -41,17 +41,15 @@ def _patch(client, room_code, user_id, token, payload):
 
 
 def _receive(ws, target, limit=25):
-    for _ in range(limit):
-        msg = ws.receive_json()
-        if msg.get("type") == target:
-            return msg
-    raise AssertionError(f"no {target}")
+    # Bounded: an authorization regression makes the expected event never arrive,
+    # and an unbounded read turns that into a hung job instead of a red test.
+    return receive_until_type(ws, target, limit=limit)
 
 
 def _receive_hand_for(ws, user_id, limit=25):
     """The queue is republished on connect too, so skip the empty broadcast."""
     for _ in range(limit):
-        msg = ws.receive_json()
+        msg = receive_json_within(ws)
         if msg.get("type") != "HAND_STATE":
             continue
         if any(item["userId"] == user_id for item in msg["payload"]["requests"]):
@@ -385,5 +383,5 @@ def test_a_waiting_student_cannot_read_the_board_or_signal(client: TestClient) -
     with client.websocket_connect(f"/ws/rooms/{room['room_code']}") as websocket:
         ticket = issue_ticket(client, waiting["access_token"])
         websocket.send_json({"type": "AUTH", "ticket": ticket})
-        message = websocket.receive_json()
+        message = receive_json_within(websocket)
         assert message["type"] == "WAITING_STATUS"

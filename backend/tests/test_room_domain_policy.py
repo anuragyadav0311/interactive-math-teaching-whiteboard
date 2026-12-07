@@ -21,7 +21,7 @@ from app.database.models import User
 from app.email import delivery as email_delivery
 from app.email.delivery import DeliveryConfig
 from app.email.verification import issue_token
-from ws_helpers import room_socket
+from ws_helpers import room_socket, receive_json_within
 
 PASSWORD = "StrongPassword123!"
 
@@ -438,7 +438,7 @@ def test_a_waiting_participant_outside_the_policy_cannot_open_a_socket(
 
     with pytest.raises(WebSocketDisconnect):
         with room_socket(client, room["room_code"], guest["access_token"]) as ws:
-            ws.receive_json()
+            receive_json_within(ws)
 
 
 def test_a_restriction_in_one_room_does_not_follow_the_account(
@@ -525,7 +525,7 @@ def test_an_admitted_member_reconnects_after_the_policy_tightens(
     )
 
     with room_socket(client, room["room_code"], guest["access_token"]) as ws:
-        assert ws.receive_json()["type"] == "BOARD_SNAPSHOT"
+        assert receive_json_within(ws)["type"] == "BOARD_SNAPSHOT"
 
 
 def test_the_host_opens_their_own_restricted_room_over_the_socket(
@@ -541,7 +541,7 @@ def test_the_host_opens_their_own_restricted_room_over_the_socket(
     )
 
     with room_socket(client, room["room_code"], host["access_token"]) as ws:
-        assert ws.receive_json()["type"] == "BOARD_SNAPSHOT"
+        assert receive_json_within(ws)["type"] == "BOARD_SNAPSHOT"
 
 
 def test_a_restriction_accepts_the_accounts_domain_spelled_differently(

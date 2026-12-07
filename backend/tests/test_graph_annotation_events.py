@@ -14,15 +14,7 @@ from fastapi.testclient import TestClient
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
 from app.core import limits
 from graph_helpers import curve, graph_spec
-from ws_helpers import room_socket
-
-
-def _receive_until_type(ws, target_type: str, *, limit: int = 30) -> dict:
-    for _ in range(limit):
-        message = ws.receive_json()
-        if message.get("type") == target_type:
-            return message
-    raise AssertionError(f"Did not receive event of type {target_type}")
+from ws_helpers import room_socket, receive_until_type as _receive_until_type, receive_json_within
 
 
 def _setup(client: TestClient, *, admit: bool = True):
@@ -328,7 +320,7 @@ def test_deleting_a_graph_takes_its_annotations_with_it(client: TestClient) -> N
             assert deleted["payload"]["graphAnnotationRevision"] == 2
             edu_ws.send_json({"type": "BOARD_REQUEST", "payload": {}})
             for _ in range(30):
-                acknowledgment = edu_ws.receive_json()
+                acknowledgment = receive_json_within(edu_ws)
                 if acknowledgment["type"] in {"GRAPH_DELETED", "BOARD_SNAPSHOT"}:
                     break
             assert acknowledgment["type"] == "GRAPH_DELETED"
@@ -413,7 +405,6 @@ def test_annotations_survive_a_reconnect_through_the_snapshot(
         assert snapshot["graphAnnotationRevision"] == 1
 
 
-
 def test_reused_annotation_id_cannot_replace_another_authors_work(client: TestClient) -> None:
     owner, room, writer = _setup(client)
     code = room["room_code"]
@@ -432,7 +423,6 @@ def test_reused_annotation_id_cannot_replace_another_authors_work(client: TestCl
             }})
             items = _snapshot(writer_ws)["graphAnnotations"]
             assert [(item["authorId"], item["color"]) for item in items] == [(owner["user"]["id"], mark["color"])]
-
 
 
 def test_annotation_commands_compare_revisions_and_restore_the_same_id(client: TestClient) -> None:
@@ -462,7 +452,6 @@ def test_annotation_commands_compare_revisions_and_restore_the_same_id(client: T
         items = command(5, "restore", base=3)
         assert items[0]["id"] == mark["id"] and items[0]["revision"] == 4
         assert items[0]["authorId"] == owner["user"]["id"]
-
 
 
 def test_scene_annotations_require_the_actual_surface_and_room(client: TestClient) -> None:

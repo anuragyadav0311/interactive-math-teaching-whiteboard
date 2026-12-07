@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
 from app.core import limits
-from ws_helpers import room_socket
+from ws_helpers import room_socket, receive_until_type as _receive_until_type
 
 
 def new_scene_id() -> str:
@@ -59,14 +59,6 @@ def scene_spec(*, identifier: str | None = None, expression: str = "x^2 + y^2") 
         },
         "placement": {"x": 80, "y": 80, "width": 520, "height": 420, "zIndex": 10},
     }
-
-
-def _receive_until_type(ws, target_type: str, *, limit: int = 30) -> dict:
-    for _ in range(limit):
-        message = ws.receive_json()
-        if message.get("type") == target_type:
-            return message
-    raise AssertionError(f"Did not receive event of type {target_type}")
 
 
 def _setup(client: TestClient):

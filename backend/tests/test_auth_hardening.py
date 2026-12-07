@@ -22,7 +22,7 @@ from app.database.session import init_db
 from app.permissions.service import can_member_write, get_room_member, require_room_host
 
 from api_helpers import join_with_invite, register_account
-from ws_helpers import issue_ticket, room_socket
+from ws_helpers import issue_ticket, room_socket, receive_json_within
 
 PASSWORD = "StrongPassword123!"
 
@@ -170,7 +170,7 @@ def test_logout_invalidates_websocket_session(client: TestClient) -> None:
     room_code = room["room_code"]
 
     with room_socket(client, room_code, token) as ws:
-        assert ws.receive_json()["type"] == "BOARD_SNAPSHOT"
+        assert receive_json_within(ws)["type"] == "BOARD_SNAPSHOT"
 
     # A ticket handed out before logout must not survive it.
     stale_ticket = issue_ticket(client, token)
@@ -180,7 +180,7 @@ def test_logout_invalidates_websocket_session(client: TestClient) -> None:
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
             ws.send_json({"type": "AUTH", "ticket": stale_ticket})
-            ws.receive_json()
+            receive_json_within(ws)
 
     # A revoked token also cannot mint a new ticket.
     assert client.post("/auth/ws-ticket", headers=_auth(token)).status_code == 401

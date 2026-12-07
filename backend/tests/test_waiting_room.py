@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from api_helpers import join_with_invite, register_account
-from ws_helpers import room_socket
+from ws_helpers import room_socket, receive_until_type as _receive_until_type, receive_json_within
 
 
 def _register_user(
@@ -14,14 +14,6 @@ def _register_user(
     # Public registration yields a STUDENT; teachers are provisioned separately.
     data = register_account(client, name=name, email=email, role=role)
     return data["user"]["id"], data["access_token"]
-
-
-def _receive_until_type(ws, target_type: str) -> dict:
-    for _ in range(10):
-        msg = ws.receive_json()
-        if msg.get("type") == target_type:
-            return msg
-    raise AssertionError(f"Did not receive event of type {target_type}")
 
 
 def test_waiting_room_admission_removal_and_rejoin_cycle(client: TestClient) -> None:
@@ -67,7 +59,7 @@ def test_waiting_room_admission_removal_and_rejoin_cycle(client: TestClient) -> 
 
     # Waiting student's WebSocket is quarantined in waiting bucket (no BOARD_SNAPSHOT)
     with room_socket(client, room_code, stu_token) as wait_ws:
-        waiting_msg = wait_ws.receive_json()
+        waiting_msg = receive_json_within(wait_ws)
         assert waiting_msg["type"] == "WAITING_STATUS"
         assert waiting_msg["payload"]["status"] == "WAITING"
 
@@ -79,7 +71,7 @@ def test_waiting_room_admission_removal_and_rejoin_cycle(client: TestClient) -> 
                 "payload": {"elements": [{"id": "bad"}]},
             }
         )
-        err_msg = wait_ws.receive_json()
+        err_msg = receive_json_within(wait_ws)
         assert err_msg["type"] == "ERROR"
         assert err_msg["payload"]["code"] == "WAITING_ADMISSION"
 

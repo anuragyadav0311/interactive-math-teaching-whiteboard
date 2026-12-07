@@ -8,7 +8,7 @@ import pytest
 from app.core import limits
 
 from api_helpers import join_with_invite, register_account
-from ws_helpers import auth_headers, room_socket
+from ws_helpers import auth_headers, room_socket, receive_json_within
 
 PASSWORD = "StrongPassword123!"
 
@@ -62,7 +62,7 @@ def _create_room(client: TestClient, token: str, name: str = "Limits Room") -> s
 
 def _receive_until(ws, target: str, tries: int = 15) -> dict:
     for _ in range(tries):
-        message = ws.receive_json()
+        message = receive_json_within(ws)
         if message.get("type") == target:
             return message
     raise AssertionError(f"did not receive {target}")
@@ -111,7 +111,7 @@ def test_sustained_message_flood_is_rate_limited(
 
         codes: list[str] = []
         for _ in range(sent):
-            message = ws.receive_json()
+            message = receive_json_within(ws)
             if message["type"] == "ERROR":
                 codes.append(message["payload"]["code"])
             if message["type"] == "PONG":
@@ -146,7 +146,7 @@ def test_waiting_room_frames_are_also_limited(
 
         seen: list[str] = []
         for _ in range(sent):
-            message = ws.receive_json()
+            message = receive_json_within(ws)
             if message["type"] == "ERROR":
                 seen.append(message["payload"]["code"])
             elif message["type"] == "PONG":
@@ -376,7 +376,7 @@ def test_room_state_cannot_grow_past_its_budget(
         rejections = 0
         equations: list[dict] = []
         while True:
-            message = ws.receive_json()
+            message = receive_json_within(ws)
             if message["type"] == "ERROR":
                 assert message["payload"]["code"] == "ROOM_STATE_LIMIT_EXCEEDED"
                 rejections += 1

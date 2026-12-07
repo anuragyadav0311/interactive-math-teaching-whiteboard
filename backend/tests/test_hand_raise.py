@@ -12,17 +12,9 @@ The contract under test:
 from fastapi.testclient import TestClient
 
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
-from ws_helpers import room_socket
+from ws_helpers import room_socket, receive_until_type as _receive_until_type, receive_json_within
 
 HAND_STATE = "HAND_STATE"
-
-
-def _receive_until_type(ws, target_type: str, limit: int = 20) -> dict:
-    for _ in range(limit):
-        msg = ws.receive_json()
-        if msg.get("type") == target_type:
-            return msg
-    raise AssertionError(f"Did not receive event of type {target_type}")
 
 
 def _setup_room(client: TestClient, *, label: str):
@@ -293,9 +285,9 @@ def test_waiting_student_never_sees_requests(client: TestClient) -> None:
 
     with room_socket(client, room["room_code"], outsider["access_token"]) as waiting_ws:
         # The waiting socket gets its status, not the room's request queue.
-        first = waiting_ws.receive_json()
+        first = receive_json_within(waiting_ws)
         assert first["type"] in {"WAITING_STATUS", "ERROR"}
         waiting_ws.send_json({"type": "RAISE_HAND", "roomId": room["room_code"], "payload": {}})
-        reply = waiting_ws.receive_json()
+        reply = receive_json_within(waiting_ws)
         assert reply["type"] in {"WAITING_STATUS", "ERROR"}
         assert reply["type"] != HAND_STATE

@@ -12,15 +12,7 @@ These cover the parts of M5 that only appear with more than one participant:
 from fastapi.testclient import TestClient
 
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
-from ws_helpers import room_socket
-
-
-def _receive_until_type(ws, target_type: str, limit: int = 30) -> dict:
-    for _ in range(limit):
-        msg = ws.receive_json()
-        if msg.get("type") == target_type:
-            return msg
-    raise AssertionError(f"Did not receive event of type {target_type}")
+from ws_helpers import room_socket, receive_until_type as _receive_until_type
 
 
 def _setup(client: TestClient, *, label: str, student_count: int = 2):

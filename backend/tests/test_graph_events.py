@@ -11,15 +11,7 @@ from fastapi.testclient import TestClient
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
 from app.core import limits
 from graph_helpers import curve, graph_spec, new_graph_id
-from ws_helpers import room_socket
-
-
-def _receive_until_type(ws, target_type: str, *, limit: int = 20) -> dict:
-    for _ in range(limit):
-        message = ws.receive_json()
-        if message.get("type") == target_type:
-            return message
-    raise AssertionError(f"Did not receive event of type {target_type}")
+from ws_helpers import room_socket, receive_until_type as _receive_until_type
 
 
 def _setup(client: TestClient, *, admit: bool = True):
