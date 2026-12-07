@@ -1,0 +1,55 @@
+{
+  "generatedAt": "2026-12-07T14:53:21.384Z",
+  "pages": {
+    "board": {
+      "pageCount": 3,
+      "estimate": 3,
+      "boardPageCount": 3,
+      "pdfMetadataPages": 3,
+      "skippedItems": 0
+    },
+    "current-view": {
+      "pageCount": 1,
+      "estimate": 1,
+      "boardPageCount": 1,
+      "pdfMetadataPages": 1,
+      "skippedItems": 0
+    },
+    "page-2": {
+      "pageCount": 1,
+      "estimate": 3,
+      "boardPageCount": 3,
+      "pdfMetadataPages": 1,
+      "skippedItems": 0
+    },
+    "overlap": {
+      "pageCount": 1,
+      "estimate": 1,
+      "boardPageCount": 1,
+      "pdfMetadataPages": 1,
+      "skippedItems": 0
+    },
+    "equation-alone": {
+      "pageCount": 1,
+      "estimate": 1,
+      "boardPageCount": 1,
+      "pdfMetadataPages": 1,
+      "skippedItems": 0
+    }
+  },
+  "ink": {
+    "board page 1 — durable 2D data-space ink (magenta px)": 1600,
+    "board page 1 — rotated native rectangle (blue px)": 4001,
+    "board page 1 — overlapping equation, painted over the graph (green px)": 79,
+    "board page 2 — durable 3D surface marks (green px)": 161,
+    "board page 2 — 2D ink crossing the page seam (magenta px)": 275,
+    "board page 3 — rotated rectangle at the far end (orange px)": 6365,
+    "current view — 2D ink (magenta px)": 427,
+    "current view — 3D surface marks (green px)": 307,
+    "selected page 2 — 3D surface marks (green px)": 161,
+    "selected page 2 — page-3 rectangle absent (orange px)": 0,
+    "overlap — equation ink with a graph card over it (green px)": 851,
+    "equation alone — same card, nothing over it (green px)": 3774
+  },
+  "immutable": true
+}
