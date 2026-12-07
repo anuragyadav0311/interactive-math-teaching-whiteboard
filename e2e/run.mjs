@@ -18,6 +18,7 @@
 
 import { Stack, apiRequest } from './lib/stack.mjs'
 import { runAnnotationSuite } from './annotations.spec.mjs'
+import { runSceneAnnotationSuite } from './scene-annotations.spec.mjs'
 import { runGraph3DSuite } from './graph3d.spec.mjs'
 import { runGraphSuite } from './graph.spec.mjs'
 import { runHostingSuite } from './hosting.spec.mjs'
@@ -156,6 +157,11 @@ async function main() {
       teacherToken: hostAuth.access_token,
       studentToken: participantAuth.access_token,
       room: sceneRoom,
+    })
+
+    await runSceneAnnotationSuite({
+      stack, report, teacherToken: hostAuth.access_token,
+      studentToken: participantAuth.access_token, studentId: participantAuth.user.id,
     })
 
     // A second room for the annotation scenarios, created after the graph suite
