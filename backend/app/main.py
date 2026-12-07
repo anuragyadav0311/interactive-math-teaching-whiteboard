@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -17,11 +18,18 @@ from app.lessons.router import router as lessons_router
 from app.rooms.router import router as rooms_router
 from app.websocket.router import router as websocket_router
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     configure_logging()
     init_db()
+    # One startup line so an operator can see which delivery path is live without
+    # reading the environment. Redacted by construction: no username, no password.
+    from app.email import delivery as email_delivery
+
+    logger.info("email delivery: %s", email_delivery.health_report()["detail"])
     yield
 
 
@@ -73,3 +81,16 @@ async def _validation_error_handler(request: Request, exc: RequestValidationErro
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/health/email")
+def email_health(probe: bool = False) -> dict[str, str]:
+    """Delivery configuration, and optionally one bounded relay probe.
+
+    Never reports a credential, a hostname of internal infrastructure, or an SMTP
+    banner. ``probe=true`` costs one connection with the configured timeout, so
+    the default answer is free and safe to poll.
+    """
+    from app.email import delivery as email_delivery
+
+    return email_delivery.health_report(probe=probe)

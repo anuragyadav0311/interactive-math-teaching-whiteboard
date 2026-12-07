@@ -100,12 +100,14 @@ def test_docs_enabled_in_development(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_docs_disabled_by_default_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("APP_PUBLIC_BASE_URL", "https://math.example.edu")
     monkeypatch.delenv("ENABLE_API_DOCS", raising=False)
     assert load_settings().docs_enabled is False
 
 
 def test_docs_can_be_forced_on_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("APP_PUBLIC_BASE_URL", "https://math.example.edu")
     monkeypatch.setenv("ENABLE_API_DOCS", "true")
     assert load_settings().docs_enabled is True
 
@@ -113,6 +115,7 @@ def test_docs_can_be_forced_on_in_production(monkeypatch: pytest.MonkeyPatch) ->
 def test_production_app_does_not_serve_docs(monkeypatch: pytest.MonkeyPatch) -> None:
     """Reload config and app under production settings, then inspect the routes."""
     monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("APP_PUBLIC_BASE_URL", "https://math.example.edu")
     monkeypatch.delenv("ENABLE_API_DOCS", raising=False)
 
     import app.core.config as config_module

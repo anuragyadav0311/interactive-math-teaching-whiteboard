@@ -96,6 +96,18 @@ def load_settings() -> Settings:
         "http://localhost:5173,http://127.0.0.1:5173",
     )
     origins = tuple(o.strip() for o in raw_origins.split(",") if o.strip())
+    app_env = os.getenv("APP_ENV", "development").strip().lower() or "development"
+    public_base_url = (
+        (os.getenv("APP_PUBLIC_BASE_URL") or "").strip().rstrip("/")
+        or (origins[0] if origins else "http://localhost:5173")
+    )
+    # A verification link is a credential that leaves the application. In
+    # production it must be an https origin a recipient can actually open; a
+    # loopback or plain-http link would silently lock real users out, so this is
+    # a startup failure rather than a warning nobody reads.
+    from app.email.delivery import validate_public_base_url
+
+    public_base_url = validate_public_base_url(public_base_url, app_env)
     return Settings(
         database_url=os.getenv(
             "DATABASE_URL",
@@ -105,22 +117,17 @@ def load_settings() -> Settings:
         jwt_algorithm="HS256",
         jwt_expire_minutes=_load_jwt_expire_minutes(),
         cors_origins=origins,
-        app_env=os.getenv("APP_ENV", "development").strip().lower() or "development",
+        app_env=app_env,
         # Interactive docs are convenient locally and an information leak in
         # production, so production requires an explicit opt-in.
         docs_enabled=_env_flag(
             "ENABLE_API_DOCS",
-            default=os.getenv("APP_ENV", "development").strip().lower()
-            != "production",
+            default=app_env != "production",
         ),
         # HSTS is only meaningful over TLS; enable it when TLS terminates here
         # or the proxy is known to force HTTPS.
         hsts_enabled=_env_flag("ENABLE_HSTS", default=False),
-        public_base_url=(
-            (os.getenv("APP_PUBLIC_BASE_URL") or "").strip().rstrip("/")
-            or (origins[0] if origins else "http://localhost:5173")
-        ),
+        public_base_url=public_base_url,
     )
-
 
 settings = load_settings()
