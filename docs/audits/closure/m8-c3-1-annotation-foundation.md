@@ -2,7 +2,7 @@
 
 **Starting SHA** `dfe8b74e33db49cfaa3a9a387bf2926229f04443` on `experimental`, verified after fetching and inspecting the clean checkout.
 
-**Implementation SHA** `5bb2de8b93d06a26ef92b8c33b2c2f5b8ca0563a`. This report is a documentation-only follow-up. Its exact commit and hosted workflow are recorded in the delivery message.
+**Implementation SHA** `26e1e7d1dfbc61d329b8c4af64b64273fda3253b`. This report is a documentation-only follow-up. Its exact commit and hosted workflow are recorded in the delivery message.
 
 ## Findings reconciled from both audits
 
@@ -64,7 +64,9 @@ The [primary audit](../m8-closure-audit.md#4-graph-annotation-and-drawing) confi
 - `3cd7da2` `test(whiteboard): sample the painted native laser trail`
 - `c77fb8a` `docs(audit): record M8.C3.1 annotation closure evidence`
 - `5bb2de8` `test(whiteboard): wait for native laser input readiness`
-- `docs(audit): record final browser readiness verification`
+- `16764e8` `docs(audit): record final browser readiness verification`
+- `26e1e7d` `test(whiteboard): focus the participant for native animation`
+- `docs(audit): record foreground animation verification`
 
 - `backend/app/graphs/annotations.py`
 - `backend/app/lessons/service.py`
@@ -103,6 +105,6 @@ are available for a future 3D annotation interface. Bounds on the room's WebSock
 state, stroke points, payload size, and coordinates remain enforced. PDF rendering
 of durable marks is outside M8.C3.1.
 
-The [completed six-job implementation run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47754002631) recorded 120 browser checks. The [deletion acknowledgment run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47754634724) recorded both database suites and the browser suite. Its frontend source assertion expected the cleanup call within the first 700 characters of the event handler. Moving that cleanup before the peer-only logic restored the assertion. A local run of the time-budgeted 3D performance checks failed during concurrent verification and passed on rerun without changing the thresholds. The [first closure workflow](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47755303554) timed out waiting for a paintable trail. The pixel check now waits for the native laser cursor on an exposed canvas and checks geometry while the pointer is still moving. The final completion status is tied to the exact report commit in the delivery message.
+The [completed six-job implementation run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47754002631) recorded 120 browser checks. The [deletion acknowledgment run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47754634724) recorded both database suites and the browser suite. Its frontend source assertion expected the cleanup call within the first 700 characters of the event handler. Moving that cleanup before the peer-only logic restored the assertion. A local run of the time-budgeted 3D performance checks failed during concurrent verification and passed on rerun without changing the thresholds. The [first closure workflow](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47755303554) timed out waiting for a paintable trail. The pixel check now waits for the native laser cursor on an exposed canvas and checks geometry while the pointer is still moving. A [subsequent headless run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47755801662) still produced no live SVG trail, although the local suite saw it. The fixture explicitly focuses the participant tab and waits for visibility before reading the rendered trail. The final completion status is tied to the exact report commit in the delivery message.
 
 **Verdict: PASS** for the M8.C3.1 product acceptance criteria. Existing lesson data and original audit files remain compatible. Closure is gated on the exact report commit's six hosted jobs. The full 3D drawing workflow and PDF fidelity have separate batch criteria.
