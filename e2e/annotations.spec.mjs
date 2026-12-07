@@ -581,6 +581,7 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   const editedId = await checkAnnotationEditing(teacher, student, stack, room, report)
   await checkRevokedGesture(teacher, student, stack, room, teacherToken, participantToken, report)
   await checkBoardInk(teacher, report)
+  await checkBoardTransforms(teacher, report)
   await checkGraphEquationOverlap(teacher, report)
 
   // ------------------------------- 14. reload restores the saved annotations
@@ -770,6 +771,41 @@ async function checkBoardInk(teacher, report) {
   await teacher.evaluate(`document.querySelector('[data-testid="toolbar-selection"]')?.click()`)
 }
 
+async function checkBoardTransforms(teacher, report) {
+  const inkGeometry = `(() => {
+    const card = window.__g.card().getBoundingClientRect()
+    const ink = document.querySelector('[data-board-stroke="ink"]')?.getBoundingClientRect()
+    return ink && { x: card.left, y: card.top, width: card.width, inkX: ink.left, inkY: ink.top, inkWidth: ink.width }
+  })()`
+  const before = await teacher.evaluate(inkGeometry)
+  const start = await teacher.evaluate(`(() => {
+    for (const y of [280, 750, 640, 420]) {
+      for (const x of [1260, 150, 1000, 320]) {
+        if (document.elementFromPoint(x, y)?.matches('canvas.excalidraw__canvas.interactive')) return {x, y}
+      }
+    }
+    return null
+  })()`)
+  if (!before || !start) throw new Error('The board ink or exposed canvas is missing before panning.')
+  const end = { x: start.x - 50, y: start.y + 25 }
+  await teacher.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'middle', buttons: 4, clickCount: 1 })
+  await teacher.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...end, button: 'middle', buttons: 4 })
+  await teacher.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...end, button: 'middle', buttons: 0, clickCount: 1 })
+  await teacher.waitFor(`(${inkGeometry})?.x < ${before.x - 15}`, { label: 'the board pan moves the graph' })
+  const panned = await teacher.evaluate(inkGeometry)
+  report.check('board pan moves native ink and the graph together',
+    Math.abs(panned.inkX - before.inkX - (panned.x - before.x)) <= 2 &&
+    Math.abs(panned.inkY - before.inkY - (panned.y - before.y)) <= 2)
+
+  await teacher.evaluate(`document.querySelector('.zoom-in-button')?.closest('button')?.click()`)
+  await teacher.waitFor(`(${inkGeometry})?.width > ${panned.width + 10}`, { label: 'the board zoom enlarges the graph' })
+  const zoomed = await teacher.evaluate(inkGeometry)
+  report.check('board zoom scales native ink and the graph together',
+    Math.abs(zoomed.width / panned.width - zoomed.inkWidth / panned.inkWidth) < 0.03)
+  await teacher.evaluate(`document.querySelector('.zoom-out-button')?.closest('button')?.click()`)
+  await teacher.waitFor(`Math.abs((${inkGeometry})?.width - ${before.width}) < 1`, { label: 'the board zoom returns to its previous scale' })
+}
+
 async function checkGraphEquationOverlap(teacher, report) {
   await teacher.evaluate('window.__clickText("+ Equation")')
   await teacher.waitFor('document.querySelector("#equation-raw-latex") !== null', { label: 'the equation editor' })
@@ -909,11 +945,31 @@ async function drawMark(page, toolLabel, from, to) {
   await page.waitFor(`window.__g.toolButton(${JSON.stringify(toolLabel)})?.getAttribute("aria-pressed") === "true"`, {
     label: `the ${toolLabel} tool`,
   })
-  const count = await page.evaluate('window.__g.annotations().length')
-  const start = await page.evaluate(`window.__g.at(${from.fx}, ${from.fy})`)
+  const before = await page.evaluate('window.__g.annotations().map((mark) => mark.id)')
+  const start = await page.waitFor(`(() => {
+    const annotation = document.querySelector('.graph-annotation-svg.is-drawing')
+    if (!annotation) return false
+    for (const dy of [0, 0.06, -0.06, 0.12, -0.12]) {
+      const point = window.__g.at(${from.fx}, ${from.fy} + dy)
+      if (document.elementFromPoint(point.x, point.y)?.closest('.graph-annotation-svg') === annotation) return point
+    }
+    return false
+  })()`, { label: `an exposed plot position for the ${toolLabel} tool` })
   const end = await page.evaluate(`window.__g.at(${to.fx}, ${to.fy})`)
-  await page.drag(start, end, 4)
-  await page.waitFor(`window.__g.annotations().length > ${count}`, { label: `the confirmed ${toolLabel} mark` })
+  try {
+    await page.drag(start, end, 4)
+    await page.waitFor(`window.__g.annotations().some((mark) =>
+      mark.kind === ${JSON.stringify(toolLabel.toLowerCase())} && !${JSON.stringify(before)}.includes(mark.id))`, {
+      label: `the confirmed ${toolLabel} mark`,
+    })
+  } catch (error) {
+    const details = await page.evaluate(`({
+      drawn: window.__g.annotations().map((mark) => mark.kind),
+      notice: document.querySelector('.board-sync-notice')?.textContent,
+      hit: document.elementFromPoint(${start.x}, ${start.y})?.getAttribute('class'),
+    })`)
+    throw new Error(`${error.message}. Browser state: ${JSON.stringify(details)}`)
+  }
 }
 
 /**
