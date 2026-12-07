@@ -2,7 +2,7 @@
 
 **Starting SHA** `dfe8b74e33db49cfaa3a9a387bf2926229f04443` on `experimental`, verified after fetching and inspecting the clean checkout.
 
-**Implementation SHA** `3cd7da2de8fd1bc7ad1090d075099c5ac5be0d70`. This report is a documentation-only follow-up. Its exact commit and hosted workflow are recorded in the delivery message.
+**Implementation SHA** `5bb2de8b93d06a26ef92b8c33b2c2f5b8ca0563a`. This report is a documentation-only follow-up. Its exact commit and hosted workflow are recorded in the delivery message.
 
 ## Findings reconciled from both audits
 
@@ -46,7 +46,7 @@ The [primary audit](../m8-closure-audit.md#4-graph-annotation-and-drawing) confi
 | Frontend | `npm test`, **1,479 passed** in 65 files |
 | Lint, type-check and production | `npm run lint` and `npm run build` passed, including `tsc -b`. Existing React lint and bundle size warnings |
 | Lockfile consistency | `npm ci --prefer-offline` passed in a clean directory. `uv pip sync --offline --dry-run --require-hashes` verified 37 packages. Both tracked lockfiles are unchanged |
-| Full browser | `node e2e/run.mjs` from an isolated checkout. **120/120** passed after the persisted deletion fix. The added native laser pixel regression then passed in a dedicated Chrome run. The final workflow runs both together. |
+| Full browser | `node e2e/run.mjs` from an isolated checkout. **120/120** passed after the persisted deletion fix, then **121/121** passed with the native laser pixel regression. |
 
 ## Commits and files
 
@@ -62,7 +62,9 @@ The [primary audit](../m8-closure-audit.md#4-graph-annotation-and-drawing) confi
 - `1b3ac0c` `fix(annotations): confirm graph deletion and persist its cascade`
 - `9817b4f` `fix(whiteboard): keep the native laser visible over graphs`
 - `3cd7da2` `test(whiteboard): sample the painted native laser trail`
-- `docs(audit): record M8.C3.1 annotation closure evidence`
+- `c77fb8a` `docs(audit): record M8.C3.1 annotation closure evidence`
+- `5bb2de8` `test(whiteboard): wait for native laser input readiness`
+- `docs(audit): record final browser readiness verification`
 
 - `backend/app/graphs/annotations.py`
 - `backend/app/lessons/service.py`
@@ -101,6 +103,6 @@ are available for a future 3D annotation interface. Bounds on the room's WebSock
 state, stroke points, payload size, and coordinates remain enforced. PDF rendering
 of durable marks is outside M8.C3.1.
 
-The [completed six-job implementation run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47754002631) recorded 120 browser checks. The [deletion acknowledgment run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47754634724) recorded both database suites and the browser suite. Its frontend source assertion expected the cleanup call within the first 700 characters of the event handler. Moving that cleanup before the peer-only logic restored the assertion. A local run of the time-budgeted 3D performance checks failed during concurrent verification and passed on rerun without changing the thresholds. The final completion status is tied to the exact report commit in the delivery message.
+The [completed six-job implementation run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47754002631) recorded 120 browser checks. The [deletion acknowledgment run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47754634724) recorded both database suites and the browser suite. Its frontend source assertion expected the cleanup call within the first 700 characters of the event handler. Moving that cleanup before the peer-only logic restored the assertion. A local run of the time-budgeted 3D performance checks failed during concurrent verification and passed on rerun without changing the thresholds. The [first closure workflow](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/47755303554) timed out waiting for a paintable trail. The pixel check now waits for the native laser cursor on an exposed canvas and checks geometry while the pointer is still moving. The final completion status is tied to the exact report commit in the delivery message.
 
 **Verdict: PASS** for the M8.C3.1 product acceptance criteria. Existing lesson data and original audit files remain compatible. Closure is gated on the exact report commit's six hosted jobs. The full 3D drawing workflow and PDF fidelity have separate batch criteria.
