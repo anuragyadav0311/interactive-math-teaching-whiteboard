@@ -7,16 +7,19 @@ const MAX_TRAIL_POINTS = 100
 export function BoardLaserOverlay({
   api,
   enabled,
+  pointerOnly,
 }: {
   api: ExcalidrawImperativeAPI | null
   enabled: boolean
+  pointerOnly: boolean
 }) {
   const trail = useRef<SVGPolylineElement>(null)
 
   useEffect(() => {
     const line = trail.current
     const host = line?.ownerSVGElement?.parentElement
-    if (!api || !enabled || !line || !host) return
+    if (!enabled || !line || !host) return
+    const isLaserActive = () => pointerOnly || api?.getAppState().activeTool.type === 'laser'
 
     const points: { x: number; y: number; time: number }[] = []
     let pointerId: number | null = null
@@ -45,14 +48,14 @@ export function BoardLaserOverlay({
 
     const start = (event: PointerEvent) => {
       if (event.button !== 0 || !(event.target instanceof HTMLCanvasElement) ||
-        !event.target.matches('.excalidraw__canvas.interactive') || api.getAppState().activeTool.type !== 'laser') return
+        !event.target.matches('.excalidraw__canvas.interactive') || !isLaserActive()) return
       clear()
       pointerId = event.pointerId
       paint(event)
     }
     const move = (event: PointerEvent) => {
       if (pointerId !== event.pointerId) return
-      if (api.getAppState().activeTool.type !== 'laser') return clear()
+      if (!isLaserActive()) return clear()
       paint(event)
     }
     const finish = (event: PointerEvent) => {
@@ -72,7 +75,7 @@ export function BoardLaserOverlay({
       window.removeEventListener('pointercancel', finish, true)
       clear()
     }
-  }, [api, enabled])
+  }, [api, enabled, pointerOnly])
 
   return (
     <svg className="board-laser-overlay" aria-hidden="true">

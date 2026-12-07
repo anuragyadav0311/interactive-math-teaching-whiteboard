@@ -666,7 +666,7 @@ async function checkNativeBoardLaser(student, report) {
     if (!document.querySelector('.whiteboard.is-pointer-mode .SVGLayer')) return false
     for (const y of [0.52, 0.62, 0.42]) {
       const start = window.__g.at(0.34, y)
-      const end = window.__g.at(0.72, y)
+      const end = window.__g.at(0.72, y + 0.07)
       const canvas = document.elementFromPoint(start.x, start.y)
       if (canvas?.matches('canvas.excalidraw__canvas.interactive') &&
           canvas === document.elementFromPoint(end.x, end.y) &&
@@ -679,15 +679,20 @@ async function checkNativeBoardLaser(student, report) {
   try {
     const boundsDuringDrag = student.waitFor(`(() => {
       const line = document.querySelector('.board-laser-overlay polyline[points]')
-      if (!line || line.getBBox().width < 20) return false
-      const rect = line.getBoundingClientRect()
-      return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }
+      const points = line?.points
+      if (!points || points.numberOfItems < 2) return false
+      const first = points.getItem(0)
+      const last = points.getItem(points.numberOfItems - 1)
+      if (last.x - first.x < 20) return false
+      const svg = line.ownerSVGElement.getBoundingClientRect()
+      return { left: svg.left + first.x, top: svg.top + first.y,
+        right: svg.left + last.x, bottom: svg.top + last.y }
     })()`, { label: 'the live board laser spans the plot', intervalMs: 16, timeoutMs: 5_000 })
     // Queue the browser inputs in order without one protocol round trip per
     // point. Slow runners can otherwise let a live trail expire between points.
     const moves = Array.from({ length: 12 }, (_, index) => student.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved', x: start.x + (end.x - start.x) * (index + 1) / 12,
-      y: start.y, button: 'left', buttons: 1,
+      y: start.y + (end.y - start.y) * (index + 1) / 12, button: 'left', buttons: 1,
     }))
     const [bounds] = await Promise.all([boundsDuringDrag, ...moves])
     const { data } = await student.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
