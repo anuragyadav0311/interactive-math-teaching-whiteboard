@@ -187,6 +187,29 @@ export async function runNavigationSuite({ stack, report }) {
         Math.abs(orthoBack.ink - orthoBefore.ink) / Math.max(1, orthoBefore.ink) < 0.12,
         `${orthoAfter.ink} → ${orthoBack.ink} painted pixels (started at ${orthoBefore.ink})`,
       )
+
+      // The visible control reaches the same renderer method as the wheel.
+      const beforeButton = await inkStats(page, clip)
+      await page.evaluate(`document.querySelector('[aria-label="Zoom in"]')?.click()`)
+      await sleep(500)
+      await page.evaluate(`document.querySelector('[aria-label="Zoom in"]')?.click()`)
+      await sleep(700)
+      const afterButton = await inkStats(page, clip)
+      report.check(
+        'the visible zoom button zooms the 3D card',
+        Math.abs(afterButton.ink - beforeButton.ink) / Math.max(1, beforeButton.ink) > 0.05,
+        `${beforeButton.ink} → ${afterButton.ink} painted pixels`,
+      )
+
+      // And the Fit control brings it back to a framed view.
+      await page.evaluate(`document.querySelector('[aria-label="Fit the 3D scene to its range"]')?.click()`)
+      await sleep(800)
+      const afterFit = await inkStats(page, clip)
+      report.check(
+        'the Fit control reframes the 3D scene',
+        afterFit.ink !== afterButton.ink,
+        `${afterButton.ink} → ${afterFit.ink} painted pixels`,
+      )
     } finally {
       await page.close()
     }

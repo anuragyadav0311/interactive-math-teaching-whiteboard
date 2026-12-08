@@ -336,6 +336,48 @@ export function Graph3DCard({
           >
             {projection === 'perspective' ? 'Persp' : 'Ortho'}
           </button>
+          {/*
+            Visible zoom. The wheel, the keyboard and a pinch all reach the same
+            renderer method, but a control you can see is how someone discovers
+            that a 3D card zooms at all — and it is the only way to zoom without
+            a wheel or a second finger.
+          */}
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label="Zoom in"
+            title="Zoom in (or press +)"
+            onClick={() => controls.current?.zoomBy(1 / 1.2)}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label="Zoom out"
+            title="Zoom out (or press −)"
+            onClick={() => controls.current?.zoomBy(1.2)}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label="Fit the 3D scene to its range"
+            title="Frame the whole scene"
+            onClick={() => controls.current?.fitToScene()}
+          >
+            Fit
+          </button>
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label="Reset the 3D camera"
+            title="Reset to the starting camera (or press 0)"
+            onClick={() => controls.current?.resetCamera()}
+          >
+            Reset
+          </button>
           {canShareView && onShareView && (
             <button
               type="button"
