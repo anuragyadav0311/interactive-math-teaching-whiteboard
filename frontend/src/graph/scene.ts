@@ -112,19 +112,36 @@ function dashArray(dash: string | undefined): string | undefined {
   return undefined
 }
 
-export function buildScene(
-  spec: GraphSpec,
-  sampled: SampledGraph,
-  size: { width: number; height: number },
-): GraphScene {
+/**
+ * The plotting rectangle inside a card of this size.
+ *
+ * Exported because the fit calculation must use the same inner box the renderer
+ * uses. Fitting against the outer card size — which is what "fit" did before —
+ * leaves the axis margins unaccounted for, so the fitted view is wrong by
+ * exactly the padding.
+ */
+export function plotBoxFor(size: { width: number; height: number }): {
+  x: number
+  y: number
+  width: number
+  height: number
+} {
   const width = Math.max(1, size.width)
   const height = Math.max(1, size.height)
-  const plot = {
+  return {
     x: PADDING.left,
     y: PADDING.top,
     width: Math.max(1, width - PADDING.left - PADDING.right),
     height: Math.max(1, height - PADDING.top - PADDING.bottom),
   }
+}
+
+export function buildScene(
+  spec: GraphSpec,
+  sampled: SampledGraph,
+  size: { width: number; height: number },
+): GraphScene {
+  const plot = plotBoxFor(size)
   const view = spec.view
   const xSpan = view.xMax - view.xMin
   const ySpan = view.yMax - view.yMin
@@ -294,8 +311,8 @@ export function buildScene(
   }
 
   return {
-    width,
-    height,
+    width: Math.max(1, size.width),
+    height: Math.max(1, size.height),
     plot,
     grid,
     axes,

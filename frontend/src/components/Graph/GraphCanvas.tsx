@@ -55,6 +55,14 @@ interface GraphCanvasProps {
   /** Card size in scene units. The SVG scales with the board, not with this. */
   width: number
   height: number
+  /**
+   * The box the SVG was actually measured at, in scene units.
+   *
+   * Fit needs this: the plot's shape decides whether the two axes can share a
+   * scale, and `placement` is the outer card, not the drawing area. Reporting
+   * it keeps one measurement instead of two that can disagree.
+   */
+  onSceneSize?: (size: { width: number; height: number }) => void
   /** False for a read-only viewer: no wheel zoom, no drag pan, no click-to-pin. */
   interactive: boolean
   /**
@@ -122,6 +130,7 @@ export function GraphCanvas({
   spec,
   width,
   height,
+  onSceneSize,
   interactive,
   inspectable,
   boardZoom,
@@ -171,6 +180,13 @@ export function GraphCanvas({
 
   const sceneWidth = box?.width ?? width
   const sceneHeight = box?.height ?? height
+
+  // Tell the card the box it is actually drawing into, so Fit can use the real
+  // plot shape rather than the outer card size.
+  useEffect(() => {
+    if (!onSceneSize || !box) return
+    onSceneSize({ width: box.width, height: box.height })
+  }, [onSceneSize, box])
 
   const { definition, view } = spec
   // Only the current render can publish these results. Server acknowledgments
