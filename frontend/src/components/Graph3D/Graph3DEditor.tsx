@@ -1,10 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { GRAPH3D_LIMITS, OBJECT_VARIABLES } from '../../graph3d/limits.ts'
+import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from '../../graph3d/limits.ts'
 import {
   KIND_HINT,
   KIND_LABEL,
   OBJECT_KINDS,
+  SCENE_TEMPLATES,
   addObject,
+  addTemplateObject,
   addParameter,
   removeObject,
   removeParameter,
@@ -31,6 +33,7 @@ import {
   type SceneObject,
 } from '../../graph3d/spec.ts'
 import { CURVE_COLORS } from '../../graph/spec.ts'
+import { fitToRange } from '../../graph3d/camera.ts'
 import { Graph3DCanvas } from './Graph3DCanvas.tsx'
 
 /**
@@ -55,11 +58,26 @@ interface Graph3DEditorProps {
   open: boolean
   /** `null` creates a new scene. */
   initialSpec: Scene3DSpec | null
+  /**
+   * The object kind to start a new scene with.
+   *
+   * The chooser already asked what the user is adding, so the editor opens with
+   * that object present and valid. Opening on an empty scene meant the first
+   * thing a newcomer saw was "A scene needs at least one object" — an error
+   * about a mistake they had not made.
+   */
+  initialKind?: Object3DKind | null
   onSave: (spec: Scene3DSpec) => void
   onClose: () => void
 }
 
-export function Graph3DEditor({ open, initialSpec, onSave, onClose }: Graph3DEditorProps) {
+export function Graph3DEditor({
+  open,
+  initialSpec,
+  initialKind = null,
+  onSave,
+  onClose,
+}: Graph3DEditorProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
 
@@ -92,8 +110,9 @@ export function Graph3DEditor({ open, initialSpec, onSave, onClose }: Graph3DEdi
         // draft, rather than resetting state in an effect and rendering one frame of
         // the previous scene.
         <Graph3DEditorForm
-          key={initialSpec?.id ?? 'new'}
+          key={`${initialSpec?.id ?? 'new'}:${initialKind ?? ''}`}
           initialSpec={initialSpec}
+          initialKind={initialKind}
           onSave={onSave}
           onCancel={() => dialogRef.current?.close()}
         />
@@ -104,14 +123,18 @@ export function Graph3DEditor({ open, initialSpec, onSave, onClose }: Graph3DEdi
 
 interface Graph3DEditorFormProps {
   initialSpec: Scene3DSpec | null
+  initialKind: Object3DKind | null
   onSave: (spec: Scene3DSpec) => void
   onCancel: () => void
 }
 
-function Graph3DEditorForm({ initialSpec, onSave, onCancel }: Graph3DEditorFormProps) {
-  const [draft, setDraft] = useState<Scene3DSpec>(() =>
-    initialSpec ? structuredClone(initialSpec) : createBlankScene(),
-  )
+function Graph3DEditorForm({ initialSpec, initialKind, onSave, onCancel }: Graph3DEditorFormProps) {
+  const [draft, setDraft] = useState<Scene3DSpec>(() => {
+    if (initialSpec) return structuredClone(initialSpec)
+    const blank = createBlankScene()
+    // A new scene starts with the object the chooser asked for, already valid.
+    return initialKind ? addObject(blank, initialKind) : blank
+  })
   const errors = useMemo(() => validateScene(draft), [draft])
   const previewable = errors.length === 0
 
@@ -162,7 +185,45 @@ function Graph3DEditorForm({ initialSpec, onSave, onCancel }: Graph3DEditorFormP
               </p>
             ))}
 
-            <div className="graph-template-row" role="group" aria-label="Add an object">
+            {draft.definition.objects.length === 0 ? (
+              <div className="graph-examples" role="group" aria-label="Start from an example">
+                <p className="graph-editor-note">
+                  Nothing here yet. Start from an example, or add an empty object below.
+                </p>
+                <div className="graph-template-row">
+                  {SCENE_TEMPLATES.map((template) => (
+                    <button
+                      key={template.id}
+                      type="button"
+                      className="graph-template-chip"
+                      title={template.note}
+                      onClick={() => setDraft(addTemplateObject(draft, template))}
+                    >
+                      {template.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="graph-examples" role="group" aria-label="Add another object">
+                <p className="graph-editor-note">Add another object to this scene:</p>
+                <div className="graph-template-row">
+                  {SCENE_TEMPLATES.map((template) => (
+                    <button
+                      key={template.id}
+                      type="button"
+                      className="graph-template-chip"
+                      title={template.note}
+                      onClick={() => setDraft(addTemplateObject(draft, template))}
+                    >
+                      + {template.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="graph-template-row" role="group" aria-label="Add an empty object">
               {OBJECT_KINDS.map((kind) => (
                 <button
                   key={kind}
@@ -184,6 +245,8 @@ function Graph3DEditorForm({ initialSpec, onSave, onCancel }: Graph3DEditorFormP
           </fieldset>
 
           {/* ------------------------------------------------------ range */}
+          <details className="graph-advanced">
+            <summary>Range and axes</summary>
           <fieldset className="graph-fieldset">
             <legend>Visible range</legend>
             <p className="graph-editor-note">
@@ -237,8 +300,11 @@ function Graph3DEditorForm({ initialSpec, onSave, onCancel }: Graph3DEditorFormP
               />
             </div>
           </fieldset>
+          </details>
 
           {/* ------------------------------------------------- parameters */}
+          <details className="graph-advanced">
+            <summary>Parameters and sliders</summary>
           <fieldset className="graph-fieldset">
             <legend>Parameters</legend>
             <p className="graph-editor-note">
@@ -303,8 +369,11 @@ function Graph3DEditorForm({ initialSpec, onSave, onCancel }: Graph3DEditorFormP
               + Parameter
             </button>
           </fieldset>
+          </details>
 
           {/* ------------------------------------------------------ slices */}
+          <details className="graph-advanced">
+            <summary>Cross-sections</summary>
           <fieldset className="graph-fieldset">
             <legend>Slice planes</legend>
             <p className="graph-editor-note">
@@ -361,16 +430,28 @@ function Graph3DEditorForm({ initialSpec, onSave, onCancel }: Graph3DEditorFormP
               ))}
             </div>
           </fieldset>
+          </details>
         </div>
 
         <aside className="graph-editor-preview" aria-label="3D preview">
           {previewable ? (
-            <Graph3DCanvas
-              definition={draft.definition}
-              camera={draft.definition.camera}
-              onCameraChange={() => {}}
-              onPick={() => {}}
-            />
+            // The viewport positions itself absolutely inside its parent, which
+            // is what lets the card fill its body. Without a sized frame here it
+            // collapsed to zero height and the preview was invisible — hidden
+            // until now because the "fix the errors" message was what gave the
+            // panel its height.
+            <div className="graph-editor-preview-frame">
+              <Graph3DCanvas
+                definition={draft.definition}
+                // Framed to the scene's range, not to the saved camera: a
+                // preview that opens cropped shows a fragment of the object
+                // rather than the object. The saved camera is untouched — this
+                // is what the preview looks through, not what the card will.
+                camera={fitToRange(draft.definition.range, draft.definition.camera)}
+                onCameraChange={() => {}}
+                onPick={() => {}}
+              />
+            </div>
           ) : (
             <p className="graph-editor-preview-empty" role="status">
               Fix the errors below to see a preview.

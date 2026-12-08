@@ -89,8 +89,87 @@ export function createObject(kind: Object3DKind, index: number): SceneObject {
   }
 }
 
-export function addObject(scene: Scene3DSpec, kind: Object3DKind): Scene3DSpec {
+/**
+ * Named starting points for a new object.
+ *
+ * The defaults are already valid, but "x^2 + y^2" does not tell a newcomer what
+ * a surface can *be*. Each template is an ordinary object built by the same
+ * `createObject` path, so nothing here is a second way to make geometry.
+ */
+export interface SceneTemplate {
+  id: string
+  label: string
+  kind: Object3DKind
+  /** What the example is, in one line. */
+  note: string
+  build: (index: number) => SceneObject
+}
+
+export const SCENE_TEMPLATES: readonly SceneTemplate[] = [
+  {
+    id: 'paraboloid',
+    label: 'Paraboloid',
+    kind: 'surface',
+    note: 'z = x² + y², a bowl',
+    build: (index) => createObject('surface', index),
+  },
+  {
+    id: 'wave',
+    label: 'Wave surface',
+    kind: 'surface',
+    note: 'z = sin x · cos y',
+    build: (index) => ({
+      ...(createObject('surface', index) as Extract<SceneObject, { kind: 'surface' }>),
+      expression: 'sin(x)*cos(y)',
+      domain: { x: { min: -6.283, max: 6.283 }, y: { min: -6.283, max: 6.283 } },
+    }),
+  },
+  {
+    id: 'saddle',
+    label: 'Saddle',
+    kind: 'surface',
+    note: 'z = x² − y²',
+    build: (index) => ({
+      ...(createObject('surface', index) as Extract<SceneObject, { kind: 'surface' }>),
+      expression: 'x^2 - y^2',
+    }),
+  },
+  {
+    id: 'helix',
+    label: 'Helix',
+    kind: 'curve',
+    note: '(cos t, sin t, t/2)',
+    build: (index) => createObject('curve', index),
+  },
+  {
+    id: 'plane',
+    label: 'Plane',
+    kind: 'plane',
+    note: '2x − 3y + z = 1',
+    build: (index) => createObject('plane', index),
+  },
+  {
+    id: 'point',
+    label: 'Point',
+    kind: 'point',
+    note: 'A single marked place',
+    build: (index) => createObject('point', index),
+  },
+]
+
+/** Add a template's object to the scene. */
+export function addTemplateObject(scene: Scene3DSpec, template: SceneTemplate): Scene3DSpec {
   const index = scene.definition.objects.length
+  return {
+    ...scene,
+    definition: {
+      ...scene.definition,
+      objects: [...scene.definition.objects, template.build(index)],
+    },
+  }
+}
+
+export function addObject(scene: Scene3DSpec, kind: Object3DKind): Scene3DSpec {  const index = scene.definition.objects.length
   return {
     ...scene,
     definition: {
