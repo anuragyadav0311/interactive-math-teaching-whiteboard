@@ -26,6 +26,7 @@ import { runPdfFidelitySuite } from './pdf-fidelity.spec.mjs'
 import { runPolicySuite } from './policy.spec.mjs'
 import { runResponsiveSuite } from './responsive.spec.mjs'
 import { runSyncRecoverySuite } from './sync-recovery.spec.mjs'
+import { runNavigationSuite } from './navigation-2d3d.spec.mjs'
 
 const results = []
 
@@ -205,6 +206,7 @@ async function main() {
     // Its own rooms and accounts: the sync scenarios deliberately desynchronise
     // two tabs, which would disturb a suite sharing their board.
     await runSyncRecoverySuite({ stack, report })
+    await runNavigationSuite({ stack, report })
     // Last: it changes the viewport and navigates away from the board, which
     // would disturb a suite that expects the desktop layout it started with.
     await runResponsiveSuite({
