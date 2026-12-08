@@ -57,6 +57,12 @@ async function main() {
   // A hard ceiling. The suite is expected to finish in a couple of minutes; if
   // it does not, printing where it got to is far more useful than a job that
   // sits on a runner until it is cancelled.
+  //
+  // Raised from eight minutes when the suite reached 194 checks: two of them
+  // deliberately desynchronise two browsers and wait for recovery, which is
+  // real elapsed time rather than slack. The CI job's own limit is 15 minutes
+  // and the last green run used about six, so this still fails long before the
+  // runner would.
   const watchdog = setTimeout(() => {
     console.error('')
     console.error('Suite exceeded its time budget; dumping what each process said.')
@@ -65,7 +71,7 @@ async function main() {
       console.error((entry.child.tail?.() ?? '').slice(-3000))
     }
     process.exit(1)
-  }, 8 * 60 * 1000)
+  }, 12 * 60 * 1000)
   watchdog.unref?.()
 
   try {
