@@ -24,7 +24,7 @@
 
 import * as THREE from 'three'
 import { formatTick, niceStep } from '../graph/scene.ts'
-import { DEFAULT_CAMERA, cameraDistance, namedView, orbit, pan, zoom } from './camera.ts'
+import { DEFAULT_CAMERA, cameraDistance, fitToRange, namedView, orbit, pan, zoom } from './camera.ts'
 import type { NamedView, Projection } from './camera.ts'
 import type { PickHit, RenderObject, RenderScene } from './renderTypes.ts'
 import type { SceneAxes, SceneCamera, SceneRange3 } from './spec.ts'
@@ -186,6 +186,21 @@ export class ThreeSceneRenderer {
 
   zoom(factor: number): void {
     this.setCamera(zoom(this.cameraState, factor))
+  }
+
+  /**
+   * Frame the scene's own range.
+   *
+   * A fixed camera cannot show a tall surface, which is why fitting exists at
+   * all. This is the button version of that, and it uses the range the scene was
+   * built with rather than a guess.
+   */
+  fitToScene(): void {
+    if (!this.lastRange) {
+      this.resetCamera()
+      return
+    }
+    this.setCamera(fitToRange(this.lastRange, this.cameraState))
   }
 
   setNamedView(view: NamedView): void {

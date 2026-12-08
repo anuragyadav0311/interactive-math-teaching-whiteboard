@@ -31,6 +31,10 @@ export interface Graph3DControls {
   setNamedView: (view: NamedView) => void
   setProjection: (projection: Projection) => void
   resetCamera: () => void
+  /** Zoom by a multiplicative factor: below 1 moves closer. */
+  zoomBy: (factor: number) => void
+  /** Frame the scene's own range. */
+  fitToScene: () => void
   capture: (scale: number) => { dataUrl: string; width: number; height: number } | null
   camera: () => SceneCamera
 }
@@ -341,6 +345,18 @@ export function Graph3DCanvas({
         const renderer = rendererRef.current
         if (!renderer) return
         renderer.resetCamera(DEFAULT_CAMERA)
+        onCameraChange(renderer.getCamera())
+      },
+      zoomBy: (factor) => {
+        const renderer = rendererRef.current
+        if (!renderer) return
+        renderer.zoom(factor)
+        onCameraChange(renderer.getCamera())
+      },
+      fitToScene: () => {
+        const renderer = rendererRef.current
+        if (!renderer) return
+        renderer.fitToScene()
         onCameraChange(renderer.getCamera())
       },
       capture: (scale) => rendererRef.current?.capture(scale) ?? null,
