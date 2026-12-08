@@ -334,9 +334,20 @@ the suites.
 | `58e49a7` | `test(e2e): drive local navigation, rebase and conflict recovery` |
 | this report | `docs(audit): record the M8.U1 sync and recovery closure` |
 
-Pushed to `experimental` only. The CI run for the exact pushed SHA is recorded in
-the delivery message, together with the job list, because a report cannot contain
-the run for the commit that adds it.
+Pushed to `experimental` only.
+
+### CI
+
+| | |
+| --- | --- |
+| Run | [48157450628](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/48157450628) |
+| `headSha` | `869c2cba2a83dc9d0a39c3b1de54e8b5be0ca790` — the commit before this report |
+| Jobs | Backend (SQLite) — **success**; Backend (PostgreSQL 16) — **success**; Frontend (npm ci, lint, type-check, build) — **success**; Browser (graph scenarios against a real stack) — **success**; Fresh Docker Compose startup (PostgreSQL 16) — **success**; Dependency drift report — **success** |
+
+`gh run view 48157450628 --json headSha` returns exactly the SHA above, so this
+is the run for the pushed tree and not for an earlier commit. The run for this
+report's own commit is cited in the delivery message, because a file cannot
+contain the run for the commit that adds it.
 
 ---
 
