@@ -7,6 +7,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { visibleRuns } from '../../graph/clip.ts'
+import { fitViewToContent } from '../../graph/fit.ts'
+import { plotBoxFor } from '../../graph/scene.ts'
 import { GRAPH_LIMITS } from '../../graph/limits.ts'
 import { summariseGraph } from '../../graph/spec.ts'
 import { sampleGraph } from '../../graph/sampler.ts'
@@ -179,6 +181,14 @@ export function GraphCard({
    * a labelled button, and leaving it restores pan, zoom and click-to-pin.
    */
   const [annotating, setAnnotating] = useState(false)
+
+  const [sceneSize, setSceneSize] = useState<{ width: number; height: number } | null>(null)
+  // The plot the card is actually drawing into. `placement` is the outer card,
+  // and fitting against it is what made a fitted line come out at the wrong
+  // angle: the axis margins were counted as drawing area.
+  const plot = plotBoxFor(
+    sceneSize ?? { width: spec.placement.width, height: spec.placement.height },
+  )
   const [tool, setTool] = useState<AnnotationTool>('pen')
   const [annotationColor, setAnnotationColor] = useState('#2563eb')
   const [annotationWidth, setAnnotationWidth] = useState(2)
@@ -346,15 +356,17 @@ export function GraphCard({
       onResetView(spec.id)
       return
     }
-    const span = maxY - minY
-    const pad = span > 1e-9 ? span * 0.08 : 1
-    const view: GraphView = {
-      ...spec.view,
-      xMin: domain.min,
-      xMax: domain.max,
-      yMin: minY - pad,
-      yMax: maxY + pad,
-    }
+    // Fit against the *plot* inside the card, not the card: the axis margins are
+    // not drawing area, and leaving them out is part of why the fitted window
+    // was the wrong shape.
+    const view = fitViewToContent({
+      view: spec.view,
+      content: { xMin: domain.min, xMax: domain.max, yMin: minY, yMax: maxY },
+      plot,
+      // Equal units per pixel by default, so `y = x` looks like 45° instead of
+      // being squashed by a card that is wider than it is tall.
+      equalScale: spec.view.lockAspect,
+    })
     onPreviewView(spec.id, view)
     onCommitView(spec.id, view)
   }
@@ -410,6 +422,13 @@ export function GraphCard({
       }}
       aria-label={`Graph: ${summary}`}
       data-graph-id={spec.id}
+      // The window and the inner plot, so a reader (or a test) can check the
+      // mathematical transform without re-deriving it from tick label spacing.
+      // `data-graph-view` is xMin,xMax,yMin,yMax in data units.
+      data-graph-view={[spec.view.xMin, spec.view.xMax, spec.view.yMin, spec.view.yMax]
+        .map((value) => Number(value.toPrecision(12)))
+        .join(',')}
+      data-graph-plot={`${plot.width},${plot.height}`}
       onKeyDown={handleHistoryKeys}
       onPointerDown={(event) => {
         // Selecting is a card action, not a board action.
@@ -576,6 +595,7 @@ export function GraphCard({
           spec={spec}
           width={spec.placement.width}
           height={spec.placement.height - (parameters.length > 0 && canWrite ? 96 : 76)}
+          onSceneSize={setSceneSize}
           interactive={interactiveCanvas}
           // Inspection is read-only, so a viewer keeps it: their card is
           // click-through, which leaves the keyboard as their only way to ask
