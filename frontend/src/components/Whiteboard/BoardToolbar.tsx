@@ -40,7 +40,6 @@ interface BoardToolbarProps {
   onClearAllHighlights: () => void
   onAddEquation: () => void
   onAddGraph: () => void
-  onAddScene3D: () => void
   onToggleFocusMode: () => void
   /** Rendered at the very start of the bar (used for the full-screen menu). */
   leading?: ReactNode
@@ -86,7 +85,6 @@ export function BoardToolbar({
   onClearAllHighlights,
   onAddEquation,
   onAddGraph,
-  onAddScene3D,
   onToggleFocusMode,
   leading,
 }: BoardToolbarProps) {
@@ -187,28 +185,18 @@ export function BoardToolbar({
           type="button"
           className="btn btn-ghost btn-xs"
           disabled={!canWriteGraphs}
+          /* Not "Add graph": that is the editor's submit button, and an
+             accessible name shared by two controls at different levels makes
+             every selector ambiguous — including the ones that are not tests. */
+          aria-label="Add a graph or 3D object"
           onClick={onAddGraph}
           title={
             canWriteGraphs
-              ? 'Add a 2D function graph'
+              ? 'Add a 2D function or a 3D surface, curve, point or plane'
               : 'Graph editing needs board write access'
           }
         >
           {graphCount > 0 ? `+ Graph (${graphCount})` : '+ Graph'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-xs"
-          disabled={!canWriteGraphs}
-          aria-label="Add 3D graph"
-          onClick={onAddScene3D}
-          title={
-            canWriteGraphs
-              ? 'Add a 3D surface, curve, point or plane'
-              : 'Graph editing needs board write access'
-          }
-        >
-          + 3D
         </button>
       </div>
 

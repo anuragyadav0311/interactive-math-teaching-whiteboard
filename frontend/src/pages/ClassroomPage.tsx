@@ -83,8 +83,10 @@ import {
   removeGraph,
 } from '../store/graphs.ts'
 import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
+import { AddChooser, type AddChoice } from '../components/Graph/AddChooser.tsx'
 import { withNextRevision } from '../graph3d/editorModel.ts'
 import type { SceneCamera } from '../graph3d/spec.ts'
+import type { Object3DKind } from '../graph3d/limits.ts'
 import type { Scene3DSpec } from '../graph3d/spec.ts'
 import {
   canRedo as canRedoGraph,
@@ -1900,10 +1902,34 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey === `conflict:${graphId}`))
   }
 
-  const handleAddGraph = () => {
+  /**
+   * One entry point for creating a graph.
+   *
+   * The board used to offer "+ Graph" and "+ 3D" as separate buttons, with
+   * nothing saying what either produced. The chooser asks what is being added
+   * and hands the answer to the editor that can build it, so the 3D editor
+   * opens with the chosen object already present instead of complaining that
+   * the scene is empty.
+   */
+  const [isAddChooserOpen, setIsAddChooserOpen] = useState(false)
+  const [pendingScene3DKind, setPendingScene3DKind] = useState<Object3DKind>('surface')
+
+  const handleOpenAddChooser = () => {
     if (!canEditGraphObjects) return
-    setEditingGraphId(null)
-    setIsGraphEditorOpen(true)
+    setIsAddChooserOpen(true)
+  }
+
+  const handleChooseAdd = (choice: AddChoice) => {
+    setIsAddChooserOpen(false)
+    if (!canEditGraphObjects) return
+    if (choice.mode === '2d') {
+      setEditingGraphId(null)
+      setIsGraphEditorOpen(true)
+      return
+    }
+    setPendingScene3DKind(choice.kind)
+    setEditingScene3DId(null)
+    setIsScene3DEditorOpen(true)
   }
 
   const handleEditGraph = (id: string) => {
@@ -1954,12 +1980,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * the same one a 2D graph uses — local upsert, socket create, undo record — so a
    * 3D card is a board object like any other.
    */
-  const handleAddScene3D = () => {
-    if (!canEditGraphObjects) return
-    setEditingScene3DId(null)
-    setIsScene3DEditorOpen(true)
-  }
-
   const handleEditScene3D = (id: string) => {
     if (!canEditGraphObjects) return
     setSelectedGraphId(id)
@@ -2604,8 +2624,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               setEditingEquation(null)
               setIsEquationEditorOpen(true)
             }}
-            onAddGraph={handleAddGraph}
-            onAddScene3D={handleAddScene3D}
+            onAddGraph={handleOpenAddChooser}
             isFocusMode={isFocusMode}
             onToggleFocusMode={() => {
               if (isFocusMode) exitFocusMode()
@@ -2904,8 +2923,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }}
       />
 
+      <AddChooser
+        open={isAddChooserOpen}
+        onChoose={handleChooseAdd}
+        onClose={() => setIsAddChooserOpen(false)}
+      />
+
       <Graph3DEditor
         open={isScene3DEditorOpen}
+        initialKind={editingScene3DId ? null : pendingScene3DKind}
         initialSpec={
           editingScene3DId
             ? ((graphs.find((graph) => graph.id === editingScene3DId) as Scene3DSpec | undefined) ??

@@ -3447,6 +3447,137 @@
   min-width: 0;
 }
 
+/* ---------------------------------------------------------------------------
+ * Adding a graph
+ *
+ * The chooser asks one question and answers it with a picture. A kind of graph
+ * is easier to recognise as a shape than as a phrase, and "parametric curve
+ * x(t), y(t), z(t)" means nothing to someone meeting the term for the first
+ * time.
+ * ------------------------------------------------------------------------- */
+
+.graph-add-chooser {
+  /* Wider than the default dialog: the four kinds sit side by side on a wide
+     screen, which is what makes them comparable at a glance. */
+  inline-size: min(94dvw, 720px);
+  max-inline-size: none;
+}
+
+.add-chooser-section + .add-chooser-section {
+  margin-block-start: 18px;
+}
+
+.add-chooser-section h3 {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.add-choice-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.add-choice {
+  inline-size: 100%;
+  block-size: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  text-align: start;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.add-choice:hover,
+.add-choice:focus-visible {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.add-choice-wide {
+  max-inline-size: 100%;
+}
+
+.add-choice-art {
+  flex: 0 0 auto;
+  inline-size: 82px;
+  block-size: 60px;
+  color: var(--accent-ink-2);
+}
+
+.add-choice-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.add-choice-copy strong {
+  font-size: 0.95rem;
+}
+
+.add-choice-formula {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  color: var(--accent-ink-2);
+}
+
+.add-choice-note {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+/*
+ * Advanced settings are disclosures, not more boxes in the flow: the basic
+ * workflow is type, expression, colour, preview, add. Everything a first-time
+ * user does not need is one click away and named.
+ */
+.graph-advanced {
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+
+.graph-advanced > summary {
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.graph-advanced > summary:hover {
+  color: var(--text);
+}
+
+.graph-advanced[open] > summary {
+  border-block-end: 1px solid var(--border-soft);
+}
+
+.graph-advanced > .graph-fieldset {
+  border: 0;
+  background: transparent;
+}
+
+.graph-examples {
+  margin-block: 8px 10px;
+}
+
 .graph-fieldset {
   border: 1px solid var(--border-soft);
   border-radius: 10px;
@@ -3654,6 +3785,17 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* A sized box for the 3D preview: the viewport inside positions itself
+   absolutely, so it needs a parent with a height of its own. */
+.graph-editor-preview-frame {
+  position: relative;
+  block-size: 260px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
 }
 
 .graph-editor-preview h3 {
