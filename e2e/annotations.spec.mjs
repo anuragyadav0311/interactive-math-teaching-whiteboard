@@ -1075,6 +1075,15 @@ async function seedSession(page, webUrl, token) {
 
 async function createSineGraph(page) {
   await page.evaluate('window.__clickText("+ Graph")')
+  await page.waitFor('document.querySelector(".graph-add-chooser") !== null', {
+    label: 'the add chooser',
+  })
+  await page.evaluate(`(() => {
+    const button = Array.from(document.querySelectorAll('.graph-add-chooser button'))
+      .find((node) => (node.textContent || '').includes('2D function'))
+    if (button) button.click()
+  })()`)
+  await page.waitFor('document.querySelector("dialog[open]") !== null', { label: 'the graph editor' })
   await page.waitFor('document.querySelector("dialog[open]") !== null', {
     label: 'the graph editor',
   })

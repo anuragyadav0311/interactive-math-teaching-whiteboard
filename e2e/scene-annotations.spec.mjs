@@ -127,8 +127,17 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
   let host = await openRoom(stack, teacherToken, room.room_code)
   let viewer
   try {
-    await button(host, 'Add 3D graph')
-    await button(host, 'Add surface')
+    // Creation starts at the chooser now: one entry point, and the kind is
+    // chosen before the editor opens, so the scene is valid from the first frame.
+    // The toolbar entry (distinct from the editor's own "Add graph" submit).
+    await button(host, '+ Graph')
+    await host.waitFor('document.querySelector(".graph-add-chooser") !== null', { label: 'the add chooser' })
+    await host.evaluate(`(() => {
+      const card = Array.from(document.querySelectorAll('.graph-add-chooser button'))
+        .find((node) => (node.querySelector('strong')?.textContent || '').trim() === 'Surface')
+      if (card) card.click()
+      return Boolean(card)
+    })()`)
     await button(host, '+ Parameter')
     await field(host, '.graph3d-object .graph-text-input-mono', 'a*x^2 + 0.1*y^2')
     await button(host, 'Add graph')

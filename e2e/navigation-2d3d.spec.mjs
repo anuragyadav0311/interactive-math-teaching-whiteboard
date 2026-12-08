@@ -43,6 +43,12 @@ async function add2DGraph(page, expression) {
     const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim().startsWith('+ Graph'))
     if (b) b.click()
   })()`)
+  await page.waitFor('document.querySelector(".graph-add-chooser") !== null', { label: 'the add chooser' })
+  await page.evaluate(`(() => {
+    const b = Array.from(document.querySelectorAll('.graph-add-chooser button'))
+      .find((x) => (x.textContent || '').includes('2D function'))
+    if (b) b.click()
+  })()`)
   await page.waitFor('document.querySelector("dialog[open]") !== null', { label: 'the graph editor' })
   await sleep(450)
   await page.evaluate(`(() => {
@@ -68,13 +74,17 @@ async function add2DGraph(page, expression) {
 
 async function add3DSurface(page) {
   await page.evaluate(`(() => {
-    const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim().startsWith('+ 3D'))
+    const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim().startsWith('+ Graph'))
+    if (b) b.click()
+  })()`)
+  await page.waitFor('document.querySelector(".graph-add-chooser") !== null', { label: 'the add chooser' })
+  await page.evaluate(`(() => {
+    const b = Array.from(document.querySelectorAll('.graph-add-chooser button'))
+      .find((x) => (x.textContent || '').includes('Surface'))
     if (b) b.click()
   })()`)
   await page.waitFor('document.querySelector("dialog[open]") !== null', { label: 'the 3D editor' })
   await sleep(650)
-  await page.evaluate(`document.querySelector('[aria-label="Add surface"]')?.click()`)
-  await sleep(350)
   await page.evaluate(`(() => {
     const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim() === 'Add graph')
     if (b) b.click()

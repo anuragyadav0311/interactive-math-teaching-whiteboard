@@ -27,6 +27,7 @@ import { runPolicySuite } from './policy.spec.mjs'
 import { runResponsiveSuite } from './responsive.spec.mjs'
 import { runSyncRecoverySuite } from './sync-recovery.spec.mjs'
 import { runNavigationSuite } from './navigation-2d3d.spec.mjs'
+import { runGraphEditorSuite } from './graph-editor.spec.mjs'
 
 const results = []
 
@@ -213,6 +214,7 @@ async function main() {
     // two tabs, which would disturb a suite sharing their board.
     await runSyncRecoverySuite({ stack, report })
     await runNavigationSuite({ stack, report })
+    await runGraphEditorSuite({ stack, report })
     // Last: it changes the viewport and navigates away from the board, which
     // would disturb a suite that expects the desktop layout it started with.
     await runResponsiveSuite({

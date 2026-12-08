@@ -170,10 +170,37 @@ async function drag(page, from, to, steps = 6) {
  * Shared by every check that needs a card, because the product has exactly one way
  * to create one and a test that bypassed it would stop testing the editor.
  */
+/**
+ * Open the 3D editor through the product's one entry point.
+ *
+ * The board used to have a separate "+ 3D" button; creation now starts at a
+ * chooser that asks what kind of graph is being added. Going through it is the
+ * point — a test that skipped the chooser would stop testing it.
+ */
+async function openAddChooser(page) {
+  await page.evaluate(`(() => {
+    const button = Array.from(document.querySelectorAll('button'))
+      .find((node) => (node.textContent || '').trim().startsWith('+ Graph'))
+    if (button) button.click()
+  })()`)
+  await page.waitFor('document.querySelector(".graph-add-chooser") !== null', {
+    label: 'the add chooser',
+  })
+}
+
+async function chooseKind(page, label) {
+  await page.evaluate(`(() => {
+    const button = Array.from(document.querySelectorAll('.graph-add-chooser button'))
+      .find((node) => (node.textContent || '').includes(${JSON.stringify(label)}))
+    if (button) button.click()
+  })()`)
+  await page.waitFor('window.__editor() !== null', { label: `the 3D editor for ${label}` })
+}
+
 async function addScene3D(page, expression = 'x^2 + y^2') {
-  await page.evaluate('window.__clickAria("Add 3D graph")')
-  await page.waitFor('window.__editor() !== null', { label: 'the 3D editor' })
-  await page.evaluate('window.__clickAria("Add surface")')
+  await openAddChooser(page)
+  await chooseKind(page, 'Surface')
+  // The chooser already decided the kind, so the scene opens with one surface.
   await page.waitFor('window.__editor().objects === 1', { label: 'a surface row' })
   await page.evaluate(`window.__setValue(".graph3d-object .graph-text-input-mono", ${JSON.stringify(expression)})`)
   await page.waitFor('window.__editor().saveDisabled === false', { label: 'a valid expression' })
@@ -229,9 +256,34 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
 
   // ------------------------------------------------------------- create
   // "+ 3D" opens the editor rather than dropping a canned surface on the board, so
-  // this path is also the editor's first check: an empty scene cannot be saved.
-  await page.evaluate('window.__clickAria("Add 3D graph")')
-  await page.waitFor('window.__editor() !== null', { label: 'the 3D editor' })
+  // The chooser decides the kind, so the editor opens with a valid object rather
+  // than with an error about a scene the user has not had a chance to fill. The
+  // empty case is still reachable — by removing the only object — and must still
+  // refuse to save.
+  await openAddChooser(page)
+  const opened = await page.evaluate(`(() => {
+    const chooser = document.querySelector('.graph-add-chooser')
+    return chooser ? chooser.textContent.replace(/\s+/g, ' ').trim() : ''
+  })()`)
+  report.check(
+    'the chooser explains every kind it offers before anything is created',
+    ['2D function', 'Surface', 'Curve', 'Point', 'Plane'].every((label) => opened.includes(label)),
+    opened.slice(0, 90),
+  )
+
+  await chooseKind(page, 'Surface')
+  const started = await page.evaluate('window.__editor()')
+  report.check(
+    'choosing a kind opens the editor with a valid object and no complaint',
+    started.objects === 1 && started.errors.length === 0 && started.saveDisabled === false,
+    `${started.objects} object(s), ${started.errors.length} error(s)`,
+  )
+
+  await page.evaluate(`(() => {
+    const button = document.querySelector('.graph3d-object button[aria-label^="Remove"]')
+    if (button) button.click()
+  })()`)
+  await page.waitFor('window.__editor().objects === 0', { label: 'the object removed' })
   const empty = await page.evaluate('window.__editor()')
   report.check(
     'an empty scene cannot be saved',

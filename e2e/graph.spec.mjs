@@ -344,6 +344,14 @@ async function waitForGraphCount(page, count, timeoutMs = 20_000) {
 
 async function createGraphWithParameters(page) {
   await page.evaluate('window.__clickText("+ Graph")')
+  await page.waitFor('document.querySelector(".graph-add-chooser") !== null', {
+    label: 'the add chooser',
+  })
+  await page.evaluate(`(() => {
+    const button = Array.from(document.querySelectorAll('.graph-add-chooser button'))
+      .find((node) => (node.textContent || '').includes('2D function'))
+    if (button) button.click()
+  })()`)
   await page.waitFor('document.querySelector("dialog[open]") !== null', {
     label: 'the graph editor',
   })

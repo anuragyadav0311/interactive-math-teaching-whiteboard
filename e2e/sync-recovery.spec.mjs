@@ -138,6 +138,14 @@ async function openTab(stack, token, roomCode) {  const page = await PageSession
 /** Add one graph with parameters, through the real editor. */
 async function addGraph(page) {
   await page.evaluate(`window.__clickText('+ Graph')`)
+  await page.waitFor('document.querySelector(".graph-add-chooser") !== null', {
+    label: 'the add chooser',
+  })
+  await page.evaluate(`(() => {
+    const b = Array.from(document.querySelectorAll('.graph-add-chooser button'))
+      .find((x) => (x.textContent || '').includes('2D function'))
+    if (b) b.click()
+  })()`)
   await page.waitFor('document.querySelector("dialog[open]") !== null', {
     label: 'the graph editor',
   })
