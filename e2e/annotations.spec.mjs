@@ -826,6 +826,12 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   await apiRequest(stack.apiUrl, 'PATCH', `/rooms/${room.id}/members/${participant.id}/permissions`, {
     token: hostToken, body: { can_write: true },
   })
+  // Both browsers must be looking at the same window before this check: a mark
+  // lives in graph coordinates, so one drawn in a window the other is not
+  // looking at is genuinely off-screen for them. Navigation is local now, so
+  // the host says explicitly that the room should share this view.
+  await teacher.evaluate(`document.querySelector('[aria-label="Share graph view with the room"]')?.click()`)
+  await sleep(600)
   await student.evaluate(`document.querySelector('[aria-label="2D Board"]')?.click()`)
   await student.evaluate(SET_VALUE)
   await student.waitFor('window.__g.hasAnnotateToggle()', { label: 'participant can write annotations' })
@@ -848,22 +854,49 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   await student.waitFor(hasText(hostMark, 'Edited and saved'), { label: 'host redo after a participant’s new mark' })
   report.check('host annotation history leaves a participant’s unrelated mark intact', preserved && await student.evaluate(hasText(id, 'Participant label')))
 
-  const pointFor = (page) => page.waitFor(`(() => {
-    const mark = document.querySelector(${selector})
-    const svg = mark?.ownerSVGElement
-    if (!svg?.classList.contains('is-drawing')) return false
-    const viewport = svg.getBoundingClientRect()
-    const view = svg.viewBox.baseVal
-    const x = viewport.left + Number(mark.getAttribute('x')) * viewport.width / view.width
-    const y = viewport.top + Number(mark.getAttribute('y')) * viewport.height / view.height
-    for (const dy of [-3, -7, 0]) {
-      for (const dx of [2, 10, 18]) {
-        const point = { x: x + dx, y: y + dy }
-        if (document.elementFromPoint(point.x, point.y)?.closest('.graph-annotation-svg') === svg) return point
-      }
+  /**
+   * A point on the participant's mark that actually receives a click.
+   *
+   * Polls rather than waiting on a boolean, so a timeout can say *why*: no mark,
+   * a mark outside the visible window, or a card that is not in drawing mode.
+   * "Timed out waiting for false" told the last reader nothing.
+   */
+  const pointFor = async (page) => {
+    const deadline = Date.now() + 20_000
+    let why = 'no attempt was made'
+    while (Date.now() < deadline) {
+      const probe = await page.evaluate(`(() => {
+        const mark = document.querySelector(${selector})
+        if (!mark) return { why: 'the mark element is not in this document' }
+        const svg = mark.ownerSVGElement
+        if (!svg) return { why: 'the mark is not inside an SVG' }
+        if (!svg.classList.contains('is-drawing')) return { why: 'the annotation layer is not in drawing mode' }
+        const viewport = svg.getBoundingClientRect()
+        const view = svg.viewBox.baseVal
+        if (!view || !view.width || !view.height) return { why: 'the annotation SVG has no viewBox' }
+        const x = viewport.left + Number(mark.getAttribute('x')) * viewport.width / view.width
+        const y = viewport.top + Number(mark.getAttribute('y')) * viewport.height / view.height
+        for (const dy of [-3, -7, 0]) {
+          for (const dx of [2, 10, 18]) {
+            const point = { x: x + dx, y: y + dy }
+            if (document.elementFromPoint(point.x, point.y)?.closest('.graph-annotation-svg') === svg) {
+              return { point }
+            }
+          }
+        }
+        return {
+          why: 'the mark projects outside the plot or is covered',
+          anchor: [Math.round(x), Math.round(y)],
+          viewport: [Math.round(viewport.left), Math.round(viewport.top), Math.round(viewport.width), Math.round(viewport.height)],
+        }
+      })()`)
+      if (probe?.point) return probe.point
+      why = probe?.why ?? 'the probe returned nothing'
+      if (probe?.anchor) why += ` anchor ${JSON.stringify(probe.anchor)} in ${JSON.stringify(probe.viewport)}`
+      await sleep(120)
     }
-    return false
-  })()`, { label: 'an exposed plot position at the participant mark anchor' })
+    throw new Error(`no exposed plot position at the participant mark anchor — ${why}`)
+  }
   const editText = async (page, text) => {
     await click(page, 'Select annotation')
     await page.waitFor(`document.querySelector('[aria-label="Select annotation"]')?.getAttribute('aria-pressed') === 'true'`, {
