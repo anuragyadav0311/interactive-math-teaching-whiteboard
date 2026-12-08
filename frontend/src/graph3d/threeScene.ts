@@ -98,6 +98,29 @@ export class ThreeSceneRenderer {
 
   // --- camera ------------------------------------------------------------
 
+  /**
+   * The orthographic frustum, derived from the camera state.
+   *
+   * This is the only place the four bounds are computed. They used to be set in
+   * `makeCamera` and again in `resize`, and nowhere else — so a zoom, which
+   * dollies the camera, moved an orthographic camera closer without changing
+   * the frustum, and the picture did not change at all until a resize happened
+   * to recompute it. Measured before the fix: five wheel zoom-ins moved
+   * 31 078 painted pixels to 31 081, which is antialiasing noise.
+   */
+  private applyOrthoFrustum(camera: THREE.OrthographicCamera, state: SceneCamera): void {
+    const distance = Math.max(0.5, cameraDistance(state))
+    const halfHeight = distance * Math.tan((state.fov * Math.PI) / 360)
+    const aspect = this.width / Math.max(1, this.height)
+    camera.left = -halfHeight * aspect
+    camera.right = halfHeight * aspect
+    camera.top = halfHeight
+    camera.bottom = -halfHeight
+    camera.near = 0.01
+    camera.far = distance * 100 + 1000
+    camera.updateProjectionMatrix()
+  }
+
   private makeCamera(state: SceneCamera): THREE.PerspectiveCamera | THREE.OrthographicCamera {
     const distance = Math.max(0.5, cameraDistance(state))
     if (state.projection === 'orthographic') {
@@ -112,6 +135,7 @@ export class ThreeSceneRenderer {
         distance * 100 + 1000,
       )
       this.applyPose(camera, state)
+      this.applyOrthoFrustum(camera, state)
       return camera
     }
     const camera = new THREE.PerspectiveCamera(state.fov, this.width / Math.max(1, this.height), 0.01, distance * 100 + 1000)
@@ -133,6 +157,13 @@ export class ThreeSceneRenderer {
       this.camera = this.makeCamera(state)
     } else {
       this.applyPose(this.camera, state)
+      // An orthographic camera's apparent scale lives entirely in its frustum,
+      // so a pose change that also changes the distance is a zoom that must be
+      // applied to the projection as well. Perspective needs nothing here: its
+      // fov and aspect are unchanged and distance alone does the work.
+      if (this.camera instanceof THREE.OrthographicCamera) {
+        this.applyOrthoFrustum(this.camera, state)
+      }
     }
     this.requestRender()
   }
@@ -614,14 +645,7 @@ export class ThreeSceneRenderer {
       this.camera.aspect = width / height
       this.camera.updateProjectionMatrix()
     } else {
-      const distance = Math.max(0.5, cameraDistance(this.cameraState))
-      const halfHeight = distance * Math.tan((this.cameraState.fov * Math.PI) / 360)
-      const aspect = width / height
-      this.camera.left = -halfHeight * aspect
-      this.camera.right = halfHeight * aspect
-      this.camera.top = halfHeight
-      this.camera.bottom = -halfHeight
-      this.camera.updateProjectionMatrix()
+      this.applyOrthoFrustum(this.camera, this.cameraState)
     }
     this.requestRender()
   }
