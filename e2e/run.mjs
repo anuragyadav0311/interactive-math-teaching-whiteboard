@@ -25,6 +25,7 @@ import { runHostingSuite } from './hosting.spec.mjs'
 import { runPdfFidelitySuite } from './pdf-fidelity.spec.mjs'
 import { runPolicySuite } from './policy.spec.mjs'
 import { runResponsiveSuite } from './responsive.spec.mjs'
+import { runNavigationSuite } from './navigation-2d3d.spec.mjs'
 
 const results = []
 
@@ -207,6 +208,7 @@ async function main() {
     await runHostingSuite({ stack, report })
     await runPolicySuite({ stack, report, openRoomInviteUrl })
     await runPdfFidelitySuite({ stack, report })
+    await runNavigationSuite({ stack, report })
     // Last: it changes the viewport and navigates away from the board, which
     // would disturb a suite that expects the desktop layout it started with.
     await runResponsiveSuite({
