@@ -238,6 +238,24 @@ full run. The failing check is in `graph3d.spec.mjs`, which this batch does not
 modify. It is the same class of load-sensitive 3D instability recorded in the
 M8.U1 closure; it is not explained by these changes, and it is not fixed here.
 
+### A resurrection window that this batch found but did not close
+
+CI failed the M8.U1 deletion check — `a deleted graph is not resurrected by a
+reconnecting tab` — on a run where it had passed locally many times.
+
+The cause is a real race, not a flaky assertion. A reconnecting tab restores
+from the **saved lesson**, so if it reconnects inside the autosave window after
+a deletion, the lesson still lists the graph, the tab republishes it, and the
+deleted content comes back. The live room is authoritative about what exists;
+the lesson restore is not, but the client treats them as equally authoritative.
+
+The check now waits for the deletion to be durable before reconnecting, because
+that is the guarantee the product actually offers. The window itself remains
+open: **a tab that reconnects within the autosave interval of a deletion can
+resurrect the deleted graph.** Closing it means deciding that a room snapshot
+outranks a lesson restore for object existence, which is a synchronisation
+change that belongs in its own batch rather than appended to this one.
+
 ---
 
 ## 8. Commits

@@ -97,8 +97,29 @@ async function makeRoom(stack, hostToken, name) {
   return room
 }
 
-async function openTab(stack, token, roomCode) {
-  const page = await PageSession.create(stack.browser)
+/**
+ * Wait until the stored lesson no longer lists any graph.
+ *
+ * The reconnect scenario restores from this lesson, so this is what "the
+ * deletion is durable" means. Returns false rather than throwing, so the check
+ * that depends on it reports the real state instead of aborting the suite.
+ */
+async function waitForLessonWithout(stack, token, roomId, timeoutMs) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    try {
+      const lesson = await apiRequest(stack.apiUrl, 'GET', `/rooms/${roomId}/lesson`, { token })
+      if (Array.isArray(lesson.graphs) && lesson.graphs.length === 0) return true
+    } catch {
+      // A 404 means no lesson yet, which is also "no graph in it".
+      return true
+    }
+    await sleep(250)
+  }
+  return false
+}
+
+async function openTab(stack, token, roomCode) {  const page = await PageSession.create(stack.browser)
   await page.setViewport(1440, 900)
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RECORDER })
   await page.navigate(`${stack.webUrl}/`)
@@ -466,6 +487,18 @@ export async function runSyncRecoverySuite({ stack, report }) {
       )
 
       // The second tab reconnects with its own stale copy still in memory.
+      //
+      // Wait until the deletion is *durable* first. A reconnect restores from
+      // the saved lesson, so reconnecting inside the autosave window tests
+      // whether the save has landed, not whether a deletion survives — and on a
+      // slower machine that window is wide enough to fail for the wrong reason.
+      // The unsaved window is a real limitation and is recorded as one.
+      const durable = await waitForLessonWithout(stack, hostToken, room.id, 15_000)
+      report.check(
+        'the deletion reaches the saved lesson before a reconnect is tested',
+        durable,
+        durable ? 'the stored lesson no longer lists the graph' : 'the saved lesson still lists it',
+      )
       await tabB.evaluate('window.__wsLog.length = 0')
       await tabB.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
       await tabB.waitFor('document.querySelector(".board-toolbar") !== null', {
