@@ -21,33 +21,6 @@ import { PageSession } from './lib/cdp.mjs'
 import { inkStats } from './lib/pixels.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
 
-const VIEW_PROBE = `(() => {
-  const card = document.querySelector('[data-graph-id]')
-  if (!card) return { error: 'no card' }
-  const view = (card.getAttribute('data-graph-view') || '').split(',').map(Number)
-  const plot = (card.getAttribute('data-graph-plot') || '').split(',').map(Number)
-  if (view.length !== 4 || plot.length !== 2) return { error: 'the card exposes no view' }
-  const [xMin, xMax, yMin, yMax] = view
-  const [width, height] = plot
-  const path = card.querySelector('svg path[stroke]')
-  let drawnSlope = null
-  if (path) {
-    const numbers = (path.getAttribute('d') || '').match(/-?\\d+(?:\\.\\d+)?(?:e[-+]?\\d+)?/gi)
-    if (numbers && numbers.length >= 4) {
-      const values = numbers.map(Number)
-      const dx = values[values.length - 2] - values[0]
-      const dy = values[values.length - 1] - values[1]
-      if (dx !== 0) drawnSlope = Math.abs(dy / dx)
-    }
-  }
-  return {
-    xMin, xMax, yMin, yMax, width, height,
-    pxPerUnitX: width / (xMax - xMin),
-    pxPerUnitY: height / (yMax - yMin),
-    drawnSlope,
-  }
-})()`
-
 async function newRoom(stack, token, name) {
   return apiRequest(stack.apiUrl, 'POST', '/rooms', { token, body: { name } })
 }
@@ -64,8 +37,10 @@ async function openBoard(stack, token, roomCode) {
 }
 
 async function add2DGraph(page, expression) {
+  const before = await page.evaluate('document.querySelectorAll("[data-graph-id]").length')
   await page.evaluate(`(() => {
-    const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim() === '+ Graph')
+    // The toolbar renames the button to "+ Graph (1)" once a card exists.
+    const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim().startsWith('+ Graph'))
     if (b) b.click()
   })()`)
   await page.waitFor('document.querySelector("dialog[open]") !== null', { label: 'the graph editor' })
@@ -83,15 +58,17 @@ async function add2DGraph(page, expression) {
     const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim() === 'Add to board')
     if (b) b.click()
   })()`)
-  await page.waitFor('document.querySelectorAll("[data-graph-id]").length === 1', {
-    label: 'the graph card',
+  // One more than before, not "exactly one": the second call would otherwise be
+  // satisfied by the card the first call already added.
+  await page.waitFor(`document.querySelectorAll("[data-graph-id]").length === ${before + 1}`, {
+    label: `card ${before + 1} for y = ${expression}`,
   })
-  await sleep(1_500)
+  await sleep(1_200)
 }
 
 async function add3DSurface(page) {
   await page.evaluate(`(() => {
-    const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim() === '+ 3D')
+    const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim().startsWith('+ 3D'))
     if (b) b.click()
   })()`)
   await page.waitFor('document.querySelector("dialog[open]") !== null', { label: 'the 3D editor' })
@@ -217,25 +194,68 @@ export async function runNavigationSuite({ stack, report }) {
 
   // -------------------------------------------------- 2D Fit keeps the slope
   {
-    const cases = [
-      { expression: 'x', slope: 1 },
-      { expression: '2x', slope: 2 },
-      { expression: '0.5x', slope: 0.5 },
-      { expression: '20x', slope: 20 },
-    ]
-    for (const item of cases) {
-      const room = await newRoom(stack, token, `Fit ${item.expression}`)
-      const page = await openBoard(stack, token, room.room_code)
-      try {
-        await add2DGraph(page, item.expression)
-        const before = await page.evaluate(VIEW_PROBE)
-        await page.evaluate(`(() => {
-          const b = Array.from(document.querySelectorAll('[data-graph-id] button'))
-            .find((x) => (x.textContent || '').trim() === 'Fit')
+    // One room for all four curves. Each card carries its own window and its own
+    // Fit button, and a fresh room per case cost a page load each — enough, with
+    // the rest of the suite, to push the run past its time budget.
+    const room = await newRoom(stack, token, 'Fit slopes')
+    const page = await openBoard(stack, token, room.room_code)
+    try {
+      const cases = [
+        { expression: 'x', slope: 1 },
+        { expression: '2x', slope: 2 },
+        { expression: '0.5x', slope: 0.5 },
+        { expression: '20x', slope: 20 },
+      ]
+      for (const item of cases) await add2DGraph(page, item.expression)
+      await sleep(1_200)
+
+      const cardIndex = (expression) => `(() => {
+        const cards = Array.from(document.querySelectorAll('[data-graph-id]'))
+        return cards.findIndex((card) => (card.getAttribute('aria-label') || '').includes(${JSON.stringify(`y = ${expression}`)}))
+      })()`
+
+      for (const item of cases) {
+        const index = await page.evaluate(cardIndex(item.expression))
+        report.check(
+          `a card exists for y = ${item.expression}`,
+          index >= 0,
+          index >= 0 ? `card ${index}` : 'no card with that label',
+        )
+        if (index < 0) continue
+
+        const readView = () => page.evaluate(`(() => {
+          const card = document.querySelectorAll('[data-graph-id]')[${index}]
+          if (!card) return { error: 'no card' }
+          const view = (card.getAttribute('data-graph-view') || '').split(',').map(Number)
+          const plot = (card.getAttribute('data-graph-plot') || '').split(',').map(Number)
+          if (view.length !== 4 || plot.length !== 2) return { error: 'no view' }
+          const [xMin, xMax, yMin, yMax] = view
+          const [width, height] = plot
+          const path = card.querySelector('svg path[stroke]')
+          let drawnSlope = null
+          if (path) {
+            const numbers = (path.getAttribute('d') || '').match(/-?\\d+(?:\\.\\d+)?(?:e[-+]?\\d+)?/gi)
+            if (numbers && numbers.length >= 4) {
+              const values = numbers.map(Number)
+              const dx = values[values.length - 2] - values[0]
+              const dy = values[values.length - 1] - values[1]
+              if (dx !== 0) drawnSlope = Math.abs(dy / dx)
+            }
+          }
+          return { xMin, xMax, yMin, yMax, width, height,
+            pxPerUnitX: width / (xMax - xMin), pxPerUnitY: height / (yMax - yMin), drawnSlope }
+        })()`)
+
+        const clickFit = () => page.evaluate(`(() => {
+          const card = document.querySelectorAll('[data-graph-id]')[${index}]
+          const b = Array.from(card.querySelectorAll('button')).find((x) => (x.textContent || '').trim() === 'Fit')
           if (b) b.click()
         })()`)
-        await sleep(900)
-        const after = await page.evaluate(VIEW_PROBE)
+
+        const before = await readView()
+        await clickFit()
+        await sleep(700)
+        const after = await readView()
 
         const equal = Math.abs(after.pxPerUnitY / after.pxPerUnitX - 1) < 0.01
         report.check(
@@ -250,15 +270,11 @@ export async function runNavigationSuite({ stack, report }) {
         )
 
         // Repeated Fit must not drift.
-        for (let index = 0; index < 2; index += 1) {
-          await page.evaluate(`(() => {
-            const b = Array.from(document.querySelectorAll('[data-graph-id] button'))
-              .find((x) => (x.textContent || '').trim() === 'Fit')
-            if (b) b.click()
-          })()`)
-          await sleep(450)
-        }
-        const third = await page.evaluate(VIEW_PROBE)
+        await clickFit()
+        await sleep(350)
+        await clickFit()
+        await sleep(350)
+        const third = await readView()
         report.check(
           `Fit is stable when repeated (y = ${item.expression})`,
           Math.abs(third.xMin - after.xMin) < 1e-6 &&
@@ -267,9 +283,9 @@ export async function runNavigationSuite({ stack, report }) {
             Math.abs(third.yMax - after.yMax) < 1e-6,
           `[${after.xMin.toFixed(3)}, ${after.xMax.toFixed(3)}] × [${after.yMin.toFixed(3)}, ${after.yMax.toFixed(3)}] unchanged`,
         )
-      } finally {
-        await page.close()
       }
+    } finally {
+      await page.close()
     }
   }
 }
