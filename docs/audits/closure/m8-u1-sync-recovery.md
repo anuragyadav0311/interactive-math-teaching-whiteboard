@@ -245,6 +245,33 @@ PASS  the host can share a graph window — Share view was offered and clicked
 PASS  a shared window reaches the participant — participant axes read "-4,-2,2,4,-5,5"
 ```
 
+### An observed flake, recorded rather than re-run away
+
+The first CI attempt at `2dc967f` — a commit that changes only this report —
+failed the browser job at:
+
+```
+Suite aborted: Timed out waiting for peer receives the identical restored attachment geometry
+```
+
+That check is in `scene-annotations.spec.mjs`: it erases a surface-attached 3D
+pen stroke, undoes it, and requires the peer's SVG path to be **string-identical**
+to the one captured before the erase. A 3D surface mark is re-projected through
+each browser's own camera, so the comparison is only exact while both cameras are
+identical.
+
+| Attempt | SHA | Browser job | Run |
+| --- | --- | --- | --- |
+| 1 | `2dc967f` | **failure** at the 3D geometry comparison | [48158691699](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/48158691699) |
+| 2 (re-run of the failed job, no code change) | `2dc967f` | **success**, all six jobs | same run, attempt 2 |
+
+The failing commit touched one markdown file, so this batch's changes cannot
+explain it; the same tree passed on the second attempt and had passed on
+`869c2cb`. It is a pre-existing timing/identity assumption in the 3D annotation
+suite, not a regression from M8.U1 — but it is a real weakness, because a check
+that can fail for a reason unrelated to the code teaches people to re-run rather
+than read. It is listed in §7 rather than dismissed here.
+
 ### Mutation check
 
 The regression that matters most was proved to fail on the old behaviour rather
@@ -321,6 +348,14 @@ the suites.
    `dismissNoticeById` callbacks. Both are stable by construction (empty
    dependency lists over stable setters); the compiler declines to prove it.
    Zero errors.
+6. **The 3D annotation suite has a flaky geometry comparison** (§4): it requires
+   a peer's surface-mark path to be string-identical after an undo, which holds
+   only while both browsers' cameras are identical. It failed once on a
+   documentation-only commit and passed on a re-run of the same tree. Not caused
+   by this batch and not fixed by it. The fix is to compare projected geometry
+   within a tolerance, or to share the camera before comparing — both are
+   changes to the 3D suite that belong in their own batch rather than in the last
+   hour of this one.
 
 ---
 
