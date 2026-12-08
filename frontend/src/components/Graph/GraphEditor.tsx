@@ -206,14 +206,6 @@ function GraphEditorForm({ initialSpec, onSave, onCancel }: GraphEditorFormProps
         <div className="graph-editor-body">
           <div className="graph-editor-fields">
             <fieldset className="graph-fieldset">
-              <legend>Graph type</legend>
-              <p className="graph-type-note">
-                <strong>y = f(x)</strong> — Cartesian function. Other graph types are not available
-                yet.
-              </p>
-            </fieldset>
-
-            <fieldset className="graph-fieldset">
               <legend>Functions</legend>
 
               <div className="graph-template-row" role="group" aria-label="Function templates">
@@ -374,8 +366,10 @@ function GraphEditorForm({ initialSpec, onSave, onCancel }: GraphEditorFormProps
               </p>
             </fieldset>
 
-            <fieldset className="graph-fieldset">
-              <legend>Domain</legend>
+            <details className="graph-advanced">
+              <summary>Domain and sampling</summary>
+              <fieldset className="graph-fieldset">
+                <legend>Domain</legend>
               <div className="graph-domain-row">
                 <NumberField
                   label="x minimum"
@@ -413,9 +407,12 @@ function GraphEditorForm({ initialSpec, onSave, onCancel }: GraphEditorFormProps
                   Sets the starting view and Fit range. To limit where a curve is drawn, use Restrict x range.
                 </p>
               )}
-            </fieldset>
+              </fieldset>
+            </details>
 
-            <fieldset className="graph-fieldset">
+            <details className="graph-advanced">
+              <summary>Parameters and sliders</summary>
+              <fieldset className="graph-fieldset">
               <legend>
                 Parameters
                 <button
@@ -487,8 +484,11 @@ function GraphEditorForm({ initialSpec, onSave, onCancel }: GraphEditorFormProps
                   {errorsFor('definition.parameters')[0].message}
                 </p>
               ) : null}
-            </fieldset>
+              </fieldset>
+            </details>
 
+            <details className="graph-advanced">
+              <summary>Axes, grid and appearance</summary>
             <fieldset className="graph-fieldset">
               <legend>
                 Display
@@ -558,6 +558,7 @@ function GraphEditorForm({ initialSpec, onSave, onCancel }: GraphEditorFormProps
                 </div>
               ) : null}
             </fieldset>
+            </details>
           </div>
 
           <aside className="graph-editor-preview" aria-label="Preview">

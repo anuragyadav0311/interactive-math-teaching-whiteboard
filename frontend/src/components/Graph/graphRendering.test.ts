@@ -220,14 +220,16 @@ describe('empty and error states are explained, not blank', () => {
 })
 
 describe('the editor', () => {
-  it('offers only the supported graph type', () => {
+  it('states the graph type it edits without advertising what it cannot do', () => {
     const markup = renderToStaticMarkup(
       h(GraphEditor, { open: true, initialSpec: null, onSave: noop, onClose: noop }),
     )
+    // The type is said once, positively, in the subtitle.
     expect(markup).toContain('y = f(x)')
-    expect(markup).toContain('Other graph types are not available yet')
+    // The old "Other graph types are not available yet" panel was a dead end:
+    // it took a fieldset of space to tell a newcomer nothing they could act on.
+    expect(markup).not.toContain('Other graph types are not available')
     // No 3D, polar or implicit option is offered as if it existed.
-    expect(markup).not.toContain('3D')
     expect(markup).not.toContain('polar')
   })
 

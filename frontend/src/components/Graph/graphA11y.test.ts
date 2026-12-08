@@ -181,11 +181,25 @@ describe('the editor dialog', () => {
     expect(broken).toMatch(/<button[^>]*type="submit"[^>]*disabled/)
   })
 
-  it('uses fieldsets with legends to group controls', () => {
-    for (const legend of ['Graph type', 'Functions', 'Domain', 'Parameters', 'Display']) {
+  it('groups controls in fieldsets that every one of them names', () => {
+    for (const legend of ['Functions', 'Domain', 'Parameters', 'Display']) {
       expect(markup).toContain(legend)
     }
-    expect(markup.match(/<fieldset/g)?.length).toBeGreaterThanOrEqual(5)
+    // Every fieldset carries a legend, which is what makes the group announced
+    // rather than just visually boxed.
+    const fieldsets = markup.match(/<fieldset[^>]*>/g) ?? []
+    const legends = markup.match(/<legend/g) ?? []
+    expect(fieldsets.length).toBeGreaterThanOrEqual(4)
+    expect(legends.length).toBeGreaterThanOrEqual(fieldsets.length)
+  })
+
+  it('puts the advanced settings behind a disclosure a screen reader can name', () => {
+    // Range, parameters and appearance are collapsed, and each disclosure has a
+    // summary that says what is inside it.
+    for (const summary of ['Domain and sampling', 'Parameters and sliders', 'Axes, grid and appearance']) {
+      expect(markup).toContain(`<summary>${summary}</summary>`)
+    }
+    expect((markup.match(/<details class="graph-advanced"/g) ?? []).length).toBe(3)
   })
 
   it('gives every template chip a title', () => {
