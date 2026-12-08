@@ -51,6 +51,11 @@ interface GraphCardProps {
   onCommitPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
   onPreviewView: (id: string, view: GraphView) => void
   onCommitView: (id: string, view: GraphView) => void
+  /** True when this viewer has its own window while a shared one exists. */
+  detachedFromSharedView?: boolean
+  canShareView?: boolean
+  onShareView?: (id: string) => void
+  onFollowView?: (id: string) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
   onCommitParameter: (id: string, name: string, value: number) => void
   canUndo: boolean
@@ -145,6 +150,10 @@ export function GraphCard({
   onCommitPlacement,
   onPreviewView,
   onCommitView,
+  detachedFromSharedView = false,
+  canShareView = false,
+  onShareView,
+  onFollowView,
   onPreviewParameter,
   onCommitParameter,
   canUndo,
@@ -467,6 +476,33 @@ export function GraphCard({
             >
               Fit
             </button>
+            {/*
+              Panning and Fit are local, so the room only sees a window when the
+              host says so. Sharing is the one action that turns a private view
+              into the class's view, and it is deliberately explicit.
+            */}
+            {canShareView && onShareView ? (
+              <button
+                type="button"
+                className="graph-mini-btn"
+                title="Show this window to everyone in the room"
+                aria-label="Share graph view with the room"
+                onClick={() => onShareView(spec.id)}
+              >
+                Share view
+              </button>
+            ) : null}
+            {detachedFromSharedView && onFollowView ? (
+              <button
+                type="button"
+                className="graph-mini-btn"
+                title="Return to the window the host shared"
+                aria-label="Follow the shared graph view"
+                onClick={() => onFollowView(spec.id)}
+              >
+                Follow
+              </button>
+            ) : null}
             <button
               type="button"
               className="graph-mini-btn"
@@ -755,8 +791,10 @@ function ParameterControl({ parameter, onChange, onCommit }: ParameterControlPro
         max={parameter.max}
         step={step}
         value={Math.min(parameter.max!, Math.max(parameter.min!, parameter.value))}
-        // `input` for live feedback while dragging, `change` for the write that
-        // is committed, so a drag is one revision rather than forty.
+        // `input` gives live feedback while the handle moves. React maps
+        // `onChange` for a range input to the native `input` event, so this
+        // fires on every step of a drag; the page coalesces those into one
+        // write per gesture, which is where the revision is bumped.
         onInput={(event) => onChange(Number((event.target as HTMLInputElement).value))}
         onChange={(event) => onCommit(Number(event.target.value))}
         aria-valuetext={`${parameter.name} = ${parameter.value}`}

@@ -57,6 +57,12 @@ interface GraphBoardLayerProps {
   onCommitScene3DParameter: (id: string, name: string, value: number) => void
   onPreviewView: (id: string, view: GraphView) => void
   onCommitView: (id: string, view: GraphView) => void
+  /** This client's own window per graph, empty when it follows the shared one. */
+  localViews?: Record<string, GraphView>
+  sharedViews?: Record<string, GraphView>
+  canShareView?: boolean
+  onShareView?: (id: string) => void
+  onFollowView?: (id: string) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
   onCommitParameter: (id: string, name: string, value: number) => void
   canUndo: boolean
@@ -79,6 +85,12 @@ interface GraphBoardLayerProps {
  * layer itself is click-through; only the cards take pointer events, which is
  * what keeps graph controls from starting a drawing action on the board.
  */
+/**
+ * A stable empty map, so an omitted prop does not produce a fresh object on
+ * every render and defeat memoisation.
+ */
+const EMPTY_VIEWS: Record<string, GraphView> = {}
+
 export function GraphBoardLayer({
   excalidrawAPI,
   graphs,
@@ -115,6 +127,11 @@ export function GraphBoardLayer({
   onCommitScene3DParameter,
   onPreviewView,
   onCommitView,
+  localViews = EMPTY_VIEWS,
+  sharedViews = EMPTY_VIEWS,
+  canShareView = false,
+  onShareView,
+  onFollowView,
   onPreviewParameter,
   onCommitParameter,
   canUndo,
@@ -275,7 +292,21 @@ export function GraphBoardLayer({
             }}
           >
             <GraphCard
-              spec={graph}
+              // The window this client is looking through, not the durable one:
+              // panning is local, so the shared spec's `view` is only what a
+              // newcomer or a shared view would start from.
+              spec={localViews[graph.id] ? { ...graph, view: localViews[graph.id] } : graph}
+              detachedFromSharedView={Boolean(
+                localViews[graph.id] &&
+                  sharedViews[graph.id] &&
+                  (localViews[graph.id].xMin !== sharedViews[graph.id].xMin ||
+                    localViews[graph.id].xMax !== sharedViews[graph.id].xMax ||
+                    localViews[graph.id].yMin !== sharedViews[graph.id].yMin ||
+                    localViews[graph.id].yMax !== sharedViews[graph.id].yMax),
+              )}
+              canShareView={canShareView}
+              onShareView={onShareView}
+              onFollowView={onFollowView}
               selected={selectedId === graph.id}
               canWrite={canWrite}
               zoom={zoom}

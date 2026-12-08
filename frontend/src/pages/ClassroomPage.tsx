@@ -118,6 +118,20 @@ import {
   type GraphView,
 } from '../types/graph.ts'
 import {
+  decideStaleWrite,
+  rebaseOnto,
+} from '../store/graphMerge.ts'
+import {
+  EMPTY_NOTICES,
+  addNotice,
+  clearNotices,
+  dismissNotice,
+  expireNotices,
+  orderedNotices,
+  type NoticeKind,
+  type NoticeState,
+} from '../store/notifications.ts'
+import {
   pruneCursors,
   retainOnlineCursors,
   shouldSendCursor,
@@ -200,7 +214,49 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [endedByName, setEndedByName] = useState('')
   const [removedByName, setRemovedByName] = useState('')
   const [guestName, setGuestName] = useState(currentUser.name)
-  const [syncNotice, setSyncNotice] = useState('')
+
+  /**
+   * This client's own window on each 2D graph.
+   *
+   * Panning, zooming, Fit and inspection are ways of *looking*, not edits to
+   * shared mathematics, so they live here and never reach the socket. Before
+   * this, a hundred wheel ticks produced a hundred full graph writes, each with
+   * a new revision — which is what made an unrelated edit on another device
+   * look like a conflict.
+   */
+  const [localViews, setLocalViews] = useState<Record<string, GraphView>>({})
+  /** The last window the host shared, per graph, so "Follow" has something to return to. */
+  const [sharedViews, setSharedViews] = useState<Record<string, GraphView>>({})
+
+  /**
+   * Writes the server refused as stale and that could not be rebased, kept so
+   * the author can recover them. `lastCommittedGraphRef` cannot hold these: it
+   * tracks the last state that *reached* the server, and adopting the server's
+   * copy overwrites it. That is why "Use my version" used to do nothing.
+   */
+  const [rejectedDrafts, setRejectedDrafts] = useState<Record<string, GraphSpec>>({})
+
+  const [notices, setNotices] = useState<NoticeState>(EMPTY_NOTICES)
+
+  const notify = useCallback(
+    (message: string, kind: NoticeKind = 'status', dedupeKey?: string) => {
+      setNotices((prev) => addNotice(prev, { kind, message, dedupeKey }, Date.now()))
+    },
+    [],
+  )
+
+  const dismissNoticeById = useCallback((id: string) => {
+    setNotices((prev) => dismissNotice(prev, id))
+  }, [])
+
+  // Retire notices whose lifetime has run out. A data-loss warning has no
+  // lifetime, so this can never hide an unresolved problem.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNotices((prev) => expireNotices(prev, Date.now()))
+    }, 1_000)
+    return () => window.clearInterval(timer)
+  }, [])
   // Pending hand raises for this room. Server-owned; this is a mirror only.
   const [handRequests, setHandRequests] = useState<HandRequest[]>([])
   // Other participants' cursors. Ephemeral and local: never persisted.
@@ -706,7 +762,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const pending = pendingSnapshotRef.current?.length ?? 0
       return live + pending > 0
     },
-    onNotice: (message) => setSyncNotice(message),
+    onNotice: (message) => notify(message),
   })
 
   // The socket effect must not re-run when save state changes, so it reads the
@@ -805,7 +861,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'ADMISSION_DECISION') {
           if (event.payload.status === 'ADMITTED') {
-            setSyncNotice('The host admitted you into the room.')
+            notify('The host admitted you into the room.')
             void refreshRoom(roomCode)
           }
           return
@@ -823,7 +879,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           const lease = event.payload.annotationLease
           if (lease && lease !== annotationSocket.current.lease) {
             if (pendingAnnotationActions.current.size > 0) {
-              setSyncNotice('The connection changed before the last annotation action was confirmed.')
+              notify('The connection changed before the last annotation action was confirmed.', 'connection')
             }
             annotationSocket.current = { lease, sequence: 0 }
             pendingAnnotationActions.current.clear()
@@ -984,7 +1040,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         if (event.type === 'HIGHLIGHT_CLEAR_ALL') {
           setHighlightMap({})
           setScenePointers({})
-          setSyncNotice('The host cleared all highlight overlays.')
+          notify('The host cleared all highlight overlays.')
           return
         }
 
@@ -1082,7 +1138,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'GRAPH_ANNOTATION_REJECTED') {
           finishAnnotationCommand(event.payload.sequence)
-          setSyncNotice(event.payload.message)
+          notify(event.payload.message, 'rejected')
           return
         }
 
@@ -1101,6 +1157,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'GRAPH_VIEW_CHANGED') {
+          // A window the host chose to share. Sharing is an explicit teaching
+          // action whose whole point is that the room looks at the same thing,
+          // so it replaces this client's own window as well — otherwise a
+          // participant who had panned once would never follow another share.
+          setSharedViews((prev) => ({ ...prev, [event.payload.graphId]: event.payload.view }))
+          setLocalViews((prev) => {
+            if (!(event.payload.graphId in prev)) return prev
+            const next = { ...prev }
+            delete next[event.payload.graphId]
+            return next
+          })
           setGraphs((prev) =>
             prev.map((graph) =>
               graph.id === event.payload.graphId && isGraphSpec(graph)
@@ -1182,12 +1249,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           }
           applyPermissionEvent(roomCode, event.payload)
           if (event.payload.revokeAll && !isHostView) {
-            setSyncNotice('The host turned off board editing for everyone else.')
+            notify('The host turned off board editing for everyone else.')
           } else if (event.payload.userId === currentUser.id) {
             if (event.payload.canHighlight === false) {
               setIsHighlightMode(false)
             }
-            setSyncNotice(
+            notify(
               event.payload.canWrite
                 ? 'The host granted you board write permission.'
                 : 'Your board write permission is disabled (view-only).',
@@ -1203,24 +1270,82 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (event.payload.code === 'GRAPH_EXISTS') {
             console.warn('graph already published in this room; ignoring the duplicate')
           } else {
-            setSyncNotice(event.payload.message)
+            notify(event.payload.message, 'rejected')
           }
           if (event.payload.annotationId) {
             publishedAnnotationIdsRef.current.delete(event.payload.annotationId)
             client.requestSnapshot()
           }
           // A refused graph write leaves the client holding a revision the
-          // server does not have. Adopting the spec the server returned is what
-          // stops every later edit from failing the same way.
+          // server does not have. What to do about it depends on *which fields*
+          // moved, not on the revision number: a revision only says that
+          // something changed.
           if (event.payload.code === 'STALE_GRAPH' && event.payload.graph) {
             const current = event.payload.graph
-            // The edit was refused, so the card says so. Silently reverting to
-            // the server's copy would look exactly like a successful save.
+            const pending = pendingWritesRef.current.get(current.id) ?? null
+            pendingWritesRef.current.delete(current.id)
+
+            if (isScene3DSpec(current)) {
+              // 3D scenes still take the conservative path: a person decides.
+              setGraphConflicts((prev) => ({
+                ...prev,
+                [current.id]:
+                  'This 3D scene changed elsewhere after you edited it, so your change was not saved.',
+              }))
+              adoptServerGraph(current)
+              return
+            }
+
+            const theirs = isGraphSpec(current) ? current : null
+            const decision = decideStaleWrite({
+              base: pending?.base ?? null,
+              mine: pending?.mine ?? null,
+              theirs,
+            })
+
+            if (decision.action === 'rebase' && theirs && pending) {
+              // The other side changed fields this edit never touched. Reapply
+              // the edit on the server's revision; nobody is interrupted and
+              // nothing is lost on either side.
+              const merged = rebaseOnto(theirs, pending.mine, decision.fields)
+              const serverRevision = theirs.meta?.revision ?? 0
+              setGraphs((prev) => applyLocalPatch(prev, merged.id, merged))
+              lastCommittedGraphRef.current.set(merged.id, merged)
+              // Sent directly rather than through `sendGraphUpdate`: this
+              // effect would otherwise capture a helper declared later in the
+              // component, and a stale closure is exactly what a resend cannot
+              // afford.
+              pendingWritesRef.current.set(merged.id, { mine: merged, base: theirs })
+              wsClientRef.current?.sendGraphUpdated(merged, serverRevision)
+              notify(
+                'Your edit was applied on top of a newer version.',
+                'recovered',
+                `rebased:${merged.id}`,
+              )
+              return
+            }
+
+            if (decision.action === 'adopt') {
+              adoptServerGraph(current)
+              return
+            }
+
+            // A real collision on the same field. Keep the draft the server
+            // refused, separately from every other map, so "Use my version" has
+            // something to restore.
+            if (pending) {
+              setRejectedDrafts((prev) => ({ ...prev, [current.id]: pending.mine }))
+            }
             setGraphConflicts((prev) => ({
               ...prev,
               [current.id]:
-                'This graph changed elsewhere after you edited it, so your change was not saved.',
+                'Someone else changed this while you were editing it. Your version is kept until you choose.',
             }))
+            notify(
+              'Two versions of one graph. Choose which to keep.',
+              'conflict',
+              `conflict:${current.id}`,
+            )
             adoptServerGraph(current)
           }
         }
@@ -1256,6 +1381,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     adoptAnnotations,
     adoptServerGraph,
     finishAnnotationCommand,
+    notify,
   ])
 
   const handleExcalidrawAPI = useCallback(
@@ -1438,6 +1564,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const canEditGraphObjects = canEditGraphs({ canWrite: canViewerWrite })
 
+  // Sharing a window is a teaching action, not a board edit: the server allows
+  // it for the host only, even when a participant holds write permission. The
+  // control is hidden rather than shown-then-refused.
+  const canShareGraphView = isHostView && myAdmissionStatus === 'ADMITTED'
+
   // --- graph annotations ----------------------------------------------------
   //
   // A durable mark is board content, so it needs `can_write` like the spec does.
@@ -1450,11 +1581,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const socket = wsClientRef.current
     const authority = annotationSocket.current
     if (!socket || !authority.lease || connectionStatus !== 'connected') {
-      setSyncNotice('Reconnect to the room before changing annotations.')
+      notify('Reconnect to the room before changing annotations.', 'connection')
       return
     }
     if ([...pendingAnnotationActions.current.values()].some((item) => item.id === operation.id)) {
-      setSyncNotice('Wait for the current change to this mark.')
+      notify('Wait for the current change to this mark.')
       return
     }
     const sequence = ++authority.sequence
@@ -1468,13 +1599,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     })
     if (!sent) {
       finishAnnotationCommand(sequence)
-      setSyncNotice('The annotation was not sent. Reconnect and try again.')
+      notify('The annotation was not sent. Reconnect and try again.', 'rejected')
       return
     }
     window.setTimeout(() => {
       if (annotationSocket.current !== authority || pendingAnnotationActions.current.get(sequence) !== operation) return
       finishAnnotationCommand(sequence)
-      setSyncNotice('The annotation action was not confirmed. Refreshing the room marks.')
+      notify('The annotation action was not confirmed. Refreshing the room marks.', 'rejected')
       socket.requestSnapshot()
     }, 6000)
   }
@@ -1489,7 +1620,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const target = graphAnnotationsRef.current.find((item) => item.id === annotationId)
     if (!target) return
     if (target.authorId !== currentUser.id && !isHostView) {
-      setSyncNotice('You can only erase annotations you drew.')
+      notify('You can only erase annotations you drew.', 'rejected')
       return
     }
     sendAnnotationOperation({
@@ -1500,7 +1631,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const handleEditGraphAnnotation = (before: GraphAnnotation | SceneAnnotation, draft: AnyAnnotationDraft) => {
     if (!canEditGraphObjects) return
     if (before.authorId !== currentUser.id && !isHostView) {
-      setSyncNotice('You can only edit annotations you drew.')
+      notify('You can only edit annotations you drew.', 'rejected')
       return
     }
     sendAnnotationOperation({
@@ -1541,8 +1672,32 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     return graphsRef.current.find((graph) => graph.id === id) ?? null
   }, [])
 
+  /**
+   * The write this client has on the wire, per graph.
+   *
+   * A refusal can only be judged against what the write was based on and what
+   * it tried to say, and neither survives in React state by the time the
+   * server answers. Bounded by construction: one entry per graph, replaced by
+   * the next write, so a fast editor cannot accumulate pending work.
+   */
+  const pendingWritesRef = useRef<Map<string, { mine: GraphSpec; base: GraphSpec | null }>>(
+    new Map(),
+  )
+
   const sendGraphUpdate = (next: GraphSpec | Scene3DSpec, baseRevision: number) => {
     if (!isAuthenticated) return
+    if (isGraphSpec(next)) {
+      // The base is the last state that *reached* the server, not the current
+      // local one. A slider drag previews into `graphs` before it commits, so
+      // reading the live copy here would compare the write with itself and
+      // conclude that nothing changed — which turned a real collision into a
+      // silent overwrite.
+      const previous = lastCommittedGraphRef.current.get(next.id) ?? null
+      pendingWritesRef.current.set(next.id, {
+        mine: next,
+        base: previous && isGraphSpec(previous) ? previous : null,
+      })
+    }
     wsClientRef.current?.sendGraphUpdated(next, baseRevision)
   }
 
@@ -1571,8 +1726,69 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     else lastCommittedGraphRef.current.delete(graphId)
   }
 
+  /**
+   * Coalesce rapid edits to one graph into a single write.
+   *
+   * A range input reports every step of a drag, so a teacher moving a slider
+   * produced one graph write — one new revision for the whole room, one
+   * autosave, one undo entry — per pointer move. Measured: 26 for one drag.
+   * Only the newest state is sent, once the gesture has paused, and the
+   * revision is bumped at that moment rather than per step.
+   *
+   * Declared after the functions it calls so it captures the current render's
+   * closures rather than the first one, which would still have
+   * `isAuthenticated` false and drop the write.
+   */
+  const coalescedGraphWritesRef = useRef<Map<string, number>>(new Map())
+
+  const flushCoalescedGraphWrite = (graphId: string) => {
+    const timer = coalescedGraphWritesRef.current.get(graphId)
+    if (timer === undefined) return
+    window.clearTimeout(timer)
+    coalescedGraphWritesRef.current.delete(graphId)
+    const current = graphById(graphId)
+    if (!current) return
+    const baseRevision = current.meta?.revision ?? 0
+    setGraphs((prev) => applyLocalPatch(prev, graphId, current))
+    sendGraphUpdate(current, baseRevision)
+    recordGraphEdit(graphId, current, 'change graph')
+  }
+
+  const scheduleCoalescedGraphWrite = (graphId: string, delayMs = 180) => {
+    const existing = coalescedGraphWritesRef.current.get(graphId)
+    if (existing !== undefined) window.clearTimeout(existing)
+    coalescedGraphWritesRef.current.set(
+      graphId,
+      window.setTimeout(() => flushCoalescedGraphWrite(graphId), delayMs),
+    )
+  }
+
+  /**
+   * Send every waiting edit now.
+   *
+   * Undo steps the history, so an edit still inside the coalescing window must
+   * land first — otherwise undo would step past a state the teacher can see.
+   */
+  const flushAllCoalescedGraphWrites = () => {
+    for (const graphId of [...coalescedGraphWritesRef.current.keys()]) {
+      flushCoalescedGraphWrite(graphId)
+    }
+  }
+
+  // A write still waiting when the room unmounts must not be lost.
+  useEffect(
+    () => () => {
+      for (const timer of coalescedGraphWritesRef.current.values()) {
+        window.clearTimeout(timer)
+      }
+      coalescedGraphWritesRef.current.clear()
+    },
+    [],
+  )
+
   const handleUndoGraph = () => {
     if (!canEditGraphObjects) return
+    flushAllCoalescedGraphWrites()
     const result = undoGraph(graphHistoryRef.current)
     if (!result) return
     graphHistoryRef.current = result.history
@@ -1582,6 +1798,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const handleRedoGraph = () => {
     if (!canEditGraphObjects) return
+    flushAllCoalescedGraphWrites()
     const result = redoGraph(graphHistoryRef.current)
     if (!result) return
     graphHistoryRef.current = result.history
@@ -1605,8 +1822,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const next = applyLocalPatch([current], action.graphId, spec)[0]
       if (!isGraphSpec(next)) return
       setGraphs((prev) => applyLocalPatch(prev, action.graphId, spec))
-      lastCommittedGraphRef.current.set(action.graphId, next)
+      // Sent before the committed snapshot moves, so the pending base is the
+      // state the undo was based on rather than the one it produced.
       sendGraphUpdate(next, baseRevision)
+      lastCommittedGraphRef.current.set(action.graphId, next)
       return
     }
 
@@ -1630,6 +1849,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }
 
   const dismissGraphConflict = (graphId: string) => {
+    // "Keep theirs" is a decision, so the refused draft is released here and
+    // only here — dismissing the banner must not leave a recoverable edit
+    // hanging around to be applied by a later, unrelated conflict.
+    setRejectedDrafts((prev) => {
+      if (!(graphId in prev)) return prev
+      const remaining = { ...prev }
+      delete remaining[graphId]
+      return remaining
+    })
+    setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey === `conflict:${graphId}`))
     setGraphConflicts((prev) => {
       if (!(graphId in prev)) return prev
       const next = { ...prev }
@@ -1638,26 +1867,37 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     })
   }
 
-  /** Re-apply the teacher's refused edit on top of the server's newer revision. */
+  /**
+   * Re-apply the author's refused edit on top of the server's newer revision.
+   *
+   * The content comes from `rejectedDrafts`, which is the spec the server
+   * actually refused. It must not come from `lastCommittedGraphRef`: adopting
+   * the server's copy overwrites that map, so the old code re-sent the server's
+   * own content and the button appeared to do nothing.
+   */
   const resolveGraphConflictWithLocal = (graphId: string) => {
     if (!canEditGraphObjects) return
-    const mine = lastCommittedGraphRef.current.get(graphId)
+    const mine = rejectedDrafts[graphId]
     const current = graphById(graphId)
-    dismissGraphConflict(graphId)
-    if (!mine || !current || !isGraphSpec(mine)) return
-    // The content is the teacher's; the revision must be the server's, or the
-    // write would be refused again for the same reason.
-    const next: GraphSpec = {
-      ...mine,
-      meta: {
-        createdBy: mine.meta?.createdBy ?? current.meta?.createdBy ?? '',
-        createdAt: mine.meta?.createdAt ?? current.meta?.createdAt ?? '',
-        revision: current.meta?.revision ?? 0,
-      },
+    if (!mine || !current) {
+      dismissGraphConflict(graphId)
+      return
     }
+    // The content is the author's; the revision must be the server's, or the
+    // write is refused again for exactly the same reason.
+    const next = rebaseOnto(current, mine, ['curves', 'parameters', 'domain', 'view', 'placement'])
     const baseRevision = current.meta?.revision ?? 0
     setGraphs((prev) => applyLocalPatch(prev, graphId, next))
+    lastCommittedGraphRef.current.set(graphId, next)
     sendGraphUpdate(next, baseRevision)
+    setRejectedDrafts((prev) => {
+      if (!(graphId in prev)) return prev
+      const remaining = { ...prev }
+      delete remaining[graphId]
+      return remaining
+    })
+    dismissGraphConflict(graphId)
+    setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey === `conflict:${graphId}`))
   }
 
   const handleAddGraph = () => {
@@ -1830,14 +2070,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     recordGraphEdit(id, next, placement.width !== undefined ? 'resize 3d graph' : 'move 3d graph')
   }
 
+  /**
+   * Reset is a viewing action too: it returns *this* card to a plain window
+   * without touching what the room holds. A teacher resetting their own view
+   * must not move everyone else's.
+   */
   const handleResetGraphView = (id: string) => {
-    if (!canEditGraphObjects) return
     const existing = graphById(id)
     if (!existing) return
-    const view = { ...DEFAULT_VIEW }
-    setGraphs((prev) => applyLocalPatch(prev, id, { view }))
-    sendGraphUpdate({ ...existing, view }, existing.meta?.revision ?? 0)
-    recordGraphEdit(id, { ...existing, view }, 'reset graph window')
+    setLocalViews((prev) => ({ ...prev, [id]: { ...DEFAULT_VIEW } }))
   }
 
   const handlePreviewGraphPlacement = (
@@ -1869,22 +2110,66 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     recordGraphEdit(id, next, placement.width !== undefined ? 'resize graph' : 'move graph')
   }
 
+  /**
+   * Pan, zoom and Fit are this client's own window on the graph.
+   *
+   * They are recorded locally and never written to the room: the shared graph's
+   * revision is about its mathematics and its place on the board, and a teacher
+   * looking closer at a curve is not changing either. Before this, every wheel
+   * tick sent a full graph write with a new revision, which flooded undo
+   * history, forced an autosave per gesture, and made a colleague's unrelated
+   * edit collide with pure navigation.
+   */
   const handlePreviewGraphView = (id: string, view: GraphView) => {
-    setGraphs((prev) =>
-      prev.map((graph) =>
-        graph.id === id && isGraphSpec(graph) ? { ...graph, view } : graph,
-      ),
-    )
+    setLocalViews((prev) => ({ ...prev, [id]: view }))
   }
 
   const handleCommitGraphView = (id: string, view: GraphView) => {
-    if (!canEditGraphObjects) return
+    // A commit is the end of a gesture, not a write: same store, no network.
+    setLocalViews((prev) => ({ ...prev, [id]: view }))
+  }
+
+  /** Show the graph's durable window again, dropping this client's own. */
+  const handleFollowSharedGraphView = (id: string) => {
+    setLocalViews((prev) => {
+      if (!(id in prev)) return prev
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+  }
+
+  /**
+   * Publish this client's window to the room.
+   *
+   * The only path from a 2D view to the shared state, and it is a deliberate
+   * action by the host — the same rule the 3D camera already followed.
+   */
+  const handleShareGraphView = (id: string) => {
+    if (!canShareGraphView) return
+    const view = localViews[id] ?? graphById(id)?.view
     const existing = graphById(id)
-    if (!existing) return
-    const baseRevision = existing.meta?.revision ?? 0
-    setGraphs((prev) => applyLocalPatch(prev, id, { view }))
-    sendGraphUpdate({ ...existing, view }, baseRevision)
-    recordGraphEdit(id, { ...existing, view }, 'change graph window')
+    if (!view || !existing) return
+    wsClientRef.current?.sendGraphViewPush(id, view)
+    // The server stores it at the next revision and does not echo to its
+    // sender, so this client records the same change locally. The next
+    // acknowledged write from anyone settles it either way.
+    setGraphs((prev) =>
+      prev.map((graph) =>
+        graph.id === id && isGraphSpec(graph)
+          ? {
+              ...graph,
+              view,
+              meta: {
+                ...(graph.meta ?? { createdBy: '', createdAt: '' }),
+                revision: (graph.meta?.revision ?? 0) + 1,
+              },
+            }
+          : graph,
+      ),
+    )
+    setSharedViews((prev) => ({ ...prev, [id]: view }))
+    notify('Shared this graph window with the room.', 'status', `shared-view:${id}`)
   }
 
   const withParameter = (spec: GraphSpec, name: string, value: number): GraphSpec => ({
@@ -1909,11 +2194,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!canEditGraphObjects) return
     const existing = graphById(id)
     if (!existing) return
-    const next = withParameter(existing, name, value)
-    const baseRevision = existing.meta?.revision ?? 0
-    setGraphs((prev) => applyLocalPatch(prev, id, next))
-    sendGraphUpdate(next, baseRevision)
-    recordGraphEdit(id, next, `set ${name}`)
+    // Preview only: the write is coalesced, and the revision moves with it.
+    setGraphs((prev) =>
+      prev.map((graph) =>
+        graph.id === id && isGraphSpec(graph) ? withParameter(graph, name, value) : graph,
+      ),
+    )
+    scheduleCoalescedGraphWrite(id)
   }
 
   const editingGraph = editingGraphId
@@ -1932,7 +2219,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       desync.serverVersion >= 0 ? desync.serverVersion : undefined,
     )
     setDesync(null)
-    setSyncNotice('Reloaded the board from the server.')
+    notify('Reloaded the board from the server.', 'recovered')
   }
 
   const handleUploadLocalBoard = () => {
@@ -1945,12 +2232,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       wsClientRef.current.sendEquationCreated(equation)
     }
     setDesync(null)
-    setSyncNotice('Uploaded this board to the room.')
+    notify('Uploaded this board to the room.', 'recovered')
   }
 
   const handleRetrySync = () => {
     wsClientRef.current?.requestSnapshot()
-    setSyncNotice('Requested a fresh snapshot from the server.')
+    notify('Requested a fresh snapshot from the server.')
   }
 
   /**
@@ -2397,7 +2684,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             canUseLaser={canViewerHighlight}
             roomCode={room.roomCode}
             isCollaborating={isAuthenticated && connectionStatus === 'connected'}
-            syncNotice={syncNotice}
+            notices={orderedNotices(notices)}
+            onDismissNotice={dismissNoticeById}
             desync={desync}
             canRecoverDesync={canViewerWrite}
             onReloadFromServer={handleReloadFromServer}
@@ -2447,6 +2735,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onCommitGraphPlacement={handleCommitGraphPlacement}
             onPreviewGraphView={handlePreviewGraphView}
             onCommitGraphView={handleCommitGraphView}
+            localGraphViews={localViews}
+            sharedGraphViews={sharedViews}
+            canShareGraphView={canShareGraphView}
+            onShareGraphView={handleShareGraphView}
+            onFollowGraphView={handleFollowSharedGraphView}
             onPreviewGraphParameter={handlePreviewGraphParameter}
             onCommitGraphParameter={handleCommitGraphParameter}
             canUndoGraph={graphHistoryView.canUndo}

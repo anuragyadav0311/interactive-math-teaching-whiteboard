@@ -13,6 +13,7 @@ import type {
 } from '../../types/board.ts'
 import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
 import { GraphBoardLayer } from '../Graph/GraphBoardLayer.tsx'
+import type { Notice } from '../../store/notifications.ts'
 import type {
   AnyAnnotationDraft,
   AnyGraphSpec,
@@ -46,7 +47,8 @@ interface ExcalidrawWrapperProps {
   canEdit?: boolean
   roomCode?: string
   isCollaborating?: boolean
-  syncNotice?: string
+  notices?: readonly Notice[]
+  onDismissNotice?: (id: string) => void
   desync?: {
     kind: 'lost' | 'conflict'
     serverElements: unknown[]
@@ -90,6 +92,13 @@ interface ExcalidrawWrapperProps {
   onCommitGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
   onPreviewGraphView: (id: string, view: GraphView) => void
   onCommitGraphView: (id: string, view: GraphView) => void
+  /** This client's own window per graph; empty means "use the shared one". */
+  localGraphViews: Record<string, GraphView>
+  /** The last window the host shared, so a card can offer "Follow". */
+  sharedGraphViews: Record<string, GraphView>
+  canShareGraphView: boolean
+  onShareGraphView: (id: string) => void
+  onFollowGraphView: (id: string) => void
   onPreviewGraphParameter: (id: string, name: string, value: number) => void
   onCommitGraphParameter: (id: string, name: string, value: number) => void
   /** Graph-scoped undo, kept apart from Excalidraw's own history. */
@@ -127,7 +136,8 @@ export default function ExcalidrawWrapper({
   canEdit = true,
   roomCode,
   isCollaborating = false,
-  syncNotice = '',
+  notices = [],
+  onDismissNotice,
   desync = null,
   canRecoverDesync = false,
   onReloadFromServer,
@@ -167,6 +177,11 @@ export default function ExcalidrawWrapper({
   onCommitGraphPlacement,
   onPreviewGraphView,
   onCommitGraphView,
+  localGraphViews,
+  sharedGraphViews,
+  canShareGraphView,
+  onShareGraphView,
+  onFollowGraphView,
   onPreviewGraphParameter,
   onCommitGraphParameter,
   canUndoGraph,
@@ -276,9 +291,32 @@ export default function ExcalidrawWrapper({
           </div>
         </div>
       ) : null}
-      {syncNotice ? (
-        <div className="board-sync-notice" role="status">
-          {syncNotice}
+      {notices.length > 0 ? (
+        <div className="board-notices" aria-label="Notifications">
+          {notices.map((notice) => (
+            <div
+              key={notice.id}
+              className={`board-sync-notice notice-${notice.kind}`}
+              // A conflict or a possible data loss interrupts; a status line
+              // does not. Announcing "Saved." assertively would talk over the
+              // teacher's screen reader.
+              role={notice.kind === 'conflict' || notice.kind === 'data-loss' ? 'alert' : 'status'}
+              aria-live={notice.kind === 'conflict' || notice.kind === 'data-loss' ? 'assertive' : 'polite'}
+              data-notice-kind={notice.kind}
+            >
+              <span className="board-notice-text">{notice.message}</span>
+              {notice.dismissible && onDismissNotice ? (
+                <button
+                  type="button"
+                  className="board-notice-dismiss"
+                  aria-label="Dismiss notification"
+                  onClick={() => onDismissNotice(notice.id)}
+                >
+                  ×
+                </button>
+              ) : null}
+            </div>
+          ))}
         </div>
       ) : null}
       <div className="whiteboard-canvas-host">
@@ -384,6 +422,11 @@ export default function ExcalidrawWrapper({
           onCommitScene3DParameter={onCommitScene3DParameter}
           onPreviewView={onPreviewGraphView}
           onCommitView={onCommitGraphView}
+          localViews={localGraphViews}
+          sharedViews={sharedGraphViews}
+          canShareView={canShareGraphView}
+          onShareView={onShareGraphView}
+          onFollowView={onFollowGraphView}
           onPreviewParameter={onPreviewGraphParameter}
           onCommitParameter={onCommitGraphParameter}
           canUndo={canUndoGraph}
