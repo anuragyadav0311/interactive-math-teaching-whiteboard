@@ -19,6 +19,7 @@ import type { HighlightStroke } from '../../types/board.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
 import { GraphCard } from './GraphCard.tsx'
 import { Graph3DCard } from '../Graph3D/Graph3DCard.tsx'
+import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import {
   isDrawingTool,
   sceneToolFor,
@@ -77,6 +78,10 @@ interface GraphBoardLayerProps {
   onCommitParameter: (id: string, name: string, value: number) => void
   onPreviewConstructions: (id: string, constructions: GraphConstruction[]) => void
   onCommitConstructions: (id: string, constructions: GraphConstruction[]) => void
+  onPreviewSceneConstructions: (id: string, constructions: SceneConstruction[]) => void
+  onCommitSceneConstructions: (id: string, constructions: SceneConstruction[]) => void
+  onPreviewScene3DSliceValue: (id: string, sliceId: string, value: number) => void
+  onCommitScene3DSliceValue: (id: string, sliceId: string, value: number) => void
   canUndo: boolean
   canRedo: boolean
   undoLabel: string | null
@@ -143,6 +148,10 @@ export function GraphBoardLayer({
   onCommitParameter,
   onPreviewConstructions,
   onCommitConstructions,
+  onPreviewSceneConstructions,
+  onCommitSceneConstructions,
+  onPreviewScene3DSliceValue,
+  onCommitScene3DSliceValue,
   canUndo,
   canRedo,
   undoLabel,
@@ -182,6 +191,7 @@ export function GraphBoardLayer({
     return (
       <div
         className={layerClass}
+        role="region"
         aria-label="Board graphs layer"
       />
     )
@@ -225,6 +235,7 @@ export function GraphBoardLayer({
   return (
     <div
       className={layerClass}
+      role="region"
       aria-label="Board graphs layer"
       // A click on empty layer space clears the selection; the click still
       // reaches Excalidraw because the layer itself is pointer-events: none and
@@ -275,6 +286,10 @@ export function GraphBoardLayer({
                 onCommitParameter={onCommitScene3DParameter}
                 onPreviewPlacement={onPreviewScene3DPlacement}
                 onCommitPlacement={onCommitScene3DPlacement}
+                onPreviewConstructions={onPreviewSceneConstructions}
+                onCommitConstructions={onCommitSceneConstructions}
+                onPreviewSliceValue={onPreviewScene3DSliceValue}
+                onCommitSliceValue={onCommitScene3DSliceValue}
               />
             </div>
           )

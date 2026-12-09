@@ -3991,6 +3991,56 @@
   margin: 0;
 }
 
+/* Selecting a slice highlights it in the 3D view and dims the others (M8.U5.2). */
+.graph3d-cross-select {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.graph3d-cross-select:disabled {
+  cursor: default;
+}
+
+.graph3d-cross-select:focus-visible {
+  outline: 2px solid var(--accent, #2563eb);
+  outline-offset: 1px;
+}
+
+.graph3d-cross-figure.is-selected .graph3d-cross-select {
+  outline: 2px solid #0f766e;
+  outline-offset: 1px;
+}
+
+.graph3d-cross-figure.is-selected .graph3d-cross-line {
+  stroke-width: 2.4;
+}
+
+.graph3d-cross-controls {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px;
+  margin-top: 4px;
+  align-items: center;
+}
+
+.graph3d-cross-controls input {
+  width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--line-strong, #d4d8e1);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink, #1f2937);
+  font: inherit;
+  font-size: 11px;
+}
+
 .graph3d-cross-svg {
   display: block;
   width: 100%;

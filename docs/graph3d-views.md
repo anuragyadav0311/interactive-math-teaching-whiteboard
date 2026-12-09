@@ -118,9 +118,11 @@ into the other** — a screen stroke has no surface point, and inventing one at 
 time is precisely the false claim the brief forbids.
 
 **Status of the drawing UI.** The model, the projection rules and the pruning rules
-are implemented and tested. A pen tool that draws on the card is not yet wired to it,
-so in this build the marks are not yet creatable from the interface; that is the one
-piece of M8.7 left open and it is stated here rather than implied.
+are implemented and tested. Drawing is wired to the shared primary toolbar (M8.U4):
+with a 3D card selected and a drawing tool active, the contextual control offers
+*Draw on view* (screen marks) or *Draw on surface* (world marks), and the gesture is
+routed to this layer. Both spaces are also exported into the PDF (M8.C4). What the
+model still cannot do is convert a screen mark into a surface mark, by design.
 
 ---
 

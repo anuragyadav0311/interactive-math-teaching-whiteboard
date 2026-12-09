@@ -87,6 +87,7 @@ import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
 import { withNextRevision } from '../graph3d/editorModel.ts'
 import type { SceneCamera } from '../graph3d/spec.ts'
 import type { Scene3DSpec } from '../graph3d/spec.ts'
+import type { SceneConstruction } from '../graph3d/constructions.ts'
 import {
   canRedo as canRedoGraph,
   canUndo as canUndoGraph,
@@ -1856,8 +1857,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     setIsScene3DEditorOpen(true)
   }
 
-  const handleSaveScene3D = (spec: Scene3DSpec) => {
+  const handleSaveScene3D = (incoming: Scene3DSpec) => {
     if (!canEditGraphObjects) return
+    // A construction references its source by id. When the editor deletes that
+    // object, the construction must go with it rather than being stored dangling.
+    const present = new Set(incoming.definition.objects.map((object) => object.id))
+    const kept = (incoming.definition.constructions ?? []).filter(
+      (construction) =>
+        present.has(construction.kind === 'revolution' ? construction.curveId : construction.surfaceId) &&
+        (construction.kind !== 'volume-between' || present.has(construction.compareSurfaceId)),
+    )
+    const spec: Scene3DSpec = {
+      ...incoming,
+      definition: { ...incoming.definition, constructions: kept },
+    }
     const existing = anyGraphById(spec.id)
     if (existing) {
       const baseRevision = graphRevisionOf(existing)
@@ -1939,6 +1952,70 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     placement: Partial<Scene3DSpec['placement']>,
   ) => {
     setGraphs((prev) => applyScene3DPlacement(prev, id, placement))
+  }
+
+  /**
+   * Constructions (M8.U5.2): the same preview/commit pair as a parameter or a
+   * placement. Preview skips history and the socket so typing in a bounds field
+   * stays live; commit bumps the revision, syncs, persists and records undo.
+   */
+  const withScene3DConstructions = (
+    id: string,
+    constructions: SceneConstruction[],
+  ): Scene3DSpec | null => {
+    const existing = anyGraphById(id)
+    if (!existing || !isScene3DSpec(existing)) return null
+    return { ...existing, definition: { ...existing.definition, constructions } }
+  }
+
+  const handlePreviewScene3DConstructions = (id: string, constructions: SceneConstruction[]) => {
+    const next = withScene3DConstructions(id, constructions)
+    if (!next) return
+    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
+  }
+
+  const handleCommitScene3DConstructions = (id: string, constructions: SceneConstruction[]) => {
+    if (!canEditGraphObjects) return
+    const existing = anyGraphById(id)
+    if (!existing || !isScene3DSpec(existing)) return
+    const baseRevision = graphRevisionOf(existing)
+    const next = withNextRevision(
+      { ...existing, definition: { ...existing.definition, constructions } },
+      baseRevision,
+      currentUser.id,
+    )
+    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
+    sendGraphUpdate(next, baseRevision)
+    recordGraphEdit(id, next, 'edit 3d math construction')
+  }
+
+  /** Move one slice plane (M8.U5.2). Preview while a value field is being typed. */
+  const withScene3DSlices = (id: string, sliceId: string, value: number): Scene3DSpec | null => {
+    const existing = anyGraphById(id)
+    if (!existing || !isScene3DSpec(existing)) return null
+    const slices = (existing.definition.slices ?? []).map((slice) =>
+      slice.id === sliceId ? { ...slice, value } : slice,
+    )
+    return { ...existing, definition: { ...existing.definition, slices } }
+  }
+
+  const handlePreviewScene3DSliceValue = (id: string, sliceId: string, value: number) => {
+    const next = withScene3DSlices(id, sliceId, value)
+    if (!next) return
+    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
+  }
+
+  const handleCommitScene3DSliceValue = (id: string, sliceId: string, value: number) => {
+    if (!canEditGraphObjects) return
+    const existing = anyGraphById(id)
+    if (!existing || !isScene3DSpec(existing)) return
+    const nextSpec = withScene3DSlices(id, sliceId, value)
+    if (!nextSpec) return
+    const baseRevision = graphRevisionOf(existing)
+    const next = withNextRevision(nextSpec, baseRevision, currentUser.id)
+    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
+    sendGraphUpdate(next, baseRevision)
+    recordGraphEdit(id, next, 'move 3d slice')
   }
 
   const handleCommitScene3DPlacement = (
@@ -2625,6 +2702,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onCommitGraphParameter={handleCommitGraphParameter}
             onPreviewGraphConstructions={handlePreviewGraphConstructions}
             onCommitGraphConstructions={handleCommitGraphConstructions}
+            onPreviewSceneConstructions={handlePreviewScene3DConstructions}
+            onCommitSceneConstructions={handleCommitScene3DConstructions}
+            onPreviewScene3DSliceValue={handlePreviewScene3DSliceValue}
+            onCommitScene3DSliceValue={handleCommitScene3DSliceValue}
             canUndoGraph={graphHistoryView.canUndo}
             canRedoGraph={graphHistoryView.canRedo}
             undoGraphLabel={graphHistoryView.undoLabel}

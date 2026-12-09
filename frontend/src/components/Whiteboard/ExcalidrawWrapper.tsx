@@ -2,6 +2,7 @@ import type { ScenePointer } from '../../graph3d/annotations3d.ts'
 import type { BoardStroke } from '../../graph/boardStrokes.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
+import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import { Excalidraw, getSceneVersion } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -97,6 +98,10 @@ interface ExcalidrawWrapperProps {
   onCommitGraphParameter: (id: string, name: string, value: number) => void
   onPreviewGraphConstructions: (id: string, constructions: GraphConstruction[]) => void
   onCommitGraphConstructions: (id: string, constructions: GraphConstruction[]) => void
+  onPreviewSceneConstructions: (id: string, constructions: SceneConstruction[]) => void
+  onCommitSceneConstructions: (id: string, constructions: SceneConstruction[]) => void
+  onPreviewScene3DSliceValue: (id: string, sliceId: string, value: number) => void
+  onCommitScene3DSliceValue: (id: string, sliceId: string, value: number) => void
   /** Graph-scoped undo, kept apart from Excalidraw's own history. */
   canUndoGraph: boolean
   canRedoGraph: boolean
@@ -184,6 +189,10 @@ export default function ExcalidrawWrapper({
   onCommitGraphParameter,
   onPreviewGraphConstructions,
   onCommitGraphConstructions,
+  onPreviewSceneConstructions,
+  onCommitSceneConstructions,
+  onPreviewScene3DSliceValue,
+  onCommitScene3DSliceValue,
   canUndoGraph,
   canRedoGraph,
   undoGraphLabel,
@@ -429,6 +438,10 @@ export default function ExcalidrawWrapper({
           onCommitParameter={onCommitGraphParameter}
           onPreviewConstructions={onPreviewGraphConstructions}
           onCommitConstructions={onCommitGraphConstructions}
+          onPreviewSceneConstructions={onPreviewSceneConstructions}
+          onCommitSceneConstructions={onCommitSceneConstructions}
+          onPreviewScene3DSliceValue={onPreviewScene3DSliceValue}
+          onCommitScene3DSliceValue={onCommitScene3DSliceValue}
           canUndo={canUndoGraph}
           canRedo={canRedoGraph}
           undoLabel={undoGraphLabel}

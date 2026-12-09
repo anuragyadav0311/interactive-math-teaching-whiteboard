@@ -6,6 +6,7 @@ import type { NamedView, Projection } from '../../graph3d/camera.ts'
 import type { SliceCurve } from '../../graph3d/crossSection.ts'
 import type { Projector } from '../../graph3d/annotations3d.ts'
 import type { PickHit, SceneStats } from '../../graph3d/renderTypes.ts'
+import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
 import type { SceneCamera, SceneDefinition } from '../../graph3d/spec.ts'
 import type { ThreeSceneRenderer } from '../../graph3d/threeScene.ts'
 
@@ -52,6 +53,9 @@ interface Graph3DCanvasProps {
   onStatus?: (status: 'loading' | 'ready' | 'error') => void
   /** What the last build produced, so the card can report an empty scene. */
   onBuilt?: (stats: SceneStats) => void
+  onConstructionReadouts?: (readouts: readonly ConstructionReadout[]) => void
+  /** The slice selected in the panel: drawn solid, the rest dimmed. */
+  emphasisSliceId?: string | null
   /** The slice curves, for the 2D panel beside the viewport. */
   onSlices?: (slices: SliceCurve[]) => void
   ref?: React.Ref<Graph3DControls>
@@ -67,6 +71,8 @@ export function Graph3DCanvas({
   onPick,
   onStatus,
   onBuilt,
+  onConstructionReadouts,
+  emphasisSliceId,
   onSlices,
   renderAnnotations,
   ref,
@@ -147,8 +153,14 @@ export function Graph3DCanvas({
   }, [report, hasAnnotationOverlay])
 
   // --- scene: rebuild whenever the definition or a parameter changes ------
-  const built = useMemo(() => buildScene(definition, { resolutionScale: interactive ? 0.5 : 1 }),
-    [definition, interactive])
+  const built = useMemo(
+    () =>
+      buildScene(definition, {
+        resolutionScale: interactive ? 0.5 : 1,
+        emphasisSliceId: emphasisSliceId ?? undefined,
+      }),
+    [definition, interactive, emphasisSliceId],
+  )
 
   useEffect(() => {
     const renderer = rendererRef.current
@@ -158,8 +170,9 @@ export function Graph3DCanvas({
     renderer.setScene(built.scene)
     renderer.setMarker(null)
     onBuilt?.(built.stats)
+    onConstructionReadouts?.(built.constructionReadouts)
     onSlices?.(built.slices)
-  }, [built, status, onBuilt, onSlices])
+  }, [built, status, onBuilt, onSlices, onConstructionReadouts])
 
   // --- camera -------------------------------------------------------------
   useEffect(() => {

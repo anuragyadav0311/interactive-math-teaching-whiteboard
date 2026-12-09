@@ -13,6 +13,9 @@ import type { Graph3DControls } from './Graph3DCanvas.tsx'
 import { Graph3DCanvas } from './Graph3DCanvas.tsx'
 import { Graph3DAnnotationLayer } from './Graph3DAnnotationLayer.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
+import { SceneMathTools } from './SceneMathTools.tsx'
+import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
+import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import type { Attachment3D, SceneAnnotationTool } from '../../tools/drawingTools.ts'
 
 /**
@@ -71,6 +74,13 @@ interface Graph3DCardProps {
   annotationWidth?: number
   /** Reports the scene as the last surface a gesture touched, so Undo targets it. */
   onNoteTarget?: () => void
+  /** Edits `definition.constructions`: live values while a field is being typed. */
+  onPreviewConstructions: (id: string, constructions: SceneConstruction[]) => void
+  /** The same, committed: revision bump, sync, persistence, export. */
+  onCommitConstructions: (id: string, constructions: SceneConstruction[]) => void
+  /** Move a slice plane: live while typing, committed on release. */
+  onPreviewSliceValue?: (id: string, sliceId: string, value: number) => void
+  onCommitSliceValue?: (id: string, sliceId: string, value: number) => void
 }
 
 function clampSize(value: number, minimum: number): number {
@@ -99,6 +109,10 @@ export function Graph3DCard({
   annotationColor = '#2563eb',
   annotationWidth = 3,
   onNoteTarget,
+  onPreviewConstructions,
+  onCommitConstructions,
+  onPreviewSliceValue,
+  onCommitSliceValue,
 }: Graph3DCardProps) {
   const [annotationsOpen, setAnnotationsOpen] = useState(false)
   const controls = useRef<Graph3DControls | null>(null)
@@ -122,6 +136,9 @@ export function Graph3DCard({
       : sceneStats?.issues.includes('numeric-range') ? 'Some coordinates exceed the drawing range.'
       : sceneStats?.emptyObjectIds.length ? 'No drawable samples found for an object in this scene.' : null)
   const [slices, setSlices] = useState<SliceCurve[]>([])
+  const [mathOpen, setMathOpen] = useState(false)
+  const [selectedSliceId, setSelectedSliceId] = useState<string | null>(null)
+  const [constructionReadouts, setConstructionReadouts] = useState<readonly ConstructionReadout[]>([])
   const [parameterPreview, setParameterPreview] = useState(false)
   /**
    * Whether the viewer has taken manual control of their own camera.
@@ -377,6 +394,12 @@ export function Graph3DCard({
             </button>
           )}
           {canWrite && (
+            <button className="graph-mini-btn" aria-label="Math tools" type="button"
+              aria-expanded={mathOpen} onClick={() => setMathOpen((open) => !open)}>
+              Math
+            </button>
+          )}
+          {canWrite && (
             <button
               type="button"
               className="graph-mini-btn"
@@ -426,7 +449,20 @@ export function Graph3DCard({
           onStatus={setStatus}
           onBuilt={setSceneStats}
           onSlices={setSlices}
+          onConstructionReadouts={setConstructionReadouts}
+          emphasisSliceId={selectedSliceId}
         />
+        {mathOpen && (
+          <SceneMathTools
+            spec={spec}
+            open={mathOpen}
+            readouts={constructionReadouts}
+            canWrite={canWrite}
+            onPreview={(constructions) => onPreviewConstructions(spec.id, constructions)}
+            onCommit={(constructions) => onCommitConstructions(spec.id, constructions)}
+            onClose={() => setMathOpen(false)}
+          />
+        )}
         {geometryMessage && (
           <p className="graph3d-empty" role="status">
             {geometryMessage}
@@ -440,6 +476,18 @@ export function Graph3DCard({
           // The plane equation is the whole caption: a reader needs to know which
           // slice they are looking at, and the axis they are *not* seeing.
           labelFor={(curve) => `${curve.axis} = ${Number(curve.value.toFixed(2))}`}
+          selectedSliceId={selectedSliceId}
+          onSelectSlice={(sliceId) =>
+            setSelectedSliceId((current) => (current === sliceId ? null : sliceId))
+          }
+          range={spec.definition.range}
+          canEdit={canWrite}
+          onPreviewSliceValue={
+            onPreviewSliceValue ? (sliceId, value) => onPreviewSliceValue(spec.id, sliceId, value) : undefined
+          }
+          onCommitSliceValue={
+            onCommitSliceValue ? (sliceId, value) => onCommitSliceValue(spec.id, sliceId, value) : undefined
+          }
         />
       )}
 
