@@ -1,0 +1,159 @@
+/**
+ * The one tool vocabulary shared by the board, 2D graphs and 3D scenes (M8.U4).
+ *
+ * Before this module the board had Excalidraw's own tool state, each 2D card had
+ * a nine-button strip, and each 3D scene had a Navigate/View/Surface switch. A
+ * user who wanted to draw on all three had to pick the pen three times.
+ *
+ * Now a single `PrimaryTool` is selected once in the toolbar and each surface
+ * maps it through `toolDefinition`. The mapping also records where a tool is
+ * *meaningful*: a rectangle has no unambiguous surface-space meaning on a curved
+ * surface, so `surface3d` is false and the toolbar says so instead of inventing
+ * one. Nothing here reads Excalidraw's internal renderer state; the board side
+ * goes through the documented `setActiveTool` API.
+ */
+
+export type PrimaryTool =
+  | 'select'
+  | 'hand'
+  | 'pen'
+  | 'highlighter'
+  | 'laser'
+  | 'line'
+  | 'arrow'
+  | 'rectangle'
+  | 'ellipse'
+  | 'text'
+  | 'eraser'
+
+/** The 2D annotation layer's stored tool vocabulary. */
+export type GraphAnnotationTool =
+  | 'select'
+  | 'pen'
+  | 'highlight'
+  | 'laser'
+  | 'line'
+  | 'arrow'
+  | 'rectangle'
+  | 'ellipse'
+  | 'text'
+  | 'eraser'
+
+/** The 3D annotation layer's stored tool vocabulary. */
+export type SceneAnnotationTool = GraphAnnotationTool
+
+/** Excalidraw's documented tool names, the subset this app offers. */
+export type BoardTool =
+  | 'selection'
+  | 'hand'
+  | 'freedraw'
+  | 'laser'
+  | 'line'
+  | 'arrow'
+  | 'rectangle'
+  | 'diamond'
+  | 'ellipse'
+  | 'text'
+  | 'eraser'
+
+/**
+ * Where a gesture that starts on a 2D graph should land.
+ *
+ * `graph` stores the mark in the graph's data coordinates, so it follows the
+ * curve through pan, zoom and resize. `board` is the deliberate opt-out: the
+ * cards become click-through and the stroke is an ordinary board stroke in
+ * Excalidraw scene coordinates.
+ */
+export type Attachment2D = 'graph' | 'board'
+
+/**
+ * Where a gesture that starts on a 3D scene should land.
+ *
+ * `view` stores normalized screen coordinates for the camera it was drawn on.
+ * `surface` stores (u, v) on the picked surface, so it follows the model; it is
+ * only offered for tools that have a well-defined shape on a surface.
+ */
+export type Attachment3D = 'view' | 'surface'
+
+export type DrawingTarget =
+  | { kind: 'board' }
+  | { kind: 'graph2d'; id: string }
+  | { kind: 'graph3d'; id: string }
+
+export interface ToolDefinition {
+  id: PrimaryTool
+  label: string
+  glyph: string
+  /** Excalidraw tool to activate, or null when the board handles it itself. */
+  board: BoardTool | null
+  graph: GraphAnnotationTool | null
+  view3d: boolean
+  surface3d: boolean
+  /** True when this tool stores a durable mark a viewer must not commit. */
+  durable: boolean
+}
+
+export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
+  { id: 'select', label: 'Selection', glyph: '▣', board: 'selection', graph: 'select', view3d: true, surface3d: true, durable: false },
+  { id: 'hand', label: 'Hand (pan and orbit)', glyph: '✋', board: 'hand', graph: null, view3d: false, surface3d: false, durable: false },
+  { id: 'pen', label: 'Pen', glyph: '✏️', board: 'freedraw', graph: 'pen', view3d: true, surface3d: true, durable: true },
+  { id: 'highlighter', label: 'Highlighter', glyph: '🖍️', board: null, graph: 'highlight', view3d: true, surface3d: false, durable: false },
+  { id: 'laser', label: 'Laser pointer', glyph: '🔴', board: 'laser', graph: 'laser', view3d: true, surface3d: false, durable: false },
+  { id: 'line', label: 'Line', glyph: '╱', board: 'line', graph: 'line', view3d: true, surface3d: false, durable: true },
+  { id: 'arrow', label: 'Arrow', glyph: '↗', board: 'arrow', graph: 'arrow', view3d: true, surface3d: false, durable: true },
+  { id: 'rectangle', label: 'Rectangle', glyph: '▭', board: 'rectangle', graph: 'rectangle', view3d: true, surface3d: false, durable: true },
+  { id: 'ellipse', label: 'Ellipse', glyph: '◯', board: 'ellipse', graph: 'ellipse', view3d: true, surface3d: false, durable: true },
+  { id: 'text', label: 'Text', glyph: 'T', board: 'text', graph: 'text', view3d: true, surface3d: true, durable: true },
+  { id: 'eraser', label: 'Eraser', glyph: '🧽', board: 'eraser', graph: 'eraser', view3d: true, surface3d: true, durable: false },
+]
+
+const BY_ID = new Map(TOOL_DEFINITIONS.map((definition) => [definition.id, definition]))
+
+export function toolDefinition(tool: PrimaryTool): ToolDefinition {
+  return BY_ID.get(tool) ?? TOOL_DEFINITIONS[0]
+}
+
+/** Select and Hand navigate; every other tool draws. */
+export function isDrawingTool(tool: PrimaryTool): boolean {
+  return tool !== 'select' && tool !== 'hand'
+}
+
+/** True when the tool leaves something durable someone could undo. */
+export function isDurableTool(tool: PrimaryTool): boolean {
+  return toolDefinition(tool).durable
+}
+
+/** The 2D annotation tool, or null when this tool does not draw on a graph. */
+export function annotationToolFor(tool: PrimaryTool): GraphAnnotationTool | null {
+  return toolDefinition(tool).graph
+}
+
+/** The 3D scene tool, or null when this tool does not draw on a scene. */
+export function sceneToolFor(tool: PrimaryTool, attachment: Attachment3D): SceneAnnotationTool | null {
+  const definition = toolDefinition(tool)
+  if (attachment === 'surface') return definition.surface3d ? definition.graph : null
+  return definition.view3d ? definition.graph : null
+}
+
+/** True when the tool has a defined mark on a 3D surface. */
+export function supportsSurface(tool: PrimaryTool): boolean {
+  return toolDefinition(tool).surface3d
+}
+
+/**
+ * The contextual availability message for a tool/attachment pair, or null when
+ * the pair is supported. The toolbar shows this next to the attachment control,
+ * and the 3D layer refuses the gesture rather than inventing coordinates.
+ */
+export function attachmentNotice(tool: PrimaryTool, attachment3D: Attachment3D): string | null {
+  if (attachment3D !== 'surface' || supportsSurface(tool)) return null
+  return `${toolDefinition(tool).label} has no surface meaning — use Draw on view, or Pen/Text for a surface mark.`
+}
+
+/**
+ * A conservative fallback for a tool Excalidraw cannot activate (the
+ * highlighter is this app's own overlay, not an Excalidraw tool).
+ */
+export function boardToolFor(tool: PrimaryTool): BoardTool {
+  return toolDefinition(tool).board ?? 'hand'
+}

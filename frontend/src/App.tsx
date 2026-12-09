@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { PageBackdrop } from './components/Backdrop/PageBackdrop.tsx'
 import { SkipLink } from './components/SkipLink.tsx'
 import { ClassroomPage } from './pages/ClassroomPage.tsx'
+import { DrawingToolsProvider } from './tools/DrawingToolsProvider.tsx'
 import { DashboardPage } from './pages/Dashboard.tsx'
 import { HomePage } from './pages/Home.tsx'
 import { LoginPage } from './pages/Login.tsx'
@@ -73,7 +74,9 @@ function AppRoutes() {
     return (
       <>
         <SkipLink />
-        <ClassroomPage roomId={route.roomId} />
+        <DrawingToolsProvider>
+          <ClassroomPage roomId={route.roomId} />
+        </DrawingToolsProvider>
       </>
     )
   }

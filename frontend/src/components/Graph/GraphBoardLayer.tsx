@@ -18,6 +18,14 @@ import type { HighlightStroke } from '../../types/board.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
 import { GraphCard } from './GraphCard.tsx'
 import { Graph3DCard } from '../Graph3D/Graph3DCard.tsx'
+import {
+  isDrawingTool,
+  sceneToolFor,
+  type Attachment2D,
+  type Attachment3D,
+  type DrawingTarget,
+  type PrimaryTool,
+} from '../../tools/drawingTools.ts'
 
 interface GraphBoardLayerProps {
   excalidrawAPI: ExcalidrawImperativeAPI | null
@@ -27,6 +35,13 @@ interface GraphBoardLayerProps {
   isHighlightActive: boolean
   canHighlight: boolean
   showClassHighlights: boolean
+  /** The single tool and contextual attachments chosen in the primary toolbar. */
+  tool?: PrimaryTool
+  attachment2D?: Attachment2D
+  attachment3D?: Attachment3D
+  annotationColor?: string
+  annotationWidth?: number
+  onNoteTarget?: (target: DrawingTarget) => void
   boardInk: readonly BoardStroke[]
   boardDrawing: boolean
   /** Durable marks, for every graph; each card filters its own. */
@@ -87,6 +102,12 @@ export function GraphBoardLayer({
   isHighlightActive,
   canHighlight,
   showClassHighlights = true,
+  tool = 'select',
+  attachment2D = 'graph',
+  attachment3D = 'view',
+  annotationColor = '#2563eb',
+  annotationWidth = 2,
+  onNoteTarget,
   boardInk = [],
   boardDrawing = false,
   scenePointers,
@@ -128,6 +149,16 @@ export function GraphBoardLayer({
   onDismissConflict,
 }: GraphBoardLayerProps) {
   const [, setViewportTick] = useState(0)
+  /**
+   * A board-spanning gesture: the tool draws and the attachment says "On
+   * board", so every card becomes click-through for the whole gesture. The
+   * stroke then stays an ordinary Excalidraw stroke in board coordinates and is
+   * never chopped at a card boundary.
+   */
+  const boardSpanning = isDrawingTool(tool) && attachment2D === 'board'
+  const layerClass = `graph-board-layer ${
+    isHighlightActive ? 'is-passthru' : boardDrawing || boardSpanning ? 'is-board-ink' : ''
+  }`
 
   useEffect(() => {
     if (!excalidrawAPI) return
@@ -145,7 +176,7 @@ export function GraphBoardLayer({
   if (graphs.length === 0) {
     return (
       <div
-        className={`graph-board-layer ${isHighlightActive ? 'is-passthru' : boardDrawing ? 'is-board-ink' : ''}`}
+        className={layerClass}
         aria-label="Board graphs layer"
       />
     )
@@ -188,7 +219,7 @@ export function GraphBoardLayer({
 
   return (
     <div
-      className={`graph-board-layer ${isHighlightActive ? 'is-passthru' : boardDrawing ? 'is-board-ink' : ''}`}
+      className={layerClass}
       aria-label="Board graphs layer"
       // A click on empty layer space clears the selection; the click still
       // reaches Excalidraw because the layer itself is pointer-events: none and
@@ -215,6 +246,11 @@ export function GraphBoardLayer({
                 annotations={graphAnnotations.filter((mark) => !isGraphDataAnnotation(mark)).filter((mark) => mark.graphId === graph.id)}
                 scenePointers={scenePointers.filter((pointer) => pointer.sceneId === graph.id)}
                 annotationEditing={annotationEditing}
+                tool={sceneToolFor(tool ?? 'select', attachment3D ?? 'view')}
+                attachment3D={attachment3D ?? 'view'}
+                annotationColor={annotationColor}
+                annotationWidth={annotationWidth}
+                onNoteTarget={() => onNoteTarget?.({ kind: 'graph3d', id: graph.id })}
                 onAddAnnotation={onAddAnnotation}
                 onEraseAnnotation={onEraseAnnotation}
                 onScenePointer={onScenePointer}
@@ -279,6 +315,11 @@ export function GraphBoardLayer({
               selected={selectedId === graph.id}
               canWrite={canWrite}
               zoom={zoom}
+              tool={tool}
+              attachment2D={attachment2D}
+              annotationColor={annotationColor}
+              annotationWidth={annotationWidth}
+              onNoteTarget={() => onNoteTarget?.({ kind: 'graph2d', id: graph.id })}
               annotations={graphAnnotations.filter(isGraphDataAnnotation).filter((item) => item.graphId === graph.id)}
               myStrokes={(highlightMap[currentUserId]?.strokes ?? []).filter(
                 (stroke) => stroke.graphId === graph.id,

@@ -13,6 +13,7 @@ import type { Graph3DControls } from './Graph3DCanvas.tsx'
 import { Graph3DCanvas } from './Graph3DCanvas.tsx'
 import { Graph3DAnnotationLayer } from './Graph3DAnnotationLayer.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
+import type { Attachment3D, SceneAnnotationTool } from '../../tools/drawingTools.ts'
 
 /**
  * A 3D scene as a board object.
@@ -62,6 +63,14 @@ interface Graph3DCardProps {
   onCameraChange?: (id: string, camera: SceneCamera) => void
   onPreviewPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onCommitPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+  /** The tool the shared toolbar holds, already resolved to its scene form (M8.U4). */
+  tool: SceneAnnotationTool | null
+  /** Draw on view or draw on surface, chosen once in the toolbar. */
+  attachment3D: Attachment3D
+  annotationColor?: string
+  annotationWidth?: number
+  /** Reports the scene as the last surface a gesture touched, so Undo targets it. */
+  onNoteTarget?: () => void
 }
 
 function clampSize(value: number, minimum: number): number {
@@ -85,6 +94,11 @@ export function Graph3DCard({
   onCameraChange,
   onPreviewPlacement,
   onCommitPlacement,
+  tool,
+  attachment3D,
+  annotationColor = '#2563eb',
+  annotationWidth = 3,
+  onNoteTarget,
 }: Graph3DCardProps) {
   const [annotationsOpen, setAnnotationsOpen] = useState(false)
   const controls = useRef<Graph3DControls | null>(null)
@@ -391,10 +405,15 @@ export function Graph3DCard({
           definition={spec.definition}
           renderAnnotations={(viewport) => (
             <Graph3DAnnotationLayer sceneId={spec.id} definition={spec.definition} camera={camera}
-              viewport={viewport} open={annotationsOpen && (canWrite || canHighlight || annotations.length > 0)}
+              viewport={viewport} open={(annotationsOpen || tool !== null) && (canWrite || canHighlight || annotations.length > 0)}
+              tool={tool} mode={attachment3D === 'surface' ? 'surface' : 'view'}
+              color={annotationColor} width={annotationWidth}
               canWrite={canWrite} canHighlight={canHighlight} marks={annotations} pointers={scenePointers}
-              editing={annotationEditing} onAdd={onAddAnnotation} onErase={onEraseAnnotation}
-              onPointer={onScenePointer} onClose={() => setAnnotationsOpen(false)} />
+              editing={annotationEditing}
+              onAdd={(draft) => { onNoteTarget?.(); onAddAnnotation(draft) }}
+              onErase={onEraseAnnotation}
+              onPointer={(pointer) => { onNoteTarget?.(); onScenePointer(pointer) }}
+              onClose={() => setAnnotationsOpen(false)} />
           )}
           interactive={parameterPreview}
           camera={camera}

@@ -18,8 +18,14 @@ import type {
   GraphView,
 } from '../../types/graph.ts'
 import type { HighlightStroke } from '../../types/board.ts'
-import { GraphAnnotationLayer, type AnnotationTool } from './GraphAnnotationLayer.tsx'
+import { GraphAnnotationLayer } from './GraphAnnotationLayer.tsx'
 import { GraphCanvas } from './GraphCanvas.tsx'
+import {
+  annotationToolFor,
+  isDrawingTool,
+  type Attachment2D,
+  type PrimaryTool,
+} from '../../tools/drawingTools.ts'
 
 interface GraphCardProps {
   spec: GraphSpec
@@ -27,6 +33,13 @@ interface GraphCardProps {
   canWrite: boolean
   /** Board zoom, so screen deltas map back to scene units. */
   zoom: number
+  /** The one tool chosen in the primary toolbar (M8.U4). */
+  tool?: PrimaryTool
+  /** Whether a gesture that starts here belongs to the graph or the board. */
+  attachment2D?: Attachment2D
+  /** Colour and width for new marks, chosen once in the primary toolbar. */
+  annotationColor?: string
+  annotationWidth?: number
   /** Durable marks on this graph. */
   annotations: readonly GraphAnnotation[]
   /** This participant's own ephemeral strokes, anchored to this graph. */
@@ -53,6 +66,8 @@ interface GraphCardProps {
   onCommitView: (id: string, view: GraphView) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
   onCommitParameter: (id: string, name: string, value: number) => void
+  /** Records this graph as the last drawing target, for the one Undo button. */
+  onNoteTarget?: () => void
   canUndo: boolean
   canRedo: boolean
   undoLabel: string | null
@@ -75,28 +90,17 @@ const MIN_HEIGHT = 180
 const MAX_SIZE = 4000
 
 /**
- * The tool palette.
+ * One graph on the board.
  *
- * Nine tools is a lot for a card header, which is why they live in a strip that
- * only exists while annotating. Glyphs rather than words: the strip has to fit a
- * 240 px card, and each button carries an `aria-label` so a screen reader still
- * gets the name.
+ * The card is chrome around `GraphCanvas`: a header that doubles as the move
+ * handle, the plot, a legend, and — only for a writer — parameter sliders and a
+ * resize corner. Nothing here knows how a curve is drawn; it hands the spec down
+ * and takes edits back up.
+ *
+ * M8.U4 removed the card's own drawing strip. The tool comes from the primary
+ * toolbar, and the overlay is active only while that tool is a drawing tool and
+ * the contextual attachment says the gesture belongs to this graph.
  */
-const ANNOTATION_TOOLS: ReadonlyArray<{ tool: AnnotationTool; glyph: string; label: string }> = [
-  { tool: 'pen', glyph: '✏️', label: 'Pen' },
-  { tool: 'highlight', glyph: '🖍️', label: 'Highlighter' },
-  { tool: 'laser', glyph: '🔴', label: 'Laser pointer' },
-  { tool: 'line', glyph: '╱', label: 'Line' },
-  { tool: 'arrow', glyph: '↗', label: 'Arrow' },
-  { tool: 'rectangle', glyph: '▭', label: 'Rectangle' },
-  { tool: 'ellipse', glyph: '◯', label: 'Ellipse' },
-  { tool: 'text', glyph: 'T', label: 'Text label' },
-  { tool: 'eraser', glyph: '🧽', label: 'Eraser' },
-]
-
-/** Four colours that stay legible over a white plot and over each other. */
-const ANNOTATION_COLORS = ['#2563eb', '#dc2626', '#059669', '#7c3aed'] as const
-
 interface DragState {
   mode: 'move' | 'resize'
   startClientX: number
@@ -125,10 +129,13 @@ export function GraphCard({
   selected,
   canWrite,
   zoom,
+  tool = 'select',
+  attachment2D = 'graph',
+  annotationColor: sharedColor = '#2563eb',
+  annotationWidth: sharedWidth = 2,
   annotations,
   myStrokes,
   peerStrokes,
-  isHighlightActive,
   canHighlight,
   boardStrokes = [],
   boardProjection,
@@ -147,10 +154,9 @@ export function GraphCard({
   onCommitView,
   onPreviewParameter,
   onCommitParameter,
+  onNoteTarget,
   canUndo,
   canRedo,
-  undoLabel,
-  redoLabel,
   onUndo,
   onRedo,
   conflict,
@@ -162,25 +168,30 @@ export function GraphCard({
   const parameters = spec.definition.parameters
 
   /**
-   * Annotating is a mode, not a modifier.
+   * Gesture routing (M8.U4).
    *
-   * While it is on, the overlay takes the pointer, so a drag draws instead of
-   * panning. Making that explicit rather than overloading a modifier key is what
-   * keeps "I tried to draw and the graph moved" from happening at all — the mode is
-   * a labelled button, and leaving it restores pan, zoom and click-to-pin.
+   * The tool is chosen once in the primary toolbar. A gesture that starts on
+   * this card belongs to the graph when the contextual attachment is "On graph"
+   * and the tool has a graph form; the overlay then takes the pointer so a drag
+   * draws instead of panning. Choosing "On board" makes the card click-through
+   * and the same Pen stroke lands on Excalidraw in board coordinates.
    */
-  const [annotating, setAnnotating] = useState(false)
-  const [tool, setTool] = useState<AnnotationTool>('pen')
-  const [annotationColor, setAnnotationColor] = useState('#2563eb')
-  const [annotationWidth, setAnnotationWidth] = useState(2)
   const [selectedMarkId, setSelectedMarkId] = useState<string | null>(null)
   const selectedMark = annotations.find((mark) => mark.id === selectedMarkId)
   const canManageSelected = selectedMark && annotationEditing.canManage(selectedMark)
 
-  // A participant's highlighter is the board-level mode, not this card's toggle.
-  const highlighting = isHighlightActive && canHighlight
-  const annotationMode = (canWrite && annotating) || highlighting
+  const graphTool = annotationToolFor(tool)
+  const onGraph = attachment2D === 'graph' && graphTool !== null
+  const highlighting = onGraph && tool === 'highlighter' && canHighlight
+  // The laser is ephemeral, so a pointer-only participant may still use it.
+  const laserOnGraph = onGraph && tool === 'laser' && canHighlight
+  const durableDrawing = canWrite && onGraph && isDrawingTool(tool)
+    && tool !== 'highlighter' && tool !== 'laser'
+  const annotationMode = durableDrawing || highlighting || laserOnGraph
   const interactiveCanvas = canWrite && !annotationMode && !boardDrawing
+  const layerTool = graphTool ?? 'select'
+  const annotationColor = sharedColor
+  const annotationWidth = sharedWidth
 
   const startDrag = (event: ReactPointerEvent<HTMLElement>, mode: DragState['mode']) => {
     if (!canWrite || event.button !== 0) return
@@ -430,36 +441,6 @@ export function GraphCard({
           <div className="graph-card-actions">
             <button
               type="button"
-              className={`graph-mini-btn${annotating ? ' is-primary' : ''}`}
-              aria-pressed={annotating}
-              title={annotating ? 'Stop drawing on this graph' : 'Draw on this graph'}
-              aria-label={annotating ? 'Stop annotating graph' : 'Annotate graph'}
-              onClick={() => setAnnotating((value) => !value)}
-            >
-              ✎
-            </button>
-            <button
-              type="button"
-              className="graph-mini-btn"
-              title={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Nothing to undo'}
-              aria-label={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Undo graph edit'}
-              disabled={!canUndo}
-              onClick={onUndo}
-            >
-              ↶
-            </button>
-            <button
-              type="button"
-              className="graph-mini-btn"
-              title={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Nothing to redo'}
-              aria-label={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Redo graph edit'}
-              disabled={!canRedo}
-              onClick={onRedo}
-            >
-              ↷
-            </button>
-            <button
-              type="button"
               className="graph-mini-btn"
               title="Fit the window to the curves"
               aria-label="Fit graph to its curves"
@@ -558,15 +539,21 @@ export function GraphCard({
               annotations={annotations}
               myStrokes={myStrokes}
               peerStrokes={peerStrokes}
-              canAnnotate={canWrite && annotating}
+              canAnnotate={durableDrawing}
               canHighlight={canHighlight}
-              isHighlightActive={isHighlightActive}
-              tool={tool}
+              isHighlightActive={highlighting}
+              tool={layerTool}
               color={annotationColor}
               strokeWidth={annotationWidth}
-              onAdd={onAddAnnotation}
-              onErase={onEraseAnnotation}
-              selectedMarkId={annotating && tool === 'select' ? selectedMarkId : null}
+              onAdd={(draft) => {
+                onNoteTarget?.()
+                onAddAnnotation(draft)
+              }}
+              onErase={(id) => {
+                onNoteTarget?.()
+                onEraseAnnotation(id)
+              }}
+              selectedMarkId={onGraph && tool === 'select' ? selectedMarkId : null}
               onSelectMark={setSelectedMarkId}
               onEditMark={annotationEditing.edit}
               canManage={annotationEditing.canManage}
@@ -578,72 +565,7 @@ export function GraphCard({
         />
       </div>
 
-      {/*
-        The tool strip. It lives outside the plot so it can never cover a curve,
-        and it appears only while annotating, so the default card stays a graph
-        rather than a drawing app.
-      */}
-      {canWrite && annotating ? (
-        <div className="graph-toolstrip" role="toolbar" aria-label="Graph drawing tools">
-          <button type="button" className="graph-mini-btn" aria-pressed={tool === 'select'}
-            aria-label="Select annotation" onClick={() => setTool('select')}>
-            Select
-          </button>
-          <button type="button" className="graph-mini-btn" aria-label="Undo annotation"
-            disabled={!annotationEditing.canUndo(spec.id)} onClick={() => annotationEditing.undo(spec.id)}>
-            Undo mark
-          </button>
-          <button type="button" className="graph-mini-btn" aria-label="Redo annotation"
-            disabled={!annotationEditing.canRedo(spec.id)} onClick={() => annotationEditing.redo(spec.id)}>
-            Redo mark
-          </button>
-          {ANNOTATION_TOOLS.map((item) => (
-            <button
-              key={item.tool}
-              type="button"
-              className={`graph-tool-btn${tool === item.tool ? ' is-active' : ''}`}
-              aria-pressed={tool === item.tool}
-              aria-label={item.label}
-              title={item.label}
-              disabled={(item.tool === 'highlight' || item.tool === 'laser') && !canHighlight}
-              onClick={() => {
-                setSelectedMarkId(null)
-                setTool(item.tool)
-              }}
-            >
-              {item.glyph}
-            </button>
-          ))}
-          <span className="graph-tool-separator" aria-hidden="true" />
-          {ANNOTATION_COLORS.map((swatch) => (
-            <button
-              key={swatch}
-              type="button"
-              className={`graph-tool-swatch${annotationColor === swatch ? ' is-active' : ''}`}
-              style={{ backgroundColor: swatch }}
-              aria-label={`Draw in ${swatch}`}
-              aria-pressed={annotationColor === swatch}
-              title={`Draw in ${swatch}`}
-              onClick={() => setAnnotationColor(swatch)}
-            />
-          ))}
-          <span className="graph-tool-separator" aria-hidden="true" />
-          <label className="graph-tool-width">
-            <span className="sr-only">Stroke width</span>
-            <input
-              type="range"
-              min={1}
-              max={12}
-              step={1}
-              value={annotationWidth}
-              aria-label="Stroke width"
-              onChange={(event) => setAnnotationWidth(Number(event.target.value))}
-            />
-          </label>
-        </div>
-      ) : null}
-
-      {canWrite && annotating && tool === 'select' && canManageSelected && (
+      {canWrite && tool === 'select' && canManageSelected && (
         <AnnotationSelectionEditor
           key={selectedMark.id}
           mark={selectedMark}

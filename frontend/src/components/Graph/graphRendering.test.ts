@@ -384,17 +384,15 @@ describe('graph undo/redo controls', () => {
     )
   }
 
-  it('offers both controls but disables them with nothing to undo', () => {
-    const html = markup({})
-    expect(html).toContain('Undo graph edit')
-    expect(html).toContain('Redo graph edit')
-    // `disabled` on the buttons: an enabled control that does nothing is a lie.
-    expect(html).toContain('disabled=""')
-  })
-
-  it('names the edit an undo would revert', () => {
-    const html = markup({ canUndo: true, undoLabel: 'move graph' })
-    expect(html).toContain('Undo move graph')
+  it('carries no undo controls of its own: one Undo lives in the primary bar', () => {
+    // M8.U4 replaced the per-card strip with the toolbar's single Undo, which
+    // names the surface it will act on. A card that grew its own pair back
+    // would give the same gesture two histories.
+    for (const html of [markup({}), markup({ canUndo: true, undoLabel: 'move graph' })]) {
+      expect(html).not.toContain('Undo graph edit')
+      expect(html).not.toContain('Undo move graph')
+      expect(html).not.toContain('Redo graph edit')
+    }
   })
 
   it('hides the controls from a read-only participant', () => {

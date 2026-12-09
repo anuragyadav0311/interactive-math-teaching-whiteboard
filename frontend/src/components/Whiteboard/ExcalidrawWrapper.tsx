@@ -13,6 +13,8 @@ import type {
 } from '../../types/board.ts'
 import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
 import { GraphBoardLayer } from '../Graph/GraphBoardLayer.tsx'
+import { boardToolFor } from '../../tools/drawingTools.ts'
+import type { Attachment2D, Attachment3D, DrawingTarget, PrimaryTool } from '../../tools/drawingTools.ts'
 import type {
   AnyAnnotationDraft,
   AnyGraphSpec,
@@ -119,6 +121,14 @@ interface ExcalidrawWrapperProps {
   onPointerUpdate?: (pointer: { x: number; y: number }) => void
   /** Board colour scheme; follows the app theme so the board is not a bright island. */
   theme?: 'light' | 'dark'
+  /** The one tool chosen in the primary toolbar, shared with the graph layers (M8.U4). */
+  tool: PrimaryTool
+  attachment2D: Attachment2D
+  attachment3D: Attachment3D
+  annotationColor: string
+  annotationWidth: number
+  /** The surface a gesture last touched, so the toolbar's Undo targets it. */
+  onNoteTarget: (target: DrawingTarget) => void
 }
 
 export default function ExcalidrawWrapper({
@@ -188,6 +198,12 @@ export default function ExcalidrawWrapper({
   cursors,
   onPointerUpdate,
   theme = 'light',
+  tool,
+  attachment2D,
+  attachment3D,
+  annotationColor,
+  annotationWidth,
+  onNoteTarget,
 }: ExcalidrawWrapperProps) {
   // Discarding local work is destructive and sits next to two safe buttons, so
   // it takes a second, explicitly labelled click. Arming is keyed to the exact
@@ -224,6 +240,19 @@ export default function ExcalidrawWrapper({
     return () => window.clearTimeout(timer)
   }, [excalidrawAPI, viewModeEnabled, canEdit, canUseLaser])
 
+  /**
+   * One tool, everywhere (M8.U4). The primary toolbar owns the selection; the
+   * board mirrors it so an ordinary pen/shape gesture works on board content.
+   * The highlighter and laser are this app's own overlays, so for those the
+   * board stays on the hand and lets the overlay take the gesture.
+   */
+  useEffect(() => {
+    if (!excalidrawAPI || viewModeEnabled || !canEdit) return
+    const type = boardToolFor(tool)
+    if (excalidrawAPI.getAppState().activeTool.type === type) return
+    excalidrawAPI.setActiveTool({ type })
+  }, [excalidrawAPI, tool, viewModeEnabled, canEdit])
+
   const showEmptyHint = !hasContent && equations.length === 0 && graphs.length === 0 && !desync
 
   const [inkFrame, setInkFrame] = useState<{ version: number; drawing: boolean; strokes: BoardStroke[] }>({
@@ -232,7 +261,8 @@ export default function ExcalidrawWrapper({
   const pointerMode = !canEdit && !viewModeEnabled
 
   return (
-    <div className={pointerMode ? 'whiteboard is-pointer-mode' : 'whiteboard'}>
+    <div className={pointerMode ? 'whiteboard is-pointer-mode' : 'whiteboard'}
+      onPointerDown={() => onNoteTarget({ kind: 'board' })}>
       {!canEdit && !isHighlightActive ? (
         <div className="board-readonly-banner" role="status">
           View only — ask the host for write access, or use the highlighter.
@@ -355,6 +385,12 @@ export default function ExcalidrawWrapper({
           canWrite={canEditGraphs}
           isHighlightActive={isHighlightActive}
           canHighlight={canHighlight}
+          tool={tool}
+          attachment2D={attachment2D}
+          attachment3D={attachment3D}
+          annotationColor={annotationColor}
+          annotationWidth={annotationWidth}
+          onNoteTarget={onNoteTarget}
           scenePointers={scenePointers}
           onScenePointer={onScenePointer}
           graphAnnotations={graphAnnotations}

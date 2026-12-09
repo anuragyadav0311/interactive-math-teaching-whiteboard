@@ -13,13 +13,6 @@ import type { AnnotationViewport } from './Graph3DCanvas.tsx'
 type Pair = [number, number]
 type Mode = 'navigate' | 'view' | 'surface'
 type Tool = SceneAnnotation['kind'] | 'laser' | 'select' | 'eraser'
-
-const viewTools: readonly [Tool, string][] = [
-  ['pen', 'Pen'], ['line', 'Line'], ['arrow', 'Arrow'], ['rectangle', 'Rectangle'],
-  ['ellipse', 'Ellipse'], ['text', 'Text'], ['highlight', 'Highlighter'], ['laser', 'Laser'],
-  ['select', 'Select'], ['eraser', 'Eraser'],
-]
-const surfaceTools = viewTools.filter(([tool]) => ['pen', 'text', 'select', 'eraser'].includes(tool))
 const clip = (value: number) => Math.min(1, Math.max(0, value))
 
 interface Props {
@@ -27,7 +20,14 @@ interface Props {
   definition: SceneDefinition
   camera: SceneCamera
   viewport: AnnotationViewport
+  /** Shows the mark inspector; drawing itself is driven by the shared tool. */
   open: boolean
+  /** The shared tool mapped to a scene tool, or null when it has no scene form. */
+  tool: Tool | null
+  /** Where the shared attachment control says marks belong. */
+  mode: Exclude<Mode, 'navigate'>
+  color: string
+  width: number
   canWrite: boolean
   canHighlight: boolean
   marks: readonly SceneAnnotation[]
@@ -54,13 +54,12 @@ interface Gesture {
 }
 
 export function Graph3DAnnotationLayer({
-  sceneId, definition, camera, viewport, open, canWrite, canHighlight, marks, pointers,
+  sceneId, definition, camera, viewport, open, tool: sharedTool, mode: sharedMode,
+  color, width, canWrite, canHighlight, marks, pointers,
   editing, onAdd, onErase, onPointer, onClose,
 }: Props) {
-  const [mode, setMode] = useState<Mode>('navigate')
-  const [tool, setTool] = useState<Tool>(canWrite ? 'pen' : 'laser')
-  const [color, setColor] = useState('#2563eb')
-  const [width, setWidth] = useState(3)
+  const tool = sharedTool
+  const mode: Mode = sharedMode
   const [selectedId, setSelectedId] = useState('')
   const [preview, setPreview] = useState<SceneAnnotationDraft>()
   const [textDraft, setTextDraft] = useState<SceneAnnotationDraft>()
@@ -72,7 +71,10 @@ export function Graph3DAnnotationLayer({
   const surfaces = useMemo(() => annotationSurfaces(definition), [definition])
   const viewKey = annotationViewKey(camera, viewport.width / viewport.height)
   const temporary = tool === 'laser' || tool === 'highlight'
-  const active = open && mode !== 'navigate' && (temporary ? canHighlight : canWrite)
+  // Drawing is live whenever the shared toolbar holds a tool that has a scene
+  // form; select and hand leave the canvas to orbit and navigation.
+  const active = tool !== null && tool !== 'select' && (temporary ? canHighlight : canWrite)
+    && (mode !== 'surface' || canWrite)
   const selected = marks.find((mark) => mark.id === selectedId)
   const pointAt = (x: number, y: number): Pair => {
     const rect = svg.current!.getBoundingClientRect()
@@ -93,12 +95,6 @@ export function Graph3DAnnotationLayer({
   useEffect(() => {
     if (!active || (gesture.current && gesture.current.viewKey !== viewKey)) cancel()
   }, [active, cancel, viewKey])
-
-  const changeMode = (next: Mode) => {
-    cancel()
-    setMode(next)
-    setTool(canWrite ? 'pen' : 'laser')
-  }
 
   const pickSurface = (x: number, y: number) => {
     const hit = viewport.pick(x, y)
@@ -147,14 +143,11 @@ export function Graph3DAnnotationLayer({
 
   const start = (id: number, x: number, y: number) => {
     if (!active || gesture.current) return false
-    const mark = tool === 'eraser' || tool === 'select' ? hitMark(x, y) : undefined
+    // Select is the orbit tool in 3D; marks are picked from the inspector list.
+    const mark = tool === 'eraser' ? hitMark(x, y) : undefined
     if (tool === 'eraser') {
       if (mark && editing.canManage(mark)) onErase(mark.id)
       return false
-    }
-    if (tool === 'select') {
-      setSelectedId(mark?.id ?? '')
-      if (!mark || !editing.canManage(mark) || editing.isPending(mark.id)) return false
     }
     const surfaceMode = mark ? mark.coordinateSpace === 'scene-surface' : mode === 'surface'
     const picked = surfaceMode ? pickSurface(x, y) : null
@@ -327,29 +320,6 @@ export function Graph3DAnnotationLayer({
             if (event.key === 'Escape') { event.stopPropagation(); cancel(); onClose() }
             else event.stopPropagation()
           }}>
-          <div className="graph-toolstrip">
-            {([['navigate', 'Navigate'], ['view', 'Draw on view'], ['surface', 'Draw on surface']] as const)
-              .filter(([value]) => value !== 'surface' || canWrite).map(([value, label]) => (
-                <button key={value} className="graph-mini-btn" type="button" aria-pressed={mode === value}
-                  onClick={() => changeMode(value)}>{label}</button>
-              ))}
-          </div>
-          {mode !== 'navigate' && (
-            <div className="graph-toolstrip">
-              {(mode === 'surface' ? surfaceTools : viewTools)
-                .filter(([name]) => name === 'laser' || name === 'highlight' ? canHighlight : canWrite)
-                .map(([name, label]) => <button className="graph-mini-btn" type="button" key={name}
-                  aria-pressed={tool === name} onClick={() => { cancel(); setTool(name) }}>{label}</button>)}
-              {canWrite && <input aria-label="New 3D mark colour" type="color" value={color}
-                onChange={(event) => setColor(event.target.value)} />}
-              {canWrite && <label className="scene-annotation-width">Stroke width
-                <input type="range" min="1" max="20" aria-label="New 3D mark stroke width" value={width}
-                  onChange={(event) => setWidth(Number(event.target.value))} />
-              </label>}
-            </div>
-          )}
-          {temporary && mode !== 'navigate' && <small>Temporary marks are shared with viewers using this camera.</small>}
-          {mode === 'surface' && <small>Surface marks follow the model and are visible through other objects.</small>}
           {(canWrite || marks.length > 0) && (
             <div className="graph-toolstrip">
               {canWrite && <button className="graph-mini-btn" type="button" disabled={!editing.canUndo(sceneId)}

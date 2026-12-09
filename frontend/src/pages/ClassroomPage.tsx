@@ -1,5 +1,6 @@
 import { LASER_TTL_MS, type ScenePointer } from '../graph3d/annotations3d.ts'
 import { AnnotationHistory, type AnnotationOperation } from '../graph/annotationHistory.ts'
+import { useDrawingTools } from '../tools/DrawingToolsProvider.tsx'
 import type { GraphAnnotation } from '../types/graph.ts'
 import { viewportCoordsToSceneCoords, getSceneVersion } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -211,7 +212,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
 
   const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null)
-  const [isHighlightMode, setIsHighlightMode] = useState(false)
+  // One tool for the board, 2D graphs and 3D scenes (M8.U4).
+  const {
+    tool,
+    setTool,
+    attachment2D,
+    setAttachment2D,
+    attachment3D,
+    setAttachment3D,
+    color: annotationColor,
+    width: annotationWidth,
+    lastTarget,
+    noteTarget,
+    selectedGraph,
+    setSelectedGraph,
+  } = useDrawingTools()
+  // The highlighter is now one of the shared tools; the overlay reads it as before.
+  const isHighlightMode = tool === 'highlighter'
   const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_COLORS[0].hex)
   const [showClassHighlights, setShowClassHighlights] = useState(true)
   const [highlightMap, setHighlightMap] = useState<HighlightLayerMap>({})
@@ -1185,7 +1202,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             setSyncNotice('The host turned off board editing for everyone else.')
           } else if (event.payload.userId === currentUser.id) {
             if (event.payload.canHighlight === false) {
-              setIsHighlightMode(false)
+              setTool('select')
             }
             setSyncNotice(
               event.payload.canWrite
@@ -1524,8 +1541,61 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     },
   }
 
-  const graphById = useCallback((id: string): GraphSpec | null => {
-    const found = graphsRef.current.find((graph) => graph.id === id)
+  // The toolbar's attachment control only exists while a graph is selected, and
+  // it has to know whether that graph is a 2D plot or a 3D scene (M8.U4).
+  useEffect(() => {
+    const spec = selectedGraphId ? graphs.find((graph) => graph.id === selectedGraphId) : undefined
+    setSelectedGraph(spec ? { kind: isScene3DSpec(spec) ? '3d' : '2d', id: spec.id } : null)
+  }, [graphs, selectedGraphId, setSelectedGraph])
+
+  /**
+   * One Undo for every surface (M8.U4): the last surface a gesture touched picks
+   * the history. Graph marks go through the acknowledged annotation history,
+   * board strokes through Excalidraw's own stack.
+   */
+  const annotationTargetId = lastTarget.kind === 'board' ? null : lastTarget.id
+  const undoLabel = annotationTargetId
+    ? (lastTarget.kind === 'graph3d' ? '3D mark' : 'Graph mark')
+    : 'Board'
+  const canUndoShared = annotationTargetId
+    ? annotationEditing.canUndo(annotationTargetId)
+    : Boolean(excalidrawAPI)
+  const canRedoShared = annotationTargetId
+    ? annotationEditing.canRedo(annotationTargetId)
+    : Boolean(excalidrawAPI)
+  /**
+   * Board strokes keep Excalidraw's own undo stack, which its public imperative
+   * API does not expose. Driving it with the same keyboard shortcut the board
+   * already listens for keeps us off internal renderer state.
+   */
+  const runBoardHistory = (direction: 'undo' | 'redo') => {
+    const target = document.querySelector('.excalidraw canvas') ?? document.body
+    target.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'z',
+      code: 'KeyZ',
+      ctrlKey: true,
+      metaKey: true,
+      shiftKey: direction === 'redo',
+      bubbles: true,
+      cancelable: true,
+    }))
+  }
+  const handleUndoShared = () => {
+    if (annotationTargetId) {
+      annotationEditing.undo(annotationTargetId)
+      return
+    }
+    runBoardHistory('undo')
+  }
+  const handleRedoShared = () => {
+    if (annotationTargetId) {
+      annotationEditing.redo(annotationTargetId)
+      return
+    }
+    runBoardHistory('redo')
+  }
+
+  const graphById = useCallback((id: string): GraphSpec | null => {    const found = graphsRef.current.find((graph) => graph.id === id)
     return found && isGraphSpec(found) ? found : null
   }, [])
 
@@ -2289,7 +2359,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       >
         <main id="main-content" tabIndex={-1} className="classroom-board-column">
           <BoardToolbar
-            isHighlightMode={isHighlightMode}
+            tool={tool}
+            onSelectTool={(next) => {
+              setTool(next)
+              // Leaving a drawing tool drops any half-finished gesture.
+              if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
+            }}
+            canUseLaser={canViewerHighlight}
             canHighlight={canViewerHighlight}
             canWrite={canViewerWrite}
             isHostView={isHostView}
@@ -2301,8 +2377,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             equationCount={equations.length}
             graphCount={graphs.length}
             canWriteGraphs={canEditGraphObjects}
-            onSelectBoardMode={() => setIsHighlightMode(false)}
-            onToggleHighlightMode={() => setIsHighlightMode((prev) => !prev)}
+            canUndo={canUndoShared}
+            canRedo={canRedoShared}
+            undoLabel={undoLabel}
+            redoLabel={undoLabel}
+            onUndo={handleUndoShared}
+            onRedo={handleRedoShared}
+            selectedGraph={selectedGraph}
+            attachment2D={attachment2D}
+            attachment3D={attachment3D}
+            onSelectAttachment2D={setAttachment2D}
+            onSelectAttachment3D={setAttachment3D}
             onSelectHighlightColor={setHighlightColor}
             onUndoHighlight={() => updateMyHighlights(myStrokes.slice(0, -1))}
             onClearMyHighlights={() => updateMyHighlights([])}
@@ -2407,6 +2492,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             currentUserId={currentUser.id}
             isHighlightActive={isHighlightMode && canViewerHighlight}
             canHighlight={canViewerHighlight}
+            tool={tool}
+            attachment2D={attachment2D}
+            attachment3D={attachment3D}
+            annotationColor={annotationColor}
+            annotationWidth={annotationWidth}
+            onNoteTarget={noteTarget}
             showClassHighlights={showClassHighlights}
             activeHighlightColor={highlightColor}
             highlightMap={highlightMap}
