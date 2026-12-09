@@ -2866,11 +2866,15 @@
 .graph-card-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
 }
 
 .graph-mini-btn {
   appearance: none;
+  /* Keep the whole label rather than letting a narrow card squash it. */
+  flex: 0 0 auto;
   border: 1px solid var(--border-soft);
   background: var(--surface);
   color: var(--text-strong);
@@ -4120,8 +4124,9 @@
   right: 8px;
   z-index: 6;
   width: min(320px, calc(100% - 16px));
-  max-height: calc(100% - 56px);
-  overflow-y: auto;
+  /* A popover, not a scroll box: on a short phone card a capped panel hides
+     every readout below the fold, so it grows past the card instead. */
+  max-height: none;
   padding: 10px 12px 12px;
   border: 1px solid var(--line-strong, #d4d8e1);
   border-radius: 10px;
@@ -4308,4 +4313,61 @@
   pointer-events: auto;
   cursor: ew-resize;
   touch-action: none;
+}
+
+/* Phone-width graph card: the header row and the strip under the plot are too
+   narrow to hold the summary and the construction readouts without clipping.
+   The Math tools panel lists the same readouts, so both give way there. */
+@media (max-width: 720px) {
+  .graph-card-summary {
+    display: none;
+  }
+
+  .graph-construction-readouts {
+    display: none;
+  }
+
+  /* Eight icon buttons and the drag handle cannot share one 342 px row without
+     squashing a label, so the handle takes its own line and the buttons tighten. */
+  .graph-card-header {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .graph-drag-handle {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
+  .graph-card-actions {
+    flex: 1 1 100%;
+  }
+
+  /* A card created on a wide screen is 480 px wide in board units and cannot fit
+     a phone, so cap it here: the inline width stays for everyone else. */
+  .graph-card {
+    max-width: calc(100vw - 24px);
+  }
+
+  .graph-card-actions .graph-mini-btn {
+    font-size: 11px;
+    padding-inline: 6px;
+  }
+}
+
+@media (max-width: 720px) {
+  .graph-legend-item {
+    max-width: 100%;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 720px) {
+  /* The plot labels and the Math tools panel already name every curve; the
+     legend would only be clipped by the short card body. */
+  .graph-legend {
+    display: none;
+  }
 }

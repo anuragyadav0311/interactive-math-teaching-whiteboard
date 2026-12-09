@@ -9,13 +9,17 @@ import {
   validateGraphSpec,
 } from '../../graph/spec.ts'
 import { GRAPH_LIMITS } from '../../graph/limits.ts'
-import type { GraphCurve, GraphParameter, GraphSpec } from '../../types/graph.ts'
+import type { GraphCurve, GraphParameter, GraphPlacement, GraphSpec } from '../../types/graph.ts'
 import { GraphCanvas } from './GraphCanvas.tsx'
 
 interface GraphEditorProps {
   open: boolean
   /** `null` creates a new graph. */
   initialSpec: GraphSpec | null
+  /** How many cards are already on the board, so a new graph cascades clear of them. */
+  nextIndex?: number
+  /** Where a new graph should open, so it lands inside the visible board. */
+  newPlacement?: Partial<GraphPlacement>
   onSave: (spec: GraphSpec) => void
   onClose: () => void
 }
@@ -29,7 +33,7 @@ interface GraphEditorProps {
  * no second renderer for "preview mode", which is what keeps a template and a
  * hand-typed expression on exactly the same path.
  */
-export function GraphEditor({ open, initialSpec, onSave, onClose }: GraphEditorProps) {
+export function GraphEditor({ open, initialSpec, nextIndex, newPlacement, onSave, onClose }: GraphEditorProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
 
@@ -68,6 +72,8 @@ export function GraphEditor({ open, initialSpec, onSave, onClose }: GraphEditorP
         <GraphEditorForm
           key={initialSpec?.id ?? 'new'}
           initialSpec={initialSpec}
+          nextIndex={nextIndex}
+          newPlacement={newPlacement}
           onSave={onSave}
           onCancel={() => dialogRef.current?.close()}
         />
@@ -78,13 +84,17 @@ export function GraphEditor({ open, initialSpec, onSave, onClose }: GraphEditorP
 
 interface GraphEditorFormProps {
   initialSpec: GraphSpec | null
+  nextIndex?: number
+  newPlacement?: Partial<GraphPlacement>
   onSave: (spec: GraphSpec) => void
   onCancel: () => void
 }
 
-function GraphEditorForm({ initialSpec, onSave, onCancel }: GraphEditorFormProps) {
+function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCancel }: GraphEditorFormProps) {
   const titleId = useId()
-  const [draft, setDraft] = useState<GraphSpec>(() => initialSpec ?? createGraphSpec())
+  const [draft, setDraft] = useState<GraphSpec>(
+    () => initialSpec ?? createGraphSpec({ index: nextIndex, placement: newPlacement }),
+  )
   const [activeCurveId, setActiveCurveId] = useState<string>(() => draft.definition.curves[0]?.id ?? '')
   const [showAdvanced, setShowAdvanced] = useState(false)
 

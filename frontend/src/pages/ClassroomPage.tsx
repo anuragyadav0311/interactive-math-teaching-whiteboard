@@ -116,10 +116,12 @@ import {
   type AnyGraphSpec,
   type AnyGraphAnnotation,
   type GraphConstruction,
+  type GraphPlacement,
   type SceneAnnotation,
   type GraphSpec,
   type GraphView,
 } from '../types/graph.ts'
+import type { ScenePlacement } from '../graph3d/spec.ts'
 import {
   pruneCursors,
   retainOnlineCursors,
@@ -1733,9 +1735,39 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     sendGraphUpdate(next, baseRevision)
   }
 
+  /**
+   * Where a new card should land so it opens inside the part of the board the
+   * teacher can actually see.
+   *
+   * A card is placed in board coordinates and 480×360 is wider than a phone, so a
+   * new graph at the default 120,90 opened half off-screen there: its own "Fit"
+   * button was clipped by the edge of the board. Reading the live viewport and
+   * fitting the card into it keeps a new graph whole on every screen, and leaves
+   * an existing graph's own placement untouched.
+   */
+  const visibleCardBox = (maxWidth: number, maxHeight: number) => {
+    const appState = excalidrawAPI?.getAppState()
+    const zoom = appState?.zoom?.value ?? 1
+    const viewWidth = (appState?.width ?? 0) / zoom
+    const viewHeight = (appState?.height ?? 0) / zoom
+    if (!(viewWidth > 0) || !(viewHeight > 0)) return undefined
+    return {
+      // Clear of Excalidraw's own floating islands, which sit over the top of the
+      // canvas and would otherwise take the clicks meant for the card's tools.
+      x: -appState!.scrollX + 24 / zoom,
+      y: -appState!.scrollY + 88 / zoom,
+      width: Math.min(maxWidth, Math.max(240, viewWidth - 48)),
+      height: Math.min(maxHeight, Math.max(200, viewHeight - 120)),
+    }
+  }
+
+  const [newGraphPlacement, setNewGraphPlacement] = useState<Partial<GraphPlacement> | undefined>()
+  const [newScenePlacement, setNewScenePlacement] = useState<Partial<ScenePlacement> | undefined>()
+
   const handleAddGraph = () => {
     if (!canEditGraphObjects) return
     setEditingGraphId(null)
+    setNewGraphPlacement(visibleCardBox(480, 360))
     setIsGraphEditorOpen(true)
   }
 
@@ -1805,6 +1837,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const handleAddScene3D = () => {
     if (!canEditGraphObjects) return
     setEditingScene3DId(null)
+    setNewScenePlacement(visibleCardBox(520, 420))
     setIsScene3DEditorOpen(true)
   }
 
@@ -2754,6 +2787,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               null)
             : null
         }
+        nextIndex={graphs.length}
+        newPlacement={newScenePlacement}
         onSave={handleSaveScene3D}
         onClose={() => {
           setIsScene3DEditorOpen(false)
@@ -2764,6 +2799,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       <GraphEditor
         open={isGraphEditorOpen}
         initialSpec={editingGraph && isGraphSpec(editingGraph) ? editingGraph : null}
+        nextIndex={graphs.length}
+        newPlacement={newGraphPlacement}
         onSave={handleSaveGraph}
         onClose={() => {
           setIsGraphEditorOpen(false)

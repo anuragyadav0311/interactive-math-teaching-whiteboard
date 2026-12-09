@@ -23,13 +23,12 @@ import {
   updateParameter,
 } from '../../graph3d/editorModel.ts'
 import {
-  DEFAULT_SCENE_AXES,
-  DEFAULT_SCENE_CAMERA,
-  newScene3DId,
   validateScene,
   type Scene3DSpec,
   type SceneObject,
+  type ScenePlacement,
 } from '../../graph3d/spec.ts'
+import { createBlankScene } from '../../graph3d/editorModel.ts'
 import { CURVE_COLORS } from '../../graph/spec.ts'
 import { Graph3DCanvas } from './Graph3DCanvas.tsx'
 
@@ -55,11 +54,22 @@ interface Graph3DEditorProps {
   open: boolean
   /** `null` creates a new scene. */
   initialSpec: Scene3DSpec | null
+  /** How many cards are already on the board, so a new scene cascades clear of them. */
+  nextIndex?: number
+  /** Where a new scene should open, so it lands inside the visible board. */
+  newPlacement?: Partial<ScenePlacement>
   onSave: (spec: Scene3DSpec) => void
   onClose: () => void
 }
 
-export function Graph3DEditor({ open, initialSpec, onSave, onClose }: Graph3DEditorProps) {
+export function Graph3DEditor({
+  open,
+  initialSpec,
+  nextIndex,
+  newPlacement,
+  onSave,
+  onClose,
+}: Graph3DEditorProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
 
@@ -94,6 +104,8 @@ export function Graph3DEditor({ open, initialSpec, onSave, onClose }: Graph3DEdi
         <Graph3DEditorForm
           key={initialSpec?.id ?? 'new'}
           initialSpec={initialSpec}
+          nextIndex={nextIndex}
+          newPlacement={newPlacement}
           onSave={onSave}
           onCancel={() => dialogRef.current?.close()}
         />
@@ -104,13 +116,21 @@ export function Graph3DEditor({ open, initialSpec, onSave, onClose }: Graph3DEdi
 
 interface Graph3DEditorFormProps {
   initialSpec: Scene3DSpec | null
+  nextIndex?: number
+  newPlacement?: Partial<ScenePlacement>
   onSave: (spec: Scene3DSpec) => void
   onCancel: () => void
 }
 
-function Graph3DEditorForm({ initialSpec, onSave, onCancel }: Graph3DEditorFormProps) {
+function Graph3DEditorForm({
+  initialSpec,
+  nextIndex,
+  newPlacement,
+  onSave,
+  onCancel,
+}: Graph3DEditorFormProps) {
   const [draft, setDraft] = useState<Scene3DSpec>(() =>
-    initialSpec ? structuredClone(initialSpec) : createBlankScene(),
+    initialSpec ? structuredClone(initialSpec) : createBlankScene(nextIndex, newPlacement),
   )
   const errors = useMemo(() => validateScene(draft), [draft])
   const previewable = errors.length === 0
@@ -688,26 +708,6 @@ function Checkbox({
 }
 
 /**
- * A blank scene for the "Add" dialog.
- *
- * It starts with no objects on purpose: the dialog asks the teacher what to draw
- * rather than opening with a canned paraboloid they would then have to replace. The
- * id comes from the same helper the board uses, so the server's id pattern is
- * satisfied by construction.
+ * A blank scene for the "Add" dialog is created by `createBlankScene` in
+ * `graph3d/editorModel.ts`, where it can be tested without a dialog.
  */
-function createBlankScene(): Scene3DSpec {
-  return {
-    id: newScene3DId(),
-    schemaVersion: 1,
-    kind: 'scene-3d',
-    definition: {
-      range: { x: { min: -3, max: 3 }, y: { min: -3, max: 3 }, z: { min: -2, max: 10 } },
-      parameters: [],
-      objects: [],
-      camera: { ...DEFAULT_SCENE_CAMERA },
-      axes: { ...DEFAULT_SCENE_AXES },
-      slices: [],
-    },
-    placement: { x: 80, y: 80, width: 520, height: 420, zIndex: 10 },
-  }
-}

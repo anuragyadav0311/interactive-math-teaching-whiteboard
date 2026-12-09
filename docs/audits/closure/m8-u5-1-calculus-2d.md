@@ -82,10 +82,15 @@ Two defects were found and fixed during verification, each pinned by a test:
 ## Verification
 
 Browser pass (`mcp__mlai__browser`) against a local API on a throwaway SQLite
-database, signed in as the room host. The classroom loaded at 390 × 844,
-768 × 1024 and 1440 × 900 with **no horizontal overflow, no clipped text and no page
-errors** (the two console entries are Excalidraw's `unload` permissions-policy
-notice, pre-existing). The panel rendered every kind and these readouts:
+database, signed in as the room host. At 390 × 844, 1280 × 900 and 1440 × 900 the page
+reports **no horizontal overflow, no clipped text, no page error and no failed
+request**
+(the two console entries are Excalidraw's `unload` permissions-policy notice). The
+remaining overlap samples are the Math tools popover over the drawing canvas and the
+value labels over the plot — both deliberate — plus Excalidraw's own hint panel and
+zoom control at desktop size, which predate this milestone. On a phone-width card
+the readout strip, the legend and the header summary are hidden in favour of the
+panel, which lists the same text; on desktop all three are shown.
 
 | Construction | Readout as rendered |
 | --- | --- |
@@ -131,6 +136,40 @@ New coverage was appended to four existing suites rather than added as new files
 labelling, `src/store/graphs.test.ts` (19) the autosave signature and
 `src/services/exportGraph.test.ts` (29) the PDF region, divergent refusal, signed vs
 geometric split and the hidden-construction case.
+
+## Follow-up: cards land on screen (verification re-run)
+
+Re-running the checks on a phone surfaced two defects in how a *new* graph card is
+placed, neither of them in the calculus code:
+
+1. `createGraphSpec` was always called without an index, so `defaultPlacement`'s
+   cascade never ran and every new graph landed at exactly `120, 90`. On a phone the
+   second card sat on top of the first and neither card's tools could be reached.
+   `GraphEditor` and `Graph3DEditor` now take `nextIndex` (the board's card count)
+   and `createBlankScene` takes the same index, so new cards cascade.
+2. A card was placed in board coordinates at a fixed 480 × 360, wider than a phone
+   screen: a new graph opened half off-screen and its own "Fit" label was clipped.
+   `ClassroomPage` now fits a new card into the live viewport (read from the
+   Excalidraw app state) and offsets it below Excalidraw's floating islands, which
+   otherwise take clicks meant for the card's tool row. On phone widths the card is
+   also capped at `100vw - 24px`, so a card created on a desktop still fits a phone.
+
+Pinned by `src/graph3d/editorModel.test.ts` ("blank scene placement"): the second
+scene must differ in x, y and z from the first, and a caller-supplied placement must
+win. Full suite after the change: **65 files, 1520 tests passed**; `tsc -b` exit 0;
+`npm run build` exit 0; `oxlint` 0 errors, 3 pre-existing React Compiler warnings.
+
+Browser re-run against the same local stack, signed in as the room host: on a fresh
+room at 390 × 844 two graphs were added, the second card's Math tools opened and a
+definite integral on `y = sin(x)` read **signed ≈ 0, geometric area ≈ 6.56732** —
+`clippedText: 0`, `horizontalOverflow: false`, no page errors. The same flow at
+1280 × 900 opened the second card's panel and listed all seven construction kinds,
+with "Area between curves" correctly disabled on a single-curve card.
+
+The `/dashboard` route flagged by the repository check is not missing:
+`src/pages/Dashboard.tsx` renders it, `src/App.tsx` routes it, `src/router/routes.ts`
+parses it, and `/`, `/dashboard`, `/login`, `/verify-email`, `/join/*` and
+`/classroom/*` each answered HTTP 200 from the running preview.
 
 ## Open
 

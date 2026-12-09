@@ -14,7 +14,7 @@
 
 import { CURVE_COLORS } from '../graph/spec.ts'
 import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from './limits.ts'
-import { newScene3DId, type Scene3DSpec, type SceneInterval, type SceneObject } from './spec.ts'
+import { DEFAULT_SCENE_AXES, DEFAULT_SCENE_CAMERA, newScene3DId, type Scene3DSpec, type SceneInterval, type SceneObject, type ScenePlacement } from './spec.ts'
 
 export const OBJECT_KINDS: readonly Object3DKind[] = ['surface', 'curve', 'point', 'plane']
 
@@ -445,6 +445,44 @@ export function withNextRevision(
       updatedBy: userId,
       updatedAt: now,
       revision: baseRevision + 1,
+    },
+  }
+}
+
+/**
+ * A blank scene for the "Add" dialog.
+ *
+ * It starts with no objects on purpose: the dialog asks the teacher what to draw
+ * rather than opening with a canned paraboloid they would then have to replace. The
+ * id comes from the same helper the board uses, so the server's id pattern is
+ * satisfied by construction. `index` is the number of cards already on the board,
+ * so two scenes never land exactly on top of each other — which is what hid the
+ * controls of every card after the first on a phone.
+ */
+export function createBlankScene(
+  index = 0,
+  placement: Partial<ScenePlacement> = {},
+): Scene3DSpec {
+  const step = (index % 6) * 28
+  return {
+    id: newScene3DId(),
+    schemaVersion: 1,
+    kind: 'scene-3d',
+    definition: {
+      range: { x: { min: -3, max: 3 }, y: { min: -3, max: 3 }, z: { min: -2, max: 10 } },
+      parameters: [],
+      objects: [],
+      camera: { ...DEFAULT_SCENE_CAMERA },
+      axes: { ...DEFAULT_SCENE_AXES },
+      slices: [],
+    },
+    placement: {
+      x: 80 + step,
+      y: 80 + step,
+      width: 520,
+      height: 420,
+      zIndex: 10 + index,
+      ...placement,
     },
   }
 }

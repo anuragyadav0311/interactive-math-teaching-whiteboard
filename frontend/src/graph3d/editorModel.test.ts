@@ -20,6 +20,7 @@ import {
   setSliceValue,
   updateParameter,
   withNextRevision,
+  createBlankScene,
 } from './editorModel.ts'
 import { GRAPH3D_LIMITS } from './limits.ts'
 import { createDefaultScene3D, validateScene, type Scene3DSpec } from './spec.ts'
@@ -318,5 +319,24 @@ describe('slice planes', () => {
 
   it('a scene with a slice still validates', () => {
     expect(validateScene(addSlice(scene(), 'z'))).toEqual([])
+  })
+})
+
+describe('blank scene placement (M8.U5.1 regression)', () => {
+  it('cascades a second scene clear of the first instead of stacking on it', () => {
+    const first = createBlankScene(0)
+    const second = createBlankScene(1)
+    expect(second.placement.x).toBeGreaterThan(first.placement.x)
+    expect(second.placement.y).toBeGreaterThan(first.placement.y)
+    expect(second.placement.zIndex).toBeGreaterThan(first.placement.zIndex)
+  })
+
+  it('a caller-provided visible placement wins, so a phone opens the card on screen', () => {
+    const spec = createBlankScene(0, { x: 12, y: 20, width: 340, height: 300 })
+    expect(spec.placement).toMatchObject({ x: 12, y: 20, width: 340, height: 300 })
+  })
+
+  it('a blank scene gets an id the server accepts', () => {
+    expect(createBlankScene(3).id).toMatch(/^scn_/)
   })
 })
