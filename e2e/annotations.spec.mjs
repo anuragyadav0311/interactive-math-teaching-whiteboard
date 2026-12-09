@@ -196,7 +196,9 @@ window.__g = {
   peerHighlights() { return document.querySelectorAll('[data-peer-highlight]').length },
   laserLines() {
     const svg = document.querySelector('.graph-annotation-svg')
-    return svg ? svg.querySelectorAll('polyline').length : 0
+    if (!svg) return 0
+    return Array.from(svg.querySelectorAll('[data-laser-trail]'))
+      .filter((node) => (node.getAttribute('d') || '').length > 0).length
   },
   toolButton(label) {
     return Array.from(document.querySelectorAll('.board-toolbar button[aria-label]')).find(
@@ -422,7 +424,7 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
     type: 'mousePressed', x: laserFrom.x, y: laserFrom.y, button: 'left', clickCount: 1,
   })
   await teacher.send('Input.dispatchMouseEvent', {
-    type: 'mouseMoved', x: laserTo.x, y: laserTo.y, button: 'left',
+    type: 'mouseMoved', x: laserTo.x, y: laserTo.y, button: 'left', buttons: 1,
   })
   const laserSeen = await teacher.evaluate('window.__g.laserLines()')
   const laserState = await teacher.evaluate(`JSON.stringify({
@@ -565,7 +567,7 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
     JSON.stringify(studentControls),
   )
 
-  await checkNativeBoardLaser(student, report)
+  await checkParticipantLaser(student, report)
 
   // ---------- 12a. a viewer reads a coordinate with the keyboard alone
   // A participant's card is click-through, so the pointer cannot reach the plot at
@@ -680,11 +682,13 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await student.close()
 }
 
-async function checkNativeBoardLaser(student, report) {
+async function checkParticipantLaser(student, report) {
   // Chromium can defer the native trail's animation frames in an inactive tab.
   await student.send('Page.bringToFront')
-  // A reader now points with the shared toolbar's Laser pointer (M8.U4); the
-  // board's native pointer layer is what they see, so select it first.
+  // A reader points with the shared toolbar's Laser pointer (M8.U4). Over a
+  // plot the card is opaque and its annotation layer owns the pointer (see
+  // GraphAnnotationLayer), so the trail is painted there, exactly as the
+  // host's is: transient, never stored, gone within the fade lifetime.
   await student.evaluate(
     `document.querySelector('.board-toolbar button[aria-label="Laser pointer"]')?.click()`,
   )
@@ -695,68 +699,62 @@ async function checkNativeBoardLaser(student, report) {
   await student.waitFor("document.visibilityState === 'visible' && document.hasFocus()", {
     label: 'the participant tab can render native animation frames',
   })
-  const { start, end } = await student.waitFor(`(() => {
-    if (!document.querySelector('.whiteboard.is-pointer-mode .SVGLayer')) return false
-    for (const y of [0.52, 0.62, 0.42]) {
-      const start = window.__g.at(0.34, y)
-      const end = window.__g.at(0.72, y + 0.07)
-      const canvas = document.elementFromPoint(start.x, start.y)
-      if (canvas?.matches('canvas.excalidraw__canvas.interactive') &&
-          canvas === document.elementFromPoint(end.x, end.y) &&
-          getComputedStyle(canvas).cursor.startsWith('url(')) return { start, end }
-    }
-    return false
-  })()`, { label: 'the participant’s native laser is active on the exposed board canvas' })
-  await student.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', buttons: 1, clickCount: 1 })
-  let pixels
-  try {
-    const boundsDuringDrag = student.waitFor(`(() => {
-      const line = document.querySelector('.board-laser-overlay polyline[points]')
-      const points = line?.points
-      if (!points || points.numberOfItems < 2) return false
-      const first = points.getItem(0)
-      const last = points.getItem(points.numberOfItems - 1)
-      if (last.x - first.x < 20) return false
-      const svg = line.ownerSVGElement.getBoundingClientRect()
-      return { left: svg.left + first.x, top: svg.top + first.y,
-        right: svg.left + last.x, bottom: svg.top + last.y }
-    })()`, { label: 'the live board laser spans the plot', intervalMs: 16, timeoutMs: 5_000 })
-    // Queue the browser inputs in order without one protocol round trip per
-    // point. Slow runners can otherwise let a live trail expire between points.
-    const moves = Array.from({ length: 12 }, (_, index) => student.send('Input.dispatchMouseEvent', {
-      type: 'mouseMoved', x: start.x + (end.x - start.x) * (index + 1) / 12,
-      y: start.y + (end.y - start.y) * (index + 1) / 12, button: 'left', buttons: 1,
-    }))
-    const [bounds] = await Promise.all([boundsDuringDrag, ...moves])
-    const { data } = await student.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
-    pixels = await student.evaluate(`(async () => {
-      const capture = new Image()
-      capture.src = 'data:image/png;base64,' + ${JSON.stringify(data)}
-      await capture.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = capture.width
-      canvas.height = capture.height
-      const context = canvas.getContext('2d')
-      context.drawImage(capture, 0, 0)
-      const bounds = ${JSON.stringify(bounds)}
-      const scale = capture.width / innerWidth
-      const x = Math.floor((bounds.left - 5) * scale)
-      const y = Math.floor((bounds.top - 6) * scale)
-      const pixels = context.getImageData(x, y,
-        Math.ceil((bounds.right - bounds.left + 10) * scale),
-        Math.ceil((bounds.bottom - bounds.top + 12) * scale),
-      ).data
-      let red = 0
-      for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i] > 170 && pixels[i + 1] < 120 && pixels[i + 2] < 120) red += 1
-      }
-      return red
-    })()`)
-  } finally {
-    await student.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...end, button: 'left', buttons: 0, clickCount: 1 })
-  }
-  report.check('the participant’s native board laser is visible over the opaque plot', pixels >= 5, `${pixels} red pixels`)
-  await student.waitFor(`!document.querySelector('.board-laser-overlay polyline[points]')`, { label: 'the native board laser fades' })
+  await student.waitFor("document.querySelector('.graph-card.is-drawing .graph-annotation-svg') !== null", {
+    label: 'the card takes the participant’s laser',
+  })
+  const storedBefore = await student.evaluate('window.__g.annotations().length')
+  const trailDuringDrag = student.waitFor(`(() => {
+    const line = document.querySelector('.graph-annotation-svg [data-laser-trail]')
+    if (!line || (line.getAttribute('d') || '').length === 0) return false
+    if (typeof line.getTotalLength !== 'function' || line.getTotalLength() < 20) return false
+    const plot = document.querySelector('[data-graph-id] .graph-canvas-svg')?.getBoundingClientRect()
+    const trail = line.getBoundingClientRect()
+    if (!plot || trail.width === 0 || trail.height === 0) return false
+    const intersects = trail.right > plot.left && trail.left < plot.right &&
+      trail.bottom > plot.top && trail.top < plot.bottom
+    return intersects ? { span: Math.round(line.getTotalLength()) } : false
+  })()`, { label: 'the participant’s laser spans the plot', intervalMs: 16, timeoutMs: 5_000 })
+  await student.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed', ...(await student.evaluate(
+      `(() => { const p = window.__g.at(0.34, 0.52); return { x: p.x, y: p.y } })()`)),
+    button: 'left', buttons: 1, clickCount: 1,
+  })
+  // Queue the browser inputs in order without one protocol round trip per
+  // point: a live trail expires in 450 ms, so slow runners would let it
+  // expire between sequential moves.
+  const end = await student.evaluate(
+    `(() => { const p = window.__g.at(0.72, 0.59); return { x: p.x, y: p.y } })()`)
+  const start = await student.evaluate(
+    `(() => { const p = window.__g.at(0.34, 0.52); return { x: p.x, y: p.y } })()`)
+  const moves = Array.from({ length: 12 }, (_, index) => student.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved', x: start.x + (end.x - start.x) * (index + 1) / 12,
+    y: start.y + (end.y - start.y) * (index + 1) / 12, button: 'left', buttons: 1,
+  }))
+  const [{ span }] = await Promise.all([trailDuringDrag, ...moves])
+  await student.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased', ...end, button: 'left', buttons: 0, clickCount: 1,
+  })
+  report.check('the participant’s laser paints a fading trail over the opaque plot',
+    span >= 20, `${Math.round(span)} px trail`)
+  await student.waitFor(`(() => {
+    const trails = document.querySelectorAll('.graph-annotation-svg [data-laser-trail]')
+    return ![...trails].some((node) => (node.getAttribute('d') || '').length > 0)
+  })()`, {
+    label: 'the participant’s laser fades', timeoutMs: 3_000,
+  })
+  const storedAfter = await student.evaluate('window.__g.annotations().length')
+  report.check('the participant’s laser stores nothing', storedAfter === storedBefore,
+    `${storedBefore} stored marks before and ${storedAfter} after`)
+  // Hand back the plot to inspection: with a drawing or laser tool active the
+  // card's annotation layer owns the pointer and the keys, so the plot drops
+  // out of the tab order by design. The next check reads a coordinate by
+  // keyboard, so the participant returns to the pan/select tool first.
+  await student.evaluate(
+    `document.querySelector('.board-toolbar button[aria-label="Hand (pan and orbit)"]')?.click()`,
+  )
+  await student.waitFor(`!document.querySelector('.graph-card.is-drawing')`, {
+    label: 'the card hands the pointer back to inspection',
+  })
 }
 
 async function checkAnnotationEditing(teacher, student, stack, room, report) {
@@ -776,7 +774,7 @@ async function checkAnnotationEditing(teacher, student, stack, room, report) {
     const rect = node.getBoundingClientRect()
     return { x: rect.left + Math.min(4, rect.width / 2), y: rect.top + rect.height / 2 }
   })()`)
-  await click('Select annotation')
+  await click('Selection')
   await teacher.drag(selectedFrom, { x: selectedFrom.x + 30, y: selectedFrom.y + 12 }, 8)
   await teacher.waitFor(`Number(document.querySelector(${JSON.stringify(selector)})?.dataset.annotationRevision) >= 2 &&
     document.querySelector('[aria-label="Edit annotation text"]')?.disabled === false`, {
@@ -891,8 +889,8 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
     return false
   })()`, { label: 'an exposed plot position at the participant mark anchor' })
   const editText = async (page, text) => {
-    await click(page, 'Select annotation')
-    await page.waitFor(`document.querySelector('[aria-label="Select annotation"]')?.getAttribute('aria-pressed') === 'true'`, {
+    await click(page, 'Selection')
+    await page.waitFor(`document.querySelector('[aria-label="Selection"]')?.getAttribute('aria-pressed') === 'true'`, {
       label: 'the mark selection tool is active',
     })
     const point = await pointFor(page)
