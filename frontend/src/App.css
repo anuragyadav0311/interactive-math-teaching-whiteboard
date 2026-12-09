@@ -4111,3 +4111,201 @@
   gap: 8px;
   font-size: 0.8rem;
 }
+
+/* M8.U5.1 — mathematical constructions on a 2D graph ---------------------- */
+
+.graph-math-tools {
+  position: absolute;
+  top: 44px;
+  right: 8px;
+  z-index: 6;
+  width: min(320px, calc(100% - 16px));
+  max-height: calc(100% - 56px);
+  overflow-y: auto;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line-strong, #d4d8e1);
+  border-radius: 10px;
+  background: var(--surface, #ffffff);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 18%);
+  font-size: 12px;
+  color: var(--ink, #1f2937);
+}
+
+.graph-math-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.graph-math-header h3 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #566074);
+}
+
+.graph-math-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.graph-math-empty {
+  margin: 0 0 8px;
+  color: var(--muted, #566074);
+  line-height: 1.45;
+}
+
+.graph-math-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.graph-math-item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line, #e7eaf0);
+}
+
+.graph-math-item.is-selected {
+  background: var(--accent-soft, #eef2ff);
+  border-radius: 6px;
+}
+
+.graph-math-item-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.graph-math-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.graph-math-readout {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.graph-math-readout.is-warn {
+  color: #92400e;
+}
+
+.graph-math-readout.is-error {
+  color: #b91c1c;
+}
+
+.graph-math-detail {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted, #566074);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.graph-math-editor {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #e7eaf0);
+}
+
+.graph-math-field {
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted, #566074);
+}
+
+.graph-math-field.is-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.graph-math-field select,
+.graph-math-field input[type='number'] {
+  padding: 4px 6px;
+  border: 1px solid var(--line-strong, #d4d8e1);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink, #1f2937);
+  font: inherit;
+}
+
+.graph-math-bounds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.graph-math-hint {
+  grid-column: 1 / -1;
+  color: var(--muted, #566074);
+  font-size: 11px;
+}
+
+.graph-construction-readouts {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 4px 10px 6px;
+  list-style: none;
+  font-size: 11px;
+  color: var(--muted, #566074);
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-construction-readouts .is-warn {
+  color: #92400e;
+}
+
+.graph-construction-readouts .is-error {
+  color: #b91c1c;
+}
+
+.graph-bounds-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.graph-bounds-line {
+  stroke: #4f46e5;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.graph-bounds-handle {
+  fill: #4f46e5;
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}

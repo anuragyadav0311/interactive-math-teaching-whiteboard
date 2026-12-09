@@ -1,6 +1,7 @@
 import type { ScenePointer } from '../../graph3d/annotations3d.ts'
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
+import type { GraphConstruction } from '../../types/graph.ts'
 import { sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
@@ -74,6 +75,8 @@ interface GraphBoardLayerProps {
   onCommitView: (id: string, view: GraphView) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
   onCommitParameter: (id: string, name: string, value: number) => void
+  onPreviewConstructions: (id: string, constructions: GraphConstruction[]) => void
+  onCommitConstructions: (id: string, constructions: GraphConstruction[]) => void
   canUndo: boolean
   canRedo: boolean
   undoLabel: string | null
@@ -138,6 +141,8 @@ export function GraphBoardLayer({
   onCommitView,
   onPreviewParameter,
   onCommitParameter,
+  onPreviewConstructions,
+  onCommitConstructions,
   canUndo,
   canRedo,
   undoLabel,
@@ -350,6 +355,8 @@ export function GraphBoardLayer({
               onCommitView={onCommitView}
               onPreviewParameter={onPreviewParameter}
               onCommitParameter={onCommitParameter}
+              onPreviewConstructions={onPreviewConstructions}
+              onCommitConstructions={onCommitConstructions}
               canUndo={canUndo}
               canRedo={canRedo}
               undoLabel={undoLabel}

@@ -177,6 +177,235 @@ def clamp_view(spec: GraphSpec) -> GraphSpec:
     )
 
 
+_CONSTRUCTION_KINDS = frozenset(
+    {"integral", "area-between", "inequality", "tangent", "derivative", "riemann", "intersections"}
+)
+
+
+def _construction_bounds(item: Any, path: str) -> list[GraphError]:
+    start = getattr(item, "from_", None)
+    end = getattr(item, "to", None)
+    if start is None or end is None:
+        return [
+            GraphError(
+                code="MISSING_FIELD",
+                message="This construction needs a lower and an upper bound.",
+                path=_path(path, ("from",)),
+            )
+        ]
+    if not math.isfinite(start) or not math.isfinite(end):
+        return [
+            GraphError(
+                code="NOT_FINITE",
+                message="Both bounds must be finite numbers.",
+                path=_path(path, ("from",)),
+            )
+        ]
+    if abs(start) > limits.GRAPH_MAX_ABS_DOMAIN or abs(end) > limits.GRAPH_MAX_ABS_DOMAIN:
+        return [
+            GraphError(
+                code="OUT_OF_RANGE",
+                message=f"Bounds must be within +/-{limits.GRAPH_MAX_ABS_DOMAIN:g}.",
+                path=_path(path, ("from",)),
+            )
+        ]
+    if start >= end:
+        return [
+            GraphError(
+                code="INVALID_DOMAIN",
+                message="The lower bound must be below the upper bound.",
+                path=_path(path, ("from",)),
+            )
+        ]
+    if end - start < limits.GRAPH_MIN_DOMAIN_WIDTH:
+        return [
+            GraphError(
+                code="INVALID_DOMAIN",
+                message="The interval is too narrow to evaluate.",
+                path=_path(path, ("from",)),
+            )
+        ]
+    if end - start > limits.GRAPH_MAX_DOMAIN_WIDTH:
+        return [
+            GraphError(
+                code="OUT_OF_RANGE",
+                message="The interval is too wide.",
+                path=_path(path, ("from",)),
+            )
+        ]
+    return []
+
+
+def _validate_constructions(definition: Any, definition_path: str) -> list[GraphError]:
+    """References, bounds and budgets a schema cannot express.
+
+    Every check here corresponds to a client mirror in
+    ``frontend/src/graph/constructions.ts``; the two must agree on the code and
+    the path so the editor can name the same broken construction either way.
+    """
+    constructions = getattr(definition, "constructions", []) or []
+    errors: list[GraphError] = []
+    if len(constructions) > limits.GRAPH_MAX_CONSTRUCTIONS:
+        errors.append(
+            GraphError(
+                code="TOO_MANY_CONSTRUCTIONS",
+                message=(
+                    "A graph may carry at most "
+                    f"{limits.GRAPH_MAX_CONSTRUCTIONS} constructions."
+                ),
+                path=_path(definition_path, ("constructions",)),
+            )
+        )
+
+    curve_ids = {curve.id for curve in definition.curves}
+    seen: set[str] = set()
+    for index, item in enumerate(constructions):
+        path = _path(definition_path, ("constructions", index))
+        identifier = getattr(item, "id", "")
+        if identifier in seen:
+            errors.append(
+                GraphError(
+                    code="DUPLICATE_CONSTRUCTION_ID",
+                    message=f"Construction id {identifier!r} is used twice.",
+                    path=_path(path, ("id",)),
+                )
+            )
+        seen.add(identifier)
+
+        primary = getattr(item, "curveId", None)
+        if primary not in curve_ids:
+            errors.append(
+                GraphError(
+                    code="UNKNOWN_CURVE_REFERENCE",
+                    message="This construction references a curve that does not exist.",
+                    path=_path(path, ("curveId",)),
+                )
+            )
+        compare = getattr(item, "compareCurveId", None)
+        if compare is not None:
+            if compare not in curve_ids:
+                errors.append(
+                    GraphError(
+                        code="UNKNOWN_CURVE_REFERENCE",
+                        message=(
+                            "This construction references a curve that does not exist."
+                        ),
+                        path=_path(path, ("compareCurveId",)),
+                    )
+                )
+            elif compare == primary:
+                errors.append(
+                    GraphError(
+                        code="INVALID_CONSTRUCTION",
+                        message="A construction needs two different curves.",
+                        path=_path(path, ("compareCurveId",)),
+                    )
+                )
+
+        kind = getattr(item, "kind", None)
+        if kind not in _CONSTRUCTION_KINDS:
+            errors.append(
+                GraphError(
+                    code="INVALID_CONSTRUCTION",
+                    message="This construction type is not supported.",
+                    path=_path(path, ("kind",)),
+                )
+            )
+            continue
+
+        if kind in {"integral", "area-between", "inequality", "riemann", "intersections"}:
+            errors.extend(_construction_bounds(item, path))
+
+        if kind == "riemann":
+            count = getattr(item, "count", 0)
+            if not isinstance(count, int) or not 1 <= count <= limits.GRAPH_MAX_RIEMANN_COUNT:
+                errors.append(
+                    GraphError(
+                        code="OUT_OF_RANGE",
+                        message=(
+                            "Rectangle count must be a whole number from 1 to "
+                            f"{limits.GRAPH_MAX_RIEMANN_COUNT}."
+                        ),
+                        path=_path(path, ("count",)),
+                    )
+                )
+
+        if kind == "inequality":
+            relation = getattr(item, "relation", None)
+            if relation == "between" and compare is None:
+                errors.append(
+                    GraphError(
+                        code="INVALID_CONSTRUCTION",
+                        message="A between-region needs a second curve.",
+                        path=_path(path, ("compareCurveId",)),
+                    )
+                )
+            elif relation != "between" and compare is not None:
+                errors.append(
+                    GraphError(
+                        code="INVALID_CONSTRUCTION",
+                        message="Only a between-region names a second curve.",
+                        path=_path(path, ("compareCurveId",)),
+                    )
+                )
+
+        if kind == "tangent":
+            at = getattr(item, "at", None)
+            at2 = getattr(item, "at2", None)
+            mode = getattr(item, "mode", None)
+            if at is None or not math.isfinite(at):
+                errors.append(
+                    GraphError(
+                        code="NOT_FINITE",
+                        message="The point must be a finite number.",
+                        path=_path(path, ("at",)),
+                    )
+                )
+            elif abs(at) > limits.GRAPH_MAX_ABS_DOMAIN:
+                errors.append(
+                    GraphError(
+                        code="OUT_OF_RANGE",
+                        message=f"The point must be within +/-{limits.GRAPH_MAX_ABS_DOMAIN:g}.",
+                        path=_path(path, ("at",)),
+                    )
+                )
+            if mode == "secant":
+                if at2 is None:
+                    errors.append(
+                        GraphError(
+                            code="MISSING_FIELD",
+                            message="A secant needs a second point.",
+                            path=_path(path, ("at2",)),
+                        )
+                    )
+                elif not math.isfinite(at2):
+                    errors.append(
+                        GraphError(
+                            code="NOT_FINITE",
+                            message="The second point must be a finite number.",
+                            path=_path(path, ("at2",)),
+                        )
+                    )
+                elif at2 == at:
+                    errors.append(
+                        GraphError(
+                            code="INVALID_VALUE",
+                            message="A secant needs two different points.",
+                            path=_path(path, ("at2",)),
+                        )
+                    )
+            elif at2 is not None:
+                errors.append(
+                    GraphError(
+                        code="INVALID_CONSTRUCTION",
+                        message="A tangent does not take a second point.",
+                        path=_path(path, ("at2",)),
+                    )
+                )
+
+    return errors
+
+
 def validate_graph_spec(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
     """Validate one graph spec. Returns every problem found, not just the first."""
     identifier, version, kind = spec_envelope(raw)
@@ -331,6 +560,9 @@ def validate_graph_spec(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
                     path=_path(curve_path, ("expression",)),
                 )
             )
+
+    # --- constructions ----------------------------------------------------
+    errors.extend(_validate_constructions(definition, definition_path))
 
     # --- view -------------------------------------------------------------
     view = spec.view

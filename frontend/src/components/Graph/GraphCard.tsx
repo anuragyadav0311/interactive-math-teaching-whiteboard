@@ -13,6 +13,7 @@ import { sampleGraph } from '../../graph/sampler.ts'
 import type {
   AnnotationDraft,
   GraphAnnotation,
+  GraphConstruction,
   GraphParameter,
   GraphSpec,
   GraphView,
@@ -20,6 +21,11 @@ import type {
 import type { HighlightStroke } from '../../types/board.ts'
 import { GraphAnnotationLayer } from './GraphAnnotationLayer.tsx'
 import { GraphCanvas } from './GraphCanvas.tsx'
+import {
+  GraphBoundsHandles,
+  GraphConstructionReadouts,
+  GraphMathTools,
+} from './GraphMathTools.tsx'
 import {
   annotationToolFor,
   isDrawingTool,
@@ -66,6 +72,9 @@ interface GraphCardProps {
   onCommitView: (id: string, view: GraphView) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
   onCommitParameter: (id: string, name: string, value: number) => void
+  /** Math tools: preview locally, commit through the graph write path. */
+  onPreviewConstructions: (id: string, constructions: GraphConstruction[]) => void
+  onCommitConstructions: (id: string, constructions: GraphConstruction[]) => void
   /** Records this graph as the last drawing target, for the one Undo button. */
   onNoteTarget?: () => void
   canUndo: boolean
@@ -154,6 +163,8 @@ export function GraphCard({
   onCommitView,
   onPreviewParameter,
   onCommitParameter,
+  onPreviewConstructions,
+  onCommitConstructions,
   onNoteTarget,
   canUndo,
   canRedo,
@@ -179,6 +190,8 @@ export function GraphCard({
    * and the same Pen stroke lands on Excalidraw in board coordinates.
    */
   const [selectedMarkId, setSelectedMarkId] = useState<string | null>(null)
+  const [mathOpen, setMathOpen] = useState(false)
+  const [selectedConstructionId, setSelectedConstructionId] = useState<string | null>(null)
   const selectedMark = annotations.find((mark) => mark.id === selectedMarkId)
   const canManageSelected = selectedMark && annotationEditing.canManage(selectedMark)
 
@@ -453,6 +466,16 @@ export function GraphCard({
             <button
               type="button"
               className="graph-mini-btn"
+              title="Mathematical constructions: integrals, areas, tangents, Riemann sums"
+              aria-label="Math tools"
+              aria-expanded={mathOpen}
+              onClick={() => setMathOpen((open) => !open)}
+            >
+              Math
+            </button>
+            <button
+              type="button"
+              className="graph-mini-btn"
               title="Edit graph"
               aria-label="Edit graph"
               onClick={() => onEdit(spec.id)}
@@ -543,6 +566,18 @@ export function GraphCard({
           </div>
         ) : null}
 
+        {canWrite ? (
+          <GraphMathTools
+            spec={spec}
+            open={mathOpen}
+            selectedId={selectedConstructionId}
+            onSelect={setSelectedConstructionId}
+            onPreview={(list) => onPreviewConstructions(spec.id, list)}
+            onCommit={(list) => onCommitConstructions(spec.id, list)}
+            onClose={() => setMathOpen(false)}
+          />
+        ) : null}
+
         <GraphCanvas
           spec={spec}
           width={spec.placement.width}
@@ -556,6 +591,7 @@ export function GraphCard({
           onViewPreview={interactiveCanvas ? handleViewPreview : undefined}
           onViewCommit={interactiveCanvas ? handleViewCommit : undefined}
           overlay={({ width, height, scale }) => (
+            <>
             <GraphAnnotationLayer
               graphId={spec.id}
               view={spec.view}
@@ -587,6 +623,17 @@ export function GraphCard({
               boardStrokes={boardStrokes}
               boardProjection={boardProjection}
             />
+            <GraphBoundsHandles
+              spec={spec}
+              constructionId={mathOpen ? selectedConstructionId : null}
+              width={width}
+              height={height}
+              scale={scale}
+              canWrite={canWrite}
+              onPreview={(list) => onPreviewConstructions(spec.id, list)}
+              onCommit={(list) => onCommitConstructions(spec.id, list)}
+            />
+            </>
           )}
         />
       </div>
@@ -600,6 +647,8 @@ export function GraphCard({
           onDelete={() => onEraseAnnotation(selectedMark.id)}
         />
       )}
+
+      <GraphConstructionReadouts spec={spec} />
 
       {spec.view.showLegend && spec.definition.curves.length > 0 ? (
         <ul className="graph-legend" aria-label="Plotted functions">

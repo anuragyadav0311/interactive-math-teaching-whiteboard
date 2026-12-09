@@ -1,6 +1,6 @@
 import { LASER_TTL_MS, type ScenePointer } from '../graph3d/annotations3d.ts'
 import { AnnotationHistory, type AnnotationOperation } from '../graph/annotationHistory.ts'
-import { useDrawingTools } from '../tools/DrawingToolsProvider.tsx'
+import { useDrawingTools } from '../tools/useDrawingTools.ts'
 import type { GraphAnnotation } from '../types/graph.ts'
 import { viewportCoordsToSceneCoords, getSceneVersion } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -102,6 +102,7 @@ import {
   type GraphHistoryAction,
 } from '../store/graphHistory.ts'
 import { DEFAULT_VIEW } from '../graph/spec.ts'
+import { withoutCurve } from '../graph/constructions.ts'
 import {
   removeAnnotation,
   removeAnnotationsForGraph,
@@ -114,6 +115,7 @@ import {
   type AnyAnnotationDraft,
   type AnyGraphSpec,
   type AnyGraphAnnotation,
+  type GraphConstruction,
   type SceneAnnotation,
   type GraphSpec,
   type GraphView,
@@ -1749,6 +1751,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const handleSaveGraph = (spec: GraphSpec) => {
     if (!canEditGraphObjects) return
     const existing = graphById(spec.id)
+    // M8.U5.1: a construction that referenced a deleted curve is removed with
+    // it. Leaving it behind would be a dangling reference the server refuses,
+    // which would make the whole edit unsavable.
+    if (existing) {
+      const removedCurves = existing.definition.curves
+        .filter((curve) => !spec.definition.curves.some((next) => next.id === curve.id))
+        .map((curve) => curve.id)
+      if (removedCurves.length > 0 && spec.definition.constructions?.length) {
+        const kept = removedCurves.reduce(
+          (list, curveId) => withoutCurve(list, curveId),
+          spec.definition.constructions,
+        )
+        spec = { ...spec, definition: { ...spec.definition, constructions: kept } }
+      }
+    }
     if (existing) {
       const baseRevision = existing.meta?.revision ?? 0
       setGraphs((prev) => applyLocalPatch(prev, spec.id, spec))
@@ -1985,6 +2002,30 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     setGraphs((prev) => applyLocalPatch(prev, id, next))
     sendGraphUpdate(next, baseRevision)
     recordGraphEdit(id, next, `set ${name}`)
+  }
+
+  const withConstructions = (spec: GraphSpec, constructions: GraphConstruction[]): GraphSpec => ({
+    ...spec,
+    definition: { ...spec.definition, constructions },
+  })
+
+  const handlePreviewGraphConstructions = (id: string, constructions: GraphConstruction[]) => {
+    setGraphs((prev) =>
+      prev.map((graph) =>
+        graph.id === id && isGraphSpec(graph) ? withConstructions(graph, constructions) : graph,
+      ),
+    )
+  }
+
+  const handleCommitGraphConstructions = (id: string, constructions: GraphConstruction[]) => {
+    if (!canEditGraphObjects) return
+    const existing = graphById(id)
+    if (!existing) return
+    const next = withConstructions(existing, constructions)
+    const baseRevision = existing.meta?.revision ?? 0
+    setGraphs((prev) => applyLocalPatch(prev, id, next))
+    sendGraphUpdate(next, baseRevision)
+    recordGraphEdit(id, next, 'edit math construction')
   }
 
   const editingGraph = editingGraphId
@@ -2541,6 +2582,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onCommitGraphView={handleCommitGraphView}
             onPreviewGraphParameter={handlePreviewGraphParameter}
             onCommitGraphParameter={handleCommitGraphParameter}
+            onPreviewGraphConstructions={handlePreviewGraphConstructions}
+            onCommitGraphConstructions={handleCommitGraphConstructions}
             canUndoGraph={graphHistoryView.canUndo}
             canRedoGraph={graphHistoryView.canRedo}
             undoGraphLabel={graphHistoryView.undoLabel}

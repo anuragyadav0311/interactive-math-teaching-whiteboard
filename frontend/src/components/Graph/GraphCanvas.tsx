@@ -519,6 +519,18 @@ export function GraphCanvas({
         ))}
 
         <g clipPath={`url(#graph-clip-${spec.id})`}>
+          {scene.regions.map((region, index) => (
+            <path
+              key={`r${index}`}
+              d={region.d}
+              fill={region.fill}
+              opacity={region.opacity}
+              stroke={region.stroke}
+              strokeWidth={region.width}
+              strokeLinejoin="round"
+              pointerEvents="none"
+            />
+          ))}
           {scene.paths.map((path, index) => (
             <path
               key={`p${index}`}
@@ -531,7 +543,35 @@ export function GraphCanvas({
               strokeDasharray={path.dash}
             />
           ))}
+          {scene.dots.map((dot, index) => (
+            <circle
+              key={`d${index}`}
+              cx={dot.cx}
+              cy={dot.cy}
+              r={dot.r}
+              fill={dot.fill}
+              stroke="#ffffff"
+              strokeWidth={1.5}
+              pointerEvents="none"
+            />
+          ))}
         </g>
+
+        {scene.labels.map((label, index) => (
+          <text
+            key={`l${index}`}
+            x={label.x}
+            y={label.y}
+            textAnchor={label.anchor}
+            fontSize={label.size}
+            fill={label.fill}
+            fontFamily="system-ui, sans-serif"
+            pointerEvents="none"
+            className="graph-construction-label"
+          >
+            {label.text}
+          </text>
+        ))}
 
         {keyboardCursor ? (
           <KeyboardCursor

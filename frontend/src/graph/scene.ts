@@ -8,6 +8,7 @@
  */
 
 import { visibleRuns } from './clip.ts'
+import { buildConstructionOverlay } from './constructions.ts'
 import type { SampledGraph } from './sampler.ts'
 import type { GraphSpec } from '../types/graph.ts'
 
@@ -37,6 +38,23 @@ export interface PathPrim {
   dash?: string
 }
 
+/** A filled construction region (shaded area, Riemann rectangle, band). */
+export interface RegionPrim {
+  d: string
+  fill: string
+  opacity: number
+  stroke?: string
+  width?: number
+}
+
+/** A resolved point: an intersection, a tangent's touch point. */
+export interface DotPrim {
+  cx: number
+  cy: number
+  r: number
+  fill: string
+}
+
 export interface LegendEntry {
   label: string
   color: string
@@ -51,6 +69,12 @@ export interface GraphScene {
   axes: LinePrim[]
   ticks: TextPrim[]
   paths: PathPrim[]
+  /** Shaded mathematical constructions, drawn under the curves. */
+  regions: RegionPrim[]
+  /** Resolved construction points (intersections, tangent touch points). */
+  dots: DotPrim[]
+  /** Construction labels: readouts and coordinate annotations. */
+  labels: TextPrim[]
   legend: LegendEntry[]
   /** False when nothing could be drawn, so the card can say why. */
   hasContent: boolean
@@ -188,6 +212,54 @@ export function buildScene(
 
   const paths: PathPrim[] = []
   const legend: LegendEntry[] = []
+  const regions: RegionPrim[] = []
+  const dots: DotPrim[] = []
+  const labels: TextPrim[] = []
+
+  const overlay = buildConstructionOverlay(spec)
+  const inView = (x: number, y: number) =>
+    x >= view.xMin && x <= view.xMax && y >= view.yMin && y <= view.yMax
+  for (const polygon of overlay.polygons) {
+    if (polygon.points.length < 2) continue
+    const closed = polygon.fill !== 'none'
+    let d = ''
+    for (let index = 0; index < polygon.points.length; index += 1) {
+      const point = polygon.points[index]
+      if (!point) continue
+      d += `${index === 0 ? 'M' : 'L'}${toX(point.x).toFixed(2)},${toY(point.y).toFixed(2)}`
+    }
+    if (closed) d += 'Z'
+    regions.push({
+      d,
+      fill: polygon.fill,
+      opacity: polygon.opacity,
+      ...(polygon.stroke ? { stroke: polygon.stroke, width: 1 } : {}),
+    })
+  }
+  for (const segment of overlay.segments) {
+    regions.push({
+      d: `M${toX(segment.x1).toFixed(2)},${toY(segment.y1).toFixed(2)}L${toX(segment.x2).toFixed(2)},${toY(segment.y2).toFixed(2)}`,
+      fill: 'none',
+      opacity: 0,
+      stroke: segment.stroke,
+      width: segment.width,
+    })
+  }
+  for (const dot of overlay.dots) {
+    if (!inView(dot.x, dot.y)) continue
+    dots.push({ cx: toX(dot.x), cy: toY(dot.y), r: 4, fill: dot.fill })
+  }
+  for (const label of overlay.labels) {
+    if (!inView(label.x, label.y)) continue
+    labels.push({
+      x: toX(label.x),
+      y: toY(label.y) - 8,
+      text: label.text,
+      anchor: 'middle',
+      size: 10,
+      fill: label.fill,
+    })
+  }
 
   for (const series of sampled.curves) {
     const curve = spec.definition.curves.find((item) => item.id === series.curveId)
@@ -229,6 +301,9 @@ export function buildScene(
     axes,
     ticks,
     paths,
+    regions,
+    dots,
+    labels,
     legend,
     hasContent: paths.length > 0,
   }

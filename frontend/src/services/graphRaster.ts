@@ -11,6 +11,7 @@
  */
 
 import { buildScene } from '../graph/scene.ts'
+import { buildConstructionOverlay, constructionsOf, describeConstruction } from '../graph/constructions.ts'
 import { annotationSvg } from './annotationRaster.ts'
 import { toLocal } from '../graph/annotations.ts'
 import { plotStatus } from '../graph/plotStatus.ts'
@@ -66,10 +67,23 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   // moment the teacher changes the slider again.
   const parameters = spec.definition.parameters
   const paramsHeight = parameters.length > 0 ? PARAM_HEIGHT : 0
+  // M8.U5.1: the printed page states each construction and its numeric result,
+  // under the plot, so a shaded region is never left without its bounds.
+  const constructionReadouts = buildConstructionOverlay(spec).readouts
+  const constructionLines = constructionsOf(spec)
+    .filter((construction) => construction.visible)
+    .map((construction) => {
+      const readout = constructionReadouts.find((item) => item.id === construction.id)
+      const text = readout ? `${describeConstruction(construction, spec)} — ${readout.text}` : null
+      return text
+    })
+    .filter((line): line is string => line !== null)
+    .slice(0, 4)
+  const constructionsHeight = constructionLines.length > 0 ? constructionLines.length * 13 + 4 : 0
   const width = spec.placement.width
   const height = spec.placement.height
   const sampled = sampleGraph(spec, width)
-  const availableHeight = height - legendHeight - paramsHeight
+  const availableHeight = height - legendHeight - paramsHeight - constructionsHeight
   const initialScene = buildScene(spec, sampled, { width, height: Math.max(80, availableHeight) })
   const status = plotStatus(sampled, initialScene.hasContent)
   const plotHeight = Math.max(80, availableHeight - (status ? 17 : 0))
@@ -108,11 +122,32 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   }
 
   parts.push(`<g clip-path="url(#${clipId})">`)
+  for (const region of scene.regions) {
+    const fill = region.fill === 'none' ? 'none' : region.fill
+    const stroke = region.stroke ?? 'none'
+    parts.push(
+      `<path d="${region.d}" fill="${fill}" fill-opacity="${region.opacity}" ` +
+        `stroke="${stroke}" stroke-width="${region.width ?? 0}" stroke-linejoin="round"/>`,
+    )
+  }
   for (const path of scene.paths) {
     const dash = path.dash ? ` stroke-dasharray="${path.dash}"` : ''
     parts.push(
       `<path d="${path.d}" fill="none" stroke="${path.stroke}" ` +
         `stroke-width="${path.width}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`,
+    )
+  }
+  for (const dot of scene.dots) {
+    parts.push(
+      `<circle cx="${dot.cx.toFixed(2)}" cy="${dot.cy.toFixed(2)}" r="${dot.r}" ` +
+        `fill="${dot.fill}" stroke="#ffffff" stroke-width="1.5"/>`,
+    )
+  }
+  for (const label of scene.labels) {
+    parts.push(
+      `<text x="${label.x.toFixed(2)}" y="${label.y.toFixed(2)}" text-anchor="${label.anchor}" ` +
+        `font-size="${label.size}" fill="${label.fill}" ` +
+        `font-family="Helvetica, Arial, sans-serif">${escapeText(label.text)}</text>`,
     )
   }
   for (const mark of annotations) {
@@ -154,6 +189,18 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
       `<text x="10" y="${y.toFixed(2)}" font-size="10" fill="${MUTED_TEXT}" ` +
         `font-family="Helvetica, Arial, sans-serif">${escapeText(line)}</text>`,
     )
+  }
+
+  if (constructionLines.length > 0) {
+    const base = plotHeight + legendHeight + paramsHeight + 10
+    constructionLines.forEach((line, index) => {
+      const limit = Math.max(12, Math.floor((width - 20) / 5.2))
+      const text = line.length <= limit ? line : line.slice(0, limit - 1) + '…'
+      parts.push(
+        `<text x="10" y="${(base + index * 13).toFixed(2)}" font-size="10" ` +
+          `fill="${MUTED_TEXT}" font-family="Helvetica, Arial, sans-serif">${escapeText(text)}</text>`,
+      )
+    })
   }
 
   if (status) {

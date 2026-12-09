@@ -8,6 +8,7 @@
  */
 
 import { ExpressionError, type GraphError } from './errors.ts'
+import { validateConstructions } from './constructions.ts'
 import { FUNCTIONS, isLegalParameterName, parseExpression, RESERVED_NAMES } from './expr.ts'
 import { GRAPH_LIMITS } from './limits.ts'
 import type {
@@ -242,6 +243,8 @@ export function validateGraphSpec(spec: AnyGraphSpec, prefix = ''): GraphError[]
       { code: 'MISSING_FIELD', message: 'A graph needs a definition.', path: path('definition') },
     ]
   }
+
+  errors.push(...validateConstructions(definition, path('definition')))
 
   errors.push(...intervalErrors(definition.domain, path('definition.domain'), 'Domain'))
   if (definition.yRange) {

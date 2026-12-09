@@ -178,12 +178,17 @@ export function graphSignature(graphs: readonly AnyGraphSpec[]): string {
       const parameters = graph.definition.parameters
         .map((parameter) => `${parameter.name}=${parameter.value}`)
         .join(',')
+      // Mathematical constructions are part of the saved lesson: without them in
+      // the signature, adding, editing or hiding one left the lesson "Saved" and
+      // the change never reached the database.
+      const constructions = JSON.stringify(graph.definition.constructions ?? [])
       const { x, y, width, height } = graph.placement
       const { xMin, xMax, yMin, yMax, showAxes, showGrid } = graph.view
       return [
         graph.id,
         curves,
         parameters,
+        constructions,
         `${graph.definition.domain.min}:${graph.definition.domain.max}`,
         `${xMin}:${xMax}:${yMin}:${yMax}:${showAxes ? 1 : 0}:${showGrid ? 1 : 0}`,
         `${x}:${y}:${width}:${height}`,

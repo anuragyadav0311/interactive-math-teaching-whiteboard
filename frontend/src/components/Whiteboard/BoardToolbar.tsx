@@ -8,7 +8,7 @@ import {
   type Attachment3D,
   type PrimaryTool,
 } from '../../tools/drawingTools.ts'
-import type { SelectedGraph } from '../../tools/DrawingToolsProvider.tsx'
+import type { SelectedGraph } from '../../tools/useDrawingTools.ts'
 
 /**
  * The single toolbar for board, graph and scene controls (M8.U4).

@@ -144,3 +144,107 @@ describe('bounded inspection geometry', () => {
     }
   })
 })
+
+// ---------------------------------------------------------------------------
+// M8.U5.1 — numerical calculus on the same safe AST
+// ---------------------------------------------------------------------------
+
+import { areaBetween, derivativeAt, formatNumber, integrate, intersections, makeFunction, riemannSum } from './calculus.ts'
+
+function fn(expression: string, parameters: Record<string, number> = {}) {
+  const compiled = makeFunction(expression, parameters)
+  expect(compiled.error).toBeNull()
+  return compiled.fn
+}
+
+describe('M8.U5.1 numerical calculus', () => {
+  it('integrates x^2 from 0 to 2 to 8/3', () => {
+    const result = integrate(fn('x^2'), 0, 2)
+    expect(result.status).toBe('ordinary')
+    expect(Math.abs((result.signed ?? NaN) - 8 / 3)).toBeLessThan(1e-6)
+    expect(Math.abs((result.geometric ?? NaN) - 8 / 3)).toBeLessThan(1e-6)
+  })
+
+  it('separates the signed integral from the geometric area for x on [-1, 1]', () => {
+    const result = integrate(fn('x'), -1, 1)
+    expect(result.status).toBe('ordinary')
+    expect(Math.abs(result.signed ?? NaN)).toBeLessThan(1e-9)
+    expect(Math.abs((result.geometric ?? NaN) - 1)).toBeLessThan(1e-9)
+    expect(result.cancelled).toBe(true)
+  })
+
+  it('measures the area between x and x^2 on [0, 1] as 1/6', () => {
+    const result = areaBetween(fn('x'), fn('x^2'), 0, 1)
+    expect(result.status).toBe('ordinary')
+    expect(Math.abs((result.area ?? NaN) - 1 / 6)).toBeLessThan(1e-6)
+  })
+
+  it('gives the slope of x^2 at 2 as 4, symbolically', () => {
+    const result = derivativeAt(fn('x^2'), 2)
+    expect(result.status).toBe('exact')
+    expect(result.method).toBe('symbolic')
+    expect(Math.abs((result.slope ?? NaN) - 4)).toBeLessThan(1e-9)
+  })
+
+  it('refuses an ordinary tangent at the cusp of abs(x)', () => {
+    const result = derivativeAt(fn('abs(x)'), 0)
+    expect(result.status).toBe('none')
+    expect(result.slope).toBeNull()
+  })
+
+  it('finds the intersections of x and x^2 at zero and one, and marks them unproven', () => {
+    const result = intersections(fn('x'), fn('x^2'), -0.5, 2)
+    expect(result.completeness).toBe('unproven')
+    const xs = result.points.map((point) => point.x)
+    expect(xs.length).toBe(2)
+    expect(Math.abs(xs[0] ?? NaN)).toBeLessThan(1e-6)
+    expect(Math.abs((xs[1] ?? NaN) - 1)).toBeLessThan(1e-6)
+  })
+
+  it('reports 1/x on [-1, 1] as divergent, never as a finite integral', () => {
+    const result = integrate(fn('1/x'), -1, 1)
+    expect(result.status).toBe('divergent')
+    expect(result.signed).toBeNull()
+    expect(result.geometric).toBeNull()
+  })
+
+  it('treats an interval partly outside a restriction as undefined, not partial', () => {
+    const compiled = makeFunction('sqrt(x)', {}, { min: 0, max: 1 })
+    const restricted = integrate(compiled.fn, -1, 2)
+    expect(restricted.status).toBe('undefined')
+    expect(restricted.signed).toBeNull()
+    // The in-restriction part stays ordinary.
+    const inside = integrate(compiled.fn, 0, 1)
+    expect(inside.status).toBe('ordinary')
+    expect(Math.abs((inside.signed ?? NaN) - 2 / 3)).toBeLessThan(1e-6)
+  })
+
+  it('classifies sqrt(x) on [-1, 1] as undefined on the negative half', () => {
+    const result = integrate(fn('sqrt(x)'), -1, 1)
+    expect(result.status).toBe('undefined')
+    expect(result.signed).toBeNull()
+  })
+
+  it('does not call 1/sqrt(x) on (0, 1] an ordinary integral', () => {
+    const result = integrate(fn('1/sqrt(x)'), 0, 1)
+    expect(result.status === 'improper' || result.status === 'divergent').toBe(true)
+    expect(result.signed).toBeNull()
+  })
+
+  it('converges Riemann sums on the known integral of x^2 over [0, 2]', () => {
+    const coarse = riemannSum(fn('x^2'), 0, 2, 4, 'midpoint')
+    const fine = riemannSum(fn('x^2'), 0, 2, 200, 'midpoint')
+    expect(coarse.status).toBe('ordinary')
+    expect(fine.status).toBe('ordinary')
+    expect(Math.abs((coarse.sum ?? NaN) - 8 / 3)).toBeLessThan(0.05)
+    expect(Math.abs((fine.sum ?? NaN) - 8 / 3)).toBeLessThan(1e-4)
+    // The sum is an approximation to the integral, distinguished from it.
+    expect(fine.integral).not.toBeNull()
+    expect(Math.abs((fine.sum ?? NaN) - (fine.integral ?? NaN))).toBeGreaterThan(0)
+  })
+
+  it('formats readouts without floating-point noise', () => {
+    expect(formatNumber(8 / 3)).toBe('2.66667')
+    expect(formatNumber(0)).toBe('0')
+  })
+})

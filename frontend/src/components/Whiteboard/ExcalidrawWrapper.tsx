@@ -19,6 +19,7 @@ import type {
   AnyAnnotationDraft,
   AnyGraphSpec,
   AnyGraphAnnotation,
+  GraphConstruction,
   GraphSpec,
   GraphView,
 } from '../../types/graph.ts'
@@ -94,6 +95,8 @@ interface ExcalidrawWrapperProps {
   onCommitGraphView: (id: string, view: GraphView) => void
   onPreviewGraphParameter: (id: string, name: string, value: number) => void
   onCommitGraphParameter: (id: string, name: string, value: number) => void
+  onPreviewGraphConstructions: (id: string, constructions: GraphConstruction[]) => void
+  onCommitGraphConstructions: (id: string, constructions: GraphConstruction[]) => void
   /** Graph-scoped undo, kept apart from Excalidraw's own history. */
   canUndoGraph: boolean
   canRedoGraph: boolean
@@ -179,6 +182,8 @@ export default function ExcalidrawWrapper({
   onCommitGraphView,
   onPreviewGraphParameter,
   onCommitGraphParameter,
+  onPreviewGraphConstructions,
+  onCommitGraphConstructions,
   canUndoGraph,
   canRedoGraph,
   undoGraphLabel,
@@ -422,6 +427,8 @@ export default function ExcalidrawWrapper({
           onCommitView={onCommitGraphView}
           onPreviewParameter={onPreviewGraphParameter}
           onCommitParameter={onCommitGraphParameter}
+          onPreviewConstructions={onPreviewGraphConstructions}
+          onCommitConstructions={onCommitGraphConstructions}
           canUndo={canUndoGraph}
           canRedo={canRedoGraph}
           undoLabel={undoGraphLabel}

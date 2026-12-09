@@ -299,3 +299,172 @@ def test_a_newer_kind_can_be_preserved_but_only_unchanged() -> None:
     assert _codes(validate_graph_collection([fresh], stored=stored)) == [
         "UNSUPPORTED_GRAPH_KIND"
     ]
+
+
+# ---------------------------------------------------------------------------
+# M8.U5.1 — mathematical constructions
+# ---------------------------------------------------------------------------
+
+
+def _with_constructions(spec: dict, items: list[dict]) -> dict:
+    next_spec = copy.deepcopy(spec)
+    next_spec["definition"]["constructions"] = items
+    return next_spec
+
+
+def _integral(**overrides: Any) -> dict:
+    data: dict[str, Any] = {
+        "id": "con_integral1",
+        "kind": "integral",
+        "curveId": "cur_a1",
+        "from": 0,
+        "to": 2,
+        "visible": True,
+        "showValue": True,
+    }
+    data.update(overrides)
+    return data
+
+
+def test_constructions_are_optional_and_absent_when_empty() -> None:
+    assert validate_graph_spec(graph_spec()) == []
+    spec = GraphSpec.model_validate(graph_spec())
+    canonical = canonical_spec(spec, meta=build_meta(created_by="usr_1", created_at="2026-12-04T10:00:00Z", updated_by=None, updated_at=None, revision=1))
+    # A graph without constructions keeps the pre-M8.U5.1 payload exactly.
+    assert "constructions" not in canonical["definition"]
+
+
+def test_a_typed_construction_round_trips_with_its_from_alias() -> None:
+    spec = graph_spec()
+    spec["definition"]["constructions"] = [_integral()]
+    assert validate_graph_spec(spec) == []
+    model = GraphSpec.model_validate(spec)
+    canonical = canonical_spec(
+        model,
+        meta=build_meta(created_by="usr_1", created_at="2026-12-04T10:00:00Z", updated_by=None, updated_at=None, revision=1),
+    )
+    stored = canonical["definition"]["constructions"][0]
+    assert stored["kind"] == "integral"
+    assert stored["from"] == 0
+    assert stored["to"] == 2
+    # Optional fields are pruned rather than stored as null.
+    assert "color" not in stored
+    assert "compareCurveId" not in stored
+    assert GraphSpec.model_validate(canonical).definition.constructions[0].id == "con_integral1"
+
+
+def test_every_supported_construction_kind_validates() -> None:
+    spec = graph_spec(curves=[curve("x"), curve("x^2", curve_id="cur_b1")])
+    items = [
+        _integral(),
+        {
+            "id": "con_area1", "kind": "area-between", "curveId": "cur_a1",
+            "compareCurveId": "cur_b1", "from": 0, "to": 1, "visible": True, "showValue": True,
+        },
+        {
+            "id": "con_band1", "kind": "inequality", "curveId": "cur_a1",
+            "relation": "between", "compareCurveId": "cur_b1", "from": 0, "to": 1, "visible": True,
+        },
+        {
+            "id": "con_tan1", "kind": "tangent", "curveId": "cur_a1",
+            "mode": "tangent", "at": 1, "visible": True,
+        },
+        {"id": "con_der1", "kind": "derivative", "curveId": "cur_a1", "visible": True},
+        {
+            "id": "con_riem1", "kind": "riemann", "curveId": "cur_a1",
+            "from": 0, "to": 2, "count": 8, "method": "midpoint", "visible": True,
+        },
+        {
+            "id": "con_cross1", "kind": "intersections", "curveId": "cur_a1",
+            "compareCurveId": "cur_b1", "from": -1, "to": 2, "visible": True,
+        },
+    ]
+    errors = validate_graph_spec(_with_constructions(spec, items))
+    assert errors == []
+
+
+def test_a_construction_referencing_a_missing_curve_is_refused() -> None:
+    spec = _with_constructions(graph_spec(), [_integral(curveId="cur_gone")])
+    errors = validate_graph_spec(spec)
+    assert _codes(errors) == ["UNKNOWN_CURVE_REFERENCE"]
+    assert errors[0].path == "graph.definition.constructions.0.curveId"
+
+
+def test_construction_bounds_must_be_ordered_bounded_and_finite() -> None:
+    unordered = _with_constructions(graph_spec(), [_integral(**{"from": 2, "to": 0})])
+    assert "INVALID_DOMAIN" in _codes(validate_graph_spec(unordered))
+    out_of_range = _with_constructions(graph_spec(), [_integral(**{"from": -9_000_000, "to": 2})])
+    assert "OUT_OF_RANGE" in _codes(validate_graph_spec(out_of_range))
+    narrow = _with_constructions(graph_spec(), [_integral(**{"from": 1, "to": 1})])
+    assert "INVALID_DOMAIN" in _codes(validate_graph_spec(narrow))
+
+
+def test_a_non_finite_bound_is_refused() -> None:
+    spec = _with_constructions(graph_spec(), [_integral(**{"from": float("nan")})])
+    assert "NOT_FINITE" in _codes(validate_graph_spec(spec))
+
+
+def test_riemann_count_and_method_are_capped() -> None:
+    too_many = _with_constructions(
+        graph_spec(), [{"id": "con_r", "kind": "riemann", "curveId": "cur_a1", "from": 0, "to": 1,
+                         "count": limits.GRAPH_MAX_RIEMANN_COUNT + 1, "method": "left", "visible": True}]
+    )
+    assert "OUT_OF_RANGE" in _codes(validate_graph_spec(too_many))
+    bad_method = _with_constructions(
+        graph_spec(), [{"id": "con_r", "kind": "riemann", "curveId": "cur_a1", "from": 0, "to": 1,
+                         "count": 4, "method": "trapezoid", "visible": True}]
+    )
+    assert _codes(validate_graph_spec(bad_method))[0] == "INVALID_VALUE"
+
+
+def test_constructions_are_capped() -> None:
+    items = [_integral(id=f"con_{index}") for index in range(limits.GRAPH_MAX_CONSTRUCTIONS + 1)]
+    codes = _codes(validate_graph_spec(_with_constructions(graph_spec(), items)))
+    assert "TOO_MANY_CONSTRUCTIONS" in codes
+
+
+def test_duplicate_construction_ids_are_refused() -> None:
+    items = [_integral(), _integral(**{"from": 1, "to": 2})]
+    codes = _codes(validate_graph_spec(_with_constructions(graph_spec(), items)))
+    assert "DUPLICATE_CONSTRUCTION_ID" in codes
+
+
+def test_an_unknown_construction_kind_or_field_is_refused() -> None:
+    unknown_kind = _with_constructions(
+        graph_spec(), [{"id": "con_x", "kind": "triple-integral", "curveId": "cur_a1", "visible": True}]
+    )
+    # The discriminated union refuses it structurally, on the construction's path.
+    kind_errors = validate_graph_spec(unknown_kind)
+    assert _codes(kind_errors) == ["INVALID_VALUE"]
+    assert kind_errors[0].path == "graph.definition.constructions.0"
+    unknown_field = _with_constructions(graph_spec(), [dict(_integral(), colour="#ffffff")])
+    assert "UNEXPECTED_FIELD" in _codes(validate_graph_spec(unknown_field))
+
+
+def test_a_secant_needs_two_distinct_points_and_a_tangent_takes_none() -> None:
+    secant = _with_constructions(
+        graph_spec(), [{"id": "con_t", "kind": "tangent", "curveId": "cur_a1", "mode": "secant", "at": 1, "visible": True}]
+    )
+    assert "MISSING_FIELD" in _codes(validate_graph_spec(secant))
+    same_point = _with_constructions(
+        graph_spec(), [{"id": "con_t", "kind": "tangent", "curveId": "cur_a1", "mode": "secant", "at": 1, "at2": 1, "visible": True}]
+    )
+    assert "INVALID_VALUE" in _codes(validate_graph_spec(same_point))
+    tangent_with_two = _with_constructions(
+        graph_spec(), [{"id": "con_t", "kind": "tangent", "curveId": "cur_a1", "mode": "tangent", "at": 1, "at2": 2, "visible": True}]
+    )
+    assert "INVALID_CONSTRUCTION" in _codes(validate_graph_spec(tangent_with_two))
+
+
+def test_a_band_needs_two_curves_and_a_half_plane_needs_none() -> None:
+    missing = _with_constructions(
+        graph_spec(), [{"id": "con_i", "kind": "inequality", "curveId": "cur_a1", "relation": "between",
+                         "from": 0, "to": 1, "visible": True}]
+    )
+    assert "INVALID_CONSTRUCTION" in _codes(validate_graph_spec(missing))
+    extra = _with_constructions(
+        graph_spec(curves=[curve("x"), curve("x^2", curve_id="cur_b1")]),
+        [{"id": "con_i", "kind": "inequality", "curveId": "cur_a1", "relation": "below",
+          "compareCurveId": "cur_b1", "from": 0, "to": 1, "visible": True}],
+    )
+    assert "INVALID_CONSTRUCTION" in _codes(validate_graph_spec(extra))
