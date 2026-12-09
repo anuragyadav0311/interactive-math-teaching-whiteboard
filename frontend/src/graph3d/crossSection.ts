@@ -19,6 +19,8 @@ export interface SliceCurve {
   issues: GeometryIssue[]
   budgetExceeded: boolean
   objectId: string
+  /** The stored slice this curve came from, so the panel can select and move it. */
+  sliceId?: string
 }
 
 export interface SliceOptions extends GeometryOptions {

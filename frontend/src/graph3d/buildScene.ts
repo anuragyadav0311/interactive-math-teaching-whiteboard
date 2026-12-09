@@ -25,6 +25,7 @@ import {
 import { isAffinePlane } from './validationMath.ts'
 import { GRAPH3D_LIMITS, type Object3DKind } from './limits.ts'
 import { sliceSurface, type SliceCurve } from './crossSection.ts'
+import { buildConstructionGeometry, type ConstructionReadout } from './constructionGeometry.ts'
 import type { RenderCurve, RenderObject, RenderScene, SceneStats } from './renderTypes.ts'
 import type { SceneDefinition, SceneObject } from './spec.ts'
 
@@ -40,6 +41,11 @@ export interface BuildOptions {
    */
   resolutionScale?: number
   budget?: EvaluationBudget
+  /**
+   * The slice a reader has selected in the side panel. Every other slice is dimmed
+   * so the highlighted one reads as "this is the section I asked for" (M8.U5.2).
+   */
+  emphasisSliceId?: string
 }
 
 export interface BuiltScene {
@@ -53,6 +59,11 @@ export interface BuiltScene {
    * wants the two coordinates the plane keeps.
    */
   slices: SliceCurve[]
+  /**
+   * One honest sentence per mathematical construction: what was integrated, to
+   * what tolerance, and whether anything was refused or left incomplete.
+   */
+  constructionReadouts: ConstructionReadout[]
   /** Evaluate one field at approximate x/y coordinates from a mesh hit. */
   heightAt: (objectId: string, x: number, y: number) => number | null
 }
@@ -257,20 +268,41 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
         resolution: slice.axis === 'z' ? Math.max(8, Math.round(object.resolution * scale)) : Math.max(32, Math.round(object.resolution * scale * 2)),
         parameters: bindings,
       })
-      slices.push(curve)
+      slices.push({ ...curve, sliceId: slice.id })
       budgetExceeded ||= curve.budgetExceeded
       for (const issue of curve.issues) issues.add(issue)
       record(curve.runs.reduce((count, run) => count + run.length / 3, 0))
       if (curve.runs.length > 0) {
+        const emphasized = options.emphasisSliceId === slice.id
         objects.push({
           kind: 'curve',
           id: `slice:${object.id}:${slice.id}`,
           runs: curve.runs,
-          style: { color: slice.color, opacity: 1, wireframe: false },
+          style: {
+            color: slice.color,
+            opacity: emphasized ? 1 : options.emphasisSliceId ? 0.35 : 1,
+            wireframe: false,
+          },
         })
       }
     }
   }
+
+  // --- mathematical constructions ----------------------------------------
+  //
+  // Constructions add both geometry and readouts; their work comes out of the same
+  // budget, so a scene full of volumes still renders bounded.
+  const construction = buildConstructionGeometry(definition, {
+    definition,
+    bindings: parametersByName,
+    parameterNames,
+    budget,
+    scale,
+    roomForGeometry,
+    record,
+  })
+  objects.push(...construction.objects)
+  budgetExceeded ||= construction.budgetExceeded
 
   return {
     scene: {
@@ -279,6 +311,7 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
       axes: definition.axes,
     },
     slices,
+    constructionReadouts: construction.readouts,
     heightAt: (objectId, x, y) => {
       const field = fields.get(objectId)
       if (!field) return null

@@ -301,3 +301,207 @@ describe('slice planes', () => {
     expect(buildScene(spec).slices).toHaveLength(0)
   })
 })
+
+describe('constructions (M8.U5.2)', () => {
+  function withObject(object: SceneObject, constructions: unknown[], overrides: Partial<SceneDefinition> = {}) {
+    return definition([object], { ...overrides, constructions: constructions as never })
+  }
+
+  const unit = { x: { min: 0, max: 1 }, y: { min: 0, max: 1 } }
+
+  it('measures volume under z=1 over the unit square as 1', () => {
+    const built = buildScene(
+      withObject(surface({ expression: '1', domain: unit }), [
+        { id: 'con_vol', kind: 'volume-under', surfaceId: 'obj_s1', x: unit.x, y: unit.y, reference: 0, visible: true },
+      ]),
+    )
+    expect(built.constructionReadouts).toHaveLength(1)
+    expect(built.constructionReadouts[0].text).toContain('≈ 1')
+    expect(built.constructionReadouts[0].tone).toBe('ok')
+    const meshes = built.scene.objects.filter((object) => object.id.startsWith('con:'))
+    expect(meshes.length).toBeGreaterThan(0)
+  })
+
+  it('integrates z=x+y over the unit square to 1', () => {
+    const built = buildScene(
+      withObject(surface({ expression: 'x + y', domain: unit }), [
+        { id: 'con_sum', kind: 'volume-under', surfaceId: 'obj_s1', x: unit.x, y: unit.y, reference: 0, visible: true },
+      ]),
+    )
+    expect(built.constructionReadouts[0].text).toContain('≈ 1')
+    expect(built.constructionReadouts[0].tone).toBe('ok')
+  })
+
+  it('measures the region between z=2 and z=1 over the unit square as 1', () => {
+    const spec = definition(
+      [
+        surface({ id: 'obj_s1', expression: '2', domain: unit }),
+        surface({ id: 'obj_s2', expression: '1', domain: unit }),
+      ],
+      {
+        constructions: [
+          {
+            id: 'con_between',
+            kind: 'volume-between',
+            surfaceId: 'obj_s1',
+            compareSurfaceId: 'obj_s2',
+            x: unit.x,
+            y: unit.y,
+            visible: true,
+          },
+        ],
+      },
+    )
+    const built = buildScene(spec)
+    expect(built.constructionReadouts[0].text).toContain('≈ 1')
+    expect(built.constructionReadouts[0].tone).toBe('ok')
+  })
+
+  it('sweeps y=x over [0,1] about the x-axis into a solid of volume pi/3', () => {
+    const curve: SceneObject = {
+      id: 'obj_c1',
+      kind: 'curve',
+      x: 't',
+      y: 't',
+      z: '0',
+      tRange: { min: 0, max: 1 },
+      samples: 32,
+      visible: true,
+      style,
+    }
+    const built = buildScene(
+      definition([curve], {
+        constructions: [
+          { id: 'con_rev', kind: 'revolution', curveId: 'obj_c1', interval: { min: 0, max: 1 }, axis: 'x', visible: true },
+        ],
+      }),
+    )
+    expect(built.constructionReadouts[0].tone).toBe('ok')
+    expect(built.constructionReadouts[0].text).toContain('1.0472')
+    const solid = built.scene.objects.find((object) => object.id === 'con:con_rev:solid')
+    expect(solid).toBeDefined()
+    if (solid?.kind === 'surface') {
+      // Rotation is closed in theta: vertices are finite and the mesh has triangles.
+      expect(solid.indices.length).toBeGreaterThan(0)
+      for (const value of solid.positions) expect(Number.isFinite(value)).toBe(true)
+    }
+  })
+
+  it('reports the tangent plane and partial derivatives of z=x²+y² at (1,1)', () => {
+    const built = buildScene(
+      withObject(surface({ expression: 'x^2 + y^2' }), [
+        { id: 'con_tan', kind: 'tangent-plane', surfaceId: 'obj_s1', at: { x: 1, y: 1 }, visible: true },
+      ]),
+    )
+    const readout = built.constructionReadouts[0]
+    expect(readout.tone).toBe('ok')
+    expect(readout.text).toContain('2(x − 1)')
+    expect(readout.text).toContain('2(y − 1)')
+    expect(readout.detail).toContain('∂z/∂x ≈ 2')
+    expect(built.scene.objects.some((object) => object.id === 'con:con_tan:plane')).toBe(true)
+    expect(built.scene.objects.some((object) => object.id === 'con:con_tan:point')).toBe(true)
+  })
+
+  it('does not fill through a singular surface, and says what is missing', () => {
+    const built = buildScene(
+      withObject(surface({ expression: 'sqrt(1 - x^2 - y^2)', domain: { x: { min: -2, max: 2 }, y: { min: -2, max: 2 } } }), [
+        {
+          id: 'con_partial',
+          kind: 'volume-under',
+          surfaceId: 'obj_s1',
+          x: { min: -2, max: 2 },
+          y: { min: -2, max: 2 },
+          reference: 0,
+          visible: true,
+        },
+      ]),
+    )
+    expect(built.constructionReadouts[0].tone).toBe('warn')
+    expect(built.constructionReadouts[0].detail).toMatch(/undefined/i)
+    const mesh = built.scene.objects.find((object) => object.id.startsWith('con:'))
+    if (mesh?.kind === 'surface') {
+      for (const value of mesh.positions) expect(Number.isFinite(value)).toBe(true)
+    }
+  })
+
+  it('keeps a non-intersecting cross-section empty without disturbing constructions', () => {
+    const built = buildScene(
+      definition([surface({ resolution: 16 })], {
+        slices: [{ id: 'slice_high', axis: 'z', value: 1000, visible: true, color: '#dc2626' }],
+        constructions: [
+          { id: 'con_patch', kind: 'patch', surfaceId: 'obj_s1', x: unit.x, y: unit.y, visible: true },
+        ],
+      }),
+    )
+    expect(built.slices[0].runs).toHaveLength(0)
+    expect(built.scene.objects.some((object) => object.id.startsWith('slice:'))).toBe(false)
+    expect(built.constructionReadouts).toHaveLength(1)
+    expect(built.constructionReadouts[0].tone).toBe('ok')
+  })
+
+  it('recomputes when a parameter changes', () => {
+    const spec = definition([surface({ expression: 'a', domain: unit })], {
+      parameters: [{ name: 'a', value: 1 }],
+      constructions: [
+        { id: 'con_par', kind: 'volume-under', surfaceId: 'obj_s1', x: unit.x, y: unit.y, reference: 0, visible: true },
+      ],
+    })
+    const one = buildScene(spec)
+    const three = buildScene(spec, { parameters: { a: 3 } })
+    expect(one.constructionReadouts[0].text).toContain('≈ 1')
+    expect(three.constructionReadouts[0].text).toContain('≈ 3')
+  })
+
+  it('reports a construction whose source object was deleted instead of drawing it', () => {
+    const built = buildScene(
+      definition([], {
+        constructions: [
+          { id: 'con_orphan', kind: 'volume-under', surfaceId: 'obj_gone', x: unit.x, y: unit.y, reference: 0, visible: true },
+        ],
+      }),
+    )
+    expect(built.constructionReadouts[0].tone).toBe('error')
+    expect(built.scene.objects).toHaveLength(0)
+  })
+
+  it('tolerates a scene stored before constructions existed', () => {
+    const spec = definition([surface()])
+    delete (spec as { constructions?: unknown }).constructions
+    const built = buildScene(spec)
+    expect(built.constructionReadouts).toHaveLength(0)
+  })
+
+  it('survives a JSON round-trip, as persistence and sync deliver it', () => {
+    const spec = withObject(surface({ expression: '1', domain: unit }), [
+      { id: 'con_round', kind: 'volume-under', surfaceId: 'obj_s1', x: unit.x, y: unit.y, reference: 0, visible: true },
+    ])
+    const revived = JSON.parse(JSON.stringify(spec)) as SceneDefinition
+    expect(buildScene(revived).constructionReadouts[0].text).toContain('≈ 1')
+  })
+})
+
+describe('slice emphasis (M8.U5.2)', () => {
+  it('dims the slices that are not selected and keeps the selected one solid', () => {
+    const spec = definition([surface({ resolution: 16 })], {
+      slices: [
+        { id: 'slice_a', axis: 'x', value: 0.5, visible: true, color: '#dc2626' },
+        { id: 'slice_b', axis: 'y', value: 0.5, visible: true, color: '#0f766e' },
+      ],
+    })
+    const plain = buildScene(spec)
+    for (const object of plain.scene.objects) {
+      if (object.kind === 'curve' && object.id.startsWith('slice:')) {
+        expect(object.style.opacity).toBe(1)
+      }
+    }
+    const emphasised = buildScene(spec, { emphasisSliceId: 'slice_a' })
+    const curves = emphasised.scene.objects.filter(
+      (object): object is Extract<typeof object, { kind: 'curve' }> =>
+        object.kind === 'curve' && object.id.startsWith('slice:'),
+    )
+    const a = curves.find((curve) => curve.id.endsWith(':slice_a'))
+    const b = curves.find((curve) => curve.id.endsWith(':slice_b'))
+    expect(a?.style.opacity).toBe(1)
+    expect(b?.style.opacity).toBe(0.35)
+  })
+})

@@ -374,3 +374,77 @@ describe('shared 3D validation corpus', () => {
     })
   }
 })
+
+describe('construction validation (M8.U5.2)', () => {
+  function withConstructions(constructions: unknown[]): Scene3DSpec {
+    const spec = scene()
+    spec.definition.constructions = constructions as never
+    return spec
+  }
+
+  const volumeUnder = {
+    id: 'con_ok',
+    kind: 'volume-under',
+    surfaceId: 'obj_s1',
+    x: { min: 0, max: 1 },
+    y: { min: 0, max: 1 },
+    reference: 0,
+    visible: true,
+  }
+
+  it('accepts a well-formed construction', () => {
+    expect(validateScene(withConstructions([volumeUnder]))).toEqual([])
+  })
+
+  it('rejects a construction that points at a missing surface', () => {
+    expect(codes(withConstructions([{ ...volumeUnder, surfaceId: 'obj_missing' }]))).toContain('MISSING_SOURCE')
+  })
+
+  it('rejects bounds that are not increasing', () => {
+    const broken = { ...volumeUnder, x: { min: 2, max: 1 } }
+    expect(codes(withConstructions([broken]))).toContain('INVALID_INTERVAL')
+  })
+
+  it('rejects a revolution interval outside the curve', () => {
+    const spec = scene()
+    spec.definition.objects = [
+      {
+        id: 'obj_c1',
+        kind: 'curve',
+        x: 't',
+        y: 't',
+        z: '0',
+        tRange: { min: 0, max: 1 },
+        samples: 32,
+        visible: true,
+        style: { color: '#2563eb', opacity: 1, wireframe: false },
+      },
+    ] as never
+    spec.definition.constructions = [
+      { id: 'con_rev', kind: 'revolution', curveId: 'obj_c1', interval: { min: 0, max: 2 }, axis: 'x', visible: true },
+    ] as never
+    expect(validateScene(spec).map((error) => error.code)).toContain('OUT_OF_CURVE')
+  })
+
+  it('rejects a future construction (server and client agree on the family)', () => {
+    const spec = scene()
+    spec.definition.constructions = [
+      { id: 'con_x', kind: 'implicit-surface', surfaceId: 'obj_s1', visible: true },
+    ] as never
+    expect(validateScene(spec).length).toBeGreaterThan(0)
+  })
+
+  it('caps the number of constructions per scene', () => {
+    const many = Array.from({ length: GRAPH3D_LIMITS.maxConstructionsPerScene + 1 }, (_, index) => ({
+      ...volumeUnder,
+      id: `con_${index}`,
+    }))
+    expect(codes(withConstructions(many))).toContain('TOO_MANY_CONSTRUCTIONS')
+  })
+
+  it('still validates a scene stored before constructions existed', () => {
+    const spec = scene()
+    delete (spec.definition as { constructions?: unknown }).constructions
+    expect(validateScene(spec)).toEqual([])
+  })
+})
