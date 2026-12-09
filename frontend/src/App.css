@@ -3837,6 +3837,13 @@ body .welcome-screen-decor-hint {
  * `pointer-events: none` matters: the readout must never intercept the next click,
  * or picking a second point would require clicking around it.
  */
+.graph3d-readout.is-hover {
+  /* A hover readout follows the pointer, so it must look lighter than a pinned one:
+     it is transient, it is not a live region, and it must not cover the surface. */
+  background: rgba(15, 23, 42, 0.62);
+  font-size: 0.66rem;
+}
+
 .graph3d-readout {
   position: absolute;
   transform: translate(10px, -50%);
@@ -4453,4 +4460,59 @@ body .welcome-screen-decor-hint {
   .graph-legend {
     display: none;
   }
+}
+
+/* --- M8.U2 expanded graph view ------------------------------------------- */
+
+.expanded-view {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay, 2000);
+  background: rgba(15, 23, 42, 0.62);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.expanded-view-panel {
+  background: var(--surface, #fff);
+  color: var(--text, #0f172a);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+  width: min(96vw, 1600px);
+  height: min(92vh, 1200px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.expanded-view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+
+.expanded-view-bar h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.expanded-view-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+/* The lifted card must not keep the board placement it was given: inside the
+   dialog it simply fills the body. */
+.expanded-view-body .graph-card {
+  position: static !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  margin: 0 !important;
+  touch-action: none;
 }

@@ -237,6 +237,11 @@ class SceneDefinition(_Strict):
     slices: list[SceneSlice] = Field(default_factory=list)
     # Defaulted for the same reason: a scene stored before M8.U5.2 has no constructions.
     constructions: list[SceneConstruction] = Field(default_factory=list)
+    # M8.U2 range mode. Left optional: a scene stored before this field keeps no
+    # rangeMode on the wire, and readers treat absent as "fixed" — the pre-mode
+    # behaviour, in which the declared range is the sampled domain. Injecting a
+    # default here would mutate every legacy payload on save/load.
+    rangeMode: Literal["auto", "fixed", "explore"] | None = None
 
 
 class ScenePlacement(_Strict):
@@ -269,6 +274,10 @@ class Scene3DSpec(_Strict):
 def dump_spec(spec: Scene3DSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
     """Canonical stored/broadcast form: the model plus server-authored metadata."""
     payload = spec.model_dump(mode="json", exclude={"meta"})
+    if payload["definition"].get("rangeMode") is None:
+        # A scene stored before M8.U2 has no range mode; absent still means "fixed",
+        # so dropping the key keeps legacy payloads byte-identical on the wire.
+        del payload["definition"]["rangeMode"]
     payload["meta"] = meta
     return payload
 

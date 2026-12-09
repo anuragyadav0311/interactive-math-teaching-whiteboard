@@ -174,6 +174,11 @@ class GraphView(_Strict):
     showAxisLabels: bool = True
     showLegend: bool = True
     lockAspect: bool = True
+    # M8.U2 range mode. Left optional: a view stored before this field keeps no
+    # rangeMode on the wire, and readers treat absent as "explore" — the pre-mode
+    # behaviour, which free navigation within the numeric budget exactly describes.
+    # Injecting a default here would mutate every legacy payload on save/load.
+    rangeMode: Literal["auto", "fixed", "explore"] | None = None
 
 
 class GraphMeta(_Strict):
@@ -205,6 +210,10 @@ class GraphSpec(_Strict):
 def dump_spec(spec: GraphSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
     """Canonical stored/broadcast form: the model plus server-authored metadata."""
     payload = spec.model_dump(mode="json", exclude={"meta"}, by_alias=True)
+    if payload["view"].get("rangeMode") is None:
+        # A view stored before M8.U2 has no range mode; absent still means "explore",
+        # so dropping the key keeps legacy payloads byte-identical on the wire.
+        del payload["view"]["rangeMode"]
     for curve in payload["definition"]["curves"]:
         if curve["restriction"] is None:
             del curve["restriction"]
