@@ -155,6 +155,78 @@ class SceneSlice(_Strict):
     color: str = Field(pattern=COLOR_PATTERN)
 
 
+CONSTRUCTION_ID_PATTERN = r"^con_[A-Za-z0-9_-]{1,32}$"
+
+
+class ScenePoint2(_Strict):
+    """A point in the x/y plane (the tangent point of a construction)."""
+
+    x: float
+    y: float
+
+
+class _ConstructionBase(_Strict):
+    id: str = Field(pattern=CONSTRUCTION_ID_PATTERN)
+    visible: bool = True
+
+
+class VolumeUnderConstruction(_ConstructionBase):
+    """The region between one height field and a horizontal reference plane."""
+
+    kind: Literal["volume-under"]
+    surfaceId: str = Field(pattern=OBJECT_ID_PATTERN)
+    x: SceneInterval
+    y: SceneInterval
+    reference: float = 0.0
+
+
+class VolumeBetweenConstruction(_ConstructionBase):
+    kind: Literal["volume-between"]
+    surfaceId: str = Field(pattern=OBJECT_ID_PATTERN)
+    compareSurfaceId: str = Field(pattern=OBJECT_ID_PATTERN)
+    x: SceneInterval
+    y: SceneInterval
+
+
+class PatchConstruction(_ConstructionBase):
+    kind: Literal["patch"]
+    surfaceId: str = Field(pattern=OBJECT_ID_PATTERN)
+    x: SceneInterval
+    y: SceneInterval
+
+
+class RevolutionConstruction(_ConstructionBase):
+    """Rotating a planar profile curve about the x- or y-axis.
+
+    The interval is the curve's own `t` interval, as ``min``/``max`` like every other
+    interval in the contract (``from`` is a reserved word in Python, and a shape that
+    differs per kind would make the client guard harder than the maths).
+    """
+
+    kind: Literal["revolution"]
+    curveId: str = Field(pattern=OBJECT_ID_PATTERN)
+    interval: SceneInterval
+    axis: Literal["x", "y"]
+
+
+class TangentPlaneConstruction(_ConstructionBase):
+    kind: Literal["tangent-plane"]
+    surfaceId: str = Field(pattern=OBJECT_ID_PATTERN)
+    at: ScenePoint2
+
+
+SceneConstruction = Annotated[
+    Union[
+        VolumeUnderConstruction,
+        VolumeBetweenConstruction,
+        PatchConstruction,
+        RevolutionConstruction,
+        TangentPlaneConstruction,
+    ],
+    Field(discriminator="kind"),
+]
+
+
 class SceneDefinition(_Strict):
     range: SceneRange3
     parameters: list[SceneParameter] = Field(default_factory=list)
@@ -163,6 +235,8 @@ class SceneDefinition(_Strict):
     axes: SceneAxes = Field(default_factory=SceneAxes)
     # Defaulted, so a scene stored before slices existed still validates.
     slices: list[SceneSlice] = Field(default_factory=list)
+    # Defaulted for the same reason: a scene stored before M8.U5.2 has no constructions.
+    constructions: list[SceneConstruction] = Field(default_factory=list)
 
 
 class ScenePlacement(_Strict):

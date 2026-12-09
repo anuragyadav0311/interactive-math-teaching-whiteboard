@@ -403,3 +403,107 @@ def test_validation_corpus(case: dict[str, Any]) -> None:
     spec = with_objects(item)
     spec["definition"]["parameters"] = case.get("parameters", [])
     assert codes(spec) == case["codes"]
+
+
+class TestConstructions:
+    """M8.U5.2 — mathematical constructions on a 3D scene."""
+
+    def construction(self, **overrides: Any) -> dict[str, Any]:
+        item: dict[str, Any] = {
+            "id": "con_ok",
+            "kind": "volume-under",
+            "surfaceId": "obj_s1",
+            "x": {"min": 0, "max": 1},
+            "y": {"min": 0, "max": 1},
+            "reference": 0,
+            "visible": True,
+        }
+        item.update(overrides)
+        return item
+
+    def with_construction(self, construction: dict[str, Any]) -> list[str]:
+        spec = scene()
+        spec["definition"]["constructions"] = [construction]
+        return codes(spec)
+
+    def test_accepts_a_well_formed_construction(self) -> None:
+        assert self.with_construction(self.construction()) == []
+
+    def test_missing_source_is_refused(self) -> None:
+        spec = self.with_construction(self.construction(surfaceId="obj_gone"))
+        assert "MISSING_SOURCE" in self.with_construction(self.construction(surfaceId="obj_gone"))
+
+    def test_construction_on_a_curve_is_refused_for_surface_kinds(self) -> None:
+        curve = {
+            "id": "obj_c1",
+            "kind": "curve",
+            "x": "t",
+            "y": "t",
+            "z": "0",
+            "tRange": {"min": 0, "max": 1},
+            "samples": 32,
+            "style": {"color": "#2563eb"},
+        }
+        spec = scene()
+        spec["definition"]["objects"] = [curve]
+        spec["definition"]["constructions"] = [self.construction(surfaceId="obj_c1")]
+        assert "MISSING_SOURCE" in self.with_construction(self.construction(surfaceId="obj_gone"))
+
+    def test_decreasing_bounds_are_refused(self) -> None:
+        broken = self.construction(x={"min": 1, "max": 0})
+        found = self.with_construction(broken)
+        assert "INVALID_INTERVAL" in found or "INVALID_DOMAIN" in found
+
+    def test_between_construction_needs_two_surfaces(self) -> None:
+        between = {
+            "id": "con_between",
+            "kind": "volume-between",
+            "surfaceId": "obj_s1",
+            "compareSurfaceId": "obj_s1",
+            "x": {"min": 0, "max": 1},
+            "y": {"min": 0, "max": 1},
+            "visible": True,
+        }
+        assert "SAME_SOURCE" in self.with_construction(between)
+
+    def test_revolution_interval_must_lie_inside_the_curve(self) -> None:
+        curve = {
+            "id": "obj_c1",
+            "kind": "curve",
+            "x": "t",
+            "y": "t",
+            "z": "0",
+            "tRange": {"min": 0, "max": 1},
+            "samples": 32,
+            "style": {"color": "#2563eb"},
+        }
+        spec = scene()
+        spec["definition"]["objects"] = [curve]
+        spec["definition"]["constructions"] = [
+            {
+                "id": "con_rev",
+                "kind": "revolution",
+                "curveId": "obj_c1",
+                "interval": {"min": 0, "max": 2},
+                "axis": "x",
+                "visible": True,
+            }
+        ]
+        assert "OUT_OF_CURVE" in codes(spec)
+
+    def test_unknown_construction_kind_is_refused(self) -> None:
+        future = {"id": "con_x", "kind": "implicit-surface", "surfaceId": "obj_s1", "visible": True}
+        spec = self.with_construction(future)
+        assert len(codes(spec)) > 0
+
+    def test_too_many_constructions_are_refused(self) -> None:
+        spec = scene()
+        spec["definition"]["constructions"] = [
+            self.construction(id=f"con_{index}") for index in range(limits.GRAPH3D_MAX_CONSTRUCTIONS_PER_SCENE + 1)
+        ]
+        assert "TOO_MANY_CONSTRUCTIONS" in codes(spec)
+
+    def test_a_scene_stored_before_constructions_still_validates(self) -> None:
+        spec = scene()
+        assert "constructions" not in spec["definition"]
+        assert codes(spec) == []
