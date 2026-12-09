@@ -574,3 +574,14 @@ describe('auto range mode', () => {
     expect(scene.scene.range).toEqual({ x: { min: -3, max: 3 }, y: { min: -3, max: 3 }, z: { min: -2, max: 6 } })
   })
 })
+
+describe('slice planes reach the card (M8.U2 regression)', () => {
+  it('produces a slice curve from a slice on a visible surface', () => {
+    const scene = buildScene(definition([surface()], {
+      rangeMode: 'fixed',
+      slices: [{ id: 'slc_1', objectId: 'obj_s1', axis: 'z', value: 1, visible: true }],
+    }))
+    expect(scene.slices).toHaveLength(1)
+    expect(scene.slices[0].sliceId).toBe('slc_1')
+  })
+})

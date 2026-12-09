@@ -448,3 +448,17 @@ describe('construction validation (M8.U5.2)', () => {
     expect(validateScene(spec)).toEqual([])
   })
 })
+
+describe('a scene carrying a slice (M8.U2 regression)', () => {
+  it('validates, so Save is not blocked by the slice it just added', () => {
+    const scene = createDefaultScene3D()
+    const withSlice = {
+      ...scene,
+      definition: {
+        ...scene.definition,
+        slices: [{ id: 'slice_z_1', axis: 'z' as const, value: 2, visible: true, color: '#2563eb' }],
+      },
+    }
+    expect(validateScene(withSlice)).toEqual([])
+  })
+})
