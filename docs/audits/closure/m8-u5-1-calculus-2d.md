@@ -162,9 +162,12 @@ win. Full suite after the change: **65 files, 1520 tests passed**; `tsc -b` exit
 Browser re-run against the same local stack, signed in as the room host: on a fresh
 room at 390 × 844 two graphs were added, the second card's Math tools opened and a
 definite integral on `y = sin(x)` read **signed ≈ 0, geometric area ≈ 6.56732** —
-`clippedText: 0`, `horizontalOverflow: false`, no page errors. The same flow at
-1280 × 900 opened the second card's panel and listed all seven construction kinds,
-with "Area between curves" correctly disabled on a single-curve card.
+`clippedText: 0`, `horizontalOverflow: false`, no page errors, and one overlap left
+(the card floats over the board canvas, which is what a card on a board is). With
+the Math panel open at 390 × 844: 3 overlaps, all panel-over-canvas. The same flow at
+1280 × 900 opened the third card's panel and listed all seven construction kinds; the
+8 overlaps reported there are page chrome (classroom header, Excalidraw's "hold the
+wheel" hint, the zoom readout), not graph cards.
 
 The `/dashboard` route flagged by the repository check is not missing:
 `src/pages/Dashboard.tsx` renders it, `src/App.tsx` routes it, `src/router/routes.ts`
