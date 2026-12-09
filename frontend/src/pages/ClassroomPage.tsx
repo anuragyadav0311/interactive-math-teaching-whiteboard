@@ -57,7 +57,7 @@ import {
   LessonExportError,
   type ExportScope,
 } from '../services/exportLesson.ts'
-import { normalizeRoomCode } from '../store/classroomStore.ts'
+import { normalizeRoomIdentifier } from '../store/classroomStore.ts'
 import {
   clampSidebarWidth,
   parseStoredSidebarWidth,
@@ -184,7 +184,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   } = useClassroom()
 
   const { theme } = useTheme()
-  const normalizedRoomId = normalizeRoomCode(roomId)
+  const normalizedRoomId = normalizeRoomIdentifier(roomId)
   const room = getRoomByCode(normalizedRoomId)
 
   // Below 900px the roster becomes an overlay, so opening it by default would
@@ -2273,7 +2273,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 onClick={() => {
                   setActionError('')
                   void joinRoom({
-                    roomCodeOrLink: normalizedRoomId,
+                    roomCodeOrLink: room?.roomCode ?? normalizedRoomId,
                     displayName: currentUser.name,
                   })
                     .then(() => {
@@ -2311,7 +2311,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       if (!isAuthenticated && !joinForm.validateFormOnSubmit(event.currentTarget)) return
       try {
         await joinRoom({
-          roomCodeOrLink: normalizedRoomId,
+          roomCodeOrLink: room?.roomCode ?? normalizedRoomId,
           displayName: guestName,
         })
       } catch (err) {

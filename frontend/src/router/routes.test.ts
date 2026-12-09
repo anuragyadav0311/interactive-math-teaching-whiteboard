@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRoute } from './routes.ts'
+import { parseRoute, ROUTE_DEFINITIONS } from './routes.ts'
 
 describe('parseRoute', () => {
   it('reads the verification token from the query string', () => {
@@ -31,5 +31,18 @@ describe('parseRoute', () => {
       name: 'classroom',
       roomId: 'MATH-123',
     })
+  })
+
+  it('declares a unique literal path for every route it serves', () => {
+    const paths = ROUTE_DEFINITIONS.map((definition) => definition.path)
+    expect(new Set(paths).size).toBe(paths.length)
+    expect(paths).toEqual(expect.arrayContaining(['/', '/login', '/dashboard']))
+  })
+
+  it('parses the concrete form of every declared route path', () => {
+    for (const definition of ROUTE_DEFINITIONS) {
+      const concrete = definition.path.replace(':roomId', 'ABC')
+      expect(parseRoute(concrete).name, concrete).toBe(definition.name)
+    }
   })
 })

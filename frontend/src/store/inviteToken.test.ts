@@ -3,6 +3,7 @@ import {
   buildInviteUrl,
   extractInviteToken,
   normalizeRoomCode,
+  normalizeRoomIdentifier,
 } from './classroomStore.ts'
 
 /**
@@ -48,5 +49,20 @@ describe('room-code normalisation is not token normalisation', () => {
 
   it('still normalises human-entered room codes', () => {
     expect(normalizeRoomCode(' math 401 ')).toBe('MATH-401')
+  })
+})
+
+describe('room identifiers keep UUID casing', () => {
+  const ROOM_ID = '26bfd8ec-4e5f-46b1-b6a2-08b07684e20c'
+
+  it('leaves a UUID room id lower-case so the backend can match it', () => {
+    // Regression: /classroom/<uuid> upper-cased the segment, so the room id
+    // never matched and the page showed "room not found".
+    expect(normalizeRoomIdentifier(ROOM_ID)).toBe(ROOM_ID)
+    expect(normalizeRoomIdentifier(`https://host/classroom/${ROOM_ID}`)).toBe(ROOM_ID)
+  })
+
+  it('still upper-cases room codes', () => {
+    expect(normalizeRoomIdentifier('math-6493')).toBe('MATH-6493')
   })
 })
