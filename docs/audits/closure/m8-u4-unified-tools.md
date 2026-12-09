@@ -26,6 +26,17 @@ no schema, wire format, sequence, lease or projection code was modified.
 
 ## Verification
 
+Browser pass (`mcp__mlai__browser`) against a local API on a throwaway SQLite
+database, signed in as a room host: the classroom loaded at 390 × 844, 768 × 1024
+and 1440 × 900 with **no horizontal overflow, no clipped text, no low-contrast
+text and no page errors**. The primary bar rendered every tool once — `2D Board`,
+`Hand`, `Pen`, `Highlighter`, `Laser pointer`, `Line`, `Arrow`, `Rectangle`,
+`Ellipse`, `Text`, `Eraser` — plus `Undo`/`Redo`, and both `Pen` and
+`Laser pointer` could be selected. Two overlaps reported on desktop are
+Excalidraw's own zoom label over the canvas, not this bar. The `/dashboard` route
+also loads. The only console noise is `GET /rooms/<code>/lesson → 404`, which is
+the documented "no saved lesson yet" answer (the banner reads *Not saved yet*).
+
 | Gate | Command and result |
 | --- | --- |
 | Frontend unit tests | From `frontend`, `npx vitest run` — **65 files passed, 1487 tests passed** |
@@ -46,9 +57,10 @@ those tests still hold without changes.
 
 ## Open
 
-- The browser pass at phone and desktop widths did not run: the browser tool's
-  approval timed out. The dev server starts and serves `http://127.0.0.1:3000`
-  (`HTTP 200`), and the production build succeeds, but the visual check and the
-  end-to-end confirmation that the shared Undo acts on a board stroke are still
-  outstanding.
+- The end-to-end confirmation that the toolbar Undo reverses a board stroke was
+  not driven from the browser; the button renders and the shortcut path is the
+  board's own, but a gesture-level check is still owed.
 - The existing `e2e/*.spec.mjs` harness was not run in this pass.
+- The local API was started for this check with `CORS_ORIGINS` including
+  `http://127.0.0.1:3000`; the default config only allows the `localhost` origin,
+  so a browser at `127.0.0.1:3000` cannot sign in without it.
