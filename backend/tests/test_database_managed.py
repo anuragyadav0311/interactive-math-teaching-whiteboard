@@ -9,6 +9,7 @@ and a process that starts serving against a schema it does not match.
 from __future__ import annotations
 
 from dataclasses import replace
+import os
 
 from sqlalchemy import text
 import pytest
@@ -61,14 +62,47 @@ def test_production_accepts_a_tls_mode(sslmode: str) -> None:
     engine.dispose()
 
 
-def test_production_accepts_a_url_without_sslmode() -> None:
-    """libpq's default negotiates TLS; a provider that requires it refuses plaintext.
+def test_production_refuses_a_url_without_sslmode_unless_it_is_local() -> None:
+    """Omitting sslmode permits a plaintext fallback (measured, M8.U6): refuse it.
 
-    The rule refuses an explicit downgrade, not an omission the server will
-    settle on its own.
+    libpq's default (``prefer``) still sends an SSLRequest first, but silently
+    falls back to plaintext when the server declines TLS. A remote production
+    database must therefore name its TLS mode explicitly; the loopback and
+    private-address exception is documented and must be switched on in the
+    environment, never implied by omission.
     """
-    engine = build_engine(POSTGRES_URL, app_env="production")
-    engine.dispose()
+    with pytest.raises(ConfigurationError) as error:
+        build_engine(POSTGRES_URL, app_env="production")
+    assert "sslmode" in str(error.value)
+    # The documented exception: loopback or private transports may opt out.
+    local_url = POSTGRES_URL.replace("db.example.com:5432", "127.0.0.1:5432")
+    with pytest.raises(ConfigurationError):
+        build_engine(local_url, app_env="production")
+    os.environ["DB_ALLOW_LOCAL_PLAINTEXT"] = "1"
+    try:
+        engine = build_engine(local_url, app_env="production")
+        engine.dispose()
+        engine = build_engine(f"{POSTGRES_URL}?sslmode=require", app_env="production")
+        engine.dispose()
+    finally:
+        os.environ.pop("DB_ALLOW_LOCAL_PLAINTEXT", None)
+
+
+def test_the_plaintext_exception_covers_private_addresses_but_not_public_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Private ranges are the documented exception; a public host never is.
+
+    ``db.internal`` is treated as remote even though it would resolve privately:
+    the decision is written down in the environment, not inferred from DNS.
+    """
+    monkeypatch.setenv("DB_ALLOW_LOCAL_PLAINTEXT", "1")
+    for host in ("10.0.0.9:5432", "192.168.1.20:5432", "localhost:5432"):
+        engine = build_engine(POSTGRES_URL.replace("db.example.com:5432", host), app_env="production")
+        engine.dispose()
+    for host in ("db.internal:5432", "203.0.113.7:5432"):
+        with pytest.raises(ConfigurationError):
+            build_engine(POSTGRES_URL.replace("db.example.com:5432", host), app_env="production")
 
 
 def test_development_may_point_at_a_local_database_without_tls() -> None:

@@ -182,70 +182,118 @@ async def _participant(
     ws_url: str,
     room_code: str,
     token: str,
-    ticket: str,
+    tickets: list[str],
     duration: float,
     rate: float,
     latencies: list[float],
     errors: Counter,
     received: Counter,
     connected: asyncio.Event,
+    reconnects: int,
+    recovery_times: list[float],
+    board_state: dict,
 ) -> None:
-    """One synthetic participant: connect, then send on a fixed cadence."""
+    """One synthetic participant: connect, then send on a fixed cadence.
+
+    With `reconnects` > 0 the participant drops and re-establishes its socket
+    mid-run like a flaky client would, and the time from the drop to the next
+    authoritative BOARD_SNAPSHOT is recorded as reconnection recovery.
+    """
     url = f"{ws_url}/ws/rooms/{room_code}"
+    cycles = reconnects + 1
+    reconnect_started: float | None = None
     try:
-        async with websockets.connect(url, open_timeout=15, max_queue=None) as socket:
-            await socket.send(json.dumps({"type": "AUTH", "ticket": ticket}))
-            first = json.loads(await asyncio.wait_for(socket.recv(), timeout=15))
-            if first.get("type") != "BOARD_SNAPSHOT":
-                errors[f"handshake:{first.get('type')}"] += 1
-                return
-            connected.set()
+        for cycle in range(cycles):
+            async with websockets.connect(url, open_timeout=15, max_queue=None) as socket:
+                await socket.send(json.dumps({"type": "AUTH", "ticket": tickets.pop()}))
+                first = json.loads(await asyncio.wait_for(socket.recv(), timeout=15))
+                if first.get("type") != "BOARD_SNAPSHOT":
+                    errors[f"handshake:{first.get('type')}"] += 1
+                    return
+                if reconnect_started is not None:
+                    recovery_times.append(time.perf_counter() - reconnect_started)
+                connected.set()
 
-            stop = time.perf_counter() + duration
-            interval = 1.0 / rate
-            sender = asyncio.create_task(
-                _send_loop(socket, index, stop, interval, errors)
-            )
-            try:
-                while time.perf_counter() < stop:
-                    try:
-                        raw = await asyncio.wait_for(socket.recv(), timeout=stop - time.perf_counter() + 1)
-                    except asyncio.TimeoutError:
-                        break
-                    message = json.loads(raw)
-                    kind = message.get("type", "?")
-                    received[kind] += 1
-                    if kind == "ERROR":
-                        code = (message.get("payload") or {}).get("code", "?")
-                        errors[f"server:{code}"] += 1
-                    # The correlation stamp rides inside the element, because the
-                    # server forwards `elements` verbatim and rebuilds the rest of
-                    # the envelope. A stamp in the envelope would be dropped and
-                    # every latency would read as zero.
-                    for element in (message.get("payload") or {}).get("elements") or []:
-                        sent_at = element.get("sentAt") if isinstance(element, dict) else None
-                        if isinstance(sent_at, (int, float)):
-                            latencies.append((time.perf_counter() - sent_at) * 1000)
+                stop = time.perf_counter() + duration / cycles
+                interval = 1.0 / rate
+                sender = asyncio.create_task(
+                    _send_loop(socket, index, stop, interval, errors, room_code, board_state)
+                )
+                dropped = False
+                try:
+                    while time.perf_counter() < stop:
+                        try:
+                            raw = await asyncio.wait_for(socket.recv(), timeout=stop - time.perf_counter() + 1)
+                        except asyncio.TimeoutError:
                             break
-            finally:
-                sender.cancel()
+                        message = json.loads(raw)
+                        kind = message.get("type", "?")
+                        received[kind] += 1
+                        if kind == "ERROR":
+                            code = (message.get("payload") or {}).get("code", "?")
+                            errors[f"server:{code}"] += 1
+                        # The correlation stamp rides inside the element, because the
+                        # server forwards `elements` verbatim and rebuilds the rest of
+                        # the envelope. A stamp in the envelope would be dropped and
+                        # every latency would read as zero.
+                        for element in (message.get("payload") or {}).get("elements") or []:
+                            sent_at = element.get("sentAt") if isinstance(element, dict) else None
+                            if isinstance(sent_at, (int, float)):
+                                latencies.append((time.perf_counter() - sent_at) * 1000)
+                                break
+                    if cycle < cycles - 1:
+                        dropped = True
+                finally:
+                    sender.cancel()
+            if dropped:
+                # Simulated flake: the socket closed on us mid-session.
+                reconnect_started = time.perf_counter()
+                await asyncio.sleep(0.3)
     except Exception as error:  # noqa: BLE001 - a load client reports, never raises
-        errors[type(error).__name__] += 1
+        errors[f"{type(error).__name__}: {str(error)[:70]}"] += 1
 
 
-async def _send_loop(socket, index: int, stop: float, interval: float, errors: Counter) -> None:
-    sequence = 0
+async def _send_loop(
+    socket, index: int, stop: float, interval: float, errors: Counter,
+    room_code: str, board_state: dict,
+) -> None:
+    """Send full-scene updates like a real client.
+
+    The server's authoritative snapshot is replace-on-write: every
+    BOARD_UPDATE's elements array becomes the whole board. Each participant
+    therefore accumulates its own elements into a per-room scene and resends
+    the merged array, exactly what the Excalidraw client does on every change.
+    """
+    key = (room_code, index)
+    mine = board_state.setdefault(key, [])
+    sequence = len(mine)
     while time.perf_counter() < stop:
         sequence += 1
-        element = {
-            "id": f"e{index}-{sequence}", "type": "rectangle", "x": sequence, "y": index,
-            "width": 10, "height": 10, "version": 1, "versionNonce": sequence,
-            "sentAt": time.perf_counter(),
+        # `sentAt` rides only on the element being sent now: replayed scene
+        # content keeps its original (old) stamp on later sends, which would
+        # measure element age, not delivery latency.
+        new_element = {
+            "id": f"{room_code}-e{index}-{sequence}", "type": "rectangle",
+            "x": sequence, "y": index, "width": 10, "height": 10,
+            "version": 1, "versionNonce": sequence,
         }
+        mine.append(new_element)
+        merged = [
+            element for peer in board_state.values() for element in peer
+            if element["id"] not in {m["id"] for m in mine}
+        ] + mine
+        new_element["sentAt"] = time.perf_counter()
         try:
             await socket.send(json.dumps({
                 "type": "BOARD_UPDATE",
-                "payload": {"elements": [element]},
+                "payload": {"elements": merged},
+            }))
+        finally:
+            del new_element["sentAt"]
+        try:
+            await socket.send(json.dumps({
+                "type": "BOARD_UPDATE",
+                "payload": {"elements": merged},
             }))
             await socket.send(json.dumps({
                 "type": "CURSOR_MOVE",
@@ -266,53 +314,96 @@ async def _run(args: argparse.Namespace, instance: Instance) -> dict:
     async with httpx.AsyncClient(timeout=30) as client:
         accounts = [await _register(client, instance.base_url, i) for i in range(args.participants)]
         host = accounts[0]
-        room = (await client.post(
-            f"{instance.base_url}/rooms",
-            json={"name": "Load room", "subject": "Mathematics"},
-            headers={"Authorization": f"Bearer {host['access_token']}"},
-        )).json()
-        for account in accounts[1:]:
-            invitation = (await client.post(
-                f"{instance.base_url}/rooms/{room['id']}/invitations",
-                json={}, headers={"Authorization": f"Bearer {host['access_token']}"},
-            )).json()
-            await client.post(f"{instance.base_url}/rooms/join",
-                              json={"token": invitation["token"]},
-                              headers={"Authorization": f"Bearer {account['access_token']}"})
-            await client.post(
-                f"{instance.base_url}/rooms/{room['id']}/members/{account['user']['id']}/admit",
-                json={}, headers={"Authorization": f"Bearer {host['access_token']}"},
-            )
-            # Admission grants the laser, not the pen: without this every
-            # participant's board update is refused, correctly, and the run
-            # measures rejections instead of collaboration.
-            await client.patch(
-                f"{instance.base_url}/rooms/{room['id']}/members/{account['user']['id']}/permissions",
-                json={"can_write": True},
+        rooms = []
+        for _ in range(args.rooms):
+            room = (await client.post(
+                f"{instance.base_url}/rooms",
+                json={"name": "Load room", "subject": "Mathematics"},
                 headers={"Authorization": f"Bearer {host['access_token']}"},
-            )
-        tickets = [await _ticket(client, instance.base_url, a["access_token"]) for a in accounts]
+            )).json()
+            for account in accounts[1:]:
+                invitation = (await client.post(
+                    f"{instance.base_url}/rooms/{room['id']}/invitations",
+                    json={}, headers={"Authorization": f"Bearer {host['access_token']}"},
+                )).json()
+                await client.post(f"{instance.base_url}/rooms/join",
+                                  json={"token": invitation["token"]},
+                                  headers={"Authorization": f"Bearer {account['access_token']}"})
+                await client.post(
+                    f"{instance.base_url}/rooms/{room['id']}/members/{account['user']['id']}/admit",
+                    json={}, headers={"Authorization": f"Bearer {host['access_token']}"},
+                )
+                # Admission grants the laser, not the pen: without this every
+                # participant's board update is refused, correctly, and the run
+                # measures rejections instead of collaboration.
+                await client.patch(
+                    f"{instance.base_url}/rooms/{room['id']}/members/{account['user']['id']}/permissions",
+                    json={"can_write": True},
+                    headers={"Authorization": f"Bearer {host['access_token']}"},
+                )
+            rooms.append(room)
+        # WS tickets are single-use: every reconnect cycle needs its own.
+        tickets = [
+            [await _ticket(client, instance.base_url, a["access_token"])
+             for _ in range(args.reconnects + 1)]
+            for a in accounts
+        ]
 
-    connected = asyncio.Event()
-    tasks = [
-        _participant(
-            index, base_url=instance.base_url, ws_url=instance.ws_url,
-            room_code=room["room_code"], token=accounts[index]["access_token"],
-            ticket=tickets[index], duration=args.duration, rate=args.rate,
-            latencies=latencies, errors=errors, received=received, connected=connected,
-        )
-        for index in range(args.participants)
-    ]
-    memory_samples: list[float] = []
-    watcher = asyncio.create_task(_sample_memory(instance, memory_samples, args.duration))
-    await asyncio.gather(*tasks)
-    watcher.cancel()
+        connected = asyncio.Event()
+        board_state: dict = {}
+        recovery_times: list[float] = []
+        tasks = [
+            _participant(
+                index, base_url=instance.base_url, ws_url=instance.ws_url,
+                room_code=rooms[index % args.rooms]["room_code"],
+                token=accounts[index]["access_token"],
+                tickets=tickets[index], duration=args.duration, rate=args.rate,
+                latencies=latencies, errors=errors, received=received, connected=connected,
+                reconnects=args.reconnects, recovery_times=recovery_times, board_state=board_state,
+            )
+            for index in range(args.participants)
+        ]
+        memory_samples: list[float] = []
+        watcher = asyncio.create_task(_sample_memory(instance, memory_samples, args.duration))
+        await asyncio.gather(*tasks)
+        watcher.cancel()
+
+        # Authoritative convergence: after the dust settles a fresh client joins
+        # each room and the server's BOARD_SNAPSHOT must contain every
+        # participant's final write — not merely "no protocol errors".
+        convergence = {"roomsChecked": 0, "expectedMarks": 0, "missingElements": []}
+        for room in rooms:
+            code = room["room_code"]
+            expected = {
+                element["id"]
+                for (room_code, _), mine in board_state.items() if room_code == code
+                for element in mine
+            }
+            if not expected:
+                continue
+            socket_url = f"{instance.ws_url}/ws/rooms/{code}"
+            probe_ticket = await _ticket(client, instance.base_url, host["access_token"])
+            async with websockets.connect(socket_url, open_timeout=15, max_queue=None) as socket:
+                await socket.send(json.dumps({"type": "AUTH", "ticket": probe_ticket}))
+                snapshot = json.loads(await asyncio.wait_for(socket.recv(), timeout=15))
+            if snapshot.get("type") != "BOARD_SNAPSHOT":
+                errors["convergenceHandshake"] += 1
+                continue
+            present = {
+                element.get("id") for element in (snapshot.get("payload") or {}).get("elements") or []
+            }
+            convergence["roomsChecked"] += 1
+            convergence["expectedMarks"] += len(expected)
+            convergence["missingElements"].extend(
+                element_id for element_id in sorted(expected) if element_id not in present
+            )
 
     elapsed = time.perf_counter() - started
     sent = args.participants * args.rate * args.duration
     return {
         "participants": args.participants,
-        "rooms": 1,
+        "rooms": args.rooms,
+        "reconnectsPerClient": args.reconnects,
         "durationSeconds": round(elapsed, 2),
         "connectionSuccessRate": round(
             (args.participants - sum(v for k, v in errors.items() if k.startswith("handshake")))
@@ -324,6 +415,17 @@ async def _run(args: argparse.Namespace, instance: Instance) -> dict:
             "p95": round(_percentile(latencies, 0.95), 1),
             "p99": round(_percentile(latencies, 0.99), 1),
             "max": round(max(latencies), 1) if latencies else 0.0,
+        },
+        "reconnectRecoveryMs": {
+            "samples": len(recovery_times),
+            "p50": round(_percentile(recovery_times, 0.50), 1) if recovery_times else None,
+            "max": round(max(recovery_times) * 1000, 1) if recovery_times else None,
+        } if recovery_times else None,
+        "convergence": {
+            "roomsChecked": convergence["roomsChecked"],
+            "expectedMarks": convergence["expectedMarks"],
+            "missing": len(convergence["missingElements"]),
+            "missingElementIds": convergence["missingElements"][:5],
         },
         "errors": dict(errors),
         "receivedByType": dict(received),
@@ -350,6 +452,8 @@ async def _sample_memory(instance: Instance, samples: list[float], duration: flo
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m loadtest.collaboration")
     parser.add_argument("--participants", type=int, default=15)
+    parser.add_argument("--rooms", type=int, default=1, help="concurrent rooms; participants are spread across them")
+    parser.add_argument("--reconnects", type=int, default=0, help="controlled drop/reconnect cycles per client")
     parser.add_argument("--duration", type=float, default=20.0)
     parser.add_argument("--rate", type=float, default=2.0, help="messages per second per client")
     parser.add_argument("--base-url", help="Reuse a running instance instead of starting one")

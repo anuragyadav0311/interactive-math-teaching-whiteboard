@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
 import logging
+import os
+import secrets
+import time
 
-from fastapi import FastAPI, Request, Response, status
+from fastapi import Cookie, FastAPI, HTTPException, Request, Response, status
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +22,12 @@ from app.rooms.router import router as rooms_router
 from app.websocket.router import router as websocket_router
 
 logger = logging.getLogger(__name__)
+
+# Relay-probe cache: one outbound SMTP attempt per window, process-local. It is
+# deliberately in-memory — the probe is diagnostic, its result must not survive
+# a restart, and the default deployment runs one process.
+_EMAIL_PROBE_CACHE_SECONDS = 60.0
+_email_probe_cache: dict[str, object] = {"at": 0.0, "state": "unknown", "detail": ""}
 
 
 @asynccontextmanager
@@ -120,13 +129,48 @@ def readiness(response: Response) -> dict[str, str]:
 
 
 @app.get("/health/email")
-def email_health(probe: bool = False) -> dict[str, str]:
+def email_health(
+    response: Response,
+    request: Request,
+    probe: bool = False,
+    ops_token: str | None = Cookie(default=None, alias="email_probe_token"),
+) -> dict[str, str]:
     """Delivery configuration, and optionally one bounded relay probe.
 
     Never reports a credential, a hostname of internal infrastructure, or an SMTP
-    banner. ``probe=true`` costs one connection with the configured timeout, so
-    the default answer is free and safe to poll.
+    banner. The default answer is free and safe to poll.
+
+    ``probe=true`` is an operator diagnostic, not something monitoring may call:
+    it dials the relay, so it requires ``EMAIL_PROBE_TOKEN`` to be set and the
+    matching ``email_probe_token`` cookie to be presented, is rate-limited per
+    caller, and is cached briefly so repeated polls cannot turn this application
+    into a participant in someone else's load test.
     """
+    from app.core.limits import client_key, enforce_http_limit
     from app.email import delivery as email_delivery
 
-    return email_delivery.health_report(probe=probe)
+    report = email_delivery.health_report(probe=False)
+    if not probe:
+        return report
+
+    expected = os.getenv("EMAIL_PROBE_TOKEN", "").strip()
+    if not expected:
+        report["state"] = "probe_unavailable"
+        report["detail"] = "relay probes are disabled; set EMAIL_PROBE_TOKEN to enable them"
+        return report
+    if not ops_token or not secrets.compare_digest(ops_token, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="A valid EMAIL_PROBE_TOKEN cookie is required for relay probes.",
+        )
+    enforce_http_limit(client_key(request, "email-probe"), capacity=4, window_seconds=60)
+    now = time.monotonic()
+    if now - _email_probe_cache["at"] < _EMAIL_PROBE_CACHE_SECONDS:
+        report["state"] = _email_probe_cache["state"]
+        report["detail"] = _email_probe_cache["detail"]
+        report["probe"] = "cached"
+        return report
+    outcome = email_delivery.health_report(probe=True)
+    _email_probe_cache.update({"at": now, "state": outcome["state"], "detail": outcome["detail"]})
+    return outcome
+
