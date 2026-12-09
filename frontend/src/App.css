@@ -1030,6 +1030,39 @@
   visibility: hidden;
 }
 
+/* Excalidraw's empty-board welcome hints ("To move canvas…") duplicate our own
+   board hint and unified toolbar, and the hint text fails contrast over the
+   light canvas — so the board shows only ours. Excalidraw turns the hint back on
+   with `display:flex !important` in a wide-screen media query, so this rule has
+   to out-rank it; the hint is portaled outside our board host, hence `body`. */
+.whiteboard-canvas-host .excalidraw .welcome-screen-decor-hint,
+body .welcome-screen-decor-hint {
+  display: none !important;
+}
+
+/* Excalidraw's hamburger trigger is an icon-only button with no accessible name
+   (axe 4.10: button-name, critical) and its menu duplicates our toolbar. It is
+   hidden rather than labelled through a private DOM mutation, which would break
+   on any upgrade of the vendored library. (M8.U6) */
+.whiteboard-canvas-host .excalidraw .main-menu-trigger {
+  display: none !important;
+}
+
+/* Excalidraw re-enables its empty-board welcome layer on every empty scene.
+   (componentDidUpdate sets showWelcomeScreen back on, no prop can keep it off),
+   and its hint text fails contrast over the canvas. The board shows our own
+   hint and unified toolbar instead, so the whole layer is suppressed. */
+.whiteboard-canvas-host .excalidraw [class*="welcome-screen"] {
+  display: none !important;
+}
+
+/* Excalidraw's contextual caption (hints.canvasPanning et al) is pinned in
+   light gray over the canvas — an overlap and a contrast failure. The unified
+   toolbar already names every tool in words, so the caption is redundant. */
+.whiteboard-canvas-host .excalidraw .HintViewer {
+  display: none !important;
+}
+
 .board-laser-overlay {
   position: absolute;
   inset: 0;

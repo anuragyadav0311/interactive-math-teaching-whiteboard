@@ -158,7 +158,9 @@ export function GraphAnnotationLayer({
   const highlighting = isHighlightActive && canHighlight
   const effectiveTool: AnnotationTool = highlighting ? 'highlight' : tool
   const ephemeral = effectiveTool === 'highlight' || effectiveTool === 'laser'
-  const drawing = (canAnnotate || highlighting) && (!ephemeral || canHighlight)
+  /** The laser is a temporary gesture too: highlight permission, never write. */
+  const laserReady = effectiveTool === 'laser' && canHighlight
+  const drawing = (canAnnotate || highlighting || laserReady) && (!ephemeral || canHighlight)
   const size = { width, height }
   const projectable = canProject(view)
 
