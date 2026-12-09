@@ -15,6 +15,7 @@ import {
   setObjectStyle,
   setParameterValue,
   setRange,
+  setRangeMode,
   setSampling,
   setSliceValue,
   addSlice,
@@ -29,6 +30,7 @@ import {
   type ScenePlacement,
 } from '../../graph3d/spec.ts'
 import { createBlankScene } from '../../graph3d/editorModel.ts'
+import type { RangeMode } from '../../types/graph.ts'
 import { CURVE_COLORS } from '../../graph/spec.ts'
 import { Graph3DCanvas } from './Graph3DCanvas.tsx'
 
@@ -209,6 +211,27 @@ function Graph3DEditorForm({
             <p className="graph-editor-note">
               The range is what you can see, not what the function is. Panning and zooming
               change the camera; they never change a domain.
+            </p>
+            <label className="graph-inline-field">
+              <span>Range mode</span>
+              <select
+                className="graph-text-input"
+                value={draft.definition.rangeMode ?? 'fixed'}
+                onChange={(event) =>
+                  setDraft(setRangeMode(draft, event.target.value as RangeMode))
+                }
+              >
+                <option value="auto">Auto — frame the objects</option>
+                <option value="fixed">Fixed — these bounds are the view</option>
+                <option value="explore">Explore — resample as the camera moves</option>
+              </select>
+            </label>
+            <p className="graph-field-hint">
+              {draft.definition.rangeMode === 'explore'
+                ? 'The camera follows where you go and the surfaces are resampled over what it can see, still inside each object’s declared domain.'
+                : draft.definition.rangeMode === 'auto'
+                  ? 'Cards open fitted to the objects that are defined; these bounds are the starting point.'
+                  : 'The camera never leaves these bounds; the declared range is the sampled domain.'}
             </p>
             {(['x', 'y', 'z'] as const).map((axis) => (
               <div className="graph-field-pair" key={axis}>

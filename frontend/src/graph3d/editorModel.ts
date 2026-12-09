@@ -13,6 +13,7 @@
  */
 
 import { CURVE_COLORS } from '../graph/spec.ts'
+import type { RangeMode } from '../types/graph.ts'
 import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from './limits.ts'
 import { DEFAULT_SCENE_AXES, DEFAULT_SCENE_CAMERA, newScene3DId, type Scene3DSpec, type SceneInterval, type SceneObject, type ScenePlacement } from './spec.ts'
 
@@ -257,8 +258,20 @@ export function setRange(scene: Scene3DSpec, axis: 'x' | 'y' | 'z', interval: Sc
   }
 }
 
-export function setAxes(scene: Scene3DSpec, patch: Partial<Scene3DSpec['definition']['axes']>): Scene3DSpec {
-  return {
+/**
+ * Switch the range mode (M8.U2).
+ *
+ * The three modes mean different things on the card — `fixed` locks the camera to
+ * the range, `auto` opens fitted to what is defined, `explore` resamples as the
+ * camera moves — and none of them touches an object's domain. Switching never
+ * rewrites the stored bounds, so a teacher can try Explore and come back to Fixed
+ * with the lesson's window intact.
+ */
+export function setRangeMode(scene: Scene3DSpec, mode: RangeMode): Scene3DSpec {
+  return { ...scene, definition: { ...scene.definition, rangeMode: mode } }
+}
+
+export function setAxes(scene: Scene3DSpec, patch: Partial<Scene3DSpec['definition']['axes']>): Scene3DSpec {  return {
     ...scene,
     definition: { ...scene.definition, axes: { ...scene.definition.axes, ...patch } },
   }

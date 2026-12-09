@@ -505,3 +505,72 @@ describe('slice emphasis (M8.U5.2)', () => {
     expect(b?.style.opacity).toBe(0.35)
   })
 })
+
+// --- M8.U2: range modes ----------------------------------------------------
+
+describe('explore range mode', () => {
+  it('resamples only where the camera is looking, while the domain still bounds it', () => {
+    const wide = buildScene(definition([surface()], { rangeMode: 'explore' }))
+    const narrow = buildScene(definition([surface()], { rangeMode: 'explore' }), {
+      window: { x: { min: 0, max: 1 }, y: { min: 0, max: 1 } },
+    })
+    const extent = (scene: typeof wide) => {
+      const positions = scene.scene.objects[0].kind === 'surface' ? scene.scene.objects[0].positions : []
+      let min = Infinity
+      let max = -Infinity
+      for (let i = 0; i < positions.length; i += 3) {
+        min = Math.min(min, positions[i])
+        max = Math.max(max, positions[i])
+      }
+      return { min, max }
+    }
+    expect(extent(wide)).toEqual({ min: -2, max: 2 })
+    const windowed = extent(narrow)
+    // Never past the declared domain, and never wider than the camera window.
+    expect(windowed.min).toBeGreaterThanOrEqual(0 - 1e-9)
+    expect(windowed.max).toBeLessThanOrEqual(2 + 1e-9)
+    expect(windowed.max - windowed.min).toBeLessThan(4)
+  })
+
+  it('draws nothing for a window that misses the domain entirely', () => {
+    const scene = buildScene(definition([surface()], { rangeMode: 'explore' }), {
+      window: { x: { min: 10, max: 12 }, y: { min: 10, max: 12 } },
+    })
+    expect(scene.scene.objects).toHaveLength(0)
+    expect(scene.stats.emptyObjectIds).toContain('obj_s1')
+  })
+
+  it('ignores the window outside explore mode, so fixed scenes are unaffected', () => {
+    const shipped = buildScene(definition([surface()], { rangeMode: 'fixed' }))
+    const withWindow = buildScene(definition([surface()], { rangeMode: 'fixed' }), {
+      window: { x: { min: 0, max: 1 }, y: { min: 0, max: 1 } },
+    })
+    expect(withWindow.scene.objects[0]).toMatchObject({ kind: 'surface' })
+    expect((withWindow.scene.objects[0] as { positions: number[] }).positions.length)
+      .toBe((shipped.scene.objects[0] as { positions: number[] }).positions.length)
+  })
+})
+
+describe('auto range mode', () => {
+  it('frames the defined surface instead of trusting a stale stored range', () => {
+    const scene = buildScene(definition([surface()], {
+      rangeMode: 'auto',
+      // Deliberately wrong: a stored range that would clip this bowl.
+      range: { x: { min: -3, max: 3 }, y: { min: -3, max: 3 }, z: { min: -1, max: 1 } },
+    }))
+    expect(scene.scene.range.z.max).toBeGreaterThan(4)
+    expect(scene.scene.range.z.min).toBeLessThan(0)
+  })
+
+  it('does not stretch to a pole', () => {
+    const steep = surface({ expression: '1 / (x^2 + y^2)', domain: { x: { min: -2, max: 2 }, y: { min: -2, max: 2 } } })
+    const scene = buildScene(definition([steep], { rangeMode: 'auto' }))
+    // The raw maximum near the origin runs to thousands; a percentile view must not.
+    expect(scene.scene.range.z.max).toBeLessThan(200)
+  })
+
+  it('falls back to the stored range when nothing is defined', () => {
+    const scene = buildScene(definition([], { rangeMode: 'auto' }))
+    expect(scene.scene.range).toEqual({ x: { min: -3, max: 3 }, y: { min: -3, max: 3 }, z: { min: -2, max: 6 } })
+  })
+})

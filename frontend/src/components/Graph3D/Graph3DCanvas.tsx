@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 import { buildScene } from '../../graph3d/buildScene.ts'
-import { DEFAULT_CAMERA, classifyView } from '../../graph3d/camera.ts'
-import type { NamedView, Projection } from '../../graph3d/camera.ts'
+import {
+  DEFAULT_CAMERA,
+  classifyView,
+  clampCameraToRange,
+  fitToRange,
+  visibleWindow,
+} from '../../graph3d/camera.ts'
+import type { NamedView, Projection, ViewWindow } from '../../graph3d/camera.ts'
+import type { BuiltScene } from '../../graph3d/buildScene.ts'
 import type { SliceCurve } from '../../graph3d/crossSection.ts'
 import type { Projector } from '../../graph3d/annotations3d.ts'
 import type { PickHit, SceneStats } from '../../graph3d/renderTypes.ts'
@@ -67,6 +74,17 @@ interface Graph3DCanvasProps {
 
 const PICK_TRAVEL_PX = 4
 
+/**
+ * A stable identity for a definition, for the explore-mode resample cache.
+ *
+ * The spec is small plain JSON (the editor keeps it that way), and the key only has
+ * to distinguish definitions within one canvas, so stringifying it is enough and
+ * needs no per-object bookkeeping.
+ */
+function definitionVersion(definition: SceneDefinition): string {
+  return JSON.stringify(definition)
+}
+
 export function Graph3DCanvas({
   definition,
   interactive = false,
@@ -85,7 +103,17 @@ export function Graph3DCanvas({
   const rendererRef = useRef<ThreeSceneRenderer | null>(null)
   const [annotationViewport, setAnnotationViewport] = useState<AnnotationViewport>()
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [readout, setReadout] = useState<{ text: string; x: number; y: number; scene: ReturnType<typeof buildScene> } | null>(null)
+  const [readout, setReadout] = useState<{
+    text: string
+    x: number
+    y: number
+    scene: ReturnType<typeof buildScene>
+    /** A pinned inspection is a live region; a hover readout must not be. */
+    pinned: boolean
+  } | null>(null)
+  const [keyboardCursor, setKeyboardCursor] = useState<{ x: number; y: number } | null>(null)
+  const hoverPoint = useRef<{ x: number; y: number } | null>(null)
+  const hoverTimer = useRef<number | null>(null)
 
   // The camera is owned by the card. A ref mirrors it so the imperative handle can
   // answer `camera()` without re-creating itself on every orbit frame. Written in an
@@ -136,6 +164,7 @@ export function Graph3DCanvas({
           }
         }
         const rect = host.getBoundingClientRect()
+        aspectRef.current = rect.width / Math.max(1, rect.height)
         renderer.resize(rect.width || 480, rect.height || 360)
         // The camera effect below runs immediately after this one and applies the
         // real state, so nothing is lost by not reading it here.
@@ -157,14 +186,100 @@ export function Graph3DCanvas({
   }, [report, hasAnnotationOverlay])
 
   // --- scene: rebuild whenever the definition or a parameter changes ------
-  const built = useMemo(
-    () =>
-      buildScene(definition, {
-        resolutionScale: interactive ? 0.5 : 1,
+  // In `explore` range mode the sampling window trails the camera: the camera moves
+  // at interaction rate, the resample lands after a short debounce, and an interim
+  // half-resolution build keeps the move from stalling. A small bounded cache makes
+  // panning back over ground already seen free instead of a resample.
+  const exploreActive = definition.rangeMode === 'explore'
+  const aspectRef = useRef(1)
+  const [exploreWindow, setExploreWindow] = useState<ViewWindow | undefined>(undefined)
+  const [exploreSharp, setExploreSharp] = useState(false)
+  const cacheRef = useRef<Map<string, BuiltScene>>(new Map())
+  const autoFittedRef = useRef<string | null>(null)
+  const windowSignature = (window: ViewWindow) =>
+    `${window.x.min.toFixed(4)},${window.x.max.toFixed(4)},${window.y.min.toFixed(4)},${window.y.max.toFixed(4)}`
+  const cacheKey = exploreActive && exploreWindow
+    ? `${definitionVersion(definition)}|${windowSignature(exploreWindow)}|${interactive ? 'i' : 'r'}|${exploreSharp ? '1' : '0'}|${emphasisSliceId ?? ''}`
+    : null
+  const built = useMemo(() => {
+    if (cacheKey) {
+      const hit = cacheRef.current.get(cacheKey)
+      if (hit) return hit
+      const scene = buildScene(definition, {
+        resolutionScale: (interactive ? 0.5 : 1) * (exploreSharp ? 1 : 0.5),
         emphasisSliceId: emphasisSliceId ?? undefined,
-      }),
-    [definition, interactive, emphasisSliceId],
+        window: exploreWindow,
+      })
+      cacheRef.current.set(cacheKey, scene)
+      if (cacheRef.current.size > 8) {
+        cacheRef.current.delete(cacheRef.current.keys().next().value as string)
+      }
+      return scene
+    }
+    return buildScene(definition, {
+      resolutionScale: interactive ? 0.5 : 1,
+      emphasisSliceId: emphasisSliceId ?? undefined,
+    })
+    // `cacheKey` folds every input this branch reads; keep the list explicit so the
+    // cache itself stays the memo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cacheKey])
+
+  // Explore mode: follow the camera with a debounce. The half-resolution build
+  // lands 140 ms after the camera stops moving; the full-resolution pass another
+  // 500 ms later. Clearing the timers on every camera change is what cancels stale
+  // work — a drag never queues a resample per frame.
+  const exploreWindowRef = useRef<ViewWindow | undefined>(undefined)
+  const sharpTimer = useRef<number | null>(null)
+  useEffect(() => {
+    if (!exploreActive) {
+      exploreWindowRef.current = undefined
+      setExploreWindow(undefined)
+      setExploreSharp(false)
+      return undefined
+    }
+    const timer = window.setTimeout(() => {
+      const next = visibleWindow(cameraRef.current, aspectRef.current)
+      const previous = exploreWindowRef.current
+      if (previous && windowSignature(previous) === windowSignature(next)) return
+      exploreWindowRef.current = next
+      setExploreSharp(false)
+      setExploreWindow(next)
+      if (sharpTimer.current !== null) window.clearTimeout(sharpTimer.current)
+      sharpTimer.current = window.setTimeout(() => setExploreSharp(true), 500)
+    }, 140)
+    return () => window.clearTimeout(timer)
+  }, [camera, exploreActive])
+  useEffect(
+    () => () => {
+      if (sharpTimer.current !== null) window.clearTimeout(sharpTimer.current)
+    },
+    [],
   )
+
+  /**
+   * The single exit for a camera change.
+   *
+   * `fixed` mode holds the view inside the declared box. Every path — drag, wheel,
+   * pinch, keys, buttons, reset — goes through here, so that guarantee cannot be
+   * forgotten in one of them.
+   */
+  const commitCamera = (renderer: ThreeSceneRenderer) => {
+    const current = renderer.getCamera()
+    const next = definition.rangeMode === 'fixed'
+      ? clampCameraToRange(current, built.scene.range, aspectRef.current)
+      : current
+    if (next !== current) renderer.setCamera(next)
+    onCameraChange(next)
+  }
+
+  // Callbacks are read through a ref so a parent that re-creates them on each render
+  // cannot re-run the scene effect — that loop would reset the scene and the marker
+  // on every render and stall the card under it.
+  const sceneCallbacks = useRef({ onBuilt, onSlices, onConstructionReadouts, onCameraChange })
+  useEffect(() => {
+    sceneCallbacks.current = { onBuilt, onSlices, onConstructionReadouts, onCameraChange }
+  })
 
   useEffect(() => {
     const renderer = rendererRef.current
@@ -173,10 +288,22 @@ export function Graph3DCanvas({
     // finished loading is still drawn: the renderer does not exist until it is ready.
     renderer.setScene(built.scene)
     renderer.setMarker(null)
-    onBuilt?.(built.stats)
-    onConstructionReadouts?.(built.constructionReadouts)
-    onSlices?.(built.slices)
-  }, [built, status, onBuilt, onSlices, onConstructionReadouts])
+    const callbacks = sceneCallbacks.current
+    callbacks.onBuilt?.(built.stats)
+    callbacks.onConstructionReadouts?.(built.constructionReadouts)
+    callbacks.onSlices?.(built.slices)
+    // `auto` opens fitted to what is defined, once per definition — a later rebuild
+    // (a parameter moving, an explore resample) must not yank the camera back.
+    if (definition.rangeMode === 'auto') {
+      const version = definitionVersion(definition)
+      if (autoFittedRef.current !== version) {
+        autoFittedRef.current = version
+        const fitted = fitToRange(built.scene.range, renderer.getCamera())
+        renderer.setCamera(fitted)
+        callbacks.onCameraChange(fitted)
+      }
+    }
+  }, [built, status, definition])
 
   // --- camera -------------------------------------------------------------
   useEffect(() => {
@@ -189,6 +316,7 @@ export function Graph3DCanvas({
     if (!host || typeof ResizeObserver === 'undefined') return undefined
     const observer = new ResizeObserver(() => {
       const rect = host.getBoundingClientRect()
+      aspectRef.current = rect.width / Math.max(1, rect.height)
       rendererRef.current?.resize(rect.width, rect.height)
     })
     observer.observe(host)
@@ -203,9 +331,41 @@ export function Graph3DCanvas({
     travel: number
   } | null>(null)
 
+  /**
+   * Two-pointer pinch zoom (and two-finger pan).
+   *
+   * A one-finger drag orbits, so the gesture only becomes a pinch when a second
+   * pointer joins. The pinch drives the same `zoom` method as the wheel and the
+   * buttons, and the midpoint drift pans, which is how a trackpad-style two-finger
+   * move reads on a touchscreen.
+   */
+  const pinchRef = useRef<{
+    pointers: Map<number, { x: number; y: number }>
+    startDistance: number
+    startMidpoint: { x: number; y: number }
+  } | null>(null)
+
+  const pinchPointers = useRef(new Map<number, { x: number; y: number }>())
+
+  const beginPinchIfTwo = () => {
+    const pointers = pinchPointers.current
+    if (pointers.size < 2) return
+    const [first, second] = [...pointers.values()]
+    pinchRef.current = {
+      pointers,
+      startDistance: Math.hypot(second.x - first.x, second.y - first.y) || 1,
+      startMidpoint: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
+    }
+    // The one-finger orbit gesture must not also run underneath the pinch.
+    dragRef.current = null
+  }
+
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     // Never let a camera gesture reach Excalidraw.
     event.stopPropagation()
+    pinchPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    beginPinchIfTwo()
+    if (pinchRef.current) return
     const mode = event.shiftKey || event.button === 1 || event.button === 2 ? 'pan' : 'orbit'
     dragRef.current = { mode, startX: event.clientX, startY: event.clientY, travel: 0 }
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -213,8 +373,38 @@ export function Graph3DCanvas({
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const pinch = pinchRef.current
+    if (pinch) {
+      event.stopPropagation()
+      if (pinch.pointers.has(event.pointerId)) {
+        pinch.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      }
+      const [first, second] = [...pinch.pointers.values()]
+      if (!first || !second) return
+      const renderer = rendererRef.current
+      if (!renderer) return
+      const distance = Math.hypot(second.x - first.x, second.y - first.y) || 1
+      // ratio > 1 means the fingers spread: that zooms *in*, so the factor is
+      // inverted the same way the wheel's deltaY is.
+      renderer.zoom(pinch.startDistance / distance)
+      const mid = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 }
+      renderer.pan(mid.x - pinch.startMidpoint.x, mid.y - pinch.startMidpoint.y)
+      pinch.startDistance = distance
+      pinch.startMidpoint = mid
+      commitCamera(renderer)
+      return
+    }
     const drag = dragRef.current
-    if (!drag) return
+    if (!drag) {
+      // Resting pointer: inspect what is underneath, throttled. `stopPropagation`
+      // is deliberately skipped here — a hover is not a camera gesture and must
+      // not swallow the board's pointermove.
+      hoverPoint.current = { x: event.clientX, y: event.clientY }
+      if (hoverTimer.current === null) {
+        hoverTimer.current = window.setTimeout(flushHover, 60)
+      }
+      return
+    }
     event.stopPropagation()
     const dx = event.clientX - drag.startX
     const dy = event.clientY - drag.startY
@@ -226,10 +416,49 @@ export function Graph3DCanvas({
     if (!renderer) return
     if (drag.mode === 'pan') renderer.pan(dx, dy)
     else renderer.orbit(-dx * 0.01, -dy * 0.01)
-    onCameraChange(renderer.getCamera())
+    commitCamera(renderer)
+  }
+
+  /** The readout text for a hit, or null when the hit has no defined height. */
+  const describeHit = (hit: PickHit): { text: string; point: { x: number; y: number; z: number } } | null => {
+    const { x, y } = hit.point
+    const isField = hit.kind === 'surface' || hit.kind === 'plane'
+    const height = isField ? built.heightAt(hit.objectId, x, y) : hit.point.z
+    if (height === null) return null
+    const label = hit.kind === 'surface' ? 'Surface sample' : hit.kind === 'plane' ? 'Plane sample'
+      : hit.kind === 'point' ? 'Point' : hit.objectId.startsWith('slice:') ? 'Cross-section' : 'Curve'
+    return {
+      text: `${label} ≈ (${formatCoordinate(x)}, ${formatCoordinate(y)}, ${formatCoordinate(height)})`,
+      point: { x, y, z: height },
+    }
+  }
+
+  const showReadout = (
+    renderer: ThreeSceneRenderer,
+    text: string,
+    point: { x: number; y: number; z: number },
+    pinned: boolean,
+  ) => {
+    const projected = renderer.project(point)
+    const rect = hostRef.current?.getBoundingClientRect()
+    setReadout({
+      text,
+      scene: built,
+      pinned,
+      x: projected.x - (rect?.left ?? 0),
+      y: projected.y - (rect?.top ?? 0),
+    })
   }
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    pinchPointers.current.delete(event.pointerId)
+    if (pinchRef.current) {
+      // End the pinch only when fewer than two fingers remain, so a wobble that
+      // momentarily lifts one finger does not fire the tap-pick underneath.
+      if (pinchPointers.current.size < 2) pinchRef.current = null
+      event.stopPropagation()
+      return
+    }
     const drag = dragRef.current
     dragRef.current = null
     event.stopPropagation()
@@ -238,35 +467,64 @@ export function Graph3DCanvas({
     const renderer = rendererRef.current
     if (!renderer) return
     const hit = renderer.pick(event.clientX, event.clientY)
-    if (!hit) {
+    const described = hit ? describeHit(hit) : null
+    if (!hit || !described) {
       // Empty background is not a point. The M8.1 contract is explicit about this.
       renderer.setMarker(null)
       setReadout(null)
       onPick(null)
       return
     }
-    const { x, y } = hit.point
-    const isField = hit.kind === 'surface' || hit.kind === 'plane'
-    const height = isField ? built.heightAt(hit.objectId, x, y) : hit.point.z
-    if (height === null) {
-      renderer.setMarker(null)
-      setReadout(null)
-      onPick(null)
-      return
-    }
-    const label = hit.kind === 'surface' ? 'Surface sample' : hit.kind === 'plane' ? 'Plane sample'
-      : hit.kind === 'point' ? 'Point' : hit.objectId.startsWith('slice:') ? 'Cross-section' : 'Curve'
     renderer.setMarker(hit.point)
-    const projected = renderer.project(hit.point)
-    const rect = hostRef.current?.getBoundingClientRect()
-    setReadout({
-      text: `${label} ≈ (${formatCoordinate(x)}, ${formatCoordinate(y)}, ${formatCoordinate(height)})`,
-      scene: built,
-      x: projected.x - (rect?.left ?? 0),
-      y: projected.y - (rect?.top ?? 0),
-    })
+    showReadout(renderer, described.text, described.point, true)
     onPick(hit)
   }
+
+  /**
+   * Hover inspection (M8.U2): a throttled pick under a resting pointer.
+   *
+   * Throttled rather than per-move because a raycast against a 120×120 sampled
+   * surface is not a per-frame operation, and because an announcement per pointer
+   * sample would flood a screen reader. Never during an orbit or a pinch: the
+   * camera is moving, so the pointer is not asking a question.
+   */
+  const flushHover = useCallback(() => {
+    hoverTimer.current = null
+    if (dragRef.current || pinchRef.current) return
+    const renderer = rendererRef.current
+    const at = hoverPoint.current
+    if (!renderer || !at) return
+    const hit = renderer.pick(at.x, at.y)
+    const described = hit ? describeHit(hit) : null
+    if (!hit || !described) {
+      setReadout((current) => (current?.pinned ? current : null))
+      return
+    }
+    showReadout(renderer, described.text, described.point, false)
+    // describeHit/showReadout read the current scene; the pointer handler is
+    // re-created when the scene changes, so this closure is never stale by more
+    // than one debounce interval.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [built, definition])
+
+  // The keyboard cursor's readout follows the scene: a parameter change or an
+  // explore resample can move the height under it, and a stale number would be a
+  // wrong number.
+  useEffect(() => {
+    if (!keyboardCursor) return
+    const renderer = rendererRef.current
+    if (!renderer) return
+    const surface = definition.objects.find((object) => object.kind === 'surface')
+    const height = surface ? built.heightAt(surface.id, keyboardCursor.x, keyboardCursor.y) : null
+    const text = height === null
+      ? `No defined height at (${formatCoordinate(keyboardCursor.x)}, ${formatCoordinate(keyboardCursor.y)})`
+      : `Surface sample ≈ (${formatCoordinate(keyboardCursor.x)}, ${formatCoordinate(keyboardCursor.y)}, ${formatCoordinate(height)})`
+    const point = { x: keyboardCursor.x, y: keyboardCursor.y, z: height ?? 0 }
+    renderer.setMarker(height === null ? null : point)
+    showReadout(renderer, text, point, true)
+    // `showReadout` closes over `built`, which is in the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyboardCursor, built, definition])
 
   /**
    * Zoom on wheel, attached natively with `passive: false`.
@@ -285,7 +543,7 @@ export function Graph3DCanvas({
       const renderer = rendererRef.current
       if (!renderer) return
       renderer.zoom(event.deltaY > 0 ? 1.12 : 1 / 1.12)
-      onCameraChange(renderer.getCamera())
+      commitCamera(renderer)
     }
     host.addEventListener('wheel', handle, { passive: false })
     return () => host.removeEventListener('wheel', handle)
@@ -295,7 +553,49 @@ export function Graph3DCanvas({
     const renderer = rendererRef.current
     if (!renderer) return
     const step = event.shiftKey ? 0.2 : 0.08
+    // Keyboard inspection (M8.U2). `i` puts a cursor at the camera target and the
+    // arrow keys then move it instead of the camera, so a keyboard user reaches the
+    // same coordinates a pointer hover does. Escape leaves it before it clears a pin.
+    if (event.key === 'i' || event.key === 'I') {
+      event.preventDefault()
+      event.stopPropagation()
+      const camera = cameraRef.current
+      setKeyboardCursor((current) =>
+        current ? null : { x: camera.target[0], y: camera.target[1] },
+      )
+      return
+    }
+    if (keyboardCursor) {
+      const reach = Math.max(0.5, (definition.range.x.max - definition.range.x.min) / 20)
+      const move = event.shiftKey ? reach * 5 : reach
+      const deltas: Record<string, [number, number]> = {
+        ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        setKeyboardCursor(null)
+        renderer.setMarker(null)
+        setReadout(null)
+        return
+      }
+      const delta = deltas[event.key]
+      if (delta) {
+        event.preventDefault()
+        event.stopPropagation()
+        setKeyboardCursor((current) =>
+          current ? { x: current.x + delta[0] * move, y: current.y + delta[1] * move } : current,
+        )
+        return
+      }
+    }
     switch (event.key) {
+      case 'Escape':
+        // A pinned inspection leaves with Escape before anything else does.
+        renderer.setMarker(null)
+        setReadout(null)
+        onPick(null)
+        return
       case 'ArrowLeft':
         renderer.orbit(-step, 0)
         break
@@ -323,7 +623,7 @@ export function Graph3DCanvas({
     }
     event.preventDefault()
     event.stopPropagation()
-    onCameraChange(renderer.getCamera())
+    commitCamera(renderer)
   }
 
   useImperativeHandle(
@@ -333,31 +633,31 @@ export function Graph3DCanvas({
         const renderer = rendererRef.current
         if (!renderer) return
         renderer.setNamedView(view)
-        onCameraChange(renderer.getCamera())
+        commitCamera(renderer)
       },
       setProjection: (projection) => {
         const renderer = rendererRef.current
         if (!renderer) return
         renderer.setProjection(projection)
-        onCameraChange(renderer.getCamera())
+        commitCamera(renderer)
       },
       resetCamera: () => {
         const renderer = rendererRef.current
         if (!renderer) return
         renderer.resetCamera(DEFAULT_CAMERA)
-        onCameraChange(renderer.getCamera())
+        commitCamera(renderer)
       },
       zoomBy: (factor) => {
         const renderer = rendererRef.current
         if (!renderer) return
         renderer.zoom(factor)
-        onCameraChange(renderer.getCamera())
+        commitCamera(renderer)
       },
       fitToScene: () => {
         const renderer = rendererRef.current
         if (!renderer) return
         renderer.fitToScene()
-        onCameraChange(renderer.getCamera())
+        commitCamera(renderer)
       },
       capture: (scale) => rendererRef.current?.capture(scale) ?? null,
       camera: () => cameraRef.current,
@@ -373,7 +673,7 @@ export function Graph3DCanvas({
       className="graph3d-viewport"
       ref={hostRef}
       role="application"
-      aria-label="3D graph. Arrow keys rotate, plus and minus zoom, 0 resets."
+      aria-label="3D graph. Arrow keys rotate, plus and minus zoom, 0 resets, i inspects coordinates."
       tabIndex={0}
       data-graph3d-status={status}
       data-graph3d-view={activeView ?? 'free'}
@@ -393,7 +693,12 @@ export function Graph3DCanvas({
         </div>
       )}
       {readout?.scene === built && (
-        <div className="graph3d-readout" role="status" style={{ left: readout.x, top: readout.y }}>
+        <div
+          className={`graph3d-readout${readout.pinned ? '' : ' is-hover'}`}
+          role={readout.pinned ? 'status' : undefined}
+          aria-hidden={readout.pinned ? undefined : true}
+          style={{ left: readout.x, top: readout.y }}
+        >
           {readout.text}
         </div>
       )}
