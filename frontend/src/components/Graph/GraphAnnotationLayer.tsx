@@ -15,6 +15,7 @@ import {
 } from '../../graph/annotations.ts'
 import type { AnnotationDraft, AnnotationKind, GraphAnnotation, GraphView } from '../../types/graph.ts'
 import type { HighlightStroke } from '../../types/board.ts'
+import { LASER_TRAIL_LIFETIME_MS, laserTrailPath } from '../Whiteboard/laserTrail.ts'
 
 /**
  * Every tool a teacher can hold over a graph.
@@ -90,7 +91,6 @@ interface LaserPoint extends LocalPoint {
   at: number
 }
 
-const LASER_LIFETIME_MS = 450
 const LASER_TICK_MS = 90
 
 /**
@@ -146,6 +146,29 @@ export function GraphAnnotationLayer({
   const [laser, setLaser] = useState<LaserPoint[]>([])
   const [pendingText, setPendingText] = useState<{ at: LocalPoint; value: string } | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
+  const laserPathRef = useRef<SVGPathElement>(null)
+  const laserRef = useRef(laser)
+  useLayoutEffect(() => {
+    laserRef.current = laser
+  }, [laser])
+
+  // The trail is repainted every frame — streamline, taper and eased fade —
+  // so the gesture keeps the fluid look the native canvas used to give it.
+  useEffect(() => {
+    if (laser.length === 0) {
+      laserPathRef.current?.removeAttribute('d')
+      return undefined
+    }
+    let frame = window.requestAnimationFrame(function draw() {
+      const points = laserRef.current
+      laserPathRef.current?.setAttribute(
+        'd',
+        points.length > 1 ? laserTrailPath(points, Date.now()) : '',
+      )
+      if (points.length > 0) frame = window.requestAnimationFrame(draw)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [laser.length])
 
   /**
    * Highlighter mode is the participant path.
@@ -181,7 +204,7 @@ export function GraphAnnotationLayer({
   useEffect(() => {
     if (laser.length === 0) return undefined
     const timer = window.setInterval(() => {
-      const cutoff = Date.now() - LASER_LIFETIME_MS
+      const cutoff = Date.now() - LASER_TRAIL_LIFETIME_MS
       setLaser((points) => {
         const next = points.filter((point) => point.at >= cutoff)
         return next.length === points.length ? points : next
@@ -485,15 +508,7 @@ export function GraphAnnotationLayer({
         ) : null}
 
         {laser.length > 0 ? (
-          <polyline
-            points={laser.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ')}
-            fill="none"
-            stroke={color}
-            strokeWidth={5}
-            strokeOpacity={0.7}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <path ref={laserPathRef} data-laser-trail="true" fill={color} />
         ) : null}
       </svg>
 
