@@ -115,13 +115,27 @@ describe('sampler: reported 10000*x discontinuity', () => {
 })
 
 describe('sampler: poles are never joined', () => {
+  // `tan(x)` has a pole at x = π/2 + kπ. Over [-30, 30] those are k = -10 … 9:
+  // -29.845 (k=-10) through +29.845 (k=9), i.e. 20 poles inside the view.
+  // A sampler that breaks at every pole therefore emits poleCount + 1 = 21 runs,
+  // not 19. Derived analytically, not copied from the sampler's output.
+  const tanPolesIn = (xMin: number, xMax: number) => {
+    let count = 0
+    for (let k = -256; k <= 256; k++) {
+      const pole = Math.PI / 2 + k * Math.PI
+      if (pole > xMin && pole < xMax) count++
+    }
+    return count
+  }
+
   const cases: Array<[string, GraphView, number]> = [
     ['1/x default view', view(), 2],
     ['tan(x) default view', view(), 7],
     ['1/x tall view', view({ yMin: -1000, yMax: 1000 }), 2],
     ['tan(x) tall view', view({ yMin: -1000, yMax: 1000 }), 7],
     ['1/x short view', view({ yMin: -0.5, yMax: 0.5 }), 2],
-    ['tan(x) wide x', view({ xMin: -30, xMax: 30 }), 19],
+    // 20 poles in [-30, 30] → 21 runs; derived above, not copied from output.
+    ['tan(x) wide x', view({ xMin: -30, xMax: 30 }), tanPolesIn(-30, 30) + 1],
   ]
 
   it.each(cases)('%s', (label, v, expectedRuns) => {

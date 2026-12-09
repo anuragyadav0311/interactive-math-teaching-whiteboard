@@ -18,18 +18,24 @@ cd backend
 
 ## These are not part of the product suite, on purpose
 
-Several probes **assert the correct behaviour and therefore fail**. That is the finding,
-not a broken probe: each failure is a confirmed defect in the renderer.
+Several probes **asserted the correct behaviour and therefore failed** at audit time.
+That was the finding, not a broken probe: each failure was a confirmed defect in the
+renderer, fixed by the M8.C3.x/M8.U batches. Every assertion is now a regression guard.
 
-They live outside `frontend/src/**` so `npm test` and CI never collect them. An audit
-batch must not turn the build red, and it must not weaken an assertion to get green — so
-the probes stay here, excluded, and become the acceptance tests for the fix batches.
+**They are mandatory CI gates** (M8.U6): the frontend job runs
+`npx vitest run --config ../docs/audits/diagnostics/vitest.audit.config.ts` and
+`node docs/audits/m8-math-regressions.mjs`; the backend job runs
+`python docs/audits/m8-backend-regressions.py`. They must stay green, and an assertion
+must never be weakened to get green — it must be derived from the mathematics, as with
+the `tan(x)` pole count (`21` runs over `[-30, 30]`, `π/2 + kπ` for k = −10…9).
 
-| File | Failing assertions | Finding |
+Current status — **all 55 vitest probes pass**:
+
+| File | Failing assertions at audit time | Finding |
 | --- | --- | --- |
-| `sampler.diag.ts` | 5 | P1-01, P1-02, P1-03, P2-01 |
-| `graph3d.diag.ts` | 4 | P1-04, P1-05 |
-| `edgeCases.diag.ts` | 8 | P1-01, P1-02, P1-06, P2-01, P2-02, P2-03 |
+| `sampler.diag.ts` | 5 (0 now) | P1-01, P1-02, P1-03, P2-01 |
+| `graph3d.diag.ts` | 4 (0 now) | P1-04, P1-05 |
+| `edgeCases.diag.ts` | 8 (0 now) | P1-01, P1-02, P1-06, P2-01, P2-02, P2-03 |
 | `picking.diag.ts` | 0 | confirms picking is accurate |
 | `crossSection.diag.ts` | 0 | confirms exact slices and level sets are numerically correct |
 | `meshPicking.diag.ts` | 0 | measures the mesh-vs-surface gap (P2-05) |
