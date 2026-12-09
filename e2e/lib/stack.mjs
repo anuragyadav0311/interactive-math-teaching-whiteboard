@@ -93,7 +93,7 @@ export class Stack {
     this.student = null
   }
 
-  async start() {
+  async start({ frontendMode = 'dev' } = {}) {
     this.runDir = createRunDirectory()
     const apiPort = await freePort()
     const webPort = await freePort()
@@ -128,23 +128,50 @@ export class Stack {
     // between the harness and the server: killing npm leaves vite orphaned, and
     // an orphan holding the inherited stdio pipe keeps this process alive after
     // the suite has finished — which looks exactly like a hang.
+    const viteBin = join(FRONTEND_DIR, 'node_modules', 'vite', 'bin', 'vite.js')
+    const viteArgs = ['--host', '127.0.0.1', '--port', String(webPort), '--strictPort']
+    let serveLabel = 'frontend dev server'
+    if (frontendMode === 'preview') {
+      // Performance numbers must come from the production bundle, not from
+      // React's development build and unbundled modules. Rebuild here with this
+      // run's API URL baked in (M8.U6: reproducible rendering benchmarks).
+      const distDir = join(this.runDir, 'dist')
+      const build = spawnLogged(
+        process.execPath,
+        [viteBin, 'build', '--outDir', distDir],
+        { cwd: FRONTEND_DIR, env: { VITE_API_URL: this.apiUrl } },
+      )
+      await new Promise((resolveBuild, rejectBuild) => {
+        build.on('exit', (code) =>
+          code === 0
+            ? resolveBuild()
+            : rejectBuild(new Error(`frontend build failed: ${build.tail()}`)),
+        )
+      })
+      viteArgs.unshift('preview', '--outDir', distDir)
+      // The command lock also applies to `preview` while the user's own dev
+      // server runs; same isolation argument as the dev path below.
+      viteArgs.push('--bypass-lock')
+      serveLabel = 'frontend preview server'
+    } else {
+      viteArgs.unshift('dev')
+      // Vite 8 refuses to start a second dev server for the same project
+      // while another one runs (its command lock). This stack is isolated
+      // by construction — its own port, backend and database — so the lock
+      // protects nothing here and would make the suite fail whenever a
+      // developer's own preview is running. (M8.U6)
+      viteArgs.push('--bypass-lock')
+    }
     const frontend = spawnLogged(
       process.execPath,
-      [
-        join(FRONTEND_DIR, 'node_modules', 'vite', 'bin', 'vite.js'),
-        '--host',
-        '127.0.0.1',
-        '--port',
-        String(webPort),
-        '--strictPort',
-      ],
+      [viteBin, ...viteArgs],
       {
         cwd: FRONTEND_DIR,
         env: { VITE_API_URL: this.apiUrl },
       },
     )
     this.children.push({ name: 'frontend', child: frontend })
-    await waitForHttp(this.webUrl, { label: 'frontend dev server' })
+    await waitForHttp(this.webUrl, { label: serveLabel })
 
     return this
   }

@@ -16,6 +16,12 @@ import { createDefaultScene3D, type Scene3DSpec } from './spec.ts'
  * accidentally became per-pixel, or a resolution cap that stopped applying — not to
  * police a few milliseconds.
  *
+ * Each measurement is the **fastest of repeated runs**. A single reading is dominated
+ * by noise this process cannot control — a GC pause, the scheduler, other suites
+ * sharing the machine — and every one of those only ever *adds* time, so the minimum
+ * is a cheap, stable estimate of the work itself. (M8.U6 saw 93 ms of process CPU
+ * time for a build that costs ~8 ms, because a pause inside the same process counted.)
+ *
  * Measured on this machine: a 96² surface builds in ~2-4 ms, three of them in ~8 ms.
  */
 
@@ -37,9 +43,16 @@ function surface(id: string, resolution: number, expression = 'x^2 + y^2') {
 }
 
 function time(build: () => void): number {
-  const started = performance.now()
-  build()
-  return performance.now() - started
+  // Fastest of nine runs: interruptions only ever add time, so the minimum tracks
+  // the build cost even on a loaded machine or right after a GC.
+  let best = Number.POSITIVE_INFINITY
+  for (let run = 0; run < 9; run += 1) {
+    const start = performance.now()
+    build()
+    const elapsed = performance.now() - start
+    if (elapsed < best) best = elapsed
+  }
+  return best
 }
 
 describe('scene build budgets', () => {

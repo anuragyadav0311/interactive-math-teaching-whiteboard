@@ -199,7 +199,7 @@ window.__g = {
     return svg ? svg.querySelectorAll('polyline').length : 0
   },
   toolButton(label) {
-    return Array.from(document.querySelectorAll('.graph-tool-btn')).find(
+    return Array.from(document.querySelectorAll('.board-toolbar button[aria-label]')).find(
       (node) => node.getAttribute('aria-label') === label,
     ) || null
   },
@@ -209,21 +209,14 @@ window.__g = {
     button.click()
     return true
   },
-  annotateToggle() {
-    const card = this.card()
-    if (!card) return false
-    const button = Array.from(card.querySelectorAll('button')).find(
-      (node) => (node.getAttribute('aria-label') || '').startsWith('Annotate graph') ||
-                (node.getAttribute('aria-label') || '').startsWith('Stop annotating'),
-    )
-    if (!button) return false
-    button.click()
-    return true
+  canDrawDurably() {
+    // M8.U4 removed the per-card annotate toggle; write authority is now visible
+    // as the one toolbar's durable tools being enabled.
+    const pen = document.querySelector('.board-toolbar button[aria-label="Pen"]')
+    return Boolean(pen && !pen.disabled)
   },
-  hasAnnotateToggle() {
-    const card = this.card()
-    if (!card) return false
-    return Boolean(card.querySelector('button[aria-label="Annotate graph"], button[aria-label="Stop annotating graph"]'))
+  leaveAnnotating() {
+    return document.querySelector('.board-toolbar button[aria-label="Hand (pan and orbit)"]')?.click() !== undefined
   },
 }
 true
@@ -422,15 +415,33 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await teacher.waitFor('window.__g.toolButton("Laser pointer").getAttribute("aria-pressed") === "true"', { label: 'laser mode' })
   const laserFrom = await teacher.evaluate('window.__g.at(0.4, 0.6)')
   const laserTo = await teacher.evaluate('window.__g.at(0.65, 0.45)')
-  await teacher.drag(laserFrom, laserTo, 6)
+  // Read the trail between press and release: the laser fades on a short timer,
+  // and a slow CDP round trip after a finished drag can outlive it (M8.U6 saw a
+  // completed drag read back as 0 lines on this checkout).
+  await teacher.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed', x: laserFrom.x, y: laserFrom.y, button: 'left', clickCount: 1,
+  })
+  await teacher.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved', x: laserTo.x, y: laserTo.y, button: 'left',
+  })
   const laserSeen = await teacher.evaluate('window.__g.laserLines()')
+  const laserState = await teacher.evaluate(`JSON.stringify({
+    layers: document.querySelectorAll('.graph-annotation-svg').length,
+    drawing: Boolean(document.querySelector('.graph-annotation-svg.is-drawing')),
+    pressed: document.querySelector('.board-toolbar button[aria-label="Laser pointer"]')?.getAttribute('aria-pressed'),
+    canvas: Boolean(document.querySelector('canvas.excalidraw__canvas.interactive')),
+    element: document.elementFromPoint(${laserFrom.x}, ${laserFrom.y})?.getAttribute('class') || '',
+  })`)
+  await teacher.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased', x: laserTo.x, y: laserTo.y, button: 'left', clickCount: 1,
+  })
   await teacher.waitFor('window.__g.laserLines() === 0', { label: 'the temporary laser fades' })
   const laserGone = await teacher.evaluate('window.__g.laserLines()')
   const afterLaser = await teacher.evaluate('window.__g.annotations().length')
   report.check(
     'the laser draws above the graph and is not stored',
     laserButton === true && laserSeen > 0 && laserGone === 0 && afterLaser === beforeLaser,
-    `trail ${laserSeen} line(s) → ${laserGone} after fading; marks ${beforeLaser} → ${afterLaser}`,
+    `trail ${laserSeen} line(s) → ${laserGone} after fading; marks ${beforeLaser} → ${afterLaser}; state ${laserState}`,
   )
 
   // -------------------------------------------- 9. the other tools draw
@@ -457,7 +468,7 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
       return mark ? { id: mark.id, path: mark.path, xTicks: window.__g.xTicks() } : null
     })()
   `)
-  await teacher.evaluate('window.__g.annotateToggle()')
+  await teacher.evaluate('window.__g.leaveAnnotating()')
   await sleep(200)
   await dragPlot(teacher, { fx: 0.5, fy: 0.5 }, { fx: 0.62, fy: 0.44 })
   await sleep(400)
@@ -534,16 +545,22 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
 
   // ---------------------------- 12. a participant cannot draw durable marks
   const studentControls = await student.evaluate(`
-    (() => ({
-      annotateToggle: window.__g.hasAnnotateToggle(),
-      toolstrip: document.querySelectorAll('.graph-tool-btn').length,
-      editable: (window.__g.card() || {}).className?.includes('is-editable') || false,
-    }))()
+    (() => {
+      const durable = ['Pen', 'Line', 'Arrow', 'Rectangle', 'Ellipse', 'Text']
+      const buttons = Array.from(document.querySelectorAll('.board-toolbar button[aria-label]'))
+        .filter((node) => durable.includes(node.getAttribute('aria-label')))
+      return {
+        canDrawDurably: window.__g.canDrawDurably(),
+        durableTools: buttons.length,
+        durableToolsDisabled: buttons.length > 0 && buttons.every((node) => node.disabled),
+        editable: (window.__g.card() || {}).className?.includes('is-editable') || false,
+      }
+    })()
   `)
   report.check(
     'a participant cannot draw durable marks',
-    studentControls.annotateToggle === false &&
-      studentControls.toolstrip === 0 &&
+    studentControls.canDrawDurably === false &&
+      studentControls.durableToolsDisabled === true &&
       studentControls.editable === false,
     JSON.stringify(studentControls),
   )
@@ -666,6 +683,15 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
 async function checkNativeBoardLaser(student, report) {
   // Chromium can defer the native trail's animation frames in an inactive tab.
   await student.send('Page.bringToFront')
+  // A reader now points with the shared toolbar's Laser pointer (M8.U4); the
+  // board's native pointer layer is what they see, so select it first.
+  await student.evaluate(
+    `document.querySelector('.board-toolbar button[aria-label="Laser pointer"]')?.click()`,
+  )
+  await student.waitFor("document.querySelector('.whiteboard.is-pointer-mode') !== null", {
+    label: 'the reader board returns to pointer mode for the laser',
+    timeoutMs: 10_000,
+  })
   await student.waitFor("document.visibilityState === 'visible' && document.hasFocus()", {
     label: 'the participant tab can render native animation frames',
   })
@@ -828,7 +854,7 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   })
   await student.evaluate(`document.querySelector('[aria-label="2D Board"]')?.click()`)
   await student.evaluate(SET_VALUE)
-  await student.waitFor('window.__g.hasAnnotateToggle()', { label: 'participant can write annotations' })
+  await student.waitFor('window.__g.canDrawDurably()', { label: 'participant can write annotations' })
   await drawText(student, 'Participant label', { fx: 0.69, fy: 0.69 })
   const id = await teacher.waitFor(`window.__g.annotations().find((mark) => mark.path === 'Participant label')?.id`, {
     label: 'the host sees the participant’s independently created mark',
@@ -893,7 +919,7 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   await student.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await student.evaluate(HELPERS)
   await student.waitFor(hasText(id, 'Confirmed host edit'), { label: 'the participant reconnects to the canonical mark' })
-  await student.waitFor('window.__g.hasAnnotateToggle()', { label: 'write authority restored on reconnect' })
+  await student.waitFor('window.__g.canDrawDurably()', { label: 'write authority restored on reconnect' })
   await ensureAnnotating(student)
   await student.evaluate('window.__g.clickTool("Eraser")')
   await student.waitFor('window.__g.toolButton("Eraser")?.getAttribute("aria-pressed") === "true"', { label: 'the eraser is active' })
@@ -911,7 +937,7 @@ async function checkRevokedGesture(teacher, student, stack, room, teacherToken, 
     { token: teacherToken, body: { can_write: canWrite } })
   await changeWrite(true)
   await student.evaluate('document.querySelector(\'[aria-label="2D Board"]\')?.click()')
-  await student.waitFor('window.__g.hasAnnotateToggle()', { label: 'participant write grant' })
+  await student.waitFor('window.__g.canDrawDurably()', { label: 'participant write grant' })
   await ensureAnnotating(student)
   await student.evaluate('window.__g.clickTool("Pen")')
   await student.waitFor('window.__g.toolButton("Pen")?.getAttribute("aria-pressed") === "true"', { label: 'participant pen mode' })
@@ -929,10 +955,12 @@ async function checkRevokedGesture(teacher, student, stack, room, teacherToken, 
 }
 
 async function checkBoardInk(teacher, report) {
-  if (await teacher.evaluate('document.querySelector(".graph-toolstrip") !== null')) {
-    await teacher.evaluate('window.__g.annotateToggle()')
+  // Leave graph annotation first: the primary toolbar's Pen has to route through
+  // the plot as board ink, not as a graph mark.
+  if (await teacher.evaluate("Boolean(document.querySelector('.graph-annotation-svg.is-drawing'))")) {
+    await teacher.evaluate('window.__g.leaveAnnotating()')
   }
-  await teacher.evaluate(`document.querySelector('[data-testid="toolbar-freedraw"]')?.click()`)
+  await teacher.evaluate(`document.querySelector('.board-toolbar button[aria-label="Pen"]')?.click()`)
   await teacher.waitFor('document.querySelector(".graph-board-layer.is-board-ink") !== null', { label: 'board pen routes through the plot' })
   const positions = await teacher.evaluate(`(() => {
     const plot = document.querySelector(".graph-annotation-svg").getBoundingClientRect()
@@ -1116,21 +1144,22 @@ async function waitForPin(page) {
 }
 
 /**
- * Turn on the card's drawing mode and wait for the tool strip.
+ * Put the one toolbar's pen on the card and wait for the plot to take it.
  *
- * The wait is not incidental. Clicking the toggle only schedules a React update,
- * so the strip does not exist in the same evaluation — a helper that checked for
- * it immediately would silently skip the first tool and the check that follows
- * would pass while proving nothing.
+ * The wait is not incidental. Clicking the tool only schedules a React update,
+ * so the drawing layer is not live in the same evaluation — a helper that
+ * checked immediately would silently skip the first tool and the check that
+ * follows would pass while proving nothing.
  */
 async function ensureAnnotating(page) {
-  const present = await page.evaluate("Boolean(document.querySelector('.graph-tool-btn'))")
+  const present = await page.evaluate("Boolean(document.querySelector('.graph-annotation-svg.is-drawing'))")
   if (present) return true
-  const toggled = await page.evaluate('window.__g.annotateToggle()')
-  if (!toggled) return false
+  // M8.U4 removed the per-card annotate toggle: the shared toolbar's Pen is the
+  // annotation tool, and the selected card takes it.
+  await page.evaluate(`document.querySelector('.board-toolbar button[aria-label="Pen"]')?.click()`)
   return page
-    .waitFor("document.querySelectorAll('.graph-tool-btn').length > 0", {
-      label: 'the annotation tool strip',
+    .waitFor("document.querySelector('.graph-annotation-svg.is-drawing') !== null", {
+      label: 'the graph takes the annotation tool',
       timeoutMs: 5_000,
     })
     .then(() => true)
@@ -1183,10 +1212,10 @@ async function drawMark(page, toolLabel, from, to) {
  */
 async function drawText(page, text, at) {
   if (!(await ensureAnnotating(page))) return false
-  const selected = await page.evaluate('window.__g.clickTool("Text label")')
+  const selected = await page.evaluate('window.__g.clickTool("Text")')
   if (!selected) return false
-  await page.waitFor('window.__g.toolButton("Text label")?.getAttribute("aria-pressed") === "true"', { label: 'text label mode' })
-  const point = await exposedPlotPoint(page, at, 'Text label')
+  await page.waitFor('window.__g.toolButton("Text")?.getAttribute("aria-pressed") === "true"', { label: 'text label mode' })
+  const point = await exposedPlotPoint(page, at, 'Text')
   await page.click(point.x, point.y)
   await page.waitFor("document.querySelector('.graph-annotation-text-input') !== null", {
     label: 'the label input',

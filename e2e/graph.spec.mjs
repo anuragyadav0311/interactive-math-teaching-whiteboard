@@ -524,7 +524,15 @@ async function produceStaleConflict(stack, teacherPage, roomCode, graphId, teach
   await stale.evaluate(SET_VALUE)
   await stale.waitFor(
     `window.__graphCards().some((card) => card.id === ${JSON.stringify(graphId)})`,
-    { label: 'the second tab to load the graph' },
+    {
+      label: 'the second tab to load the graph',
+      // A second tab pays the full dev-server module compile, and this checkout
+      // sits on an external disk: M8.U6 measured 11.7 s and 16.2 s wall for this
+      // wait on an idle machine (classroom navigation alone 5.7 s, each CDP
+      // evaluate ~1.3 s), so the 20 s default aborted the suite under load. The
+      // production bundle loads the same page in ~0.3 s (perf evidence §4).
+      timeoutMs: 60_000,
+    },
   )
 
   // The second tab goes deaf, then the first tab moves the graph forward.

@@ -400,9 +400,25 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     picked || 'no readout',
   )
 
-  // Empty background: the top-left corner of the viewport, well outside the surface
-  // and outside the axis furniture.
-  await click(page, { x: box.x + 12, y: box.y + 12 })
+  // Empty background: a point that is actually the canvas. The 3D annotation
+  // toolstrip is a real control pinned across the top of the viewport (inset
+  // 6px), open by default under the unified tool model, so "the top-left corner"
+  // is UI, not background. Pick a point the browser confirms is the canvas.
+  const emptyPoint = await page.evaluate(`
+    (() => {
+      const canvas = document.querySelector('[data-graph3d-card] canvas')
+      const rect = canvas.getBoundingClientRect()
+      const candidates = [[0.08, 0.9], [0.92, 0.9], [0.08, 0.6], [0.92, 0.6]]
+      for (const [fx, fy] of candidates) {
+        const x = rect.left + rect.width * fx
+        const y = rect.top + rect.height * fy
+        if (document.elementFromPoint(x, y) === canvas) return { x, y }
+      }
+      return null
+    })()
+  `)
+  report.check('an empty canvas point exists outside the toolstrip', emptyPoint !== null, JSON.stringify(emptyPoint))
+  if (emptyPoint) await click(page, emptyPoint)
   await sleep(150)
   const afterEmpty = await page.evaluate('window.__cards()[0].readout')
   report.check(

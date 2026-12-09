@@ -52,9 +52,12 @@ async function main() {
   const stack = new Stack()
   let ok = false
 
-  // A hard ceiling. The suite is expected to finish in a couple of minutes; if
-  // it does not, printing where it got to is far more useful than a job that
-  // sits on a runner until it is cancelled.
+  // A hard ceiling, not a spec: the suite is expected to finish in a few
+  // minutes, and the ceiling exists only to stop a hung runner from sitting
+  // forever. The original 8-minute ceiling aborted healthy runs on this
+  // external-disk checkout, where dev-server module compiles are roughly an
+  // order of magnitude slower than on an internal disk (M8.U6 measured a 5.7 s
+  // classroom navigation), so it is 20 minutes — still a hard kill, never a hang.
   const watchdog = setTimeout(() => {
     console.error('')
     console.error('Suite exceeded its time budget; dumping what each process said.')
@@ -63,12 +66,15 @@ async function main() {
       console.error((entry.child.tail?.() ?? '').slice(-3000))
     }
     process.exit(1)
-  }, 8 * 60 * 1000)
+  }, 20 * 60 * 1000)
   watchdog.unref?.()
 
   try {
     console.log('Starting backend, frontend and browser…')
-    await stack.start()
+    // Dev is the default because it catches Vite-time errors. `M8_E2E_FRONTEND=preview`
+    // runs the same checks against the built bundle, which is what a user loads and
+    // which removes the on-demand compile cost that dominates a slow disk.
+    await stack.start({ frontendMode: process.env.M8_E2E_FRONTEND === 'preview' ? 'preview' : 'dev' })
     console.log(`  backend  ${stack.apiUrl}`)
     console.log(`  frontend ${stack.webUrl}`)
 
