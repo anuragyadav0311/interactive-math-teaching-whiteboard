@@ -11,7 +11,7 @@ no schema, wire format, sequence, lease or projection code was modified.
 
 | Finding | Starting evidence | Implemented behaviour |
 | --- | --- | --- |
-| The board, each 2D card and each 3D scene each owned a tool selector | `BoardToolbar` held an Excalidraw tool plus a separate highlighter mode; `GraphCard` rendered `graph-toolstrip` with its own Select/Pen/Line/… buttons; `Graph3DAnnotationLayer` rendered Navigate / Draw on view / Draw on surface plus a second strip | One `TOOL_DEFINITIONS` list in `src/tools/drawingTools.ts` is the single vocabulary. `BoardToolbar` renders every tool once, and the per-card and per-scene strips were removed |
+| The board, each 2D card and each 3D scene each owned a tool selector | `BoardToolbar` held an Excalidraw tool plus a separate highlighter mode; `GraphCard` rendered `graph-toolstrip` with its own Select/Pen/Line/… buttons; `Graph3DAnnotationLayer` rendered Navigate / Draw on view / Draw on surface plus a second strip | One `TOOL_DEFINITIONS` list in `src/tools/drawingTools.ts` is the single vocabulary. `BoardToolbar` renders every tool once; the per-card and per-scene drawing strips were removed. The 2D card keeps its two icon buttons for graph-object edits (move/resize/definition) — a different history from drawing marks, labelled `Undo <edit>` |
 | Choosing an ordinary tool on a graph needed a second toolbar | A writer had to press a graph tool before a pen gesture was interpreted | `DrawingToolsProvider` (mounted around the classroom route in `App.tsx`) holds the selected tool, the 2D attachment (board or graph) and the 3D attachment (view or surface). The toolbar's contextual control sets them |
 | Undo was per surface | Each card carried its own Undo/Redo strip, and the board had none in the primary bar | One Undo/Redo in the toolbar acts on the last surface a gesture touched: graph marks go through the acknowledged annotation history, board strokes through the board's own stack |
 
@@ -28,9 +28,9 @@ no schema, wire format, sequence, lease or projection code was modified.
 
 | Gate | Command and result |
 | --- | --- |
-| Frontend unit tests | From `frontend`, `npx vitest run` — **65 files passed, 1486 tests passed** |
+| Frontend unit tests | From `frontend`, `npx vitest run` — **65 files passed, 1487 tests passed** |
 | Type check | From `frontend`, `npx tsc -b` — clean |
-| Lint | From `frontend`, `npx oxlint src` — **0 errors**, 5 pre-existing hook-dependency warnings |
+| Lint | From `frontend`, `npx oxlint src` — **0 errors**, 4 pre-existing hook/ref warnings |
 | Production build | From `frontend`, `npm run build` — built successfully |
 | Backend | From `backend`, `.venv/bin/python -m pytest -q` — **1186 passed, 18 skipped**, 6 warnings |
 
@@ -39,8 +39,10 @@ toolbar and pins the contract: every tool appears exactly once; board, 2D and 3D
 routing matches `boardToolFor`/`annotationToolFor`/`sceneToolFor`; the attachment
 control appears only with a selected graph and an active drawing tool; an
 unsupported attachment is disabled with a notice; exactly one Undo/Redo exists and
-names its target. Two assertions in `src/components/Graph/graphRendering.test.ts`
-that pinned the removed per-card undo strip were rewritten to pin its absence.
+names its target. The two per-card assertions in
+`src/components/Graph/graphRendering.test.ts` were kept verbatim: the graph-object
+undo pair stayed on the card (it is a different history from drawing marks), so
+those tests still hold without changes.
 
 ## Open
 

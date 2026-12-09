@@ -157,6 +157,8 @@ export function GraphCard({
   onNoteTarget,
   canUndo,
   canRedo,
+  undoLabel,
+  redoLabel,
   onUndo,
   onRedo,
   conflict,
@@ -465,6 +467,30 @@ export function GraphCard({
               onClick={() => onDelete(spec.id)}
             >
               ✕
+            </button>
+            {/*
+              Edits to the graph object itself (move, resize, definition) keep
+              their own history; the toolbar's Undo covers drawing marks.
+            */}
+            <button
+              type="button"
+              className="graph-mini-btn"
+              title={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Nothing to undo'}
+              aria-label={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Undo graph edit'}
+              disabled={!canUndo}
+              onClick={onUndo}
+            >
+              ↶
+            </button>
+            <button
+              type="button"
+              className="graph-mini-btn"
+              title={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Nothing to redo'}
+              aria-label={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Redo graph edit'}
+              disabled={!canRedo}
+              onClick={onRedo}
+            >
+              ↷
             </button>
           </div>
         ) : null}

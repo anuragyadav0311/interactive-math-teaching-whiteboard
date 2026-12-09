@@ -1273,6 +1273,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     adoptAnnotations,
     adoptServerGraph,
     finishAnnotationCommand,
+    setTool,
   ])
 
   const handleExcalidrawAPI = useCallback(
