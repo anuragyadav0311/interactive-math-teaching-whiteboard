@@ -152,10 +152,20 @@ export function BoardToolbar({
               {definition.id === 'select' ? <PointerIcon />
                 : definition.id === 'highlighter' ? <HighlighterIcon />
                   : <span aria-hidden="true">{definition.glyph}</span>}
+              {/* Readable at laptop width and up; the phone bar stays iconic. */}
+          <span className="tool-icon-label" aria-hidden="true">
+                {definition.id === 'select' ? '2D Board' : definition.label}
+              </span>
             </button>
           )
         })}
       </div>
+
+      <span className="board-toolbar-current" aria-live="polite">
+        {(TOOL_DEFINITIONS.find((entry) => entry.id === tool) ?? TOOL_DEFINITIONS[0]).id === 'select'
+          ? '2D Board'
+          : (TOOL_DEFINITIONS.find((entry) => entry.id === tool) ?? TOOL_DEFINITIONS[0]).label}
+      </span>
 
       <div className="board-toolbar-group" role="group" aria-label="History">
         <button type="button" className="btn btn-ghost btn-xs" disabled={!canUndo} onClick={onUndo}

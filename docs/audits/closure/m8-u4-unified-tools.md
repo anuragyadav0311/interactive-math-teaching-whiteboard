@@ -27,15 +27,17 @@ no schema, wire format, sequence, lease or projection code was modified.
 ## Verification
 
 Browser pass (`mcp__mlai__browser`) against a local API on a throwaway SQLite
-database, signed in as a room host: the classroom loaded at 390 × 844, 768 × 1024
-and 1440 × 900 with **no horizontal overflow, no clipped text, no low-contrast
-text and no page errors**. The primary bar rendered every tool once — `2D Board`,
-`Hand`, `Pen`, `Highlighter`, `Laser pointer`, `Line`, `Arrow`, `Rectangle`,
-`Ellipse`, `Text`, `Eraser` — plus `Undo`/`Redo`, and both `Pen` and
-`Laser pointer` could be selected. Two overlaps reported on desktop are
-Excalidraw's own zoom label over the canvas, not this bar. The `/dashboard` route
-also loads. The only console noise is `GET /rooms/<code>/lesson → 404`, which is
-the documented "no saved lesson yet" answer (the banner reads *Not saved yet*).
+database, signed in as a room host: the classroom loaded at 390 × 844 and
+1280 × 900 with **no horizontal overflow, no clipped text and no page errors**.
+The primary bar rendered every tool once — `2D Board`, `Hand`, `Pen`,
+`Highlighter`, `Laser pointer`, `Line`, `Arrow`, `Rectangle`, `Ellipse`, `Text`,
+`Eraser` — plus `Undo`/`Redo`; each icon carries its name underneath from
+1024 px up (icon-only on a phone) and the bar states the current tool in words.
+`Pen` and `Laser pointer` both select. `/dashboard` loads with real content, so
+the classroom's link to it does not 404. The low-contrast and overlap samples
+reported are Excalidraw's own canvas hint and panels, not this bar. The only
+console noise is `GET /rooms/<code>/lesson → 404`, the documented "no saved
+lesson yet" answer (the banner reads *Not saved yet*).
 
 | Gate | Command and result |
 | --- | --- |

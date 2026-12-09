@@ -1210,6 +1210,15 @@
   border-inline-start: 1px solid var(--border-soft);
 }
 
+/* Names the icon-only tool in words, so the bar is readable without hovering. */
+.board-toolbar-current {
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  min-width: 6ch;
+  white-space: nowrap;
+}
+
 
 
 .tool-pill.is-current {
@@ -2147,6 +2156,34 @@
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
+}
+
+/* The name under each icon: hidden on phones, shown from laptop width up. */
+.tool-icon-label {
+  display: none;
+  font-size: 0.625rem;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+@media (min-width: 1024px) {
+  .tool-icon-btn {
+    inline-size: auto;
+    block-size: auto;
+    min-inline-size: 52px;
+    min-block-size: 44px;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px 6px;
+  }
+
+  .tool-icon-btn .tool-icon-label {
+    display: block;
+    max-inline-size: 9ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .tool-icon-btn:hover:not(:disabled) {
