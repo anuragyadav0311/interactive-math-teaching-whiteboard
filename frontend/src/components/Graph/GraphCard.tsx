@@ -9,8 +9,9 @@ import {
 import { visibleRuns } from '../../graph/clip.ts'
 import { fitViewToContent } from '../../graph/fit.ts'
 import { plotBoxFor } from '../../graph/scene.ts'
+import { ExpandedView } from '../ExpandedView.tsx'
 import { GRAPH_LIMITS } from '../../graph/limits.ts'
-import { summariseGraph } from '../../graph/spec.ts'
+import { summariseGraph, viewRangeMode } from '../../graph/spec.ts'
 import { sampleGraph } from '../../graph/sampler.ts'
 import type {
   AnnotationDraft,
@@ -192,6 +193,7 @@ export function GraphCard({
    * and the same Pen stroke lands on Excalidraw in board coordinates.
    */
   const [sceneSize, setSceneSize] = useState<{ width: number; height: number } | null>(null)
+  const [expanded, setExpanded] = useState(false)
   // The plot the card is actually drawing into. `placement` is the outer card,
   // and fitting against it is what made a fitted line come out at the wrong
   // angle: the axis margins were counted as drawing area.
@@ -416,7 +418,7 @@ export function GraphCard({
     else onRedo()
   }
 
-  return (
+  const card = (
     <article
       className={[
         'graph-card',
@@ -475,11 +477,26 @@ export function GraphCard({
             <button
               type="button"
               className="graph-mini-btn"
-              title="Fit the window to the curves"
+              title={
+                viewRangeMode(spec.view) === 'fixed'
+                  ? 'This card has a fixed range; edit the bounds in the graph editor to change it'
+                  : 'Fit the window to the curves'
+              }
               aria-label="Fit graph to its curves"
+              disabled={viewRangeMode(spec.view) === 'fixed'}
               onClick={fitToCurves}
             >
               Fit
+            </button>
+            <button
+              type="button"
+              className="graph-mini-btn"
+              title="Expand the graph to fill the screen"
+              aria-label="Expand the 2D graph to fill the screen"
+              aria-pressed={expanded}
+              onClick={() => setExpanded((open) => !open)}
+            >
+              Expand
             </button>
             <button
               type="button"
@@ -718,6 +735,14 @@ export function GraphCard({
       ) : null}
     </article>
   )
+
+  // Same lift-out as the 3D card: inside the dialog the card fills the body
+  // instead of keeping its board placement.
+  return expanded ? (
+    <ExpandedView label="Expanded graph" onClose={() => setExpanded(false)}>
+      {card}
+    </ExpandedView>
+  ) : card
 }
 
 interface ParameterControlProps {

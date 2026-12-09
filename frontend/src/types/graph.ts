@@ -13,6 +13,13 @@ import type { Scene3DSpec } from '../graph3d/spec.ts'
 
 export type GraphKind = 'cartesian-function-2d'
 
+/**
+ * How a card's framing relates to the mathematics: the app chooses a starting
+ * frame (`auto`), the stored bounds are the domain and navigation is locked
+ * (`fixed`), or navigation is free within documented limits (`explore`).
+ */
+export type RangeMode = 'auto' | 'fixed' | 'explore'
+
 export interface GraphInterval {
   min: number
   max: number
@@ -177,6 +184,13 @@ export interface GraphView {
   showAxisLabels: boolean
   showLegend: boolean
   lockAspect: boolean
+  /**
+   * M8.U2 range mode. `auto`: the stored view is a starting frame the card may
+   * re-fit from content. `fixed`: the stored bounds are the lesson's domain —
+   * pan and zoom are disabled and Fit is a no-op. `explore`: free navigation
+   * within the documented numeric limits (clampView's budget).
+   */
+  rangeMode?: RangeMode
 }
 
 export interface GraphMeta {

@@ -7,9 +7,17 @@ import {
   EXPRESSION_TEMPLATES,
   FUNCTION_HELP,
   validateGraphSpec,
+  viewRangeMode,
 } from '../../graph/spec.ts'
 import { GRAPH_LIMITS } from '../../graph/limits.ts'
-import type { GraphCurve, GraphParameter, GraphPlacement, GraphSpec } from '../../types/graph.ts'
+import { frameNewGraph } from '../../graph/frame.ts'
+import type {
+  GraphCurve,
+  GraphParameter,
+  GraphPlacement,
+  GraphSpec,
+  RangeMode,
+} from '../../types/graph.ts'
 import { GraphCanvas } from './GraphCanvas.tsx'
 
 interface GraphEditorProps {
@@ -93,7 +101,9 @@ interface GraphEditorFormProps {
 function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCancel }: GraphEditorFormProps) {
   const titleId = useId()
   const [draft, setDraft] = useState<GraphSpec>(
-    () => initialSpec ?? createGraphSpec({ index: nextIndex, placement: newPlacement }),
+    () =>
+      initialSpec ??
+      frameNewGraph(createGraphSpec({ index: nextIndex, placement: newPlacement })),
   )
   const [activeCurveId, setActiveCurveId] = useState<string>(() => draft.definition.curves[0]?.id ?? '')
   const [showAdvanced, setShowAdvanced] = useState(false)
@@ -500,6 +510,71 @@ function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCance
             </fieldset>
 
             <fieldset className="graph-fieldset">
+              <legend>Range</legend>
+              <div className="graph-field-grid">
+                <NumberField
+                  label="x min"
+                  compact
+                  value={draft.view.xMin}
+                  onChange={(xMin) =>
+                    setDraft((current) => ({ ...current, view: { ...current.view, xMin } }))
+                  }
+                />
+                <NumberField
+                  label="x max"
+                  compact
+                  value={draft.view.xMax}
+                  onChange={(xMax) =>
+                    setDraft((current) => ({ ...current, view: { ...current.view, xMax } }))
+                  }
+                />
+                <NumberField
+                  label="y min"
+                  compact
+                  value={draft.view.yMin}
+                  onChange={(yMin) =>
+                    setDraft((current) => ({ ...current, view: { ...current.view, yMin } }))
+                  }
+                />
+                <NumberField
+                  label="y max"
+                  compact
+                  value={draft.view.yMax}
+                  onChange={(yMax) =>
+                    setDraft((current) => ({ ...current, view: { ...current.view, yMax } }))
+                  }
+                />
+              </div>
+              <label className="graph-inline-field">
+                <span>Range mode</span>
+                <select
+                  className="graph-text-input"
+                  value={viewRangeMode(draft.view)}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      view: {
+                        ...current.view,
+                        rangeMode: event.target.value as RangeMode,
+                      },
+                    }))
+                  }
+                >
+                  <option value="auto">Auto — frame the curves</option>
+                  <option value="fixed">Fixed — these bounds are the lesson</option>
+                  <option value="explore">Explore freely — pan and zoom</option>
+                </select>
+              </label>
+              <p className="graph-field-hint">
+                {viewRangeMode(draft.view) === 'fixed'
+                  ? 'The card will not pan or zoom: these bounds are the mathematical window students see.'
+                  : viewRangeMode(draft.view) === 'auto'
+                    ? 'New cards open fitted to their curves; the reader can still pan and zoom.'
+                    : `Free navigation, bounded by the supported numeric limits (±${GRAPH_LIMITS.maxAbsDomain.toLocaleString()} units, spans up to ${GRAPH_LIMITS.maxDomainWidth.toLocaleString()}).`}
+              </p>
+            </fieldset>
+
+            <fieldset className="graph-fieldset">
               <legend>
                 Display
                 <button
@@ -545,9 +620,9 @@ function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCance
                 />
               </div>
               {showAdvanced ? (
-                <div className="graph-toggle-row">
+                <div className="graph-advanced-scale">
                   <Toggle
-                    label="Zoom both axes together"
+                    label="Equal scale on both axes"
                     checked={draft.view.lockAspect}
                     onChange={(lockAspect) =>
                       setDraft((current) => ({
@@ -556,6 +631,11 @@ function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCance
                       }))
                     }
                   />
+                  <p className="graph-field-hint" id="graph-scale-hint">
+                    {draft.view.lockAspect
+                      ? 'Fit gives one unit of x and one unit of y the same length, so a slope looks like itself.'
+                      : 'Independent axis scaling (advanced): x and y are stretched separately to fill the plot. This can distort apparent slopes and angles.'}
+                  </p>
                   <button
                     type="button"
                     className="btn btn-ghost btn-xs"

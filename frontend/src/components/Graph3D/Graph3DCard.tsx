@@ -14,6 +14,7 @@ import { Graph3DCanvas } from './Graph3DCanvas.tsx'
 import { Graph3DAnnotationLayer } from './Graph3DAnnotationLayer.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
 import { SceneMathTools } from './SceneMathTools.tsx'
+import { ExpandedView } from '../ExpandedView.tsx'
 import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
 import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import type { Attachment3D, SceneAnnotationTool } from '../../tools/drawingTools.ts'
@@ -270,10 +271,11 @@ export function Graph3DCard({
 
   const view = (name: 'top' | 'front' | 'side' | 'isometric') => controls.current?.setNamedView(name)
   const projection = camera.projection
+  const [expanded, setExpanded] = useState(false)
 
-  return (
+  const card = (
     <article
-      className={`graph-card graph3d-card${selected ? ' is-selected' : ''}${canWrite ? '' : ' is-readonly'}`}
+      className={`graph-card graph3d-card${selected ? ' is-selected' : ''}${canWrite ? '' : ' is-readonly'}${expanded ? ' is-expanded' : ''}`}
       style={{
         left: spec.placement.x,
         top: spec.placement.y,
@@ -311,14 +313,6 @@ export function Graph3DCard({
         </button>
         <span className="graph-card-summary">{summary}</span>
         <div className="graph-card-actions">
-          <button
-            type="button"
-            className="graph-mini-btn"
-            aria-label="Reset 3D camera"
-            onClick={() => controls.current?.resetCamera()}
-          >
-            Reset
-          </button>
           <button
             type="button"
             className="graph-mini-btn"
@@ -408,6 +402,15 @@ export function Graph3DCard({
             onClick={() => controls.current?.resetCamera()}
           >
             Reset
+          </button>
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label="Expand the 3D graph to fill the screen"
+            aria-pressed={expanded}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            Expand
           </button>
           {canShareView && onShareView && (
             <button
@@ -597,5 +600,13 @@ export function Graph3DCard({
       )}
     </article>
   )
+
+  // Expanded, the article is lifted out of the board's transformed layer into a
+  // real dialog, so it is positioned against the window and not the board zoom.
+  return expanded ? (
+    <ExpandedView label="Expanded 3D graph" onClose={() => setExpanded(false)}>
+      {card}
+    </ExpandedView>
+  ) : card
 }
 

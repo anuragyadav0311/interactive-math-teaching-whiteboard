@@ -112,3 +112,57 @@ describe('the scale relation', () => {
     expect(hasEqualScale(old, PLOT)).toBe(false)
   })
 })
+
+describe('the curves from the M8.U2 acceptance list', () => {
+  it('keeps y = 2x twice as steep as y = x after a fit', () => {
+    // Screen slope = (mathematical slope × px per y-unit) / (px per x-unit).
+    // Under equal scale that is the mathematical slope itself, so 2 must stay
+    // twice 1 rather than being flattened or exaggerated by the window shape.
+    const fitted = fit({ xMin: -10, xMax: 10, yMin: -20, yMax: 20 })
+    expect(hasEqualScale(fitted, PLOT)).toBe(true)
+    const screenSlope = (slope: number) =>
+      (slope / unitsPerPixelY(fitted, PLOT)) / (1 / unitsPerPixelX(fitted, PLOT))
+    expect(screenSlope(2)).toBeCloseTo(2 * screenSlope(1), 9)
+    expect(screenSlope(1)).toBeCloseTo(1, 9)
+  })
+
+  it('fits a restricted curve using only its drawn extent', () => {
+    // y = x^2 restricted to [0, 2] draws from (0,0) to (2,4); the fit must not
+    // reserve room for the parts that are not drawn.
+    const fitted = fit({ xMin: 0, xMax: 2, yMin: 0, yMax: 4 })
+    expect(hasEqualScale(fitted, PLOT)).toBe(true)
+    expect(fitted.xMin).toBeLessThanOrEqual(0)
+    expect(fitted.xMax).toBeGreaterThanOrEqual(2)
+    expect(fitted.yMin).toBeLessThanOrEqual(0)
+    expect(fitted.yMax).toBeGreaterThanOrEqual(4)
+  })
+})
+
+describe('the remaining acceptance cases (M8.U2)', () => {
+  it('frames a function of small values without collapsing to a line', () => {
+    // y = 0.01x over -10..10: the content is 0.2 units tall, so the window must keep
+    // an equal scale and still be a window rather than a degenerate ribbon.
+    const fitted = fit({ xMin: -10, xMax: 10, yMin: -0.1, yMax: 0.1 })
+    expect(hasEqualScale(fitted, PLOT)).toBe(true)
+    expect(fitted.yMax - fitted.yMin).toBeGreaterThan(0)
+    expect(fitted.xMax).toBeGreaterThanOrEqual(10)
+  })
+
+  it('frames a function of large values without cropping it', () => {
+    const fitted = fit({ xMin: -10, xMax: 10, yMin: -1000, yMax: 1000 })
+    expect(hasEqualScale(fitted, PLOT)).toBe(true)
+    expect(fitted.yMin).toBeLessThanOrEqual(-1000)
+    expect(fitted.yMax).toBeGreaterThanOrEqual(1000)
+  })
+
+  it('keeps a vertical asymptote finite at the edge of the numeric budget', () => {
+    // Content already clipped to the budget, as the sampler cuts it. Equal scale
+    // would need an x span of ±1.5e6, past the 1e6 domain limit, so the honest
+    // outcome here is a finite window inside the budget rather than a distorted one
+    // drawn outside it; both axes are documented as bounded, not infinite.
+    const fitted = fit({ xMin: -5, xMax: 5, yMin: -1e6, yMax: 1e6 })
+    expect(Number.isFinite(fitted.xMin) && Number.isFinite(fitted.yMax)).toBe(true)
+    expect(Math.abs(fitted.xMin)).toBeLessThanOrEqual(1_000_000)
+    expect(Math.abs(fitted.yMax)).toBeLessThanOrEqual(2_000_000)
+  })
+})

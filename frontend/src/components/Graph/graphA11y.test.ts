@@ -213,12 +213,14 @@ describe('honest labels', () => {
     expect(markup).not.toContain('equal units')
   })
 
-  it('describes the axis-zoom link as what it actually does', () => {
-    // The control lives behind the "More options" disclosure, which is internal
-    // state and not reachable from a static render, so the wording is read from
-    // the component that owns it.
+  it('names the equal-scale behaviour and warns about independent scaling', () => {
+    // M8.U2: the advanced option is independent axis scaling, and the editor must
+    // say out loud that it distorts apparent angles. The control lives behind the
+    // "More options" disclosure, which is internal state and not reachable from a
+    // static render, so the wording is read from the component that owns it.
     const source = readFileSync('src/components/Graph/GraphEditor.tsx', 'utf8')
-    expect(source).toContain('Zoom both axes together')
+    expect(source).toContain('Equal scale on both axes')
+    expect(source).toContain('distort apparent slopes and angles')
     expect(source.toLowerCase()).not.toContain('lock aspect')
   })
 })

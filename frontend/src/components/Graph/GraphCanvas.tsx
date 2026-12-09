@@ -11,7 +11,7 @@ import {
 import { buildScene, type GraphScene } from '../../graph/scene.ts'
 import { plotStatus } from '../../graph/plotStatus.ts'
 import { sampleGraph } from '../../graph/sampler.ts'
-import { clampView } from '../../graph/spec.ts'
+import { clampView, viewRangeMode } from '../../graph/spec.ts'
 import {
   describeHit,
   findNearestCurve,
@@ -259,6 +259,8 @@ export function GraphCanvas({
     // plot.
     event.preventDefault()
     event.stopPropagation()
+    // A fixed range is the lesson's domain: the view is not the user's to move.
+    if (viewRangeMode(spec.view) === 'fixed') return
 
     const rect = event.currentTarget.getBoundingClientRect()
     if (rect.width === 0 || rect.height === 0) return
@@ -319,8 +321,11 @@ export function GraphCanvas({
     event.preventDefault()
     setKeyboardCursor(null)
     if (!interactive || !onViewPreview) return
-    event.currentTarget.setPointerCapture(event.pointerId)
-    dragRef.current = { x: event.clientX, y: event.clientY, view: spec.view, moved: false }
+    // Fixed range: the pointer still pins and inspects, it just cannot pan.
+    if (viewRangeMode(spec.view) !== 'fixed') {
+      event.currentTarget.setPointerCapture(event.pointerId)
+      dragRef.current = { x: event.clientX, y: event.clientY, view: spec.view, moved: false }
+    }
   }
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
