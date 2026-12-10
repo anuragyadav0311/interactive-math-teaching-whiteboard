@@ -226,6 +226,7 @@ async function main() {
       report,
       room,
       token: hostAuth.access_token,
+      accountName: hostAuth.user.name,
     })
     ok = summarise()
   } catch (error) {

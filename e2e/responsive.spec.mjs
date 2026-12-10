@@ -35,21 +35,37 @@ const METRICS = `(() => {
   }
 })()`
 
-export async function runResponsiveSuite({ stack, report, room, token }) {
+export async function runResponsiveSuite({ stack, report, room, token, accountName }) {
   const { PageSession } = await import('./lib/cdp.mjs')
   const page = await PageSession.create(stack.browser)
 
   try {
     await page.navigate(`${stack.webUrl}/`)
-    await page.evaluate(`localStorage.setItem('mathclass.token', ${JSON.stringify(token)})`)
+    // The key the application actually reads (services/api.ts). Seeding a
+    // different key leaves the suite signed out, and then "the dashboard"
+    // measured here is the public landing page: no room list, no email banner,
+    // no saved lessons - none of the dense layout the check claims to cover.
+    await page.evaluate(
+      `localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`,
+    )
 
     for (const viewport of VIEWPORTS) {
       await page.setViewport(viewport.width, viewport.height)
 
-      await page.navigate(`${stack.webUrl}/`)
-      await page.waitFor('document.querySelector("#room-title") !== null', {
+      await page.navigate(`${stack.webUrl}/dashboard`)
+      await page.waitFor('document.querySelector(".dashboard-header-row") !== null', {
         label: `the dashboard at ${viewport.name} width`,
       })
+      // A session that did not rehydrate would render the signed-out landing
+      // page, whose geometry says nothing about the dashboard.
+      const signedIn = await page.evaluate(
+        `((document.querySelector('.user-name') || {}).textContent || '').trim()`,
+      )
+      report.check(
+        `the dashboard is signed in at ${viewport.name} width`,
+        accountName ? signedIn === accountName : signedIn.length > 0,
+        `header shows "${signedIn}"`,
+      )
       const dashboard = await page.evaluate(METRICS)
       report.check(
         `the dashboard fits a ${viewport.name} viewport`,
