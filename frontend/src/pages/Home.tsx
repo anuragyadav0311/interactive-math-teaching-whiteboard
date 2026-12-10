@@ -130,7 +130,7 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
       <main id="main-content" tabIndex={-1} className="page-main">
         <section className="hero-panel">
           <div className="hero-copy">
-            <p className="eyebrow">Interactive Mathematics Teaching Platform</p>
+            <p className="eyebrow">Interactive Mathematics Teaching Whiteboard</p>
             <h1>
               {isJoinLanding
                 ? 'Join a Room'
