@@ -329,6 +329,16 @@ describe('the eraser', () => {
     expect(findAnnotationAt([label], { x: anchor.x + 400, y: anchor.y - 5 }, v, SIZE)).toBeNull()
   })
 
+  it('picks the label painted on top when two labels overlap', () => {
+    // Marks render in array order, so the later label is the one the reader
+    // sees; a press must select it, not the hidden one underneath.
+    const under = annotation({ kind: 'text', points: [[0, 0]], text: 'underneath' })
+    const over = annotation({ kind: 'text', points: [[0, 0]], text: 'on top' })
+    const anchor = toLocal({ x: 0, y: 0 }, v, SIZE)
+    const hit = findAnnotationAt([under, over], { x: anchor.x + 20, y: anchor.y - 5 }, v, SIZE)
+    expect(hit?.id).toBe(over.id)
+  })
+
   it('gives a thick stroke a wider target than a thin one', () => {
     const thin = annotation({ kind: 'pen', width: 1, points: [[-8, 0], [8, 0]] })
     const thick = annotation({ kind: 'highlight', width: 40, points: [[-8, 0], [8, 0]] })

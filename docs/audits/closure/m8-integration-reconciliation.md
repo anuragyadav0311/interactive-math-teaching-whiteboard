@@ -25,11 +25,15 @@ Method: merge with hand-resolved conflicts; nothing reset, rewritten or force-pu
 
 ## Check results on the combined tree
 
-- Frontend unit tests (`npx vitest run`): 69 files, 1635 passed.
-- `npx tsc -b`: exit 0. `npx oxlint`: 0 errors. `npm run build`: succeeded.
+- Frontend unit tests (`npx vitest run`): 69 files, 1636 passed.
+- `npx tsc -b`: exit 0. `npx oxlint`: 0 errors. `npm run build`: ✓ built in 1.18 s.
 - Backend (`.venv/bin/python -m pytest -q`): 1212 passed, 18 skipped.
-- Browser suite `node e2e/run.mjs` on the merged tree: 108 PASS, 0 FAIL, then the annotations suite aborted at its stale-edit step. The same suite aborts earlier (92 PASS, at the pen-tool step) on the untouched local `experimental` checkout, so this is a pre-existing environment-level limitation of the annotations suite on this machine, not introduced by the merge.
-- The suites behind that abort point were therefore run separately (same stack, throwaway runner): hosting, policy, PDF fidelity, sync/recovery, 2D-3D navigation, graph editor, responsive — 76 PASS, 3 FAIL, later fixed and rerun (see below).
+- Browser suite `node e2e/run.mjs` on the merged tree: **217/217 checks passed, no abort**.
+- The first run of this pass aborted in the annotations suite at its stale-edit step (108 PASS,
+  0 FAIL before it). That was investigated rather than assumed: it is a real hit-testing defect
+  (see "Defect found during verification"), it reproduces on both parents, and with the fix the
+  whole suite runs end to end. Before the fix, the suites behind the abort point had to be run
+  separately (76 PASS, 3 FAIL, later fixed and rerun).
 
 ## Spec drift fixed in the merged suites (tests, not app code)
 
@@ -43,16 +47,45 @@ The three graph-editor failures were stale expectations from the two divergent v
 6. `e2e/graph-editor.spec.mjs` second and third 3D objects: the "Wave surface" template button is gone; objects are added through "+ Add another object" → `.editor-subpicker button.editor-choice`.
 7. `e2e/graph-editor.spec.mjs` "every advanced group is named by its summary": the merged 2D dialog legitimately holds four advanced sections, not three — the local per-curve "Domain" restriction plus remote's "Domain and range", "Axes, grid and legend" and "Parameters and sliders". The assertion now expects all four by name. This is not duplication: the local section restricts one curve's x interval, the remote section sets the graph-level domain, range and opening view.
 
+## Defect found during verification, and fixed (app code)
+
+The annotations suite aborted on the merged tree at its concurrent-edit step, and the report
+above first read that as an environment limitation. It is not: it is a real hit-testing defect,
+and it reproduces on both parents.
+
+- **Symptom.** A press on a graph label selected the label *underneath* it — or, when that
+  hidden label was already selected, nothing happened at all. In the suite the host's label
+  ("Edited and saved", box `424,430,138×21`) and the participant's new label
+  ("Participant label", box `436,438,85×13`) land on top of each other; the participant's is
+  drawn on top, but the press kept selecting the host's.
+- **Cause.** `findAnnotationAt` (`frontend/src/graph/annotations.ts`) kept the **first**
+  zero-distance label hit. Marks render in array order (`GraphAnnotationLayer` maps
+  `annotations` directly), so the later label is the one painted on top; the earlier one could
+  never be displaced because both have distance 0.
+- **Fix.** The last painted label wins the hit test. A label still wins over a nearby stroke,
+  as before, and nearest-wins for strokes is unchanged.
+- **Regression test.** `picks the label painted on top when two labels overlap`
+  (`frontend/src/graph/annotations.test.ts`): fails on the old code (1 failed / 31 passed),
+  passes with the fix (32/32).
+
 ## Final results on the combined tree
 
-- `npx vitest run`: 69 files, **1635 passed**.
+- `npx vitest run`: 69 files, **1636 passed** (includes the new overlap regression test).
 - `npx tsc -b`: exit **0**; `npx oxlint`: **0 errors**, 21 warnings (pre-existing React Compiler notes).
+- `npm run build`: **✓ built** (1.18 s); only the long-standing chunk-size warning.
 - Backend `.venv/bin/python -m pytest -q`: **1212 passed, 18 skipped**.
-- `node e2e/run.mjs` (merged tree): **108 PASS, 0 FAIL** up to the annotations-suite abort described below.
-- Sync/recovery + graph-editor suites run on their own: **37/37 checks passed**.
+- `node e2e/run.mjs` (merged tree): **217/217 checks passed, 0 failed, no abort** — graph,
+  3D scene annotations, annotations (including the stale-edit check that used to abort),
+  hosting, policy, PDF fidelity, sync/recovery, 2D/3D navigation, graph editor and the
+  390/768/1440 responsive suites, in one end-to-end run.
+- Focused annotation suite (`runAnnotationSuite` alone): finished clean.
 
 ## Outstanding
 
-- The annotations suite (`run.mjs` order: graph, scene-annotations, annotations) still aborts on this machine at its stale-edit / pen-exposure steps, both before and after the merge — the untouched local `experimental` checkout aborts earlier (92 PASS) than the merged tree (108 PASS). The backend conflict path it exercises is covered by unit tests (`annotationHistory`, backend annotation commands).
-- Not pushed anywhere; `origin` untouched, per the task.
+- Not pushed anywhere; `origin` untouched, per the task. The original checkout and the local
+  `experimental` branch are unchanged; the reconciliation lives on `m8u7-integration` in
+  `.integration-work/`.
+- Two product choices were resolved from the docs and tests and recorded above (single
+  `AddGraphDialog` replacing the remote `AddChooser`; the remote shared-view buttons kept
+  alongside the local editor). Nothing else was dropped from either side.
 

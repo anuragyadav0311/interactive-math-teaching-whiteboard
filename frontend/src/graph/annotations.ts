@@ -337,7 +337,10 @@ export function findAnnotationAt(
         local.x <= anchor.x + width + 4 &&
         local.y >= anchor.y - height &&
         local.y <= anchor.y + 4
-      if (inside && (!best || 0 < best.distance)) best = { annotation, distance: 0 }
+      // Marks paint in array order, so when two labels overlap the reader sees
+      // the later one on top and a press has to select that one. A label keeps
+      // winning over a nearby line, exactly as it did before.
+      if (inside) best = { annotation, distance: 0 }
       continue
     }
 
