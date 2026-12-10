@@ -140,6 +140,13 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
               Create a room, share an invite link, decide who can edit the board,
               and work together on an embedded Excalidraw canvas.
             </p>
+            {!isJoinLanding ? (
+              <p className="hero-lead">
+                <RouterLink to="/dashboard" className="text-link">
+                  Your Rooms →
+                </RouterLink>
+              </p>
+            ) : null}
           </div>
           <div className="hero-badge-row" aria-label="Platform capabilities">
             <span className="pill-badge pill-active">Excalidraw 2D Board Ready</span>
