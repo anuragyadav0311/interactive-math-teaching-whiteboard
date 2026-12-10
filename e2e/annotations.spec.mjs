@@ -1224,15 +1224,65 @@ async function ensureAnnotating(page) {
 }
 
 async function exposedPlotPoint(page, { fx, fy }, toolLabel) {
-  return page.waitFor(`(() => {
-    const annotation = document.querySelector('.graph-annotation-svg.is-drawing')
-    if (!annotation) return false
-    for (const dy of [0, 0.06, -0.06, 0.12, -0.12]) {
-      const point = window.__g.at(${fx}, ${fy} + dy)
-      if (document.elementFromPoint(point.x, point.y)?.closest('.graph-annotation-svg') === annotation) return point
-    }
-    return false
-  })()`, { label: `an exposed plot position for the ${toolLabel} tool` })
+  // The point is measured from the card that actually holds the drawing layer,
+  // not from the first graph card in the document. `at()` reads the first
+  // `[data-graph-id]`; on a board with more than one graph the selected card is
+  // not necessarily that one, and the wait then compared a point in card A
+  // against a layer in card B and could never be satisfied.
+  //
+  // The failure is also reported with the facts needed to explain it: what was
+  // on top at each candidate, the layer's own box and the tool state. A bare
+  // "timed out ... (last: false)" said nothing about which element swallowed
+  // the pointer, which is what a hosted-runner failure needs to be diagnosed.
+  try {
+    return await page.waitFor(`(() => {
+      const annotation = document.querySelector('.graph-annotation-svg.is-drawing')
+      if (!annotation) return false
+      const card = annotation.closest('[data-graph-id]') || document
+      const svg = card.querySelector('.graph-canvas-svg')
+      if (!svg) return false
+      const box = svg.getBoundingClientRect()
+      for (const dy of [0, 0.06, -0.06, 0.12, -0.12]) {
+        const point = {
+          x: box.left + box.width * ${fx},
+          y: box.top + box.height * (${fy} + dy),
+        }
+        if (document.elementFromPoint(point.x, point.y)?.closest('.graph-annotation-svg') === annotation) return point
+      }
+      return false
+    })()`, { label: `an exposed plot position for the ${toolLabel} tool` })
+  } catch (error) {
+    const facts = await page.evaluate(`(() => {
+      const annotation = document.querySelector('.graph-annotation-svg.is-drawing')
+      const card = annotation ? annotation.closest('[data-graph-id]') : null
+      const svg = (card || document).querySelector('.graph-canvas-svg')
+      const box = svg ? svg.getBoundingClientRect() : null
+      const describe = (node) => node
+        ? { tag: node.tagName.toLowerCase(), className: String(node.className && node.className.baseVal !== undefined ? node.className.baseVal : node.className || ''), id: node.id || '' }
+        : null
+      const samples = []
+      if (box) {
+        for (const dy of [0, 0.06, -0.06, 0.12, -0.12]) {
+          const x = box.left + box.width * ${fx}
+          const y = box.top + box.height * (${fy} + dy)
+          samples.push({ x: Math.round(x), y: Math.round(y), top: describe(document.elementFromPoint(x, y)) })
+        }
+      }
+      return {
+        drawingLayers: document.querySelectorAll('.graph-annotation-svg.is-drawing').length,
+        annotationLayers: document.querySelectorAll('.graph-annotation-svg').length,
+        graphCards: document.querySelectorAll('[data-graph-id]').length,
+        annotationBox: annotation ? annotation.getBoundingClientRect().toJSON() : null,
+        cardBox: card ? card.getBoundingClientRect().toJSON() : null,
+        svgBox: box ? box.toJSON() : null,
+        pressedTool: (document.querySelector('.board-toolbar button[aria-pressed="true"]') || {}).ariaLabel || null,
+        viewport: { width: innerWidth, height: innerHeight },
+        scroll: { x: scrollX, y: scrollY },
+        samples,
+      }
+    })()`).catch((probeError) => ({ probeError: probeError.message }))
+    throw new Error(`${error.message}. Hit-test facts: ${JSON.stringify(facts)}`)
+  }
 }
 
 async function drawMark(page, toolLabel, from, to) {
