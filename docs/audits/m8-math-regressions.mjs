@@ -19,10 +19,24 @@ function plot(expression, xMin, xMax, yMin = -1, yMax = 1) {
   return sampleGraph({ definition, view: { xMin, xMax, yMin, yMax } }, 440).curves[0]
 }
 
+// Whether any sampled run reaches from one side of `coordinate` to the other.
+//
+// A sample that lands exactly on the coordinate is not a gap: a line through
+// the origin that happens to be sampled at x = 0 is still one continuous run,
+// and asking for a strictly-below sample *immediately* followed by a
+// strictly-above one failed it (an odd sample count puts a point on zero).
+// Such a sample neither proves nor forbids a crossing, so it is skipped; a run
+// that reaches both sides through it still counts, which is what keeps a
+// bridged singularity detected rather than excused.
 function crosses(runs, coordinate) {
-  return runs.some(({ points }) =>
-    points.some((point, index) => index > 0 && points[index - 1].x < coordinate && point.x > coordinate),
-  )
+  return runs.some(({ points }) => {
+    let below = false
+    for (const { x } of points) {
+      if (x < coordinate) below = true
+      else if (x > coordinate && below) return true
+    }
+    return false
+  })
 }
 
 const near = plot('sin(x)', 0, 1)
@@ -49,12 +63,32 @@ for (const [expression, pole, left, right] of [
 
 const island = plot('sqrt(0.00000001-(x-0.12345)^2)', -1, 1)
 check('2D narrow valid interval is detected', island.runs.length > 0, { runs: island.runs.length })
+
+// Each expression's own intrinsic domain. sqrt(0) is zero, so x = 0 is in
+// domain; ln(0) is not, so x = 0 is out. Requiring x > 0 for both rejected a
+// correct sqrt sample sitting on its endpoint.
+const intrinsicDomain = {
+  'sqrt(x)': (x) => x >= 0,
+  'ln(x)': (x) => x > 0,
+}
 for (const expression of ['sqrt(x)', 'ln(x)']) {
   const sampled = plot(expression, -1, 1)
   const points = sampled.runs.flatMap((run) => run.points)
   check(`2D ${expression} stays in its intrinsic domain`,
-    points.length > 0 && points.every((point) => point.x > 0), { first: points[0] })
+    points.length > 0 && points.every((point) => intrinsicDomain[expression](point.x)), { first: points[0] })
 }
+
+// The two predicates above must reject what they exist to reject: a run that
+// bridges a singularity, and a sample outside each expression's domain. Without
+// these, a later edit could leave them always true and every check above would
+// still pass.
+const bridged = [{ points: [-1, -0.5, 0, 0.5, 1].map((x) => ({ x, y: 1 / x })) }]
+check('the continuity check rejects a run that bridges a singularity', crosses(bridged, 0), { points: 5 })
+const touching = [{ points: [0, 0.5, 1].map((x) => ({ x, y: x })) }]
+check('the continuity check does not read a run that only leaves the line as a crossing',
+  !crosses(touching, 0), { points: 3 })
+check('the sqrt domain rejects a sample left of zero', !intrinsicDomain['sqrt(x)'](-0.25), { x: -0.25 })
+check('the ln domain rejects a sample at zero', !intrinsicDomain['ln(x)'](0), { x: 0 })
 
 const frequency = (near.samples - 1) * 2
 const oscillation = plot(`sin(${frequency}*pi*x)`, 0, 1)
