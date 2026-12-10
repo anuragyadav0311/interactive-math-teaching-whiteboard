@@ -652,8 +652,17 @@ export function GraphCard({
                 onEraseAnnotation(id)
               }}
               selectedMarkId={onGraph && tool === 'select' ? selectedMarkId : null}
-              onSelectMark={setSelectedMarkId}
-              onEditMark={annotationEditing.edit}
+              // Selection is read-only, so a viewer gets it too; an edit they make
+              // is refused by the same authority that always guarded marks.
+              selecting={onGraph && tool === 'select'}
+              onSelectMark={(id) => {
+                if (id) onNoteTarget?.()
+                setSelectedMarkId(id)
+              }}
+              onEditMark={(before, draft) => {
+                onNoteTarget?.()
+                annotationEditing.edit(before, draft)
+              }}
               canManage={annotationEditing.canManage}
               onUpdateMyStrokes={onUpdateMyStrokes}
               boardStrokes={boardStrokes}

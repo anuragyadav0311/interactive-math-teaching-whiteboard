@@ -73,6 +73,8 @@ interface GraphAnnotationLayerProps {
   onAdd: (draft: AnnotationDraft) => void
   onErase: (annotationId: string) => void
   selectedMarkId: string | null
+  /** True for the select tool: marks take the pointer, the rest of the plot does not. */
+  selecting?: boolean
   onSelectMark: (id: string | null) => void
   onEditMark: (before: GraphAnnotation, draft: AnnotationDraft) => void
   canManage: (mark: GraphAnnotation) => boolean
@@ -127,6 +129,7 @@ export function GraphAnnotationLayer({
   onAdd,
   onErase,
   selectedMarkId,
+  selecting,
   onSelectMark,
   onEditMark,
   canManage,
@@ -274,7 +277,8 @@ export function GraphAnnotationLayer({
   }
 
   const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (!drawing || active.current || event.button !== 0 || !projectable) return
+    if (active.current || event.button !== 0 || !projectable) return
+    if (!drawing && !(selecting && effectiveTool === 'select')) return
     event.stopPropagation()
     event.preventDefault()
     const point = localFromEvent(event)
@@ -303,7 +307,8 @@ export function GraphAnnotationLayer({
   const handlePointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
     const gesture = active.current
     if (!gesture || gesture.id !== event.pointerId) return
-    if (!drawing || gesture.tool !== effectiveTool) return resetGesture(event)
+    if (!drawing && !(selecting && gesture.tool === 'select')) return resetGesture(event)
+    if (gesture.tool !== effectiveTool) return resetGesture(event)
     const point = localFromEvent(event)
     if (!point) return
 
@@ -336,7 +341,8 @@ export function GraphAnnotationLayer({
     const pending = draftRef.current
     const end = localFromEvent(event)
     resetGesture(event)
-    if (!drawing || !end || gesture.tool !== effectiveTool) return
+    if (!end || gesture.tool !== effectiveTool) return
+    if (!drawing && !(selecting && gesture.tool === 'select')) return
 
     if (gesture.move) {
       const { mark, start } = gesture.move
@@ -383,7 +389,7 @@ export function GraphAnnotationLayer({
     <>
       <svg
         ref={svgRef}
-        className={`graph-annotation-svg${drawing ? ' is-drawing' : ''}`}
+        className={`graph-annotation-svg${drawing ? ' is-drawing' : ''}${selecting && !drawing ? ' is-selecting' : ''}`}
         viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`}
         preserveAspectRatio="none"
         aria-label={

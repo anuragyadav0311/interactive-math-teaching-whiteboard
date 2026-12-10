@@ -3155,6 +3155,18 @@ body .welcome-screen-decor-hint {
   cursor: crosshair;
 }
 
+/*
+ * Select mode: only the marks themselves take the pointer. A press on a mark
+ * selects it and, for its owner, drags it; a press anywhere else falls through
+ * to the plot, which still pans and still pins a coordinate. `pointer-events`
+ * on a descendant is not blocked by the parent's `none`, so the box above the
+ * marks stays click-through.
+ */
+.graph-annotation-svg.is-selecting [data-annotation-id] {
+  pointer-events: auto;
+  cursor: move;
+}
+
 /* Marks are never hit targets of their own: the eraser tests the geometry. */
 .graph-annotation-svg path,
 .graph-annotation-svg text,
