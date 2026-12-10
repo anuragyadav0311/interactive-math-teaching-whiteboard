@@ -220,10 +220,11 @@ export function Graph3DCanvas({
       resolutionScale: interactive ? 0.5 : 1,
       emphasisSliceId: emphasisSliceId ?? undefined,
     })
-    // `cacheKey` folds every input this branch reads; keep the list explicit so the
-    // cache itself stays the memo.
+    // In explore mode `cacheKey` folds every input this branch reads. Outside it the
+    // key is null, so the definition (a slice added in the editor, a parameter move)
+    // must be a dependency in its own right or the scene never rebuilds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cacheKey])
+  }, [cacheKey, definition, interactive, emphasisSliceId])
 
   // Explore mode: follow the camera with a debounce. The half-resolution build
   // lands 140 ms after the camera stops moving; the full-resolution pass another
