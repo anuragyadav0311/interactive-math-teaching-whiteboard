@@ -426,6 +426,12 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await teacher.send('Input.dispatchMouseEvent', {
     type: 'mouseMoved', x: laserTo.x, y: laserTo.y, button: 'left', buttons: 1,
   })
+  // The trail is painted by requestAnimationFrame, so it is one frame behind the
+  // pointer event; read it while the press is still held instead of synchronously.
+  await teacher.waitFor('window.__g.laserLines() > 0', {
+    label: 'the laser trail between press and release',
+    timeoutMs: 4000,
+  })
   const laserSeen = await teacher.evaluate('window.__g.laserLines()')
   const laserState = await teacher.evaluate(`JSON.stringify({
     layers: document.querySelectorAll('.graph-annotation-svg').length,
@@ -774,7 +780,7 @@ async function checkAnnotationEditing(teacher, student, stack, room, report) {
     const rect = node.getBoundingClientRect()
     return { x: rect.left + Math.min(4, rect.width / 2), y: rect.top + rect.height / 2 }
   })()`)
-  await click('Selection')
+  await click('2D Board')
   await teacher.drag(selectedFrom, { x: selectedFrom.x + 30, y: selectedFrom.y + 12 }, 8)
   await teacher.waitFor(`Number(document.querySelector(${JSON.stringify(selector)})?.dataset.annotationRevision) >= 2 &&
     document.querySelector('[aria-label="Edit annotation text"]')?.disabled === false`, {
@@ -794,9 +800,9 @@ async function checkAnnotationEditing(teacher, student, stack, room, report) {
   })()`)
   report.check('selected annotation moves and applies colour, width and text', moved)
 
-  await click('Undo annotation')
+  await click('Undo')
   await student.waitFor(markText(id, 'Edit this label'), { label: 'participant sees annotation undo' })
-  await click('Redo annotation')
+  await click('Redo')
   await student.waitFor(markText(id, 'Edited and saved'), { label: 'participant sees annotation redo' })
   report.check('annotation undo and redo affect the selected mark in both browsers', true)
 
@@ -805,7 +811,7 @@ async function checkAnnotationEditing(teacher, student, stack, room, report) {
   { label: 'the acknowledged mark is ready to delete' })
   await teacher.evaluate('window.__clickText("Delete mark", ".graph-annotation-selection button")')
   await student.waitFor(`document.querySelector(${JSON.stringify(selector)}) === null`, { label: 'participant sees the deleted mark' })
-  await click('Undo annotation')
+  await click('Undo')
   await student.waitFor(markText(id, 'Edited and saved'), { label: 'participant sees the same id restored' })
   report.check('delete and undo restore the same annotation id', true)
 
@@ -865,32 +871,38 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
     await page.waitFor(`document.querySelector(${control})?.disabled === false`, { label: `the ${label} control is ready` })
     await page.evaluate(`document.querySelector(${control}).click()`)
   }
-  await click(teacher, 'Undo annotation')
+  await click(teacher, 'Undo')
   await student.waitFor(hasText(hostMark, 'Edit this label'), { label: 'host undo after a participant’s new mark' })
   const preserved = await student.evaluate(hasText(id, 'Participant label'))
-  await click(teacher, 'Redo annotation')
+  await click(teacher, 'Redo')
   await student.waitFor(hasText(hostMark, 'Edited and saved'), { label: 'host redo after a participant’s new mark' })
   report.check('host annotation history leaves a participant’s unrelated mark intact', preserved && await student.evaluate(hasText(id, 'Participant label')))
 
   const pointFor = (page) => page.waitFor(`(() => {
     const mark = document.querySelector(${selector})
     const svg = mark?.ownerSVGElement
-    if (!svg?.classList.contains('is-drawing')) return false
-    const viewport = svg.getBoundingClientRect()
-    const view = svg.viewBox.baseVal
-    const x = viewport.left + Number(mark.getAttribute('x')) * viewport.width / view.width
-    const y = viewport.top + Number(mark.getAttribute('y')) * viewport.height / view.height
-    for (const dy of [-3, -7, 0]) {
-      for (const dx of [2, 10, 18]) {
-        const point = { x: x + dx, y: y + dy }
-        if (document.elementFromPoint(point.x, point.y)?.closest('.graph-annotation-svg') === svg) return point
-      }
+    if (!mark || !svg) return false
+    const drawing = svg.classList.contains('is-drawing')
+    // Select mode only hit-tests the marks themselves, so the press has to land
+    // on this mark's own painted geometry rather than anywhere on the plot.
+    const selecting = svg.classList.contains('is-selecting')
+    if (!drawing && !selecting) return false
+    const box = mark.getBoundingClientRect()
+    const candidates = []
+    for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+      for (const fy of [0.5, 0.35, 0.65]) candidates.push({ x: box.left + box.width * fx, y: box.top + box.height * fy })
+    }
+    for (const point of candidates) {
+      const hit = document.elementFromPoint(point.x, point.y)
+      const onMark = hit === mark || hit?.closest?.(${selector}) === mark
+      const inSvg = hit?.closest?.('.graph-annotation-svg') === svg
+      if (drawing ? inSvg : onMark) return point
     }
     return false
   })()`, { label: 'an exposed plot position at the participant mark anchor' })
   const editText = async (page, text) => {
-    await click(page, 'Selection')
-    await page.waitFor(`document.querySelector('[aria-label="Selection"]')?.getAttribute('aria-pressed') === 'true'`, {
+    await click(page, '2D Board')
+    await page.waitFor(`document.querySelector('[aria-label="2D Board"]')?.getAttribute('aria-pressed') === 'true'`, {
       label: 'the mark selection tool is active',
     })
     const point = await pointFor(page)
@@ -959,6 +971,13 @@ async function checkBoardInk(teacher, report) {
     await teacher.evaluate('window.__g.leaveAnnotating()')
   }
   await teacher.evaluate(`document.querySelector('.board-toolbar button[aria-label="Pen"]')?.click()`)
+  // The unified toolbar remembers where the Pen goes; this fixture is about the
+  // board's ink crossing the plot, so choose that attachment explicitly. It is a
+  // text button (no aria-label) and renders once the Pen is active.
+  const attachBoard = `[...document.querySelectorAll('.board-toolbar button')].find((node) => (node.textContent || '').trim() === 'On board')`
+  await teacher.waitFor(`${attachBoard} !== undefined`, { label: 'the board attachment control' })
+  await teacher.evaluate(`${attachBoard}.click()`)
+  await teacher.waitFor(`${attachBoard}?.getAttribute('aria-pressed') === 'true'`, { label: 'the Pen attached to the board' })
   await teacher.waitFor('document.querySelector(".graph-board-layer.is-board-ink") !== null', { label: 'board pen routes through the plot' })
   const positions = await teacher.evaluate(`(() => {
     const plot = document.querySelector(".graph-annotation-svg").getBoundingClientRect()
@@ -988,12 +1007,19 @@ async function checkBoardInk(teacher, report) {
   await teacher.drag(positions.inside, positions.outside, 4)
   await teacher.waitFor(`${crossingCount} === 2`, { label: 'a board pen path crosses visibly out of the graph' })
   const controls = await teacher.evaluate(`(() => {
-    const button = document.querySelector('[aria-label^="Annotate graph"]')
+    const button = document.querySelector('[aria-label="Edit graph"]')
+    if (!button) return false
     const { left, top, width, height } = button.getBoundingClientRect()
     return document.elementFromPoint(left + width / 2, top + height / 2)?.closest('button') === button
   })()`)
   report.check('board pen crosses the plot and graph controls keep their hit targets', controls)
-  await teacher.evaluate(`document.querySelector('[data-testid="toolbar-selection"]')?.click()`)
+  // Back to the select tool: with the Pen still attached to the board every card is
+  // click-through by design, so a card cannot be dragged until selection returns.
+  await teacher.evaluate(`document.querySelector('.board-toolbar button[aria-label="2D Board"]')?.click()`)
+  await teacher.waitFor(
+    `document.querySelector('.board-toolbar button[aria-label="2D Board"]')?.getAttribute('aria-pressed') === 'true'`,
+    { label: 'selection after the board pen' },
+  )
 }
 
 async function checkBoardTransforms(teacher, report) {
