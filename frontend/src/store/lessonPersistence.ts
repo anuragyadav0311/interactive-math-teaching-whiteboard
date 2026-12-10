@@ -204,6 +204,23 @@ export function describeLessonSave(state: LessonSaveState): LessonSaveDescriptio
 }
 
 /**
+ * Whether the board on screen is exactly the copy the server holds.
+ *
+ * Only `loaded` and `saved` are confirmed by the server: the first is the copy
+ * it sent us, the second is a copy it acknowledged writing. Every other state —
+ * never saved, an edit waiting to go, a request in flight, a failed write, an
+ * unresolved conflict — means the live board can differ from the stored lesson.
+ *
+ * This is what the PDF export uses to decide whether its page may say "may
+ * include unsaved changes". Saying it on a clean export is not a harmless
+ * hedge: it tells a teacher the artifact they are about to hand out is not the
+ * lesson they saved, when it is.
+ */
+export function lessonMatchesSavedCopy(state: LessonSaveState): boolean {
+  return state.status === 'loaded' || state.status === 'saved'
+}
+
+/**
  * Who may write the durable copy.
  *
  * The backend is the authority (host-only: 403 for anyone else), so this gate

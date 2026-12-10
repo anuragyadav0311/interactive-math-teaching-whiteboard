@@ -8,6 +8,7 @@ import {
   decideLessonRestore,
   describeLessonSave,
   initialLessonSaveState,
+  lessonMatchesSavedCopy,
   markLessonConflict,
   markLessonFailed,
   markLessonLoaded,
@@ -190,6 +191,27 @@ describe('the saved payload', () => {
       id: 'rect-1',
       customData: { teacherNote: 'keep me' },
     })
+  })
+})
+
+describe('whether the live board is the saved copy', () => {
+  it('is true only for the two states the server confirmed', () => {
+    const loaded = markLessonLoaded(initialLessonSaveState(), 2, null)
+    const saved = markLessonSaved(markLessonSaving(markLessonPending(loaded)), 3, null)
+    expect(lessonMatchesSavedCopy(loaded)).toBe(true)
+    expect(lessonMatchesSavedCopy(saved)).toBe(true)
+  })
+
+  it('is false for work that is not on the server', () => {
+    const loaded = markLessonLoaded(initialLessonSaveState(), 2, null)
+    // Never saved, an edit waiting to go, a request in flight, a failed write,
+    // an unresolved conflict: in every one of these the board on screen can
+    // differ from the stored lesson.
+    expect(lessonMatchesSavedCopy(initialLessonSaveState())).toBe(false)
+    expect(lessonMatchesSavedCopy(markLessonPending(loaded))).toBe(false)
+    expect(lessonMatchesSavedCopy(markLessonSaving(markLessonPending(loaded)))).toBe(false)
+    expect(lessonMatchesSavedCopy(markLessonFailed(loaded, 'offline'))).toBe(false)
+    expect(lessonMatchesSavedCopy(markLessonConflict(loaded, 9, 'stale'))).toBe(false)
   })
 })
 

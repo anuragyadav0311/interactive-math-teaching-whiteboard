@@ -72,6 +72,7 @@ import {
 import { findOwnRequest, parseHandRequests } from '../store/handRequests.ts'
 import {
   canPersistLesson,
+  lessonMatchesSavedCopy,
   sceneSignature,
 } from '../store/lessonPersistence.ts'
 import { useLessonSync, type LessonScene } from '../store/useLessonSync.ts'
@@ -2499,6 +2500,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     navigateTo('/dashboard')
   }, [flushLesson])
 
+  // Read at render time and carried into the export callback as a dependency:
+  // reading `lessonSync.state` inside the callback without listing it would
+  // capture the status of the first render (idle) for the life of the page.
+  const boardMatchesSavedCopy = lessonMatchesSavedCopy(lessonSync.state)
+
   /**
    * Export the board as a PDF.
    *
@@ -2523,7 +2529,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         graphs: graphsRef.current,
         sceneCameras: liveSceneCameras.current,
         graphAnnotations: graphAnnotationsRef.current,
-        liveBoard: true,
+        // The page only carries the unsaved-changes caveat when the board can
+        // actually differ from the stored lesson. Printing it on a clean export
+        // would tell the teacher the file is not what they saved.
+        liveBoard: !boardMatchesSavedCopy,
         sceneViewportAspects: Object.fromEntries(
           [...document.querySelectorAll<HTMLElement>('[data-graph3d-card]')].flatMap((card) => {
             const canvas = card.querySelector('.graph3d-viewport')
@@ -2547,7 +2556,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       downloadPdf(result.bytes, result.fileName)
       return result
     },
-    [room?.name, room?.roomCode],
+    [room?.name, room?.roomCode, boardMatchesSavedCopy],
   )
 
   if (removedByName) {

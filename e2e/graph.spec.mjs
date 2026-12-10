@@ -11,6 +11,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { PageSession, MODIFIER } from './lib/cdp.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
@@ -339,6 +340,24 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
     'export a PDF containing a graph',
     pdf.ok && pdf.status.includes('graph'),
     `${pdf.fileName ?? 'no file'}; status: "${pdf.status}"`,
+  )
+
+  // The board was saved before the reload above, so the export is of a copy
+  // that matches the stored lesson. The page must not claim otherwise: a
+  // teacher who reads "may include unsaved changes" on a clean export has been
+  // told the artifact is unreliable when it is not.
+  const savedPdfText = pdf.fileName
+    ? execFileSync('pdftotext', [join(downloads, pdf.fileName), '-'], {
+        encoding: 'utf8',
+        timeout: 15_000,
+      })
+    : ''
+  report.check(
+    'a saved lesson exports without the unsaved-changes caveat',
+    pdf.ok && !/live board snapshot/i.test(savedPdfText),
+    /live board snapshot/i.test(savedPdfText)
+      ? 'the page says "Live board snapshot (may include unsaved changes)" although the lesson is saved'
+      : 'the page carries no unsaved-changes caveat',
   )
 
   const viewPdf = await exportPdf(teacher, downloads, 'view')
