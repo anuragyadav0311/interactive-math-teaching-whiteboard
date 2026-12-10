@@ -57,10 +57,17 @@ export async function runResponsiveSuite({ stack, report, room, token, accountNa
         label: `the dashboard at ${viewport.name} width`,
       })
       // A session that did not rehydrate would render the signed-out landing
-      // page, whose geometry says nothing about the dashboard.
-      const signedIn = await page.evaluate(
-        `((document.querySelector('.user-name') || {}).textContent || '').trim()`,
-      )
+      // page, whose geometry says nothing about the dashboard. The header
+      // paints before /me answers, so wait for the account name rather than
+      // reading "Guest" from the first frame.
+      let signedIn = ''
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        signedIn = await page.evaluate(
+          `((document.querySelector('.user-name') || {}).textContent || '').trim()`,
+        )
+        if (accountName ? signedIn === accountName : signedIn.length > 0) break
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
       report.check(
         `the dashboard is signed in at ${viewport.name} width`,
         accountName ? signedIn === accountName : signedIn.length > 0,
