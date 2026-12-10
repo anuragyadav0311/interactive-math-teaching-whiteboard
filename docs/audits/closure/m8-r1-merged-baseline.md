@@ -6,7 +6,9 @@
 Both tips verified as ancestors of `experimental` before any change. The merge was not repeated.
 **Result:** PARTIAL — everything in section 1, 2 and 4 is done and verified; the hosted browser
 failure in section 3 is diagnosed as far as this environment allows and its remaining repair is
-an explicit R2.1 dependency.
+an explicit R2.1 dependency. The full verification set was rerun on `7df644d` with no code change
+in between (section 5), so the only red item left is the one outside this environment: CI logs
+and the push (section 6).
 
 ## 1. Repository and worktree reconciliation
 
@@ -131,6 +133,17 @@ aborted on `Timed out calling Page.navigate` (browser navigation hang, macOS dis
 the log), a run with three responsive timing failures that are fixed by `11df168`, and a partial
 re-verification of those fixtures. The complete run above supersedes all three.
 
+**Re-verification on `7df644d`.** No source file changed after `11df168` (that commit and `7df644d`
+touch only `docs/audits/closure/`), so the set was rerun on the merged tree to confirm it: lint
+0 errors / 21 warnings; `tsc -b` exit 0; `npm run build` exit 0; `npx vitest run` 69 files,
+**1638 passed**; diagnostics 6 files, **55 passed**; `node docs/audits/m8-math-regressions.mjs`
+**23 passed, 0 failed**; `pytest -q` **1212 passed, 18 skipped** (88.3 s); `node e2e/run.mjs`
+**228/228 checks, exit 0** (631 s, its own disposable SQLite backend, frontend and Chrome). The
+preview at `http://127.0.0.1:3000` was opened on `/` and `/login` at 1440 px and `/dashboard` at
+390 px: each renders, no page error, no failed request, no horizontal overflow. The PostgreSQL
+16 variant was not rerun this round — the disposable cluster's launch was not approved — so the
+1230-passed figure above still comes from `11df168`, where the code was identical.
+
 Compose was not run here: no Docker daemon is reachable on this machine and Docker Desktop is not
 installed. The CI job **Fresh Docker Compose startup (PostgreSQL 16)** passed at `6e8d14d`.
 
@@ -150,6 +163,13 @@ installed. The CI job **Fresh Docker Compose startup (PostgreSQL 16)** passed at
 - The `/dashboard` link reported as pointing at a missing page: **not a defect**. The route is
   declared in `ROUTE_DEFINITIONS` and renders at every width in the preview (section 4), so no
   link was changed.
+- A smoke check that asserts the text `InkPlot` on `/`: **not a defect**. `InkPlot` appears
+  nowhere in the repository (`git grep InkPlot` → no matches); it is the ML AI Code project title
+  ("InkPlot - Math Interactive Whiteboard"), not the product's name. The on-screen name has been
+  `Mathematics Classroom` since the first frontend commit `7587158` (`frontend/index.html`,
+  `frontend/src/components/Classroom/SiteHeader.tsx`, `frontend/src/pages/Home.tsx`). The page
+  renders in the preview and asserts its real strings (section 4). Renaming the product is the
+  owner's decision, so no branding was changed.
 - The hosted browser failure (section 3) — PARTIAL, awaiting the element named by the next run.
 - The push to `origin/experimental` from this shell: credentials are not available here (`git
   push --dry-run` fails; `GITHUB_TOKEN` unset), so the commits above are local until a token is
