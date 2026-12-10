@@ -82,9 +82,12 @@ and it reproduces on both parents.
 
 ## Outstanding
 
-- Not pushed anywhere; `origin` untouched, per the task. The original checkout and the local
-  `experimental` branch are unchanged; the reconciliation lives on `m8u7-integration` in
-  `.integration-work/`.
+- Not pushed anywhere; `origin` untouched (`origin/experimental` is still `62d2576`), per the
+  task. The original checkout's working tree is clean; its `experimental` branch
+  fast-forwarded to this merge commit at 18:03 by an action outside this run (reflog:
+  `merge 6e8d14d...: Fast-forward`), not by any command here — nothing was rewritten and the
+  fast-forward is reversible with `git -C <original checkout> reset --hard c8c6357`. The
+  reconciliation itself lives on `m8u7-integration` in `.integration-work/`.
 - Two product choices were resolved from the docs and tests and recorded above (single
   `AddGraphDialog` replacing the remote `AddChooser`; the remote shared-view buttons kept
   alongside the local editor). Nothing else was dropped from either side.
