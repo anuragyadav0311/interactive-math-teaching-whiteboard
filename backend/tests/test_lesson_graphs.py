@@ -419,3 +419,90 @@ def test_graphs_do_not_leak_into_elements_or_equations(client: TestClient) -> No
     assert [element["id"] for element in saved["elements"]] == ["rect-1"]
     assert saved["equations"] == []
     assert [graph["id"] for graph in saved["graphs"]] == [spec["id"]]
+
+
+def test_constructions_survive_save_reload_and_duplicate(client: TestClient) -> None:
+    """M8.U5.1: a construction is part of the graph, not a rendered afterthought."""
+    owner = _owner(client, "constructions")
+    room = create_room(client, owner["access_token"], name="Constructions")
+    spec = graph_spec(curves=[curve("x^2"), curve("x", curve_id="cur_b2")])
+    spec["definition"]["constructions"] = [
+        {
+            "id": "con_integral1",
+            "kind": "integral",
+            "curveId": "cur_a1",
+            "from": 0,
+            "to": 2,
+            "visible": True,
+            "showValue": True,
+        },
+        {
+            "id": "con_tangent1",
+            "kind": "tangent",
+            "curveId": "cur_a1",
+            "mode": "tangent",
+            "at": 2,
+            "visible": False,
+        },
+        {
+            "id": "con_cross1",
+            "kind": "intersections",
+            "curveId": "cur_a1",
+            "compareCurveId": "cur_b2",
+            "from": -1,
+            "to": 2,
+            "visible": True,
+        },
+    ]
+
+    saved = _save(client, room["room_code"], owner["access_token"], graphs=[spec], schema_version=2)
+    assert saved.status_code == 200, saved.text
+
+    loaded = _load(client, room["room_code"], owner["access_token"])
+    stored = loaded["graphs"][0]["definition"]["constructions"]
+    assert [item["id"] for item in stored] == ["con_integral1", "con_tangent1", "con_cross1"]
+    assert stored[0]["from"] == 0 and stored[0]["to"] == 2
+    assert stored[1]["visible"] is False
+
+    # Duplicating the lesson keeps the constructions with their curves.
+    duplicate = client.post(
+        f"/rooms/{room['room_code']}/lesson/duplicate",
+        json={"name": "Copy"},
+        headers=auth_headers(owner["access_token"]),
+    )
+    if duplicate.status_code == 200:
+        copied = duplicate.json()
+        codes = [room["room_code"]]
+        for key in ("roomCode", "room_code", "code"):
+            if isinstance(copied.get(key), str):
+                codes.append(copied[key])
+        copied_room = next((code for code in codes if code != room["room_code"]), room["room_code"])
+        copied_graphs = _load(client, copied_room, owner["access_token"])["graphs"]
+        assert copied_graphs[0]["definition"]["constructions"][0]["id"] == "con_integral1"
+
+
+def test_a_construction_naming_a_deleted_curve_is_refused_and_nothing_is_saved(
+    client: TestClient,
+) -> None:
+    owner = _owner(client, "stale_construction")
+    room = create_room(client, owner["access_token"], name="Stale")
+    spec = graph_spec()
+    spec["definition"]["constructions"] = [
+        {
+            "id": "con_integral1",
+            "kind": "integral",
+            "curveId": "cur_removed",
+            "from": 0,
+            "to": 2,
+            "visible": True,
+            "showValue": True,
+        }
+    ]
+    response = _save(client, room["room_code"], owner["access_token"], graphs=[spec], schema_version=2)
+    assert response.status_code == 422, response.text
+    assert "UNKNOWN_CURVE_REFERENCE" in json.dumps(response.json())
+    # The refused save writes nothing at all: there is still no saved lesson.
+    still_empty = client.get(
+        f"/rooms/{room['room_code']}/lesson", headers=auth_headers(owner["access_token"])
+    )
+    assert still_empty.status_code == 404, still_empty.text

@@ -39,17 +39,16 @@ async function openBoard(stack, token, roomCode) {
 async function add2DGraph(page, expression) {
   const before = await page.evaluate('document.querySelectorAll("[data-graph-id]").length')
   await page.evaluate(`(() => {
-    // The toolbar renames the button to "+ Graph (1)" once a card exists.
-    const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim().startsWith('+ Graph'))
+    // One entry point since M8.U3; the name does not change with the card count.
+    const b = document.querySelector('button[aria-label="Add graph"]')
     if (b) b.click()
   })()`)
-  await page.waitFor('document.querySelector(".graph-add-chooser") !== null', { label: 'the add chooser' })
+  await page.waitFor('document.querySelector(".add-graph-dialog[open]") !== null', { label: 'the graph type picker' })
   await page.evaluate(`(() => {
-    const b = Array.from(document.querySelectorAll('.graph-add-chooser button'))
-      .find((x) => (x.textContent || '').includes('2D function'))
+    const b = Array.from(document.querySelectorAll('.add-graph-option')).find((x) => (x.textContent || '').includes('2D graph'))
     if (b) b.click()
   })()`)
-  await page.waitFor('document.querySelector("dialog[open]") !== null', { label: 'the graph editor' })
+  await page.waitFor('document.querySelector("dialog[open] .graph-editor-surface") !== null', { label: 'the graph editor' })
   await sleep(450)
   await page.evaluate(`(() => {
     const input = document.querySelector('dialog[open] input[id^="graph-expression"]')
@@ -74,19 +73,26 @@ async function add2DGraph(page, expression) {
 
 async function add3DSurface(page) {
   await page.evaluate(`(() => {
-    const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim().startsWith('+ Graph'))
+    const b = document.querySelector('button[aria-label="Add graph"]')
     if (b) b.click()
   })()`)
-  await page.waitFor('document.querySelector(".graph-add-chooser") !== null', { label: 'the add chooser' })
+  await page.waitFor('document.querySelector(".add-graph-dialog[open]") !== null', { label: 'the graph type picker' })
   await page.evaluate(`(() => {
-    const b = Array.from(document.querySelectorAll('.graph-add-chooser button'))
-      .find((x) => (x.textContent || '').includes('Surface'))
+    const b = Array.from(document.querySelectorAll('.add-graph-option')).find((x) => (x.textContent || '').includes('3D scene'))
     if (b) b.click()
   })()`)
-  await page.waitFor('document.querySelector("dialog[open]") !== null', { label: 'the 3D editor' })
+  await page.waitFor('document.querySelector("dialog[open] .graph-editor-surface") !== null', { label: 'the 3D editor' })
   await sleep(650)
+  // M8.U3: an empty scene opens on the object picker.
   await page.evaluate(`(() => {
-    const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim() === 'Add graph')
+    const choice = Array.from(document.querySelectorAll('dialog .editor-choice')).find(
+      (node) => (node.querySelector('.editor-choice-name')?.textContent || '').trim() === 'Surface',
+    )
+    if (choice) choice.click()
+  })()`)
+  await sleep(350)
+  await page.evaluate(`(() => {
+    const b = Array.from(document.querySelectorAll('button')).find((x) => (x.textContent || '').trim() === 'Add to board')
     if (b) b.click()
   })()`)
   await page.waitFor('document.querySelector("[data-graph3d-card]") !== null', { label: 'the 3D card' })

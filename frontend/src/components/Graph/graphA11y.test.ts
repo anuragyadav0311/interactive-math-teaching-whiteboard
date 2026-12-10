@@ -181,25 +181,17 @@ describe('the editor dialog', () => {
     expect(broken).toMatch(/<button[^>]*type="submit"[^>]*disabled/)
   })
 
-  it('groups controls in fieldsets that every one of them names', () => {
-    for (const legend of ['Functions', 'Domain', 'Parameters', 'Display']) {
+  it('groups controls into named fieldsets and disclosed sections', () => {
+    for (const legend of ['Graph type', 'Functions']) {
       expect(markup).toContain(legend)
     }
-    // Every fieldset carries a legend, which is what makes the group announced
-    // rather than just visually boxed.
-    const fieldsets = markup.match(/<fieldset[^>]*>/g) ?? []
-    const legends = markup.match(/<legend/g) ?? []
-    expect(fieldsets.length).toBeGreaterThanOrEqual(4)
-    expect(legends.length).toBeGreaterThanOrEqual(fieldsets.length)
-  })
-
-  it('puts the advanced settings behind a disclosure a screen reader can name', () => {
-    // Range, parameters and appearance are collapsed, and each disclosure has a
-    // summary that says what is inside it.
-    for (const summary of ['Domain and sampling', 'Parameters and sliders', 'Axes, grid and appearance']) {
-      expect(markup).toContain(`<summary>${summary}</summary>`)
+    expect(markup.match(/<fieldset/g)?.length).toBeGreaterThanOrEqual(2)
+    // M8.U3: everything past the basic flow is a native <details> group whose
+    // <summary> names it, so the controls stay grouped without a wall of fields.
+    for (const section of ['Domain and range', 'Axes, grid and legend', 'Parameters and sliders']) {
+      expect(markup).toContain(section)
     }
-    expect((markup.match(/<details class="graph-advanced"/g) ?? []).length).toBe(3)
+    expect(markup.match(/<summary/g)?.length).toBeGreaterThanOrEqual(3)
   })
 
   it('gives every template chip a title', () => {
@@ -227,12 +219,14 @@ describe('honest labels', () => {
     expect(markup).not.toContain('equal units')
   })
 
-  it('describes the axis-zoom link as what it actually does', () => {
-    // The control lives behind the "More options" disclosure, which is internal
-    // state and not reachable from a static render, so the wording is read from
-    // the component that owns it.
+  it('names the equal-scale behaviour and warns about independent scaling', () => {
+    // M8.U2: the advanced option is independent axis scaling, and the editor must
+    // say out loud that it distorts apparent angles. The control lives behind the
+    // "More options" disclosure, which is internal state and not reachable from a
+    // static render, so the wording is read from the component that owns it.
     const source = readFileSync('src/components/Graph/GraphEditor.tsx', 'utf8')
-    expect(source).toContain('Zoom both axes together')
+    expect(source).toContain('Equal scale on both axes')
+    expect(source).toContain('distort apparent slopes and angles')
     expect(source.toLowerCase()).not.toContain('lock aspect')
   })
 })

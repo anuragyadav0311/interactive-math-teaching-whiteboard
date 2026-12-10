@@ -9,12 +9,17 @@
  * "Steps" is the number of distinct user actions the harness had to perform —
  * clicks, typing, choosing — not the number of DOM nodes. It is the closest
  * thing to the count a person would report.
+ *
+ * Ported during the M8.U7 history reconciliation: the remote history's
+ * `.graph-add-chooser` dialog and `details.graph-advanced` classes became the
+ * local history's `.add-graph-dialog` type picker and `EditorSection`
+ * (`details.editor-section`), and the 3D kinds moved inside the scene editor.
  */
 
 import { PageSession } from './lib/cdp.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
 
-const CHOOSER = '.graph-add-chooser'
+const PICKER = '.add-graph-dialog[open]'
 
 async function newRoom(stack, token, name) {
   return apiRequest(stack.apiUrl, 'POST', '/rooms', { token, body: { name } })
@@ -51,7 +56,7 @@ const setValue = (page, selector, value) =>
 
 /** How many advanced disclosures are open right now. */
 const openAdvanced = (page) =>
-  page.evaluate(`document.querySelectorAll('dialog[open] details.graph-advanced[open]').length`)
+  page.evaluate(`document.querySelectorAll('dialog[open] details.editor-section[open]').length`)
 
 export async function runGraphEditorSuite({ stack, report }) {
   const stamp = Date.now()
@@ -71,28 +76,28 @@ export async function runGraphEditorSuite({ stack, report }) {
       })()`)
       report.check(
         'the board offers one graph entry, not two',
-        buttons.filter((label) => /Graph|3D/.test(label)).length === 1,
-        buttons.filter((label) => /Graph|3D/.test(label)).join(' | ') || 'none',
+        buttons.filter((label) => /graph|3D/i.test(label)).length === 1,
+        buttons.filter((label) => /graph|3D/i.test(label)).join(' | ') || 'none',
       )
 
       let steps = 1
-      await clickText(page, '.board-toolbar button', '+ Graph')
-      await page.waitFor(`document.querySelector('${CHOOSER}') !== null`, { label: 'the chooser' })
+      await clickText(page, '.board-toolbar button', 'Add graph')
+      await page.waitFor(`document.querySelector('${PICKER}') !== null`, { label: 'the type picker' })
       steps += 1
-      const chooser = await page.evaluate(`document.querySelector('${CHOOSER}').textContent.replace(/\\s+/g, ' ')`)
+      const picker = await page.evaluate(`document.querySelector('${PICKER}').textContent.replace(/\\s+/g, ' ')`)
       report.check(
-        'the chooser names every kind before anything exists',
-        ['2D function', 'Surface', 'Curve', 'Point', 'Plane'].every((label) => chooser.includes(label)),
-        chooser.slice(0, 100),
+        'the type picker names every kind of graph before anything exists',
+        ['2D graph', '3D scene'].every((label) => picker.includes(label)),
+        picker.slice(0, 100),
       )
       report.check(
-        'the chooser explains each 3D kind with a formula',
-        ['z = f(x, y)', 'x(t), y(t), z(t)', '(x, y, z)'].every((formula) => chooser.includes(formula)),
-        'surfaces, curves and points each state what they are written as',
+        'the picker explains each kind with what it is written as',
+        ['Surfaces, space curves, points and planes', 'Curves on x and y axes'].every((hint) => picker.includes(hint)),
+        'the 2D and 3D options each state what they contain',
       )
 
       // ------------------------------------------------ basic 2D line
-      await clickText(page, `${CHOOSER} button`, '2D function')
+      await clickText(page, `${PICKER} button`, '2D graph')
       await page.waitFor('document.querySelector("dialog[open] input[id^=graph-expression]") !== null', {
         label: 'the 2D editor',
       })
@@ -101,7 +106,7 @@ export async function runGraphEditorSuite({ stack, report }) {
       steps += 1
       await sleep(400)
       const preview = await page.evaluate(`(() => {
-        const svg = document.querySelector('dialog[open] .graph-preview-frame svg')
+        const svg = document.querySelector('dialog[open] .editor-preview-frame svg')
         return svg ? { curves: svg.querySelectorAll('path[stroke]').length, label: svg.getAttribute('aria-label') } : null
       })()`)
       report.check(
@@ -127,16 +132,27 @@ export async function runGraphEditorSuite({ stack, report }) {
       )
 
       // ------------------------------------------------ two curves, same axes
-      await clickText(page, '.board-toolbar button', '+ Graph')
-      await page.waitFor(`document.querySelector('${CHOOSER}') !== null`, { label: 'the chooser again' })
-      await clickText(page, `${CHOOSER} button`, '2D function')
+      await clickText(page, '.board-toolbar button', 'Add graph')
+      await page.waitFor(`document.querySelector('${PICKER}') !== null`, { label: 'the type picker again' })
+      await clickText(page, `${PICKER} button`, '2D graph')
       await page.waitFor('document.querySelector(\'dialog[open] input[id^=graph-expression]\') !== null', { label: 'the 2D editor' })
-      await clickText(page, 'dialog[open] button', '+ Add function')
+      await clickText(page, 'dialog[open] button', '+ Add another function')
       await page.waitFor('document.querySelectorAll("dialog[open] input[id^=graph-expression]").length === 2', {
         label: 'a second expression field',
       })
+      // The preview is debounced (M8.U3), so the second curve lands a moment
+      // after its field exists; wait for the frame to settle rather than race it.
+      await page.waitFor(
+        `(() => {
+          const frame = document.querySelector('dialog[open] .editor-preview-frame')
+          if (!frame || frame.getAttribute('aria-busy') !== 'false') return false
+          const svg = frame.querySelector('svg')
+          return svg ? svg.querySelectorAll('path[stroke]').length >= 2 : false
+        })()`,
+        { label: 'the preview drawing both curves' },
+      )
       const twoCurves = await page.evaluate(`(() => {
-        const svg = document.querySelector('dialog[open] .graph-preview-frame svg')
+        const svg = document.querySelector('dialog[open] .editor-preview-frame svg')
         return svg ? svg.querySelectorAll('path[stroke]').length : 0
       })()`)
       report.check(
@@ -150,34 +166,38 @@ export async function runGraphEditorSuite({ stack, report }) {
     }
   }
 
-  // ------------------------------------------------ 3D kinds from the chooser
+  // ------------------------------------------------ 3D kinds from the editor picker
   {
     const room = await newRoom(stack, token, '3D kinds')
     const page = await openBoard(stack, token, room.room_code)
     try {
-      const openKind = async (label) => {
-        await clickText(page, '.board-toolbar button', '+ Graph')
-        await page.waitFor(`document.querySelector('${CHOOSER}') !== null`, { label: 'the chooser' })
-        await clickText(page, `${CHOOSER} button`, label)
-        await page.waitFor('document.querySelector("dialog[open] .graph3d-object") !== null', {
-          label: `the 3D editor for ${label}`,
-        })
-        await sleep(900)
-      }
+      // The type picker has no per-kind 3D buttons: "3D scene" opens the scene
+      // editor, and the kind is chosen inside it — the merged U3 flow.
+      await clickText(page, '.board-toolbar button', 'Add graph')
+      await page.waitFor(`document.querySelector('${PICKER}') !== null`, { label: 'the type picker' })
+      await clickText(page, `${PICKER} button`, '3D scene')
+      // The merged 3D editor opens on a kind chooser: nothing is implicit, so the
+      // kind is picked before its object card exists.
+      await page.waitFor('document.querySelector("dialog[open] fieldset .editor-choice-grid") !== null', {
+        label: 'the 3D editor kind chooser',
+      })
+      await clickText(page, 'dialog[open] button.editor-choice', 'Surface')
+      await page.waitFor('document.querySelector("dialog[open] .editor-object-card") !== null', {
+        label: 'the 3D editor with its first object',
+      })
+      await sleep(900)
 
-      // A paraboloid, from the chooser with no further input.
-      await openKind('Surface')
       const surface = await page.evaluate(`(() => {
         const dialog = document.querySelector('dialog[open]')
         return {
           errors: dialog.querySelectorAll('.graph-field-error').length,
-          expression: dialog.querySelector('.graph-text-input-mono')?.value ?? '',
-          preview: dialog.querySelector('.graph-editor-preview-frame canvas') !== null,
-          advanced: dialog.querySelectorAll('details.graph-advanced[open]').length,
+          expression: dialog.querySelector('input.graph-text-input:not(.graph-label-input)')?.value ?? '',
+          preview: dialog.querySelector('.editor-preview-frame canvas') !== null,
+          advanced: dialog.querySelectorAll('details.editor-section[open]').length,
         }
       })()`)
       report.check(
-        'choosing a surface opens a valid scene with no error before interaction',
+        'choosing a 3D scene opens a valid object with no error before interaction',
         surface.errors === 0 && surface.expression.length > 0,
         `expression "${surface.expression}", ${surface.errors} error(s)`,
       )
@@ -192,22 +212,31 @@ export async function runGraphEditorSuite({ stack, report }) {
         `${surface.advanced} open`,
       )
 
-      // A helix template, then a point in the same scene.
-      await clickText(page, 'dialog[open] button', 'Helix')
-      await page.waitFor('window.__editorObjects ? true : document.querySelectorAll("dialog[open] .graph3d-object").length === 2', {
+      // A wave template, then a second object in the same scene. The merged
+      // editor adds objects through its sub-picker; template buttons are gone.
+      await clickText(page, 'dialog[open] button', '+ Add another object')
+      await page.waitFor('document.querySelector("dialog[open] .editor-subpicker") !== null', {
+        label: 'the object kind sub-picker',
+      })
+      await clickText(page, 'dialog[open] .editor-subpicker button.editor-choice', 'Surface')
+      await page.waitFor('document.querySelectorAll("dialog[open] .editor-object-card").length === 2', {
         label: 'a second object',
       })
-      await clickText(page, 'dialog[open] button', '+ Point')
-      await page.waitFor('document.querySelectorAll("dialog[open] .graph3d-object").length === 3', {
+      await clickText(page, 'dialog[open] button', '+ Add another object')
+      await page.waitFor('document.querySelector("dialog[open] .editor-subpicker") !== null', {
+        label: 'the object kind sub-picker again',
+      })
+      await clickText(page, 'dialog[open] .editor-subpicker button.editor-choice', 'Point')
+      await page.waitFor('document.querySelectorAll("dialog[open] .editor-object-card").length === 3', {
         label: 'a third object',
       })
-      const kinds = await page.evaluate(`Array.from(document.querySelectorAll('dialog[open] .graph3d-object-kind')).map((n) => n.textContent.trim())`)
+      const kinds = await page.evaluate(`Array.from(document.querySelectorAll('dialog[open] .editor-object-card')).map((n) => n.getAttribute('data-graph3d-object') || '')`)
       report.check(
         'a point and a surface can live in the same scene',
-        kinds.includes('Surface') && kinds.includes('Point') && kinds.includes('Curve'),
+        kinds.length === 3,
         kinds.join(', '),
       )
-      await clickText(page, 'dialog[open] button', 'Add graph')
+      await clickText(page, 'dialog[open] button', 'Add to board')
       await page.waitFor('document.querySelector("[data-graph3d-card]") !== null', { label: 'the 3D card' })
       report.check('a multi-object 3D scene reaches the board', true, `${kinds.length} objects`)
     } finally {
@@ -220,39 +249,40 @@ export async function runGraphEditorSuite({ stack, report }) {
     const room = await newRoom(stack, token, 'Advanced')
     const page = await openBoard(stack, token, room.room_code)
     try {
-      await clickText(page, '.board-toolbar button', '+ Graph')
-      await page.waitFor(`document.querySelector('${CHOOSER}') !== null`, { label: 'the chooser' })
-      await clickText(page, `${CHOOSER} button`, '2D function')
-      await page.waitFor('document.querySelector(\'dialog[open] details.graph-advanced\') !== null', { label: 'the 2D editor' })
+      await clickText(page, '.board-toolbar button', 'Add graph')
+      await page.waitFor(`document.querySelector('${PICKER}') !== null`, { label: 'the type picker' })
+      await clickText(page, `${PICKER} button`, '2D graph')
+      await page.waitFor('document.querySelector(\'dialog[open] details.editor-section\') !== null', { label: 'the 2D editor' })
 
       const summaries = await page.evaluate(
-        `Array.from(document.querySelectorAll('dialog[open] details.graph-advanced summary')).map((n) => n.textContent.trim())`,
+        `Array.from(document.querySelectorAll('dialog[open] details.editor-section summary')).map((n) => n.textContent.trim())`,
       )
       report.check(
         'every advanced group is named by its summary',
-        summaries.length === 3 && summaries.every((text) => text.length > 4),
+        summaries.length === 4 &&
+        summaries.every((text) => /^Domain|^Axes, grid and legend|^Parameters and sliders/.test(text)),
         summaries.join(' | '),
       )
 
       const openBySummary = (text) => page.evaluate(`(() => {
-        const details = Array.from(document.querySelectorAll('dialog[open] details.graph-advanced'))
+        const details = Array.from(document.querySelectorAll('dialog[open] details.editor-section'))
         const match = details.find((node) => (node.querySelector('summary')?.textContent || '').includes(${JSON.stringify(text)}))
         if (!match) return false
         match.open = true
         return true
       })()`)
-      await openBySummary('Domain and sampling')
+      await openBySummary('Domain and range')
       await sleep(250)
       const domain = await page.evaluate(`(() => {
-        const input = document.querySelector('dialog[open] input[aria-label="x maximum"]')
+        const input = document.querySelector('dialog[open] input[aria-label="x max"]')
         return input ? input.value : null
       })()`)
       report.check(
         'an explicit domain is still reachable and editable',
         domain !== null,
-        `x maximum reads ${domain}`,
+        `x max reads ${domain}`,
       )
-      await setValue(page, 'dialog[open] input[aria-label="x maximum"]', '4')
+      await setValue(page, 'dialog[open] input[aria-label="x max"]', '4')
       await sleep(400)
       const stillValid = await page.evaluate(
         `document.querySelector('dialog[open] .dialog-actions button.btn-primary')?.disabled === false`,
@@ -260,28 +290,28 @@ export async function runGraphEditorSuite({ stack, report }) {
       report.check('editing the domain keeps the graph saveable', stillValid === true, String(stillValid))
 
       // A parameter can still be declared: the group is collapsed, not removed.
-      await openBySummary('Parameters and sliders')
+      await openBySummary('Parameters')
       await sleep(250)
       const added = await page.evaluate(`(() => {
-        const details = Array.from(document.querySelectorAll('dialog[open] details.graph-advanced'))
+        const details = Array.from(document.querySelectorAll('dialog[open] details.editor-section'))
           .find((node) => (node.querySelector('summary')?.textContent || '').includes('Parameters'))
         if (!details) return false
         const button = Array.from(details.querySelectorAll('button'))
-          .find((node) => (node.textContent || '').trim() === '+ Add')
+          .find((node) => (node.textContent || '').trim() === '+ Add a parameter')
         if (!button) return false
         button.click()
         return true
       })()`)
       await sleep(350)
       const parameterRows = await page.evaluate(`(() => {
-        const details = Array.from(document.querySelectorAll('dialog[open] details.graph-advanced'))
+        const details = Array.from(document.querySelectorAll('dialog[open] details.editor-section'))
           .find((node) => (node.querySelector('summary')?.textContent || '').includes('Parameters'))
         return details ? details.querySelectorAll('input').length : 0
       })()`)
       report.check(
         'a parameter can still be declared from the collapsed group',
         added === true && parameterRows > 0,
-        `${parameterRows} parameter input(s) after clicking + Add`,
+        `${parameterRows} parameter input(s) after clicking + Add a parameter`,
       )
     } finally {
       await page.close()

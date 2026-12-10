@@ -542,6 +542,126 @@ def validate_scene_spec(
                 )
             )
 
+    # --- constructions (M8.U5.2) -------------------------------------------
+    #
+    # A construction is a reference plus parameters, so the checks are: a bounded
+    # count, unique ids, a source object of the right kind, increasing finite
+    # bounds, and a revolution interval inside the profile curve. The maths itself
+    # is computed on the client and echoed with its approximation semantics; the
+    # server refuses shapes it does not understand rather than storing them.
+    if len(definition.constructions) > limits.GRAPH3D_MAX_CONSTRUCTIONS_PER_SCENE:
+        errors.append(
+            GraphError(
+                code="TOO_MANY_CONSTRUCTIONS",
+                message=(
+                    "A scene may hold at most "
+                    f"{limits.GRAPH3D_MAX_CONSTRUCTIONS_PER_SCENE} constructions."
+                ),
+                path=_path(definition_path, ("constructions",)),
+            )
+        )
+    object_by_id = {item.id: item for item in definition.objects}
+    seen_constructions: set[str] = set()
+    for index, construction in enumerate(definition.constructions):
+        construction_path = _path(definition_path, ("constructions", index))
+        if construction.id in seen_constructions:
+            errors.append(
+                GraphError(
+                    code="DUPLICATE_CONSTRUCTION_ID",
+                    message=f"Construction id {construction.id!r} is used twice.",
+                    path=_path(construction_path, ("id",)),
+                )
+            )
+        seen_constructions.add(construction.id)
+
+        source_kind = (
+            "curve"
+            if construction.kind == "revolution"
+            else "surface"
+        )
+        source_id = (
+            construction.curveId
+            if construction.kind == "revolution"
+            else construction.surfaceId
+        )
+        source = object_by_id.get(source_id)
+        if source is None or source.kind != source_kind:
+            errors.append(
+                GraphError(
+                    code="MISSING_SOURCE",
+                    message=(
+                        "This construction needs a "
+                        f"{source_kind} that exists in this scene."
+                    ),
+                    path=_path(construction_path, (f"{source_kind}Id",)),
+                )
+            )
+
+        if construction.kind in ("volume-under", "volume-between", "patch"):
+            intervals = (("x", construction.x), ("y", construction.y))
+        else:
+            intervals = ()
+        for axis, interval in intervals:
+            errors.extend(
+                _check_interval(
+                    interval,
+                    prefix=construction_path,
+                    name=axis,
+                    min_width=limits.GRAPH3D_MIN_RANGE_WIDTH,
+                    max_width=limits.GRAPH3D_MAX_RANGE_WIDTH,
+                )
+            )
+        if construction.kind == "volume-under" and (
+            not math.isfinite(construction.reference)
+            or abs(construction.reference) > limits.GRAPH3D_MAX_ABS_COORDINATE
+        ):
+            errors.append(
+                GraphError(
+                    code="OUT_OF_RANGE",
+                    message="The reference plane must be finite and in range.",
+                    path=_path(construction_path, ("reference",)),
+                )
+            )
+        if construction.kind == "volume-between" and (
+            construction.surfaceId == construction.compareSurfaceId
+        ):
+            errors.append(
+                GraphError(
+                    code="SAME_SOURCE",
+                    message="Pick two different surfaces.",
+                    path=_path(construction_path, ("compareSurfaceId",)),
+                )
+            )
+        if construction.kind == "revolution":
+            interval = construction.interval
+            curve = object_by_id.get(construction.curveId)
+            t_range = curve.tRange if curve is not None and curve.kind == "curve" else None
+            if (
+                interval.min < interval.max
+                and t_range is not None
+                and (interval.min < t_range.min or interval.max > t_range.max)
+            ):
+                errors.append(
+                    GraphError(
+                        code="OUT_OF_CURVE",
+                        message=(
+                            "The revolution interval must lie inside the profile "
+                            "curve's own interval."
+                        ),
+                        path=_path(construction_path, ("interval",)),
+                    )
+                )
+        if construction.kind == "tangent-plane":
+            for axis, value in (("x", construction.at.x), ("y", construction.at.y)):
+                if not math.isfinite(value) or abs(value) > limits.GRAPH3D_MAX_ABS_COORDINATE:
+                    errors.append(
+                        GraphError(
+                            code="OUT_OF_RANGE",
+                            message="The tangent point must be finite and in range.",
+                            path=_path(construction_path, ("at", axis)),
+                        )
+                    )
+
     # --- camera -----------------------------------------------------------
     camera = definition.camera
     if not all(

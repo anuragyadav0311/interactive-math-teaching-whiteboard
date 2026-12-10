@@ -1,5 +1,6 @@
 import { LASER_TTL_MS, type ScenePointer } from '../graph3d/annotations3d.ts'
 import { AnnotationHistory, type AnnotationOperation } from '../graph/annotationHistory.ts'
+import { useDrawingTools } from '../tools/useDrawingTools.ts'
 import type { GraphAnnotation } from '../types/graph.ts'
 import { viewportCoordsToSceneCoords, getSceneVersion } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -28,6 +29,7 @@ import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { EquationEditor } from '../components/Equation/EquationEditor.tsx'
 import { GraphEditor } from '../components/Graph/GraphEditor.tsx'
+import { AddGraphDialog } from '../components/Graph/AddGraphDialog.tsx'
 import { BoardToolbar } from '../components/Whiteboard/BoardToolbar.tsx'
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
@@ -56,7 +58,7 @@ import {
   LessonExportError,
   type ExportScope,
 } from '../services/exportLesson.ts'
-import { normalizeRoomCode } from '../store/classroomStore.ts'
+import { normalizeRoomIdentifier } from '../store/classroomStore.ts'
 import {
   clampSidebarWidth,
   parseStoredSidebarWidth,
@@ -83,11 +85,10 @@ import {
   removeGraph,
 } from '../store/graphs.ts'
 import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
-import { AddChooser, type AddChoice } from '../components/Graph/AddChooser.tsx'
 import { withNextRevision } from '../graph3d/editorModel.ts'
 import type { SceneCamera } from '../graph3d/spec.ts'
-import type { Object3DKind } from '../graph3d/limits.ts'
 import type { Scene3DSpec } from '../graph3d/spec.ts'
+import type { SceneConstruction } from '../graph3d/constructions.ts'
 import {
   canRedo as canRedoGraph,
   canUndo as canUndoGraph,
@@ -99,10 +100,12 @@ import {
   redoLabel,
   undo as undoGraph,
   undoLabel,
+  sameGraphContent,
   type GraphHistory,
   type GraphHistoryAction,
 } from '../store/graphHistory.ts'
 import { DEFAULT_VIEW } from '../graph/spec.ts'
+import { withoutCurve } from '../graph/constructions.ts'
 import {
   removeAnnotation,
   removeAnnotationsForGraph,
@@ -115,10 +118,13 @@ import {
   type AnyAnnotationDraft,
   type AnyGraphSpec,
   type AnyGraphAnnotation,
+  type GraphConstruction,
+  type GraphPlacement,
   type SceneAnnotation,
   type GraphSpec,
   type GraphView,
 } from '../types/graph.ts'
+import type { ScenePlacement } from '../graph3d/spec.ts'
 import {
   decideStaleWrite,
   rebaseOnto,
@@ -194,7 +200,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   } = useClassroom()
 
   const { theme } = useTheme()
-  const normalizedRoomId = normalizeRoomCode(roomId)
+  const normalizedRoomId = normalizeRoomIdentifier(roomId)
   const room = getRoomByCode(normalizedRoomId)
 
   // Below 900px the roster becomes an overlay, so opening it by default would
@@ -269,7 +275,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
 
   const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null)
-  const [isHighlightMode, setIsHighlightMode] = useState(false)
+  // One tool for the board, 2D graphs and 3D scenes (M8.U4).
+  const {
+    tool,
+    setTool,
+    attachment2D,
+    setAttachment2D,
+    attachment3D,
+    setAttachment3D,
+    color: annotationColor,
+    width: annotationWidth,
+    lastTarget,
+    noteTarget,
+    selectedGraph,
+    setSelectedGraph,
+  } = useDrawingTools()
+  // The highlighter is now one of the shared tools; the overlay reads it as before.
+  const isHighlightMode = tool === 'highlighter'
   const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_COLORS[0].hex)
   const [showClassHighlights, setShowClassHighlights] = useState(true)
   const [highlightMap, setHighlightMap] = useState<HighlightLayerMap>({})
@@ -293,6 +315,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const pendingAnnotationActions = useRef(new Map<number, AnnotationOperation>())
 
   const [isGraphEditorOpen, setIsGraphEditorOpen] = useState(false)
+  const [isAddGraphOpen, setIsAddGraphOpen] = useState(false)
   const [editingGraphId, setEditingGraphId] = useState<string | null>(null)
   const [isScene3DEditorOpen, setIsScene3DEditorOpen] = useState(false)
   /**
@@ -1254,7 +1277,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             notify('The host turned off board editing for everyone else.')
           } else if (event.payload.userId === currentUser.id) {
             if (event.payload.canHighlight === false) {
-              setIsHighlightMode(false)
+              setTool('select')
             }
             notify(
               event.payload.canWrite
@@ -1384,6 +1407,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     adoptServerGraph,
     finishAnnotationCommand,
     notify,
+    setTool,
   ])
 
   const handleExcalidrawAPI = useCallback(
@@ -1657,8 +1681,61 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     },
   }
 
-  const graphById = useCallback((id: string): GraphSpec | null => {
-    const found = graphsRef.current.find((graph) => graph.id === id)
+  // The toolbar's attachment control only exists while a graph is selected, and
+  // it has to know whether that graph is a 2D plot or a 3D scene (M8.U4).
+  useEffect(() => {
+    const spec = selectedGraphId ? graphs.find((graph) => graph.id === selectedGraphId) : undefined
+    setSelectedGraph(spec ? { kind: isScene3DSpec(spec) ? '3d' : '2d', id: spec.id } : null)
+  }, [graphs, selectedGraphId, setSelectedGraph])
+
+  /**
+   * One Undo for every surface (M8.U4): the last surface a gesture touched picks
+   * the history. Graph marks go through the acknowledged annotation history,
+   * board strokes through Excalidraw's own stack.
+   */
+  const annotationTargetId = lastTarget.kind === 'board' ? null : lastTarget.id
+  const undoLabel = annotationTargetId
+    ? (lastTarget.kind === 'graph3d' ? '3D mark' : 'Graph mark')
+    : 'Board'
+  const canUndoShared = annotationTargetId
+    ? annotationEditing.canUndo(annotationTargetId)
+    : Boolean(excalidrawAPI)
+  const canRedoShared = annotationTargetId
+    ? annotationEditing.canRedo(annotationTargetId)
+    : Boolean(excalidrawAPI)
+  /**
+   * Board strokes keep Excalidraw's own undo stack, which its public imperative
+   * API does not expose. Driving it with the same keyboard shortcut the board
+   * already listens for keeps us off internal renderer state.
+   */
+  const runBoardHistory = (direction: 'undo' | 'redo') => {
+    const target = document.querySelector('.excalidraw canvas') ?? document.body
+    target.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'z',
+      code: 'KeyZ',
+      ctrlKey: true,
+      metaKey: true,
+      shiftKey: direction === 'redo',
+      bubbles: true,
+      cancelable: true,
+    }))
+  }
+  const handleUndoShared = () => {
+    if (annotationTargetId) {
+      annotationEditing.undo(annotationTargetId)
+      return
+    }
+    runBoardHistory('undo')
+  }
+  const handleRedoShared = () => {
+    if (annotationTargetId) {
+      annotationEditing.redo(annotationTargetId)
+      return
+    }
+    runBoardHistory('redo')
+  }
+
+  const graphById = useCallback((id: string): GraphSpec | null => {    const found = graphsRef.current.find((graph) => graph.id === id)
     return found && isGraphSpec(found) ? found : null
   }, [])
 
@@ -1903,33 +1980,51 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }
 
   /**
-   * One entry point for creating a graph.
+   * One entry point for creating a graph, and where a new card should land.
    *
    * The board used to offer "+ Graph" and "+ 3D" as separate buttons, with
-   * nothing saying what either produced. The chooser asks what is being added
-   * and hands the answer to the editor that can build it, so the 3D editor
-   * opens with the chosen object already present instead of complaining that
-   * the scene is empty.
+   * nothing saying what either produced. The type picker asks what is being
+   * added and hands the answer to the editor that can build it, so the 3D editor
+   * opens from a template instead of complaining that the scene is empty.
+   *
+   * A card is placed in board coordinates and 480×360 is wider than a phone, so a
+   * new graph at the default 120,90 opened half off-screen there: its own "Fit"
+   * button was clipped by the edge of the board. Reading the live viewport and
+   * fitting the card into it keeps a new graph whole on every screen, and leaves
+   * an existing graph's own placement untouched.
+   *
+   * Cards are laid out on a grid that the viewport can hold — two columns when the
+   * board is wide enough, one otherwise — rather than the old 28 px diagonal. That
+   * diagonal left the second card covering almost all of the first, so its tools
+   * could not be clicked at all.
    */
-  const [isAddChooserOpen, setIsAddChooserOpen] = useState(false)
-  const [pendingScene3DKind, setPendingScene3DKind] = useState<Object3DKind>('surface')
-
-  const handleOpenAddChooser = () => {
-    if (!canEditGraphObjects) return
-    setIsAddChooserOpen(true)
+  const visibleCardBox = (maxWidth: number, maxHeight: number, index: number) => {
+    const appState = excalidrawAPI?.getAppState()
+    const zoom = appState?.zoom?.value ?? 1
+    const viewWidth = (appState?.width ?? 0) / zoom
+    const viewHeight = (appState?.height ?? 0) / zoom
+    if (!(viewWidth > 0) || !(viewHeight > 0)) return undefined
+    const width = Math.min(maxWidth, Math.max(240, viewWidth - 48))
+    const height = Math.min(maxHeight, Math.max(200, viewHeight - 120))
+    const columns = viewWidth >= width * 2 + 24 ? 2 : 1
+    return {
+      // Clear of Excalidraw's own floating islands, which sit over the top of the
+      // canvas and would otherwise take the clicks meant for the card's tools.
+      x: -appState!.scrollX + 24 / zoom + (index % columns) * (width + 24),
+      y: -appState!.scrollY + 88 / zoom + Math.floor(index / columns) * (height + 16),
+      width,
+      height,
+    }
   }
 
-  const handleChooseAdd = (choice: AddChoice) => {
-    setIsAddChooserOpen(false)
+  const [newGraphPlacement, setNewGraphPlacement] = useState<Partial<GraphPlacement> | undefined>()
+  const [newScenePlacement, setNewScenePlacement] = useState<Partial<ScenePlacement> | undefined>()
+
+  const handleAddGraph = () => {
     if (!canEditGraphObjects) return
-    if (choice.mode === '2d') {
-      setEditingGraphId(null)
-      setIsGraphEditorOpen(true)
-      return
-    }
-    setPendingScene3DKind(choice.kind)
-    setEditingScene3DId(null)
-    setIsScene3DEditorOpen(true)
+    setEditingGraphId(null)
+    setNewGraphPlacement(visibleCardBox(480, 360, graphs.length))
+    setIsGraphEditorOpen(true)
   }
 
   const handleEditGraph = (id: string) => {
@@ -1944,7 +2039,32 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const handleSaveGraph = (spec: GraphSpec) => {
     if (!canEditGraphObjects) return
     const existing = graphById(spec.id)
+    // M8.U5.1: a construction that referenced a deleted curve is removed with
+    // it. Leaving it behind would be a dangling reference the server refuses,
+    // which would make the whole edit unsavable.
     if (existing) {
+      const removedCurves = existing.definition.curves
+        .filter((curve) => !spec.definition.curves.some((next) => next.id === curve.id))
+        .map((curve) => curve.id)
+      if (removedCurves.length > 0 && spec.definition.constructions?.length) {
+        const kept = removedCurves.reduce(
+          (list, curveId) => withoutCurve(list, curveId),
+          spec.definition.constructions,
+        )
+        spec = { ...spec, definition: { ...spec.definition, constructions: kept } }
+      }
+    }
+    if (existing) {
+      // Saving without changing anything must not bump the local revision. The
+      // server drops an identical update without echoing it, so a local bump
+      // would leave this client one revision ahead and the *next* real save
+      // would be refused as STALE_GRAPH (which also drops the undo history).
+      if (sameGraphContent(existing, spec)) {
+        setIsGraphEditorOpen(false)
+        setEditingGraphId(null)
+        setSelectedGraphId(spec.id)
+        return
+      }
       const baseRevision = existing.meta?.revision ?? 0
       setGraphs((prev) => applyLocalPatch(prev, spec.id, spec))
       sendGraphUpdate(spec, baseRevision)
@@ -1980,6 +2100,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * the same one a 2D graph uses — local upsert, socket create, undo record — so a
    * 3D card is a board object like any other.
    */
+  const handleAddScene3D = () => {
+    if (!canEditGraphObjects) return
+    setEditingScene3DId(null)
+    setNewScenePlacement(visibleCardBox(520, 420, graphs.length))
+    setIsScene3DEditorOpen(true)
+  }
   const handleEditScene3D = (id: string) => {
     if (!canEditGraphObjects) return
     setSelectedGraphId(id)
@@ -1987,8 +2113,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     setIsScene3DEditorOpen(true)
   }
 
-  const handleSaveScene3D = (spec: Scene3DSpec) => {
+  const handleSaveScene3D = (incoming: Scene3DSpec) => {
     if (!canEditGraphObjects) return
+    // A construction references its source by id. When the editor deletes that
+    // object, the construction must go with it rather than being stored dangling.
+    const present = new Set(incoming.definition.objects.map((object) => object.id))
+    const kept = (incoming.definition.constructions ?? []).filter(
+      (construction) =>
+        present.has(construction.kind === 'revolution' ? construction.curveId : construction.surfaceId) &&
+        (construction.kind !== 'volume-between' || present.has(construction.compareSurfaceId)),
+    )
+    const spec: Scene3DSpec = {
+      ...incoming,
+      definition: { ...incoming.definition, constructions: kept },
+    }
     const existing = anyGraphById(spec.id)
     if (existing) {
       const baseRevision = graphRevisionOf(existing)
@@ -2070,6 +2208,70 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     placement: Partial<Scene3DSpec['placement']>,
   ) => {
     setGraphs((prev) => applyScene3DPlacement(prev, id, placement))
+  }
+
+  /**
+   * Constructions (M8.U5.2): the same preview/commit pair as a parameter or a
+   * placement. Preview skips history and the socket so typing in a bounds field
+   * stays live; commit bumps the revision, syncs, persists and records undo.
+   */
+  const withScene3DConstructions = (
+    id: string,
+    constructions: SceneConstruction[],
+  ): Scene3DSpec | null => {
+    const existing = anyGraphById(id)
+    if (!existing || !isScene3DSpec(existing)) return null
+    return { ...existing, definition: { ...existing.definition, constructions } }
+  }
+
+  const handlePreviewScene3DConstructions = (id: string, constructions: SceneConstruction[]) => {
+    const next = withScene3DConstructions(id, constructions)
+    if (!next) return
+    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
+  }
+
+  const handleCommitScene3DConstructions = (id: string, constructions: SceneConstruction[]) => {
+    if (!canEditGraphObjects) return
+    const existing = anyGraphById(id)
+    if (!existing || !isScene3DSpec(existing)) return
+    const baseRevision = graphRevisionOf(existing)
+    const next = withNextRevision(
+      { ...existing, definition: { ...existing.definition, constructions } },
+      baseRevision,
+      currentUser.id,
+    )
+    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
+    sendGraphUpdate(next, baseRevision)
+    recordGraphEdit(id, next, 'edit 3d math construction')
+  }
+
+  /** Move one slice plane (M8.U5.2). Preview while a value field is being typed. */
+  const withScene3DSlices = (id: string, sliceId: string, value: number): Scene3DSpec | null => {
+    const existing = anyGraphById(id)
+    if (!existing || !isScene3DSpec(existing)) return null
+    const slices = (existing.definition.slices ?? []).map((slice) =>
+      slice.id === sliceId ? { ...slice, value } : slice,
+    )
+    return { ...existing, definition: { ...existing.definition, slices } }
+  }
+
+  const handlePreviewScene3DSliceValue = (id: string, sliceId: string, value: number) => {
+    const next = withScene3DSlices(id, sliceId, value)
+    if (!next) return
+    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
+  }
+
+  const handleCommitScene3DSliceValue = (id: string, sliceId: string, value: number) => {
+    if (!canEditGraphObjects) return
+    const existing = anyGraphById(id)
+    if (!existing || !isScene3DSpec(existing)) return
+    const nextSpec = withScene3DSlices(id, sliceId, value)
+    if (!nextSpec) return
+    const baseRevision = graphRevisionOf(existing)
+    const next = withNextRevision(nextSpec, baseRevision, currentUser.id)
+    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
+    sendGraphUpdate(next, baseRevision)
+    recordGraphEdit(id, next, 'move 3d slice')
   }
 
   const handleCommitScene3DPlacement = (
@@ -2223,6 +2425,30 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     scheduleCoalescedGraphWrite(id)
   }
 
+  const withConstructions = (spec: GraphSpec, constructions: GraphConstruction[]): GraphSpec => ({
+    ...spec,
+    definition: { ...spec.definition, constructions },
+  })
+
+  const handlePreviewGraphConstructions = (id: string, constructions: GraphConstruction[]) => {
+    setGraphs((prev) =>
+      prev.map((graph) =>
+        graph.id === id && isGraphSpec(graph) ? withConstructions(graph, constructions) : graph,
+      ),
+    )
+  }
+
+  const handleCommitGraphConstructions = (id: string, constructions: GraphConstruction[]) => {
+    if (!canEditGraphObjects) return
+    const existing = graphById(id)
+    if (!existing) return
+    const next = withConstructions(existing, constructions)
+    const baseRevision = existing.meta?.revision ?? 0
+    setGraphs((prev) => applyLocalPatch(prev, id, next))
+    sendGraphUpdate(next, baseRevision)
+    recordGraphEdit(id, next, 'edit math construction')
+  }
+
   const editingGraph = editingGraphId
     ? graphs.find((graph) => graph.id === editingGraphId)
     : undefined
@@ -2350,7 +2576,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 onClick={() => {
                   setActionError('')
                   void joinRoom({
-                    roomCodeOrLink: normalizedRoomId,
+                    roomCodeOrLink: room?.roomCode ?? normalizedRoomId,
                     displayName: currentUser.name,
                   })
                     .then(() => {
@@ -2388,7 +2614,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       if (!isAuthenticated && !joinForm.validateFormOnSubmit(event.currentTarget)) return
       try {
         await joinRoom({
-          roomCodeOrLink: normalizedRoomId,
+          roomCodeOrLink: room?.roomCode ?? normalizedRoomId,
           displayName: guestName,
         })
       } catch (err) {
@@ -2596,7 +2822,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       >
         <main id="main-content" tabIndex={-1} className="classroom-board-column">
           <BoardToolbar
-            isHighlightMode={isHighlightMode}
+            tool={tool}
+            onSelectTool={(next) => {
+              setTool(next)
+              // Leaving a drawing tool drops any half-finished gesture.
+              if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
+            }}
+            canUseLaser={canViewerHighlight}
             canHighlight={canViewerHighlight}
             canWrite={canViewerWrite}
             isHostView={isHostView}
@@ -2608,8 +2840,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             equationCount={equations.length}
             graphCount={graphs.length}
             canWriteGraphs={canEditGraphObjects}
-            onSelectBoardMode={() => setIsHighlightMode(false)}
-            onToggleHighlightMode={() => setIsHighlightMode((prev) => !prev)}
+            canUndo={canUndoShared}
+            canRedo={canRedoShared}
+            undoLabel={undoLabel}
+            redoLabel={undoLabel}
+            onUndo={handleUndoShared}
+            onRedo={handleRedoShared}
+            selectedGraph={selectedGraph}
+            attachment2D={attachment2D}
+            attachment3D={attachment3D}
+            onSelectAttachment2D={setAttachment2D}
+            onSelectAttachment3D={setAttachment3D}
             onSelectHighlightColor={setHighlightColor}
             onUndoHighlight={() => updateMyHighlights(myStrokes.slice(0, -1))}
             onClearMyHighlights={() => updateMyHighlights([])}
@@ -2624,7 +2865,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               setEditingEquation(null)
               setIsEquationEditorOpen(true)
             }}
-            onAddGraph={handleOpenAddChooser}
+            onAddGraph={() => setIsAddGraphOpen(true)}
             isFocusMode={isFocusMode}
             onToggleFocusMode={() => {
               if (isFocusMode) exitFocusMode()
@@ -2714,6 +2955,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             currentUserId={currentUser.id}
             isHighlightActive={isHighlightMode && canViewerHighlight}
             canHighlight={canViewerHighlight}
+            tool={tool}
+            attachment2D={attachment2D}
+            attachment3D={attachment3D}
+            annotationColor={annotationColor}
+            annotationWidth={annotationWidth}
+            onNoteTarget={noteTarget}
             showClassHighlights={showClassHighlights}
             activeHighlightColor={highlightColor}
             highlightMap={highlightMap}
@@ -2761,6 +3008,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onFollowGraphView={handleFollowSharedGraphView}
             onPreviewGraphParameter={handlePreviewGraphParameter}
             onCommitGraphParameter={handleCommitGraphParameter}
+            onPreviewGraphConstructions={handlePreviewGraphConstructions}
+            onCommitGraphConstructions={handleCommitGraphConstructions}
+            onPreviewSceneConstructions={handlePreviewScene3DConstructions}
+            onCommitSceneConstructions={handleCommitScene3DConstructions}
+            onPreviewScene3DSliceValue={handlePreviewScene3DSliceValue}
+            onCommitScene3DSliceValue={handleCommitScene3DSliceValue}
             canUndoGraph={graphHistoryView.canUndo}
             canRedoGraph={graphHistoryView.canRedo}
             undoGraphLabel={graphHistoryView.undoLabel}
@@ -2923,21 +3176,26 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }}
       />
 
-      <AddChooser
-        open={isAddChooserOpen}
-        onChoose={handleChooseAdd}
-        onClose={() => setIsAddChooserOpen(false)}
+      <AddGraphDialog
+        open={isAddGraphOpen}
+        onChoose={(kind) => {
+          setIsAddGraphOpen(false)
+          if (kind === '2d') handleAddGraph()
+          else handleAddScene3D()
+        }}
+        onClose={() => setIsAddGraphOpen(false)}
       />
 
       <Graph3DEditor
         open={isScene3DEditorOpen}
-        initialKind={editingScene3DId ? null : pendingScene3DKind}
         initialSpec={
           editingScene3DId
             ? ((graphs.find((graph) => graph.id === editingScene3DId) as Scene3DSpec | undefined) ??
               null)
             : null
         }
+        nextIndex={graphs.length}
+        newPlacement={newScenePlacement}
         onSave={handleSaveScene3D}
         onClose={() => {
           setIsScene3DEditorOpen(false)
@@ -2948,10 +3206,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       <GraphEditor
         open={isGraphEditorOpen}
         initialSpec={editingGraph && isGraphSpec(editingGraph) ? editingGraph : null}
+        nextIndex={graphs.length}
+        newPlacement={newGraphPlacement}
         onSave={handleSaveGraph}
         onClose={() => {
           setIsGraphEditorOpen(false)
           setEditingGraphId(null)
+        }}
+        onChangeType={() => {
+          setIsGraphEditorOpen(false)
+          setEditingGraphId(null)
+          setIsAddGraphOpen(true)
         }}
       />
     </div>

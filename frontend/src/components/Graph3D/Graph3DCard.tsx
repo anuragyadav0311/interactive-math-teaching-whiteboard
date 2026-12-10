@@ -13,6 +13,11 @@ import type { Graph3DControls } from './Graph3DCanvas.tsx'
 import { Graph3DCanvas } from './Graph3DCanvas.tsx'
 import { Graph3DAnnotationLayer } from './Graph3DAnnotationLayer.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
+import { SceneMathTools } from './SceneMathTools.tsx'
+import { ExpandedView } from '../ExpandedView.tsx'
+import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
+import type { SceneConstruction } from '../../graph3d/constructions.ts'
+import type { Attachment3D, SceneAnnotationTool } from '../../tools/drawingTools.ts'
 
 /**
  * A 3D scene as a board object.
@@ -62,6 +67,21 @@ interface Graph3DCardProps {
   onCameraChange?: (id: string, camera: SceneCamera) => void
   onPreviewPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onCommitPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+  /** The tool the shared toolbar holds, already resolved to its scene form (M8.U4). */
+  tool: SceneAnnotationTool | null
+  /** Draw on view or draw on surface, chosen once in the toolbar. */
+  attachment3D: Attachment3D
+  annotationColor?: string
+  annotationWidth?: number
+  /** Reports the scene as the last surface a gesture touched, so Undo targets it. */
+  onNoteTarget?: () => void
+  /** Edits `definition.constructions`: live values while a field is being typed. */
+  onPreviewConstructions: (id: string, constructions: SceneConstruction[]) => void
+  /** The same, committed: revision bump, sync, persistence, export. */
+  onCommitConstructions: (id: string, constructions: SceneConstruction[]) => void
+  /** Move a slice plane: live while typing, committed on release. */
+  onPreviewSliceValue?: (id: string, sliceId: string, value: number) => void
+  onCommitSliceValue?: (id: string, sliceId: string, value: number) => void
 }
 
 function clampSize(value: number, minimum: number): number {
@@ -85,6 +105,15 @@ export function Graph3DCard({
   onCameraChange,
   onPreviewPlacement,
   onCommitPlacement,
+  tool,
+  attachment3D,
+  annotationColor = '#2563eb',
+  annotationWidth = 3,
+  onNoteTarget,
+  onPreviewConstructions,
+  onCommitConstructions,
+  onPreviewSliceValue,
+  onCommitSliceValue,
 }: Graph3DCardProps) {
   const [annotationsOpen, setAnnotationsOpen] = useState(false)
   const controls = useRef<Graph3DControls | null>(null)
@@ -108,6 +137,9 @@ export function Graph3DCard({
       : sceneStats?.issues.includes('numeric-range') ? 'Some coordinates exceed the drawing range.'
       : sceneStats?.emptyObjectIds.length ? 'No drawable samples found for an object in this scene.' : null)
   const [slices, setSlices] = useState<SliceCurve[]>([])
+  const [mathOpen, setMathOpen] = useState(false)
+  const [selectedSliceId, setSelectedSliceId] = useState<string | null>(null)
+  const [constructionReadouts, setConstructionReadouts] = useState<readonly ConstructionReadout[]>([])
   const [parameterPreview, setParameterPreview] = useState(false)
   /**
    * Whether the viewer has taken manual control of their own camera.
@@ -239,10 +271,11 @@ export function Graph3DCard({
 
   const view = (name: 'top' | 'front' | 'side' | 'isometric') => controls.current?.setNamedView(name)
   const projection = camera.projection
+  const [expanded, setExpanded] = useState(false)
 
-  return (
+  const card = (
     <article
-      className={`graph-card graph3d-card${selected ? ' is-selected' : ''}${canWrite ? '' : ' is-readonly'}`}
+      className={`graph-card graph3d-card${selected ? ' is-selected' : ''}${canWrite ? '' : ' is-readonly'}${expanded ? ' is-expanded' : ''}`}
       style={{
         left: spec.placement.x,
         top: spec.placement.y,
@@ -280,14 +313,6 @@ export function Graph3DCard({
         </button>
         <span className="graph-card-summary">{summary}</span>
         <div className="graph-card-actions">
-          <button
-            type="button"
-            className="graph-mini-btn"
-            aria-label="Reset 3D camera"
-            onClick={() => controls.current?.resetCamera()}
-          >
-            Reset
-          </button>
           <button
             type="button"
             className="graph-mini-btn"
@@ -378,6 +403,15 @@ export function Graph3DCard({
           >
             Reset
           </button>
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label="Expand the 3D graph to fill the screen"
+            aria-pressed={expanded}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            Expand
+          </button>
           {canShareView && onShareView && (
             <button
               type="button"
@@ -402,6 +436,12 @@ export function Graph3DCard({
             <button className="graph-mini-btn" aria-label="Annotate 3D graph" type="button"
               aria-expanded={annotationsOpen} onClick={() => setAnnotationsOpen((open) => !open)}>
               Annotate
+            </button>
+          )}
+          {canWrite && (
+            <button className="graph-mini-btn" aria-label="Math tools" type="button"
+              aria-expanded={mathOpen} onClick={() => setMathOpen((open) => !open)}>
+              Math
             </button>
           )}
           {canWrite && (
@@ -433,10 +473,15 @@ export function Graph3DCard({
           definition={spec.definition}
           renderAnnotations={(viewport) => (
             <Graph3DAnnotationLayer sceneId={spec.id} definition={spec.definition} camera={camera}
-              viewport={viewport} open={annotationsOpen && (canWrite || canHighlight || annotations.length > 0)}
+              viewport={viewport} open={(annotationsOpen || tool !== null) && (canWrite || canHighlight || annotations.length > 0)}
+              tool={tool} mode={attachment3D === 'surface' ? 'surface' : 'view'}
+              color={annotationColor} width={annotationWidth}
               canWrite={canWrite} canHighlight={canHighlight} marks={annotations} pointers={scenePointers}
-              editing={annotationEditing} onAdd={onAddAnnotation} onErase={onEraseAnnotation}
-              onPointer={onScenePointer} onClose={() => setAnnotationsOpen(false)} />
+              editing={annotationEditing}
+              onAdd={(draft) => { onNoteTarget?.(); onAddAnnotation(draft) }}
+              onErase={onEraseAnnotation}
+              onPointer={(pointer) => { onNoteTarget?.(); onScenePointer(pointer) }}
+              onClose={() => setAnnotationsOpen(false)} />
           )}
           interactive={parameterPreview}
           camera={camera}
@@ -449,7 +494,20 @@ export function Graph3DCard({
           onStatus={setStatus}
           onBuilt={setSceneStats}
           onSlices={setSlices}
+          onConstructionReadouts={setConstructionReadouts}
+          emphasisSliceId={selectedSliceId}
         />
+        {mathOpen && (
+          <SceneMathTools
+            spec={spec}
+            open={mathOpen}
+            readouts={constructionReadouts}
+            canWrite={canWrite}
+            onPreview={(constructions) => onPreviewConstructions(spec.id, constructions)}
+            onCommit={(constructions) => onCommitConstructions(spec.id, constructions)}
+            onClose={() => setMathOpen(false)}
+          />
+        )}
         {geometryMessage && (
           <p className="graph3d-empty" role="status">
             {geometryMessage}
@@ -463,6 +521,18 @@ export function Graph3DCard({
           // The plane equation is the whole caption: a reader needs to know which
           // slice they are looking at, and the axis they are *not* seeing.
           labelFor={(curve) => `${curve.axis} = ${Number(curve.value.toFixed(2))}`}
+          selectedSliceId={selectedSliceId}
+          onSelectSlice={(sliceId) =>
+            setSelectedSliceId((current) => (current === sliceId ? null : sliceId))
+          }
+          range={spec.definition.range}
+          canEdit={canWrite}
+          onPreviewSliceValue={
+            onPreviewSliceValue ? (sliceId, value) => onPreviewSliceValue(spec.id, sliceId, value) : undefined
+          }
+          onCommitSliceValue={
+            onCommitSliceValue ? (sliceId, value) => onCommitSliceValue(spec.id, sliceId, value) : undefined
+          }
         />
       )}
 
@@ -530,5 +600,13 @@ export function Graph3DCard({
       )}
     </article>
   )
+
+  // Expanded, the article is lifted out of the board's transformed layer into a
+  // real dialog, so it is positioned against the window and not the board zoom.
+  return expanded ? (
+    <ExpandedView label="Expanded 3D graph" onClose={() => setExpanded(false)}>
+      {card}
+    </ExpandedView>
+  ) : card
 }
 

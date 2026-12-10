@@ -13,7 +13,7 @@
  * defined against it.
  */
 
-import type { SceneCamera } from './spec.ts'
+import type { SceneCamera, SceneRange3 } from './spec.ts'
 import type { Vec3 } from './evaluate.ts'
 
 export type NamedView = 'top' | 'front' | 'side' | 'isometric'
@@ -226,8 +226,55 @@ export function classifyView(camera: SceneCamera): NamedView | null {
   return null
 }
 
-/** A serialisable camera, so a pushed view survives a reconnect. */
-export function serialiseCamera(camera: SceneCamera): Record<string, unknown> {
+/**
+ * Hold a camera's view inside the declared box (`fixed` range mode).
+ *
+ * "The camera never leaves the bounds" is about the *view*, not the eye: a camera
+ * must sit outside the box to look into it. So the target is held inside the box and
+ * the distance is capped at the point where the visible window would exceed the box
+ * — zooming out stops at the box wall instead of drifting away from the scene.
+ */
+export function clampCameraToRange(camera: SceneCamera, range: SceneRange3, aspect = 1): SceneCamera {
+  const inset = (interval: { min: number; max: number }) => {
+    const pad = Math.max((interval.max - interval.min) * 0.01, 1e-6)
+    return { min: interval.min + pad, max: interval.max - pad }
+  }
+  const x = inset(range.x)
+  const y = inset(range.y)
+  const z = inset(range.z)
+  const clamp = (value: number, interval: { min: number; max: number }) =>
+    interval.min > interval.max
+      ? (interval.min + interval.max) / 2
+      : Math.max(interval.min, Math.min(interval.max, value))
+  const target: [number, number, number] = [
+    clamp(camera.target[0], x),
+    clamp(camera.target[1], y),
+    clamp(camera.target[2], z),
+  ]
+
+  /**
+   * The distance cap for holding the view inside a box.
+   *
+   * Mirrors `visibleWindow`: the orthographic frustum is `distance · tan(fov/2)` per
+   * half-height, so the farthest useful distance is the box's smallest half-extent
+   * over that. Going farther only shrinks the scene towards the middle of the box.
+   */
+  const halfWidth = (range.x.max - range.x.min) / 2
+  const halfHeight = (range.y.max - range.y.min) / 2
+  const halfZ = (range.z.max - range.z.min) / 2
+  const smallest = Math.max(Math.min(halfWidth, halfHeight, halfZ), 1e-3)
+  const { polar } = cameraSpherical({ ...camera, target })
+  const oblique = 1 / Math.max(1 / 3, Math.sin(polar))
+  const perUnit = Math.tan((camera.fov * Math.PI) / 360) * Math.max(1, aspect) * oblique
+  const maxDistance = smallest / Math.max(perUnit, 1e-6)
+  const { radius, azimuth } = cameraSpherical({ ...camera, target })
+  // zoom() clamps at 0.5, so the floor here matches it and a fully zoomed-out
+  // camera inside a small box keeps a sane distance instead of collapsing.
+  const distance = Math.max(0.5, Math.min(radius, maxDistance))
+  return cameraFromSpherical(target, distance, azimuth, polar, camera)
+}
+
+/** A serialisable camera, so a pushed view survives a reconnect. */export function serialiseCamera(camera: SceneCamera): Record<string, unknown> {
   return {
     position: [...camera.position],
     target: [...camera.target],
@@ -236,3 +283,40 @@ export function serialiseCamera(camera: SceneCamera): Record<string, unknown> {
     fov: camera.fov,
   }
 }
+
+/** The region of the sampling plane (z = anything) a camera can see, in world x/y. */
+export interface ViewWindow {
+  x: { min: number; max: number }
+  y: { min: number; max: number }
+}
+
+/**
+ * The axis-aligned window of the xy plane that a camera covers.
+ *
+ * Used by `explore` range mode: the scene is resampled over this window instead of
+ * the declared range, so panning and zooming really explore the surface rather than
+ * clipping it.
+ *
+ * The extent comes from the same formula the renderer uses for the orthographic
+ * frustum — `distance · tan(fov/2)` — which makes perspective and orthographic agree
+ * by construction. An oblique view sees a larger footprint on the plane than a view
+ * straight down; the footprint grows as 1/sin(polar), clamped so a camera near the
+ * horizon cannot ask for an unbounded resample. The result is clamped to the
+ * coordinate budget the spec validator already enforces.
+ */
+export function visibleWindow(camera: SceneCamera, aspect: number): ViewWindow {
+  const { radius, polar } = cameraSpherical(camera)
+  const distance = Math.max(0.5, radius)
+  const halfHeight = distance * Math.tan((camera.fov * Math.PI) / 360)
+  const halfWidth = halfHeight * Math.max(1, aspect)
+  // 3× covers a view down to ~19.5° above the plane; beyond that the footprint is
+  // effectively "everything" and the clamp is what keeps the resample bounded.
+  const oblique = 1 / Math.max(1 / 3, Math.sin(polar))
+  const halfExtent = Math.min(Math.max(halfWidth, halfHeight) * oblique, 1_000_000)
+  const clamp = (v: number) => Math.max(-1_000_000, Math.min(1_000_000, v))
+  return {
+    x: { min: clamp(camera.target[0] - halfExtent), max: clamp(camera.target[0] + halfExtent) },
+    y: { min: clamp(camera.target[1] - halfExtent), max: clamp(camera.target[1] + halfExtent) },
+  }
+}
+

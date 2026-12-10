@@ -39,6 +39,11 @@ jobs:
         # repository secrets, local files, or environment variables.
         run: timeout --signal=TERM --kill-after=10s 8m pytest -v --db-engine=sqlite
 
+      # Assertion-based backend audit probe (M8.C6 validation and resend
+      # behaviour). It starts no server and opens no database of its own.
+      - name: Backend regression probe
+        run: python docs/audits/m8-backend-regressions.py
+
   backend-postgresql:
     name: Backend (PostgreSQL 16)
     runs-on: ubuntu-latest
@@ -117,6 +122,16 @@ jobs:
       - name: Unit tests
         working-directory: frontend
         run: npm test
+
+      # The audited numerical probes (M8.C1/M8.U6). These were once deliberately
+      # failing findings; every assertion is now a regression guard, so they run
+      # as a gate rather than as a manual audit step.
+      - name: Audited numerical diagnostics
+        working-directory: frontend
+        run: npx vitest run --config ../docs/audits/diagnostics/vitest.audit.config.ts
+
+      - name: Mathematical regression probes (real modules, no fixtures)
+        run: node docs/audits/m8-math-regressions.mjs
 
       - name: Type-check and production build
         working-directory: frontend

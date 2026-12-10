@@ -52,7 +52,7 @@ export function DashboardPage() {
       <main id="main-content" tabIndex={-1} className="page-main">
         <div className="dashboard-header-row">
           <div>
-            <p className="eyebrow">Room Directory</p>
+            <p className="eyebrow">Dashboard</p>
             <h1>Your Rooms</h1>
             <p className="muted-copy">
               Signed in as <strong>{currentUser.name}</strong>.

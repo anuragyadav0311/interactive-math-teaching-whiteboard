@@ -29,6 +29,9 @@ export function generateRoomCode(): string {
   return `MATH-${digits}`
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export function normalizeRoomCode(input: string): string {
   const trimmed = input.trim()
   if (!trimmed) return ''
@@ -37,6 +40,14 @@ export function normalizeRoomCode(input: string): string {
   const urlMatch = trimmed.match(/\/(?:join|classroom)\/([A-Za-z0-9_-]+)/i)
   const rawCode = urlMatch?.[1] ?? trimmed
   return decodeURIComponent(rawCode).trim().toUpperCase().replace(/\s+/g, '-')
+}
+
+// A room can be addressed by its code or its id (both appear in /classroom/…).
+// Codes are case-insensitive and upper-cased; ids are case-sensitive UUIDs, so
+// upper-casing one turns a valid room id into a missing room.
+export function normalizeRoomIdentifier(input: string): string {
+  const code = normalizeRoomCode(input)
+  return UUID_PATTERN.test(code) ? code.toLowerCase() : code
 }
 
 export function buildShareableRoomUrl(roomCode: string): string {

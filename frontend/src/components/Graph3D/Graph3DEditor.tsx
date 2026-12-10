@@ -3,81 +3,85 @@ import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from '../../graph
 import {
   KIND_HINT,
   KIND_LABEL,
-  OBJECT_KINDS,
-  SCENE_TEMPLATES,
+  MAX_SLICES,
   addObject,
-  addTemplateObject,
   addParameter,
+  addSlice,
+  changeObjectKind,
+  createBlankScene,
+  duplicateObject,
+  moveObject,
+  objectHasContent,
   removeObject,
   removeParameter,
+  removeSlice,
   renameParameter,
   setAxes,
   setCurveInterval,
   setObjectExpression,
   setObjectStyle,
+  setObjectVisible,
   setParameterValue,
   setRange,
+  setRangeMode,
   setSampling,
   setSliceValue,
-  addSlice,
-  removeSlice,
   setSurfaceDomain,
   updateParameter,
 } from '../../graph3d/editorModel.ts'
 import {
-  DEFAULT_SCENE_AXES,
   DEFAULT_SCENE_CAMERA,
-  newScene3DId,
   validateScene,
   type Scene3DSpec,
+  type SceneCamera,
   type SceneObject,
 } from '../../graph3d/spec.ts'
-import { CURVE_COLORS } from '../../graph/spec.ts'
-import { fitToRange } from '../../graph3d/camera.ts'
-import { Graph3DCanvas } from './Graph3DCanvas.tsx'
-
-/**
- * The 3D scene editor.
- *
- * One dialog for create and edit, owning a draft and nothing else — the same shape
- * as the 2D editor, and for the same reason: the board is updated by the caller on
- * save, so cancelling leaves no trace.
- *
- * **The preview is the same component the card uses.** There is no "preview mode"
- * renderer, so what the editor shows and what the board shows cannot diverge. The
- * preview only appears once the draft validates, because a WebGL context spent on a
- * scene the server would refuse is a context spent for nothing.
- *
- * **Errors are attached to fields, not listed at the bottom.** A teacher typing
- * `sin(x` needs the error under that input, with the server's own message, not a
- * summary that makes them hunt. The validator here is the client one — the server's
- * verdict still wins on save, and that is stated in the dialog rather than hidden.
- */
+import type { RangeMode } from '../../types/graph.ts'
+import {
+  OBJECT_KIND_CARDS,
+  SCENE_TEMPLATES,
+  type SceneTemplate,
+} from '../../graph3d/templates.ts'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue.ts'
+import { EditorSection } from '../Graph/EditorSection.tsx'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CopyIcon,
+  EyeIcon,
+  EyeOffIcon,
+  IconButton,
+  KindSwapIcon,
+  NumberField,
+  Toggle,
+  TrashIcon,
+} from '../Graph/EditorControls.tsx'
+import { Graph3DCanvas, type Graph3DControls } from './Graph3DCanvas.tsx'
 
 interface Graph3DEditorProps {
   open: boolean
   /** `null` creates a new scene. */
   initialSpec: Scene3DSpec | null
-  /**
-   * The object kind to start a new scene with.
-   *
-   * The chooser already asked what the user is adding, so the editor opens with
-   * that object present and valid. Opening on an empty scene meant the first
-   * thing a newcomer saw was "A scene needs at least one object" — an error
-   * about a mistake they had not made.
-   */
-  initialKind?: Object3DKind | null
+  nextIndex?: number
+  newPlacement?: Record<string, number>
   onSave: (spec: Scene3DSpec) => void
   onClose: () => void
 }
 
-export function Graph3DEditor({
-  open,
-  initialSpec,
-  initialKind = null,
-  onSave,
-  onClose,
-}: Graph3DEditorProps) {
+/**
+ * The 3D scene editor.
+ *
+ * A new scene opens on a choice of *objects* — surface, curve, point, plane —
+ * each drawn and explained, plus four named examples. Only after one is chosen
+ * does the form appear, already valid, so a first-time user is never greeted by
+ * "a scene needs at least one object" before touching anything.
+ *
+ * Everything the old editor could do is still here: expressions, labels,
+ * colours, domains, sampling, parameters, slices, camera and projection. What
+ * changed is where they live — the mathematics a teacher edits every lesson is
+ * on the card, the rest is one disclosed section away.
+ */
+export function Graph3DEditor({ open, initialSpec, nextIndex, newPlacement, onSave, onClose }: Graph3DEditorProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
 
@@ -107,12 +111,13 @@ export function Graph3DEditor({
     <dialog ref={dialogRef} className="classroom-dialog graph-editor-dialog" closedby="any">
       {open ? (
         // Keyed so opening the dialog for a different scene remounts with a fresh
-        // draft, rather than resetting state in an effect and rendering one frame of
-        // the previous scene.
+        // draft, rather than resetting state in an effect and rendering one frame
+        // of the previous scene.
         <Graph3DEditorForm
-          key={`${initialSpec?.id ?? 'new'}:${initialKind ?? ''}`}
+          key={initialSpec?.id ?? 'new'}
           initialSpec={initialSpec}
-          initialKind={initialKind}
+          nextIndex={nextIndex}
+          newPlacement={newPlacement}
           onSave={onSave}
           onCancel={() => dialogRef.current?.close()}
         />
@@ -123,20 +128,34 @@ export function Graph3DEditor({
 
 interface Graph3DEditorFormProps {
   initialSpec: Scene3DSpec | null
-  initialKind: Object3DKind | null
+  nextIndex?: number
+  newPlacement?: Record<string, number>
   onSave: (spec: Scene3DSpec) => void
   onCancel: () => void
 }
 
-function Graph3DEditorForm({ initialSpec, initialKind, onSave, onCancel }: Graph3DEditorFormProps) {
-  const [draft, setDraft] = useState<Scene3DSpec>(() => {
-    if (initialSpec) return structuredClone(initialSpec)
-    const blank = createBlankScene()
-    // A new scene starts with the object the chooser asked for, already valid.
-    return initialKind ? addObject(blank, initialKind) : blank
-  })
+function Graph3DEditorForm({
+  initialSpec,
+  nextIndex,
+  newPlacement,
+  onSave,
+  onCancel,
+}: Graph3DEditorFormProps) {
+  const titleId = useId()
+  const [draft, setDraft] = useState<Scene3DSpec>(() =>
+    initialSpec ? structuredClone(initialSpec) : createBlankScene(nextIndex, newPlacement),
+  )
+  const [mode, setMode] = useState<'picker' | 'editor'>(
+    initialSpec ? 'editor' : 'picker',
+  )
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pendingKind, setPendingKind] = useState<{ objectId: string; kind: Object3DKind } | null>(null)
+  const [kindMenuFor, setKindMenuFor] = useState<string | null>(null)
+  const [camera, setCamera] = useState<SceneCamera>(() => ({ ...draft.definition.camera }))
+  const [previewStatus, setPreviewStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const canvasRef = useRef<Graph3DControls | null>(null)
+
   const errors = useMemo(() => validateScene(draft), [draft])
-  const previewable = errors.length === 0
 
   /** Errors whose path is exactly this field, or nested under it. */
   const errorsAt = (path: string) =>
@@ -145,37 +164,203 @@ function Graph3DEditorForm({ initialSpec, initialKind, onSave, onCancel }: Graph
   const objectsError = errorsAt('scene.definition.objects')
   const parametersError = errorsAt('scene.definition.parameters')
 
+  const objects = draft.definition.objects
+  const objectCount = objects.length
+  const surfaceCount = objects.filter((object) => object.kind === 'surface').length
+
+  const canAddKind = (kind: Object3DKind) =>
+    objectCount < GRAPH3D_LIMITS.maxObjectsPerScene &&
+    (kind !== 'surface' || surfaceCount < GRAPH3D_LIMITS.maxSurfacesPerScene)
+
+  const addKind = (kind: Object3DKind) => {
+    if (!canAddKind(kind)) return
+    setDraft((current) => addObject(current, kind))
+    setMode('editor')
+    setPickerOpen(false)
+  }
+
+  const addTemplate = (template: SceneTemplate) => {
+    if (!canAddKind(template.kind)) return
+    setDraft((current) => ({
+      ...current,
+      definition: {
+        ...current.definition,
+        objects: [...current.definition.objects, template.build(current.definition.objects.length)],
+      },
+    }))
+    setMode('editor')
+    setPickerOpen(false)
+  }
+
+  const requestKindChange = (object: SceneObject, kind: Object3DKind) => {
+    setKindMenuFor(null)
+    if (object.kind === kind) return
+    if (objectHasContent(object)) {
+      setPendingKind({ objectId: object.id, kind })
+      return
+    }
+    setDraft((current) => changeObjectKind(current, object.id, kind))
+  }
+
+  const confirmKindChange = () => {
+    if (!pendingKind) return
+    setDraft((current) => changeObjectKind(current, pendingKind.objectId, pendingKind.kind))
+    setPendingKind(null)
+  }
+
+  // The preview follows typing after a short pause; inputs never wait. While the
+  // delay is running the preview is labelled "Updating preview…" so a stale frame
+  // is never read as the current expression.
+  const previewDefinition = useDebouncedValue(draft.definition, 220)
+  const previewPending = previewDefinition !== draft.definition
+  const previewErrors = useMemo(() => validateScene({ ...draft, definition: previewDefinition }), [draft, previewDefinition])
+  const previewValid = previewErrors.length === 0
+
+  // Keep the last buildable definition on screen while an expression is half
+  // typed, dimmed and labelled, instead of flashing an empty viewport.
+  const lastValid = useRef(previewDefinition)
+  const hasValidPreview = useRef(previewValid)
+  useEffect(() => {
+    if (previewValid) {
+      lastValid.current = previewDefinition
+      hasValidPreview.current = true
+    }
+  }, [previewDefinition, previewValid])
+  const shownDefinition = previewValid ? previewDefinition : lastValid.current
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (errors.length > 0) return
+    onSave({ ...draft, definition: { ...draft.definition, camera } })
+  }
+
+  const setProjection = (projection: SceneCamera['projection']) => {
+    setCamera((current) => ({ ...current, projection }))
+    canvasRef.current?.setProjection(projection)
+  }
+
+  if (mode === 'picker') {
+    return (
+      <form
+        className="dialog-surface graph-editor-surface"
+        aria-labelledby={titleId}
+        onSubmit={handleSubmit}
+      >
+        <div className="dialog-header">
+          <div>
+            <h2 id={titleId}>Add a 3D graph</h2>
+            <p className="graph-editor-subtitle">
+              Choose what to draw. Each one starts with a working example you can edit — no camera or
+              sampling setup needed.
+            </p>
+          </div>
+        </div>
+
+        <fieldset className="graph-fieldset">
+          <legend>What would you like to draw?</legend>
+          <div className="editor-choice-grid">
+            {OBJECT_KIND_CARDS.map((card) => (
+              <button
+                key={card.kind}
+                type="button"
+                className="editor-choice"
+                onClick={() => addKind(card.kind)}
+                disabled={!canAddKind(card.kind)}
+              >
+                <KindArt kind={card.kind} />
+                <span className="editor-choice-name">{card.label}</span>
+                <span className="editor-choice-formula">{card.formula}</span>
+                <span className="editor-choice-hint">{card.description}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="graph-fieldset">
+          <legend>Start from an example</legend>
+          <div className="editor-choice-grid">
+            {SCENE_TEMPLATES.map((template) => (
+              <button
+                key={template.id}
+                type="button"
+                className="editor-choice"
+                onClick={() => addTemplate(template)}
+                disabled={!canAddKind(template.kind)}
+              >
+                <KindArt kind={template.kind} />
+                <span className="editor-choice-name">{template.label}</span>
+                <span className="editor-choice-formula">{template.description}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="dialog-actions">
+          <p className="graph-type-note">
+            Pick an object type or an example to begin. Nothing is saved until you choose.
+          </p>
+          <button type="button" className="btn btn-secondary" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    )
+  }
+
   return (
     <form
-      className="graph-editor-form"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (errors.length === 0) onSave(draft)
-      }}
+      className="dialog-surface graph-editor-surface"
+      aria-labelledby={titleId}
+      onSubmit={handleSubmit}
     >
-      <header className="graph-editor-header">
-        <h2>{initialSpec ? 'Edit 3D graph' : 'Add 3D graph'}</h2>
-        <p className="graph-editor-subtitle">
-          Write mathematics, not code. Only numbers, {OBJECT_VARIABLES.surface.join(', ')},{' '}
-          {OBJECT_VARIABLES.curve.join(', ')}, declared parameters, <code>pi</code>, <code>e</code>{' '}
-          and the listed functions are allowed.
-        </p>
-      </header>
+      <div className="dialog-header">
+        <div>
+          <h2 id={titleId}>{initialSpec ? 'Edit 3D graph' : 'Add 3D graph'}</h2>
+          <p className="graph-editor-subtitle">
+            Write mathematics, not code: numbers,{' '}
+            {OBJECT_VARIABLES.surface.join(', ')}, {OBJECT_VARIABLES.curve.join(', ')}, parameters,{' '}
+            <code>pi</code>, <code>e</code> and the listed functions.
+          </p>
+        </div>
+        {!initialSpec ? (
+          <button type="button" className="btn btn-ghost btn-xs" onClick={() => setMode('picker')}>
+            ← Change object choice
+          </button>
+        ) : null}
+      </div>
 
-      <div className="graph-editor-body">
-        <div className="graph-editor-fields">
-          {/* ---------------------------------------------------- objects */}
+      <div className="editor-layout">
+        <div className="editor-main">
           <fieldset className="graph-fieldset">
-            <legend>Objects</legend>
+            <legend>
+              Objects
+              <span className="graph-legend-add">
+                {objectCount}/{GRAPH3D_LIMITS.maxObjectsPerScene}
+              </span>
+            </legend>
+            <p className="graph-type-note">
+              Every object is editable and independent. Hide one to check a result, duplicate one to
+              compare two values.
+            </p>
 
-            {draft.definition.objects.map((object, index) => (
-              <ObjectFields
+            {objects.map((object, index) => (
+              <ObjectCard
                 key={object.id}
                 object={object}
                 index={index}
-                errorsAt={errorsAt}
-                onChange={(next) => setDraft(next)}
                 draft={draft}
+                errorsAt={errorsAt}
+                onChange={setDraft}
+                kindMenuOpen={kindMenuFor === object.id}
+                onOpenKindMenu={() =>
+                  setKindMenuFor((current) => (current === object.id ? null : object.id))
+                }
+                onCloseKindMenu={() => setKindMenuFor(null)}
+                onRequestKindChange={(kind) => requestKindChange(object, kind)}
+                pendingKind={pendingKind?.objectId === object.id ? pendingKind.kind : null}
+                onConfirmKindChange={confirmKindChange}
+                onCancelKindChange={() => setPendingKind(null)}
+                canDuplicate={objectCount < GRAPH3D_LIMITS.maxObjectsPerScene}
               />
             ))}
 
@@ -185,137 +370,206 @@ function Graph3DEditorForm({ initialSpec, initialKind, onSave, onCancel }: Graph
               </p>
             ))}
 
-            {draft.definition.objects.length === 0 ? (
-              <div className="graph-examples" role="group" aria-label="Start from an example">
-                <p className="graph-editor-note">
-                  Nothing here yet. Start from an example, or add an empty object below.
-                </p>
-                <div className="graph-template-row">
+            {pickerOpen ? (
+              <div className="editor-subpicker">
+                <p className="graph-type-note">Add another object to this scene:</p>
+                <div className="editor-choice-grid">
+                  {OBJECT_KIND_CARDS.map((card) => (
+                    <button
+                      key={card.kind}
+                      type="button"
+                      className="editor-choice"
+                      onClick={() => addKind(card.kind)}
+                      disabled={!canAddKind(card.kind)}
+                    >
+                      <KindArt kind={card.kind} />
+                      <span className="editor-choice-name">{card.label}</span>
+                      <span className="editor-choice-formula">{card.formula}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="editor-template-row" role="group" aria-label="Examples">
                   {SCENE_TEMPLATES.map((template) => (
                     <button
                       key={template.id}
                       type="button"
                       className="graph-template-chip"
-                      title={template.note}
-                      onClick={() => setDraft(addTemplateObject(draft, template))}
+                      title={`${template.label} — ${template.description}`}
+                      onClick={() => addTemplate(template)}
+                      disabled={!canAddKind(template.kind)}
                     >
                       {template.label}
                     </button>
                   ))}
                 </div>
+                <button type="button" className="btn btn-ghost btn-xs" onClick={() => setPickerOpen(false)}>
+                  Cancel adding
+                </button>
               </div>
             ) : (
-              <div className="graph-examples" role="group" aria-label="Add another object">
-                <p className="graph-editor-note">Add another object to this scene:</p>
-                <div className="graph-template-row">
-                  {SCENE_TEMPLATES.map((template) => (
-                    <button
-                      key={template.id}
-                      type="button"
-                      className="graph-template-chip"
-                      title={template.note}
-                      onClick={() => setDraft(addTemplateObject(draft, template))}
-                    >
-                      + {template.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setPickerOpen(true)}
+                disabled={objectCount >= GRAPH3D_LIMITS.maxObjectsPerScene}
+                title={
+                  objectCount >= GRAPH3D_LIMITS.maxObjectsPerScene
+                    ? `A scene holds at most ${GRAPH3D_LIMITS.maxObjectsPerScene} objects.`
+                    : 'Add another surface, curve, point or plane'
+                }
+              >
+                + Add another object
+              </button>
             )}
-
-            <div className="graph-template-row" role="group" aria-label="Add an empty object">
-              {OBJECT_KINDS.map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  className="btn btn-ghost btn-xs"
-                  aria-label={`Add ${KIND_LABEL[kind].toLowerCase()}`}
-                  disabled={
-                    draft.definition.objects.length >= GRAPH3D_LIMITS.maxObjectsPerScene ||
-                    (kind === 'surface' &&
-                      draft.definition.objects.filter((entry) => entry.kind === 'surface').length >=
-                        GRAPH3D_LIMITS.maxSurfacesPerScene)
-                  }
-                  onClick={() => setDraft(addObject(draft, kind))}
-                >
-                  + {KIND_LABEL[kind]}
-                </button>
-              ))}
-            </div>
           </fieldset>
 
-          {/* ------------------------------------------------------ range */}
-          <details className="graph-advanced">
-            <summary>Range and axes</summary>
-          <fieldset className="graph-fieldset">
-            <legend>Visible range</legend>
-            <p className="graph-editor-note">
-              The range is what you can see, not what the function is. Panning and zooming
-              change the camera; they never change a domain.
+          <EditorSection title="Domain and range" hint="Where objects are defined and what the camera may show">
+            <p className="graph-type-note">
+              A domain is mathematics: the rectangle a surface is sampled over. A range is what the
+              camera can see. Panning and zooming never change a domain.
             </p>
+
+            <label className="graph-inline-field">
+              <span>Range mode</span>
+              <select
+                className="graph-text-input"
+                value={draft.definition.rangeMode ?? 'fixed'}
+                onChange={(event) => setDraft(setRangeMode(draft, event.target.value as RangeMode))}
+              >
+                <option value="auto">Auto — frame the objects</option>
+                <option value="fixed">Fixed — these bounds are the view</option>
+                <option value="explore">Explore — resample as the camera moves</option>
+              </select>
+            </label>
+            <p className="graph-field-hint">
+              {draft.definition.rangeMode === 'explore'
+                ? 'The camera follows where you go and the surfaces are resampled over what it can see, still inside each object’s declared domain.'
+                : draft.definition.rangeMode === 'auto'
+                  ? 'Cards open fitted to the objects that are defined; these bounds are the starting point.'
+                  : 'The camera never leaves these bounds; the declared range is the sampled domain.'}
+            </p>
+
             {(['x', 'y', 'z'] as const).map((axis) => (
-              <div className="graph-field-pair" key={axis}>
+              <div className="graph-field-row" key={axis}>
                 <NumberField
-                  label={`${axis.toUpperCase()} minimum`}
+                  label={`${axis} minimum`}
+                  compact
                   value={draft.definition.range[axis].min}
-                  onChange={(value) =>
-                    setDraft(
-                      setRange(draft, axis, { ...draft.definition.range[axis], min: value }),
-                    )
+                  onChange={(min) =>
+                    setDraft(setRange(draft, axis, { ...draft.definition.range[axis], min }))
                   }
-                  error={errorsAt(`scene.definition.range.${axis}`)[0]}
                 />
                 <NumberField
-                  label={`${axis.toUpperCase()} maximum`}
+                  label={`${axis} maximum`}
+                  compact
                   value={draft.definition.range[axis].max}
-                  onChange={(value) =>
-                    setDraft(
-                      setRange(draft, axis, { ...draft.definition.range[axis], max: value }),
-                    )
+                  onChange={(max) =>
+                    setDraft(setRange(draft, axis, { ...draft.definition.range[axis], max }))
                   }
                 />
               </div>
             ))}
 
-            <div className="graph-checkbox-row" role="group" aria-label="Axes">
-              <Checkbox
-                label="Axes"
-                checked={draft.definition.axes.show}
-                onChange={(checked) => setDraft(setAxes(draft, { show: checked }))}
-              />
-              <Checkbox
-                label="Grid"
-                checked={draft.definition.axes.grid}
-                onChange={(checked) => setDraft(setAxes(draft, { grid: checked }))}
-              />
-              <Checkbox
-                label="Axis labels"
-                checked={draft.definition.axes.labels}
-                onChange={(checked) => setDraft(setAxes(draft, { labels: checked }))}
-              />
-              <Checkbox
-                label="Tick marks"
-                checked={draft.definition.axes.ticks}
-                onChange={(checked) => setDraft(setAxes(draft, { ticks: checked }))}
-              />
-            </div>
-          </fieldset>
-          </details>
+            {objects.map((object, index) => {
+              const base = `scene.definition.objects.${index}`
+              if (object.kind === 'surface' || object.kind === 'plane') {
+                return (
+                  <div className="graph-field-row" key={object.id}>
+                    <span className="graph-field-label">
+                      {object.label || `${KIND_LABEL[object.kind]} ${index + 1}`}
+                    </span>
+                    <NumberField
+                      label={`x minimum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
+                      compact
+                      value={object.domain.x.min}
+                      onChange={(value) =>
+                        setDraft(setSurfaceDomain(draft, object.id, 'x', { ...object.domain.x, min: value }))
+                      }
+                    />
+                    <NumberField
+                      label={`x maximum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
+                      compact
+                      value={object.domain.x.max}
+                      onChange={(value) =>
+                        setDraft(setSurfaceDomain(draft, object.id, 'x', { ...object.domain.x, max: value }))
+                      }
+                    />
+                    <NumberField
+                      label={`y minimum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
+                      compact
+                      value={object.domain.y.min}
+                      onChange={(value) =>
+                        setDraft(setSurfaceDomain(draft, object.id, 'y', { ...object.domain.y, min: value }))
+                      }
+                    />
+                    <NumberField
+                      label={`y maximum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
+                      compact
+                      value={object.domain.y.max}
+                      onChange={(value) =>
+                        setDraft(setSurfaceDomain(draft, object.id, 'y', { ...object.domain.y, max: value }))
+                      }
+                    />
+                    {errorsAt(`${base}.domain`).length > 0 ? (
+                      <p className="graph-field-error" role="alert">
+                        {errorsAt(`${base}.domain`)[0].message}
+                      </p>
+                    ) : null}
+                  </div>
+                )
+              }
+              if (object.kind === 'curve') {
+                return (
+                  <div className="graph-field-row" key={object.id}>
+                    <span className="graph-field-label">
+                      {object.label || `Curve ${index + 1}`} · t interval
+                    </span>
+                    <NumberField
+                      label={`t minimum for curve ${index + 1}`}
+                      compact
+                      value={object.tRange.min}
+                      onChange={(value) => setDraft(setCurveInterval(draft, object.id, { ...object.tRange, min: value }))}
+                    />
+                    <NumberField
+                      label={`t maximum for curve ${index + 1}`}
+                      compact
+                      value={object.tRange.max}
+                      onChange={(value) => setDraft(setCurveInterval(draft, object.id, { ...object.tRange, max: value }))}
+                    />
+                    {errorsAt(`${base}.tRange`).length > 0 ? (
+                      <p className="graph-field-error" role="alert">
+                        {errorsAt(`${base}.tRange`)[0].message}
+                      </p>
+                    ) : null}
+                  </div>
+                )
+              }
+              return null
+            })}
+          </EditorSection>
 
-          {/* ------------------------------------------------- parameters */}
-          <details className="graph-advanced">
-            <summary>Parameters and sliders</summary>
-          <fieldset className="graph-fieldset">
-            <legend>Parameters</legend>
-            <p className="graph-editor-note">
-              A parameter is a named number. Changing one redraws the surface without making
-              this a different graph.
+          <EditorSection title="Axes, grid and labels" hint="What the scene shows besides the objects">
+            <div className="graph-checkbox-row" role="group" aria-label="Axes">
+              <Toggle label="Axes" checked={draft.definition.axes.show} onChange={(show) => setDraft(setAxes(draft, { show }))} />
+              <Toggle label="Grid" checked={draft.definition.axes.grid} onChange={(grid) => setDraft(setAxes(draft, { grid }))} />
+              <Toggle label="Axis labels" checked={draft.definition.axes.labels} onChange={(labels) => setDraft(setAxes(draft, { labels }))} />
+              <Toggle label="Tick marks" checked={draft.definition.axes.ticks} onChange={(ticks) => setDraft(setAxes(draft, { ticks }))} />
+            </div>
+          </EditorSection>
+
+          <EditorSection
+            title="Parameters and sliders"
+            hint={`${draft.definition.parameters.length} declared`}
+          >
+            <p className="graph-type-note">
+              A parameter is a named number. Changing one redraws the scene without making it a
+              different graph.
             </p>
 
             {draft.definition.parameters.map((parameter, index) => (
               <div className="graph-parameter-row" key={`${parameter.name}-${index}`}>
                 <label className="graph-field-label">
-                  <span className="visually-hidden">Parameter {index + 1} name</span>
+                  <span className="sr-only">Parameter {index + 1} name</span>
                   <input
                     className="graph-text-input"
                     value={parameter.name}
@@ -335,11 +589,7 @@ function Graph3DEditorForm({ initialSpec, initialKind, onSave, onCancel }: Graph
                   type="button"
                   className="graph-mini-btn"
                   aria-label={`Reset parameter ${parameter.name}`}
-                  onClick={() =>
-                    setDraft(
-                      updateParameter(draft, index, { value: parameter.min ?? 1 }),
-                    )
-                  }
+                  onClick={() => setDraft(updateParameter(draft, index, { value: parameter.min ?? 1 }))}
                 >
                   Reset
                 </button>
@@ -362,45 +612,129 @@ function Graph3DEditorForm({ initialSpec, initialKind, onSave, onCancel }: Graph
 
             <button
               type="button"
-              className="btn btn-ghost btn-xs"
+              className="btn btn-ghost btn-sm"
               disabled={draft.definition.parameters.length >= GRAPH3D_LIMITS.maxParameters}
               onClick={() => setDraft(addParameter(draft))}
             >
-              + Parameter
+              + Add a parameter
             </button>
-          </fieldset>
-          </details>
+          </EditorSection>
 
-          {/* ------------------------------------------------------ slices */}
-          <details className="graph-advanced">
-            <summary>Cross-sections</summary>
-          <fieldset className="graph-fieldset">
-            <legend>Slice planes</legend>
-            <p className="graph-editor-note">
-              A slice shows where a plane meets the surface. <code>x = c</code> and{' '}
-              <code>y = c</code> sample the expression directly. <code>z = c</code> is approximated from the
-              sampled grid, so it is as accurate as the surface resolution.
+          <EditorSection title="Sampling quality" hint="How finely surfaces and curves are drawn">
+            <p className="graph-type-note">
+              Higher values look smoother and cost more on a phone. 64 is a good lesson default; use 96
+              or more for a close-up.
+            </p>
+            {objects.map((object, index) => {
+              const base = `scene.definition.objects.${index}`
+              if (object.kind === 'surface') {
+                return (
+                  <div className="graph-field-row" key={object.id}>
+                    <span className="graph-field-label">
+                      {object.label || `Surface ${index + 1}`} · resolution
+                    </span>
+                    <NumberField
+                      label={`Resolution for surface ${index + 1}`}
+                      compact
+                      value={object.resolution}
+                      onChange={(value) => setDraft(setSampling(draft, object.id, value))}
+                    />
+                    {errorsAt(`${base}.resolution`).length > 0 ? (
+                      <p className="graph-field-error" role="alert">
+                        {errorsAt(`${base}.resolution`)[0].message}
+                      </p>
+                    ) : null}
+                  </div>
+                )
+              }
+              if (object.kind === 'curve') {
+                return (
+                  <div className="graph-field-row" key={object.id}>
+                    <span className="graph-field-label">
+                      {object.label || `Curve ${index + 1}`} · samples
+                    </span>
+                    <NumberField
+                      label={`Samples for curve ${index + 1}`}
+                      compact
+                      value={object.samples}
+                      onChange={(value) => setDraft(setSampling(draft, object.id, value))}
+                    />
+                    {errorsAt(`${base}.samples`).length > 0 ? (
+                      <p className="graph-field-error" role="alert">
+                        {errorsAt(`${base}.samples`)[0].message}
+                      </p>
+                    ) : null}
+                  </div>
+                )
+              }
+              return null
+            })}
+            {objects.every((object) => object.kind === 'point' || object.kind === 'plane') ? (
+              <p className="graph-type-note">Points and planes need no sampling.</p>
+            ) : null}
+          </EditorSection>
+
+          <EditorSection title="Camera and projection" hint="How the scene is seen and saved">
+            <p className="graph-type-note">
+              Orbiting the preview saves the camera with the scene, so the class opens on the view you
+              set up.
+            </p>
+            <label className="graph-inline-field">
+              <span>Projection</span>
+              <select
+                className="graph-text-input"
+                value={camera.projection}
+                onChange={(event) => setProjection(event.target.value as SceneCamera['projection'])}
+              >
+                <option value="perspective">Perspective — depth, like a photograph</option>
+                <option value="orthographic">Orthographic — true lengths, like a technical drawing</option>
+              </select>
+            </label>
+            <div className="editor-template-row">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => canvasRef.current?.fitToScene()}>
+                Fit the scene
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  setCamera({ ...DEFAULT_SCENE_CAMERA, projection: camera.projection })
+                  canvasRef.current?.resetCamera()
+                }}
+              >
+                Reset the camera
+              </button>
+            </div>
+          </EditorSection>
+
+          <EditorSection title="Cross-sections" hint="Where a plane meets a surface">
+            <p className="graph-type-note">
+              A slice shows where a plane meets the surface. <code>x = c</code> and <code>y = c</code>{' '}
+              sample the expression directly. <code>z = c</code> is approximated from the sampled grid,
+              so it is as accurate as the surface resolution.
             </p>
 
             {(draft.definition.slices ?? []).map((slice, index) => (
               <div className="graph-parameter-row" key={slice.id}>
-                <span className="graph3d-object-kind">{slice.axis} = c</span>
+                <span className="editor-object-kind">{slice.axis} = c</span>
                 <label className="graph-field-label graph3d-slice-value">
-                  <span className="visually-hidden">Slice {index + 1} value</span>
+                  <span className="sr-only">Slice {index + 1} value</span>
                   <input
                     type="range"
                     min={draft.definition.range[slice.axis].min}
                     max={draft.definition.range[slice.axis].max}
-                    step={(draft.definition.range[slice.axis].max - draft.definition.range[slice.axis].min) / 100}
+                    step={
+                      (draft.definition.range[slice.axis].max - draft.definition.range[slice.axis].min) /
+                      100
+                    }
                     value={slice.value}
                     aria-label={`Slice ${index + 1} value`}
-                    onChange={(event) =>
-                      setDraft(setSliceValue(draft, slice.id, Number(event.target.value)))
-                    }
+                    onChange={(event) => setDraft(setSliceValue(draft, slice.id, Number(event.target.value)))}
                   />
                 </label>
                 <NumberField
                   label={`Slice ${index + 1} exact value`}
+                  compact
                   value={slice.value}
                   onChange={(value) => setDraft(setSliceValue(draft, slice.id, value))}
                 />
@@ -415,114 +749,269 @@ function Graph3DEditorForm({ initialSpec, initialKind, onSave, onCancel }: Graph
               </div>
             ))}
 
-            <div className="graph-template-row" role="group" aria-label="Add a slice plane">
+            <div className="editor-template-row" role="group" aria-label="Add a slice plane">
               {(['x', 'y', 'z'] as const).map((axis) => (
                 <button
                   key={axis}
                   type="button"
-                  className="btn btn-ghost btn-xs"
+                  className="btn btn-ghost btn-sm"
                   aria-label={`Add slice ${axis} = c`}
-                  disabled={(draft.definition.slices ?? []).length >= 4}
+                  disabled={(draft.definition.slices ?? []).length >= MAX_SLICES}
                   onClick={() => setDraft(addSlice(draft, axis))}
                 >
                   + {axis} = c
                 </button>
               ))}
             </div>
-          </fieldset>
-          </details>
+          </EditorSection>
         </div>
 
-        <aside className="graph-editor-preview" aria-label="3D preview">
-          {previewable ? (
-            // The viewport positions itself absolutely inside its parent, which
-            // is what lets the card fill its body. Without a sized frame here it
-            // collapsed to zero height and the preview was invisible — hidden
-            // until now because the "fix the errors" message was what gave the
-            // panel its height.
-            <div className="graph-editor-preview-frame">
-              <Graph3DCanvas
-                definition={draft.definition}
-                // Framed to the scene's range, not to the saved camera: a
-                // preview that opens cropped shows a fragment of the object
-                // rather than the object. The saved camera is untouched — this
-                // is what the preview looks through, not what the card will.
-                camera={fitToRange(draft.definition.range, draft.definition.camera)}
-                onCameraChange={() => {}}
-                onPick={() => {}}
-              />
+        <aside className="editor-preview" aria-label="3D preview">
+          <div className="editor-preview-head">
+            <h3>Preview</h3>
+            <div className="editor-preview-controls" role="group" aria-label="Preview camera">
+              <button type="button" className="btn btn-ghost btn-xs" onClick={() => canvasRef.current?.zoomBy(1.25)}>
+                Zoom out
+              </button>
+              <button type="button" className="btn btn-ghost btn-xs" onClick={() => canvasRef.current?.zoomBy(0.8)}>
+                Zoom in
+              </button>
+              <button type="button" className="btn btn-ghost btn-xs" onClick={() => canvasRef.current?.fitToScene()}>
+                Fit
+              </button>
             </div>
-          ) : (
-            <p className="graph-editor-preview-empty" role="status">
-              Fix the errors below to see a preview.
-            </p>
-          )}
+          </div>
+          <div className="editor-preview-frame is-scene" aria-busy={previewPending || previewStatus === 'loading'}>
+            {previewPending || previewStatus === 'loading' ? (
+              <span className="editor-preview-status" role="status">
+                {previewStatus === 'loading' ? 'Building preview…' : 'Updating preview…'}
+              </span>
+            ) : !previewValid ? (
+              // Only once the delay has elapsed: while the debounced definition is
+              // still the previous scene, its errors describe what was on screen a
+              // moment ago, and "fix the highlighted field" would be a lie about a
+              // template that just arrived valid.
+              <span className="editor-preview-status is-paused" role="status">
+                Preview paused — fix the highlighted field
+              </span>
+            ) : null}
+            {previewValid || hasValidPreview.current || draft.definition.objects.length > 0 ? (
+              <Graph3DCanvas
+                ref={canvasRef}
+                definition={{ ...shownDefinition, camera }}
+                camera={camera}
+                onCameraChange={setCamera}
+                onPick={() => {}}
+                onStatus={setPreviewStatus}
+              />
+            ) : (
+              <p className="graph-editor-preview-empty" role="status">
+                Add an object to see a preview.
+              </p>
+            )}
+          </div>
+          <p className="graph-type-note">Drag to orbit, pinch or scroll to zoom.</p>
         </aside>
       </div>
 
-      <footer className="graph-editor-actions">
-        <p className="graph-editor-note" role="status">
-          {errors.length === 0
-            ? 'The server validates this scene again when it is saved.'
-            : `${errors.length} problem${errors.length === 1 ? '' : 's'} to fix.`}
-        </p>
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>
+      <div className="dialog-actions">
+        {errors.length > 0 ? (
+          <p className="graph-field-error" role="status">
+            Fix {errors.length === 1 ? 'the highlighted problem' : `${errors.length} problems`}{' '}
+            before saving.
+          </p>
+        ) : null}
+        <button type="button" className="btn btn-secondary" onClick={onCancel}>
           Cancel
         </button>
         <button type="submit" className="btn btn-primary" disabled={errors.length > 0}>
-          {initialSpec ? 'Save changes' : 'Add graph'}
+          {initialSpec ? 'Save changes' : 'Add to board'}
         </button>
-      </footer>
+      </div>
     </form>
   )
 }
 
-// ---------------------------------------------------------------------------
-
-interface ObjectFieldsProps {
+interface ObjectCardProps {
   object: SceneObject
   index: number
   draft: Scene3DSpec
   errorsAt: (path: string) => ReturnType<typeof validateScene>
   onChange: (next: Scene3DSpec) => void
+  kindMenuOpen: boolean
+  onOpenKindMenu: () => void
+  onCloseKindMenu: () => void
+  onRequestKindChange: (kind: Object3DKind) => void
+  pendingKind: Object3DKind | null
+  onConfirmKindChange: () => void
+  onCancelKindChange: () => void
+  canDuplicate: boolean
 }
 
-function ObjectFields({ object, index, draft, errorsAt, onChange }: ObjectFieldsProps) {
+function ObjectCard({
+  object,
+  index,
+  draft,
+  errorsAt,
+  onChange,
+  kindMenuOpen,
+  onOpenKindMenu,
+  onCloseKindMenu,
+  onRequestKindChange,
+  pendingKind,
+  onConfirmKindChange,
+  onCancelKindChange,
+  canDuplicate,
+}: ObjectCardProps) {
   const base = `scene.definition.objects.${index}`
   const variables = OBJECT_VARIABLES[object.kind]
   const expressionErrors = errorsAt(`${base}.expression`)
   const hint = variables.length > 0 ? `in ${variables.join(', ')}` : 'a constant'
+  const name = object.label || `${KIND_LABEL[object.kind]} ${index + 1}`
+  const objects = draft.definition.objects
+  const keepKindRef = useRef<HTMLButtonElement>(null)
+
+  // The confirmation is a choice, not a notification: focus goes to the button
+  // that changes nothing, so a stray Enter cannot replace the object's fields.
+  useEffect(() => {
+    if (pendingKind) keepKindRef.current?.focus()
+  }, [pendingKind])
 
   return (
-    <div className="graph3d-object" data-graph3d-object={object.id}>
-      <div className="graph3d-object-head">
-        <span className="graph3d-object-kind">{KIND_LABEL[object.kind]}</span>
-        <span className="graph3d-object-hint">{KIND_HINT[object.kind]}</span>
-        <label className="graph-field-label">
-          <span className="visually-hidden">Label for {KIND_LABEL[object.kind].toLowerCase()} {index + 1}</span>
+    <div className="editor-object-card" data-graph3d-object={object.id}>
+      <div className="editor-object-head">
+        <span className="editor-object-kind">{KIND_LABEL[object.kind]}</span>
+        <label className="graph-inline-field is-compact">
+          <span className="sr-only">Label for {name}</span>
           <input
-            className="graph-text-input"
+            className="graph-text-input graph-label-input"
             value={object.label ?? ''}
-            placeholder="Label"
-            aria-label={`Label for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
+            placeholder={`${KIND_LABEL[object.kind]} ${index + 1}`}
+            aria-label={`Label for ${name}`}
             onChange={(event) =>
-              onChange({ ...draft, definition: { ...draft.definition, objects: draft.definition.objects.map((entry) => entry.id === object.id ? { ...entry, label: event.target.value } : entry) } })
+              onChange({
+                ...draft,
+                definition: {
+                  ...draft.definition,
+                  objects: objects.map((entry) =>
+                    entry.id === object.id ? { ...entry, label: event.target.value } : entry,
+                  ),
+                },
+              })
             }
           />
         </label>
-        <button
-          type="button"
-          className="graph-mini-btn is-danger"
-          aria-label={`Remove ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
-          onClick={() => onChange(removeObject(draft, object.id))}
-        >
-          ✕
-        </button>
+
+        <div className="editor-object-actions">
+          <div
+            className="graph-colour-row"
+            role="group"
+            aria-label={`Colour for ${name}`}
+          >
+            {CURVE_COLOR_VALUES.map((color, colourIndex) => (
+              <button
+                key={color}
+                type="button"
+                className={`color-swatch-btn${object.style.color === color ? ' is-selected' : ''}`}
+                style={{ background: color }}
+                aria-label={`Use colour ${colourIndex + 1} for ${name}`}
+                aria-pressed={object.style.color === color}
+                onClick={() => onChange(setObjectStyle(draft, object.id, { color }))}
+              />
+            ))}
+          </div>
+
+          <IconButton
+            label={object.visible ? `Hide ${name}` : `Show ${name}`}
+            pressed={object.visible}
+            onClick={() => onChange(setObjectVisible(draft, object.id, !object.visible))}
+          >
+            {object.visible ? <EyeIcon /> : <EyeOffIcon />}
+          </IconButton>
+
+          <IconButton
+            label={`Duplicate ${name}`}
+            disabled={!canDuplicate}
+            onClick={() => onChange(duplicateObject(draft, object.id))}
+          >
+            <CopyIcon />
+          </IconButton>
+
+          <IconButton
+            label={`Move ${name} up`}
+            disabled={index === 0}
+            onClick={() => onChange(moveObject(draft, object.id, -1))}
+          >
+            <ArrowUpIcon />
+          </IconButton>
+
+          <IconButton
+            label={`Move ${name} down`}
+            disabled={index === objects.length - 1}
+            onClick={() => onChange(moveObject(draft, object.id, 1))}
+          >
+            <ArrowDownIcon />
+          </IconButton>
+
+          <IconButton label={`Change type of ${name}`} onClick={onOpenKindMenu}>
+            <KindSwapIcon />
+          </IconButton>
+
+          <IconButton
+            label={`Remove ${name}`}
+            danger
+            disabled={objects.length <= 1}
+            title={objects.length <= 1 ? 'A scene needs at least one object.' : undefined}
+            onClick={() => onChange(removeObject(draft, object.id))}
+          >
+            <TrashIcon />
+          </IconButton>
+        </div>
       </div>
+
+      <p className="graph-field-hint">{KIND_HINT[object.kind]}</p>
+
+      {kindMenuOpen ? (
+        <div className="editor-kind-menu" role="group" aria-label={`New type for ${name}`}>
+          {OBJECT_KIND_CARDS.filter((card) => card.kind !== object.kind).map((card) => (
+            <button
+              key={card.kind}
+              type="button"
+              className="graph-template-chip"
+              onClick={() => onRequestKindChange(card.kind)}
+            >
+              {card.label}
+            </button>
+          ))}
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onCloseKindMenu}>
+            Keep {KIND_LABEL[object.kind].toLowerCase()}
+          </button>
+        </div>
+      ) : null}
+
+      {pendingKind ? (
+        <div className="editor-inline-confirm" role="status">
+          <span>
+            Change to {KIND_LABEL[pendingKind]}? Its expression, domain and sampling will be replaced
+            with defaults. Other objects are untouched.
+          </span>
+          <button type="button" className="btn btn-secondary btn-xs" onClick={onConfirmKindChange}>
+            Change to {KIND_LABEL[pendingKind].toLowerCase()}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            ref={keepKindRef}
+            onClick={onCancelKindChange}
+          >
+            Keep current type
+          </button>
+        </div>
+      ) : null}
 
       {object.kind === 'surface' || object.kind === 'plane' ? (
         <ExpressionField
-          label={`Expression for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1} (${hint})`}
+          label={`Expression for ${name} (${hint})`}
           value={object.expression}
           onChange={(value) => onChange(setObjectExpression(draft, object.id, 'expression', value))}
           errors={expressionErrors}
@@ -532,7 +1021,13 @@ function ObjectFields({ object, index, draft, errorsAt, onChange }: ObjectFields
           {(['x', 'y', 'z'] as const).map((axis) => (
             <ExpressionField
               key={axis}
-              label={`${axis}(t) for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1} (${hint})`}
+              // A parametric curve is a function of t; a point is three constants,
+              // and calling them x(t) invites the user to type a t that does not exist.
+              label={
+                object.kind === 'curve'
+                  ? `${axis}(t) for ${name} (${hint})`
+                  : `${axis} for ${name} (${hint})`
+              }
               value={object[axis]}
               onChange={(value) => onChange(setObjectExpression(draft, object.id, axis, value))}
               errors={errorsAt(`${base}.${axis}`)}
@@ -541,128 +1036,89 @@ function ObjectFields({ object, index, draft, errorsAt, onChange }: ObjectFields
         </div>
       )}
 
-      {object.kind === 'plane' && expressionErrors.some(({ code }) => code === 'NON_AFFINE_PLANE') && (
+      {object.kind === 'plane' &&
+      expressionErrors.some(({ code }) => code === 'NON_AFFINE_PLANE') ? (
         <button
           type="button"
-          className="btn btn-secondary"
-          onClick={() => onChange({
-            ...draft,
-            definition: {
-              ...draft.definition,
-              objects: draft.definition.objects.map((entry) => entry.id === object.id
-                ? { ...object, kind: 'surface', resolution: GRAPH3D_LIMITS.defaultResolution }
-                : entry),
-            },
-          })}
+          className="btn btn-secondary btn-sm"
+          onClick={() =>
+            onChange({
+              ...draft,
+              definition: {
+                ...draft.definition,
+                objects: objects.map((entry) =>
+                  entry.id === object.id
+                    ? { ...object, kind: 'surface', resolution: GRAPH3D_LIMITS.defaultResolution }
+                    : entry,
+                ),
+              },
+            })
+          }
         >
           Convert to surface
         </button>
-      )}
-
-      {object.kind === 'surface' || object.kind === 'plane' ? (
-        <div className="graph-field-pair">
-          <NumberField
-            label={`X minimum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
-            value={object.domain.x.min}
-            onChange={(value) =>
-              onChange(setSurfaceDomain(draft, object.id, 'x', { ...object.domain.x, min: value }))
-            }
-            error={errorsAt(`${base}.domain.x`)[0]}
-          />
-          <NumberField
-            label={`X maximum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
-            value={object.domain.x.max}
-            onChange={(value) =>
-              onChange(setSurfaceDomain(draft, object.id, 'x', { ...object.domain.x, max: value }))
-            }
-          />
-          <NumberField
-            label={`Y minimum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
-            value={object.domain.y.min}
-            onChange={(value) =>
-              onChange(setSurfaceDomain(draft, object.id, 'y', { ...object.domain.y, min: value }))
-            }
-            error={errorsAt(`${base}.domain.y`)[0]}
-          />
-          <NumberField
-            label={`Y maximum for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
-            value={object.domain.y.max}
-            onChange={(value) =>
-              onChange(setSurfaceDomain(draft, object.id, 'y', { ...object.domain.y, max: value }))
-            }
-          />
-        </div>
       ) : null}
 
-      {object.kind === 'curve' ? (
-        <div className="graph-field-pair">
-          <NumberField
-            label={`t minimum for curve ${index + 1}`}
-            value={object.tRange.min}
-            onChange={(value) =>
-              onChange(setCurveInterval(draft, object.id, { ...object.tRange, min: value }))
-            }
-            error={errorsAt(`${base}.tRange`)[0]}
-          />
-          <NumberField
-            label={`t maximum for curve ${index + 1}`}
-            value={object.tRange.max}
-            onChange={(value) =>
-              onChange(setCurveInterval(draft, object.id, { ...object.tRange, max: value }))
-            }
-          />
-        </div>
-      ) : null}
-
-      {object.kind === 'surface' || object.kind === 'curve' ? (
-        <div className="graph-field-pair">
-          <NumberField
-            label={`${object.kind === 'surface' ? 'Resolution' : 'Samples'} for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}
-            value={object.kind === 'surface' ? object.resolution : object.samples}
-            onChange={(value) => onChange(setSampling(draft, object.id, value))}
-            error={errorsAt(`${base}.${object.kind === 'surface' ? 'resolution' : 'samples'}`)[0]}
-          />
-          <div className="graph-colour-row" role="group" aria-label={`Colour for ${KIND_LABEL[object.kind].toLowerCase()} ${index + 1}`}>
-            {CURVE_COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                className={`graph-colour-swatch${object.style.color === color ? ' is-current' : ''}`}
-                style={{ background: color }}
-                aria-label={`Use colour ${color}`}
-                aria-pressed={object.style.color === color}
-                onClick={() => onChange(setObjectStyle(draft, object.id, { color }))}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
+      <p className="graph-field-hint">
+        {object.kind === 'point'
+          ? 'A single point in space, placed by three constants.'
+          : `${
+              object.kind === 'surface'
+                ? `Domain x ${formatInterval(object.domain.x)}, y ${formatInterval(object.domain.y)} · resolution ${object.resolution}`
+                : object.kind === 'plane'
+                  ? `Domain x ${formatInterval(object.domain.x)}, y ${formatInterval(object.domain.y)}`
+                  : `t from ${object.tRange.min} to ${object.tRange.max} · ${object.samples} samples`
+            } — edit these under Domain and range.`}
+      </p>
 
       {object.kind === 'surface' ? (
-        <div className="graph-checkbox-row" role="group" aria-label={`Display for surface ${index + 1}`}>
-          <Checkbox
-            label="Wireframe"
-            checked={object.style.wireframe}
-            onChange={(checked) => onChange(setObjectStyle(draft, object.id, { wireframe: checked }))}
-          />
-          <label className="graph-field-label graph3d-opacity">
-            <span>Opacity</span>
-            <input
-              type="range"
-              min={0.05}
-              max={1}
-              step={0.05}
-              value={object.style.opacity}
-              aria-label={`Opacity for surface ${index + 1}`}
-              onChange={(event) =>
-                onChange(setObjectStyle(draft, object.id, { opacity: Number(event.target.value) }))
-              }
-            />
-          </label>
-        </div>
+        <details className="editor-section">
+          <summary className="editor-section-summary">
+            <span className="editor-section-title">Surface style</span>
+            <span className="editor-section-hint">
+              {object.style.wireframe ? 'wireframe' : 'solid'} · {Math.round(object.style.opacity * 100)}% opaque
+            </span>
+          </summary>
+          <div className="editor-section-body">
+            <div className="graph-checkbox-row" role="group" aria-label={`Display for ${name}`}>
+              <Toggle
+                label="Wireframe"
+                checked={object.style.wireframe}
+                onChange={(wireframe) => onChange(setObjectStyle(draft, object.id, { wireframe }))}
+              />
+            </div>
+            <label className="graph-field-label graph3d-opacity">
+              <span>Opacity</span>
+              <input
+                type="range"
+                min={0.05}
+                max={1}
+                step={0.05}
+                value={object.style.opacity}
+                aria-label={`Opacity for ${name}`}
+                onChange={(event) =>
+                  onChange(setObjectStyle(draft, object.id, { opacity: Number(event.target.value) }))
+                }
+              />
+            </label>
+          </div>
+        </details>
       ) : null}
     </div>
   )
+}
+
+const CURVE_COLOR_VALUES = [
+  '#2563eb',
+  '#dc2626',
+  '#16a34a',
+  '#7c3aed',
+  '#ea580c',
+  '#0f766e',
+] as const
+
+function formatInterval(interval: { min: number; max: number }): string {
+  return `${interval.min}…${interval.max}`
 }
 
 function ExpressionField({
@@ -677,118 +1133,79 @@ function ExpressionField({
   errors: ReturnType<typeof validateScene>
 }) {
   const id = useId()
-  const error = errors[0]
+  const errorId = `${id}-error`
   return (
-    <div className="graph-field">
+    <div className="graph-curve-main">
       <label className="graph-field-label" htmlFor={id}>
         {label}
       </label>
       <input
         id={id}
-        className={`graph-text-input graph-text-input-mono${error ? ' has-error' : ''}`}
+        className={errors.length > 0 ? 'graph-text-input has-error' : 'graph-text-input'}
         value={value}
+        aria-invalid={errors.length > 0}
+        aria-describedby={errors.length > 0 ? errorId : undefined}
         spellCheck={false}
         autoComplete="off"
-        aria-label={label}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        autoCapitalize="off"
         onChange={(event) => onChange(event.target.value)}
       />
-      {error ? (
-        <p className="graph-field-error" id={`${id}-error`} role="alert">
-          {error.message}
+      {errors.length > 0 ? (
+        <p className="graph-field-error" id={errorId} role="alert">
+          {errors[0].message}
         </p>
       ) : null}
     </div>
   )
 }
 
-function NumberField({
-  label,
-  value,
-  onChange,
-  error,
-  step,
-}: {
-  label: string
-  value: number
-  onChange: (value: number) => void
-  error?: { message: string; code: string }
-  step?: number
-}) {
-  const id = useId()
-  return (
-    <div className="graph-field">
-      <label className="graph-field-label" htmlFor={id}>
-        {label}
-      </label>
-      <input
-        id={id}
-        type="number"
-        className={`graph-text-input${error ? ' has-error' : ''}`}
-        value={Number.isFinite(value) ? value : ''}
-        step={step ?? 'any'}
-        aria-label={label}
-        aria-invalid={error ? true : undefined}
-        onChange={(event) => {
-          const parsed = Number(event.target.value)
-          // An empty or half-typed field must not become NaN in the draft, which
-          // would fail validation for a reason the teacher cannot see.
-          onChange(Number.isFinite(parsed) ? parsed : 0)
-        }}
-      />
-      {error ? (
-        <p className="graph-field-error" role="alert">
-          {error.message}
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-function Checkbox({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  onChange: (checked: boolean) => void
-}) {
-  return (
-    <label className="graph-checkbox">
-      <input
-        type="checkbox"
-        checked={checked}
-        aria-label={label}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span>{label}</span>
-    </label>
-  )
-}
-
-/**
- * A blank scene for the "Add" dialog.
- *
- * It starts with no objects on purpose: the dialog asks the teacher what to draw
- * rather than opening with a canned paraboloid they would then have to replace. The
- * id comes from the same helper the board uses, so the server's id pattern is
- * satisfied by construction.
- */
-function createBlankScene(): Scene3DSpec {
-  return {
-    id: newScene3DId(),
-    schemaVersion: 1,
-    kind: 'scene-3d',
-    definition: {
-      range: { x: { min: -3, max: 3 }, y: { min: -3, max: 3 }, z: { min: -2, max: 10 } },
-      parameters: [],
-      objects: [],
-      camera: { ...DEFAULT_SCENE_CAMERA },
-      axes: { ...DEFAULT_SCENE_AXES },
-      slices: [],
-    },
-    placement: { x: 80, y: 80, width: 520, height: 420, zIndex: 10 },
+/** Small drawings for the object picker — shape first, name second. */
+function KindArt({ kind }: { kind: Object3DKind }) {
+  if (kind === 'surface') {
+    return (
+      <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
+        <g fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="0.8">
+          <path d="M40 44h120M40 44 100 50M40 44 70 38M70 38l30 6M100 44l30-6M70 38l30-30M100 38l30-30" />
+        </g>
+        <path d="M60 40c8-6 14-16 22-16s14 10 22 16 18-2 24-8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        <path d="M82 24c6 0 10 4 14 8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.6" />
+      </svg>
+    )
   }
+  if (kind === 'curve') {
+    return (
+      <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
+        <g stroke="currentColor" strokeOpacity="0.25" strokeWidth="0.9" fill="none">
+          <path d="M100 50V8M40 34l140 0M60 44 140 20" />
+        </g>
+        <path
+          d="M64 44c4-16 22-22 36-18s12 18 26 14 14-20 10-28"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+      </svg>
+    )
+  }
+  if (kind === 'point') {
+    return (
+      <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
+        <g stroke="currentColor" strokeOpacity="0.3" strokeWidth="1" fill="none">
+          <path d="M100 50V8M50 36l100-0M66 46 152 18" />
+        </g>
+        <circle cx="124" cy="26" r="4" fill="currentColor" />
+        <path d="M124 26 100 38" stroke="currentColor" strokeWidth="1" strokeDasharray="2 2" />
+      </svg>
+    )
+  }
+  return (
+    <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
+      <path d="M56 38 96 18l48 10-40 20Z" fill="currentColor" fillOpacity="0.12" stroke="currentColor" strokeWidth="1.6" />
+      <g stroke="currentColor" strokeOpacity="0.35" strokeWidth="0.9">
+        <path d="M66 38 106 20M76 40 116 22M86 42 126 24" />
+        <path d="M72 33l40 10M84 29l40 10" />
+      </g>
+    </svg>
+  )
 }

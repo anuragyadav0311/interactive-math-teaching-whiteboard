@@ -124,3 +124,42 @@ describe('the export no longer calls a 3D scene unsupported', () => {
     expect(unsupportedGraphs([future])).toHaveLength(1)
   })
 })
+
+describe('constructions in the printed caption (M8.U5.2)', () => {
+  it('prints each construction with its approximate value and semantics', () => {
+    const spec = scene()
+    spec.definition.constructions = [
+      {
+        id: 'con_vol',
+        kind: 'volume-under',
+        surfaceId: spec.definition.objects[0].id,
+        x: { min: -1, max: 1 },
+        y: { min: -1, max: 1 },
+        reference: 0,
+        visible: true,
+      },
+    ]
+    const lines = sceneCaptionLines(spec)
+    const line = lines.find((entry) => entry.includes('∫∫'))
+    expect(line).toBeDefined()
+    expect(line).toContain('geometric volume')
+    // The caption markup carries the same line, so the exported page is self-contained.
+    const caption = buildSceneCaption(spec, { x: 0, y: 0, width: 480, height: 320 })
+    expect(caption).toContain('geometric volume')
+  })
+
+  it('skips hidden constructions', () => {
+    const spec = scene()
+    spec.definition.constructions = [
+      {
+        id: 'con_hidden',
+        kind: 'patch',
+        surfaceId: spec.definition.objects[0].id,
+        x: { min: -1, max: 1 },
+        y: { min: -1, max: 1 },
+        visible: false,
+      },
+    ]
+    expect(sceneCaptionLines(spec).some((entry) => entry.includes('Highlighted patch'))).toBe(false)
+  })
+})

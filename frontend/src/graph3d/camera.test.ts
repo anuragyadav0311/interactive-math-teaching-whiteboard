@@ -3,12 +3,14 @@ import {
   DEFAULT_CAMERA,
   cameraDistance,
   cameraSpherical,
+  clampCameraToRange,
   classifyView,
   fitToRange,
   namedView,
   orbit,
   pan,
   serialiseCamera,
+  visibleWindow,
   zoom,
 } from './camera.ts'
 import type { SceneCamera } from './spec.ts'
@@ -214,5 +216,68 @@ describe('serialiseCamera', () => {
     const serialised = serialiseCamera(DEFAULT_CAMERA)
     expect(() => JSON.stringify(serialised)).not.toThrow()
     expect(serialised).toMatchObject({ projection: 'perspective', fov: 45 })
+  })
+})
+
+// --- M8.U2: the camera window and the fixed-mode clamp ----------------------
+
+describe('visibleWindow (explore mode)', () => {
+  it('covers the target with the same extent the orthographic frustum uses', () => {
+    const lookingDown = { ...DEFAULT_CAMERA, position: [0, 0, 10] as [number, number, number], target: [0, 0, 0] as [number, number, number] }
+    const window = visibleWindow(lookingDown, 1)
+    // halfHeight = 10 · tan(22.5°) ≈ 4.14; straight down the polar clamp multiplies
+    // by 3, and the widest axis is what the window reports.
+    expect(window.x.min).toBeCloseTo(-3 * 4.142, 2)
+    expect(window.x.max).toBeCloseTo(3 * 4.142, 2)
+    expect(window.y.max).toBeCloseTo(3 * 4.142, 2)
+  })
+
+  it('grows with distance (zoom out sees more, zoom in sees less)', () => {
+    const near = visibleWindow({ ...DEFAULT_CAMERA, position: [0, 0, 2] }, 1)
+    const far = visibleWindow({ ...DEFAULT_CAMERA, position: [0, 0, 20] }, 1)
+    expect(far.x.max - far.x.min).toBeGreaterThan(near.x.max - near.x.min)
+  })
+
+  it('is centred on the camera target, so panning moves the window', () => {
+    const panned = { ...DEFAULT_CAMERA, target: [5, -4, 0] as [number, number, number] }
+    const window = visibleWindow(panned, 1)
+    expect((window.x.min + window.x.max) / 2).toBeCloseTo(5, 6)
+    expect((window.y.min + window.y.max) / 2).toBeCloseTo(-4, 6)
+  })
+
+  it('stays finite for a camera at the horizon', () => {
+    const horizon = { ...DEFAULT_CAMERA, position: [10, 0, 0] }
+    const window = visibleWindow(horizon, 1)
+    expect(Number.isFinite(window.x.min) && Number.isFinite(window.x.max)).toBe(true)
+    expect(window.x.max - window.x.min).toBeLessThanOrEqual(2_000_000)
+  })
+})
+
+describe('clampCameraToRange (fixed mode)', () => {
+  it('holds the target inside the box', () => {
+    const flown = { ...DEFAULT_CAMERA, target: [50, -50, 0] as [number, number, number] }
+    const clamped = clampCameraToRange(flown, RANGE)
+    expect(clamped.target[0]).toBeLessThanOrEqual(RANGE.x.max)
+    expect(clamped.target[0]).toBeGreaterThanOrEqual(RANGE.x.min)
+    expect(clamped.target[1]).toBeGreaterThanOrEqual(RANGE.y.min)
+    expect(clamped.target[1]).toBeLessThanOrEqual(RANGE.y.max)
+  })
+
+  it('lets the camera sit outside the box to look in', () => {
+    // Zooming out stops at the box wall: the distance is capped, not the eye's position.
+    const pulled = zoom({ ...DEFAULT_CAMERA, position: [0, 0, 4] }, 5)
+    const clamped = clampCameraToRange(pulled, RANGE)
+    expect(cameraDistance(pulled)).toBeCloseTo(20, 6)
+    expect(cameraDistance(clamped)).toBeLessThan(cameraDistance(pulled))
+    expect(cameraDistance(clamped)).toBeGreaterThan(0)
+  })
+
+  it('is the identity for a camera whose view is already inside', () => {
+    // A distance of 4 fits comfortably inside RANGE's 3-unit half-extents, so
+    // clamping changes nothing at all.
+    const inside = { ...DEFAULT_CAMERA, position: [2, -2, 2] as [number, number, number], target: [0, 0, 0] as [number, number, number] }
+    const clamped = clampCameraToRange(inside, RANGE)
+    expect(clamped.target).toEqual(inside.target)
+    expect(cameraDistance(clamped)).toBeCloseTo(cameraDistance(inside), 6)
   })
 })

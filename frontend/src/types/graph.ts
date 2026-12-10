@@ -13,6 +13,13 @@ import type { Scene3DSpec } from '../graph3d/spec.ts'
 
 export type GraphKind = 'cartesian-function-2d'
 
+/**
+ * How a card's framing relates to the mathematics: the app chooses a starting
+ * frame (`auto`), the stored bounds are the domain and navigation is locked
+ * (`fixed`), or navigation is free within documented limits (`explore`).
+ */
+export type RangeMode = 'auto' | 'fixed' | 'explore'
+
 export interface GraphInterval {
   min: number
   max: number
@@ -46,6 +53,108 @@ export interface GraphCurve {
   style: GraphCurveStyle
 }
 
+/**
+ * A mathematical construction on a graph (M8.U5.1).
+ *
+ * Constructions are typed objects, not freehand marks: each one references a
+ * stable curve id and mathematical parameters, is recomputed on every render and
+ * is stored with the graph. They are deliberately *not* annotations — an
+ * annotation is a stroke in screen coordinates with its own history, while a
+ * construction is a statement about functions that must follow the curves when
+ * they change.
+ *
+ * `definition.constructions` is optional so a graph written before this version
+ * — or by an older client — still validates.
+ */
+export type GraphConstructionKind =
+  | 'integral'
+  | 'area-between'
+  | 'inequality'
+  | 'tangent'
+  | 'derivative'
+  | 'riemann'
+  | 'intersections'
+
+export type RiemannMethod = 'left' | 'right' | 'midpoint'
+
+export type InequalityRelation = 'above' | 'below' | 'between'
+
+interface ConstructionCommon {
+  id: string
+  visible: boolean
+  /** `#rrggbb`, or absent for the kind's default. */
+  color?: string
+}
+
+export interface IntegralConstruction extends ConstructionCommon {
+  kind: 'integral'
+  curveId: string
+  from: number
+  to: number
+  /** Show the numeric signed/geometric readout next to the region. */
+  showValue: boolean
+}
+
+export interface AreaBetweenConstruction extends ConstructionCommon {
+  kind: 'area-between'
+  curveId: string
+  compareCurveId: string
+  from: number
+  to: number
+  showValue: boolean
+}
+
+/** The supported inequality family: one curve's half-plane or the band between two. */
+export interface InequalityConstruction extends ConstructionCommon {
+  kind: 'inequality'
+  curveId: string
+  relation: InequalityRelation
+  /** Required for `between`. */
+  compareCurveId?: string
+  from: number
+  to: number
+}
+
+export interface TangentConstruction extends ConstructionCommon {
+  kind: 'tangent'
+  curveId: string
+  mode: 'tangent' | 'secant'
+  at: number
+  /** Second point of a secant. */
+  at2?: number
+}
+
+export interface DerivativeConstruction extends ConstructionCommon {
+  kind: 'derivative'
+  curveId: string
+}
+
+export interface RiemannConstruction extends ConstructionCommon {
+  kind: 'riemann'
+  curveId: string
+  from: number
+  to: number
+  count: number
+  method: RiemannMethod
+}
+
+export interface IntersectionsConstruction extends ConstructionCommon {
+  kind: 'intersections'
+  curveId: string
+  compareCurveId: string
+  from: number
+  to: number
+}
+
+export type GraphConstruction =
+  | IntegralConstruction
+  | AreaBetweenConstruction
+  | InequalityConstruction
+  | TangentConstruction
+  | DerivativeConstruction
+  | RiemannConstruction
+  | IntersectionsConstruction
+
 export interface GraphDefinition {
   independentVariable: 'x'
   /** Initial authoring interval and Fit range. */
@@ -53,6 +162,8 @@ export interface GraphDefinition {
   yRange: GraphInterval | null
   parameters: GraphParameter[]
   curves: GraphCurve[]
+  /** Optional: absent means "no constructions" for every reader. */
+  constructions?: GraphConstruction[]
 }
 
 export interface GraphPlacement {
@@ -73,6 +184,13 @@ export interface GraphView {
   showAxisLabels: boolean
   showLegend: boolean
   lockAspect: boolean
+  /**
+   * M8.U2 range mode. `auto`: the stored view is a starting frame the card may
+   * re-fit from content. `fixed`: the stored bounds are the lesson's domain —
+   * pan and zoom are disabled and Fit is a no-op. `explore`: free navigation
+   * within the documented numeric limits (clampView's budget).
+   */
+  rangeMode?: RangeMode
 }
 
 export interface GraphMeta {

@@ -14,8 +14,11 @@
  * the arithmetic work.
  */
 
-import type { GraphView } from '../types/graph.ts'
+import type { GraphSpec, GraphView } from '../types/graph.ts'
 import { clampView } from './spec.ts'
+import { GRAPH_LIMITS } from './limits.ts'
+import { sampleGraph } from './sampler.ts'
+import { visibleRuns } from './clip.ts'
 
 export interface ContentBounds {
   xMin: number
@@ -110,4 +113,41 @@ export function fitViewToContent(input: FitInput): GraphView {
   }
 
   return clampView({ ...view, xMin, xMax, yMin, yMax })
+}
+
+/**
+ * Frame a whole graph: the whole declared domain across, and the range its
+ * curves actually occupy vertically.
+ *
+ * Shared by the board card's Fit button and the editor's preview so "Fit" means
+ * the same thing in both places. Returns `null` when nothing is drawable, which
+ * lets the caller fall back to the default window instead of fitting to empty
+ * bounds.
+ */
+export function fitViewToSpec(spec: GraphSpec, plot: { width: number; height: number }): GraphView | null {
+  const domain = spec.definition.domain
+  const sampled = sampleGraph(
+    { ...spec, view: { ...spec.view, xMin: domain.min, xMax: domain.max } },
+    Math.max(1, plot.width),
+  )
+  const yLimit = GRAPH_LIMITS.maxAbsYView
+  const sampleView = { ...spec.view, yMin: -yLimit, yMax: yLimit }
+  let minY = Infinity
+  let maxY = -Infinity
+  for (const series of sampled.curves) {
+    for (const run of visibleRuns(series.runs, sampleView)) {
+      for (const point of run.points) {
+        if (!Number.isFinite(point.y)) continue
+        if (point.y < minY) minY = point.y
+        if (point.y > maxY) maxY = point.y
+      }
+    }
+  }
+  if (!Number.isFinite(minY) || !Number.isFinite(maxY)) return null
+  return fitViewToContent({
+    view: spec.view,
+    content: { xMin: domain.min, xMax: domain.max, yMin: minY, yMax: maxY },
+    plot,
+    equalScale: spec.view.lockAspect,
+  })
 }

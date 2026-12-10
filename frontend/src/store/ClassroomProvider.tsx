@@ -44,6 +44,7 @@ import {
   generateRoomCode,
   loadStoreState,
   normalizeRoomCode,
+  normalizeRoomIdentifier,
   pickNextDemoParticipantName,
   saveStoreState,
   type ClassroomStoreState,
@@ -147,8 +148,10 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const getRoomByCode = useCallback(
     (roomCode: string) => {
-      const normalized = normalizeRoomCode(roomCode)
-      return state.rooms.find((room) => room.roomCode.toUpperCase() === normalized)
+      const normalized = normalizeRoomIdentifier(roomCode)
+      return state.rooms.find(
+        (room) => room.roomCode.toUpperCase() === normalized || room.id === normalized,
+      )
     },
     [state.rooms],
   )
@@ -164,10 +167,12 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const refreshRoom = useCallback(
     async (roomCode: string): Promise<ClassroomRoom | null> => {
-      const normalized = normalizeRoomCode(roomCode)
+      const normalized = normalizeRoomIdentifier(roomCode)
       if (!isAuthenticated) {
         return (
-          roomsRef.current.find((r) => r.roomCode.toUpperCase() === normalized) ?? null
+          roomsRef.current.find(
+            (r) => r.roomCode.toUpperCase() === normalized || r.id === normalized,
+          ) ?? null
         )
       }
       const room = await fetchBackendRoom(normalized)

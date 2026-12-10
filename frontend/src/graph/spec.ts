@@ -8,6 +8,7 @@
  */
 
 import { ExpressionError, type GraphError } from './errors.ts'
+import { validateConstructions } from './constructions.ts'
 import { FUNCTIONS, isLegalParameterName, parseExpression, RESERVED_NAMES } from './expr.ts'
 import { GRAPH_LIMITS } from './limits.ts'
 import type {
@@ -19,12 +20,15 @@ import type {
   GraphPlacement,
   GraphSpec,
   GraphView,
+  RangeMode,
 } from '../types/graph.ts'
 
 const GRAPH_ID_PATTERN =
   /^grf_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const CURVE_ID_PATTERN = /^cur_[A-Za-z0-9_-]{1,32}$/
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
+
+export const RANGE_MODES: RangeMode[] = ['auto', 'fixed', 'explore']
 
 export const CURVE_COLORS = [
   '#2563eb',
@@ -45,6 +49,20 @@ export const DEFAULT_VIEW: GraphView = {
   showAxisLabels: true,
   showLegend: true,
   lockAspect: true,
+  // A new graph opens in explore: the pre-mode behaviour, so nothing reframes a
+  // card under a teacher's hand. `auto` is a deliberate choice in the editor.
+  rangeMode: 'explore',
+}
+
+/**
+ * The stored mode, with the pre-M8.U2 default.
+ *
+ * Lessons written before range modes existed always had free navigation inside
+ * the numeric budget, which is exactly `explore`; keeping that default is what
+ * makes them render and behave as they did.
+ */
+export function viewRangeMode(view: GraphView): RangeMode {
+  return view.rangeMode ?? 'explore'
 }
 
 export const DEFAULT_DOMAIN: GraphInterval = { min: -10, max: 10 }
@@ -243,6 +261,8 @@ export function validateGraphSpec(spec: AnyGraphSpec, prefix = ''): GraphError[]
     ]
   }
 
+  errors.push(...validateConstructions(definition, path('definition')))
+
   errors.push(...intervalErrors(definition.domain, path('definition.domain'), 'Domain'))
   if (definition.yRange) {
     errors.push(...intervalErrors(definition.yRange, path('definition.yRange'), 'Y range'))
@@ -395,6 +415,13 @@ export function validateGraphSpec(spec: AnyGraphSpec, prefix = ''): GraphError[]
       code: 'INVALID_DOMAIN',
       message: 'View needs xMin < xMax and yMin < yMax.',
       path: path('view'),
+    })
+  }
+  if (view?.rangeMode != null && !RANGE_MODES.includes(view.rangeMode)) {
+    errors.push({
+      code: 'OUT_OF_RANGE',
+      message: `Range mode must be one of ${RANGE_MODES.join(', ')}.`,
+      path: path('view.rangeMode'),
     })
   }
 

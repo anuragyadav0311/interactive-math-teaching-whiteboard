@@ -352,13 +352,45 @@ def test_the_health_endpoint_reports_disabled(client) -> None:
     assert client.get("/health/email").json()["state"] == "disabled"
 
 
-def test_a_probe_through_the_health_endpoint_is_bounded_and_honest(client) -> None:
+def test_a_probe_through_the_health_endpoint_is_bounded_and_honest(
+    client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.main as main_module
+
     email_delivery.set_delivery_config(
         DeliveryConfig(
             mode="smtp", host="127.0.0.1", port=9, sender="no-reply@example.edu",
             use_starttls=False, timeout=2.0,
         )
     )
-    body = client.get("/health/email?probe=true").json()
+    monkeypatch.setenv("EMAIL_PROBE_TOKEN", "test-probe-token")
+    main_module._email_probe_cache.update({"at": float("-inf"), "state": "unknown", "detail": ""})
+    body = client.get(
+        "/health/email?probe=true",
+        cookies={"email_probe_token": "test-probe-token"},
+    ).json()
     assert body["state"] == "temporary_failure"
+    assert "super-secret" not in str(body)
+
+
+def test_a_relay_probe_without_the_operator_token_is_refused(
+    client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.main as main_module
+
+    email_delivery.set_delivery_config(DeliveryConfig(mode="disabled"))
+    monkeypatch.setenv("EMAIL_PROBE_TOKEN", "test-probe-token")
+    main_module._email_probe_cache.update({"at": 0.0, "state": "unknown", "detail": ""})
+    refused = client.get("/health/email?probe=true")
+    assert refused.status_code == 401
+    wrong = client.get("/health/email?probe=true", cookies={"email_probe_token": "nope"})
+    assert wrong.status_code == 401
+
+
+def test_a_relay_probe_without_the_token_configured_reports_it_is_disabled(
+    client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("EMAIL_PROBE_TOKEN", raising=False)
+    body = client.get("/health/email?probe=true").json()
+    assert body["state"] == "probe_unavailable"
     assert "super-secret" not in str(body)

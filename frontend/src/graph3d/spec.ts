@@ -19,9 +19,13 @@ import { ExpressionError } from '../graph/errors.ts'
 import { isAffinePlane, provedUndefined } from './validationMath.ts'
 import { compileExpression, evaluatePoint } from './evaluate.ts'
 import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from './limits.ts'
+import type { RangeMode } from '../types/graph.ts'
+import { validateSceneConstructions, type SceneConstruction } from './constructions.ts'
 
 export const SCENE3D_SCHEMA_VERSION = 1
 export const SCENE_3D_KIND = 'scene-3d'
+
+export const RANGE_MODES: RangeMode[] = ['auto', 'fixed', 'explore']
 
 export interface SceneInterval {
   min: number
@@ -142,6 +146,19 @@ export interface SceneDefinition {
    * that crashes on the first older scene a teacher opens.
    */
   slices?: SceneSlice[]
+  /**
+   * Mathematical constructions (M8.U5.2), optional and read with `?? []` for the
+   * same reason as `slices`: an older stored scene must not crash.
+   */
+  constructions?: SceneConstruction[]
+  /**
+   * M8.U2 range mode. Absent means `fixed`, the pre-mode behaviour in which the
+   * declared range is the sampled domain — so older scenes keep their semantics.
+   * In `explore`, the render window follows the camera and the declared range is
+   * only the starting view; parameter intervals and explicit restrictions still
+   * bound what is drawn.
+   */
+  rangeMode?: RangeMode
 }
 
 export interface ScenePlacement {
@@ -303,6 +320,13 @@ export function validateScene(raw: unknown): SceneValidationError[] {
   // --- visible range ----------------------------------------------------
   for (const axis of ['x', 'y', 'z'] as const) {
     errors.push(...checkInterval(definition.range?.[axis], `${base}.range.${axis}`, axis))
+  }
+  if (definition.rangeMode != null && !RANGE_MODES.includes(definition.rangeMode)) {
+    errors.push({
+      code: 'OUT_OF_RANGE',
+      message: 'Range mode must be auto, fixed or explore.',
+      path: `${base}.rangeMode`,
+    })
   }
 
   // --- parameters -------------------------------------------------------
@@ -495,6 +519,19 @@ export function validateScene(raw: unknown): SceneValidationError[] {
       ),
     )
   }
+
+  // --- constructions ----------------------------------------------------
+  //
+  // Constructions reference objects by id, so they are checked after the objects
+  // themselves: a construction on a deleted surface is a save-time error, and the
+  // editor also drops those references when an object is deleted.
+  errors.push(
+    ...validateSceneConstructions(
+      objects,
+      (definition.constructions ?? []) as SceneConstruction[],
+      `${base}.constructions`,
+    ),
+  )
 
   // --- camera -----------------------------------------------------------
   const camera = definition.camera

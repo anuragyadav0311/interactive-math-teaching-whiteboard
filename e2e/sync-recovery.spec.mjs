@@ -135,18 +135,14 @@ async function openTab(stack, token, roomCode) {  const page = await PageSession
   return page
 }
 
-/** Add one graph with parameters, through the real editor. */
+/** Add one graph with parameters, through the real editor (M8.U3 type picker flow). */
 async function addGraph(page) {
-  await page.evaluate(`window.__clickText('+ Graph')`)
-  await page.waitFor('document.querySelector(".graph-add-chooser") !== null', {
-    label: 'the add chooser',
+  await page.evaluate(`window.__clickText('Add graph')`)
+  await page.waitFor('document.querySelector(".add-graph-dialog[open]") !== null', {
+    label: 'the graph type picker',
   })
-  await page.evaluate(`(() => {
-    const b = Array.from(document.querySelectorAll('.graph-add-chooser button'))
-      .find((x) => (x.textContent || '').includes('2D function'))
-    if (b) b.click()
-  })()`)
-  await page.waitFor('document.querySelector("dialog[open]") !== null', {
+  await page.evaluate(`window.__clickTextContaining('2D graph', 'button')`)
+  await page.waitFor('document.querySelector("dialog[open] input[id^=graph-expression]") !== null', {
     label: 'the graph editor',
   })
   await sleep(400)
@@ -320,12 +316,13 @@ export async function runSyncRecoverySuite({ stack, report }) {
       const before = await cardOrigin(tabA)
       await tabB.evaluate('window.__hold = true')
 
-      // A moves the card.
+      // A moves the card, by the handle the card offers for it (the merged card
+      // puts buttons in the header, so a fixed offset no longer lands on it).
       const header = await tabA.evaluate(`(() => {
-        const h = document.querySelector('[data-graph-id] .graph-card-header')
+        const h = document.querySelector('[data-graph-id] button.graph-drag-handle')
         if (!h) return null
         const box = h.getBoundingClientRect()
-        return { x: Math.round(box.x + 40), y: Math.round(box.y + 8) }
+        return { x: Math.round(box.x + 12), y: Math.round(box.y + box.height / 2) }
       })()`)
       await tabA.drag(header, { x: header.x + 70, y: header.y + 45 }, 10)
       await sleep(1_200)

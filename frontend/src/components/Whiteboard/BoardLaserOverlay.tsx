@@ -1,7 +1,12 @@
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useRef } from 'react'
+import {
+  LASER_TRAIL_COLOR,
+  LASER_TRAIL_LIFETIME_MS,
+  laserTrailPath,
+  type LaserTrailPoint,
+} from './laserTrail'
 
-const TRAIL_LIFETIME_MS = 450
 const MAX_TRAIL_POINTS = 100
 
 export function BoardLaserOverlay({
@@ -13,7 +18,7 @@ export function BoardLaserOverlay({
   enabled: boolean
   pointerOnly: boolean
 }) {
-  const trail = useRef<SVGPolylineElement>(null)
+  const trail = useRef<SVGPathElement>(null)
 
   useEffect(() => {
     const line = trail.current
@@ -21,29 +26,33 @@ export function BoardLaserOverlay({
     if (!enabled || !line || !host) return
     const isLaserActive = () => pointerOnly || api?.getAppState().activeTool.type === 'laser'
 
-    const points: { x: number; y: number; time: number }[] = []
+    const points: LaserTrailPoint[] = []
     let pointerId: number | null = null
-    let timer: number | undefined
+    let frame = 0
     const clearPaint = () => {
       points.length = 0
-      line.removeAttribute('points')
+      line.removeAttribute('d')
     }
-    const clear = () => {
-      window.clearTimeout(timer)
-      pointerId = null
-      clearPaint()
-    }
-
-    const paint = (event: PointerEvent) => {
-      const time = performance.now()
-      const rect = host.getBoundingClientRect()
-      points.push({ x: event.clientX - rect.left, y: event.clientY - rect.top, time })
-      while (points.length > MAX_TRAIL_POINTS || points[0].time < time - TRAIL_LIFETIME_MS) {
+    // The trail is recomputed every frame so it fades and tapers while the
+    // pointer rests, the way the native canvas drew it.
+    const draw = () => {
+      const now = Date.now()
+      while (points.length > MAX_TRAIL_POINTS || (points[0] && points[0].at < now - LASER_TRAIL_LIFETIME_MS)) {
         points.shift()
       }
-      line.setAttribute('points', points.map(({ x, y }) => `${x},${y}`).join(' '))
-      window.clearTimeout(timer)
-      timer = window.setTimeout(clearPaint, TRAIL_LIFETIME_MS)
+      line.setAttribute('d', points.length > 1 ? laserTrailPath(points, now) : '')
+      frame = points.length > 0 ? window.requestAnimationFrame(draw) : 0
+    }
+    const paint = (event: PointerEvent) => {
+      const rect = host.getBoundingClientRect()
+      points.push({ x: event.clientX - rect.left, y: event.clientY - rect.top, at: Date.now() })
+      if (frame === 0) frame = window.requestAnimationFrame(draw)
+    }
+    const clear = () => {
+      window.cancelAnimationFrame(frame)
+      frame = 0
+      pointerId = null
+      clearPaint()
     }
 
     const start = (event: PointerEvent) => {
@@ -79,8 +88,7 @@ export function BoardLaserOverlay({
 
   return (
     <svg className="board-laser-overlay" aria-hidden="true">
-      <polyline ref={trail} fill="none" stroke="#ef233c" strokeWidth={3.5}
-        strokeLinecap="round" strokeLinejoin="round" />
+      <path ref={trail} data-laser-trail="true" fill={LASER_TRAIL_COLOR} />
     </svg>
   )
 }

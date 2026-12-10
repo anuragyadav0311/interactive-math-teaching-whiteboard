@@ -53,6 +53,21 @@ export const GRAPH3D_LIMITS = {
   // --- evaluation budget (client: the render budget; server: the probe)
   probeGrid: 9,
   probeMaxEvaluations: 2000,
+
+  // --- constructions (M8.U5.2)
+  //
+  // Every construction is a small numerical claim (a double integral, a solid of
+  // revolution, a plane fit), so the caps are on the *work* as well as the count:
+  // the midpoint grid and the refinement pass count bound the evaluations one
+  // construction may spend, and the revolution sample count bounds the mesh.
+  maxConstructionsPerScene: 6,
+  constructionGrid: 36,
+  constructionIntegralStart: 12,
+  constructionIntegralPasses: 2,
+  constructionTolerance: 1e-6,
+  constructionRevolutionSamples: 96,
+  constructionRevolutionTheta: 48,
+  constructionTangentHalfWidth: 0.15,
 } as const
 
 /**

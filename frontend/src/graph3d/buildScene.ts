@@ -24,9 +24,14 @@ import {
 } from './evaluate.ts'
 import { isAffinePlane } from './validationMath.ts'
 import { GRAPH3D_LIMITS, type Object3DKind } from './limits.ts'
+import { autoRange } from './autoRange.ts'
+import type { ViewWindow } from './camera.ts'
 import { sliceSurface, type SliceCurve } from './crossSection.ts'
+import { buildConstructionGeometry, type ConstructionReadout } from './constructionGeometry.ts'
 import type { RenderCurve, RenderObject, RenderScene, SceneStats } from './renderTypes.ts'
-import type { SceneDefinition, SceneObject } from './spec.ts'
+import type { SceneDefinition, SceneInterval, SceneObject } from './spec.ts'
+
+type SceneInterval2D = { x: SceneInterval; y: SceneInterval }
 
 export interface BuildOptions {
   /**
@@ -40,6 +45,18 @@ export interface BuildOptions {
    */
   resolutionScale?: number
   budget?: EvaluationBudget
+  /**
+   * The slice a reader has selected in the side panel. Every other slice is dimmed
+   * so the highlighted one reads as "this is the section I asked for" (M8.U5.2).
+   */
+  emphasisSliceId?: string
+  /**
+   * The camera's coverage of the sampling plane (`visibleWindow`). Used only in
+   * `explore` range mode: surfaces are resampled over the intersection of this
+   * window with their declared domain, so the render follows the camera. Absent —
+   * or a scene in `auto`/`fixed` mode — changes nothing.
+   */
+  window?: ViewWindow
 }
 
 export interface BuiltScene {
@@ -53,6 +70,11 @@ export interface BuiltScene {
    * wants the two coordinates the plane keeps.
    */
   slices: SliceCurve[]
+  /**
+   * One honest sentence per mathematical construction: what was integrated, to
+   * what tolerance, and whether anything was refused or left incomplete.
+   */
+  constructionReadouts: ConstructionReadout[]
   /** Evaluate one field at approximate x/y coordinates from a mesh hit. */
   heightAt: (objectId: string, x: number, y: number) => number | null
 }
@@ -96,6 +118,17 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
   const parameterNames = bindings.map((binding) => binding.name)
   const budget = options.budget ?? new Budget()
   const scale = Math.max(0.1, Math.min(1, options.resolutionScale ?? 1))
+  // Explore mode (M8.U2): when a camera window is given, surfaces sample the
+  // intersection of that window with their declared domain. The declared domain is
+  // still the outer boundary — explore never draws outside what the teacher
+  // declared, it only narrows what is *resolved* to what the camera can see.
+  const explore = options.window
+  const clippedDomain = (domain: SceneInterval2D): SceneInterval2D | null => {
+    if (!explore) return domain
+    const x = { min: Math.max(domain.x.min, explore.x.min), max: Math.min(domain.x.max, explore.x.max) }
+    const y = { min: Math.max(domain.y.min, explore.y.min), max: Math.min(domain.y.max, explore.y.max) }
+    return x.min < x.max && y.min < y.max ? { x, y } : null
+  }
 
   const objects: RenderObject[] = []
   const errors: SceneStats['errors'] = []
@@ -139,10 +172,15 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
       const resolution = Math.max(2, Math.round(object.resolution * scale))
       const ast = compiled.get('expression')!.ast
       fields.set(object.id, ast)
+      const domain = clippedDomain(object.domain)
+      if (!domain) {
+        emptyObjectIds.push(object.id)
+        continue
+      }
       const geometry = sampleSurface(ast, {
         ...roomForGeometry(),
-        x: object.domain.x,
-        y: object.domain.y,
+        x: domain.x,
+        y: domain.y,
         resolution,
         parameters: bindings,
         budget,
@@ -247,43 +285,74 @@ export function buildScene(definition: SceneDefinition, options: BuildOptions = 
       if (object.kind !== 'surface' || !object.visible) continue
       const ast = fields.get(object.id)
       if (!ast) continue
+      const sliceDomain = clippedDomain(object.domain)
+      if (!sliceDomain) continue
       const curve = sliceSurface(ast, object.id, slice.axis, {
         ...roomForGeometry(),
         budget,
-        domain: object.domain,
+        domain: sliceDomain,
         value: slice.value,
         // A level set is marched on a grid, so it is bounded by the surface's own
         // resolution; an exact slice is one evaluation per sample.
         resolution: slice.axis === 'z' ? Math.max(8, Math.round(object.resolution * scale)) : Math.max(32, Math.round(object.resolution * scale * 2)),
         parameters: bindings,
       })
-      slices.push(curve)
+      slices.push({ ...curve, sliceId: slice.id })
       budgetExceeded ||= curve.budgetExceeded
       for (const issue of curve.issues) issues.add(issue)
       record(curve.runs.reduce((count, run) => count + run.length / 3, 0))
       if (curve.runs.length > 0) {
+        const emphasized = options.emphasisSliceId === slice.id
         objects.push({
           kind: 'curve',
           id: `slice:${object.id}:${slice.id}`,
           runs: curve.runs,
-          style: { color: slice.color, opacity: 1, wireframe: false },
+          style: {
+            color: slice.color,
+            opacity: emphasized ? 1 : options.emphasisSliceId ? 0.35 : 1,
+            wireframe: false,
+          },
         })
       }
     }
   }
 
+  // --- mathematical constructions ----------------------------------------
+  //
+  // Constructions add both geometry and readouts; their work comes out of the same
+  // budget, so a scene full of volumes still renders bounded.
+  const construction = buildConstructionGeometry(definition, {
+    definition,
+    bindings: parametersByName,
+    parameterNames,
+    budget,
+    scale,
+    roomForGeometry,
+    record,
+  })
+  objects.push(...construction.objects)
+  budgetExceeded ||= construction.budgetExceeded
+
+  // `auto` derives the visible box from what was actually drawn (see autoRange.ts);
+  // every other mode shows the declared range. `heightAt` must agree with whichever
+  // box is on screen, or an inspection could report a height that is not visible.
+  const viewRange = definition.rangeMode === 'auto'
+    ? autoRange(definition, objects)
+    : definition.range
+
   return {
     scene: {
       objects,
-      range: definition.range,
+      range: viewRange,
       axes: definition.axes,
     },
     slices,
+    constructionReadouts: construction.readouts,
     heightAt: (objectId, x, y) => {
       const field = fields.get(objectId)
       if (!field) return null
       const height = evaluateIn(field, { x, y }, parametersByName)
-      return isRenderCoordinate(height) && height >= definition.range.z.min && height <= definition.range.z.max
+      return isRenderCoordinate(height) && height >= viewRange.z.min && height <= viewRange.z.max
         ? height : null
     },
     stats: {

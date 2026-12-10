@@ -6,38 +6,79 @@ export type ParsedRoute =
   | { name: 'join'; roomId: string }
   | { name: 'verifyEmail'; token: string }
 
+export type RouteName = ParsedRoute['name']
+
+export interface RouteDefinition {
+  name: RouteName
+  /** Canonical URL path. Static pages use the exact target of their links. */
+  path: string
+  matches: (cleanPath: string) => boolean
+}
+
+// One table for every page the app can render. Internal links use these paths
+// verbatim, so a target is either declared here or it does not exist.
+export const ROUTE_DEFINITIONS: RouteDefinition[] = [
+  {
+    name: 'home',
+    path: '/',
+    matches: (cleanPath) => cleanPath === '/',
+  },
+  {
+    name: 'login',
+    path: '/login',
+    matches: (cleanPath) => cleanPath === '/login',
+  },
+  {
+    name: 'dashboard',
+    path: '/dashboard',
+    matches: (cleanPath) => cleanPath === '/dashboard',
+  },
+  {
+    name: 'verifyEmail',
+    path: '/verify-email',
+    matches: (cleanPath) => cleanPath === '/verify-email',
+  },
+  {
+    name: 'classroom',
+    path: '/classroom/:roomId',
+    matches: (cleanPath) => /^\/classroom\/[^/]+$/.test(cleanPath),
+  },
+  {
+    name: 'join',
+    path: '/join/:roomId',
+    matches: (cleanPath) => /^\/join\/[^/]+$/.test(cleanPath),
+  },
+]
+
 export function parseRoute(pathname: string, search = ''): ParsedRoute {
   const cleanPath = pathname.replace(/\/+$/, '') || '/'
   const params = new URLSearchParams(search)
   const prefillJoinCode = params.get('room') ?? undefined
 
-  if (cleanPath === '/' || cleanPath === '') {
-    return { name: 'home', prefillJoinCode }
-  }
-  if (cleanPath === '/login') {
-    return { name: 'login' }
-  }
-  if (cleanPath === '/dashboard') {
-    return { name: 'dashboard' }
-  }
+  const definition = ROUTE_DEFINITIONS.find((route) => route.matches(cleanPath))
 
-  const classroomMatch = cleanPath.match(/^\/classroom\/([^/]+)$/)
-  if (classroomMatch) {
-    return { name: 'classroom', roomId: decodeURIComponent(classroomMatch[1]) }
+  switch (definition?.name) {
+    case 'login':
+      return { name: 'login' }
+    case 'dashboard':
+      return { name: 'dashboard' }
+    case 'verifyEmail':
+      // The token is read from the query string and never put in the path: a
+      // path segment ends up in history and in any screenshot of the address bar.
+      return { name: 'verifyEmail', token: params.get('token') ?? '' }
+    case 'classroom':
+      return {
+        name: 'classroom',
+        roomId: decodeURIComponent(cleanPath.split('/')[2] ?? ''),
+      }
+    case 'join':
+      return {
+        name: 'join',
+        roomId: decodeURIComponent(cleanPath.split('/')[2] ?? ''),
+      }
+    default:
+      return { name: 'home', prefillJoinCode }
   }
-
-  // The token is read from the query string and never put in the path: a path
-  // segment ends up in history and in any screenshot of the address bar.
-  if (cleanPath === '/verify-email') {
-    return { name: 'verifyEmail', token: params.get('token') ?? '' }
-  }
-
-  const joinMatch = cleanPath.match(/^\/join\/([^/]+)$/)
-  if (joinMatch) {
-    return { name: 'join', roomId: decodeURIComponent(joinMatch[1]) }
-  }
-
-  return { name: 'home', prefillJoinCode }
 }
 
 export function navigateTo(path: string, replace = false): void {

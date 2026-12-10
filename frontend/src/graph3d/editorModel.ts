@@ -13,8 +13,9 @@
  */
 
 import { CURVE_COLORS } from '../graph/spec.ts'
+import type { RangeMode } from '../types/graph.ts'
 import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from './limits.ts'
-import { newScene3DId, type Scene3DSpec, type SceneInterval, type SceneObject } from './spec.ts'
+import { DEFAULT_SCENE_AXES, DEFAULT_SCENE_CAMERA, newScene3DId, type Scene3DSpec, type SceneInterval, type SceneObject, type ScenePlacement } from './spec.ts'
 
 export const OBJECT_KINDS: readonly Object3DKind[] = ['surface', 'curve', 'point', 'plane']
 
@@ -51,7 +52,7 @@ function nextColour(scene: Scene3DSpec): string {
  * looks like a bug.
  */
 export function createObject(kind: Object3DKind, index: number): SceneObject {
-  const id = `obj_${kind}_${index}_${Math.random().toString(36).slice(2, 8)}`
+  const id = newObjectId(kind, index)
   const style = {
     color: CURVE_COLORS[index % CURVE_COLORS.length],
     opacity: 1,
@@ -89,87 +90,13 @@ export function createObject(kind: Object3DKind, index: number): SceneObject {
   }
 }
 
-/**
- * Named starting points for a new object.
- *
- * The defaults are already valid, but "x^2 + y^2" does not tell a newcomer what
- * a surface can *be*. Each template is an ordinary object built by the same
- * `createObject` path, so nothing here is a second way to make geometry.
- */
-export interface SceneTemplate {
-  id: string
-  label: string
-  kind: Object3DKind
-  /** What the example is, in one line. */
-  note: string
-  build: (index: number) => SceneObject
+/** A fresh object id. Exported so a copy can be a new object rather than an alias. */
+export function newObjectId(kind: Object3DKind, index: number): string {
+  return `obj_${kind}_${index}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-export const SCENE_TEMPLATES: readonly SceneTemplate[] = [
-  {
-    id: 'paraboloid',
-    label: 'Paraboloid',
-    kind: 'surface',
-    note: 'z = x² + y², a bowl',
-    build: (index) => createObject('surface', index),
-  },
-  {
-    id: 'wave',
-    label: 'Wave surface',
-    kind: 'surface',
-    note: 'z = sin x · cos y',
-    build: (index) => ({
-      ...(createObject('surface', index) as Extract<SceneObject, { kind: 'surface' }>),
-      expression: 'sin(x)*cos(y)',
-      domain: { x: { min: -6.283, max: 6.283 }, y: { min: -6.283, max: 6.283 } },
-    }),
-  },
-  {
-    id: 'saddle',
-    label: 'Saddle',
-    kind: 'surface',
-    note: 'z = x² − y²',
-    build: (index) => ({
-      ...(createObject('surface', index) as Extract<SceneObject, { kind: 'surface' }>),
-      expression: 'x^2 - y^2',
-    }),
-  },
-  {
-    id: 'helix',
-    label: 'Helix',
-    kind: 'curve',
-    note: '(cos t, sin t, t/2)',
-    build: (index) => createObject('curve', index),
-  },
-  {
-    id: 'plane',
-    label: 'Plane',
-    kind: 'plane',
-    note: '2x − 3y + z = 1',
-    build: (index) => createObject('plane', index),
-  },
-  {
-    id: 'point',
-    label: 'Point',
-    kind: 'point',
-    note: 'A single marked place',
-    build: (index) => createObject('point', index),
-  },
-]
-
-/** Add a template's object to the scene. */
-export function addTemplateObject(scene: Scene3DSpec, template: SceneTemplate): Scene3DSpec {
+export function addObject(scene: Scene3DSpec, kind: Object3DKind): Scene3DSpec {
   const index = scene.definition.objects.length
-  return {
-    ...scene,
-    definition: {
-      ...scene.definition,
-      objects: [...scene.definition.objects, template.build(index)],
-    },
-  }
-}
-
-export function addObject(scene: Scene3DSpec, kind: Object3DKind): Scene3DSpec {  const index = scene.definition.objects.length
   return {
     ...scene,
     definition: {
@@ -185,6 +112,125 @@ export function removeObject(scene: Scene3DSpec, objectId: string): Scene3DSpec 
     definition: {
       ...scene.definition,
       objects: scene.definition.objects.filter((object) => object.id !== objectId),
+    },
+  }
+}
+
+/** "Surface" becomes "Surface copy"; an unnamed object stays unnamed. */
+export function copyObjectLabel(label: string | undefined): string {
+  const trimmed = (label ?? '').trim()
+  if (!trimmed) return ''
+  const suffix = ' copy'
+  const room = GRAPH3D_LIMITS.maxLabelChars - suffix.length
+  return `${trimmed.slice(0, Math.max(0, room))}${suffix}`
+}
+
+/**
+ * Copy an object directly below the original.
+ *
+ * The copy is a *different* object — new id, next palette colour, made visible —
+ * so editing it never changes the original, and it is refused at the eight-object
+ * limit instead of producing a scene the server would reject.
+ */
+export function duplicateObject(scene: Scene3DSpec, objectId: string): Scene3DSpec {
+  const objects = scene.definition.objects
+  if (objects.length >= GRAPH3D_LIMITS.maxObjectsPerScene) return scene
+  const index = objects.findIndex((object) => object.id === objectId)
+  if (index < 0) return scene
+  const source = objects[index]
+  const copy: SceneObject = {
+    ...structuredClone(source),
+    id: newObjectId(source.kind, objects.length),
+    label: copyObjectLabel(source.label),
+    visible: true,
+    style: { ...source.style, color: nextColour(scene) },
+  }
+  const next = [...objects]
+  next.splice(index + 1, 0, copy)
+  return { ...scene, definition: { ...scene.definition, objects: next } }
+}
+
+/** Move an object one place earlier (-1) or later (+1); no-ops at either end. */
+export function moveObject(
+  scene: Scene3DSpec,
+  objectId: string,
+  offset: -1 | 1,
+): Scene3DSpec {
+  const objects = scene.definition.objects
+  const index = objects.findIndex((object) => object.id === objectId)
+  const target = index + offset
+  if (index < 0 || target < 0 || target >= objects.length) return scene
+  const next = [...objects]
+  const [moved] = next.splice(index, 1)
+  next.splice(target, 0, moved)
+  return { ...scene, definition: { ...scene.definition, objects: next } }
+}
+
+/** Show or hide an object without removing it or its expression. */
+export function setObjectVisible(
+  scene: Scene3DSpec,
+  objectId: string,
+  visible: boolean,
+): Scene3DSpec {
+  return updateObject(scene, objectId, { visible })
+}
+
+/** True when this object's mathematics differs from a fresh default of its kind. */
+export function objectHasContent(object: SceneObject): boolean {
+  if ((object.label ?? '').trim()) return true
+  const base = createObject(object.kind, 0)
+  if (object.kind === 'surface' && base.kind === 'surface') {
+    return object.expression !== base.expression || object.domain.x.min !== base.domain.x.min ||
+      object.domain.x.max !== base.domain.x.max || object.domain.y.min !== base.domain.y.min ||
+      object.domain.y.max !== base.domain.y.max || object.resolution !== base.resolution
+  }
+  if (object.kind === 'plane' && base.kind === 'plane') {
+    return object.expression !== base.expression || object.domain.x.min !== base.domain.x.min ||
+      object.domain.x.max !== base.domain.x.max || object.domain.y.min !== base.domain.y.min ||
+      object.domain.y.max !== base.domain.y.max
+  }
+  if (object.kind === 'curve' && base.kind === 'curve') {
+    return object.x !== base.x || object.y !== base.y || object.z !== base.z ||
+      object.tRange.min !== base.tRange.min || object.tRange.max !== base.tRange.max ||
+      object.samples !== base.samples
+  }
+  if (object.kind === 'point' && base.kind === 'point') {
+    return object.x !== base.x || object.y !== base.y || object.z !== base.z
+  }
+  return true
+}
+
+/**
+ * Turn an existing object into another kind.
+ *
+ * Identity survives — same id, position, name, colour and visibility — because
+ * collaborators track objects by id. The mathematics is replaced with that kind's
+ * valid defaults, which is why the editor asks before calling this on an object
+ * that has content worth keeping (see `objectHasContent`).
+ */
+export function changeObjectKind(
+  scene: Scene3DSpec,
+  objectId: string,
+  kind: Object3DKind,
+): Scene3DSpec {
+  const objects = scene.definition.objects
+  const index = objects.findIndex((object) => object.id === objectId)
+  if (index < 0) return scene
+  const source = objects[index]
+  if (source.kind === kind) return scene
+  const replacement = createObject(kind, index)
+  const next: SceneObject = {
+    ...replacement,
+    id: source.id,
+    label: source.label,
+    visible: source.visible,
+    style: { ...source.style },
+  }
+  return {
+    ...scene,
+    definition: {
+      ...scene.definition,
+      objects: objects.map((object, i) => (i === index ? next : object)),
     },
   }
 }
@@ -336,8 +382,20 @@ export function setRange(scene: Scene3DSpec, axis: 'x' | 'y' | 'z', interval: Sc
   }
 }
 
-export function setAxes(scene: Scene3DSpec, patch: Partial<Scene3DSpec['definition']['axes']>): Scene3DSpec {
-  return {
+/**
+ * Switch the range mode (M8.U2).
+ *
+ * The three modes mean different things on the card — `fixed` locks the camera to
+ * the range, `auto` opens fitted to what is defined, `explore` resamples as the
+ * camera moves — and none of them touches an object's domain. Switching never
+ * rewrites the stored bounds, so a teacher can try Explore and come back to Fixed
+ * with the lesson's window intact.
+ */
+export function setRangeMode(scene: Scene3DSpec, mode: RangeMode): Scene3DSpec {
+  return { ...scene, definition: { ...scene.definition, rangeMode: mode } }
+}
+
+export function setAxes(scene: Scene3DSpec, patch: Partial<Scene3DSpec['definition']['axes']>): Scene3DSpec {  return {
     ...scene,
     definition: { ...scene.definition, axes: { ...scene.definition.axes, ...patch } },
   }
@@ -524,6 +582,44 @@ export function withNextRevision(
       updatedBy: userId,
       updatedAt: now,
       revision: baseRevision + 1,
+    },
+  }
+}
+
+/**
+ * A blank scene for the "Add" dialog.
+ *
+ * It starts with no objects on purpose: the dialog asks the teacher what to draw
+ * rather than opening with a canned paraboloid they would then have to replace. The
+ * id comes from the same helper the board uses, so the server's id pattern is
+ * satisfied by construction. `index` is the number of cards already on the board,
+ * so two scenes never land exactly on top of each other — which is what hid the
+ * controls of every card after the first on a phone.
+ */
+export function createBlankScene(
+  index = 0,
+  placement: Partial<ScenePlacement> = {},
+): Scene3DSpec {
+  const step = (index % 6) * 28
+  return {
+    id: newScene3DId(),
+    schemaVersion: 1,
+    kind: 'scene-3d',
+    definition: {
+      range: { x: { min: -3, max: 3 }, y: { min: -3, max: 3 }, z: { min: -2, max: 10 } },
+      parameters: [],
+      objects: [],
+      camera: { ...DEFAULT_SCENE_CAMERA },
+      axes: { ...DEFAULT_SCENE_AXES },
+      slices: [],
+    },
+    placement: {
+      x: 80 + step,
+      y: 80 + step,
+      width: 520,
+      height: 420,
+      zIndex: 10 + index,
+      ...placement,
     },
   }
 }

@@ -168,6 +168,7 @@ export function EquationBoardLayer({
   return (
     <div
       className={`equation-board-layer ${isHighlightActive ? 'is-passthru' : ''}`}
+      role="region"
       aria-label="Board equations layer"
     >
       <div className="sr-only" aria-live="polite" aria-atomic="true">

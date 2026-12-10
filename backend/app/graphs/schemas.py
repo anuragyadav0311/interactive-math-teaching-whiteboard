@@ -11,7 +11,7 @@ formed and safe to store and broadcast; the client's job is to draw it.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -64,12 +64,96 @@ class GraphCurve(_Strict):
     style: GraphCurveStyle
 
 
+# --- mathematical constructions (M8.U5.1) ---------------------------------
+#
+# A construction references curve ids and carries parameters; it never carries
+# an expression of its own. The discriminated union is what makes "an integral
+# with a tangent's fields" a validation error instead of stored junk.
+
+CONSTRUCTION_ID_PATTERN = r"^con_[A-Za-z0-9_-]{1,32}$"
+
+
+class _ConstructionBase(_Strict):
+    id: str = Field(pattern=CONSTRUCTION_ID_PATTERN)
+    visible: bool = True
+    color: str | None = Field(default=None, pattern=COLOR_PATTERN)
+
+
+class IntegralConstruction(_ConstructionBase):
+    kind: Literal["integral"]
+    curveId: str = Field(pattern=CURVE_ID_PATTERN)
+    from_: float = Field(alias="from")
+    to: float
+    showValue: bool = True
+
+
+class AreaBetweenConstruction(_ConstructionBase):
+    kind: Literal["area-between"]
+    curveId: str = Field(pattern=CURVE_ID_PATTERN)
+    compareCurveId: str = Field(pattern=CURVE_ID_PATTERN)
+    from_: float = Field(alias="from")
+    to: float
+    showValue: bool = True
+
+
+class InequalityConstruction(_ConstructionBase):
+    kind: Literal["inequality"]
+    curveId: str = Field(pattern=CURVE_ID_PATTERN)
+    relation: Literal["above", "below", "between"]
+    compareCurveId: str | None = Field(default=None, pattern=CURVE_ID_PATTERN)
+    from_: float = Field(alias="from")
+    to: float
+
+
+class TangentConstruction(_ConstructionBase):
+    kind: Literal["tangent"]
+    curveId: str = Field(pattern=CURVE_ID_PATTERN)
+    mode: Literal["tangent", "secant"]
+    at: float
+    at2: float | None = None
+
+
+class DerivativeConstruction(_ConstructionBase):
+    kind: Literal["derivative"]
+    curveId: str = Field(pattern=CURVE_ID_PATTERN)
+
+
+class RiemannConstruction(_ConstructionBase):
+    kind: Literal["riemann"]
+    curveId: str = Field(pattern=CURVE_ID_PATTERN)
+    from_: float = Field(alias="from")
+    to: float
+    count: int
+    method: Literal["left", "right", "midpoint"]
+
+
+class IntersectionsConstruction(_ConstructionBase):
+    kind: Literal["intersections"]
+    curveId: str = Field(pattern=CURVE_ID_PATTERN)
+    compareCurveId: str = Field(pattern=CURVE_ID_PATTERN)
+    from_: float = Field(alias="from")
+    to: float
+
+
+GraphConstruction = Annotated[
+    IntegralConstruction
+    | AreaBetweenConstruction
+    | InequalityConstruction
+    | TangentConstruction
+    | DerivativeConstruction
+    | RiemannConstruction
+    | IntersectionsConstruction,
+    Field(discriminator="kind"),
+]
+
+
 class GraphDefinition(_Strict):
     independentVariable: Literal["x"] = "x"
     domain: GraphInterval
     yRange: GraphInterval | None = None
     parameters: list[GraphParameter] = Field(default_factory=list)
     curves: list[GraphCurve]
+    constructions: list[GraphConstruction] = Field(default_factory=list)
 
 
 class GraphPlacement(_Strict):
@@ -90,6 +174,11 @@ class GraphView(_Strict):
     showAxisLabels: bool = True
     showLegend: bool = True
     lockAspect: bool = True
+    # M8.U2 range mode. Left optional: a view stored before this field keeps no
+    # rangeMode on the wire, and readers treat absent as "explore" — the pre-mode
+    # behaviour, which free navigation within the numeric budget exactly describes.
+    # Injecting a default here would mutate every legacy payload on save/load.
+    rangeMode: Literal["auto", "fixed", "explore"] | None = None
 
 
 class GraphMeta(_Strict):
@@ -120,10 +209,28 @@ class GraphSpec(_Strict):
 
 def dump_spec(spec: GraphSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
     """Canonical stored/broadcast form: the model plus server-authored metadata."""
-    payload = spec.model_dump(mode="json", exclude={"meta"})
+    payload = spec.model_dump(mode="json", exclude={"meta"}, by_alias=True)
+    if payload["view"].get("rangeMode") is None:
+        # A view stored before M8.U2 has no range mode; absent still means "explore",
+        # so dropping the key keeps legacy payloads byte-identical on the wire.
+        del payload["view"]["rangeMode"]
     for curve in payload["definition"]["curves"]:
         if curve["restriction"] is None:
             del curve["restriction"]
+    constructions = payload["definition"].get("constructions")
+    if constructions is not None:
+        if not constructions:
+            # A graph without constructions has the exact payload it had before
+            # M8.U5.1, so an older client's fingerprints and equality checks hold.
+            del payload["definition"]["constructions"]
+        else:
+            for construction in constructions:
+                if construction.get("color") is None:
+                    construction.pop("color", None)
+                if construction.get("compareCurveId") is None:
+                    construction.pop("compareCurveId", None)
+                if construction.get("at2") is None:
+                    construction.pop("at2", None)
     payload["meta"] = meta
     return payload
 

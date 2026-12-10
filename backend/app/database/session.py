@@ -1,5 +1,6 @@
 from collections.abc import Generator
 from dataclasses import dataclass
+import ipaddress
 import os
 
 from sqlalchemy import create_engine, event
@@ -36,6 +37,38 @@ def _env_bool(name: str, default: bool) -> bool:
 # link that carries every credential and every lesson.
 INSECURE_SSLMODES = frozenset({"disable", "allow", "prefer"})
 
+# Set DB_ALLOW_LOCAL_PLAINTEXT=1 to run a production-mode application against a
+# loopback or private-address PostgreSQL without TLS (a container sidecar, a
+# same-host replica). This is the only transport exception, it must be written
+# down in the environment, and it never applies to a public host.
+LOCAL_PLAINTEXT_FLAG = "DB_ALLOW_LOCAL_PLAINTEXT"
+
+# RFC 1918 plus loopback-adjacent ranges: the addresses a private deployment
+# actually uses. Documentation ranges (RFC 5737/3849) are excluded.
+_SHARED_ADDRESS_SPACE = frozenset(
+    ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+)
+
+
+def _is_local_transport(host: str) -> bool:
+    """True for hosts a plaintext exception may cover: localhost and private literals.
+
+    A DNS name other than ``localhost`` is deliberately treated as remote even if
+    it resolves into a private range: classification by resolution would make the
+    exception depend on the network it runs in, which is exactly what a written
+    configuration is supposed to avoid.
+    """
+    if host.strip().lower() in {"localhost"}:
+        return True
+    try:
+        address = ipaddress.ip_address(host.strip().strip("[]"))
+    except ValueError:
+        return False
+    # `is_private` alone is too wide: it matches the documentation ranges
+    # (RFC 5737, e.g. 203.0.113.7) that every configuration example uses.
+    # Only genuinely unrouteable-by-design spaces may travel in the clear.
+    return address.is_loopback or any(address in net for net in _SHARED_ADDRESS_SPACE)
+
 
 def _validate_postgres_url(url: URL, app_env: str) -> None:
     """Refuse a production URL that would travel in the clear.
@@ -44,9 +77,16 @@ def _validate_postgres_url(url: URL, app_env: str) -> None:
     PostgreSQL is configured the same way, and hard-coding a vendor's domain
     would make this check true for one provider and false for the next.
 
-    A URL with no ``sslmode`` is accepted because libpq's default negotiates TLS
-    and a provider that requires it will refuse a plaintext session anyway. An
-    *explicit* insecure value is different: it is a decision someone wrote down.
+    Measured driver behaviour (M8.U6, libpq through psycopg 3): with ``sslmode``
+    omitted libpq still sends an SSLRequest first and only falls back to
+    plaintext when the server refuses TLS. Omitting the parameter therefore
+    *permits* a plaintext connection to a server that offers none, which is why
+    a remote production URL must name its TLS mode explicitly.
+    ``verify-full`` is preferred: it also checks the server certificate and the
+    host name. ``require`` encrypts but trusts any certificate.
+
+    A loopback or private-address database may skip TLS only with
+    ``DB_ALLOW_LOCAL_PLAINTEXT=1`` in the environment.
     """
     if app_env != "production":
         return
@@ -57,6 +97,18 @@ def _validate_postgres_url(url: URL, app_env: str) -> None:
             "connection. A managed PostgreSQL deployment must use sslmode=require "
             "or sslmode=verify-full."
         )
+    if sslmode:
+        return
+    host = url.host or ""
+    if _is_local_transport(host) and _env_bool(LOCAL_PLAINTEXT_FLAG, default=False):
+        return
+    raise ConfigurationError(
+        "DATABASE_URL does not set sslmode, and the driver's default (prefer) "
+        f"may fall back to a plaintext connection to {host or 'the server'}. "
+        "Set sslmode=verify-full (preferred: certificate and hostname "
+        "verification) or sslmode=require. For a loopback or private-address "
+        f"database, set {LOCAL_PLAINTEXT_FLAG}=1 instead."
+    )
 
 
 def redacted_database_url(url: str | URL) -> str:

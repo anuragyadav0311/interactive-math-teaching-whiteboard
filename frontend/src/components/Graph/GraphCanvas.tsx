@@ -11,7 +11,7 @@ import {
 import { buildScene, type GraphScene } from '../../graph/scene.ts'
 import { plotStatus } from '../../graph/plotStatus.ts'
 import { sampleGraph } from '../../graph/sampler.ts'
-import { clampView } from '../../graph/spec.ts'
+import { clampView, viewRangeMode } from '../../graph/spec.ts'
 import {
   describeHit,
   findNearestCurve,
@@ -259,6 +259,8 @@ export function GraphCanvas({
     // plot.
     event.preventDefault()
     event.stopPropagation()
+    // A fixed range is the lesson's domain: the view is not the user's to move.
+    if (viewRangeMode(spec.view) === 'fixed') return
 
     const rect = event.currentTarget.getBoundingClientRect()
     if (rect.width === 0 || rect.height === 0) return
@@ -319,8 +321,11 @@ export function GraphCanvas({
     event.preventDefault()
     setKeyboardCursor(null)
     if (!interactive || !onViewPreview) return
-    event.currentTarget.setPointerCapture(event.pointerId)
-    dragRef.current = { x: event.clientX, y: event.clientY, view: spec.view, moved: false }
+    // Fixed range: the pointer still pins and inspects, it just cannot pan.
+    if (viewRangeMode(spec.view) !== 'fixed') {
+      event.currentTarget.setPointerCapture(event.pointerId)
+      dragRef.current = { x: event.clientX, y: event.clientY, view: spec.view, moved: false }
+    }
   }
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -535,6 +540,18 @@ export function GraphCanvas({
         ))}
 
         <g clipPath={`url(#graph-clip-${spec.id})`}>
+          {scene.regions.map((region, index) => (
+            <path
+              key={`r${index}`}
+              d={region.d}
+              fill={region.fill}
+              opacity={region.opacity}
+              stroke={region.stroke}
+              strokeWidth={region.width}
+              strokeLinejoin="round"
+              pointerEvents="none"
+            />
+          ))}
           {scene.paths.map((path, index) => (
             <path
               key={`p${index}`}
@@ -547,7 +564,35 @@ export function GraphCanvas({
               strokeDasharray={path.dash}
             />
           ))}
+          {scene.dots.map((dot, index) => (
+            <circle
+              key={`d${index}`}
+              cx={dot.cx}
+              cy={dot.cy}
+              r={dot.r}
+              fill={dot.fill}
+              stroke="#ffffff"
+              strokeWidth={1.5}
+              pointerEvents="none"
+            />
+          ))}
         </g>
+
+        {scene.labels.map((label, index) => (
+          <text
+            key={`l${index}`}
+            x={label.x}
+            y={label.y}
+            textAnchor={label.anchor}
+            fontSize={label.size}
+            fill={label.fill}
+            fontFamily="system-ui, sans-serif"
+            pointerEvents="none"
+            className="graph-construction-label"
+          >
+            {label.text}
+          </text>
+        ))}
 
         {keyboardCursor ? (
           <KeyboardCursor

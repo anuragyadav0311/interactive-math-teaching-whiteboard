@@ -11,6 +11,7 @@ import {
   recordEntry,
   redo,
   redoLabel,
+  sameGraphContent,
   undo,
   undoLabel,
 } from './graphHistory.ts'
@@ -162,5 +163,28 @@ describe('remote changes', () => {
   it('returns the same object when nothing matched', () => {
     const history = record(EMPTY_HISTORY, specWith('x'), specWith('x^2'))
     expect(dropGraphHistory(history, 'grf_missing')).toBe(history)
+  })
+})
+
+describe('sameGraphContent', () => {
+  /** A no-op save must not enter history, or the next edit's undo is lost. */
+  it('ignores meta (revision, timestamps) differences', () => {
+    const before = specWith('x')
+    const after: GraphSpec = {
+      ...before,
+      meta: { createdBy: 'u', createdAt: 't', updatedBy: 'u', updatedAt: '2030-01-01T00:00:00.000Z', revision: 7 },
+    }
+    expect(sameGraphContent(before, after)).toBe(true)
+  })
+
+  it('sees real content changes, including null on the created side', () => {
+    expect(sameGraphContent(specWith('x'), specWith('sin(x)'))).toBe(false)
+    expect(sameGraphContent(null, specWith('x'))).toBe(false)
+    expect(sameGraphContent(specWith('x'), null)).toBe(false)
+  })
+
+  it('treats identical specs as the same content', () => {
+    const spec = specWith('x')
+    expect(sameGraphContent(spec, { ...spec })).toBe(true)
   })
 })

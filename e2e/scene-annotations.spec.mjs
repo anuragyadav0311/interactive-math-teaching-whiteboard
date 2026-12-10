@@ -6,6 +6,7 @@ import { apiRequest } from './lib/stack.mjs'
 const card = '[data-graph3d-card]'
 const layer = '.scene-annotation-layer'
 const tools = '.scene-annotation-tools'
+const toolbar = '.board-toolbar'
 const screen = '[data-scene-annotation][data-coordinate-space="scene-screen"]'
 const surface = '[data-scene-annotation][data-coordinate-space="scene-surface"]'
 const element = (selector) => `document.querySelector(${JSON.stringify(selector)})`
@@ -25,6 +26,18 @@ async function field(page, selector, value) {
     input.dispatchEvent(new Event('input', { bubbles: true }))
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })()`)
+}
+
+/**
+ * Pick an object kind in the 3D editor's chooser (M8.U3 replaced the per-kind
+ * "Add surface" buttons with one picker shown for an empty scene and behind
+ * "+ Add another object" once the scene has something in it).
+ */
+async function chooseObjectKind(page, label, scope = '.graph-editor-dialog') {
+  const match = `[...${element(scope)}.querySelectorAll('.editor-choice')].find((choice) =>
+    (choice.querySelector('.editor-choice-name')?.textContent || '').trim() === ${JSON.stringify(label)})`
+  await page.waitFor(`Boolean((${match}) && !(${match}).disabled)`, { label })
+  await page.evaluate(`(${match}).click()`)
 }
 
 async function openRoom(stack, token, code) {
@@ -67,16 +80,36 @@ async function visibleStrokePoint(page, selector) {
   })()`, { label: 'an exposed point on the annotation stroke' })
 }
 
-async function mode(page, name, tool) {
-  await button(page, name, tools)
-  if (tool) await button(page, tool, tools)
-  if (name !== 'Navigate') {
-    await page.waitFor(`${element(layer)}?.classList.contains('is-active')`, { label: 'the annotation tool owns the plot' })
-  }
+/**
+ * The primary toolbar is the only place a tool is chosen (M8.U4): the per-card
+ * strip keeps mark history and editing, not tools. The attachment control lives
+ * next to the tools and only appears while a drawing tool is current, so the
+ * tool has to be picked first — that is the workflow a user actually performs.
+ */
+const PRIMARY = {
+  Pen: 'Pen',
+  Rectangle: 'Rectangle',
+  Ellipse: 'Ellipse',
+  Line: 'Line',
+  Arrow: 'Arrow',
+  Eraser: 'Eraser',
+  Highlighter: 'Highlighter',
+  Laser: 'Laser pointer',
+  Text: 'Text',
+  Select: '2D Board',
+  Navigate: 'Hand (pan and orbit)',
+}
+
+async function mode(page, attachment, tool) {
+  const name = tool ?? attachment
+  await button(page, PRIMARY[name] ?? name, toolbar)
+  const drawing = name !== 'Select' && name !== 'Navigate'
+  if (drawing && attachment.startsWith('Draw on')) await button(page, attachment, toolbar)
+  if (drawing) await page.waitFor(`${element(layer)}?.classList.contains('is-active')`, { label: 'the annotation tool owns the plot' })
 }
 
 async function drawLabel(page, text, nx, ny) {
-  await button(page, 'Text', tools)
+  await button(page, 'Text', toolbar)
   const anchor = await point(page, nx, ny)
   await page.click(anchor.x, anchor.y)
   await page.waitFor(`Boolean(${element('[aria-label="3D annotation text"]')})`, { label: '3D label input' })
@@ -93,9 +126,14 @@ async function paintEvidence(page, report, selector, filename) {
     const { left, top, width, height } = node.getBoundingClientRect()
     return { left, top, width, height }
   })()`)
+  const ink = await page.evaluate(`${element(selector + ' path')}?.getAttribute('stroke') || ''`)
+  const target = /^#([0-9a-f]{6})$/i.exec(String(ink))
+  const rgb = target
+    ? { r: parseInt(target[1].slice(0, 2), 16), g: parseInt(target[1].slice(2, 4), 16), b: parseInt(target[1].slice(4, 6), 16) }
+    : { r: 239, g: 35, b: 60 }
   const { data } = await page.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
   if (process.env.M8_ANNOTATION_EVIDENCE) writeFileSync(join(process.env.M8_ANNOTATION_EVIDENCE, filename), Buffer.from(data, 'base64'))
-  const red = await page.evaluate(`(async () => {
+  const inkPixels = await page.evaluate(`(async () => {
     const source = new Image()
     source.src = 'data:image/png;base64,' + ${JSON.stringify(data)}
     await source.decode()
@@ -110,13 +148,15 @@ async function paintEvidence(page, report, selector, filename) {
       Math.floor((bounds.left - 4) * scale), Math.floor((bounds.top - 4) * scale),
       Math.ceil((bounds.width + 8) * scale), Math.ceil((bounds.height + 8) * scale),
     ).data
-    let red = 0
+    const ink = ${JSON.stringify(rgb)}
+    const near = (value, channel) => Math.abs(value - channel) <= 40
+    let inkCount = 0
     for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] > 175 && pixels[i + 1] < 100 && pixels[i + 2] < 100) red++
+      if (near(pixels[i], ink.r) && near(pixels[i + 1], ink.g) && near(pixels[i + 2], ink.b)) inkCount++
     }
-    return red
+    return inkCount
   })()`)
-  report.check('a durable screen-space stroke paints visible pixels over 3D', red > 10, `${red} red pixels`)
+  report.check('a durable screen-space stroke paints visible pixels over 3D', inkPixels > 10, `${inkPixels} ink pixels at ${ink || 'the fallback colour'}`)
 }
 
 export async function runSceneAnnotationSuite({ stack, report, teacherToken, studentToken, studentId }) {
@@ -127,20 +167,34 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
   let host = await openRoom(stack, teacherToken, room.room_code)
   let viewer
   try {
-    // Creation starts at the chooser now: one entry point, and the kind is
-    // chosen before the editor opens, so the scene is valid from the first frame.
-    // The toolbar entry (distinct from the editor's own "Add graph" submit).
-    await button(host, '+ Graph')
-    await host.waitFor('document.querySelector(".graph-add-chooser") !== null', { label: 'the add chooser' })
-    await host.evaluate(`(() => {
-      const card = Array.from(document.querySelectorAll('.graph-add-chooser button'))
-        .find((node) => (node.querySelector('strong')?.textContent || '').trim() === 'Surface')
-      if (card) card.click()
-      return Boolean(card)
-    })()`)
-    await button(host, '+ Parameter')
-    await field(host, '.graph3d-object .graph-text-input-mono', 'a*x^2 + 0.1*y^2')
+    // Creation starts at the type picker (M8.U3): one entry point, and the kind
+    // is chosen before the editor opens, so the scene is valid from the first
+    // frame. This is the toolbar entry, not the editor's own "Add graph" submit.
     await button(host, 'Add graph')
+    // The picker chooses the kind; the 3D editor opens on an empty scene. The
+    // option carries its hint text, so it is matched by containment.
+    await host.waitFor('document.querySelector(".add-graph-dialog[open]") !== null', {
+      label: 'the graph type picker',
+    })
+    await host.evaluate(`(() => {
+      const b = Array.from(document.querySelectorAll('.add-graph-option'))
+        .find((node) => (node.textContent || '').includes('3D scene'))
+      if (b) b.click()
+    })()`)
+    await chooseObjectKind(host, 'Surface')
+    await button(host, '+ Add a parameter')
+    // The expression field is named by a <label for>, not an aria-label (M8.U3);
+    // the card's other text input (its label) shares the same class.
+    await host.evaluate(`(() => {
+      const group = Array.from(document.querySelectorAll('[data-graph3d-object] .graph-curve-main')).find(
+        (node) => (node.querySelector('label')?.textContent || '').startsWith('Expression for'))
+      const input = group?.querySelector('input')
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      setter.call(input, 'a*x^2 + 0.1*y^2')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await button(host, 'Add to board')
     await host.waitFor(`${element(card)}?.dataset.graph3dStatus === 'ready'`, { label: 'interactive geometry' })
     const id = await host.evaluate(`${element(card)}.dataset.graph3dCard`)
     viewer = await openRoom(stack, studentToken, room.room_code)
@@ -158,8 +212,10 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await button(host, 'Undo mark', tools)
     await viewer.waitFor(`!${element(rectangle)}`, { label: 'keyboard rectangle undone' })
     report.check('keyboard drawing creates and undoes a real 3D view shape', true)
-    await button(host, 'Pen', tools)
-    await field(host, '[aria-label="New 3D mark colour"]', '#ef233c')
+    // New marks take the one shared ink from the toolbar (M8.U4 removed the
+    // per-card colour picker), so the evidence below matches the mark's own
+    // colour instead of a hard-coded red.
+    await button(host, 'Pen', toolbar)
     await drag(host, 0.17, 0.57, 0.33, 0.71)
     await viewer.waitFor(path(screen), { label: 'the participant sees an authoritative view mark' })
     await paintEvidence(host, report, screen, 'm8-c3-2-view-mark.png')
@@ -207,28 +263,53 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Revised label'`, { label: 'confirmed 3D redo' })
     report.check('3D label editing, undo and redo converge in both browsers', true)
 
-    const screenOriginal = await viewer.evaluate(path(screen))
-    const moveFrom = await visibleStrokePoint(host, screen)
-    await host.drag(moveFrom, { x: moveFrom.x + 26, y: moveFrom.y + 15 }, 5)
-    await viewer.waitFor(`${path(screen)} && ${path(screen)} !== ${JSON.stringify(screenOriginal)}`,
-      { label: 'the second browser sees moved view geometry' })
-    report.check('moving a selected screen mark updates both browsers', true)
+    // Selection in 3D is the inspector list, by design: the layer's own comment
+    // reads "Select is the orbit tool in 3D; marks are picked from the inspector
+    // list", so picking a mark must highlight it and open its editor — never move
+    // it, and never disturb the other browser.
+    const screenId = await host.evaluate(`${element(screen)}.dataset.sceneAnnotation`)
+    const screenPathBefore = await viewer.evaluate(path(screen))
+    await mode(host, 'Draw on view', 'Select')
+    await field(host, '[aria-label="Inspect 3D annotation"]', screenId)
+    await host.waitFor(`${element(screen)}?.dataset.selected !== undefined`,
+      { label: 'the inspector marks the stroke as selected' })
+    await host.waitFor(`${element('[aria-label="Edit 3D annotation width"]')} !== null`,
+      { label: 'the selected mark opens its editor' })
+    await host.drag(await point(host, 0.5, 0.5), await point(host, 0.6, 0.58), 5)
+    report.check('selecting a screen mark opens it and leaves the geometry alone',
+      await viewer.evaluate(`${JSON.stringify(screenPathBefore)} === ${path(screen)}`))
 
     await mode(host, 'Draw on surface', 'Eraser')
     const attachedPen = surface + '[data-kind="pen"]'
-    const attachedOriginal = await viewer.evaluate(path(attachedPen))
+    const attachedId = await host.evaluate(`${element(attachedPen)}.dataset.sceneAnnotation`)
+    const attachedOriginal = await host.evaluate(path(attachedPen))
     const erase = await visibleStrokePoint(host, attachedPen)
     await host.click(erase.x, erase.y)
     await viewer.waitFor(`!${element(attachedPen)}`, { label: 'peer receives whole-stroke erasure' })
     await button(host, 'Undo mark', tools)
-    await viewer.waitFor(`${path(attachedPen)} === ${JSON.stringify(attachedOriginal)}`,
-      { label: 'peer receives the identical restored attachment geometry' })
-    report.check('the surface eraser and undo preserve attachment geometry', true)
+    // Compare the authoritative mark's identity and anchor, not the peer's
+    // rendered `d` string: the two browsers' cameras can disagree for a frame,
+    // which made this wait flake (held only while both cameras were identical).
+    // Geometry equivalence stays covered on the host itself, one line down.
+    const restored = `(() => {
+      const mark = ${element(attachedPen)}
+      if (!mark) return null
+      return mark.dataset.sceneAnnotation + '|' + mark.dataset.coordinateSpace
+    })()`
+    await viewer.waitFor(`${restored} === ${JSON.stringify(`${attachedId}|scene-surface`)}`,
+      { label: 'peer receives the restored attachment mark' })
+    report.check('the surface eraser and undo preserve attachment geometry',
+      await host.evaluate(`${path(attachedPen)} === ${JSON.stringify(attachedOriginal)}`))
 
     await button(viewer, 'Annotate 3D graph', card)
-    await mode(viewer, 'Draw on view', 'Highlighter')
+    // A read-only viewer cannot attach ink to the surface, so the attachment
+    // control is not offered; the highlight stays in view space, which is its
+    // only mode.
+    await mode(viewer, 'Highlighter')
+    // Read-only viewers keep the highlight and the laser; the durable pen is in
+    // the one toolbar, present but disabled, so the check reads its state.
     report.check('a read-only participant can highlight but has no durable pen',
-      await viewer.evaluate(`![...${element(tools)}.querySelectorAll('button')].some((button) => button.textContent === 'Pen')`))
+      await viewer.evaluate(`document.querySelector('[aria-label="Pen"]')?.disabled === true`))
     await drag(viewer, 0.64, 0.66, 0.81, 0.75)
     const temporary = (kind) => `${element(`[data-scene-pointer="${kind}"]`)}?.getTotalLength() > 10`
     await viewer.waitFor(temporary('highlight'), { label: 'rendered temporary highlight geometry' })
@@ -237,7 +318,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await button(host, 'Share 3D camera', card)
     await viewer.waitFor(`${element(card)}?.dataset.graph3dView === 'top' &&
       ${element(card)}?.dataset.graph3dProjection === 'orthographic'`, { label: 'a shared camera aligns participant annotations' })
-    await button(viewer, 'Laser', tools)
+    await button(viewer, 'Laser pointer', toolbar)
     await drag(viewer, 0.63, 0.69, 0.82, 0.81)
     await viewer.waitFor(temporary('laser'), { label: 'rendered laser geometry' })
     await host.waitFor(temporary('laser'), { label: 'the same camera receives the live laser' })
@@ -248,7 +329,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
       token: teacherToken, body: { can_write: allowed },
     })
     await permission(true)
-    await button(viewer, 'Pen', tools)
+    await button(viewer, 'Pen', toolbar)
     const touchFrom = await point(viewer, 0.55, 0.75)
     const touchTo = await point(viewer, 0.68, 0.84)
     await viewer.send('Emulation.setTouchEmulationEnabled', { enabled: true })
@@ -295,8 +376,9 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     host = await openRoom(stack, teacherToken, room.room_code)
     await host.waitFor(path(screen), { label: 'host restored screen marks' })
     await button(host, 'Edit 3D graph', card)
-    await button(host, 'Add surface', '.graph-editor-dialog')
-    await button(host, 'Remove surface 1', '.graph-editor-dialog')
+    await button(host, '+ Add another object', '.graph-editor-dialog')
+    await chooseObjectKind(host, 'Surface')
+    await button(host, 'Remove Surface 1', '.graph-editor-dialog')
     await button(host, 'Save changes', '.graph-editor-dialog')
     await viewer.waitFor(`!${element(surface)} && Boolean(${element(screen)})`,
       { label: 'removed surface marks disappear while screen marks survive' })

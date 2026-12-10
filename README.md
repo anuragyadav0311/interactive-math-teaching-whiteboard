@@ -539,9 +539,9 @@ See [interactive-math-teaching-platform-implementation-plan_1.md](./interactive-
 
 **Shipped:** M1–M6 (accounts, whiteboard collaboration, moderation, equations, highlights, durable lessons, PDF export), **M7 (interactive 2D Cartesian graphing)**, and three pre-M8 batches: role-neutral accounts with general room hosting — any account can host a room, and there is no teacher/student role ([docs/pre-m8.2-role-neutral-accounts.md](./docs/pre-m8.2-role-neutral-accounts.md)); verified email ownership with an optional per-room domain restriction ([docs/pre-m8.3-email-verification-and-domain-policy.md](./docs/pre-m8.3-email-verification-and-domain-policy.md)); and continuous graph navigation, coordinate inspection and durable graph annotations ([docs/graphs.md](./docs/graphs.md)).
 
-**M8 (interactive 3D graphing) is complete** — see `docs/graph3d-views.md` for the known limitations, which are: a pen tool is not yet wired to the 3D annotation model, and 3D annotations do not appear in the PDF.
+**M8 (interactive 3D graphing) is complete**, including the follow-up batches M8.U1–U5: shared drawing tools across board, 2D and 3D; and typed 2D and 3D calculus constructions (definite integrals, area between curves, inequalities, tangent and secant lines, volumes under and between surfaces, highlighted surface patches and volumes of revolution). See `docs/graph3d-views.md` for the 3D model and its remaining limitations, which are stated there rather than implied.
 
-**Not started:** AI-assisted graph generation, advanced calculus visualisations, and production deployment. M7 deliberately covers only 2D `y = f(x)` — see `docs/graphs.md` §9 for the exact boundary, which also lists what is intentionally *not* stored (highlighter and laser marks) and what is not yet exported (annotations do not appear in the PDF).
+**Not started:** AI-assisted graph generation and production deployment. M7 deliberately covers only 2D `y = f(x)` — see `docs/graphs.md` §9 for the exact boundary, which also lists what is intentionally *not* stored (highlighter and laser marks). Durable graph and 3D annotations, including 3D surface and view marks, now appear in the PDF (M8.C4).
 
 Remaining phases per the implementation plan:
 

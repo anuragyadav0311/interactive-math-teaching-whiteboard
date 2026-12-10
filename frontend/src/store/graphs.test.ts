@@ -170,4 +170,18 @@ describe('lesson signature', () => {
   it('is stable for an unchanged graph', () => {
     expect(graphSignature([base])).toBe(graphSignature([{ ...base }]))
   })
+
+  it('registers a mathematical construction so the lesson autosaves it', () => {
+    const curveId = base.definition.curves[0].id
+    const withIntegral = (to: number, visible = true): GraphSpec => ({
+      ...base,
+      definition: {
+        ...base.definition,
+        constructions: [{ id: 'con1', kind: 'integral', curveId, from: 0, to, showValue: true, visible }],
+      },
+    })
+    expect(graphSignature([withIntegral(2)])).not.toBe(graphSignature([base]))
+    expect(graphSignature([withIntegral(3)])).not.toBe(graphSignature([withIntegral(2)]))
+    expect(graphSignature([withIntegral(2, false)])).not.toBe(graphSignature([withIntegral(2)]))
+  })
 })

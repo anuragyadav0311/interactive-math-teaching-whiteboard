@@ -96,6 +96,26 @@ export function sceneCaptionLines(spec: Scene3DSpec): string[] {
     if (slice.visible) lines.push(`slice ${slice.axis} = ${formatValue(slice.value)}`)
   }
 
+  // Constructions print the number the reader is meant to check, with its
+  // approximation semantics — a printed "≈ 1.047" without "refined / not settled"
+  // would claim more than the screen does.
+  for (const readout of constructionLines(spec)) lines.push(readout)
+
+  return lines
+}
+
+const constructionLineCache = new WeakMap<Scene3DSpec['definition'], string[]>()
+
+function constructionLines(spec: Scene3DSpec): string[] {
+  const constructions = (spec.definition.constructions ?? []).filter((item) => item.visible)
+  if (constructions.length === 0) return []
+  const cached = constructionLineCache.get(spec.definition)
+  if (cached) return cached
+  const built = buildScene(spec.definition)
+  const lines = built.constructionReadouts.map((readout) =>
+    readout.tone === 'ok' ? readout.text : `${readout.text}`,
+  )
+  constructionLineCache.set(spec.definition, lines)
   return lines
 }
 

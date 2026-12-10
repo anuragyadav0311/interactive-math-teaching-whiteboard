@@ -119,6 +119,10 @@ GRAPH_MIN_DOMAIN_WIDTH = _env_float("GRAPH_MIN_DOMAIN_WIDTH", 0.000001)
 GRAPH_MAX_DOMAIN_WIDTH = _env_float("GRAPH_MAX_DOMAIN_WIDTH", 2_000_000.0)
 GRAPH_MAX_NUMERIC_LITERAL = _env_float("GRAPH_MAX_NUMERIC_LITERAL", 1e12)
 GRAPH_MAX_LABEL_CHARS = _env_int("GRAPH_MAX_LABEL_CHARS", 80)
+# M8.U5.1 — mathematical constructions. A construction is a typed statement about
+# the graph's curves, so the caps live beside the curve caps they multiply.
+GRAPH_MAX_CONSTRUCTIONS = _env_int("GRAPH_MAX_CONSTRUCTIONS", 12)
+GRAPH_MAX_RIEMANN_COUNT = _env_int("GRAPH_MAX_RIEMANN_COUNT", 200)
 
 # One graph event carries one spec. A 6-curve spec measures ~2.4 KB, so 16 KB is
 # ~6x headroom and still far below the 2 MB frame budget.
@@ -167,6 +171,7 @@ GRAPH_ANNOTATION_EVENT_MAX_BYTES = _env_int("GRAPH_ANNOTATION_EVENT_MAX_BYTES", 
 # payload.
 
 GRAPH3D_MAX_OBJECTS_PER_SCENE = _env_int("GRAPH3D_MAX_OBJECTS_PER_SCENE", 8)
+GRAPH3D_MAX_CONSTRUCTIONS_PER_SCENE = _env_int("GRAPH3D_MAX_CONSTRUCTIONS_PER_SCENE", 6)
 GRAPH3D_MAX_SURFACES_PER_SCENE = _env_int("GRAPH3D_MAX_SURFACES_PER_SCENE", 3)
 
 # Samples per axis for a surface. 192 is the top of the M8.1 range and the point

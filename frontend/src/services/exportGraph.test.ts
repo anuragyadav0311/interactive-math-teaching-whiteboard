@@ -8,7 +8,7 @@ import {
   unsupportedGraphs,
 } from './graphRaster.ts'
 import { createCurve, createGraphSpec } from '../graph/spec.ts'
-import type { AnyGraphSpec, GraphSpec } from '../types/graph.ts'
+import type { AnyGraphSpec, GraphConstruction, GraphSpec } from '../types/graph.ts'
 
 // `exportLesson.ts` pulls in the board renderer for its bounds helper; the graph
 // overlay itself is DOM-free. Mocking keeps this test about the overlay.
@@ -297,4 +297,59 @@ it('exports only the supported x interval and identifies unresolved detail', () 
     view: { ...createGraphSpec().view, xMin: 0, xMax: 1 },
   })
   expect(buildGraphGroup(dense, 'limited')).toContain('Some detail is unresolved.')
+})
+
+describe('mathematical constructions in the printed PDF', () => {
+  function constructionSpec(patch: Partial<GraphConstruction>[] , expressions = ['x']): GraphSpec {
+    const base = specWith(expressions)
+    return {
+      ...base,
+      definition: {
+        ...base.definition,
+        constructions: patch.map((item, index) => ({
+          id: `con_${index}`,
+          visible: true,
+          color: '#9333ea',
+          ...item,
+        })) as GraphConstruction[],
+      },
+    }
+  }
+
+  it('prints the integral region, its bounds and its value for ∫x²dx on [0,2]', () => {
+    const spec = constructionSpec([
+      { kind: 'integral', curveId: 'cur_0', from: 0, to: 2, showValue: true },
+    ], ['x^2'])
+    const group = buildGraphGroup(spec, 'integral-clip')
+    // The shaded region is a filled path inside the data clip...
+    expect(group).toMatch(/<path [^>]*fill="#9333ea"[^>]*fill-opacity="[\d.]+"/)
+    // ...and the strip states the bounds and the value the region carries.
+    expect(group).toContain('∫ y = x^2 dx on [0, 2]')
+    expect(group).toContain('≈ 2.66667')
+  })
+
+  it('refuses to shade a divergent integral and says why', () => {
+    const spec = constructionSpec([
+      { kind: 'integral', curveId: 'cur_0', from: -1, to: 1, showValue: true },
+    ], ['1/x'])
+    const group = buildGraphGroup(spec, 'divergent-clip')
+    expect(group).not.toMatch(/<path [^>]*fill="#9333ea"/)
+    expect(group).toContain('Diverges (pole at x ≈ 0)')
+  })
+
+  it('prints the signed integral and the geometric area as distinct numbers', () => {
+    const spec = constructionSpec([
+      { kind: 'integral', curveId: 'cur_0', from: -1, to: 1, showValue: true },
+    ], ['x'])
+    const group = buildGraphGroup(spec, 'geometric-clip')
+    expect(group).toContain('signed ≈ 0 · area ≈ 1')
+  })
+
+  it('keeps a hidden construction out of the export strip', () => {
+    const spec = constructionSpec([
+      { kind: 'tangent', curveId: 'cur_0', at: 2, visible: false },
+    ], ['x^2'])
+    const group = buildGraphGroup(spec, 'hidden-clip')
+    expect(group).not.toContain('Tangent to')
+  })
 })

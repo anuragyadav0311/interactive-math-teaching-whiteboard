@@ -105,11 +105,26 @@ window.__setValue = function (selector, value) {
   element.dispatchEvent(new Event('change', { bubbles: true }))
   return true
 }
+// The expression field is the input inside the .graph-curve-main group whose
+// label starts with "Expression for"; the card's other text inputs (the label)
+// share the .graph-text-input class, so a class selector alone hits the wrong one.
+window.__setExpression = function (value, objectIndex) {
+  const groups = Array.from(
+    document.querySelectorAll('[data-graph3d-object] .graph-curve-main'),
+  ).filter((node) => (node.querySelector('label')?.textContent || '').startsWith('Expression for'))
+  const input = (objectIndex ? groups[objectIndex - 1] : groups[0])?.querySelector('input')
+  if (!input) return false
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+  setter.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+}
 window.__editor = function () {
   const dialog = document.querySelector('.graph-editor-dialog')
   if (!dialog || !dialog.open) return null
   const save = Array.from(dialog.querySelectorAll('button')).find(
-    (node) => (node.textContent || '').trim() === 'Add graph' ||
+    (node) => (node.textContent || '').trim() === 'Add to board' ||
               (node.textContent || '').trim() === 'Save changes',
   )
   return {
@@ -171,41 +186,59 @@ async function drag(page, from, to, steps = 6) {
  * to create one and a test that bypassed it would stop testing the editor.
  */
 /**
- * Open the 3D editor through the product's one entry point.
- *
- * The board used to have a separate "+ 3D" button; creation now starts at a
- * chooser that asks what kind of graph is being added. Going through it is the
- * point — a test that skipped the chooser would stop testing it.
+ * Add an object to a scene that already has one (M8.U3: one "+ Add another
+ * object" menu replaced the per-kind "Add surface" / "Add plane" buttons).
  */
-async function openAddChooser(page) {
+async function addObject(page, kindLabel) {
   await page.evaluate(`(() => {
-    const button = Array.from(document.querySelectorAll('button'))
-      .find((node) => (node.textContent || '').trim().startsWith('+ Graph'))
+    const button = Array.from(document.querySelectorAll('button')).find(
+      (node) => (node.textContent || '').trim() === '+ Add another object',
+    )
     if (button) button.click()
   })()`)
-  await page.waitFor('document.querySelector(".graph-add-chooser") !== null', {
-    label: 'the add chooser',
+  await page.waitFor('document.querySelectorAll(".editor-subpicker .editor-choice").length > 0', {
+    label: 'the object menu',
   })
-}
-
-async function chooseKind(page, label) {
   await page.evaluate(`(() => {
-    const button = Array.from(document.querySelectorAll('.graph-add-chooser button'))
-      .find((node) => (node.textContent || '').includes(${JSON.stringify(label)}))
-    if (button) button.click()
+    const choice = Array.from(document.querySelectorAll('.editor-subpicker .editor-choice')).find(
+      (node) => (node.querySelector('.editor-choice-name')?.textContent || '').trim() === ${JSON.stringify(kindLabel)},
+    )
+    if (choice) choice.click()
   })()`)
-  await page.waitFor('window.__editor() !== null', { label: `the 3D editor for ${label}` })
 }
 
 async function addScene3D(page, expression = 'x^2 + y^2') {
-  await openAddChooser(page)
-  await chooseKind(page, 'Surface')
-  // The chooser already decided the kind, so the scene opens with one surface.
+  await openSceneEditor(page)
+  // M8.U3: a new scene opens on a picker of objects, so a surface starts from
+  // the "Surface" choice instead of an "Add surface" button.
+  await page.evaluate(`(() => {
+    const choice = Array.from(document.querySelectorAll('dialog .editor-choice')).find(
+      (node) => (node.querySelector('.editor-choice-name')?.textContent || '').trim() === 'Surface',
+    )
+    if (choice) choice.click()
+  })()`)
   await page.waitFor('window.__editor().objects === 1', { label: 'a surface row' })
-  await page.evaluate(`window.__setValue(".graph3d-object .graph-text-input-mono", ${JSON.stringify(expression)})`)
+  await page.evaluate(`window.__setExpression(${JSON.stringify(expression)})`)
   await page.waitFor('window.__editor().saveDisabled === false', { label: 'a valid expression' })
-  await page.evaluate('window.__clickText("Add graph")')
+  await page.evaluate('window.__clickText("Add to board")')
   await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
+}
+
+/**
+ * The one way into a 3D scene since M8.U3: the toolbar's "Add graph" opens the
+ * type picker, and the picker opens the 3D editor on an empty scene.
+ */
+async function openSceneEditor(page) {
+  await page.evaluate('window.__clickAria("Add graph")')
+  await page.waitFor('document.querySelector(".add-graph-dialog[open]") !== null', {
+    label: 'the graph type picker',
+  })
+  await page.evaluate(`(() => {
+    const b = Array.from(document.querySelectorAll('.add-graph-option'))
+      .find((node) => (node.textContent || '').includes('3D scene'))
+    if (b) b.click()
+  })()`)
+  await page.waitFor('window.__editor() !== null', { label: 'the 3D editor' })
 }
 
 /**
@@ -255,48 +288,42 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   })
 
   // ------------------------------------------------------------- create
-  // "+ 3D" opens the editor rather than dropping a canned surface on the board, so
-  // The chooser decides the kind, so the editor opens with a valid object rather
-  // than with an error about a scene the user has not had a chance to fill. The
-  // empty case is still reachable — by removing the only object — and must still
-  // refuse to save.
-  await openAddChooser(page)
-  const opened = await page.evaluate(`(() => {
-    const chooser = document.querySelector('.graph-add-chooser')
-    return chooser ? chooser.textContent.replace(/\s+/g, ' ').trim() : ''
+  // The single "Add graph" entry opens the picker, then the 3D editor. A new
+  // scene opens on "What would you like to draw?" (M8.U3) rather than an empty,
+  // invalid form: nothing can be saved until a starting point is chosen, and
+  // there is no save button to press while the scene is empty.
+  await openSceneEditor(page)
+  const empty = await page.evaluate(`(() => {
+    const dialog = document.querySelector('.graph-editor-dialog')
+    if (!dialog || !dialog.open) return { open: false }
+    return {
+      open: true,
+      choices: dialog.querySelectorAll('.editor-choice, .graph-template-chip').length,
+      saveButtons: Array.from(dialog.querySelectorAll('button')).filter((node) =>
+        /^(Add to board|Save changes)$/.test((node.textContent || '').trim()),
+      ).length,
+      objects: dialog.querySelectorAll('[data-graph3d-object]').length,
+    }
   })()`)
   report.check(
-    'the chooser explains every kind it offers before anything is created',
-    ['2D function', 'Surface', 'Curve', 'Point', 'Plane'].every((label) => opened.includes(label)),
-    opened.slice(0, 90),
-  )
-
-  await chooseKind(page, 'Surface')
-  const started = await page.evaluate('window.__editor()')
-  report.check(
-    'choosing a kind opens the editor with a valid object and no complaint',
-    started.objects === 1 && started.errors.length === 0 && started.saveDisabled === false,
-    `${started.objects} object(s), ${started.errors.length} error(s)`,
+    'an empty scene cannot be saved',
+    empty.open === true && empty.choices >= 4 && empty.saveButtons === 0 && empty.objects === 0,
+    `${empty.choices} starting point(s), ${empty.saveButtons} save button(s), ${empty.objects} object(s)`,
   )
 
   await page.evaluate(`(() => {
-    const button = document.querySelector('.graph3d-object button[aria-label^="Remove"]')
-    if (button) button.click()
+    const choice = Array.from(document.querySelectorAll('dialog .editor-choice')).find(
+      (node) => (node.querySelector('.editor-choice-name')?.textContent || '').trim() === 'Paraboloid',
+    )
+    if (choice) choice.click()
   })()`)
-  await page.waitFor('window.__editor().objects === 0', { label: 'the object removed' })
-  const empty = await page.evaluate('window.__editor()')
-  report.check(
-    'an empty scene cannot be saved',
-    empty.saveDisabled === true && empty.errors.length > 0,
-    `save disabled: ${empty.saveDisabled}, ${empty.errors.length} error(s)`,
-  )
-
-  await page.evaluate('window.__clickAria("Add surface")')
   await page.waitFor('window.__editor().objects === 1', { label: 'a surface in the editor' })
   report.check('add a surface in the editor', true, 'one object row, default expression filled in')
 
   // An invalid expression must be reported under the field and must block saving.
-  await page.evaluate('window.__setValue(".graph3d-object .graph-text-input-mono", "x +")')
+  await page.evaluate(
+    'window.__setExpression("x +")',
+  )
   await page.waitFor('window.__editor().saveDisabled === true', { label: 'the syntax error' })
   const invalid = await page.evaluate('window.__editor()')
   report.check(
@@ -305,9 +332,11 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     invalid.errors[0] || 'no message',
   )
 
-  await page.evaluate('window.__setValue(".graph3d-object .graph-text-input-mono", "x^2 + y^2")')
+  await page.evaluate(
+    'window.__setExpression("x^2 + y^2")',
+  )
   await page.waitFor('window.__editor().saveDisabled === false', { label: 'a valid expression' })
-  await page.evaluate('window.__clickText("Add graph")')
+  await page.evaluate('window.__clickText("Add to board")')
   await page.waitFor('window.__cards().length === 1', { label: 'a 3D card' })
   const created = await page.evaluate('window.__cards()')
   report.check('save a scene from the editor', created.length === 1, `status ${created[0]?.status}`)
@@ -452,9 +481,25 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     picked || 'no readout',
   )
 
-  // Empty background: the top-left corner of the viewport, well outside the surface
-  // and outside the axis furniture.
-  await click(page, { x: box.x + 12, y: box.y + 12 })
+  // Empty background: a point that is actually the canvas. The 3D annotation
+  // toolstrip is a real control pinned across the top of the viewport (inset
+  // 6px), open by default under the unified tool model, so "the top-left corner"
+  // is UI, not background. Pick a point the browser confirms is the canvas.
+  const emptyPoint = await page.evaluate(`
+    (() => {
+      const canvas = document.querySelector('[data-graph3d-card] canvas')
+      const rect = canvas.getBoundingClientRect()
+      const candidates = [[0.08, 0.9], [0.92, 0.9], [0.08, 0.6], [0.92, 0.6]]
+      for (const [fx, fy] of candidates) {
+        const x = rect.left + rect.width * fx
+        const y = rect.top + rect.height * fy
+        if (document.elementFromPoint(x, y) === canvas) return { x, y }
+      }
+      return null
+    })()
+  `)
+  report.check('an empty canvas point exists outside the toolstrip', emptyPoint !== null, JSON.stringify(emptyPoint))
+  if (emptyPoint) await click(page, emptyPoint)
   await sleep(150)
   const afterEmpty = await page.evaluate('window.__cards()[0].readout')
   report.check(
@@ -577,9 +622,9 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     `${reopened.objects} object row(s)`,
   )
 
-  await page.evaluate('window.__clickText("+ Parameter")')
+  await page.evaluate('window.__clickText("+ Add a parameter")')
   await page.waitFor('window.__editor().objects === 1', { label: 'the parameter row' })
-  await page.evaluate('window.__setValue(".graph3d-object .graph-text-input-mono", "a*x^2 + y^2")')
+  await page.evaluate('window.__setExpression("a*x^2 + y^2")')
   await page.waitFor('window.__editor().saveDisabled === false', { label: 'a valid expression' })
   await page.evaluate('window.__clickText("Save changes")')
   await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
@@ -878,7 +923,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     })()
   `)
   await page.waitFor('window.__editor() !== null', { label: 'the editor' })
-  await page.evaluate('window.__setValue(".graph3d-object .graph-text-input-mono", "x^2 - y^2")')
+  await page.evaluate('window.__setExpression("x^2 - y^2")')
   await page.waitFor('window.__editor().saveDisabled === false', { label: 'a valid expression' })
   await page.evaluate('window.__clickText("Save changes")')
   await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
@@ -930,40 +975,56 @@ async function checkMathematicalPicks(page, participant, stack, room, report) {
 
   const set = (selector, value) =>
     page.evaluate(`window.__setValue(${JSON.stringify(selector)}, ${JSON.stringify(value)})`)
-  const setLabel = (label, value) => set(`[aria-label="${label}"]`, value)
+  const setLabel = async (label, value) => {
+    const byAriaLabel = await set(`[aria-label="${label}"]`, value)
+    if (byAriaLabel) return true
+    // Expression fields are named by a real <label for> rather than an aria-label
+    // (M8.U3), so fall back to the group whose visible label matches exactly.
+    return page.evaluate(`(() => {
+      const group = Array.from(document.querySelectorAll('[data-graph3d-object] .graph-curve-main')).find(
+        (node) => (node.querySelector('label')?.textContent || '').trim() === ${JSON.stringify(label)})
+      const input = group?.querySelector('input')
+      if (!input) return false
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      setter.call(input, ${JSON.stringify(value)})
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+      return true
+    })()`)
+  }
   const setDomain = async (object, bounds) => {
-    for (const [index, axis] of ['X minimum', 'X maximum', 'Y minimum', 'Y maximum'].entries()) {
+    for (const [index, axis] of ['x minimum', 'x maximum', 'y minimum', 'y maximum'].entries()) {
       await setLabel(`${axis} for ${object}`, bounds[index])
     }
   }
 
   const surfaceExpression = '2-(x+1.5)^2-(y-1.5)^2'
-  await set('.graph3d-object .graph-text-input-mono', surfaceExpression)
+  await page.evaluate(`window.__setExpression(${JSON.stringify(surfaceExpression)})`)
   await setDomain('surface 1', [-2.5, -0.5, 0.5, 2.5])
   // Low resolution makes the mesh/expression distinction measurable.
   await setLabel('Resolution for surface 1', 8)
-  await page.evaluate('window.__clickAria("Add plane")')
+  await addObject(page, 'Plane')
   await page.waitFor('window.__editor()?.objects === 2', { label: 'the plane row' })
-  await setLabel('Expression for plane 2 (in x, y)', 'x^2+y^2')
+  await page.evaluate('window.__setExpression("x^2+y^2", 2)')
   const rejection = await page.evaluate('window.__editor()')
   report.check('the plane editor rejects a nonlinear expression and offers conversion',
     rejection.saveDisabled && rejection.errors.some((error) => /affine/i.test(error)))
-  await setLabel('Expression for plane 2 (in x, y)', '1+x/4-y/4')
+  await page.evaluate('window.__setExpression("1+x/4-y/4", 2)')
   await setDomain('plane 2', [0.5, 2.5, 0.5, 2.5])
 
-  await page.evaluate('window.__clickAria("Add curve")')
+  await addObject(page, 'Parametric curve')
   await page.waitFor('window.__editor()?.objects === 3', { label: 'the curve row' })
-  await setLabel('x(t) for curve 3 (in t)', 't')
-  await setLabel('y(t) for curve 3 (in t)', '-1.5')
-  await setLabel('z(t) for curve 3 (in t)', '1')
+  await setLabel('x(t) for Curve 3 (in t)', 't')
+  await setLabel('y(t) for Curve 3 (in t)', '-1.5')
+  await setLabel('z(t) for Curve 3 (in t)', '1')
   await setLabel('t maximum for curve 3', -0.5)
   await setLabel('t minimum for curve 3', -2.5)
 
-  await page.evaluate('window.__clickAria("Add point")')
+  await addObject(page, 'Point')
   await page.waitFor('window.__editor()?.objects === 4', { label: 'the point row' })
-  await setLabel('x(t) for point 4 (a constant)', '1.5')
-  await setLabel('y(t) for point 4 (a constant)', '-1.5')
-  await setLabel('z(t) for point 4 (a constant)', '3')
+  await setLabel('x for Point 4 (a constant)', '1.5')
+  await setLabel('y for Point 4 (a constant)', '-1.5')
+  await setLabel('z for Point 4 (a constant)', '3')
   await page.evaluate('window.__clickAria("Add slice x = c")')
   await page.waitFor(`document.querySelector('[aria-label="Slice 1 exact value"]') !== null`, { label: 'the new slice value input' })
   await setLabel('Slice 1 exact value', -1.5)
@@ -1025,13 +1086,18 @@ async function checkMathematicalPicks(page, participant, stack, room, report) {
 
   await page.evaluate('window.__clickAria("Edit 3D graph")')
   await page.waitFor('window.__editor()?.objects === 4', { label: 'the stored fixture editor' })
-  await setLabel('Expression for plane 2 (in x, y)', 'x^2+y^2')
+  await setLabel('Expression for Plane 2 (in x, y)', 'x^2+y^2')
   const converted = await page.evaluate('window.__clickText("Convert to surface", ".graph-editor-dialog")')
   if (converted) {
     await page.waitFor('window.__editor()?.saveDisabled === false', { label: 'an admissible converted surface' })
     report.check('plane conversion preserves the expression and domain',
-      await page.evaluate(`document.querySelector('[aria-label="Expression for surface 2 (in x, y)"]').value === 'x^2+y^2' &&
-        document.querySelector('[aria-label="X minimum for surface 2"]').value === '0.5'`))
+      await page.evaluate(`(() => {
+        const read = (label) => Array.from(document.querySelectorAll('[data-graph3d-object] .graph-curve-main'))
+          .find((node) => (node.querySelector('label')?.textContent || '').trim() === label)
+          ?.querySelector('input')?.value ?? null
+        return read('Expression for Surface 2 (in x, y)') === 'x^2+y^2' &&
+          (document.querySelector('[aria-label="x minimum for surface 2"]')?.value ?? null) === '0.5'
+      })()`))
     await page.evaluate('window.__clickText("Save changes")')
     await page.waitFor('window.__editor() === null', { label: 'save the converted surface' })
     await page.evaluate('window.__clickText("Save now")')
