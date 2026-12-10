@@ -367,6 +367,18 @@
   color: var(--text-muted);
 }
 
+/*
+ * Whether the link above is the one already shared, or a replacement for one
+ * that has just stopped working. It is a status, not a hint: a host who has
+ * already sent the old link needs to notice this.
+ */
+.share-link-notice {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
 .field-input {
   inline-size: 100%;
   min-block-size: 46px;

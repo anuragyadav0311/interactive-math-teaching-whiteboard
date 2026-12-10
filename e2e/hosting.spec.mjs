@@ -110,6 +110,25 @@ export async function runHostingSuite({ stack, report }) {
     inviteUrl.replace(/\/join\/.*/, '/join/<token>'),
   )
 
+  // The link is handed to a class, and the host will open this dialog again -
+  // to copy it a second time, or because someone arrived late. That must not
+  // silently revoke the link the room is already holding: issuing a new
+  // invitation is a revocation, so re-opening the dialog has to keep the one it
+  // already issued rather than quietly replacing it.
+  await host.evaluate(`window.__clickText('Done')`)
+  await host.waitFor(`document.querySelector('.classroom-dialog[open]') === null`, {
+    label: 'the share dialog to close',
+  })
+  const reopenedUrl = await readInviteUrl(host)
+  report.check(
+    're-opening the share dialog keeps the link it already issued',
+    reopenedUrl === inviteUrl,
+    reopenedUrl === inviteUrl
+      ? 'the same token is shown again'
+      : `a new token replaced the shared one (${reopenedUrl.slice(-8)} vs ${inviteUrl.slice(-8)})`,
+  )
+  await host.evaluate(`window.__clickText('Done')`)
+
   // ------------------------------------------------------------- participant
   const guest = await PageSession.create(stack.browser)
   await guest.setViewport(1440, 900)

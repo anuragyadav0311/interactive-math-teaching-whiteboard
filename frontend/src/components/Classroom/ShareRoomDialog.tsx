@@ -16,21 +16,45 @@ export function ShareRoomDialog({ room, open, onClose }: ShareRoomDialogProps) {
   const [copyStatus, setCopyStatus] = useState('')
   const [shareUrl, setShareUrl] = useState('')
   const [inviteError, setInviteError] = useState('')
+  const [linkNotice, setLinkNotice] = useState('')
 
-  // Invitation tokens are only ever returned once, at creation time, so opening
-  // this dialog issues a fresh link. Previous links for the room stop working.
+  /**
+   * The link this dialog has already issued, kept for as long as it is mounted.
+   *
+   * Invitation tokens are only ever returned once, at creation time, and
+   * creating one revokes every earlier link for the room. A host who closes
+   * this dialog and opens it again - to copy the link a second time, or because
+   * someone arrived late - must get the same link back, not a silent revocation
+   * of the one the class is already holding.
+   */
+  const issuedLinkRef = useRef<{ roomId: string; token: string } | null>(null)
+
   useEffect(() => {
     if (!open || !room) return
+
+    const issued = issuedLinkRef.current
+    if (issued && issued.roomId === room.id) {
+      setShareUrl(buildInviteUrl(issued.token))
+      setLinkNotice('This is the link you already shared — it is still valid.')
+      setInviteError('')
+      return
+    }
+
     let active = true
     createRoomInvitation(room.id)
       .then(({ token }) => {
         if (!active) return
+        issuedLinkRef.current = { roomId: room.id, token }
         setShareUrl(buildInviteUrl(token))
+        setLinkNotice(
+          'A new link was created. If you shared an earlier link for this room, it no longer works — send this one instead.',
+        )
         setInviteError('')
       })
       .catch(() => {
         if (!active) return
         setShareUrl('')
+        setLinkNotice('')
         setInviteError(
           'Could not create an invitation. Sign in as the room owner and try again.',
         )
@@ -138,6 +162,12 @@ export function ShareRoomDialog({ room, open, onClose }: ShareRoomDialogProps) {
               with the invitation link below, which is required and expires.
             </p>
           </div>
+
+          {linkNotice ? (
+            <p className="share-link-notice" role="status">
+              {linkNotice}
+            </p>
+          ) : null}
 
           {inviteError ? (
             <p role="alert" className="error-banner">
