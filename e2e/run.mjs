@@ -18,6 +18,7 @@
 
 import { Stack, apiRequest } from './lib/stack.mjs'
 import { runAnnotationSuite } from './annotations.spec.mjs'
+import { runContrastSuite } from './contrast.spec.mjs'
 import { runSceneAnnotationSuite } from './scene-annotations.spec.mjs'
 import { runGraph3DSuite } from './graph3d.spec.mjs'
 import { runGraphSuite } from './graph.spec.mjs'
@@ -212,6 +213,7 @@ async function main() {
     await runHostingSuite({ stack, report })
     await runPolicySuite({ stack, report, openRoomInviteUrl })
     await runPdfFidelitySuite({ stack, report })
+    await runContrastSuite({ stack, report, token: hostAuth.access_token })
     // Its own rooms and accounts: the sync scenarios deliberately desynchronise
     // two tabs, which would disturb a suite sharing their board.
     await runSyncRecoverySuite({ stack, report })

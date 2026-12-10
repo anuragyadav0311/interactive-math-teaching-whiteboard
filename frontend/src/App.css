@@ -708,6 +708,24 @@
   gap: 14px;
 }
 
+/*
+ * The page backdrop is a decorative, patterned gradient. Text drawn straight
+ * onto it is only legible while the pattern is faint: the dashboard header sat
+ * high on the page where the glyphs are dense, and the signed-in line measured
+ * 1.25:1 against them - unreadable, in both themes, at every width. Content
+ * sits on a surface, as the home page's hero panel and every card already does.
+ *
+ * Scoped to the direct child so a heading row nested inside a card later does
+ * not get a second panel around it.
+ */
+.page-main > .dashboard-header-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 22px 24px;
+  box-shadow: var(--shadow-card);
+}
+
 .section-heading-row h2 {
   margin: 0;
   font-size: 1.25rem;
