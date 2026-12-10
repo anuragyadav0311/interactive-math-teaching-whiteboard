@@ -181,11 +181,17 @@ describe('the editor dialog', () => {
     expect(broken).toMatch(/<button[^>]*type="submit"[^>]*disabled/)
   })
 
-  it('uses fieldsets with legends to group controls', () => {
-    for (const legend of ['Graph type', 'Functions', 'Domain', 'Parameters', 'Display']) {
+  it('groups controls into named fieldsets and disclosed sections', () => {
+    for (const legend of ['Graph type', 'Functions']) {
       expect(markup).toContain(legend)
     }
-    expect(markup.match(/<fieldset/g)?.length).toBeGreaterThanOrEqual(5)
+    expect(markup.match(/<fieldset/g)?.length).toBeGreaterThanOrEqual(2)
+    // M8.U3: everything past the basic flow is a native <details> group whose
+    // <summary> names it, so the controls stay grouped without a wall of fields.
+    for (const section of ['Domain and range', 'Axes, grid and legend', 'Parameters and sliders']) {
+      expect(markup).toContain(section)
+    }
+    expect(markup.match(/<summary/g)?.length).toBeGreaterThanOrEqual(3)
   })
 
   it('gives every template chip a title', () => {

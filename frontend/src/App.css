@@ -3417,6 +3417,21 @@ body .welcome-screen-decor-hint {
   gap: 14px;
 }
 
+/* The way back to the type picker belongs beside the title on a wide screen and
+   under it on a phone, never inside the paragraph that explains the editor. */
+.graph-editor-surface > .dialog-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.graph-editor-surface > .dialog-header > div {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
 .graph-editor-surface .dialog-actions {
   /* The form is taller than the viewport on a laptop; Save must not scroll away. */
   position: sticky;
@@ -3676,6 +3691,470 @@ body .welcome-screen-decor-hint {
   border-radius: 10px;
   overflow: hidden;
   background: #ffffff;
+}
+
+/* --- Graph editor shell (M8.U3) --------------------------------------------
+   One layout for both editors: the object list and its advanced sections on the
+   left, a live preview that stays put on the right. Below 900px the preview
+   moves above the form, because on a phone the *result* is what a first-time
+   user needs to see first — hiding it was the old behaviour and the reason the
+   3D adder felt like a form rather than a workspace. */
+
+.editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(272px, 356px);
+  gap: 18px;
+  align-items: start;
+}
+
+.editor-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.editor-preview {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.editor-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.editor-preview-head h3 {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.editor-preview-controls {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.editor-preview-frame {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 260px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.editor-preview-status {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 0.7rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.editor-section {
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.editor-section[open] {
+  background: var(--surface-muted);
+}
+
+.editor-section-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--text-strong);
+  list-style: none;
+}
+
+.editor-section-summary::-webkit-details-marker {
+  display: none;
+}
+
+.editor-section-summary:hover {
+  color: var(--text);
+}
+
+.editor-section-summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.editor-section-chevron {
+  display: inline-flex;
+  color: var(--text-muted);
+  transition: transform 150ms ease;
+}
+
+.editor-section[open] .editor-section-chevron {
+  transform: rotate(90deg);
+}
+
+.editor-section-hint {
+  margin-inline-start: auto;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: end;
+}
+
+.editor-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 12px 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-section-chevron {
+    transition: none;
+  }
+}
+
+.editor-object-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.editor-object-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.editor-object-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.editor-object-actions {
+  display: flex;
+  gap: 2px;
+  margin-inline-start: auto;
+  flex-wrap: wrap;
+}
+
+.editor-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.editor-icon-btn:hover:not(:disabled) {
+  background: var(--surface-muted-2);
+  color: var(--text-strong);
+}
+
+.editor-icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.editor-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.editor-icon-btn[aria-pressed='true'] {
+  color: var(--accent-ink);
+}
+
+.editor-icon-btn.is-danger:hover:not(:disabled) {
+  color: var(--danger-ink);
+  background: var(--danger-bg);
+}
+
+/* Touch pointers get the 44px target the accessibility baseline asks for; a
+   mouse does not need it, and ten 44px buttons would crowd the card header. */
+@media (pointer: coarse) {
+  .editor-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .graph-template-chip {
+    min-height: 44px;
+  }
+}
+
+.editor-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.editor-choice-grid.is-two {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.editor-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-strong);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.editor-choice:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.editor-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.editor-choice.is-selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.editor-choice-art {
+  width: 100%;
+  height: 56px;
+  color: var(--accent-ink);
+}
+
+.editor-choice-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.editor-choice-formula {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.editor-choice-hint {
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.editor-template-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.editor-inline-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--warn-ink);
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.editor-empty-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.graph-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.graph-field-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.graph-field-pair {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.editor-subpicker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+}
+
+.editor-kind-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border-soft);
+  border-radius: 10px;
+}
+
+.editor-preview-frame.is-scene {
+  height: 300px;
+}
+
+.editor-preview-status.is-paused {
+  background: var(--surface-muted-2);
+  color: var(--text-strong);
+  inset-block-start: auto;
+  inset-block-end: 8px;
+}
+
+@media (max-width: 560px) {
+  .graph-field-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .editor-preview-frame.is-scene {
+    height: 240px;
+  }
+}
+
+.add-graph-dialog {
+  inline-size: min(92dvw, 620px);
+}
+
+.add-graph-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.add-graph-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text-strong);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.add-graph-option:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.add-graph-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.add-graph-option-art {
+  width: 100%;
+  height: 84px;
+  color: var(--accent-ink);
+}
+
+.add-graph-option-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.add-graph-option-hint {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+@media (max-width: 900px) {
+  .editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor-preview {
+    position: static;
+    order: -1;
+  }
+
+  .editor-preview-frame {
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 560px) {
+  .add-graph-options {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Join policy & email verification
@@ -3989,20 +4468,12 @@ body .welcome-screen-decor-hint {
 }
 
 /*
- * Responsive: below 820 px the preview column would squeeze the fields to an
- * unusable width, so the preview is dropped and the form goes full width. Dropping
- * the preview rather than shrinking it is deliberate — a 3D viewport 120 px wide
- * shows nothing worth seeing.
+ * Responsive: below 820 px the editor's two columns would squeeze the fields to
+ * an unusable width. `.editor-layout` (M8.U3) stacks the preview *above* the
+ * form at 900px instead of hiding it, so the result of an edit stays visible on
+ * a phone — the preview is the point of the screen, not a desktop extra.
  */
 @media (max-width: 820px) {
-  .graph-editor-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .graph-editor-preview {
-    display: none;
-  }
-
   .graph3d-object-head {
     flex-wrap: wrap;
   }

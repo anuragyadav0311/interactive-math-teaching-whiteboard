@@ -29,6 +29,7 @@ import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { EquationEditor } from '../components/Equation/EquationEditor.tsx'
 import { GraphEditor } from '../components/Graph/GraphEditor.tsx'
+import { AddGraphDialog } from '../components/Graph/AddGraphDialog.tsx'
 import { BoardToolbar } from '../components/Whiteboard/BoardToolbar.tsx'
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
@@ -99,6 +100,7 @@ import {
   redoLabel,
   undo as undoGraph,
   undoLabel,
+  sameGraphContent,
   type GraphHistory,
   type GraphHistoryAction,
 } from '../store/graphHistory.ts'
@@ -257,6 +259,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const pendingAnnotationActions = useRef(new Map<number, AnnotationOperation>())
 
   const [isGraphEditorOpen, setIsGraphEditorOpen] = useState(false)
+  const [isAddGraphOpen, setIsAddGraphOpen] = useState(false)
   const [editingGraphId, setEditingGraphId] = useState<string | null>(null)
   const [isScene3DEditorOpen, setIsScene3DEditorOpen] = useState(false)
   /**
@@ -1808,6 +1811,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       }
     }
     if (existing) {
+      // Saving without changing anything must not bump the local revision. The
+      // server drops an identical update without echoing it, so a local bump
+      // would leave this client one revision ahead and the *next* real save
+      // would be refused as STALE_GRAPH (which also drops the undo history).
+      if (sameGraphContent(existing, spec)) {
+        setIsGraphEditorOpen(false)
+        setEditingGraphId(null)
+        setSelectedGraphId(spec.id)
+        return
+      }
       const baseRevision = existing.meta?.revision ?? 0
       setGraphs((prev) => applyLocalPatch(prev, spec.id, spec))
       sendGraphUpdate(spec, baseRevision)
@@ -2562,8 +2575,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               setEditingEquation(null)
               setIsEquationEditorOpen(true)
             }}
-            onAddGraph={handleAddGraph}
-            onAddScene3D={handleAddScene3D}
+            onAddGraph={() => setIsAddGraphOpen(true)}
             isFocusMode={isFocusMode}
             onToggleFocusMode={() => {
               if (isFocusMode) exitFocusMode()
@@ -2868,6 +2880,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }}
       />
 
+      <AddGraphDialog
+        open={isAddGraphOpen}
+        onChoose={(kind) => {
+          setIsAddGraphOpen(false)
+          if (kind === '2d') handleAddGraph()
+          else handleAddScene3D()
+        }}
+        onClose={() => setIsAddGraphOpen(false)}
+      />
+
       <Graph3DEditor
         open={isScene3DEditorOpen}
         initialSpec={
@@ -2894,6 +2916,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         onClose={() => {
           setIsGraphEditorOpen(false)
           setEditingGraphId(null)
+        }}
+        onChangeType={() => {
+          setIsGraphEditorOpen(false)
+          setEditingGraphId(null)
+          setIsAddGraphOpen(true)
         }}
       />
     </div>

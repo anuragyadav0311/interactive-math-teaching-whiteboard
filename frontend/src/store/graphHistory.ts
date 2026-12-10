@@ -74,7 +74,7 @@ export function recordEntry(
   history: GraphHistory,
   entry: GraphHistoryEntry,
 ): GraphHistory {
-  if (sameSnapshot(entry.before, entry.after)) return history
+  if (sameGraphContent(entry.before, entry.after)) return history
   const past = [...history.past, entry]
   return {
     past: past.length > MAX_HISTORY ? past.slice(past.length - MAX_HISTORY) : past,
@@ -152,8 +152,14 @@ function actionFor(
   return { type: 'delete', graphId: entry.graphId }
 }
 
-/** Structural comparison of the parts an edit can change. */
-function sameSnapshot(a: AnyGraphSpec | null, b: AnyGraphSpec | null): boolean {
+/**
+ * Structural comparison of the parts an edit can change.
+ *
+ * `meta` is deliberately ignored: a save that only differs by revision or
+ * timestamp is the same graph as far as the board, the server's no-op check and
+ * the undo stack are concerned.
+ */
+export function sameGraphContent(a: AnyGraphSpec | null, b: AnyGraphSpec | null): boolean {
   if (a === null || b === null) return a === b
   if (!isGraphSpec(a) || !isGraphSpec(b)) {
     return a.id === b.id && a.schemaVersion === b.schemaVersion && a.kind === b.kind

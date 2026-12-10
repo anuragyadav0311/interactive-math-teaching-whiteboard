@@ -28,6 +28,18 @@ async function field(page, selector, value) {
   })()`)
 }
 
+/**
+ * Pick an object kind in the 3D editor's chooser (M8.U3 replaced the per-kind
+ * "Add surface" buttons with one picker shown for an empty scene and behind
+ * "+ Add another object" once the scene has something in it).
+ */
+async function chooseObjectKind(page, label, scope = '.graph-editor-dialog') {
+  const match = `[...${element(scope)}.querySelectorAll('.editor-choice')].find((choice) =>
+    (choice.querySelector('.editor-choice-name')?.textContent || '').trim() === ${JSON.stringify(label)})`
+  await page.waitFor(`Boolean((${match}) && !(${match}).disabled)`, { label })
+  await page.evaluate(`(${match}).click()`)
+}
+
 async function openRoom(stack, token, code) {
   const page = await PageSession.create(stack.browser)
   await page.setViewport(1440, 900)
@@ -155,11 +167,31 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
   let host = await openRoom(stack, teacherToken, room.room_code)
   let viewer
   try {
-    await button(host, 'Add 3D graph')
-    await button(host, 'Add surface')
-    await button(host, '+ Parameter')
-    await field(host, '.graph3d-object .graph-text-input-mono', 'a*x^2 + 0.1*y^2')
     await button(host, 'Add graph')
+    // The picker chooses the kind; the 3D editor opens on an empty scene. The
+    // option carries its hint text, so it is matched by containment.
+    await host.waitFor('document.querySelector(".add-graph-dialog[open]") !== null', {
+      label: 'the graph type picker',
+    })
+    await host.evaluate(`(() => {
+      const b = Array.from(document.querySelectorAll('.add-graph-option'))
+        .find((node) => (node.textContent || '').includes('3D scene'))
+      if (b) b.click()
+    })()`)
+    await chooseObjectKind(host, 'Surface')
+    await button(host, '+ Add a parameter')
+    // The expression field is named by a <label for>, not an aria-label (M8.U3);
+    // the card's other text input (its label) shares the same class.
+    await host.evaluate(`(() => {
+      const group = Array.from(document.querySelectorAll('[data-graph3d-object] .graph-curve-main')).find(
+        (node) => (node.querySelector('label')?.textContent || '').startsWith('Expression for'))
+      const input = group?.querySelector('input')
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      setter.call(input, 'a*x^2 + 0.1*y^2')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await button(host, 'Add to board')
     await host.waitFor(`${element(card)}?.dataset.graph3dStatus === 'ready'`, { label: 'interactive geometry' })
     const id = await host.evaluate(`${element(card)}.dataset.graph3dCard`)
     viewer = await openRoom(stack, studentToken, room.room_code)
@@ -341,8 +373,9 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     host = await openRoom(stack, teacherToken, room.room_code)
     await host.waitFor(path(screen), { label: 'host restored screen marks' })
     await button(host, 'Edit 3D graph', card)
-    await button(host, 'Add surface', '.graph-editor-dialog')
-    await button(host, 'Remove surface 1', '.graph-editor-dialog')
+    await button(host, '+ Add another object', '.graph-editor-dialog')
+    await chooseObjectKind(host, 'Surface')
+    await button(host, 'Remove Surface 1', '.graph-editor-dialog')
     await button(host, 'Save changes', '.graph-editor-dialog')
     await viewer.waitFor(`!${element(surface)} && Boolean(${element(screen)})`,
       { label: 'removed surface marks disappear while screen marks survive' })

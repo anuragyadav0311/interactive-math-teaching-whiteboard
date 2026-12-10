@@ -58,7 +58,6 @@ interface BoardToolbarProps {
   onClearAllHighlights: () => void
   onAddEquation: () => void
   onAddGraph: () => void
-  onAddScene3D: () => void
   onToggleFocusMode: () => void
   /** Rendered at the very start of the bar (used for the full-screen menu). */
   leading?: ReactNode
@@ -123,7 +122,6 @@ export function BoardToolbar({
   onClearAllHighlights,
   onAddEquation,
   onAddGraph,
-  onAddScene3D,
   onToggleFocusMode,
   leading,
 }: BoardToolbarProps) {
@@ -284,27 +282,16 @@ export function BoardToolbar({
           className="btn btn-ghost btn-xs"
           disabled={!canWriteGraphs}
           onClick={onAddGraph}
+          // One stable name for the one way in; the count is a hint, not part of
+          // the name, so "Add graph (3)" never becomes a different control.
+          aria-label="Add graph"
           title={
             canWriteGraphs
-              ? 'Add a 2D function graph'
+              ? 'Add a 2D graph or a 3D scene'
               : 'Graph editing needs board write access'
           }
         >
-          {graphCount > 0 ? `+ Graph (${graphCount})` : '+ Graph'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-xs"
-          disabled={!canWriteGraphs}
-          aria-label="Add 3D graph"
-          onClick={onAddScene3D}
-          title={
-            canWriteGraphs
-              ? 'Add a 3D surface, curve, point or plane'
-              : 'Graph editing needs board write access'
-          }
-        >
-          + 3D
+          {graphCount > 0 ? `Add graph (${graphCount})` : 'Add graph'}
         </button>
       </div>
 

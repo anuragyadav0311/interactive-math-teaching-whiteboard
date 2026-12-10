@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
-  createCurve,
   createGraphSpec,
   CURVE_COLORS,
   DEFAULT_VIEW,
@@ -11,6 +10,10 @@ import {
 } from '../../graph/spec.ts'
 import { GRAPH_LIMITS } from '../../graph/limits.ts'
 import { frameNewGraph } from '../../graph/frame.ts'
+import { fitViewToSpec } from '../../graph/fit.ts'
+import { appendCurve, duplicateCurve, moveCurve, setCurveVisible } from '../../graph/editorModel.ts'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue.ts'
+import { useElementWidth } from '../../hooks/useElementWidth.ts'
 import type {
   GraphCurve,
   GraphParameter,
@@ -19,6 +22,18 @@ import type {
   RangeMode,
 } from '../../types/graph.ts'
 import { GraphCanvas } from './GraphCanvas.tsx'
+import { EditorSection } from './EditorSection.tsx'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CopyIcon,
+  EyeIcon,
+  EyeOffIcon,
+  IconButton,
+  NumberField,
+  Toggle,
+  TrashIcon,
+} from './EditorControls.tsx'
 
 interface GraphEditorProps {
   open: boolean
@@ -30,6 +45,11 @@ interface GraphEditorProps {
   newPlacement?: Partial<GraphPlacement>
   onSave: (spec: GraphSpec) => void
   onClose: () => void
+  /**
+   * Reopens the type picker. Absent when there is nothing to go back to, which
+   * is why the control only appears for a graph that has never been saved.
+   */
+  onChangeType?: () => void
 }
 
 /**
@@ -40,8 +60,21 @@ interface GraphEditorProps {
  * preview inside the dialog is the same `GraphCanvas` the board uses — there is
  * no second renderer for "preview mode", which is what keeps a template and a
  * hand-typed expression on exactly the same path.
+ *
+ * M8.U3 split the screen into what a first-time user needs — type, expression,
+ * colour, a preview they can pan, Add to board — and everything else, which now
+ * lives in collapsed sections. Nothing was removed: every range, display,
+ * parameter and domain control is still here, one click away.
  */
-export function GraphEditor({ open, initialSpec, nextIndex, newPlacement, onSave, onClose }: GraphEditorProps) {
+export function GraphEditor({
+  open,
+  initialSpec,
+  nextIndex,
+  newPlacement,
+  onSave,
+  onClose,
+  onChangeType,
+}: GraphEditorProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
 
@@ -84,6 +117,7 @@ export function GraphEditor({ open, initialSpec, nextIndex, newPlacement, onSave
           newPlacement={newPlacement}
           onSave={onSave}
           onCancel={() => dialogRef.current?.close()}
+          onChangeType={onChangeType}
         />
       ) : null}
     </dialog>
@@ -96,20 +130,58 @@ interface GraphEditorFormProps {
   newPlacement?: Partial<GraphPlacement>
   onSave: (spec: GraphSpec) => void
   onCancel: () => void
+  onChangeType?: () => void
 }
 
-function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCancel }: GraphEditorFormProps) {
+function GraphEditorForm({
+  initialSpec,
+  nextIndex,
+  newPlacement,
+  onSave,
+  onCancel,
+  onChangeType,
+}: GraphEditorFormProps) {
   const titleId = useId()
-  const [draft, setDraft] = useState<GraphSpec>(
+  const [initialDraft] = useState<GraphSpec>(
     () =>
       initialSpec ??
       frameNewGraph(createGraphSpec({ index: nextIndex, placement: newPlacement })),
   )
+  const [draft, setDraft] = useState<GraphSpec>(initialDraft)
   const [activeCurveId, setActiveCurveId] = useState<string>(() => draft.definition.curves[0]?.id ?? '')
-  const [showAdvanced, setShowAdvanced] = useState(false)
+
+  // Compared by value, not identity: the preview writes its own view back into
+  // the draft, so a plain "has the state object changed" flag would call an
+  // untouched graph edited. Only a real difference earns the discard warning.
+  const draftEdited = useMemo(
+    () => JSON.stringify(draft) !== JSON.stringify(initialDraft),
+    [draft, initialDraft],
+  )
+  const [confirmTypeChange, setConfirmTypeChange] = useState(false)
+  const keepEditingRef = useRef<HTMLButtonElement>(null)
+
+  // The confirmation is a choice, not a notification: focus goes to the button
+  // that changes nothing, so a stray Enter cannot throw the draft away.
+  useEffect(() => {
+    if (confirmTypeChange) keepEditingRef.current?.focus()
+  }, [confirmTypeChange])
+
+  const requestTypeChange = () => {
+    if (!onChangeType) return
+    if (draftEdited) setConfirmTypeChange(true)
+    else onChangeType()
+  }
 
   const errors = useMemo(() => validateGraphSpec(draft), [draft])
   const errorsFor = (path: string) => errors.filter((error) => error.path === path)
+
+  // The preview follows typing after a short pause; inputs never wait. While the
+  // delay is running the preview is labelled "Updating preview…" so the frame on
+  // screen is never mistaken for the expression being typed.
+  const previewDraft = useDebouncedValue(draft, 220)
+  const previewPending = previewDraft !== draft
+  const [previewHost, previewWidth] = useElementWidth<HTMLDivElement>(340)
+  const previewHeight = Math.max(220, Math.min(340, Math.round(previewWidth * 0.74)))
 
   const patchCurve = (id: string, patch: Partial<GraphCurve> | ((curve: GraphCurve) => Partial<GraphCurve>)) => {
     setDraft((current) => ({
@@ -117,43 +189,25 @@ function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCance
       definition: {
         ...current.definition,
         curves: current.definition.curves.map((curve) =>
-          curve.id === id ? { ...curve, ...(typeof patch === 'function' ? patch(curve) : patch) } : curve,
+          curve.id === id
+            ? { ...curve, ...(typeof patch === 'function' ? patch(curve) : patch) }
+            : curve,
         ),
       },
     }))
   }
 
-  const applyTemplate = (expression: string, parameters?: readonly GraphParameter[]) => {
-    const targetId = activeCurveId || draft.definition.curves[0]?.id
-    if (!targetId) return
-    setDraft((current) => {
-      const existingNames = new Set(current.definition.parameters.map((item) => item.name))
-      const additions = (parameters ?? []).filter((item) => !existingNames.has(item.name))
-      return {
-        ...current,
-        definition: {
-          ...current.definition,
-          parameters: [...current.definition.parameters, ...additions],
-          curves: current.definition.curves.map((curve) =>
-            curve.id === targetId ? { ...curve, expression } : curve,
-          ),
-        },
-      }
-    })
-  }
-
   const addCurve = () => {
-    if (draft.definition.curves.length >= 6) return
-    const curve = createCurve(draft.definition.curves.length, 'x')
     setDraft((current) => ({
       ...current,
-      definition: { ...current.definition, curves: [...current.definition.curves, curve] },
+      definition: {
+        ...current.definition,
+        curves: appendCurve(current.definition.curves),
+      },
     }))
-    setActiveCurveId(curve.id)
   }
 
   const removeCurve = (id: string) => {
-    if (draft.definition.curves.length <= 1) return
     setDraft((current) => ({
       ...current,
       definition: {
@@ -161,10 +215,29 @@ function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCance
         curves: current.definition.curves.filter((curve) => curve.id !== id),
       },
     }))
+    if (activeCurveId === id) setActiveCurveId('')
+  }
+
+  const applyTemplate = (template: (typeof EXPRESSION_TEMPLATES)[number]) => {
+    const target = activeCurveId || draft.definition.curves[0]?.id
+    if (!target) return
+    setDraft((current) => ({
+      ...current,
+      definition: {
+        ...current.definition,
+        parameters: template.parameters
+          ? template.parameters.map((parameter) => ({ ...parameter }))
+          : current.definition.parameters,
+        curves: current.definition.curves.map((curve) =>
+          curve.id === target
+            ? { ...curve, expression: template.expression, visible: true }
+            : curve,
+        ),
+      },
+    }))
   }
 
   const addParameter = () => {
-    if (draft.definition.parameters.length >= GRAPH_LIMITS.maxParameters) return
     const used = new Set(draft.definition.parameters.map((item) => item.name))
     const candidate = ['a', 'b', 'c', 'k', 'm', 'n', 'p', 'q'].find((name) => !used.has(name))
     if (!candidate) return
@@ -185,8 +258,8 @@ function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCance
       ...current,
       definition: {
         ...current.definition,
-        parameters: current.definition.parameters.map((item, i) =>
-          i === index ? { ...item, ...patch } : item,
+        parameters: current.definition.parameters.map((parameter, i) =>
+          i === index ? { ...parameter, ...patch } : parameter,
         ),
       },
     }))
@@ -202,6 +275,29 @@ function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCance
     }))
   }
 
+  const setView = (patch: Partial<GraphSpec['view']>) => {
+    setDraft((current) => ({ ...current, view: { ...current.view, ...patch } }))
+  }
+
+  /** Pan/zoom in the preview is written back into the draft, so Add saves it. */
+  const handlePreviewView = (view: GraphSpec['view']) => {
+    setDraft((current) => ({ ...current, view }))
+  }
+
+  const zoomPreview = (factor: number) => {
+    const { xMin, xMax, yMin, yMax } = draft.view
+    const centreX = (xMin + xMax) / 2
+    const centreY = (yMin + yMax) / 2
+    const halfX = ((xMax - xMin) / 2) * factor
+    const halfY = ((yMax - yMin) / 2) * factor
+    setView({ xMin: centreX - halfX, xMax: centreX + halfX, yMin: centreY - halfY, yMax: centreY + halfY })
+  }
+
+  const fitPreview = () => {
+    const fitted = fitViewToSpec(draft, { width: previewWidth, height: previewHeight })
+    setView(fitted ?? { ...DEFAULT_VIEW })
+  }
+
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     if (errors.length > 0) return
@@ -214,104 +310,277 @@ function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCance
       aria-labelledby={titleId}
       onSubmit={handleSubmit}
     >
-        <div className="dialog-header">
-          <div>
-            <h2 id={titleId}>{initialSpec ? 'Edit graph' : 'Add graph'}</h2>
-            <p className="graph-editor-subtitle">
-              Cartesian function <code>y = f(x)</code>. Angles are in radians.
-            </p>
-          </div>
+      <div className="dialog-header">
+        <div>
+          <h2 id={titleId}>{initialSpec ? 'Edit graph' : 'Add graph'}</h2>
+          <p className="graph-editor-subtitle">
+            A 2D graph of y = f(x). Angles are in radians, so <code>sin(x)</code> behaves as students
+            expect.
+          </p>
         </div>
+        {!initialSpec && onChangeType && !confirmTypeChange ? (
+          <button type="button" className="btn btn-ghost btn-xs" onClick={requestTypeChange}>
+            ← Change graph type
+          </button>
+        ) : null}
+      </div>
 
-        <div className="graph-editor-body">
-          <div className="graph-editor-fields">
-            <fieldset className="graph-fieldset">
-              <legend>Graph type</legend>
-              <p className="graph-type-note">
-                <strong>y = f(x)</strong> — Cartesian function. Other graph types are not available
-                yet.
-              </p>
-            </fieldset>
+      {confirmTypeChange ? (
+        <div className="editor-inline-confirm" role="status">
+          <span>
+            Changing the type opens the picker again and discards this graph.
+          </span>
+          <button type="button" className="btn btn-secondary btn-xs" onClick={onChangeType}>
+            Switch and discard
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            ref={keepEditingRef}
+            onClick={() => setConfirmTypeChange(false)}
+          >
+            Keep editing
+          </button>
+        </div>
+      ) : null}
 
-            <fieldset className="graph-fieldset">
-              <legend>Functions</legend>
+      <div className="editor-layout">
+        <div className="editor-main">
+          <fieldset className="graph-fieldset">
+            <legend>
+              Graph type
+            </legend>
+            <div className="editor-object-head">
+              <span className="editor-object-kind">2D graph</span>
+              <span className="graph-type-note">
+                {onChangeType
+                  ? 'Functions on x and y axes — one plot, up to six curves. Need a surface instead? Change the graph type.'
+                  : 'Functions on x and y axes — one plot, up to six curves. A saved graph keeps the type it was created with.'}
+              </span>
+            </div>
+          </fieldset>
 
-              <div className="graph-template-row" role="group" aria-label="Function templates">
-                {EXPRESSION_TEMPLATES.map((template) => (
-                  <button
-                    key={template.label}
-                    type="button"
-                    className="graph-template-chip"
-                    title={template.title}
-                    onClick={() => applyTemplate(template.expression, template.parameters)}
-                  >
-                    {template.label}
-                  </button>
-                ))}
-              </div>
+          <fieldset className="graph-fieldset" aria-describedby="graph-functions-help">
+            <legend>
+              Functions
+              <span className="graph-legend-add">
+                {draft.definition.curves.length}/{GRAPH_LIMITS.maxCurves}
+              </span>
+            </legend>
+            <p className="graph-type-note" id="graph-functions-help">
+              Type an expression of x, or start from an example. Every curve shares the same axes.
+            </p>
 
-              {draft.definition.curves.map((curve, index) => {
-                const expressionErrors = errorsFor(`definition.curves.${index}.expression`)
-                const restrictionErrors = errorsFor(`definition.curves.${index}.restriction`)
-                const inputId = `graph-expression-${curve.id}`
-                const errorId = `${inputId}-error`
-                return (
-                  <div className="graph-curve-row" key={curve.id}>
-                    <div className="graph-curve-main">
-                      <label className="graph-field-label" htmlFor={inputId}>
-                        {index === 0 ? 'Expression' : `Function ${index + 1}`}
-                      </label>
-                      <div className="graph-expression-input">
-                        <span aria-hidden="true" className="graph-y-prefix">
-                          y =
-                        </span>
-                        <input
-                          id={inputId}
-                          className={
-                            expressionErrors.length > 0
-                              ? 'graph-text-input has-error'
-                              : 'graph-text-input'
-                          }
-                          value={curve.expression}
-                          spellCheck={false}
-                          autoComplete="off"
-                          autoFocus={index === 0}
-                          onFocus={() => setActiveCurveId(curve.id)}
-                          onChange={(event) => {
-                            setActiveCurveId(curve.id)
-                            patchCurve(curve.id, { expression: event.target.value })
-                          }}
-                          aria-invalid={expressionErrors.length > 0}
-                          aria-describedby={expressionErrors.length > 0 ? errorId : undefined}
-                        />
+            <div className="graph-template-row" role="group" aria-label="Examples">
+              {EXPRESSION_TEMPLATES.map((template) => (
+                <button
+                  key={template.label}
+                  type="button"
+                  className="graph-template-chip"
+                  title={template.title}
+                  onClick={() => applyTemplate(template)}
+                >
+                  {template.label}
+                </button>
+              ))}
+            </div>
+
+            {draft.definition.curves.map((curve, index) => {
+              const inputId = `graph-expression-${curve.id}`
+              const errorId = `${inputId}-error`
+              const expressionErrors = errorsFor(`definition.curves.${index}.expression`)
+              const restrictionErrors = errorsFor(`definition.curves.${index}.restriction`)
+              const labelErrors = errorsFor(`definition.curves.${index}.label`)
+              const canRemove = draft.definition.curves.length > 1
+              return (
+                <div
+                  className="editor-object-card"
+                  key={curve.id}
+                  onFocus={() => setActiveCurveId(curve.id)}
+                >
+                  <div className="editor-object-head">
+                    <label className="graph-field-label" htmlFor={`graph-label-${curve.id}`}>
+                      Name
+                      <input
+                        id={`graph-label-${curve.id}`}
+                        className="graph-text-input graph-label-input"
+                        value={curve.label ?? ''}
+                        placeholder={`f${index + 1}`}
+                        onChange={(event) => patchCurve(curve.id, { label: event.target.value })}
+                        aria-invalid={labelErrors.length > 0}
+                      />
+                    </label>
+
+                    <div className="editor-object-actions">
+                      <div className="graph-color-row" role="group" aria-label={`Colour of ${curve.label || `curve ${index + 1}`}`}>
+                        {CURVE_COLORS.map((color, colourIndex) => (
+                          <button
+                            key={color}
+                            type="button"
+                            className={curve.style.color === color ? 'color-swatch-btn is-selected' : 'color-swatch-btn'}
+                            style={{ background: color }}
+                            aria-label={`Colour ${colourIndex + 1}`}
+                            aria-pressed={curve.style.color === color}
+                            onClick={() =>
+                              patchCurve(curve.id, { style: { ...curve.style, color } })
+                            }
+                          />
+                        ))}
                       </div>
-                      {expressionErrors.length > 0 ? (
-                        <p className="graph-field-error" id={errorId} role="alert">
-                          {expressionErrors[0].message}
-                        </p>
-                      ) : null}
+
+                      <IconButton
+                        label={curve.visible ? `Hide ${curve.label || `curve ${index + 1}`}` : `Show ${curve.label || `curve ${index + 1}`}`}
+                        pressed={curve.visible}
+                        onClick={() => setDraft((current) => ({
+                          ...current,
+                          definition: {
+                            ...current.definition,
+                            curves: setCurveVisible(current.definition.curves, curve.id, !curve.visible),
+                          },
+                        }))}
+                      >
+                        {curve.visible ? <EyeIcon /> : <EyeOffIcon />}
+                      </IconButton>
+
+                      <IconButton
+                        label={`Duplicate ${curve.label || `curve ${index + 1}`}`}
+                        disabled={draft.definition.curves.length >= GRAPH_LIMITS.maxCurves}
+                        onClick={() =>
+                          setDraft((current) => ({
+                            ...current,
+                            definition: {
+                              ...current.definition,
+                              curves: duplicateCurve(current.definition.curves, curve.id),
+                            },
+                          }))
+                        }
+                      >
+                        <CopyIcon />
+                      </IconButton>
+
+                      <IconButton
+                        label={`Move ${curve.label || `curve ${index + 1}`} up`}
+                        disabled={index === 0}
+                        onClick={() =>
+                          setDraft((current) => ({
+                            ...current,
+                            definition: {
+                              ...current.definition,
+                              curves: moveCurve(current.definition.curves, curve.id, -1),
+                            },
+                          }))
+                        }
+                      >
+                        <ArrowUpIcon />
+                      </IconButton>
+
+                      <IconButton
+                        label={`Move ${curve.label || `curve ${index + 1}`} down`}
+                        disabled={index === draft.definition.curves.length - 1}
+                        onClick={() =>
+                          setDraft((current) => ({
+                            ...current,
+                            definition: {
+                              ...current.definition,
+                              curves: moveCurve(current.definition.curves, curve.id, 1),
+                            },
+                          }))
+                        }
+                      >
+                        <ArrowDownIcon />
+                      </IconButton>
+
+                      <IconButton
+                        label={`Remove ${curve.label || `curve ${index + 1}`}`}
+                        disabled={!canRemove}
+                        danger
+                        title={canRemove ? undefined : 'A graph needs at least one function.'}
+                        onClick={() => removeCurve(curve.id)}
+                      >
+                        <TrashIcon />
+                      </IconButton>
+                    </div>
+                  </div>
+
+                  <div className="graph-curve-main">
+                    <label className="graph-field-label" htmlFor={inputId}>
+                      y =
+                    </label>
+                    <input
+                      id={inputId}
+                      className={
+                        expressionErrors.length > 0
+                          ? 'graph-text-input has-error'
+                          : 'graph-text-input'
+                      }
+                      value={curve.expression}
+                      onChange={(event) => patchCurve(curve.id, { expression: event.target.value })}
+                      aria-invalid={expressionErrors.length > 0}
+                      aria-describedby={expressionErrors.length > 0 ? errorId : undefined}
+                      spellCheck={false}
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      placeholder="e.g. x^2 - 3"
+                    />
+                    {expressionErrors.length > 0 ? (
+                      <p className="graph-field-error" id={errorId} role="alert">
+                        {expressionErrors[0].message}
+                        <span className="graph-field-hint"> {FUNCTION_HELP}</span>
+                      </p>
+                    ) : (
+                      <p className="graph-field-hint">
+                        {FUNCTION_HELP}. log is base 10; ln is natural.
+                      </p>
+                    )}
+                  </div>
+
+                  <details className="editor-section">
+                    <summary className="editor-section-summary">
+                      <span className="editor-section-chevron" aria-hidden="true">
+                        <svg width="10" height="10" viewBox="0 0 10 10" focusable="false">
+                          <path d="M3 1.5 7 5l-4 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                        </svg>
+                      </span>
+                      <span className="editor-section-title">Domain</span>
+                      <span className="editor-section-hint">
+                        {curve.restriction
+                          ? `x between ${curve.restriction.min} and ${curve.restriction.max}`
+                          : 'all real x'}
+                      </span>
+                    </summary>
+                    <div className="editor-section-body">
                       <Toggle
-                        label="Restrict x range"
+                        label="Restrict this curve to an x interval"
                         checked={curve.restriction != null}
-                        onChange={(enabled) => patchCurve(curve.id, {
-                          restriction: enabled ? { ...draft.definition.domain } : undefined,
-                        })}
+                        onChange={(enabled) =>
+                          patchCurve(curve.id, {
+                            restriction: enabled
+                              ? { min: draft.definition.domain.min, max: draft.definition.domain.max }
+                              : null,
+                          })
+                        }
                       />
                       {curve.restriction ? (
-                        <div className="graph-domain-row" role="group" aria-label={`Restricted x range for function ${index + 1}`}>
+                        <div className="graph-field-row">
                           <NumberField
-                            label="Restricted x minimum"
+                            label="x from"
+                            compact
                             value={curve.restriction.min}
-                            onChange={(min) => patchCurve(curve.id, (current) => ({
-                              restriction: current.restriction && { ...current.restriction, min },
-                            }))}
+                            onChange={(min) =>
+                              patchCurve(curve.id, {
+                                restriction: { ...curve.restriction!, min },
+                              })
+                            }
                           />
                           <NumberField
-                            label="Restricted x maximum"
+                            label="x to"
+                            compact
                             value={curve.restriction.max}
-                            onChange={(max) => patchCurve(curve.id, (current) => ({
-                              restriction: current.restriction && { ...current.restriction, max },
-                            }))}
+                            onChange={(max) =>
+                              patchCurve(curve.id, {
+                                restriction: { ...curve.restriction!, max },
+                              })
+                            }
                           />
                         </div>
                       ) : null}
@@ -319,432 +588,213 @@ function GraphEditorForm({ initialSpec, nextIndex, newPlacement, onSave, onCance
                         <p className="graph-field-error" role="alert">{restrictionErrors[0].message}</p>
                       ) : null}
                     </div>
-
-                    <div className="graph-curve-side">
-                      <label className="graph-inline-field">
-                        <span>Label</span>
-                        <input
-                          className="graph-text-input graph-label-input"
-                          value={curve.label ?? ''}
-                          maxLength={GRAPH_LIMITS.maxLabelChars}
-                          onChange={(event) => patchCurve(curve.id, { label: event.target.value })}
-                          aria-label={`Label for function ${index + 1}`}
-                        />
-                      </label>
-
-                      <label className="graph-inline-field graph-inline-check">
-                        <input
-                          type="checkbox"
-                          checked={curve.visible}
-                          onChange={(event) =>
-                            patchCurve(curve.id, { visible: event.target.checked })
-                          }
-                        />
-                        <span>Visible</span>
-                      </label>
-
-                      <div className="graph-colour-row" role="group" aria-label="Line colour">
-                        {CURVE_COLORS.map((color) => (
-                          <button
-                            key={color}
-                            type="button"
-                            className={
-                              curve.style.color === color
-                                ? 'graph-colour-dot is-selected'
-                                : 'graph-colour-dot'
-                            }
-                            style={{ backgroundColor: color }}
-                            aria-label={`Use colour ${color}`}
-                            aria-pressed={curve.style.color === color}
-                            onClick={() =>
-                              patchCurve(curve.id, {
-                                style: { ...curve.style, color },
-                              })
-                            }
-                          />
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-xs"
-                        disabled={draft.definition.curves.length <= 1}
-                        onClick={() => removeCurve(curve.id)}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                )
-              })}
-
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs"
-                disabled={draft.definition.curves.length >= 6}
-                onClick={addCurve}
-              >
-                + Add function
-              </button>
-
-              <p className="graph-help">
-                Operators <code>+ − * / ^</code>, parentheses, and <code>2x</code> for products.
-                Functions: <code>{FUNCTION_HELP}</code>. Constants <code>pi</code> and{' '}
-                <code>e</code>. <code>log</code> is base 10; <code>ln</code> is natural.
-              </p>
-            </fieldset>
-
-            <fieldset className="graph-fieldset">
-              <legend>Domain</legend>
-              <div className="graph-domain-row">
-                <NumberField
-                  label="x minimum"
-                  value={draft.definition.domain.min}
-                  onChange={(min) =>
-                    setDraft((current) => ({
-                      ...current,
-                      definition: {
-                        ...current.definition,
-                        domain: { ...current.definition.domain, min },
-                      },
-                    }))
-                  }
-                />
-                <NumberField
-                  label="x maximum"
-                  value={draft.definition.domain.max}
-                  onChange={(max) =>
-                    setDraft((current) => ({
-                      ...current,
-                      definition: {
-                        ...current.definition,
-                        domain: { ...current.definition.domain, max },
-                      },
-                    }))
-                  }
-                />
-              </div>
-              {errorsFor('definition.domain').length > 0 ? (
-                <p className="graph-field-error" role="alert">
-                  {errorsFor('definition.domain')[0].message}
-                </p>
-              ) : (
-                <p className="graph-help">
-                  Sets the starting view and Fit range. To limit where a curve is drawn, use Restrict x range.
-                </p>
-              )}
-            </fieldset>
-
-            <fieldset className="graph-fieldset">
-              <legend>
-                Parameters
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-xs graph-legend-add"
-                  disabled={
-                    draft.definition.parameters.length >= GRAPH_LIMITS.maxParameters
-                  }
-                  onClick={addParameter}
-                >
-                  + Add
-                </button>
-              </legend>
-
-              {draft.definition.parameters.length === 0 ? (
-                <p className="graph-help">
-                  Declare a parameter to make a graph adjustable — for example <code>a</code> in{' '}
-                  <code>a*x^2</code>. Sliders appear on the graph card.
-                </p>
-              ) : (
-                draft.definition.parameters.map((parameter, index) => (
-                  <div className="graph-parameter-row" key={`${parameter.name}-${index}`}>
-                    <input
-                      className="graph-text-input graph-param-name"
-                      value={parameter.name}
-                      aria-label={`Parameter ${index + 1} name`}
-                      maxLength={16}
-                      onChange={(event) =>
-                        patchParameter(index, { name: event.target.value.trim() })
-                      }
-                    />
-                    <NumberField
-                      label="Value"
-                      compact
-                      value={parameter.value}
-                      onChange={(value) => patchParameter(index, { value })}
-                    />
-                    <NumberField
-                      label="Min"
-                      compact
-                      value={parameter.min ?? -5}
-                      onChange={(min) => patchParameter(index, { min })}
-                    />
-                    <NumberField
-                      label="Max"
-                      compact
-                      value={parameter.max ?? 5}
-                      onChange={(max) => patchParameter(index, { max })}
-                    />
-                    <NumberField
-                      label="Step"
-                      compact
-                      value={parameter.step ?? 0.1}
-                      onChange={(step) => patchParameter(index, { step })}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-xs"
-                      onClick={() => removeParameter(index)}
-                      aria-label={`Remove parameter ${parameter.name}`}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))
-              )}
-              {errorsFor('definition.parameters').length > 0 ? (
-                <p className="graph-field-error" role="alert">
-                  {errorsFor('definition.parameters')[0].message}
-                </p>
-              ) : null}
-            </fieldset>
-
-            <fieldset className="graph-fieldset">
-              <legend>Range</legend>
-              <div className="graph-field-grid">
-                <NumberField
-                  label="x min"
-                  compact
-                  value={draft.view.xMin}
-                  onChange={(xMin) =>
-                    setDraft((current) => ({ ...current, view: { ...current.view, xMin } }))
-                  }
-                />
-                <NumberField
-                  label="x max"
-                  compact
-                  value={draft.view.xMax}
-                  onChange={(xMax) =>
-                    setDraft((current) => ({ ...current, view: { ...current.view, xMax } }))
-                  }
-                />
-                <NumberField
-                  label="y min"
-                  compact
-                  value={draft.view.yMin}
-                  onChange={(yMin) =>
-                    setDraft((current) => ({ ...current, view: { ...current.view, yMin } }))
-                  }
-                />
-                <NumberField
-                  label="y max"
-                  compact
-                  value={draft.view.yMax}
-                  onChange={(yMax) =>
-                    setDraft((current) => ({ ...current, view: { ...current.view, yMax } }))
-                  }
-                />
-              </div>
-              <label className="graph-inline-field">
-                <span>Range mode</span>
-                <select
-                  className="graph-text-input"
-                  value={viewRangeMode(draft.view)}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      view: {
-                        ...current.view,
-                        rangeMode: event.target.value as RangeMode,
-                      },
-                    }))
-                  }
-                >
-                  <option value="auto">Auto — frame the curves</option>
-                  <option value="fixed">Fixed — these bounds are the lesson</option>
-                  <option value="explore">Explore freely — pan and zoom</option>
-                </select>
-              </label>
-              <p className="graph-field-hint">
-                {viewRangeMode(draft.view) === 'fixed'
-                  ? 'The card will not pan or zoom: these bounds are the mathematical window students see.'
-                  : viewRangeMode(draft.view) === 'auto'
-                    ? 'New cards open fitted to their curves; the reader can still pan and zoom.'
-                    : `Free navigation, bounded by the supported numeric limits (±${GRAPH_LIMITS.maxAbsDomain.toLocaleString()} units, spans up to ${GRAPH_LIMITS.maxDomainWidth.toLocaleString()}).`}
-              </p>
-            </fieldset>
-
-            <fieldset className="graph-fieldset">
-              <legend>
-                Display
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-xs graph-legend-add"
-                  aria-expanded={showAdvanced}
-                  onClick={() => setShowAdvanced((value) => !value)}
-                >
-                  {showAdvanced ? 'Hide options' : 'More options'}
-                </button>
-              </legend>
-              <div className="graph-toggle-row">
-                <Toggle
-                  label="Axes"
-                  checked={draft.view.showAxes}
-                  onChange={(showAxes) =>
-                    setDraft((current) => ({ ...current, view: { ...current.view, showAxes } }))
-                  }
-                />
-                <Toggle
-                  label="Grid"
-                  checked={draft.view.showGrid}
-                  onChange={(showGrid) =>
-                    setDraft((current) => ({ ...current, view: { ...current.view, showGrid } }))
-                  }
-                />
-                <Toggle
-                  label="Axis labels"
-                  checked={draft.view.showAxisLabels}
-                  onChange={(showAxisLabels) =>
-                    setDraft((current) => ({
-                      ...current,
-                      view: { ...current.view, showAxisLabels },
-                    }))
-                  }
-                />
-                <Toggle
-                  label="Legend"
-                  checked={draft.view.showLegend}
-                  onChange={(showLegend) =>
-                    setDraft((current) => ({ ...current, view: { ...current.view, showLegend } }))
-                  }
-                />
-              </div>
-              {showAdvanced ? (
-                <div className="graph-advanced-scale">
-                  <Toggle
-                    label="Equal scale on both axes"
-                    checked={draft.view.lockAspect}
-                    onChange={(lockAspect) =>
-                      setDraft((current) => ({
-                        ...current,
-                        view: { ...current.view, lockAspect },
-                      }))
-                    }
-                  />
-                  <p className="graph-field-hint" id="graph-scale-hint">
-                    {draft.view.lockAspect
-                      ? 'Fit gives one unit of x and one unit of y the same length, so a slope looks like itself.'
-                      : 'Independent axis scaling (advanced): x and y are stretched separately to fill the plot. This can distort apparent slopes and angles.'}
-                  </p>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-xs"
-                    onClick={() =>
-                      setDraft((current) => ({ ...current, view: { ...DEFAULT_VIEW } }))
-                    }
-                  >
-                    Reset window
-                  </button>
+                  </details>
                 </div>
-              ) : null}
-            </fieldset>
-          </div>
+              )
+            })}
 
-          <aside className="graph-editor-preview" aria-label="Preview">
-            <h3>Preview</h3>
-            <div className="graph-preview-frame">
-              <GraphCanvas
-                spec={draft}
-                width={360}
-                height={280}
-                interactive={false}
-                boardZoom={1}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={draft.definition.curves.length >= GRAPH_LIMITS.maxCurves}
+              onClick={addCurve}
+              title={
+                draft.definition.curves.length >= GRAPH_LIMITS.maxCurves
+                  ? `A graph holds at most ${GRAPH_LIMITS.maxCurves} curves.`
+                  : 'Add another function to the same axes'
+              }
+            >
+              + Add another function
+            </button>
+          </fieldset>
+
+          <EditorSection
+            title="Domain and range"
+            hint="Where the graph is defined and what the card shows"
+          >
+            <p className="graph-type-note">
+              The domain is the x interval Fit and the domain hint use. The view is the window the card
+              opens with.
+            </p>
+            <div className="graph-field-row">
+              <NumberField
+                label="Domain from"
+                compact
+                value={draft.definition.domain.min}
+                onChange={(min) =>
+                  setDraft((current) => ({
+                    ...current,
+                    definition: { ...current.definition, domain: { ...current.definition.domain, min } },
+                  }))
+                }
+              />
+              <NumberField
+                label="to"
+                compact
+                value={draft.definition.domain.max}
+                onChange={(max) =>
+                  setDraft((current) => ({
+                    ...current,
+                    definition: {
+                      ...current.definition,
+                      domain: { ...current.definition.domain, max },
+                    },
+                  }))
+                }
               />
             </div>
-            {errors.length > 0 ? (
-              <p className="graph-field-error" role="status">
-                Fix {errors.length === 1 ? 'the highlighted problem' : `${errors.length} problems`}{' '}
-                before saving.
+            {errorsFor('definition.domain').length > 0 ? (
+              <p className="graph-field-error" role="alert">
+                {errorsFor('definition.domain')[0].message}
               </p>
             ) : null}
-          </aside>
+
+            <label className="graph-inline-field">
+              <span>Opening view</span>
+              <select
+                className="graph-text-input"
+                value={viewRangeMode(draft.view)}
+                onChange={(event) => setView({ rangeMode: event.target.value as RangeMode })}
+              >
+                <option value="auto">Auto — frame the curves</option>
+                <option value="fixed">Fixed — these bounds are the lesson</option>
+                <option value="explore">Explore — students may zoom out</option>
+              </select>
+            </label>
+
+            <div className="graph-field-row">
+              <NumberField label="x min" compact value={draft.view.xMin} onChange={(xMin) => setView({ xMin, rangeMode: 'fixed' })} />
+              <NumberField label="x max" compact value={draft.view.xMax} onChange={(xMax) => setView({ xMax, rangeMode: 'fixed' })} />
+            </div>
+            <div className="graph-field-row">
+              <NumberField label="y min" compact value={draft.view.yMin} onChange={(yMin) => setView({ yMin, rangeMode: 'fixed' })} />
+              <NumberField label="y max" compact value={draft.view.yMax} onChange={(yMax) => setView({ yMax, rangeMode: 'fixed' })} />
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={fitPreview}
+            >
+              Fit to the curves
+            </button>
+          </EditorSection>
+
+          <EditorSection title="Axes, grid and legend" hint="What the plot shows besides the curves">
+            <div className="graph-checkbox-row" role="group" aria-label="Plot elements">
+              <Toggle label="Axes" checked={draft.view.showAxes} onChange={(showAxes) => setView({ showAxes })} />
+              <Toggle label="Grid" checked={draft.view.showGrid} onChange={(showGrid) => setView({ showGrid })} />
+              <Toggle label="Axis labels" checked={draft.view.showAxisLabels} onChange={(showAxisLabels) => setView({ showAxisLabels })} />
+              <Toggle label="Legend" checked={draft.view.showLegend} onChange={(showLegend) => setView({ showLegend })} />
+              <Toggle label="Equal scale on both axes" checked={draft.view.lockAspect} onChange={(lockAspect) => setView({ lockAspect })} />
+            </div>
+            <p className="graph-type-note">
+              Equal scale keeps a circle round and a 45° line at 45°. Turning it off lets the plot fill
+              a wide card, which would distort apparent slopes and angles.
+            </p>
+          </EditorSection>
+
+          <EditorSection
+            title="Parameters and sliders"
+            hint={`${draft.definition.parameters.length} declared`}
+          >
+            <p className="graph-type-note">
+              A parameter is a letter such as <code>a</code> or <code>b</code> that the class can drag.
+              Declare it here, then use it in an expression: <code>a*x^2 + b</code>.
+            </p>
+            {draft.definition.parameters.map((parameter, index) => (
+              <div className="graph-parameter-row" key={`${parameter.name}-${index}`}>
+                <label className="graph-inline-field is-compact">
+                  <span>Name</span>
+                  <input
+                    className="graph-text-input"
+                    value={parameter.name}
+                    onChange={(event) => patchParameter(index, { name: event.target.value })}
+                  />
+                </label>
+                <NumberField label="Start" compact value={parameter.value} onChange={(value) => patchParameter(index, { value })} />
+                <NumberField label="Min" compact value={parameter.min ?? -5} onChange={(min) => patchParameter(index, { min })} />
+                <NumberField label="Max" compact value={parameter.max ?? 5} onChange={(max) => patchParameter(index, { max })} />
+                <NumberField label="Step" compact value={parameter.step ?? 0.1} onChange={(step) => patchParameter(index, { step })} />
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => removeParameter(index)}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            {errorsFor('definition.parameters').length > 0 ? (
+              <p className="graph-field-error" role="alert">
+                {errorsFor('definition.parameters')[0].message}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={addParameter}
+              disabled={draft.definition.parameters.length >= 8}
+            >
+              + Add a parameter
+            </button>
+          </EditorSection>
         </div>
 
-        <div className="dialog-actions">
-          <button type="button" className="btn btn-secondary" onClick={onCancel}>
-            Cancel
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={errors.length > 0}>
-            {initialSpec ? 'Save changes' : 'Add to board'}
-          </button>
-        </div>
+        <aside className="editor-preview" aria-label="Preview">
+          <div className="editor-preview-head">
+            <h3>Preview</h3>
+            <div className="editor-preview-controls" role="group" aria-label="Preview zoom">
+              <button type="button" className="btn btn-ghost btn-xs" onClick={() => zoomPreview(1.25)}>
+                Zoom out
+              </button>
+              <button type="button" className="btn btn-ghost btn-xs" onClick={() => zoomPreview(0.8)}>
+                Zoom in
+              </button>
+              <button type="button" className="btn btn-ghost btn-xs" onClick={fitPreview}>
+                Fit
+              </button>
+            </div>
+          </div>
+          <div
+            className="editor-preview-frame"
+            ref={previewHost}
+            aria-busy={previewPending}
+            style={{ height: previewHeight }}
+          >
+            {previewPending ? (
+              <span className="editor-preview-status" role="status">
+                Updating preview…
+              </span>
+            ) : null}
+            <GraphCanvas
+              spec={previewDraft}
+              width={Math.max(240, previewWidth)}
+              height={previewHeight}
+              interactive
+              boardZoom={1}
+              onViewPreview={handlePreviewView}
+              onViewCommit={handlePreviewView}
+            />
+          </div>
+          <p className="graph-type-note">Drag to pan, scroll to zoom. You can also use the buttons above.</p>
+        </aside>
+      </div>
+
+      <div className="dialog-actions">
+        {errors.length > 0 ? (
+          <p className="graph-field-error" role="status">
+            Fix {errors.length === 1 ? 'the highlighted problem' : `${errors.length} problems`}{' '}
+            before saving.
+          </p>
+        ) : null}
+        <button type="button" className="btn btn-secondary" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={errors.length > 0}>
+          {initialSpec ? 'Save changes' : 'Add to board'}
+        </button>
+      </div>
     </form>
   )
 }
 
-interface NumberFieldProps {
-  label: string
-  value: number
-  onChange: (value: number) => void
-  compact?: boolean
-}
-
-/**
- * A numeric input that tolerates a half-typed value.
- *
- * `Number("")` is 0 and `Number("-")` is NaN, so binding straight to the parsed
- * number fights the teacher mid-keystroke. The field keeps its own text and only
- * reports a value once the text parses.
- */
-function NumberField({ label, value, onChange, compact = false }: NumberFieldProps) {
-  const [text, setText] = useState(String(value))
-  const [lastValue, setLastValue] = useState(value)
-
-  // Reset the draft when the value changes from outside (a template, a reset
-  // button). Adjusting during render is React's documented pattern for derived
-  // state; an effect would render one frame with the stale text.
-  if (value !== lastValue) {
-    setLastValue(value)
-    setText(String(value))
-  }
-
-  return (
-    <label className={compact ? 'graph-inline-field is-compact' : 'graph-inline-field'}>
-      <span>{label}</span>
-      <input
-        className="graph-text-input graph-number-input"
-        type="text"
-        inputMode="decimal"
-        value={text}
-        onChange={(event) => {
-          const next = event.target.value
-          setText(next)
-          const parsed = Number(next)
-          if (next.trim() !== '' && Number.isFinite(parsed)) onChange(parsed)
-        }}
-        aria-label={label}
-      />
-    </label>
-  )
-}
-
-function Toggle({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  onChange: (checked: boolean) => void
-}) {
-  return (
-    <label className="graph-inline-field graph-inline-check">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span>{label}</span>
-    </label>
-  )
-}

@@ -71,7 +71,6 @@ const render = (overrides: Record<string, unknown> = {}) =>
     onClearAllHighlights: noop,
     onAddEquation: noop,
     onAddGraph: noop,
-    onAddScene3D: noop,
     onToggleFocusMode: noop,
     ...overrides,
   } as never))

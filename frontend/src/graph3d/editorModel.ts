@@ -52,7 +52,7 @@ function nextColour(scene: Scene3DSpec): string {
  * looks like a bug.
  */
 export function createObject(kind: Object3DKind, index: number): SceneObject {
-  const id = `obj_${kind}_${index}_${Math.random().toString(36).slice(2, 8)}`
+  const id = newObjectId(kind, index)
   const style = {
     color: CURVE_COLORS[index % CURVE_COLORS.length],
     opacity: 1,
@@ -90,6 +90,11 @@ export function createObject(kind: Object3DKind, index: number): SceneObject {
   }
 }
 
+/** A fresh object id. Exported so a copy can be a new object rather than an alias. */
+export function newObjectId(kind: Object3DKind, index: number): string {
+  return `obj_${kind}_${index}_${Math.random().toString(36).slice(2, 8)}`
+}
+
 export function addObject(scene: Scene3DSpec, kind: Object3DKind): Scene3DSpec {
   const index = scene.definition.objects.length
   return {
@@ -107,6 +112,125 @@ export function removeObject(scene: Scene3DSpec, objectId: string): Scene3DSpec 
     definition: {
       ...scene.definition,
       objects: scene.definition.objects.filter((object) => object.id !== objectId),
+    },
+  }
+}
+
+/** "Surface" becomes "Surface copy"; an unnamed object stays unnamed. */
+export function copyObjectLabel(label: string | undefined): string {
+  const trimmed = (label ?? '').trim()
+  if (!trimmed) return ''
+  const suffix = ' copy'
+  const room = GRAPH3D_LIMITS.maxLabelChars - suffix.length
+  return `${trimmed.slice(0, Math.max(0, room))}${suffix}`
+}
+
+/**
+ * Copy an object directly below the original.
+ *
+ * The copy is a *different* object — new id, next palette colour, made visible —
+ * so editing it never changes the original, and it is refused at the eight-object
+ * limit instead of producing a scene the server would reject.
+ */
+export function duplicateObject(scene: Scene3DSpec, objectId: string): Scene3DSpec {
+  const objects = scene.definition.objects
+  if (objects.length >= GRAPH3D_LIMITS.maxObjectsPerScene) return scene
+  const index = objects.findIndex((object) => object.id === objectId)
+  if (index < 0) return scene
+  const source = objects[index]
+  const copy: SceneObject = {
+    ...structuredClone(source),
+    id: newObjectId(source.kind, objects.length),
+    label: copyObjectLabel(source.label),
+    visible: true,
+    style: { ...source.style, color: nextColour(scene) },
+  }
+  const next = [...objects]
+  next.splice(index + 1, 0, copy)
+  return { ...scene, definition: { ...scene.definition, objects: next } }
+}
+
+/** Move an object one place earlier (-1) or later (+1); no-ops at either end. */
+export function moveObject(
+  scene: Scene3DSpec,
+  objectId: string,
+  offset: -1 | 1,
+): Scene3DSpec {
+  const objects = scene.definition.objects
+  const index = objects.findIndex((object) => object.id === objectId)
+  const target = index + offset
+  if (index < 0 || target < 0 || target >= objects.length) return scene
+  const next = [...objects]
+  const [moved] = next.splice(index, 1)
+  next.splice(target, 0, moved)
+  return { ...scene, definition: { ...scene.definition, objects: next } }
+}
+
+/** Show or hide an object without removing it or its expression. */
+export function setObjectVisible(
+  scene: Scene3DSpec,
+  objectId: string,
+  visible: boolean,
+): Scene3DSpec {
+  return updateObject(scene, objectId, { visible })
+}
+
+/** True when this object's mathematics differs from a fresh default of its kind. */
+export function objectHasContent(object: SceneObject): boolean {
+  if ((object.label ?? '').trim()) return true
+  const base = createObject(object.kind, 0)
+  if (object.kind === 'surface' && base.kind === 'surface') {
+    return object.expression !== base.expression || object.domain.x.min !== base.domain.x.min ||
+      object.domain.x.max !== base.domain.x.max || object.domain.y.min !== base.domain.y.min ||
+      object.domain.y.max !== base.domain.y.max || object.resolution !== base.resolution
+  }
+  if (object.kind === 'plane' && base.kind === 'plane') {
+    return object.expression !== base.expression || object.domain.x.min !== base.domain.x.min ||
+      object.domain.x.max !== base.domain.x.max || object.domain.y.min !== base.domain.y.min ||
+      object.domain.y.max !== base.domain.y.max
+  }
+  if (object.kind === 'curve' && base.kind === 'curve') {
+    return object.x !== base.x || object.y !== base.y || object.z !== base.z ||
+      object.tRange.min !== base.tRange.min || object.tRange.max !== base.tRange.max ||
+      object.samples !== base.samples
+  }
+  if (object.kind === 'point' && base.kind === 'point') {
+    return object.x !== base.x || object.y !== base.y || object.z !== base.z
+  }
+  return true
+}
+
+/**
+ * Turn an existing object into another kind.
+ *
+ * Identity survives — same id, position, name, colour and visibility — because
+ * collaborators track objects by id. The mathematics is replaced with that kind's
+ * valid defaults, which is why the editor asks before calling this on an object
+ * that has content worth keeping (see `objectHasContent`).
+ */
+export function changeObjectKind(
+  scene: Scene3DSpec,
+  objectId: string,
+  kind: Object3DKind,
+): Scene3DSpec {
+  const objects = scene.definition.objects
+  const index = objects.findIndex((object) => object.id === objectId)
+  if (index < 0) return scene
+  const source = objects[index]
+  if (source.kind === kind) return scene
+  const replacement = createObject(kind, index)
+  const next: SceneObject = {
+    ...replacement,
+    id: source.id,
+    label: source.label,
+    visible: source.visible,
+    style: { ...source.style },
+  }
+  return {
+    ...scene,
+    definition: {
+      ...scene.definition,
+      objects: objects.map((object, i) => (i === index ? next : object)),
     },
   }
 }

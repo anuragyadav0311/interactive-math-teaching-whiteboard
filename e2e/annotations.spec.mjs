@@ -1093,8 +1093,20 @@ async function seedSession(page, webUrl, token) {
 }
 
 async function createSineGraph(page) {
-  await page.evaluate('window.__clickText("+ Graph")')
-  await page.waitFor('document.querySelector("dialog[open]") !== null', {
+  await page.evaluate(`(() => {
+    const b = document.querySelector('button[aria-label="Add graph"]')
+    if (b) b.click()
+  })()`)
+  await page.waitFor('document.querySelector(".add-graph-dialog[open]") !== null', {
+    label: 'the graph type picker',
+  })
+  // The option button also carries its hint text, so match by containment.
+  await page.evaluate(`(() => {
+    const b = Array.from(document.querySelectorAll('.add-graph-option'))
+      .find((node) => (node.textContent || '').includes('2D graph'))
+    if (b) b.click()
+  })()`)
+  await page.waitFor('document.querySelector("dialog[open] .graph-editor-surface") !== null', {
     label: 'the graph editor',
   })
   await page.evaluate('window.__clickText("Add to board")')
@@ -1115,7 +1127,28 @@ async function createSineGraph(page) {
   await page.waitFor('document.querySelector("dialog[open]") !== null', {
     label: 'the graph editor to reopen',
   })
-  await page.evaluate('window.__setValue("dialog input.graph-text-input", "sin(x)")')
+  // The Name field carries the same .graph-text-input class as the expression, so
+  // a class selector types into the label and leaves the default curve in place.
+  await page.evaluate(`window.__setValue('dialog input[id^="graph-expression-"]', 'sin(x)')`)
+  await page.evaluate('window.__clickText("Save changes")')
+  await sleep(500)
+  // A second open for the domain: the pan check moves the viewport outside the
+  // starting window, so the curve needs a domain wider than the default one.
+  await page.evaluate(`(() => {
+    const button = Array.from(document.querySelectorAll('button')).find(
+      (node) => node.getAttribute('aria-label') === 'Edit graph',
+    )
+    if (button) button.click()
+  })()`)
+  await page.waitFor('document.querySelector("dialog[open] .graph-editor-surface") !== null', {
+    label: 'the graph editor for the domain',
+  })
+  await page.evaluate(`(() => {
+    const section = document.querySelector('details[data-editor-section="Domain and range"]')
+    if (section) section.open = true
+    window.__setValue('input[aria-label="Domain from"]', '-50')
+    window.__setValue('input[aria-label="to"]', '50')
+  })()`)
   await page.evaluate('window.__clickText("Save changes")')
   await sleep(600)
 }

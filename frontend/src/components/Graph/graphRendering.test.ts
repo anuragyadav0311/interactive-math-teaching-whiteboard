@@ -225,9 +225,32 @@ describe('the editor', () => {
       h(GraphEditor, { open: true, initialSpec: null, onSave: noop, onClose: noop }),
     )
     expect(markup).toContain('y = f(x)')
-    expect(markup).toContain('Other graph types are not available yet')
+    // M8.U3 replaced the dead end ("other graph types are not available yet")
+    // with the way back to the picker, so the note now says where the type is
+    // fixed rather than that nothing else exists. The picker is only reachable
+    // from a saved graph's editor when the board offers it, hence no control here.
+    expect(markup).toContain('A saved graph keeps the type it was created with')
+    expect(markup).not.toContain('Change graph type')
     // No 3D, polar or implicit option is offered as if it existed.
     expect(markup).not.toContain('3D')
+    expect(markup).not.toContain('polar')
+  })
+
+  it('returns to the type picker instead of dead-ending a new graph', () => {
+    const onChangeType = vi.fn()
+    const markup = renderToStaticMarkup(
+      h(GraphEditor, {
+        open: true,
+        initialSpec: null,
+        onSave: noop,
+        onClose: noop,
+        onChangeType,
+      }),
+    )
+    // The 3D scene is reachable from the picker, so the editor may name it, but
+    // it still offers no polar or implicit plotting of its own.
+    expect(markup).toContain('← Change graph type')
+    expect(markup).toContain('Need a surface instead?')
     expect(markup).not.toContain('polar')
   })
 
@@ -268,7 +291,7 @@ describe('the editor', () => {
     const markup = renderToStaticMarkup(
       h(GraphEditor, { open: true, initialSpec: null, onSave: noop, onClose: noop }),
     )
-    expect(markup).toContain('graph-preview-frame')
+    expect(markup).toContain('editor-preview-frame')
     expect(markup).toContain('<svg')
   })
 })

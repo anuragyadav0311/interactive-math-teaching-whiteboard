@@ -79,7 +79,7 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
 
   // ---------------------------------------------------------- edit expression
   await openEditor(teacher)
-  await teacher.evaluate('window.__setValue("dialog input.graph-text-input", "sin(x)")')
+  await teacher.evaluate(`window.__setValue('dialog input[id^="graph-expression-"]', 'sin(x)')`)
   await teacher.evaluate('window.__clickText("Save changes")')
   await teacher.waitFor(
     'window.__graphCards().some((card) => (card.summary || "").includes("sin"))',
@@ -89,13 +89,57 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
 
   // --------------------------------------------------- domain and parameters
   await openEditor(teacher)
-  await teacher.evaluate('window.__setValue(\'input[aria-label="x minimum"]\', "-4")')
-  await teacher.evaluate('window.__setValue(\'input[aria-label="x maximum"]\', "4")')
+  await teacher.evaluate(`
+    (() => {
+      const section = document.querySelector('details[data-editor-section="Domain and range"]')
+      if (section) section.open = true
+      window.__setValue('input[aria-label="Domain from"]', '-4')
+      window.__setValue('input[aria-label="to"]', '4')
+    })()
+  `)
+  // The save runs in its own evaluation: a click in the same task would still be
+  // holding the draft from the render before the two inputs were set, and the
+  // editor would close having re-saved the unchanged domain.
   await teacher.evaluate('window.__clickText("Save changes")')
-  const afterDomain = await teacher.evaluate(
-    'document.querySelector("dialog") === null || !document.querySelector("dialog").open',
+  const editorClosed = 'document.querySelector("dialog[open] .graph-editor-surface") === null'
+  let afterDomain = false
+  const closeDeadline = Date.now() + 10_000
+  while (Date.now() < closeDeadline) {
+    afterDomain = await teacher.evaluate(editorClosed)
+    if (afterDomain) break
+    await sleep(120)
+  }
+  // `definition.domain` is the authoring interval, not a clip: the sampler draws
+  // the visible window (`graph/sampler.ts`), and Fit is defined as the whole
+  // declared domain across. A [-4, 4] domain therefore shows up as a card framed
+  // around it, not as a curve cropped inside the old [-10, 10] window.
+  await teacher.evaluate(`
+    (() => {
+      const button = document.querySelector('button[aria-label="Fit graph to its curves"]')
+      if (button) button.click()
+    })()
+  `)
+  const plotLabel = `document.querySelector('[data-graph-id] .graph-canvas-svg')?.getAttribute('aria-label') || ''`
+  const readWindow = (label) => {
+    // The label ends in a full stop, so the number pattern must not eat a trailing dot.
+    const match = /x from (-?\d+(?:\.\d+)?) to (-?\d+(?:\.\d+)?)/.exec(label)
+    return match ? [Number(match[1]), Number(match[2])] : null
+  }
+  let label = ''
+  let framed = null
+  const framedDeadline = Date.now() + 10_000
+  while (Date.now() < framedDeadline) {
+    label = await teacher.evaluate(plotLabel)
+    framed = readWindow(label)
+    if (framed && framed[1] - framed[0] < 12 && Math.abs(framed[0] + framed[1]) < 1) break
+    await sleep(150)
+  }
+  const span = framed ? framed[1] - framed[0] : null
+  report.check(
+    'change the domain',
+    afterDomain === true && typeof span === 'number' && span < 12,
+    `${afterDomain ? 'editor closed' : 'editor still open'}; Fit frames the plot at ${label || '?'} for a [-4, 4] domain`,
   )
-  report.check('change the domain', afterDomain === true, 'editor closed after saving x ∈ [-4, 4]')
 
   const parameterBefore = await paramValue(teacher)
   const parameterChanged = await teacher.evaluate(`
@@ -195,17 +239,33 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
   // ----------------------------------------------- explicit curve restrictions
   await openEditor(teacher)
   await teacher.evaluate(`
-    window.__setValue('dialog input.graph-text-input', 'a*sin(x)')
+    window.__setValue('dialog input[id^="graph-expression-"]', 'a*sin(x)')
     Array.from(document.querySelectorAll('dialog label'))
-      .find((label) => label.textContent.trim() === 'Restrict x range').querySelector('input').click()
+      .find((label) => label.textContent.trim() === 'Restrict this curve to an x interval').querySelector('input').click()
   `)
-  await teacher.waitFor(`document.querySelector('input[aria-label="Restricted x minimum"]') !== null`)
+  await teacher.waitFor(`document.querySelector('input[aria-label="x from"]') !== null`)
   await teacher.evaluate(`
-    window.__setValue('input[aria-label="Restricted x minimum"]', '-2')
-    window.__setValue('input[aria-label="Restricted x maximum"]', '2')
-    window.__clickText('+ Add function')
+    window.__setValue('input[aria-label="x from"]', '-2')
+    window.__setValue('input[aria-label="x to"]', '2')
   `)
-  await teacher.waitFor('document.querySelectorAll("dialog .graph-expression-input").length === 2')
+  // Adding the next function runs in its own evaluation: a click in the same task
+  // would append to the draft from before the restriction was typed, and the
+  // restriction would be dropped on the way in.
+  await teacher.evaluate('window.__clickText("+ Add another function")')
+  await teacher.waitFor('document.querySelectorAll("dialog input[id^=\\"graph-expression-\\"]").length === 2')
+  // The control curve must fill the window whatever its vertical extent is, so it
+  // is a sine rather than the default y = x, which a tight Fit crops at the edges.
+  await teacher.evaluate(`
+    (() => {
+      const input = Array.from(document.querySelectorAll('dialog input[id^="graph-expression-"]'))[1]
+      if (!input) return false
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      setter.call(input, 'sin(x)')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+      return true
+    })()
+  `)
   await teacher.evaluate('window.__clickText("Save changes")')
 
   const restrictedPlot = `(() => {
@@ -343,8 +403,23 @@ async function waitForGraphCount(page, count, timeoutMs = 20_000) {
 }
 
 async function createGraphWithParameters(page) {
-  await page.evaluate('window.__clickText("+ Graph")')
-  await page.waitFor('document.querySelector("dialog[open]") !== null', {
+  // One entry point since M8.U3: the toolbar button opens the type picker, and
+  // the picker opens the 2D editor. The editor is told apart from the picker by
+  // its own surface class, because both are titled "Add graph".
+  await page.evaluate(`(() => {
+    const b = document.querySelector('button[aria-label="Add graph"]')
+    if (b) b.click()
+  })()`)
+  await page.waitFor('document.querySelector(".add-graph-dialog[open]") !== null', {
+    label: 'the graph type picker',
+  })
+  // The option button also carries its hint text, so match by containment.
+  await page.evaluate(`(() => {
+    const b = Array.from(document.querySelectorAll('.add-graph-option'))
+      .find((node) => (node.textContent || '').includes('2D graph'))
+    if (b) b.click()
+  })()`)
+  await page.waitFor('document.querySelector("dialog[open] .graph-editor-surface") !== null', {
     label: 'the graph editor',
   })
   // The template supplies a graph with real parameters, so the parameter
@@ -374,7 +449,7 @@ function paramValue(page) {
 function clickAriaPrefix(page, prefix) {
   return page.evaluate(`
     (() => {
-      const button = Array.from(document.querySelectorAll('button')).find((node) =>
+      const button = Array.from(document.querySelectorAll('[data-graph-id] button')).find((node) =>
         (node.getAttribute('aria-label') || '').startsWith(${JSON.stringify(prefix)}))
       if (!button || button.disabled) return null
       const label = button.getAttribute('aria-label')
@@ -538,13 +613,13 @@ async function produceStaleConflict(stack, teacherPage, roomCode, graphId, teach
   // The second tab goes deaf, then the first tab moves the graph forward.
   await stale.evaluate('window.__dropIncoming = true')
   await openEditor(teacherPage)
-  await teacherPage.evaluate('window.__setValue("dialog input.graph-text-input", "cos(x)")')
+  await teacherPage.evaluate(`window.__setValue('dialog input[id^="graph-expression-"]', 'cos(x)')`)
   await teacherPage.evaluate('window.__clickText("Save changes")')
   await sleep(800)
 
   // Now the deaf tab saves on top of the revision it still believes in.
   await openEditor(stale)
-  await stale.evaluate('window.__setValue("dialog input.graph-text-input", "tan(x)")')
+  await stale.evaluate(`window.__setValue('dialog input[id^="graph-expression-"]', 'tan(x)')`)
   await stale.evaluate('window.__clickText("Save changes")')
 
   const visible = await stale
