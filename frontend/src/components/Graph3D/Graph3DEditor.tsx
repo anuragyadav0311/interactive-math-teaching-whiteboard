@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { HelpTip } from '../ui/HelpTip.tsx'
 import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from '../../graph3d/limits.ts'
 import {
   KIND_HINT,
@@ -267,7 +268,7 @@ function Graph3DEditorForm({
                 onClick={() => addKind(card.kind)}
                 disabled={!canAddKind(card.kind)}
               >
-                <KindArt kind={card.kind} />
+                <KindArt art={card.kind === 'surface' ? 'surface' : card.kind} />
                 <span className="editor-choice-name">{card.label}</span>
                 <span className="editor-choice-formula">{card.formula}</span>
                 <span className="editor-choice-hint">{card.description}</span>
@@ -287,7 +288,7 @@ function Graph3DEditorForm({
                 onClick={() => addTemplate(template)}
                 disabled={!canAddKind(template.kind)}
               >
-                <KindArt kind={template.kind} />
+                <KindArt art={TEMPLATE_ART[template.id] ?? 'surface'} />
                 <span className="editor-choice-name">{template.label}</span>
                 <span className="editor-choice-formula">{template.description}</span>
               </button>
@@ -338,10 +339,13 @@ function Graph3DEditorForm({
                 {objectCount}/{GRAPH3D_LIMITS.maxObjectsPerScene}
               </span>
             </legend>
-            <p className="graph-type-note">
-              Every object is editable and independent. Hide one to check a result, duplicate one to
-              compare two values.
-            </p>
+            <div className="editor-object-help">
+              <HelpTip label="About scene objects">
+                Every object is editable and independent. Hide one to check a result, duplicate one
+                to compare two values. Objects share the camera and the range, so what you compare
+                is comparable.
+              </HelpTip>
+            </div>
 
             {objects.map((object, index) => (
               <ObjectCard
@@ -382,7 +386,7 @@ function Graph3DEditorForm({
                       onClick={() => addKind(card.kind)}
                       disabled={!canAddKind(card.kind)}
                     >
-                      <KindArt kind={card.kind} />
+                      <KindArt art={card.kind === 'surface' ? 'surface' : card.kind} />
                       <span className="editor-choice-name">{card.label}</span>
                       <span className="editor-choice-formula">{card.formula}</span>
                     </button>
@@ -1160,8 +1164,67 @@ function ExpressionField({
 }
 
 /** Small drawings for the object picker — shape first, name second. */
-function KindArt({ kind }: { kind: Object3DKind }) {
-  if (kind === 'surface') {
+type ChoiceArt = 'surface' | 'bowl' | 'wave' | 'curve' | 'helix' | 'point' | 'plane'
+
+/** A template is a named shape, so it gets that shape's drawing. */
+const TEMPLATE_ART: Record<string, ChoiceArt> = {
+  paraboloid: 'bowl',
+  wave: 'wave',
+  helix: 'helix',
+  plane: 'plane',
+}
+
+/**
+ * Each surface is drawn as itself: a bowl for a paraboloid, a rippled sheet for
+ * a wave, a spring for a helix. Templates used to share one generic surface
+ * picture, which asked the reader to trust the label instead of the shape.
+ */
+function KindArt({ art }: { art: ChoiceArt }) {
+  if (art === 'bowl') {
+    return (
+      <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
+        <g fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="0.9">
+          <path d="M38 40h124M100 52V6M60 46 140 18" />
+        </g>
+        <g fill="none" stroke="currentColor" strokeWidth="1.5">
+          <ellipse cx="100" cy="19" rx="42" ry="11" />
+          <ellipse cx="100" cy="25" rx="29" ry="7.5" strokeOpacity="0.65" />
+          <ellipse cx="100" cy="30" rx="15" ry="4" strokeOpacity="0.65" />
+          <path d="M58 19c0 12 19 21 42 21s42-9 42-21" strokeOpacity="0.85" />
+          <path d="M100 34v5" strokeOpacity="0.5" />
+        </g>
+      </svg>
+    )
+  }
+  if (art === 'wave') {
+    return (
+      <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
+        <g fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+          <path d="M44 33c10-13 20-13 30 0s20 13 30 0 20-13 30 0 20 13 22 4" />
+          <path d="M46 42c10-13 20-13 30 0s20 13 30 0 20-13 30 0 18 12 20 3" strokeOpacity="0.5" />
+          <path d="M48 24c10-13 20-13 30 0s20 13 30 0 20-13 30 0 18 12 20 3" strokeOpacity="0.32" />
+          <g strokeOpacity="0.18" strokeWidth="1">
+            <path d="M48 24 46 42M78 24 74 41M108 24 108 42M138 24 140 41" />
+          </g>
+        </g>
+      </svg>
+    )
+  }
+  if (art === 'helix') {
+    return (
+      <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
+        <path d="M100 52V5" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1" />
+        <g fill="none" stroke="currentColor" strokeWidth="1.5">
+          <ellipse cx="100" cy="44" rx="28" ry="7" />
+          <ellipse cx="100" cy="34" rx="24" ry="6" strokeOpacity="0.85" />
+          <ellipse cx="100" cy="24" rx="20" ry="5" strokeOpacity="0.7" />
+          <ellipse cx="100" cy="15" rx="16" ry="4" strokeOpacity="0.55" />
+          <path d="M124 41c7-8 7-16 0-24" strokeOpacity="0.4" />
+        </g>
+      </svg>
+    )
+  }
+  if (art === 'surface') {
     return (
       <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
         <g fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="0.8">
@@ -1172,7 +1235,7 @@ function KindArt({ kind }: { kind: Object3DKind }) {
       </svg>
     )
   }
-  if (kind === 'curve') {
+  if (art === 'curve') {
     return (
       <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
         <g stroke="currentColor" strokeOpacity="0.25" strokeWidth="0.9" fill="none">
@@ -1188,7 +1251,7 @@ function KindArt({ kind }: { kind: Object3DKind }) {
       </svg>
     )
   }
-  if (kind === 'point') {
+  if (art === 'point') {
     return (
       <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
         <g stroke="currentColor" strokeOpacity="0.3" strokeWidth="1" fill="none">
@@ -1199,6 +1262,7 @@ function KindArt({ kind }: { kind: Object3DKind }) {
       </svg>
     )
   }
+  // The plane, drawn last so an unknown kind still gets a picture.
   return (
     <svg className="editor-choice-art" viewBox="0 0 200 56" aria-hidden="true" focusable="false">
       <path d="M56 38 96 18l48 10-40 20Z" fill="currentColor" fillOpacity="0.12" stroke="currentColor" strokeWidth="1.6" />

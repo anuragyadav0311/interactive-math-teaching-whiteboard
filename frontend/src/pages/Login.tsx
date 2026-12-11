@@ -3,6 +3,7 @@ import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { navigateTo } from '../router/routes.ts'
 import { useClassroom } from '../store/useClassroom.ts'
+import { Icon } from '../components/ui/Icon.tsx'
 
 export function LoginPage() {
   const {
@@ -181,8 +182,8 @@ export function LoginPage() {
                   />
                   {nameField.error ? (
                     <p id="auth-name-error" className="field-error">
-                      <span role="img" aria-label="Error">
-                        ⚠
+                      <span className="field-error-icon">
+                        <Icon name="warning" size={14} title="Error" />
                       </span>{' '}
                       {nameField.error}
                     </p>
@@ -218,8 +219,8 @@ export function LoginPage() {
                 />
                 {emailField.error ? (
                   <p id="auth-email-error" className="field-error">
-                    <span role="img" aria-label="Error">
-                      ⚠
+                    <span className="field-error-icon">
+                      <Icon name="warning" size={14} title="Error" />
                     </span>{' '}
                     {emailField.error}
                   </p>
@@ -266,8 +267,8 @@ export function LoginPage() {
                 />
                 {passwordField.error ? (
                   <p id="auth-password-error" className="field-error">
-                    <span role="img" aria-label="Error">
-                      ⚠
+                    <span className="field-error-icon">
+                      <Icon name="warning" size={14} title="Error" />
                     </span>{' '}
                     {passwordField.error}
                   </p>

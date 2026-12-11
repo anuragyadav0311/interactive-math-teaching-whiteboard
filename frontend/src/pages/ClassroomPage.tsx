@@ -87,6 +87,7 @@ import {
   removeGraph,
 } from '../store/graphs.ts'
 import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
+import { Icon } from '../components/ui/Icon.tsx'
 import { withNextRevision } from '../graph3d/editorModel.ts'
 import type { SceneCamera } from '../graph3d/spec.ts'
 import type { Scene3DSpec } from '../graph3d/spec.ts'
@@ -2772,8 +2773,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                   />
                   {nameField.error ? (
                     <p id="missing-room-name-error" className="field-error">
-                      <span role="img" aria-label="Error">
-                        ⚠
+                      <span className="field-error-icon">
+                        <Icon name="warning" size={14} title="Error" />
                       </span>{' '}
                       {nameField.error}
                     </p>

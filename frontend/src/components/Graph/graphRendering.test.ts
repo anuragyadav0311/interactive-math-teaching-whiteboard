@@ -77,7 +77,13 @@ function cardMarkup(spec: GraphSpec, canWrite: boolean, selected = false): strin
 }
 
 function pathCount(markup: string): number {
-  return (markup.match(/<path /g) ?? []).length
+  // The card chrome now carries vector icons, so the count has to be scoped to
+  // the plot itself: otherwise a curve count would follow the number of icons.
+  const start = markup.indexOf('class="graph-canvas-svg"')
+  if (start === -1) return 0
+  const end = markup.indexOf('</svg>', start)
+  const plot = markup.slice(start, end === -1 ? undefined : end)
+  return (plot.match(/<path /g) ?? []).length
 }
 
 describe('a writer sees a complete, editable card', () => {

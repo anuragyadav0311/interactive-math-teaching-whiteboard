@@ -47,6 +47,46 @@
   --equation-ink: #111827;
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow-panel: 0 12px 28px rgba(15, 23, 42, 0.14);
+  --shadow-popover: 0 10px 24px rgba(15, 23, 42, 0.16);
+  /* Focus ring: a 3px accent ring on light surfaces. */
+  --focus-ring: #4f46e5;
+
+  /* ---- Design scale -----------------------------------------------------
+     One five-step type scale, an 8px spacing rhythm, two radii and two
+     elevations. Chrome, cards and editors resolve sizes through these, so a
+     new control cannot invent a font size or a gap of its own. */
+  --font-ui: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  /* Chrome control sizes. The 44px minimum touch target is reached with
+     padding on the touch-first surfaces, not by enlarging the icon. */
+  --control-xs: 26px;
+  --control-sm: 32px;
+  --control-md: 36px;
+  --control-lg: 40px;
+  --ease-out: cubic-bezier(0.22, 0.8, 0.28, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
   color-scheme: light;
 }
 
@@ -87,6 +127,10 @@
   --ok-border: #14532d;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-panel: 0 12px 28px rgba(0, 0, 0, 0.55);
+  --shadow-popover: 0 10px 24px rgba(0, 0, 0, 0.62);
+  /* The light accent ring is only 2.4:1 against the dark page, so dark mode
+     needs its own ring colour to stay visible on every surface. */
+  --focus-ring: #a5b4fc;
   color-scheme: dark;
 }
 
@@ -829,14 +873,16 @@
 }
 
 .classroom-header {
-  min-block-size: 64px;
+  /* One compact bar: the board is the product, so the chrome above it gets
+     56px and never wraps into a second row on a laptop. */
+  min-block-size: 56px;
   flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
-  padding: 8px 18px;
+  gap: var(--space-2) var(--space-3);
+  padding: 6px 14px;
   border-block-end: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -847,8 +893,81 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-inline-size: 0;
+}
+
+/* Save state + socket state read as one instrument, divided by a hairline. */
+.header-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+}
+
+.header-status > * + * {
+  padding-inline-start: var(--space-2);
+  border-inline-start: 1px solid var(--border-soft);
+}
+
+.roster-toggle-chevron {
+  color: var(--text-muted);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.roster-toggle.is-open .roster-toggle-chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roster-toggle-chevron {
+    transition: none;
+  }
+}
+
+/* ---- Chrome compaction (M8.R3) -----------------------------------------
+   The header is a status strip, not a toolbar: 32px controls on a pointer
+   device, back to the 44px touch target where the pointer is a finger. The
+   pills inside `.header-status` drop their own borders so the cluster reads as
+   one instrument rather than three stacked capsules. */
+.btn-sm {
+  min-block-size: 32px;
+  padding-inline: 10px;
+  font-size: var(--text-sm);
+  border-radius: var(--radius-sm);
+}
+
+.header-status .sync-status-pill,
+.header-status .lesson-save-pill {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+}
+
+.access-badge {
+  padding: 3px 9px;
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+}
+
+.access-badge-write {
+  border-color: var(--ok-border);
+}
+
+.access-badge-view {
+  border-color: var(--warn-border);
+}
+
+@media (pointer: coarse) {
+  .btn-sm {
+    min-block-size: 44px;
+    padding-inline: 14px;
+  }
 }
 
 /* M4: session controls sit behind a labelled disclosure instead of competing
@@ -903,10 +1022,172 @@
 }
 
 /* M4: visible keyboard focus on every interactive surface. `:where()` keeps
-   specificity at zero so component rules can still override it. */
+   specificity at zero so component rules can still override it. The ring comes
+   from a token so dark mode can raise its contrast. */
 :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
-  outline: 3px solid #4f46e5;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* ---- Icon family and shared chrome controls ----------------------------
+   One stroke weight, one optical alignment. `.icon-btn` is the single
+   icon-only control used by the classroom header, the graph cards and the
+   editors, so hover, pressed, disabled and focus states look the same
+   everywhere instead of being redefined per component. */
+.icon {
+  flex: 0 0 auto;
+  display: block;
+  pointer-events: none;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--control-sm);
+  block-size: var(--control-sm);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--surface-muted-2);
+  color: var(--text);
+}
+
+.icon-btn:active:not(:disabled) {
+  background: var(--surface-muted-2);
+  color: var(--text-strong);
+}
+
+.icon-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.icon-btn[aria-pressed='true'],
+.icon-btn.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.icon-btn.is-danger:hover:not(:disabled) {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+/* Contextual menu: the shared popover used where a control row would
+   otherwise grow past the card it belongs to. */
+.menu-popover {
+  position: absolute;
+  z-index: 40;
+  min-inline-size: 196px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.menu-popover.align-end {
+  inset-inline-end: 0;
+}
+
+.menu-popover.align-start {
+  inset-inline-start: 0;
+}
+
+.menu-slot {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-item-label {
+  flex: 1 1 auto;
+}
+
+.menu-check {
+  color: var(--accent-ink);
+}
+
+.icon-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--control-md);
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.menu-item:hover:not(:disabled) {
+  background: var(--surface-muted-2);
+}
+
+.menu-item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.menu-item.is-danger {
+  color: var(--danger-ink);
+}
+
+.menu-item.is-danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+.menu-item .icon {
+  color: var(--text-muted);
+}
+
+.menu-separator {
+  block-size: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn {
+    transition: none;
+  }
 }
 
 /* Skip link: hidden until focused, then pinned where a sighted keyboard user
@@ -1474,6 +1755,126 @@ body .welcome-screen-decor-hint {
 
 .color-swatch-btn.is-selected {
   border-color: var(--text);
+}
+
+/* ---- Curve colour picker (M8.R3 §4) ------------------------------------
+   One chip per curve opens the palette; the swatches live in a single
+   non-wrapping row, so eight colours can no longer stack into four rows and
+   push the expression field off the screen. */
+.curve-colour {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.colour-trigger {
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.colour-trigger:hover {
+  border-color: var(--border-strong);
+}
+
+.colour-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.colour-dot {
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.18);
+}
+
+.colour-popover {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.colour-popover .color-swatch-btn {
+  inline-size: 26px;
+  block-size: 26px;
+  color: #fff;
+}
+
+.colour-popover .color-swatch-btn .icon {
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.55));
+}
+
+/* Help button + popover: background explanation lives here instead of in a
+   paragraph above the control. */
+.help-tip {
+  position: relative;
+  display: inline-flex;
+}
+
+.help-tip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.help-tip-btn:hover {
+  background: var(--surface-muted-2);
+  color: var(--text);
+}
+
+.help-tip-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.help-tip-popover {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  inline-size: min(280px, 70vw);
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* The expression is the thing being written, so it gets the largest type in the
+   editor and a monospace face that keeps exponents and signs aligned. */
+.graph-curve-main .graph-text-input {
+  block-size: var(--control-lg);
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 .color-swatch-dot {
@@ -3056,6 +3457,50 @@ body .welcome-screen-decor-hint {
   color: var(--accent-ink);
 }
 
+/* Icon rail (M8.R3 §3): one square target per camera action, so a row of
+   fifteen labelled buttons becomes a single line that fits inside the card
+   instead of wrapping over the plot. The 44px minimum is restored where the
+   pointer is a finger. */
+.graph-mini-btn.is-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 26px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.graph-mini-btn.is-icon:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.graph-mini-btn.is-icon[aria-pressed='true'] {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.graph-card-header {
+  gap: var(--space-2);
+  padding-block-end: 2px;
+}
+
+.graph-card-actions {
+  gap: 2px;
+}
+
+@media (pointer: coarse) {
+  .graph-mini-btn.is-icon {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}
+
 /*
  * Stale-revision conflict strip.
  *
@@ -3103,6 +3548,9 @@ body .welcome-screen-decor-hint {
 
 .graph-zoom-btn {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   inline-size: 22px;
   block-size: 22px;
   padding: 0;
@@ -3867,9 +4315,12 @@ body .welcome-screen-decor-hint {
 .graph-preview-frame {
   height: 280px;
   border: 1px solid var(--border-soft);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
-  background: #ffffff;
+  /* The live preview is part of the page, so it follows the page surface. The
+     plot's own paper stays light because the renderer draws axis labels in ink
+     on it and exports come out of the same painting. */
+  background: var(--surface);
 }
 
 /* --- Graph editor shell (M8.U3) --------------------------------------------
@@ -4120,56 +4571,111 @@ body .welcome-screen-decor-hint {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 12px;
-  border: 1px solid var(--border-soft);
-  border-radius: 12px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text-strong);
   text-align: start;
   cursor: pointer;
   transition:
-    border-color 150ms ease,
-    background 150ms ease;
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
-.editor-choice:hover {
+.editor-choice:hover:not(:disabled) {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 
+.editor-choice:active:not(:disabled) {
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
 .editor-choice:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.editor-choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .editor-choice.is-selected {
   border-color: var(--accent);
+  background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .editor-choice-art {
   width: 100%;
-  height: 56px;
+  height: 60px;
   color: var(--accent-ink);
 }
 
 .editor-choice-name {
-  font-size: 0.86rem;
+  font-size: var(--text-sm);
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .editor-choice-formula {
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.75rem;
-  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text);
 }
 
 .editor-choice-hint {
-  font-size: 0.72rem;
-  line-height: 1.45;
+  font-size: var(--text-2xs);
+  line-height: var(--leading-normal);
   color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-choice {
+    transition: none;
+  }
+}
+
+/* Reserved for the objects help button: it sits on its own line so the hint
+   does not compete with the object cards. */
+.editor-object-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-end: var(--space-1);
+}
+
+/* Error lines lead with the warning icon from the shared family, aligned to the
+   first line of the message rather than to the middle of a wrapped block. */
+.field-error-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: var(--space-1);
+  color: inherit;
+  vertical-align: -2px;
+}
+
+/* Dark-mode form fields (M8.R3 §1). These kept a hardcoded white background,
+   so in dark mode a light text colour landed on white. They follow the theme
+   now, and keep the accent ring for keyboard focus. */
+.graph3d-cross-controls input,
+.graph-math-field select,
+.graph-math-field input[type='number'] {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.graph3d-cross-controls input:focus-visible,
+.graph-math-field select:focus-visible,
+.graph-math-field input[type='number']:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .editor-template-row {
@@ -4460,9 +4966,11 @@ body .welcome-screen-decor-hint {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
-  background: #ffffff;
+  /* The 3D scene paints its own background through the renderer, so this is
+     only the letterbox behind the canvas and must follow the theme. */
+  background: var(--surface-muted);
 }
 
 .graph3d-viewport {

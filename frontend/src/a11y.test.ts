@@ -52,7 +52,14 @@ describe('focus visibility', () => {
     expect(flat).toContain(
       ":where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible",
     )
-    expect(css).toContain('outline: 3px solid #4f46e5')
+    // The ring colour is a token so dark mode can raise it: the light accent is
+    // only 2.4:1 against the dark page. Both themes must define it.
+    expect(css).toContain('outline: 3px solid var(--focus-ring)')
+    const roots = [...css.matchAll(/(:root|\[data-theme='dark'])\s*\{([\s\S]*?)\n\}/g)]
+    expect(roots.length).toBeGreaterThanOrEqual(2)
+    for (const [, selector, body] of roots) {
+      expect(body, `${selector} defines --focus-ring`).toMatch(/--focus-ring:\s*#[0-9a-f]{6}/)
+    }
   })
 
   it('keeps the skip link off-screen until it is focused', () => {

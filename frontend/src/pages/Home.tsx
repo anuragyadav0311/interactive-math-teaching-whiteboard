@@ -9,6 +9,7 @@ import { extractInviteToken } from '../store/classroomStore.ts'
 import { parseDomainList } from '../store/joinPolicy.ts'
 import type { JoinDomainPolicy } from '../types/classroom.ts'
 import { useClassroom } from '../store/useClassroom.ts'
+import { Icon } from '../components/ui/Icon.tsx'
 
 interface HomePageProps {
   prefillJoinCode?: string
@@ -206,8 +207,8 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                   />
                   {titleProps.error ? (
                     <p id="create-title-error" className="field-error">
-                      <span role="img" aria-label="Error">
-                        ⚠
+                      <span className="field-error-icon">
+                        <Icon name="warning" size={14} title="Error" />
                       </span>{' '}
                       {titleProps.error}
                     </p>
@@ -348,8 +349,8 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                 />
                 {joinCodeProps.error ? (
                   <p id="join-code-error" className="field-error">
-                    <span role="img" aria-label="Error">
-                      ⚠
+                    <span className="field-error-icon">
+                      <Icon name="warning" size={14} title="Error" />
                     </span>{' '}
                     {joinCodeProps.error}
                   </p>
@@ -385,8 +386,8 @@ export function HomePage({ prefillJoinCode = '', isJoinLanding = false }: HomePa
                   />
                   {joinNameProps.error ? (
                     <p id="join-name-error" className="field-error">
-                      <span role="img" aria-label="Error">
-                        ⚠
+                      <span className="field-error-icon">
+                        <Icon name="warning" size={14} title="Error" />
                       </span>{' '}
                       {joinNameProps.error}
                     </p>

@@ -24,6 +24,7 @@ import type {
 import type { HighlightStroke } from '../../types/board.ts'
 import { GraphAnnotationLayer } from './GraphAnnotationLayer.tsx'
 import { GraphCanvas } from './GraphCanvas.tsx'
+import { Icon } from '../ui/Icon.tsx'
 import {
   GraphBoundsHandles,
   GraphConstructionReadouts,
@@ -477,15 +478,22 @@ export function GraphCard({
           onLostPointerCapture={finishDrag}
           onKeyDown={nudge}
         >
-          <span aria-hidden="true">⠿</span>
-          <span className="graph-card-summary">{summary}</span>
+          <Icon name="grip" size={13} />
+          <span className="graph-card-summary" title={summary}>{summary}</span>
         </button>
 
         {canWrite ? (
           <div className="graph-card-actions">
+            {/*
+              One square target per action, in the order they are reached while
+              reading a graph: frame it, share or rejoin the room's window, make
+              it bigger, then the maths and the object's own lifecycle. Labels
+              stay in the accessible name and in the tooltip, so nothing here is
+              discoverable only by its picture.
+            */}
             <button
               type="button"
-              className="graph-mini-btn"
+              className="graph-mini-btn is-icon"
               title={
                 viewRangeMode(spec.view) === 'fixed'
                   ? 'This card has a fixed range; edit the bounds in the graph editor to change it'
@@ -495,7 +503,7 @@ export function GraphCard({
               disabled={viewRangeMode(spec.view) === 'fixed'}
               onClick={fitToCurves}
             >
-              Fit
+              <Icon name="fit" size={15} />
             </button>
             {/*
               Panning and Fit are local, so the room only sees a window when the
@@ -505,62 +513,62 @@ export function GraphCard({
             {canShareView && onShareView ? (
               <button
                 type="button"
-                className="graph-mini-btn"
+                className="graph-mini-btn is-icon"
                 title="Show this window to everyone in the room"
                 aria-label="Share graph view with the room"
                 onClick={() => onShareView(spec.id)}
               >
-                Share view
+                <Icon name="share" size={15} />
               </button>
             ) : null}
             {detachedFromSharedView && onFollowView ? (
               <button
                 type="button"
-                className="graph-mini-btn"
+                className="graph-mini-btn is-icon"
                 title="Return to the window the host shared"
                 aria-label="Follow the shared graph view"
                 onClick={() => onFollowView(spec.id)}
               >
-                Follow
+                <Icon name="follow" size={15} />
               </button>
             ) : null}
             <button
               type="button"
-              className="graph-mini-btn"
+              className="graph-mini-btn is-icon"
               title="Expand the graph to fill the screen"
               aria-label="Expand the 2D graph to fill the screen"
               aria-pressed={expanded}
               onClick={() => setExpanded((open) => !open)}
             >
-              Expand
+              <Icon name={expanded ? 'collapse' : 'expand'} size={15} />
             </button>
             <button
               type="button"
-              className="graph-mini-btn"
+              className="graph-mini-btn is-icon"
               title="Mathematical constructions: integrals, areas, tangents, Riemann sums"
               aria-label="Math tools"
               aria-expanded={mathOpen}
               onClick={() => setMathOpen((open) => !open)}
             >
-              Math
+              <Icon name="function" size={15} />
             </button>
             <button
               type="button"
-              className="graph-mini-btn"
+              className="graph-mini-btn is-icon"
               title="Edit graph"
               aria-label="Edit graph"
               onClick={() => onEdit(spec.id)}
             >
-              Edit
+              <Icon name="pencil" size={15} />
             </button>
             <button
               type="button"
-              className="graph-mini-btn is-danger"
+              className="graph-mini-btn is-icon is-danger"
               title="Delete graph"
               aria-label="Delete graph"
               onClick={() => onDelete(spec.id)}
             >
-              ✕
+              <Icon name="trash" size={15} />
             </button>
             {/*
               Edits to the graph object itself (move, resize, definition) keep
@@ -568,23 +576,23 @@ export function GraphCard({
             */}
             <button
               type="button"
-              className="graph-mini-btn"
+              className="graph-mini-btn is-icon"
               title={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Nothing to undo'}
               aria-label={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Undo graph edit'}
               disabled={!canUndo}
               onClick={onUndo}
             >
-              ↶
+              <Icon name="undo" size={15} />
             </button>
             <button
               type="button"
-              className="graph-mini-btn"
+              className="graph-mini-btn is-icon"
               title={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Nothing to redo'}
               aria-label={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Redo graph edit'}
               disabled={!canRedo}
               onClick={onRedo}
             >
-              ↷
+              <Icon name="redo" size={15} />
             </button>
           </div>
         ) : null}
@@ -623,7 +631,7 @@ export function GraphCard({
               title="Zoom in"
               onClick={() => zoomBy(0.8)}
             >
-              +
+              <Icon name="plus" size={14} />
             </button>
             <button
               type="button"
@@ -632,7 +640,7 @@ export function GraphCard({
               title="Zoom out"
               onClick={() => zoomBy(1.25)}
             >
-              −
+              <Icon name="minus" size={14} />
             </button>
           </div>
         ) : null}

@@ -15,6 +15,8 @@ import { Graph3DAnnotationLayer } from './Graph3DAnnotationLayer.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
 import { SceneMathTools } from './SceneMathTools.tsx'
 import { ExpandedView } from '../ExpandedView.tsx'
+import { Icon } from '../ui/Icon.tsx'
+import { IconMenu } from '../ui/IconMenu.tsx'
 import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
 import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import type { Attachment3D, SceneAnnotationTool } from '../../tools/drawingTools.ts'
@@ -309,36 +311,58 @@ export function Graph3DCard({
           onPointerCancel={finishDrag}
           onKeyDown={nudge}
         >
-          <span aria-hidden="true">⠿</span>
+          <Icon name="grip" size={13} />
         </button>
-        <span className="graph-card-summary">{summary}</span>
+        <span className="graph-card-summary" title={summary}>{summary}</span>
         <div className="graph-card-actions">
+          {/*
+            Compact primary rail (M8.R3 §3). Camera presets, projection, zoom,
+            Fit and Reset are the actions used while reading the plot, so they
+            stay visible — as 32px icon buttons with tooltips and unchanged
+            accessible names. Annotate, Math, Edit, Share/Follow and Delete are
+            contextual; they move into the overflow menu, which stays in the DOM
+            so tests and screen readers still find them by name.
+          */}
           <button
             type="button"
-            className="graph-mini-btn"
+            className="graph-mini-btn is-icon"
             aria-label="Top view"
             aria-pressed={classifyView(camera) === 'top'}
+            title="Top view"
             onClick={() => view('top')}
           >
-            Top
-          </button>
-          <button type="button" className="graph-mini-btn" aria-label="Front view" onClick={() => view('front')}>
-            Front
-          </button>
-          <button type="button" className="graph-mini-btn" aria-label="Side view" onClick={() => view('side')}>
-            Side
+            <Icon name="viewTop" size={15} />
           </button>
           <button
             type="button"
-            className="graph-mini-btn"
+            className="graph-mini-btn is-icon"
+            aria-label="Front view"
+            title="Front view"
+            onClick={() => view('front')}
+          >
+            <Icon name="viewFront" size={15} />
+          </button>
+          <button
+            type="button"
+            className="graph-mini-btn is-icon"
+            aria-label="Side view"
+            title="Side view"
+            onClick={() => view('side')}
+          >
+            <Icon name="viewSide" size={15} />
+          </button>
+          <button
+            type="button"
+            className="graph-mini-btn is-icon"
             aria-label="Isometric view"
+            title="Isometric view"
             onClick={() => view('isometric')}
           >
-            Iso
+            <Icon name="viewIso" size={15} />
           </button>
           <button
             type="button"
-            className="graph-mini-btn"
+            className="graph-mini-btn is-icon"
             aria-label={
               projection === 'perspective' ? 'Switch to orthographic' : 'Switch to perspective'
             }
@@ -359,7 +383,10 @@ export function Graph3DCard({
               controls.current?.setProjection(projection === 'perspective' ? 'orthographic' : 'perspective')
             }
           >
-            {projection === 'perspective' ? 'Persp' : 'Ortho'}
+            <Icon name="projection" size={15} />
+            {/* The mode name stays in the accessible text: the icon alone cannot
+                say which projection is on, and it is the state the room reads. */}
+            <span className="sr-only">{projection === 'perspective' ? 'Persp' : 'Ortho'}</span>
           </button>
           {/*
             Visible zoom. The wheel, the keyboard and a pinch all reach the same
@@ -369,101 +396,109 @@ export function Graph3DCard({
           */}
           <button
             type="button"
-            className="graph-mini-btn"
+            className="graph-mini-btn is-icon"
             aria-label="Zoom in"
             title="Zoom in (or press +)"
             onClick={() => controls.current?.zoomBy(1 / 1.2)}
           >
-            +
+            <Icon name="zoomIn" size={15} />
           </button>
           <button
             type="button"
-            className="graph-mini-btn"
+            className="graph-mini-btn is-icon"
             aria-label="Zoom out"
             title="Zoom out (or press −)"
             onClick={() => controls.current?.zoomBy(1.2)}
           >
-            −
+            <Icon name="zoomOut" size={15} />
           </button>
           <button
             type="button"
-            className="graph-mini-btn"
+            className="graph-mini-btn is-icon"
             aria-label="Fit the 3D scene to its range"
             title="Frame the whole scene"
             onClick={() => controls.current?.fitToScene()}
           >
-            Fit
+            <Icon name="fit" size={15} />
           </button>
           <button
             type="button"
-            className="graph-mini-btn"
+            className="graph-mini-btn is-icon"
             aria-label="Reset the 3D camera"
             title="Reset to the starting camera (or press 0)"
             onClick={() => controls.current?.resetCamera()}
           >
-            Reset
-          </button>
-          <button
-            type="button"
-            className="graph-mini-btn"
-            aria-label="Expand the 3D graph to fill the screen"
-            aria-pressed={expanded}
-            onClick={() => setExpanded((open) => !open)}
-          >
-            Expand
+            <Icon name="reset" size={15} />
           </button>
           {canShareView && onShareView && (
             <button
               type="button"
-              className="graph-mini-btn"
+              className="graph-mini-btn is-icon"
               aria-label="Share 3D camera"
+              title="Share this camera with the room"
               onClick={() => onShareView(spec.id, camera)}
             >
-              Share view
+              <Icon name="share" size={15} />
             </button>
           )}
           {detached && remoteCamera && (
             <button
               type="button"
-              className="graph-mini-btn"
+              className="graph-mini-btn is-icon"
               aria-label="Follow the shared camera"
+              title="Follow the shared camera"
               onClick={() => setDetached(false)}
             >
-              Follow
+              <Icon name="follow" size={15} />
             </button>
           )}
-          {(canWrite || canHighlight || annotations.length > 0) && (
-            <button className="graph-mini-btn" aria-label="Annotate 3D graph" type="button"
-              aria-expanded={annotationsOpen} onClick={() => setAnnotationsOpen((open) => !open)}>
-              Annotate
-            </button>
-          )}
-          {canWrite && (
-            <button className="graph-mini-btn" aria-label="Math tools" type="button"
-              aria-expanded={mathOpen} onClick={() => setMathOpen((open) => !open)}>
-              Math
-            </button>
-          )}
-          {canWrite && (
-            <button
-              type="button"
-              className="graph-mini-btn"
-              aria-label="Edit 3D graph"
-              onClick={() => onEdit(spec.id)}
-            >
-              Edit
-            </button>
-          )}
-          {canWrite && (
-            <button
-              type="button"
-              className="graph-mini-btn is-danger"
-              aria-label="Delete 3D graph"
-              onClick={() => onDelete(spec.id)}
-            >
-              ✕
-            </button>
-          )}
+          <IconMenu
+            triggerLabel="More 3D graph actions"
+            onSelect={(id) => {
+              if (id === 'expand') setExpanded((open) => !open)
+              else if (id === 'annotate') setAnnotationsOpen((open) => !open)
+              else if (id === 'math') setMathOpen((open) => !open)
+              else if (id === 'edit') onEdit(spec.id)
+              else if (id === 'delete') onDelete(spec.id)
+              else if (id === 'share' && onShareView) onShareView(spec.id, camera)
+              else if (id === 'follow') setDetached(false)
+            }}
+            items={[
+              {
+                id: 'expand',
+                label: expanded ? 'Exit full screen' : 'Expand to full screen',
+                icon: expanded ? 'collapse' : 'expand',
+                checked: expanded,
+              },
+              ...(canWrite || canHighlight || annotations.length > 0
+                ? [
+                    {
+                      id: 'annotate',
+                      label: 'Annotate 3D graph',
+                      icon: 'pen' as const,
+                      checked: annotationsOpen,
+                    },
+                  ]
+                : []),
+              ...(canWrite
+                ? [
+                    { id: 'math', label: 'Math tools', icon: 'function' as const, checked: mathOpen },
+                    { id: 'edit', label: 'Edit 3D graph', icon: 'pencil' as const },
+                  ]
+                : []),
+              ...(canWrite
+                ? [
+                    {
+                      id: 'delete',
+                      label: 'Delete 3D graph',
+                      icon: 'trash' as const,
+                      danger: true,
+                      separatorBefore: true,
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
       </header>
 

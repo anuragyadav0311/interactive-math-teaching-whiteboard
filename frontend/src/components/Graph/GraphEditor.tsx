@@ -23,6 +23,8 @@ import type {
 } from '../../types/graph.ts'
 import { GraphCanvas } from './GraphCanvas.tsx'
 import { EditorSection } from './EditorSection.tsx'
+import { HelpTip } from '../ui/HelpTip.tsx'
+import { Icon } from '../ui/Icon.tsx'
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -131,6 +133,81 @@ interface GraphEditorFormProps {
   onSave: (spec: GraphSpec) => void
   onCancel: () => void
   onChangeType?: () => void
+}
+
+/**
+ * The curve's colour, as one chip that opens the whole palette.
+ *
+ * The eight swatches used to sit inline in the row head, where they wrapped into
+ * a vertical stack that pushed the expression field down and made four rows of
+ * colour look like four different controls.
+ */
+function CurveColourPicker({
+  value,
+  label,
+  onChange,
+}: {
+  value: string
+  label: string
+  onChange: (color: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  return (
+    <div className="curve-colour" ref={rootRef}>
+      <button
+        type="button"
+        className="colour-trigger"
+        aria-label={label}
+        aria-haspopup="true"
+        aria-expanded={open}
+        title={label}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="colour-dot" style={{ background: value }} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="colour-popover" role="group" aria-label={`${label}: palette`}>
+          {CURVE_COLORS.map((color, colourIndex) => {
+            const selected = value === color
+            return (
+              <button
+                key={color}
+                type="button"
+                className={selected ? 'color-swatch-btn is-selected' : 'color-swatch-btn'}
+                style={{ background: color }}
+                aria-label={`Colour ${colourIndex + 1}`}
+                aria-pressed={selected}
+                onClick={() => {
+                  onChange(color)
+                  setOpen(false)
+                }}
+              >
+                {selected ? <Icon name="check" size={12} /> : null}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 function GraphEditorForm({
@@ -352,11 +429,11 @@ function GraphEditorForm({
             </legend>
             <div className="editor-object-head">
               <span className="editor-object-kind">2D graph</span>
-              <span className="graph-type-note">
+              <HelpTip label="About the 2D graph type">
                 {onChangeType
                   ? 'Functions on x and y axes — one plot, up to six curves. Need a surface instead? Change the graph type.'
                   : 'Functions on x and y axes — one plot, up to six curves. A saved graph keeps the type it was created with.'}
-              </span>
+              </HelpTip>
             </div>
           </fieldset>
 
@@ -399,6 +476,14 @@ function GraphEditorForm({
                   onFocus={() => setActiveCurveId(curve.id)}
                 >
                   <div className="editor-object-head">
+                    {/* The colour identifies the curve in the plot, so it leads
+                        the row; the palette is a compact popover rather than
+                        eight swatches that wrap into a vertical stack. */}
+                    <CurveColourPicker
+                      value={curve.style.color}
+                      label={`Colour of ${curve.label || `curve ${index + 1}`}`}
+                      onChange={(color) => patchCurve(curve.id, { style: { ...curve.style, color } })}
+                    />
                     <label className="graph-field-label" htmlFor={`graph-label-${curve.id}`}>
                       Name
                       <input
@@ -412,22 +497,6 @@ function GraphEditorForm({
                     </label>
 
                     <div className="editor-object-actions">
-                      <div className="graph-color-row" role="group" aria-label={`Colour of ${curve.label || `curve ${index + 1}`}`}>
-                        {CURVE_COLORS.map((color, colourIndex) => (
-                          <button
-                            key={color}
-                            type="button"
-                            className={curve.style.color === color ? 'color-swatch-btn is-selected' : 'color-swatch-btn'}
-                            style={{ background: color }}
-                            aria-label={`Colour ${colourIndex + 1}`}
-                            aria-pressed={curve.style.color === color}
-                            onClick={() =>
-                              patchCurve(curve.id, { style: { ...curve.style, color } })
-                            }
-                          />
-                        ))}
-                      </div>
-
                       <IconButton
                         label={curve.visible ? `Hide ${curve.label || `curve ${index + 1}`}` : `Show ${curve.label || `curve ${index + 1}`}`}
                         pressed={curve.visible}

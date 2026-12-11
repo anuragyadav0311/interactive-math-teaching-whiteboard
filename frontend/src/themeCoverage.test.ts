@@ -120,3 +120,65 @@ describe('focus (full screen) mode', () => {
     expect(page).not.toContain('exitFullscreen')
   })
 })
+
+describe('design system (M8.R3)', () => {
+  const icons = read('components/ui/Icon.tsx')
+
+  it('defines the type, space, radius and motion scale once, as tokens', () => {
+    for (const token of [
+      '--text-2xs',
+      '--text-xs',
+      '--text-sm',
+      '--text-base',
+      '--text-md',
+      '--text-lg',
+      '--text-xl',
+      '--space-1',
+      '--space-2',
+      '--space-3',
+      '--space-4',
+      '--space-5',
+      '--space-6',
+      '--radius-xs',
+      '--radius-sm',
+      '--radius-md',
+      '--radius-lg',
+      '--control-sm',
+      '--control-md',
+      '--ease-out',
+      '--dur-fast',
+      '--dur-base',
+    ]) {
+      expect(css, `${token} is defined`).toMatch(new RegExp(`${token}:\\s*[^;]+;`))
+    }
+  })
+
+  it('gives one icon control every interactive state', () => {
+    expect(css).toContain('.icon-btn:hover:not(:disabled)')
+    expect(css).toContain('.icon-btn:focus-visible')
+    expect(css).toContain('.icon-btn:disabled')
+    expect(css).toContain(".icon-btn[aria-pressed='true']")
+    expect(css).toContain('.menu-item:hover:not(:disabled)')
+  })
+
+  it('draws the chrome from one vector family instead of text glyphs', () => {
+    // These characters stood in for icons and never lined up with the SVGs.
+    for (const glyph of ['⠿', '⚠']) {
+      expect(page).not.toContain(glyph)
+      expect(css).not.toContain(glyph)
+    }
+    expect(icons).toContain('export function Icon')
+    expect(icons).toContain('strokeWidth={1.75}')
+    expect(icons).toContain("aria-hidden={title ? undefined : true}")
+  })
+
+  it('keeps the graph card menus reachable while they are closed', () => {
+    // The menus suppress painting, not semantics: an action must stay findable by
+    // its accessible name, which is how the browser suites check permissions.
+    const menu = read('components/ui/IconMenu.tsx')
+    expect(menu).toContain('hidden={!open}')
+    expect(menu).toContain('aria-haspopup="menu"')
+    expect(menu).toContain("event.key === 'Escape'")
+    expect(menu).toContain('role="menuitem"')
+  })
+})

@@ -28,7 +28,9 @@ function AppRoutes() {
     if (route.name === 'home') {
       document.title = `Home | ${baseTitle}`
     } else if (route.name === 'login') {
-      document.title = `Profile & Role | ${baseTitle}`
+      // The tab names the page you are on. The nav calls it "Log in" and the page
+      // heading is "Sign In"; a title saying "Profile & Role" matched neither.
+      document.title = `Sign In | ${baseTitle}`
     } else if (route.name === 'dashboard') {
       document.title = `Classrooms | ${baseTitle}`
     } else if (route.name === 'join') {

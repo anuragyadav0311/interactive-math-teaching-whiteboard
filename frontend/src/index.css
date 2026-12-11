@@ -32,7 +32,7 @@ select {
 }
 
 :where(a:any-link, button, input, select, textarea):focus-visible {
-  outline: 3px solid #4f46e5;
+  outline: 3px solid var(--focus-ring, #4f46e5);
   outline-offset: 2px;
 }
 

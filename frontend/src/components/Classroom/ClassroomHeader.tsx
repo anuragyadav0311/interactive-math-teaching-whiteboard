@@ -5,6 +5,7 @@ import { countOnlineAdmittedMembers } from '../../store/presence.ts'
 import type { LessonSaveState } from '../../store/lessonPersistence.ts'
 import type { ClassroomRoom } from '../../types/classroom.ts'
 import { ThemeToggle } from '../ThemeToggle.tsx'
+import { Icon } from '../ui/Icon.tsx'
 import { LessonSaveStatus } from './LessonSaveStatus.tsx'
 
 interface ClassroomHeaderProps {
@@ -98,17 +99,22 @@ export function ClassroomHeader({
       </div>
 
       <div className="classroom-header-right">
-        {lessonSave ? (
-          <LessonSaveStatus
-            state={lessonSave.state}
-            onSaveNow={lessonSave.onSaveNow}
-          />
-        ) : null}
+        {/* Save state and socket state are two halves of one question — "is my
+            work safe and is everyone seeing it?" — so they share one compact
+            cluster instead of two competing pills. */}
+        <div className="header-status" role="group" aria-label="Save and sync status">
+          {lessonSave ? (
+            <LessonSaveStatus
+              state={lessonSave.state}
+              onSaveNow={lessonSave.onSaveNow}
+            />
+          ) : null}
 
-        <span className="sync-status-pill" role="status">
-          <span className={`status-dot ${syncMeta.dotClass}`} aria-hidden="true" />
-          {syncMeta.text}
-        </span>
+          <span className="sync-status-pill" role="status">
+            <span className={`status-dot ${syncMeta.dotClass}`} aria-hidden="true" />
+            {syncMeta.text}
+          </span>
+        </div>
 
         <span
           className={
@@ -122,7 +128,6 @@ export function ClassroomHeader({
               : 'Participant · View only'}
         </span>
 
-
         {canRaiseHand ? (
           <button
             type="button"
@@ -134,6 +139,7 @@ export function ClassroomHeader({
             aria-pressed={myRequestPending}
             onClick={myRequestPending ? onLowerHand : onRaiseHand}
           >
+            <Icon name="hand" size={14} />
             {myRequestPending ? 'Hand raised · Cancel' : 'Raise hand'}
           </button>
         ) : null}
@@ -141,12 +147,15 @@ export function ClassroomHeader({
         <button
           ref={sidebarToggleRef}
           type="button"
-          className="btn btn-secondary btn-sm"
+          className={isSidebarOpen ? 'btn btn-secondary btn-sm is-open' : 'btn btn-secondary btn-sm'}
           aria-expanded={isSidebarOpen}
           aria-controls={sidebarId}
           onClick={onToggleSidebar}
         >
-          People ({onlineCount}/{admittedMembers.length})
+          <Icon name="people" size={14} />
+          <span className="roster-toggle-label">
+            People ({onlineCount}/{admittedMembers.length})
+          </span>
           {isHostViewer && pendingRequestCount > 0 ? (
             <span className="request-alert-chip">
               {pendingRequestCount} request{pendingRequestCount === 1 ? '' : 's'}
@@ -155,6 +164,7 @@ export function ClassroomHeader({
           {isHostViewer && waitingCount > 0 ? (
             <span className="waiting-alert-chip">{waitingCount} waiting</span>
           ) : null}
+          <Icon name="chevronDown" size={14} className="roster-toggle-chevron" />
         </button>
 
         <ThemeToggle />
