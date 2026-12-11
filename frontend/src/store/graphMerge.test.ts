@@ -89,6 +89,28 @@ describe('a refused write is only a conflict when the same field moved', () => {
     expect(decision.overlapping).toEqual([])
   })
 
+  it('rebases a second edit when its own preview never reached the server', () => {
+    // Two writes in a row, both refused because the other side moved the card.
+    // The classroom judges the second one against the server state the first
+    // was based on. Its own unacknowledged preview is not a base: with it, the
+    // other side looks as if it had moved the parameter back, and an
+    // independent edit was reported as a conflict.
+    const server = graph()
+    const mine = withParameter(5, 4)
+    const theirs = withPlacement(400, 4)
+
+    const decision = decideStaleWrite({ base: server, mine, theirs })
+    expect(decision.action).toBe('rebase')
+    expect(decision.fields).toEqual(['parameters'])
+    expect(decision.overlapping).toEqual([])
+
+    const merged = rebaseOnto(theirs, mine, decision.fields)
+    expect(merged.definition.parameters[0].value).toBe(5)
+    expect(merged.placement.x).toBe(400)
+
+    expect(decideStaleWrite({ base: withParameter(1.5), mine, theirs }).action).toBe('conflict')
+  })
+
   it('rebases a parameter edit when the other side only shared a view', () => {
     // This is the case that used to interrupt a teacher: sharing a window bumps
     // the graph revision, and an unrelated parameter edit was refused with it.

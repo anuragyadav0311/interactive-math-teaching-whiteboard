@@ -61,7 +61,7 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
   await seedSession(teacher, stack.webUrl, teacherToken)
   await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await teacher.evaluate(SET_VALUE)
-  await teacher.waitFor('document.querySelector(".board-toolbar") !== null', {
+  await teacher.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
     label: 'the classroom board',
   })
 

@@ -29,6 +29,7 @@ function cssRule(css: string, selector: string): string {
 }
 
 const css = read('App.css')
+const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
 
 /** Excalidraw 0.18.1 z-index ladder, from its shipped stylesheet. */
 const VENDOR_CANVAS = 1
@@ -74,7 +75,7 @@ describe('highlight overlay is confined to the canvas host', () => {
   it('keeps application chrome out of the highlight region', () => {
     for (const chrome of [
       'classroom-header',
-      'board-toolbar',
+      'math-toolbar',
       'classroom-sidebar',
       'site-header',
       'skip-link',
@@ -90,21 +91,23 @@ describe('highlight overlay is confined to the canvas host', () => {
   })
 })
 
-describe('the board toolbar can never sit inside the highlight surface', () => {
+describe('the mathematics island can never sit inside the highlight surface', () => {
   const page = read('pages/ClassroomPage.tsx')
 
-  it('renders the toolbar outside and before the whiteboard', () => {
-    const toolbar = page.indexOf('<BoardToolbar')
-    const whiteboard = page.indexOf('<ExcalidrawWrapper')
-    expect(toolbar).toBeGreaterThan(-1)
-    expect(whiteboard).toBeGreaterThan(-1)
-    expect(toolbar).toBeLessThan(whiteboard)
-    expect(page.match(/<BoardToolbar/g)?.length).toBe(1)
+  it('renders the island once, above the highlight overlay', () => {
+    // The island is app chrome in the board column, which stacks above the
+    // highlight overlay — so it can never be swallowed by it, and it is not a
+    // second full-width toolbar. One instance serves writer and reader alike;
+    // the vendor render slot receives nothing.
+    expect(page.match(/<BoardMathToolbar/g)?.length).toBe(1)
+    expect(page).toMatch(/<div className="math-toolbar-standalone">\s*<BoardMathToolbar/)
+    expect(page).toContain('mathTools={null}')
+    expect(wrapper).toContain('renderTopRightUI')
+    expect(page).not.toContain('<BoardToolbar')
   })
 
-  it('keeps the toolbar in normal flow so it cannot cover the board', () => {
-    const rule = cssRule(css, '.board-toolbar')
-    expect(rule).toMatch(/flex:\s*0 0 auto/)
+  it('never floats the island with a fixed position over the board', () => {
+    const rule = cssRule(css, '.math-toolbar')
     expect(rule).not.toMatch(/position:\s*(absolute|fixed)/)
   })
 })

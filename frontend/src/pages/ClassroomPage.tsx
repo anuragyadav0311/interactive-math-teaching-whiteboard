@@ -1,6 +1,7 @@
 import { LASER_TTL_MS, type ScenePointer } from '../graph3d/annotations3d.ts'
 import { AnnotationHistory, type AnnotationOperation } from '../graph/annotationHistory.ts'
 import { useDrawingTools } from '../tools/useDrawingTools.ts'
+import { toolDefinition } from '../tools/drawingTools.ts'
 import type { GraphAnnotation } from '../types/graph.ts'
 import { viewportCoordsToSceneCoords, getSceneVersion } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -30,7 +31,7 @@ import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { EquationEditor } from '../components/Equation/EquationEditor.tsx'
 import { GraphEditor } from '../components/Graph/GraphEditor.tsx'
 import { AddGraphDialog } from '../components/Graph/AddGraphDialog.tsx'
-import { BoardToolbar } from '../components/Whiteboard/BoardToolbar.tsx'
+import { BoardMathToolbar } from '../components/Whiteboard/BoardMathToolbar.tsx'
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
   WhiteboardSyncController,
@@ -127,8 +128,10 @@ import {
 } from '../types/graph.ts'
 import type { ScenePlacement } from '../graph3d/spec.ts'
 import {
+  changedGraphFields,
   decideStaleWrite,
   rebaseOnto,
+  type GraphField,
 } from '../store/graphMerge.ts'
 import {
   EMPTY_NOTICES,
@@ -216,7 +219,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   })
   // Distraction-free board: the header is hidden and the toolbar floats.
   const [isFocusMode, setIsFocusMode] = useState(false)
-  const [isFocusMenuOpen, setIsFocusMenuOpen] = useState(false)
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isPolicyOpen, setIsPolicyOpen] = useState(false)
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
@@ -364,6 +366,25 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const lastCommittedGraphRef = useRef<Map<string, AnyGraphSpec>>(new Map())
 
   /**
+   * The write this client believes is the room's current copy, per graph.
+   *
+   * The server does not echo a mutation back to its sender, so the sender
+   * advances this map itself at the moment it sends. An answer from the server
+   * (a copy of the room's state, or a refusal naming it) is authoritative and
+   * replaces what was guessed here.
+   */
+  const lastServerGraphRef = useRef<Map<string, AnyGraphSpec>>(new Map())
+
+  /**
+   * The most recent writes this client put on the wire, per graph.
+   *
+   * A refusal names the room's copy, and the server never echoes a mutation to
+   * its sender, so this is the only way to tell "the room now holds my own last
+   * write" (reapply on top of it) from "somebody else wrote" (a real question).
+   */
+  const sentWritesRef = useRef<Map<string, { spec: GraphSpec; claim: number }[]>>(new Map())
+
+  /**
    * Graphs whose last local write the server refused as stale. Kept until the
    * teacher chooses what to do, because a refused write is not a saved one.
    */
@@ -382,16 +403,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       if (!lastCommittedGraphRef.current.has(graph.id)) {
         lastCommittedGraphRef.current.set(graph.id, graph)
       }
+      if (!lastServerGraphRef.current.has(graph.id)) {
+        lastServerGraphRef.current.set(graph.id, graph)
+      }
     }
   }, [graphs])
 
   /** Adopt a spec the server sent, and stop offering an undo that no longer applies. */
-  const adoptServerGraph = useCallback((incoming: AnyGraphSpec) => {
-    setGraphs((prev) => applyServerGraph(prev, incoming))
+  const adoptServerGraph = useCallback((incoming: AnyGraphSpec, force = false) => {
+    setGraphs((prev) => applyServerGraph(prev, incoming, { force }))
     // Somebody else changed this graph, so "undo my last edit to it" no longer
     // describes a state the teacher can meaningfully restore.
     graphHistoryRef.current = dropGraphHistory(graphHistoryRef.current, incoming.id)
     lastCommittedGraphRef.current.set(incoming.id, incoming)
+    lastServerGraphRef.current.set(incoming.id, incoming)
     syncGraphHistoryView()
   }, [])
 
@@ -444,15 +469,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // classroom. Hiding the chrome here gives the same focus without that.
   const enterFocusMode = useCallback(() => {
     setIsFocusMode(true)
-    setIsFocusMenuOpen(false)
     // Start with nothing but the board; the options menu reveals the roster.
     setIsSidebarOpen(false)
-  }, [setIsFocusMode, setIsFocusMenuOpen, setIsSidebarOpen])
+  }, [setIsFocusMode, setIsSidebarOpen])
 
   const exitFocusMode = useCallback(() => {
     setIsFocusMode(false)
-    setIsFocusMenuOpen(false)
-  }, [setIsFocusMode, setIsFocusMenuOpen])
+  }, [setIsFocusMode])
 
   useEffect(() => {
     if (!isFocusMode) return
@@ -1101,6 +1124,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'GRAPH_DELETED') {
           const { graphId, acknowledged } = event.payload
+          // Nothing about a deleted graph may be sent again.
+          lastServerGraphRef.current.delete(graphId)
+          sentWritesRef.current.delete(graphId)
           // The origin already applied the graph edit and must keep its undo entry.
           // Every client clears the marks only after the server confirms the cascade.
           adoptAnnotations(removeAnnotationsForGraph(graphAnnotationsRef.current, graphId))
@@ -1310,6 +1336,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             const current = event.payload.graph
             const pending = pendingWritesRef.current.get(current.id) ?? null
             pendingWritesRef.current.delete(current.id)
+            // The write being judged is the last one this client put on the wire
+            // for the graph; both what it said and what it was based on are gone
+            // from React state by now, so they are read off the pending entry.
+            const mine = pending?.mine ?? null
+            // A refused write never reached the server, so the last state the
+            // server confirms is the one that write was based on, not the local
+            // snapshot it produced. Leaving that snapshot in place made the next
+            // write look like it had changed fields the other side never touched,
+            // which turned an independent edit into a false conflict.
+            if (pending?.base) {
+              lastCommittedGraphRef.current.set(current.id, pending.base)
+            }
 
             if (isScene3DSpec(current)) {
               // 3D scenes still take the conservative path: a person decides.
@@ -1318,22 +1356,45 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 [current.id]:
                   'This 3D scene changed elsewhere after you edited it, so your change was not saved.',
               }))
-              adoptServerGraph(current)
+              adoptServerGraph(current, true)
               return
             }
 
             const theirs = isGraphSpec(current) ? current : null
-            const decision = decideStaleWrite({
-              base: pending?.base ?? null,
-              mine: pending?.mine ?? null,
-              theirs,
-            })
+            // The refusal carries the room's copy: that is what it holds,
+            // whatever the local revision says.
+            if (theirs) lastServerGraphRef.current.set(theirs.id, theirs)
+            // The room's copy can be this client's own earlier write — the
+            // server never echoes a mutation back to its sender. Reapply on top
+            // of it instead of asking the person to resolve a conflict with
+            // themselves; a copy nobody here sent is a real collision.
+            const sentHere = sentWritesRef.current.get(current.id) ?? []
+            const answerIsOwn = sentHere.some((entry) => sameGraphContent(entry.spec, current))
+            const keepMine = pending?.keepMine === true
+            const decision =
+              (answerIsOwn || keepMine) && theirs && mine
+                ? {
+                    action: 'rebase' as const,
+                    fields: changedGraphFields(pending?.base ?? theirs, mine),
+                    overlapping: [] as GraphField[],
+                  }
+                : decideStaleWrite({
+                    base: pending?.base ?? null,
+                    mine,
+                    theirs,
+                  })
 
-            if (decision.action === 'rebase' && theirs && pending) {
+            if (decision.action === 'rebase' && theirs && mine) {
               // The other side changed fields this edit never touched. Reapply
               // the edit on the server's revision; nobody is interrupted and
               // nothing is lost on either side.
-              const merged = rebaseOnto(theirs, pending.mine, decision.fields)
+              const merged = rebaseOnto(theirs, mine, decision.fields)
+              if (sameGraphContent(merged, theirs)) {
+                // Nothing this edit added survives the merge, so there is no
+                // write worth sending; the room's copy is the answer.
+                adoptServerGraph(current, true)
+                return
+              }
               const serverRevision = theirs.meta?.revision ?? 0
               setGraphs((prev) => applyLocalPatch(prev, merged.id, merged))
               lastCommittedGraphRef.current.set(merged.id, merged)
@@ -1341,7 +1402,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               // effect would otherwise capture a helper declared later in the
               // component, and a stale closure is exactly what a resend cannot
               // afford.
-              pendingWritesRef.current.set(merged.id, { mine: merged, base: theirs })
+              pendingWritesRef.current.set(merged.id, {
+                mine: merged,
+                base: theirs,
+                keepMine: pending?.keepMine === true,
+              })
+              const rebased = sentWritesRef.current.get(merged.id) ?? []
+              sentWritesRef.current.set(
+                merged.id,
+                [...rebased, { spec: merged, claim: serverRevision }].slice(-4),
+              )
               wsClientRef.current?.sendGraphUpdated(merged, serverRevision)
               notify(
                 'Your edit was applied on top of a newer version.',
@@ -1352,15 +1422,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             }
 
             if (decision.action === 'adopt') {
-              adoptServerGraph(current)
+              adoptServerGraph(current, true)
               return
             }
 
             // A real collision on the same field. Keep the draft the server
             // refused, separately from every other map, so "Use my version" has
             // something to restore.
-            if (pending) {
-              setRejectedDrafts((prev) => ({ ...prev, [current.id]: pending.mine }))
+            if (mine) {
+              setRejectedDrafts((prev) => ({ ...prev, [current.id]: mine }))
             }
             setGraphConflicts((prev) => ({
               ...prev,
@@ -1372,7 +1442,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               'conflict',
               `conflict:${current.id}`,
             )
-            adoptServerGraph(current)
+            adoptServerGraph(current, true)
           }
         }
       },
@@ -1760,23 +1830,35 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * server answers. Bounded by construction: one entry per graph, replaced by
    * the next write, so a fast editor cannot accumulate pending work.
    */
-  const pendingWritesRef = useRef<Map<string, { mine: GraphSpec; base: GraphSpec | null }>>(
-    new Map(),
-  )
+  const pendingWritesRef = useRef<
+    Map<string, { mine: GraphSpec; base: GraphSpec | null; keepMine: boolean }>
+  >(new Map())
 
-  const sendGraphUpdate = (next: GraphSpec | Scene3DSpec, baseRevision: number) => {
+  const sendGraphUpdate = (
+    next: GraphSpec | Scene3DSpec,
+    baseRevision: number,
+    claimedRevision: number | null = null,
+  ) => {
     if (!isAuthenticated) return
     if (isGraphSpec(next)) {
-      // The base is the last state that *reached* the server, not the current
-      // local one. A slider drag previews into `graphs` before it commits, so
-      // reading the live copy here would compare the write with itself and
-      // conclude that nothing changed — which turned a real collision into a
-      // silent overwrite.
-      const previous = lastCommittedGraphRef.current.get(next.id) ?? null
+      // The claim is the revision of the copy the room is known to hold. The
+      // local number is bumped optimistically by the edit itself, so claiming it
+      // would tell the server that somebody else's revision is this client's own
+      // — it accepts the stale whole-spec write and their change is lost.
+      const known = lastServerGraphRef.current.get(next.id) ?? null
+      const previous = known ?? lastCommittedGraphRef.current.get(next.id) ?? null
+      const claim =
+        claimedRevision ?? (previous && isGraphSpec(previous) ? graphRevisionOf(previous) : baseRevision)
       pendingWritesRef.current.set(next.id, {
         mine: next,
         base: previous && isGraphSpec(previous) ? previous : null,
+        // A person who already chose their own version must not be asked again.
+        keepMine: claimedRevision !== null,
       })
+      const sent = sentWritesRef.current.get(next.id) ?? []
+      sentWritesRef.current.set(next.id, [...sent, { spec: next, claim }].slice(-4))
+      wsClientRef.current?.sendGraphUpdated(next, claim)
+      return
     }
     wsClientRef.current?.sendGraphUpdated(next, baseRevision)
   }
@@ -1795,8 +1877,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   ) => {
     // Fall back to the board when this graph has never been committed here (a
     // lesson reopened mid-session), so the first undo still has a real `before`.
+    // A refused write leaves the server's copy in this map, which can be older
+    // than what the author is looking at; the undo entry must still start from
+    // the author's own content, so an older pointer is not used.
+    const committed = lastCommittedGraphRef.current.get(graphId) ?? null
     const before =
-      lastCommittedGraphRef.current.get(graphId) ?? graphById(graphId) ?? null
+      committed && (!after || graphRevisionOf(committed) >= graphRevisionOf(after))
+        ? committed
+        : (graphById(graphId) ?? committed ?? null)
     const next = recordEntry(graphHistoryRef.current, { graphId, before, after, label })
     if (next !== graphHistoryRef.current) {
       graphHistoryRef.current = next
@@ -1969,7 +2057,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const baseRevision = current.meta?.revision ?? 0
     setGraphs((prev) => applyLocalPatch(prev, graphId, next))
     lastCommittedGraphRef.current.set(graphId, next)
-    sendGraphUpdate(next, baseRevision)
+    sendGraphUpdate(next, baseRevision, baseRevision)
     setRejectedDrafts((prev) => {
       if (!(graphId in prev)) return prev
       const remaining = { ...prev }
@@ -2829,101 +2917,71 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         className="classroom-workspace"
         style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` } as React.CSSProperties}
       >
-        <main id="main-content" tabIndex={-1} className="classroom-board-column">
-          <BoardToolbar
-            tool={tool}
-            onSelectTool={(next) => {
-              setTool(next)
-              // Leaving a drawing tool drops any half-finished gesture.
-              if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
-            }}
-            canUseLaser={canViewerHighlight}
-            canHighlight={canViewerHighlight}
-            canWrite={canViewerWrite}
-            isHostView={isHostView}
-            highlightColor={highlightColor}
-            highlightColors={HIGHLIGHT_COLORS}
-            myStrokeCount={myStrokes.length}
-            showClassHighlights={showClassHighlights}
-            totalHighlightCount={totalHighlightCount}
-            equationCount={equations.length}
-            graphCount={graphs.length}
-            canWriteGraphs={canEditGraphObjects}
-            canUndo={canUndoShared}
-            canRedo={canRedoShared}
-            undoLabel={undoLabel}
-            redoLabel={undoLabel}
-            onUndo={handleUndoShared}
-            onRedo={handleRedoShared}
-            selectedGraph={selectedGraph}
-            attachment2D={attachment2D}
-            attachment3D={attachment3D}
-            onSelectAttachment2D={setAttachment2D}
-            onSelectAttachment3D={setAttachment3D}
-            onSelectHighlightColor={setHighlightColor}
-            onUndoHighlight={() => updateMyHighlights(myStrokes.slice(0, -1))}
-            onClearMyHighlights={() => updateMyHighlights([])}
-            onToggleClassHighlights={() => setShowClassHighlights((prev) => !prev)}
-            onClearAllHighlights={() => {
-              setHighlightMap({})
-              if (isAuthenticated && wsClientRef.current) {
-                wsClientRef.current.sendClearAllHighlights()
-              }
-            }}
-            onAddEquation={() => {
-              setEditingEquation(null)
-              setIsEquationEditorOpen(true)
-            }}
-            onAddGraph={() => setIsAddGraphOpen(true)}
-            isFocusMode={isFocusMode}
-            onToggleFocusMode={() => {
-              if (isFocusMode) exitFocusMode()
-              else enterFocusMode()
-            }}
-            leading={
-              isFocusMode ? (
-                <div className="focus-menu-wrap">
-                  <button
-                    type="button"
-                    className="tool-icon-btn"
-                    aria-expanded={isFocusMenuOpen}
-                    aria-controls={`${sidebarId}-focus-menu`}
-                    aria-label="Board options"
-                    title="Board options"
-                    onClick={() => setIsFocusMenuOpen((open) => !open)}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                      <path
-                        d="M2.5 4h11M2.5 8h11M2.5 12h11"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </button>
-                  {isFocusMenuOpen ? (
-                    <div
-                      id={`${sidebarId}-focus-menu`}
-                      className="focus-menu"
-                      role="group"
-                      aria-label="Board options"
-                    >
-                      <button
-                        type="button"
-                        className="focus-menu-item"
-                        onClick={() => setIsSidebarOpen((open) => !open)}
-                      >
-                        {isSidebarOpen ? 'Hide roster' : 'Show roster'}
-                      </button>
-                      <button type="button" className="focus-menu-item" onClick={exitFocusMode}>
-                        Exit full screen
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              ) : undefined
-            }
-          />
+        <main id="main-content" tabIndex={-1} className="classroom-board-column" data-active-tool={tool}>
+          {/* The single mathematics island. Excalidraw's `renderTopRightUI` slot
+              mounts it inside chrome that pointer mode hides and whose buttons
+              do not receive their handlers in this build, so the island lives in
+              our own tree and drives the same shared tool state. Excalidraw's
+              native floating toolbar stays the one drawing toolbar. */}
+          <div className="math-toolbar-standalone">
+              <BoardMathToolbar
+                tool={tool}
+                onSelectTool={(next) => {
+                  setTool(next)
+                  if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
+                }}
+                canUseLaser={canViewerHighlight}
+                canHighlight={canViewerHighlight}
+                canWrite={canViewerWrite}
+                canWriteGraphs={canEditGraphObjects && canViewerWrite}
+                isHostView={isHostView}
+                highlightColor={highlightColor}
+                highlightColors={HIGHLIGHT_COLORS}
+                myStrokeCount={myStrokes.length}
+                showClassHighlights={showClassHighlights}
+                totalHighlightCount={totalHighlightCount}
+                onToggleClassHighlights={() => setShowClassHighlights((prev) => !prev)}
+                onClearAllHighlights={() => {
+                  setHighlightMap({})
+                  if (isAuthenticated && wsClientRef.current) {
+                    wsClientRef.current.sendClearAllHighlights()
+                  }
+                }}
+                equationCount={equations.length}
+                graphCount={graphs.length}
+                isFocusMode={isFocusMode}
+                isSidebarOpen={isSidebarOpen}
+                onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
+                canUndo={canViewerWrite && canUndoShared}
+                canRedo={canViewerWrite && canRedoShared}
+                undoLabel={undoLabel}
+                redoLabel={graphHistoryView.redoLabel ?? undoLabel}
+                onUndo={handleUndoShared}
+                onRedo={handleRedoShared}
+                selectedGraph={selectedGraph}
+                attachment2D={attachment2D}
+                attachment3D={attachment3D}
+                onSelectAttachment2D={setAttachment2D}
+                onSelectAttachment3D={setAttachment3D}
+                onSelectHighlightColor={setHighlightColor}
+                onUndoHighlight={() => updateMyHighlights(myStrokes.slice(0, -1))}
+                onClearMyHighlights={() => updateMyHighlights([])}
+                onAddEquation={() => {
+                  setEditingEquation(null)
+                  setIsEquationEditorOpen(true)
+                }}
+                onAddGraph={() => setIsAddGraphOpen(true)}
+                onToggleFocusMode={() => {
+                  if (isFocusMode) exitFocusMode()
+                  else enterFocusMode()
+                }}
+            />
+          </div>
+          {/* The native Excalidraw toolbar shows the selection visually; this
+              announces it to screen readers, which cannot see the island. */}
+          <p className="visually-hidden" aria-live="polite">
+            {tool === 'select' ? 'Selection tool' : `${toolDefinition(tool).label} tool`}
+          </p>
 
           {canPersist ? (
             <LessonSaveBanner
@@ -2965,6 +3023,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             isHighlightActive={isHighlightMode && canViewerHighlight}
             canHighlight={canViewerHighlight}
             tool={tool}
+            onSelectTool={(next) => {
+              setTool(next)
+              // Leaving a drawing tool drops any half-finished gesture.
+              if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
+            }}
+            mathTools={null}
             attachment2D={attachment2D}
             attachment3D={attachment3D}
             annotationColor={annotationColor}

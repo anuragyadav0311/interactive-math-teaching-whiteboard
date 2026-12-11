@@ -41,17 +41,20 @@ export function upsertGraph(
  * Apply a spec that came from the server.
  *
  * Ignored when the local copy is already at the same or a newer revision, so a
- * snapshot that arrives after a local edit cannot roll it back.
+ * snapshot that arrives after a local edit cannot roll it back. A refusal names
+ * the copy the room holds, which overrules the local revision the refused write
+ * had guessed: pass `force` for that case.
  */
 export function applyServerGraph(
   graphs: readonly AnyGraphSpec[],
   incoming: AnyGraphSpec,
+  { force = false }: { force?: boolean } = {},
 ): AnyGraphSpec[] {
   const existing = findGraph(graphs, incoming.id)
   if (!existing) return [...graphs, incoming]
   const localRevision = isGraphSpec(existing) ? (existing.meta?.revision ?? 0) : 0
   const incomingRevision = isGraphSpec(incoming) ? (incoming.meta?.revision ?? 0) : 0
-  if (incomingRevision < localRevision) return [...graphs]
+  if (!force && incomingRevision < localRevision) return [...graphs]
   return upsertGraph(graphs, incoming)
 }
 

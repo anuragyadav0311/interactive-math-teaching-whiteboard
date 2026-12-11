@@ -127,7 +127,7 @@ async function openTab(stack, token, roomCode) {  const page = await PageSession
     `localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`,
   )
   await page.navigate(`${stack.webUrl}/classroom/${roomCode}`)
-  await page.waitFor('document.querySelector(".board-toolbar") !== null', {
+  await page.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
     label: 'the classroom board',
   })
   await page.evaluate(PAGE_HELPERS)
@@ -137,7 +137,13 @@ async function openTab(stack, token, roomCode) {  const page = await PageSession
 
 /** Add one graph with parameters, through the real editor (M8.U3 type picker flow). */
 async function addGraph(page) {
-  await page.evaluate(`window.__clickText('Add graph')`)
+  // M8.R2.1: the consolidated toolbar's Add graph control is the island's icon
+  // button ("Add graph" aria-label); it is disabled until graph write is allowed.
+  await page.waitFor(
+    `(() => { const b = document.querySelector('button[aria-label="Add graph"]'); return b !== null && !b.disabled })()`,
+    { label: 'the add-graph control is enabled' },
+  )
+  await page.evaluate(`document.querySelector('button[aria-label="Add graph"]').click()`)
   await page.waitFor('document.querySelector(".add-graph-dialog[open]") !== null', {
     label: 'the graph type picker',
   })
@@ -506,7 +512,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
       )
       await tabB.evaluate('window.__wsLog.length = 0')
       await tabB.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
-      await tabB.waitFor('document.querySelector(".board-toolbar") !== null', {
+      await tabB.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
         label: 'the reconnected board',
       })
       await sleep(2_500)

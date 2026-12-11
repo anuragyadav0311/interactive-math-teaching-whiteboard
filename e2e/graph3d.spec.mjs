@@ -283,7 +283,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   await seedSession(page, stack.webUrl, teacherToken)
   await page.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await page.evaluate(SETUP)
-  await page.waitFor('document.querySelector(".board-toolbar") !== null', {
+  await page.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
     label: 'the classroom board',
   })
 
@@ -863,7 +863,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   await seedSession(participant, stack.webUrl, studentToken)
   await participant.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await participant.evaluate(SETUP)
-  await participant.waitFor('document.querySelector(".board-toolbar") !== null', {
+  await participant.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
     label: 'the participant board',
   })
 

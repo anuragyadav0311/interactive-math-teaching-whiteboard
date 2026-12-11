@@ -10,7 +10,8 @@
  * *meaningful*: a rectangle has no unambiguous surface-space meaning on a curved
  * surface, so `surface3d` is false and the toolbar says so instead of inventing
  * one. Nothing here reads Excalidraw's internal renderer state; the board side
- * goes through the documented `setActiveTool` API.
+ * goes through the documented `setActiveTool` API and its `onChange` report, so
+ * the native toolbar and this vocabulary stay one selection (M8.R2.1).
  */
 
 export type PrimaryTool =
@@ -22,6 +23,7 @@ export type PrimaryTool =
   | 'line'
   | 'arrow'
   | 'rectangle'
+  | 'diamond'
   | 'ellipse'
   | 'text'
   | 'eraser'
@@ -102,6 +104,9 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
   { id: 'line', label: 'Line', glyph: '╱', board: 'line', graph: 'line', view3d: true, surface3d: false, durable: true },
   { id: 'arrow', label: 'Arrow', glyph: '↗', board: 'arrow', graph: 'arrow', view3d: true, surface3d: false, durable: true },
   { id: 'rectangle', label: 'Rectangle', glyph: '▭', board: 'rectangle', graph: 'rectangle', view3d: true, surface3d: false, durable: true },
+  // Diamond is Excalidraw's own shape. It has no graph-space or surface meaning,
+  // so those layers ignore it instead of drawing something else in its place.
+  { id: 'diamond', label: 'Diamond', glyph: '◇', board: 'diamond', graph: null, view3d: false, surface3d: false, durable: true },
   { id: 'ellipse', label: 'Ellipse', glyph: '◯', board: 'ellipse', graph: 'ellipse', view3d: true, surface3d: false, durable: true },
   { id: 'text', label: 'Text', glyph: 'T', board: 'text', graph: 'text', view3d: true, surface3d: true, durable: true },
   { id: 'eraser', label: 'Eraser', glyph: '🧽', board: 'eraser', graph: 'eraser', view3d: true, surface3d: true, durable: false },
@@ -157,3 +162,55 @@ export function attachmentNotice(tool: PrimaryTool, attachment3D: Attachment3D):
 export function boardToolFor(tool: PrimaryTool): BoardTool {
   return toolDefinition(tool).board ?? 'hand'
 }
+
+/** Excalidraw tool → shared tool, for the tools this app knows about. */
+const FROM_BOARD: Partial<Record<BoardTool, PrimaryTool>> = {
+  selection: 'select',
+  hand: 'hand',
+  freedraw: 'pen',
+  laser: 'laser',
+  line: 'line',
+  arrow: 'arrow',
+  rectangle: 'rectangle',
+  diamond: 'diamond',
+  ellipse: 'ellipse',
+  text: 'text',
+  eraser: 'eraser',
+}
+
+/**
+ * The shared tool a native Excalidraw tool stands for, or null for tools the
+ * board owns alone (image, frame, embed, custom).
+ */
+export function primaryToolForBoardTool(native: string): PrimaryTool | null {
+  return FROM_BOARD[native as BoardTool] ?? null
+}
+
+/**
+ * The tool the shared state should adopt after Excalidraw reports `native` as
+ * its active tool — or null when the report is our own echo and adopting it
+ * would either change nothing or fight the selection.
+ *
+ * Two cases are echoes rather than user choices:
+ *
+ * 1. The native tool already means the shared tool (nothing to adopt).
+ * 2. The native tool is the fallback this app itself pushed for a tool the
+ *    board cannot express — the highlighter, which runs on the hand tool so a
+ *    highlight drag never edits the scene.
+ *
+ * Adopting case 2 would silently turn the highlighter into the hand tool on
+ * every render, and pushing it back would loop; returning null for both is what
+ * keeps one authoritative selection without a sync cycle.
+ */
+export function mirroredTool(tool: PrimaryTool, native: string): PrimaryTool | null {
+  const mapped = primaryToolForBoardTool(native)
+  if (!mapped || mapped === tool) return null
+  if (boardToolFor(tool) === native) return null
+  // The highlighter owns the board's pointer but not its tool: the permission
+  // effect parks a read-only board on `laser`, and the highlighter's own board
+  // mapping is `hand`. Either is the board echoing the app's choice, not a new
+  // selection, so neither may demote the highlighter the participant picked.
+  if (tool === 'highlighter' && (native === 'laser' || native === 'hand')) return null
+  return mapped
+}
+

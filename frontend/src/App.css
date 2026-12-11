@@ -1003,6 +1003,7 @@
   min-block-size: 0;
   display: flex;
   flex-direction: column;
+  position: relative;
   background: var(--surface);
   /* Own stacking context: the graph and equation layers use their own z-index
      (7 and 6) and would otherwise paint over the roster, which is a static
@@ -1152,12 +1153,207 @@ body .welcome-screen-decor-hint {
 }
 
 /* Excalidraw's hamburger trigger is an icon-only button with no accessible name
-   (axe 4.10: button-name, critical) and its menu duplicates our toolbar. It is
-   hidden rather than labelled through a private DOM mutation, which would break
-   on any upgrade of the vendored library. (M8.U6) */
-.whiteboard-canvas-host .excalidraw .main-menu-trigger {
-  display: none !important;
+   (axe 4.10: button-name, critical). Its *menu* (save/load/clear canvas) is not
+   duplicated anywhere in the app UI, so the trigger is labelled rather than
+   hidden (M8.R2.1): the button keeps axe's button-name and the menu stays
+   reachable — nothing essential is hidden by CSS. */
+.whiteboard-canvas-host .excalidraw .main-menu-trigger::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
+
+.whiteboard-canvas-host .excalidraw .main-menu-trigger {
+  color: var(--ink);
+}
+
+/* M8.R2.1 — one floating toolbar, native style.
+ *
+ * Excalidraw's own floating toolbar is the primary drawing toolbar. The old
+ * full-width app toolbar is gone; the mathematics accessories (highlighter,
+ * equations, graphs, attachments, graph history) render in Excalidraw's
+ * documented `renderTopRightUI` slot, styled with Excalidraw's own theme
+ * variables so the island reads as part of the same floating UI.
+ */
+.math-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 320px;
+}
+
+.math-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--island-bg-color, var(--bg-elevated, #ffffff));
+  border: 1px solid var(--island-border, var(--border, rgba(0 0 0 / 0.12)));
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+  padding: 4px;
+}
+
+.math-toolbar-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 34px;
+  block-size: 34px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.math-toolbar-btn:hover:not(:disabled) {
+  background: var(--surface-hover, rgb(0 0 0 / 0.05));
+}
+
+.math-toolbar-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.math-toolbar-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.math-toolbar-btn[aria-pressed='true'] {
+  background: var(--accent-soft, var(--accent));
+  color: var(--accent-ink, var(--ink));
+  border-color: var(--accent);
+}
+
+.math-toolbar-count {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  min-inline-size: 15px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-contrast, #fff);
+  font: 600 9px/15px var(--font-stack, inherit);
+  text-align: center;
+  padding-inline: 3px;
+}
+
+.math-toolbar-divider {
+  inline-size: 1px;
+  block-size: 20px;
+  background: var(--border, rgba(0 0 0 / 0.16));
+}
+
+.math-toolbar-chip {
+  border: 1px solid var(--border, rgba(0 0 0 / 0.16));
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 11px/1 var(--font-stack, inherit);
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.math-toolbar-chip:hover:not(:disabled) {
+  background: var(--surface-hover, rgb(0 0 0 / 0.05));
+}
+
+.math-toolbar-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.math-toolbar-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.math-toolbar-chip[aria-pressed='true'] {
+  background: var(--accent-soft, var(--accent));
+  border-color: var(--accent);
+  color: var(--accent-ink, var(--ink));
+}
+
+.math-toolbar-caption {
+  font: 500 10px/1 var(--font-stack, inherit);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-ink);
+}
+
+.math-toolbar-notice {
+  margin: 0;
+  max-inline-size: 300px;
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, rgba(0 0 0 / 0.12));
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.1);
+  color: var(--ink);
+  font: 500 11px/1.45 var(--font-stack, inherit);
+  padding: 6px 8px;
+}
+
+.math-toolbar-menu {
+  position: relative;
+}
+
+.math-toolbar-popover {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  min-inline-size: 190px;
+  background: var(--island-bg-color, var(--bg-elevated, #ffffff));
+  border: 1px solid var(--island-border, var(--border, rgba(0 0 0 / 0.12)));
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  padding: 4px;
+  z-index: 12;
+}
+
+.math-toolbar-popover button {
+  display: block;
+  inline-size: 100%;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12px/1.4 var(--font-stack, inherit);
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.math-toolbar-popover button:hover {
+  background: var(--surface-hover, rgb(0 0 0 / 0.05));
+}
+
+.math-toolbar-popover button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.math-toolbar-popover button.is-danger {
+  color: var(--danger-ink);
+}
+
+.math-toolbar-context {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Screen-reader announcement of the active tool; visually hidden everywhere. */
+.classroom-board-column > .visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 
 /* Excalidraw re-enables its empty-board welcome layer on every empty scene.
    (componentDidUpdate sets showWelcomeScreen back on, no prop can keep it off),
@@ -1323,47 +1519,8 @@ body .welcome-screen-decor-hint {
   inset: 0;
 }
 
-/* M5: one grouped toolbar for board controls, at the top of the board column
-   and adjacent to Excalidraw's own (non-relocatable) drawing island. It is in
-   normal flow, so it can never cover the board at any width. */
-.board-toolbar {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  padding: 8px 14px;
-  border-block-end: 1px solid var(--border);
-  background: var(--surface-muted);
-  /* Above the graph (7) and equation (6) layers, so a card dragged upwards
-     slides under the toolbar instead of over it. */
-  position: relative;
-  z-index: 10;
-}
-
-.board-toolbar-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Thin separators keep the groups legible without extra chrome. */
-.board-toolbar-group + .board-toolbar-group {
-  padding-inline-start: 14px;
-  border-inline-start: 1px solid var(--border-soft);
-}
-
-/* Names the icon-only tool in words, so the bar is readable without hovering. */
-.board-toolbar-current {
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
-  color: var(--text-muted);
-  min-width: 6ch;
-  white-space: nowrap;
-}
-
-
+/* M8.R2.1: the board's drawing tools are Excalidraw's floating toolbar. The
+   old full-width strip that duplicated it is gone, along with its groups. */
 
 .tool-pill.is-current {
   background: var(--accent-solid);
@@ -1371,13 +1528,7 @@ body .welcome-screen-decor-hint {
   color: #ffffff;
 }
 
-/* At narrow widths the status text is the first thing to go: the header's sync
-   pill already reports connection state, and the buttons must keep the row. */
-@media (max-width: 900px) {
-  .board-toolbar-group + .board-toolbar-group {
-    padding-inline-start: 10px;
-  }
-}
+/* Narrow widths keep the island compact: it wraps instead of shrinking. */
 
 /* Persistent scope note: the board is not the call. */
 
@@ -2098,47 +2249,6 @@ body .welcome-screen-decor-hint {
   display: none;
 }
 
-
-
-.focus-menu-btn:hover {
-  background: var(--surface-muted-2);
-}
-
-.focus-menu {
-  position: absolute;
-  inset-block-start: calc(100% + 8px);
-  inset-inline-start: 0;
-  min-inline-size: 190px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: var(--shadow-panel);
-}
-
-.focus-menu-item {
-  display: flex;
-  align-items: center;
-  inline-size: 100%;
-  min-block-size: 36px;
-  padding-inline: 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-align: start;
-  cursor: pointer;
-}
-
-.focus-menu-item:hover {
-  background: var(--surface-muted-2);
-}
-
 .theme-toggle-label {
   margin-inline-start: 6px;
 }
@@ -2228,131 +2338,8 @@ body .welcome-screen-decor-hint {
   z-index: 32;
 }
 
-.focus-menu-btn {
-  inline-size: 40px;
-  block-size: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 1.05rem;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: var(--shadow-card);
-}
-
-.focus-menu-btn:hover {
-  background: var(--surface-muted-2);
-}
-
-.focus-menu {
-  position: absolute;
-  inset-block-start: calc(100% + 8px);
-  inset-inline-start: 0;
-  min-inline-size: 190px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: var(--shadow-panel);
-}
-
-.focus-menu-item {
-  display: flex;
-  align-items: center;
-  inline-size: 100%;
-  min-block-size: 36px;
-  padding-inline: 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-align: start;
-  cursor: pointer;
-}
-
-.focus-menu-item:hover {
-  background: var(--surface-muted-2);
-}
-
 .theme-toggle-label {
   margin-inline-start: 6px;
-}
-
-/* Icon-first tool buttons, so the board tools read like tools rather than
-   labelled modes. */
-.tool-icon-btn {
-  inline-size: 32px;
-  block-size: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-/* The name under each icon: hidden on phones, shown from laptop width up. */
-.tool-icon-label {
-  display: none;
-  font-size: 0.625rem;
-  line-height: 1;
-  letter-spacing: 0.01em;
-}
-
-@media (min-width: 1024px) {
-  .tool-icon-btn {
-    inline-size: auto;
-    block-size: auto;
-    min-inline-size: 52px;
-    min-block-size: 44px;
-    flex-direction: column;
-    gap: 3px;
-    padding: 4px 6px;
-  }
-
-  .tool-icon-btn .tool-icon-label {
-    display: block;
-    max-inline-size: 9ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.tool-icon-btn:hover:not(:disabled) {
-  background: var(--surface-muted-2);
-  color: var(--text);
-}
-
-.tool-icon-btn.is-current {
-  background: var(--accent-solid);
-  border-color: var(--accent-solid);
-  color: #ffffff;
-}
-
-.tool-icon-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.board-toolbar-end {
-  margin-inline-start: auto;
-}
-
-.focus-menu-wrap {
-  position: relative;
-  display: inline-flex;
 }
 
 /* ---------------------------------------------------------------------------
@@ -2841,6 +2828,24 @@ body .welcome-screen-decor-hint {
 .whiteboard.is-pointer-mode .App-toolbar-container,
 .whiteboard.is-pointer-mode .App-menu_top {
   display: none;
+}
+
+/* The mathematics island floats in the board column, clear of Excalidraw's own
+   chrome: the top-right cluster (zoom, undo/redo, library) and the bottom-left
+   row (zoom, undo) are both occupied, so it sits above the bottom-left row at
+   every width. It is accessories only — the native floating toolbar remains the
+   one drawing toolbar — and it stays reachable in pointer mode, where the
+   vendor chrome is hidden. */
+.math-toolbar-standalone {
+  position: absolute;
+  inset-block-end: 72px;
+  inset-inline-start: 16px;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.math-toolbar-standalone .math-toolbar {
+  pointer-events: auto;
 }
 
 /* Page-range picker inside the export control (M6.6 selection scope). */

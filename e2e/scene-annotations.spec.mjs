@@ -1,12 +1,13 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
+import { TOOL_HELPERS } from './lib/pageHelpers.mjs'
 import { apiRequest } from './lib/stack.mjs'
 
 const card = '[data-graph3d-card]'
 const layer = '.scene-annotation-layer'
 const tools = '.scene-annotation-tools'
-const toolbar = '.board-toolbar'
+const toolbar = '.math-toolbar'
 const screen = '[data-scene-annotation][data-coordinate-space="scene-screen"]'
 const surface = '[data-scene-annotation][data-coordinate-space="scene-surface"]'
 const element = (selector) => `document.querySelector(${JSON.stringify(selector)})`
@@ -16,6 +17,18 @@ async function button(page, label, scope = 'body') {
     button.textContent.trim() === ${JSON.stringify(label)} || button.getAttribute('aria-label') === ${JSON.stringify(label)})`
   await page.waitFor(`Boolean((${match}) && !(${match}).disabled)`, { label })
   await page.evaluate(`(${match}).click()`)
+}
+
+/**
+ * Pick a drawing tool the way a user does (M8.R2.1): the native Excalidraw
+ * toolbar owns drawing tools now, and the mathematics island only owns the
+ * accessories (laser, highlighter, graphs). Resolve through the shared
+ * native-first helpers so a spec never encodes the vendor toolbar's DOM.
+ */
+async function pickTool(page, label) {
+  await page.evaluate(TOOL_HELPERS)
+  const clicked = await page.evaluate(`window.__clickTool(${JSON.stringify(label)})`)
+  if (!clicked) throw new Error(`tool button not found: ${label}`)
 }
 
 async function field(page, selector, value) {
@@ -46,7 +59,7 @@ async function openRoom(stack, token, code) {
   await page.navigate(`${stack.webUrl}/login`)
   await page.evaluate(`localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`)
   await page.navigate(`${stack.webUrl}/classroom/${code}`)
-  await page.waitFor('document.querySelector(".board-toolbar") !== null', { label: 'classroom ready' })
+  await page.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', { label: 'classroom ready' })
   return page
 }
 
@@ -102,14 +115,14 @@ const PRIMARY = {
 
 async function mode(page, attachment, tool) {
   const name = tool ?? attachment
-  await button(page, PRIMARY[name] ?? name, toolbar)
+  await pickTool(page, PRIMARY[name] ?? name)
   const drawing = name !== 'Select' && name !== 'Navigate'
   if (drawing && attachment.startsWith('Draw on')) await button(page, attachment, toolbar)
   if (drawing) await page.waitFor(`${element(layer)}?.classList.contains('is-active')`, { label: 'the annotation tool owns the plot' })
 }
 
 async function drawLabel(page, text, nx, ny) {
-  await button(page, 'Text', toolbar)
+  await pickTool(page, 'Text')
   const anchor = await point(page, nx, ny)
   await page.click(anchor.x, anchor.y)
   await page.waitFor(`Boolean(${element('[aria-label="3D annotation text"]')})`, { label: '3D label input' })
@@ -215,7 +228,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     // New marks take the one shared ink from the toolbar (M8.U4 removed the
     // per-card colour picker), so the evidence below matches the mark's own
     // colour instead of a hard-coded red.
-    await button(host, 'Pen', toolbar)
+    await pickTool(host, 'Pen')
     await drag(host, 0.17, 0.57, 0.33, 0.71)
     await viewer.waitFor(path(screen), { label: 'the participant sees an authoritative view mark' })
     await paintEvidence(host, report, screen, 'm8-c3-2-view-mark.png')
@@ -306,10 +319,17 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     // control is not offered; the highlight stays in view space, which is its
     // only mode.
     await mode(viewer, 'Highlighter')
-    // Read-only viewers keep the highlight and the laser; the durable pen is in
-    // the one toolbar, present but disabled, so the check reads its state.
+    // Read-only viewers keep the highlight and the laser. Pointer mode hides
+    // Excalidraw's chrome, so no durable pen control exists anywhere in their
+    // document — the check proves the pen is unreachable, not merely painted
+    // over, and that the permitted highlight control is the live one.
     report.check('a read-only participant can highlight but has no durable pen',
-      await viewer.evaluate(`document.querySelector('[aria-label="Pen"]')?.disabled === true`))
+      await viewer.evaluate(`(() => {
+        const pens = [...document.querySelectorAll('[aria-label="Pen"]')]
+        const exposed = pens.filter((node) => node.getClientRects().length > 0 && !node.disabled)
+        const highlight = document.querySelector('.math-toolbar [aria-label="Highlighter"]')
+        return exposed.length === 0 && highlight?.getAttribute('aria-pressed') === 'true'
+      })()`))
     await drag(viewer, 0.64, 0.66, 0.81, 0.75)
     const temporary = (kind) => `${element(`[data-scene-pointer="${kind}"]`)}?.getTotalLength() > 10`
     await viewer.waitFor(temporary('highlight'), { label: 'rendered temporary highlight geometry' })
@@ -329,7 +349,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
       token: teacherToken, body: { can_write: allowed },
     })
     await permission(true)
-    await button(viewer, 'Pen', toolbar)
+    await pickTool(viewer, 'Pen')
     const touchFrom = await point(viewer, 0.55, 0.75)
     const touchTo = await point(viewer, 0.68, 0.84)
     await viewer.send('Emulation.setTouchEmulationEnabled', { enabled: true })
@@ -344,7 +364,13 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await viewer.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...from, button: 'left', buttons: 1, clickCount: 1 })
     await viewer.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...to, button: 'left', buttons: 1 })
     await permission(false)
-    await viewer.waitFor(`!${element(layer)}?.classList.contains('is-active')`, { label: 'write revocation arrives mid-gesture' })
+    // Revocation moves the participant to the pointing tool — the wrapper arms
+    // the read-only laser, and the shared tool follows it (M8.R2.1 keeps the
+    // visual selection and the gesture in agreement). The scene layer therefore
+    // stays live for transient laser/highlight geometry. What must end is the
+    // durable drawing surface: no pen, shape, text or eraser may stay armed, and
+    // the stroke still under the pointer must not persist (asserted below).
+    await viewer.waitFor(`['laser', 'highlight', 'hand', 'select'].includes(document.querySelector('[data-active-tool]')?.getAttribute('data-active-tool'))`, { label: 'write revocation arrives mid-gesture' })
     await viewer.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...to, button: 'left', buttons: 0, clickCount: 1 })
 
     const readLesson = () => apiRequest(stack.apiUrl, 'GET', `/rooms/${room.id}/lesson`, { token: teacherToken })

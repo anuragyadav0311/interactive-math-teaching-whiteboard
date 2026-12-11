@@ -17,6 +17,7 @@ const read = (p: string) => readFileSync(join(SRC, p), 'utf8')
 
 const css = read('App.css')
 const page = read('pages/ClassroomPage.tsx')
+const toolbar = read('components/Whiteboard/BoardMathToolbar.tsx')
 
 describe('theme tokens cover the whole site', () => {
   it('defines a light and a dark token set', () => {
@@ -98,19 +99,17 @@ describe('focus (full screen) mode', () => {
     expect(css).not.toContain('.board-scope-note')
   })
 
-  it('offers the three-lines options button, exit, and roster toggle', () => {
-    expect(page).toContain('aria-label="Board options"')
-    expect(page).toContain('Exit full screen')
-    expect(page).toMatch(/isSidebarOpen \? 'Hide roster' : 'Show roster'/)
-    // The menu lives inside the toolbar row, not floating over the board.
-    expect(page).toContain('leading={')
+  it('offers the options menu with full screen, exit, and the roster toggle', () => {
+    expect(toolbar).toContain('aria-label="Board options"')
+    expect(toolbar).toContain('Exit full screen')
+    expect(toolbar).toMatch(/isSidebarOpen \? 'Hide roster' : 'Show roster'/)
   })
 
-  it('keeps the toolbar in flow so Excalidraw\'s own tools stay visible', () => {
-    // It used to be absolutely positioned over the canvas, which covered the
-    // shape/pencil/eraser toolbar. It must not be positioned any more.
-    expect(css).not.toMatch(/\.is-focus-mode \.board-toolbar\s*\{/)
-    expect(css).toContain('.board-toolbar {')
+  it('keeps Excalidraw\'s own tools visible by owning no full-width bar', () => {
+    // The old full-width bar is gone; its replacement is the compact island in
+    // Excalidraw's top-right slot, which cannot cover the native toolbar.
+    expect(css).not.toContain('.board-toolbar {')
+    expect(css).toContain('.math-toolbar {')
     expect(page).toContain('exitFocusMode')
     expect(page).toContain("event.key !== 'Escape'")
   })

@@ -30,7 +30,7 @@ const card = read('components/Graph/GraphCard.tsx')
 const layer = read('components/Graph/GraphBoardLayer.tsx')
 const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
 const page = read('pages/ClassroomPage.tsx')
-const toolbar = read('components/Whiteboard/BoardToolbar.tsx')
+const toolbar = read('components/Whiteboard/BoardMathToolbar.tsx')
 
 describe('the layer does not steal board input', () => {
   it('is click-through except for the cards', () => {
@@ -101,9 +101,9 @@ describe('permissions gate the UI', () => {
     expect(page).toContain('canEditGraphs({ canWrite: canViewerWrite })')
   })
 
-  it('the toolbar disables the graph button without write access', () => {
-    const graphGroup = toolbar.slice(toolbar.indexOf('aria-label="Graphs"'))
-    expect(graphGroup.slice(0, 400)).toContain('disabled={!canWriteGraphs}')
+  it('the island disables the graph button without write access', () => {
+    const graphButton = toolbar.slice(toolbar.indexOf('aria-label="Add graph"'))
+    expect(graphButton.slice(0, 500)).toContain('disabled={!canWriteGraphs}')
   })
 
   it('a student never receives the editor handlers as enabled', () => {
@@ -115,10 +115,11 @@ describe('permissions gate the UI', () => {
 
 describe('graph editing is a board action, not a second mode', () => {
   it('does not introduce a separate graph toolbar', () => {
-    expect(toolbar).toContain('aria-label="Graphs"')
-    // The graph button lives in the one board toolbar, beside equations.
-    const graphIndex = toolbar.indexOf('aria-label="Graphs"')
-    const equationIndex = toolbar.indexOf('aria-label="Equations"')
+    // The graph action lives in the one mathematics island, beside equations.
+    const graphIndex = toolbar.indexOf('aria-label="Add graph"')
+    const equationIndex = toolbar.indexOf('aria-label="+ Equation"')
+    expect(graphIndex).toBeGreaterThan(-1)
+    expect(equationIndex).toBeGreaterThan(-1)
     expect(Math.abs(graphIndex - equationIndex)).toBeLessThan(2000)
   })
 

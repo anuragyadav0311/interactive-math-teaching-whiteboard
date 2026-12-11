@@ -31,15 +31,16 @@ async function openBoard(stack, token, roomCode) {
   await page.navigate(`${stack.webUrl}/`)
   await page.evaluate(`localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`)
   await page.navigate(`${stack.webUrl}/classroom/${roomCode}`)
-  await page.waitFor('document.querySelector(".board-toolbar") !== null', { label: 'the board' })
+  await page.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', { label: 'the board' })
   await sleep(900)
   return page
 }
 
 const clickText = (page, selector, text) =>
   page.evaluate(`(() => {
+    const wanted = ${JSON.stringify(text)}
     const node = Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
-      .find((item) => (item.textContent || '').includes(${JSON.stringify(text)}))
+      .find((item) => (item.textContent || '').includes(wanted) || (item.getAttribute('aria-label') || '') === wanted)
     if (node) node.click()
     return Boolean(node)
   })()`)
@@ -71,17 +72,24 @@ export async function runGraphEditorSuite({ stack, report }) {
     const page = await openBoard(stack, token, room.room_code)
     try {
       const buttons = await page.evaluate(`(() => {
-        const bar = document.querySelector('.board-toolbar')
-        return Array.from(bar.querySelectorAll('button')).map((b) => (b.textContent || '').trim())
+        const bar = document.querySelector('.math-toolbar')
+        const labels = Array.from(bar.querySelectorAll('button')).map(
+          (b) => b.getAttribute('aria-label') || (b.textContent || '').trim(),
+        )
+        // The native toolbar's graph entries, if a future Excalidraw adds one.
+        const native = Array.from(
+          document.querySelectorAll('.excalidraw .App-toolbar label.ToolIcon'),
+        ).map((node) => node.getAttribute('title') || '')
+        return labels.concat(native)
       })()`)
       report.check(
         'the board offers one graph entry, not two',
-        buttons.filter((label) => /graph|3D/i.test(label)).length === 1,
+        buttons.filter((label) => /^(Add graph|[+ ]*3D|graph|embed)/i.test(label) || /graph/i.test(label)).length === 1,
         buttons.filter((label) => /graph|3D/i.test(label)).join(' | ') || 'none',
       )
 
       let steps = 1
-      await clickText(page, '.board-toolbar button', 'Add graph')
+      await clickText(page, '.math-toolbar button', 'Add graph')
       await page.waitFor(`document.querySelector('${PICKER}') !== null`, { label: 'the type picker' })
       steps += 1
       const picker = await page.evaluate(`document.querySelector('${PICKER}').textContent.replace(/\\s+/g, ' ')`)
@@ -132,7 +140,7 @@ export async function runGraphEditorSuite({ stack, report }) {
       )
 
       // ------------------------------------------------ two curves, same axes
-      await clickText(page, '.board-toolbar button', 'Add graph')
+      await clickText(page, '.math-toolbar button', 'Add graph')
       await page.waitFor(`document.querySelector('${PICKER}') !== null`, { label: 'the type picker again' })
       await clickText(page, `${PICKER} button`, '2D graph')
       await page.waitFor('document.querySelector(\'dialog[open] input[id^=graph-expression]\') !== null', { label: 'the 2D editor' })
@@ -173,7 +181,7 @@ export async function runGraphEditorSuite({ stack, report }) {
     try {
       // The type picker has no per-kind 3D buttons: "3D scene" opens the scene
       // editor, and the kind is chosen inside it — the merged U3 flow.
-      await clickText(page, '.board-toolbar button', 'Add graph')
+      await clickText(page, '.math-toolbar button', 'Add graph')
       await page.waitFor(`document.querySelector('${PICKER}') !== null`, { label: 'the type picker' })
       await clickText(page, `${PICKER} button`, '3D scene')
       // The merged 3D editor opens on a kind chooser: nothing is implicit, so the
@@ -249,7 +257,7 @@ export async function runGraphEditorSuite({ stack, report }) {
     const room = await newRoom(stack, token, 'Advanced')
     const page = await openBoard(stack, token, room.room_code)
     try {
-      await clickText(page, '.board-toolbar button', 'Add graph')
+      await clickText(page, '.math-toolbar button', 'Add graph')
       await page.waitFor(`document.querySelector('${PICKER}') !== null`, { label: 'the type picker' })
       await clickText(page, `${PICKER} button`, '2D graph')
       await page.waitFor('document.querySelector(\'dialog[open] details.editor-section\') !== null', { label: 'the 2D editor' })

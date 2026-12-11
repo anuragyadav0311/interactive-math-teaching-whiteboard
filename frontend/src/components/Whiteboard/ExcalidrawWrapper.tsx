@@ -6,7 +6,7 @@ import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import { Excalidraw, getSceneVersion } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import type {
   EquationObject,
   HighlightLayerMap,
@@ -15,7 +15,7 @@ import type {
 import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
 import { GraphBoardLayer } from '../Graph/GraphBoardLayer.tsx'
 import type { Notice } from '../../store/notifications.ts'
-import { boardToolFor } from '../../tools/drawingTools.ts'
+import { boardToolFor, mirroredTool } from '../../tools/drawingTools.ts'
 import type { Attachment2D, Attachment3D, DrawingTarget, PrimaryTool } from '../../tools/drawingTools.ts'
 import type {
   AnyAnnotationDraft,
@@ -140,6 +140,10 @@ interface ExcalidrawWrapperProps {
   theme?: 'light' | 'dark'
   /** The one tool chosen in the primary toolbar, shared with the graph layers (M8.U4). */
   tool: PrimaryTool
+  /** Adopt a tool the participant selected in the native Excalidraw toolbar. */
+  onSelectTool: (tool: PrimaryTool) => void
+  /** The mathematics accessories island rendered in Excalidraw's top-right slot. */
+  mathTools?: ReactNode
   attachment2D: Attachment2D
   attachment3D: Attachment3D
   annotationColor: string
@@ -228,6 +232,8 @@ export default function ExcalidrawWrapper({
   onPointerUpdate,
   theme = 'light',
   tool,
+  onSelectTool,
+  mathTools,
   attachment2D,
   attachment3D,
   annotationColor,
@@ -270,17 +276,77 @@ export default function ExcalidrawWrapper({
   }, [excalidrawAPI, viewModeEnabled, canEdit, canUseLaser])
 
   /**
-   * One tool, everywhere (M8.U4). The primary toolbar owns the selection; the
-   * board mirrors it so an ordinary pen/shape gesture works on board content.
-   * The highlighter and laser are this app's own overlays, so for those the
-   * board stays on the hand and lets the overlay take the gesture.
+   * One tool, everywhere (M8.U4, completed in M8.R2.1).
+   *
+   * The native Excalidraw toolbar is the one primary drawing toolbar, so it is
+   * now the source as well as the target: this effect mirrors the shared tool
+   * *into* the board, and the `onChange` handler below mirrors a native
+   * selection *back*. Both sides compare before writing, and `mirroredTool`
+   * treats the board's own echo (and the highlighter's hand fallback) as "no
+   * change", so the pair cannot cycle or re-arm a tool the user just left.
    */
+  /** A push from the mirror effect that has not landed yet; reports of the
+   * tool before it lands are stale echoes, not a new native selection. */
+  const pendingToolRef = useRef<string | null>(null)
+  /** The shared tool the last render described, so the marker below is set on
+   * a change rather than on every unrelated re-render. */
+  const lastMirroredToolRef = useRef<PrimaryTool | null>(null)
+
+  if (lastMirroredToolRef.current !== tool) {
+    lastMirroredToolRef.current = tool
+    // Excalidraw reports `activeTool` during the very commit that renders the
+    // new choice — before any effect of ours can run — so the marker has to be
+    // recorded here, in the render that first carries it. Otherwise that echo
+    // is adopted as a native selection and demotes the choice the participant
+    // just made (Line and Highlighter both snapped back to Selection).
+    if (!viewModeEnabled && canEdit) pendingToolRef.current = boardToolFor(tool)
+  }
+
   useEffect(() => {
     if (!excalidrawAPI || viewModeEnabled || !canEdit) return
     const type = boardToolFor(tool)
-    if (excalidrawAPI.getAppState().activeTool.type === type) return
-    excalidrawAPI.setActiveTool({ type })
+    // Deferred one frame: pushing the tool synchronously from inside the
+    // commit re-enters Excalidraw's store while React is updating, and the
+    // store's external-store subscriber then re-renders in a loop. The pending
+    // marker was set in the render that carried this tool, so echoes reported
+    // before the frame lands cannot adopt the tool we are leaving.
+    pendingToolRef.current = type
+    const frame = requestAnimationFrame(() => {
+      if (excalidrawAPI.getAppState().activeTool.type === type) {
+        pendingToolRef.current = null
+        return
+      }
+      excalidrawAPI.setActiveTool({ type })
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      // A cancelled push never lands, so its marker must not outlive it and
+      // swallow every later native selection.
+      if (pendingToolRef.current === type) pendingToolRef.current = null
+    }
   }, [excalidrawAPI, tool, viewModeEnabled, canEdit])
+
+  /**
+   * Adopt a tool the participant picked in the native toolbar, by shortcut, by
+   * Escape, or by the tool lock — every route ends in Excalidraw's `onChange`
+   * report, which is the documented way to read `activeTool`.
+   */
+  const adoptNativeTool = useCallback(
+    (nativeType: string) => {
+      const pending = pendingToolRef.current
+      if (pending !== null) {
+        // A push is in flight. Every report until it lands still describes the
+        // tool we are leaving, so adopting one would undo the choice that
+        // scheduled the push — the highlighter and line selections vanished
+        // exactly this way. Only the arrival of the pushed tool ends the window.
+        if (nativeType === pending) pendingToolRef.current = null
+        return
+      }
+      const next = mirroredTool(tool, nativeType)
+      if (next) onSelectTool(next)
+    },
+    [tool, onSelectTool],
+  )
 
   const showEmptyHint = !hasContent && equations.length === 0 && graphs.length === 0 && !desync
 
@@ -371,7 +437,12 @@ export default function ExcalidrawWrapper({
             viewModeEnabled={viewModeEnabled}
             isCollaborating={isCollaborating}
             excalidrawAPI={onExcalidrawAPI}
+            // The mathematics accessories (highlighter, equations, graphs,
+            // attachment switch, graph history) live in Excalidraw's own
+            // top-right slot; the drawing tools stay in its floating toolbar.
+            renderTopRightUI={(): ReactElement | null => (mathTools ?? null) as ReactElement | null}
             onChange={(elements, state) => {
+              adoptNativeTool(state.activeTool.type)
               const version = getSceneVersion(elements)
               const tool = state.activeTool.type
               const drawing = !viewModeEnabled && (tool === 'freedraw' || (canEdit && canUseLaser && tool === 'laser'))

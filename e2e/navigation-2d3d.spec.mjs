@@ -31,7 +31,7 @@ async function openBoard(stack, token, roomCode) {
   await page.navigate(`${stack.webUrl}/`)
   await page.evaluate(`localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`)
   await page.navigate(`${stack.webUrl}/classroom/${roomCode}`)
-  await page.waitFor('document.querySelector(".board-toolbar") !== null', { label: 'the board' })
+  await page.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', { label: 'the board' })
   await sleep(900)
   return page
 }
