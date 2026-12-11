@@ -45,7 +45,7 @@ export function SiteHeader({ currentPage }: SiteHeaderProps) {
                 className="nav-link"
                 aria-current={currentPage === 'login' ? 'page' : undefined}
               >
-                {isAuthenticated ? 'Account' : 'Sign In'}
+                {isAuthenticated ? 'Account' : 'Log in'}
               </RouterLink>
             </li>
           </ul>

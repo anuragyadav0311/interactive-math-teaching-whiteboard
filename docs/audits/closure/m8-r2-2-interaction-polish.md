@@ -1,5 +1,7 @@
 # M8.R2.2 — Graph interaction feel, unobstructed plot, native laser
 
+**Printable report:** `reports/m8-r2-2-interaction-polish.html`.
+
 **Batch:** M8.R2.2. **Branch:** `experimental`. **Base:** `55b2576` (M8.R2.1 closure).
 **Reference build for feel:** `29c1617`.
 

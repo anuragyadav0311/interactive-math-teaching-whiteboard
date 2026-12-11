@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>M8.R2.2 — Graph interaction feel, unobstructed plot, native laser</title>
+<style>
+  :root {
+    --ink: #14181f; --muted: #4a5361; --line: #d5dae2; --accent: #b3122f;
+    --surface: #f7f8fa; --paper: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 16px; }
+  body { margin: 0; background: var(--surface); color: var(--ink);
+    font: 1rem/1.55 -apple-system, "Segoe UI", Inter, system-ui, sans-serif; }
+  .page { max-width: 52rem; margin: 0 auto; padding: 3rem 2.5rem 4rem; background: var(--paper); }
+  header.report { border-bottom: 2px solid var(--ink); padding-bottom: 1.25rem; margin-bottom: 2rem; }
+  .kicker { font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { font-size: 1.9rem; line-height: 1.2; letter-spacing: -.015em; margin: .4rem 0 .6rem; }
+  .meta { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 1.15rem; letter-spacing: -.01em; margin: 2.2rem 0 .6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  h2:first-of-type { border-top: 0; padding-top: 0; }
+  p { margin: .55rem 0; max-width: 68ch; }
+  code { font: .875em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--surface); padding: .08em .3em; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); }
+  th { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .lede { font-size: 1.05rem; color: var(--muted); max-width: 64ch; }
+  ul { margin: .5rem 0 .5rem 1.1rem; padding: 0; max-width: 66ch; }
+  li { margin: .3rem 0; }
+  .open { border-left: 3px solid var(--accent); padding: .2rem 0 .2rem 1rem; background: var(--surface); }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .8rem; }
+  @media print {
+    body { background: #fff; }
+    .page { max-width: none; padding: 0; }
+    h2 { break-after: avoid; }
+    table, li { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="report">
+    <div class="kicker">Closure report · M8.R2.2</div>
+    <h1>Graph interaction feel, unobstructed plot and native laser</h1>
+    <div class="meta">Branch experimental · commit 52e127a (base 55b2576) · reference build 29c1617</div>
+  </header>
+
+  <p class="lede">Three owner complaints: the 3D graph moves too sensitively, the annotation strip
+  covers the plot, and the laser no longer feels native. Each is traced to a measured cause below.</p>
+
+  <h2>1. Navigation: the constants were not the cause</h2>
+  <p>29c1617 and the current build both use orbit <code>0.01 rad/px</code> and wheel factor
+  <code>1.12</code>. Two independent defects produced the overshoot.</p>
+
+  <h2>1.1 Pan scaled by the declared range, not the visible window</h2>
+  <p><code>threeScene.pan</code> divided the scene's declared range by the canvas height, while the
+  world actually on screen is the frustum <code>2 · d · tan(fov/2)</code>. At the fitted pose the two
+  agree (10.0 vs 10.6 units) — which is why the older build felt right. Zoomed in, they diverge:</p>
+  <table>
+    <thead><tr><th>camera distance</th><th>visible height</th><th>pan scale before</th><th>pan scale now</th><th>overshoot before</th></tr></thead>
+    <tbody>
+      <tr><td>12.8 (fit)</td><td>10.60</td><td>10.00</td><td>10.60</td><td>0.94×</td></tr>
+      <tr><td>9.1</td><td>7.54</td><td>10.00</td><td>7.54</td><td>1.33×</td></tr>
+      <tr><td>3.0</td><td>2.49</td><td>10.00</td><td>2.49</td><td>4.02×</td></tr>
+    </tbody>
+  </table>
+  <p>At distance 3 a 100 px drag moved the target four times as far as the pointer.
+  <code>pan</code> now uses <code>worldPerPixel(camera, height)</code>, so one pixel of drag is one
+  pixel of picture at every zoom. Orbit and pinch were already distance-proportional.</p>
+
+  <h2>1.2 Trackpad wheel paid a full zoom step per event</h2>
+  <p>Every wheel event applied <code>1.12</code>. A mouse notch is one event, so that was correct;
+  a trackpad reports a gesture as many small deltas, making a 100 px two-finger scroll
+  <code>1.12¹⁰ = 3.11×</code>. <code>wheelZoomFactor</code> is exponential in the normalised delta:
+  a 100 px notch is still exactly 1.12, ten 10 px deltas multiply back to exactly 1.12,
+  <code>deltaMode</code> lines and pages are converted to pixels, and one event is capped at ±400 px.</p>
+
+  <h2>2. The annotation strip no longer covers the plot</h2>
+  <ul>
+    <li><code>open</code> no longer includes <code>tool !== null</code>: the strip appears only on an
+    explicit request, so a selected tool cannot keep it open.</li>
+    <li>Existing marks always render; drawing gestures and the label form work without the strip.</li>
+    <li>Mark properties and deletion appear only for a selected mark.</li>
+    <li>The strip's duplicate Undo/Redo mark buttons are gone; the consolidated toolbar already acts
+    on the last-touched graph, and the browser spec now clicks those controls.</li>
+    <li>The strip is a compact top-left inspector, not a full-width band; the coordinate readout flips
+    sides near the right edge.</li>
+  </ul>
+
+  <h2>3. Laser matched to the native implementation</h2>
+  <p>Reference: Excalidraw 0.18 <code>@excalidraw/laser-pointer</code> — streamline 0.4, decay 1000 ms,
+  tail 50 samples, colour <code>red</code>, coalesced pointer samples.</p>
+  <table>
+    <thead><tr><th>property</th><th>native</th><th>before</th><th>now</th></tr></thead>
+    <tbody>
+      <tr><td>colour</td><td>red</td><td>#ef233c</td><td>#ff0000</td></tr>
+      <tr><td>tail</td><td>50 samples</td><td>8 samples</td><td>50 samples</td></tr>
+      <tr><td>fade</td><td>1000 ms</td><td>1000 ms</td><td>1000 ms</td></tr>
+      <tr><td>sampling</td><td>coalesced events</td><td>one per event</td><td>coalesced events</td></tr>
+      <tr><td>duplicate trail</td><td>—</td><td>two for an editor</td><td>one</td></tr>
+    </tbody>
+  </table>
+  <p>The overlay now paints only for a participant without an interactive canvas, which removes the
+  second trail an editor saw. The 3D plot's blunt 3.5 px polyline became the same tapered,
+  age-faded trail as the board and 2D plot. Marks stay transient: no lesson mutation, no PDF output,
+  no permission change, and read-only participants keep pointing.</p>
+
+  <h2>4. Verification</h2>
+  <ul>
+    <li><code>npx tsc -b</code> exit 0; <code>npm run lint</code> 0 errors.</li>
+    <li><code>npx vitest run</code> on graph3d, Graph3D, Graph and Whiteboard: 885 passed, including new
+    <code>worldPerPixel</code> and <code>wheelZoomFactor</code> cases that pin the table above.</li>
+    <li><code>npm run build</code> exit 0; browser clean at 390, 768 and 1440 px.</li>
+    <li>Browser suite: 9 checks pass, then two 2D-graph checks fail — "graph undo and redo step the
+    graph's own history (no redo control)" and a slider-sync timeout. Both reproduce identically on
+    two runs and live in code this batch does not touch.</li>
+  </ul>
+
+  <h2>5. Open</h2>
+  <div class="open">
+    <ul>
+      <li>The push to origin is blocked: no GitHub credential in the environment.</li>
+      <li>The two 2D-graph browser failures need their own investigation before R2.3.</li>
+      <li>No real trackpad hardware was available; trackpad behaviour rests on synthetic deltas.</li>
+    </ul>
+  </div>
+
+  <footer>Source: docs/audits/closure/m8-r2-2-interaction-polish.md · Mathematics Classroom</footer>
+</main>
+</body>
+</html>
