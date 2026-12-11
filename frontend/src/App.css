@@ -4823,7 +4823,11 @@ body .welcome-screen-decor-hint {
 .scene-annotation-tools {
   position: absolute;
   z-index: 2;
-  inset: 6px 6px auto;
+  /* A compact inspector in the corner, not a band across the plot: the strip is
+     only present on an explicit request, and must stop covering the surface. */
+  inset: 6px auto auto 6px;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 12px);
   display: grid;
   gap: 4px;
   max-height: 45%;

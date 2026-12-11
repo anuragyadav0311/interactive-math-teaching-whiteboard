@@ -7,6 +7,7 @@ import {
   clampCameraToRange,
   fitToRange,
   visibleWindow,
+  wheelZoomFactor,
 } from '../../graph3d/camera.ts'
 import type { NamedView, Projection, ViewWindow } from '../../graph3d/camera.ts'
 import type { BuiltScene } from '../../graph3d/buildScene.ts'
@@ -543,7 +544,7 @@ export function Graph3DCanvas({
       if (event.target instanceof Element && event.target.closest('.scene-annotation-layer.is-active')) return
       const renderer = rendererRef.current
       if (!renderer) return
-      renderer.zoom(event.deltaY > 0 ? 1.12 : 1 / 1.12)
+      renderer.zoom(wheelZoomFactor(event.deltaY, event.deltaMode, window.innerHeight))
       commitCamera(renderer)
     }
     host.addEventListener('wheel', handle, { passive: false })
@@ -698,7 +699,15 @@ export function Graph3DCanvas({
           className={`graph3d-readout${readout.pinned ? '' : ' is-hover'}`}
           role={readout.pinned ? 'status' : undefined}
           aria-hidden={readout.pinned ? undefined : true}
-          style={{ left: readout.x, top: readout.y }}
+          style={{
+            left: readout.x,
+            top: readout.y,
+            // Flip to the other side of the cursor near the right edge, so the
+            // readout never runs under the card's frame or the inspector.
+            ...(annotationViewport && readout.x > annotationViewport.width * 0.6
+              ? { transform: 'translate(calc(-100% - 10px), -50%)' }
+              : {}),
+          }}
         >
           {readout.text}
         </div>

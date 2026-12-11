@@ -24,7 +24,7 @@
 
 import * as THREE from 'three'
 import { formatTick, niceStep } from '../graph/scene.ts'
-import { DEFAULT_CAMERA, cameraDistance, fitToRange, namedView, orbit, pan, zoom } from './camera.ts'
+import { DEFAULT_CAMERA, cameraDistance, fitToRange, namedView, orbit, pan, worldPerPixel, zoom } from './camera.ts'
 import type { NamedView, Projection } from './camera.ts'
 import type { PickHit, RenderObject, RenderScene } from './renderTypes.ts'
 import type { SceneAxes, SceneCamera, SceneRange3 } from './spec.ts'
@@ -177,10 +177,10 @@ export class ThreeSceneRenderer {
   }
 
   pan(dx: number, dy: number): void {
-    // Scale so one pixel of drag moves the target by the same fraction of the view
-    // at every zoom level.
-    const extent = this.lastRange ? this.visibleExtent() : 10
-    const scale = extent / Math.max(120, this.height)
+    // Scale by the frustum actually on screen, not by the declared range: a pan
+    // that used the range moved the target by the range's span per viewport,
+    // which overshoots by the zoom factor once the camera has zoomed in.
+    const scale = worldPerPixel(this.cameraState, this.height)
     this.setCamera(pan(this.cameraState, dx, dy, scale))
   }
 

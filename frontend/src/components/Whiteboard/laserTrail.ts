@@ -9,7 +9,8 @@
  */
 
 export const LASER_TRAIL_LIFETIME_MS = 1000
-export const LASER_TRAIL_COLOR = '#ef233c'
+/** Excalidraw's own `DEFAULT_LASER_COLOR`, so a plot trail is the board trail. */
+export const LASER_TRAIL_COLOR = '#ff0000'
 export const LASER_TRAIL_SIZE = 4
 
 export interface LaserTrailPoint {
@@ -18,8 +19,8 @@ export interface LaserTrailPoint {
   at: number
 }
 
-/** Points the tail fades across; roughly the last 50 px of a normal gesture. */
-const TAIL_POINTS = 8
+/** Samples the tail fades across, the native `DECAY_LENGTH`. */
+const TAIL_POINTS = 50
 /** Follow the pointer, but bend the corners: 0 would be raw input. */
 const STREAMLINE = 0.4
 const MIN_WIDTH = 0.2

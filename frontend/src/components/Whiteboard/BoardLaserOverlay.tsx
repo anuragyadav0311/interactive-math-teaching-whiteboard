@@ -1,4 +1,3 @@
-import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useRef } from 'react'
 import {
   LASER_TRAIL_COLOR,
@@ -7,14 +6,13 @@ import {
   type LaserTrailPoint,
 } from './laserTrail'
 
-const MAX_TRAIL_POINTS = 100
+/* Room for a full second of a 120 Hz pointer: native keeps the same span. */
+const MAX_TRAIL_POINTS = 240
 
 export function BoardLaserOverlay({
-  api,
   enabled,
   pointerOnly,
 }: {
-  api: ExcalidrawImperativeAPI | null
   enabled: boolean
   pointerOnly: boolean
 }) {
@@ -24,7 +22,10 @@ export function BoardLaserOverlay({
     const line = trail.current
     const host = line?.ownerSVGElement?.parentElement
     if (!enabled || !line || !host) return
-    const isLaserActive = () => pointerOnly || api?.getAppState().activeTool.type === 'laser'
+    // Only the participant whose canvas is not interactive needs this overlay:
+    // an editor's native laser already paints itself on the Excalidraw canvas,
+    // and painting here as well drew a second trail one width off the first.
+    const isLaserActive = () => pointerOnly
 
     const points: LaserTrailPoint[] = []
     let pointerId: number | null = null
@@ -45,7 +46,14 @@ export function BoardLaserOverlay({
     }
     const paint = (event: PointerEvent) => {
       const rect = host.getBoundingClientRect()
-      points.push({ x: event.clientX - rect.left, y: event.clientY - rect.top, at: Date.now() })
+      // A fast pointer delivers several samples between animation frames; the
+      // native trail takes all of them, which is what keeps it smooth instead of
+      // cutting corners, and it costs nothing when the browser provides none.
+      const coalesced = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : []
+      const samples = coalesced.length > 0 ? coalesced : [event]
+      for (const sample of samples) {
+        points.push({ x: sample.clientX - rect.left, y: sample.clientY - rect.top, at: Date.now() })
+      }
       if (frame === 0) frame = window.requestAnimationFrame(draw)
     }
     const clear = () => {
@@ -84,7 +92,7 @@ export function BoardLaserOverlay({
       window.removeEventListener('pointercancel', finish, true)
       clear()
     }
-  }, [api, enabled, pointerOnly])
+  }, [enabled, pointerOnly])
 
   return (
     <svg className="board-laser-overlay" aria-hidden="true">

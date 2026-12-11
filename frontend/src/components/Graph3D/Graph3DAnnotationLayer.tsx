@@ -8,12 +8,22 @@ import {
 } from '../../graph3d/annotations3d.ts'
 import type { SceneCamera, SceneDefinition } from '../../graph3d/spec.ts'
 import type { SceneAnnotation, SceneAnnotationDraft } from '../../types/graph.ts'
+import { LASER_TRAIL_COLOR, laserTrailPath } from '../Whiteboard/laserTrail.ts'
 import type { AnnotationViewport } from './Graph3DCanvas.tsx'
 
 type Pair = [number, number]
 type Mode = 'navigate' | 'view' | 'surface'
 type Tool = SceneAnnotation['kind'] | 'laser' | 'select' | 'eraser'
 const clip = (value: number) => Math.min(1, Math.max(0, value))
+
+/** A pointer's samples as the native trail: taper and age fade over the tail. */
+const laserShape = (points: { x: number; y: number }[]) =>
+  points.length < 2 ? '' : laserTrailPath(
+    // Stamped backwards from a fixed head: the trail's age is its distance from
+    // the pointer, so the same shape renders without reading a clock in render.
+    points.map((point, index) => ({ ...point, at: (index - (points.length - 1)) * 16 })),
+    0,
+  )
 
 interface Props {
   sceneId: string
@@ -307,32 +317,32 @@ export function Graph3DAnnotationLayer({
         onPointerCancel={cancel} onLostPointerCapture={() => { if (gesture.current) cancel() }}>
         {marks.filter((mark) => !active || !preview || preview.id !== mark.id).map((mark) => renderMark(mark))}
         {active && preview && renderMark(preview, true)}
-        {signals.map(({ pointer, points }, index) => <path key={index} data-scene-pointer={pointer.kind}
-          d={localAnnotationPath('pen', points)}
-          stroke={pointer.color} strokeWidth={pointer.kind === 'laser' ? 3.5 : 13}
-          opacity={pointer.kind === 'laser' ? 1 : 0.52} />)}
+        {signals.map(({ pointer, points }, index) => {
+          const laser = pointer.kind === 'laser'
+          return <path key={index} data-scene-pointer={pointer.kind}
+            d={laser ? laserShape(points) : localAnnotationPath('pen', points)}
+            stroke={pointer.color || LASER_TRAIL_COLOR} fill={laser ? pointer.color || LASER_TRAIL_COLOR : 'none'}
+            strokeWidth={laser ? 1 : 13}
+            opacity={laser ? 1 : 0.52} />
+        })}
         {active && keyboardPoint && <circle cx={keyboardPoint[0] * viewport.width}
           cy={keyboardPoint[1] * viewport.height} r="4" fill="#fff" stroke="#1d4ed8" strokeWidth="2" />}
       </svg>
-      {open && (
+      {(selected || (textDraft && active) || (open && marks.length > 0)) && (
         <div className="scene-annotation-tools" role="group" aria-label="3D annotations"
           onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => {
             if (event.key === 'Escape') { event.stopPropagation(); cancel(); onClose() }
             else event.stopPropagation()
           }}>
-          {(canWrite || marks.length > 0) && (
+          {open && marks.length > 0 && (
             <div className="graph-toolstrip">
-              {canWrite && <button className="graph-mini-btn" type="button" disabled={!editing.canUndo(sceneId)}
-                onClick={() => editing.undo(sceneId)}>Undo mark</button>}
-              {canWrite && <button className="graph-mini-btn" type="button" disabled={!editing.canRedo(sceneId)}
-                onClick={() => editing.redo(sceneId)}>Redo mark</button>}
-              {marks.length > 0 && <select aria-label="Inspect 3D annotation" value={selectedId}
+              <select aria-label="Inspect 3D annotation" value={selectedId}
                 onChange={(event) => setSelectedId(event.target.value)}>
                 <option value="">Choose mark</option>
                 {marks.map((mark) => <option key={mark.id} value={mark.id}>
                   {mark.coordinateSpace === 'scene-screen' ? 'View' : 'Surface'} · {mark.text || mark.kind} · {mark.authorName}
                 </option>)}
-              </select>}
+              </select>
             </div>
           )}
           {selected && <SceneMarkEditor key={`${selected.id}:${selected.revision}`} mark={selected}

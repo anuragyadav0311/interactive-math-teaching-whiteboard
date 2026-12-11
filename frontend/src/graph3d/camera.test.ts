@@ -11,6 +11,8 @@ import {
   pan,
   serialiseCamera,
   visibleWindow,
+  wheelZoomFactor,
+  worldPerPixel,
   zoom,
 } from './camera.ts'
 import type { SceneCamera } from './spec.ts'
@@ -279,5 +281,48 @@ describe('clampCameraToRange (fixed mode)', () => {
     const clamped = clampCameraToRange(inside, RANGE)
     expect(clamped.target).toEqual(inside.target)
     expect(cameraDistance(clamped)).toBeCloseTo(cameraDistance(inside), 6)
+  })
+})
+
+describe('worldPerPixel', () => {
+  it('derives the visible height from the frustum, not a fixed constant', () => {
+    const expected =
+      (2 * cameraDistance(DEFAULT_CAMERA) * Math.tan((DEFAULT_CAMERA.fov * Math.PI) / 360)) / 400
+    expect(worldPerPixel(DEFAULT_CAMERA, 400)).toBeCloseTo(expected, 10)
+  })
+
+  it('shrinks with zoom, so one pixel of pan covers the same fraction of the view', () => {
+    // The regression: pan used the declared range, so at half the distance the same
+    // drag moved the target twice as far through the picture as the pointer went.
+    const near = zoom(DEFAULT_CAMERA, 0.5)
+    expect(worldPerPixel(near, 400)).toBeCloseTo(worldPerPixel(DEFAULT_CAMERA, 400) * 0.5, 8)
+  })
+
+  it('scales with viewport height, so the same drag is the same fraction of the canvas', () => {
+    expect(worldPerPixel(DEFAULT_CAMERA, 800)).toBeCloseTo(worldPerPixel(DEFAULT_CAMERA, 400) / 2, 10)
+  })
+})
+
+describe('wheelZoomFactor', () => {
+  it('keeps one mouse notch at the earlier 12% step, in both directions', () => {
+    expect(wheelZoomFactor(100)).toBeCloseTo(1.12, 10)
+    expect(wheelZoomFactor(-100)).toBeCloseTo(1 / 1.12, 10)
+  })
+
+  it('accumulates to the same zoom however a gesture is split into events', () => {
+    // A trackpad reports one notch as ten small pixel deltas. Applying a full step
+    // to each was the lurch: 1.12^10 is 3.1x. Split events must multiply back to 1.12.
+    const split = Array.from({ length: 10 }, () => wheelZoomFactor(10)).reduce((a, b) => a * b, 1)
+    expect(split).toBeCloseTo(1.12, 10)
+  })
+
+  it('treats line and page deltas as the pixels they stand for', () => {
+    expect(wheelZoomFactor(3, 1)).toBeCloseTo(wheelZoomFactor(48), 10)
+    expect(wheelZoomFactor(1, 2, 900)).toBeCloseTo(wheelZoomFactor(400), 10)
+  })
+
+  it('caps a single event so a flung page-scroll cannot cross the whole range', () => {
+    expect(wheelZoomFactor(5000)).toBeCloseTo(wheelZoomFactor(400), 10)
+    expect(wheelZoomFactor(-5000)).toBeCloseTo(wheelZoomFactor(-400), 10)
   })
 })

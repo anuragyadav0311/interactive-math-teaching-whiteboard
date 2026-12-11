@@ -473,7 +473,7 @@ export function Graph3DCard({
           definition={spec.definition}
           renderAnnotations={(viewport) => (
             <Graph3DAnnotationLayer sceneId={spec.id} definition={spec.definition} camera={camera}
-              viewport={viewport} open={(annotationsOpen || tool !== null) && (canWrite || canHighlight || annotations.length > 0)}
+              viewport={viewport} open={annotationsOpen && (canWrite || canHighlight || annotations.length > 0)}
               tool={tool} mode={attachment3D === 'surface' ? 'surface' : 'view'}
               color={annotationColor} width={annotationWidth}
               canWrite={canWrite} canHighlight={canHighlight} marks={annotations} pointers={scenePointers}

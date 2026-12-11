@@ -222,7 +222,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await host.key('Enter')
     const rectangle = screen + '[data-kind="rectangle"]'
     await viewer.waitFor(path(rectangle), { label: 'the keyboard-created rectangle is synchronized' })
-    await button(host, 'Undo mark', tools)
+    await button(host, 'Undo mark', toolbar)
     await viewer.waitFor(`!${element(rectangle)}`, { label: 'keyboard rectangle undone' })
     report.check('keyboard drawing creates and undoes a real 3D view shape', true)
     // New marks take the one shared ink from the toolbar (M8.U4 removed the
@@ -270,9 +270,9 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await field(host, '[aria-label="Edit 3D annotation text"]', 'Revised label')
     await button(host, 'Apply', tools)
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Revised label'`, { label: 'a confirmed text edit' })
-    await button(host, 'Undo mark', tools)
+    await button(host, 'Undo mark', toolbar)
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Attached label'`, { label: 'confirmed 3D undo' })
-    await button(host, 'Redo mark', tools)
+    await button(host, 'Redo mark', toolbar)
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Revised label'`, { label: 'confirmed 3D redo' })
     report.check('3D label editing, undo and redo converge in both browsers', true)
 
@@ -299,7 +299,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     const erase = await visibleStrokePoint(host, attachedPen)
     await host.click(erase.x, erase.y)
     await viewer.waitFor(`!${element(attachedPen)}`, { label: 'peer receives whole-stroke erasure' })
-    await button(host, 'Undo mark', tools)
+    await button(host, 'Undo mark', toolbar)
     // Compare the authoritative mark's identity and anchor, not the peer's
     // rendered `d` string: the two browsers' cameras can disagree for a frame,
     // which made this wait flake (held only while both cameras were identical).

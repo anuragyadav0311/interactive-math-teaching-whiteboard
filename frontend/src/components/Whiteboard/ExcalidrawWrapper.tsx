@@ -476,7 +476,7 @@ export default function ExcalidrawWrapper({
           />
         </div>
 
-        <BoardLaserOverlay api={excalidrawAPI} enabled={canUseLaser && !viewModeEnabled && !isHighlightActive}
+        <BoardLaserOverlay enabled={canUseLaser && !viewModeEnabled && !isHighlightActive}
           pointerOnly={pointerMode} />
         <HighlightOverlay
           excalidrawAPI={excalidrawAPI}

@@ -155,6 +155,40 @@ export function zoom(camera: SceneCamera, factor: number): SceneCamera {
 }
 
 /**
+ * World units per screen pixel at the camera's current pose.
+ *
+ * The visible world height is the frustum's own height — `2 · d · tan(fov/2)`
+ * for both projections, because the orthographic frustum is derived from the
+ * same distance — so a pan moves the target by exactly what the pointer
+ * travelled on screen, at every zoom level.
+ */
+export function worldPerPixel(camera: SceneCamera, viewportHeight: number): number {
+  const distance = Math.max(0.5, cameraDistance(camera))
+  const visibleHeight = 2 * distance * Math.tan((camera.fov * Math.PI) / 360)
+  return visibleHeight / Math.max(1, viewportHeight)
+}
+
+/** A standard mouse-wheel notch, in the pixels `WheelEvent.deltaY` reports. */
+const WHEEL_NOTCH_PX = 100
+
+/**
+ * Zoom factor for a single wheel event.
+ *
+ * A mouse notch is still one 12% step, the feel the earlier build had. A
+ * trackpad reports a gesture as many small pixel deltas, and giving each of
+ * them a full step is what makes the plot lurch; the factor is therefore
+ * exponential in the normalised delta, so however a gesture is split into
+ * events it accumulates to the same zoom. `deltaMode` 1 (lines, Firefox) and 2
+ * (pages) are converted to pixels first, and one event's travel is capped so a
+ * single flung page-scroll cannot jump the camera across its whole range.
+ */
+export function wheelZoomFactor(deltaY: number, deltaMode = 0, viewportHeight = 800): number {
+  const units = deltaMode === 1 ? 16 : deltaMode === 2 ? Math.max(1, viewportHeight) : 1
+  const delta = Math.max(-400, Math.min(400, deltaY * units))
+  return Math.exp(delta * (Math.log(1.12) / WHEEL_NOTCH_PX))
+}
+
+/**
  * The four presets, defined against z-up.
  *
  * `top` looks down -z at the xy plane, which is the 2D view a teacher already knows
