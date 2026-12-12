@@ -18,6 +18,7 @@ import {
   upsertAnnotation,
 } from './annotations.ts'
 import { DEFAULT_VIEW } from './spec.ts'
+import { annotationHalo, annotationSvg, inkRelativeLuminance } from '../services/annotationRaster.ts'
 import type { GraphAnnotation, GraphView } from '../types/graph.ts'
 
 /**
@@ -378,5 +379,37 @@ describe('collection helpers', () => {
     expect(canProject(view())).toBe(true)
     expect(canProject(view({ xMin: 5, xMax: 5 }))).toBe(false)
     expect(canProject(view({ xMin: Number.NaN }))).toBe(false)
+  })
+})
+
+describe('exported callout contrast', () => {
+  const contrast = (ink: string, halo: string) => {
+    const a = inkRelativeLuminance(ink) ?? 0
+    const b = inkRelativeLuminance(halo) ?? 0
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  }
+
+  // The fidelity fixture draws "Surface anchor" in #6ad055. Rendered at 200 dpi
+  // that callout measured 1.91:1 against its white halo, so the halo must flip.
+  it('gives a light pen colour a dark halo', () => {
+    expect(contrast('#6ad055', '#ffffff')).toBeLessThan(3)
+    expect(annotationHalo('#6ad055')).toBe('#0b1220')
+    expect(contrast('#6ad055', annotationHalo('#6ad055'))).toBeGreaterThan(4.5)
+  })
+
+  it('keeps a white halo for dark ink', () => {
+    expect(annotationHalo('#1e293b')).toBe('#ffffff')
+    expect(contrast('#1e293b', annotationHalo('#1e293b'))).toBeGreaterThan(4.5)
+  })
+
+  it('writes the halo it chose into the exported text mark', () => {
+    const svg = annotationSvg({ kind: 'text', color: '#6ad055', width: 14, text: 'Surface anchor' }, [{ x: 10, y: 20 }])
+    expect(svg).toContain('stroke="#0b1220"')
+    expect(svg).toContain('fill="#6ad055"')
+    expect(svg).toContain('paint-order="stroke"')
+  })
+
+  it('falls back to a white halo for a colour it cannot parse', () => {
+    expect(annotationHalo('currentColor')).toBe('#ffffff')
   })
 })

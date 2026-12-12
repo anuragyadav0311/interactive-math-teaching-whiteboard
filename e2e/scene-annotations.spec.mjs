@@ -365,6 +365,12 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await viewer.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [touchTo] })
     await viewer.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await viewer.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+    // Creation and publication are separate claims. A host-side count on its own
+    // cannot tell a dropped touch gesture from a lost graph mutation; the hosted
+    // runs reported both as one opaque timeout. Assert the drawing browser's own
+    // durable mark first, then the second browser's copy.
+    await viewer.waitFor(`document.querySelectorAll(${JSON.stringify(screen)}).length === 2`,
+      { label: 'the participant’s touch stroke is durable' })
     await host.waitFor(`document.querySelectorAll(${JSON.stringify(screen)}).length === 2`, { label: 'participant mark acknowledged' })
     report.check('a write-enabled participant can draw a durable mark with touch', true)
     const from = await point(viewer, 0.58, 0.7)
