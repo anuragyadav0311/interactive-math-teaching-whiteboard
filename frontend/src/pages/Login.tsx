@@ -1,9 +1,18 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { navigateTo } from '../router/routes.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 import { Icon } from '../components/ui/Icon.tsx'
+
+type AuthMode = 'login' | 'register'
+
+function readModeFromUrl(): AuthMode {
+  if (typeof window === 'undefined') return 'login'
+  return new URLSearchParams(window.location.search).get('mode') === 'register'
+    ? 'register'
+    : 'login'
+}
 
 export function LoginPage() {
   const {
@@ -14,7 +23,7 @@ export function LoginPage() {
     logoutAccount,
     } = useClassroom()
 
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [mode, setMode] = useState<AuthMode>(readModeFromUrl)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -33,12 +42,26 @@ export function LoginPage() {
     'auth-password-error',
   )
 
-  const switchMode = (nextMode: 'login' | 'register') => {
+  const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode)
     setApiError('')
     setStatusMessage('')
     resetValidation()
+    const params = new URLSearchParams(window.location.search)
+    if (nextMode === 'register') params.set('mode', 'register')
+    else params.delete('mode')
+    const query = params.toString()
+    const target = query ? `/login?${query}` : '/login'
+    if (`${window.location.pathname}${window.location.search}` !== target) {
+      navigateTo(target, true)
+    }
   }
+
+  useEffect(() => {
+    const syncModeFromUrl = () => setMode(readModeFromUrl())
+    window.addEventListener('popstate', syncModeFromUrl)
+    return () => window.removeEventListener('popstate', syncModeFromUrl)
+  }, [])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
