@@ -114,7 +114,7 @@ export function LoginPage() {
           <section className="card surface-card">
             <div className="card-header">
               <p className="eyebrow">Backend Authentication</p>
-              <h1>{mode === 'login' ? 'Sign In' : 'Create Account'}</h1>
+              <h1>{mode === 'login' ? 'Welcome back' : 'Create Account'}</h1>
               <p className="muted-copy">
                 Sign in or register to create rooms that persist, join through a
                 shareable link, and have permissions enforced by the server.
@@ -129,7 +129,7 @@ export function LoginPage() {
                 className={mode === 'login' ? 'chip-btn is-active' : 'chip-btn'}
                 onClick={() => switchMode('login')}
               >
-                Sign In
+                Log in
               </button>
               <button
                 type="button"
