@@ -93,6 +93,7 @@ not only on its parent.
 | --- | --- | --- | --- |
 | 48960881525 | `a4cb108` | Backend SQLite, Backend PostgreSQL 16, Docker Compose, Frontend passed | **failed** on a null geometry access after the keyboard drawing check |
 | 48966354995 | `b441280` | Backend SQLite, Backend PostgreSQL 16, Docker Compose, Frontend passed | **failed**, ~2m36s in, at `Timed out waiting for participant mark acknowledged (last: false)`, after the transient ink and laser checks passed |
+| 48985978145 | `e519b95` | Backend SQLite, Backend PostgreSQL 16, Docker Compose, Frontend passed | **failed** in the scene-annotation suite: the write grant and the armed pen / live layer waits passed, and the run stopped before the participant's own browser had its two `scene-screen` marks (§8) |
 
 Job *logs* answer `403` here (they need a token; the unauthenticated API is also
 intermittently rate limited), so the failing step's own output could not be read —
@@ -103,12 +104,14 @@ The timeout's cause was pursued for three hours with disposable stacks and is
 **not reproduced** (§7.8): the scene-annotation suite passed four runs under 8×
 CPU load, including one instrumented run that read the participant's own marks,
 the layer's `is-active`, the armed tool and the persisted lesson. Permissions,
-gesture targeting and the acknowledgement path were each excluded by evidence;
-what the hosted job does differently is a timing difference on the durable
-publication path that no local fixture reproduced. The spec now asserts the
-drawing browser's own durable mark before the second browser's copy, so the next
-hosted failure reports which of the two is lost instead of a single opaque
-timeout. That is a stricter assertion, not a wider timeout.
+gesture targeting and the acknowledgement path were each excluded by evidence.
+**Update (§8, `e519b95` run 48985978145):** the hosted failure moved to the
+participant's own durable-touch step and the cause was measured locally — touch
+emulation re-lays the classroom out (the scene layer moved +63 / −58 px at
+1440×900) asynchronously while the gesture was measured and delivered in the
+mouse layout. The spec now emulates first, measures in the delivered layout and
+keeps emulation until the stroke exists, with a named assertion on the delivered
+pointer events. That is a stricter assertion, not a wider timeout.
 
 ## 3. Performance: independent numbers vs the R4 report
 
@@ -228,17 +231,94 @@ Written as unverified rather than assumed:
    hosted-only timing difference on the durable publication path, which the new
    participant-side assertion will identify precisely on its next hosted run.
 
-## 8. Acceptance
+## 8. Hosted follow-up — the participant's durable touch check
+
+`e519b95` (run **48985978145**) kept Backend SQLite, Backend PostgreSQL 16,
+Frontend and Docker Compose green and failed Browser again, now inside the
+scene-annotation suite: the write grant and the armed pen / live layer waits both
+passed, and the run stopped before the participant's own browser had its two
+`scene-screen` marks. The job log is not readable from this workspace (the Actions
+API answers `403` without a token), so the cause was traced with disposable local
+stacks instead — the same approach §7.8 recorded.
+
+### 8.1 Measured cause
+
+`e2e/scene-annotations.spec.mjs` measured both touch points **before** enabling
+touch emulation and dispatched them straight afterwards. Emulation flips
+`(pointer: coarse)`, and the app answers that media query with 44 px touch targets
+(`frontend/src/App.css:966`, `:2502`, `:3499`, `:4559`; the 3D card's own controls
+grow from 26 px, `App.css:3466`). At 1440×900 the scene layer therefore moved from
+`top 294, height 338` to `top 357, height 280` — **+63 / −58 px** — and that
+relayout is applied asynchronously, after the DevTools command resolves. The
+gesture measured in the mouse layout arrived at 0.68 of the layer's height instead
+of 0.75, and all three `Input.dispatchTouchEvent` calls were delivered while the
+renderer was still adopting the emulation. The up-handler and the mark's render
+also still run after the touch sequence returns, so emulation was dropped
+(`setTouchEmulationEnabled false`) before the stroke was known to exist.
+
+### 8.2 What did not reproduce here
+
+- A viewport sweep (900/820/760/720/680 px) showed the card is a fixed 420 px
+  board object and the coarse shift is constant, so the stale point never left the
+  layer: "the point fell outside the layer" is **not** the local failure mode.
+- Under `Emulation.setCPUThrottlingRate 12`, twelve alternating gestures (the
+  spec's order, then emulate-first) each delivered `pointerdown/pointermove/
+  pointerup` with `pointerType: touch` on the layer and each produced a durable
+  `scene-screen` mark. Speed alone does not reproduce the hosted stop on this
+  machine, so §8.3 removes the dependency instead of retrying a timing.
+
+### 8.3 Fix (no assertion weakened)
+
+`e2e/scene-annotations.spec.mjs`:
+
+1. `Emulation.setTouchEmulationEnabled {enabled: true, maxTouchPoints: 1}` first,
+   then wait for `matchMedia('(pointer: coarse)')` and for the layer to be
+   `is-active` with a non-zero height in that layout.
+2. Measure the two points **there**, so they are exactly 0.55/0.75 and 0.68/0.84
+   of the layer that receives them.
+3. Record the layer's own `pointerdown/pointermove/pointerup` and fail with
+   "the touch reaches the 3D layer as real touch pointer events" when the gesture
+   is dropped, so a lost gesture and a lost mutation no longer look alike.
+4. Keep emulation on until the participant's own `scene-screen` mark exists, then
+   drop it.
+5. End the touch with the released point (`touchEnd` carrying `touchTo`) instead
+   of an empty `touchPoints` array, so the sequence no longer depends on the
+   browser remembering the earlier points.
+
+The pre-existing assertions are unchanged: the drawing browser's own durable mark
+first, then the host's copy, then the authoritative `GET /rooms/:id/lesson`
+readback, with write revocation still preventing a durable mark.
+
+### 8.4 Verified here, not hosted
+
+- `e2e/scene-annotations.spec.mjs` in an isolated throwaway stack (own backend,
+  own vite, throwaway SQLite): **17/17**, including "a write-enabled participant
+  can draw a durable mark with touch". Observed before the change on the same
+  machine: the same suite **17/17**, which is why §8.2 could not reproduce the
+  hosted stop.
+- `node e2e/run.mjs` on this tree: **247/247 checks passed**, exit 0.
+- `npx vitest run` (`frontend/`): 69 files, **1664 passed**.
+- `npx oxlint`: **0 errors**, 27 pre-existing warnings.
+
+**Not verified:** the hosted Browser job on the commit carrying this fix. The
+branch's commits are local (no git credentials in this workspace) and the Actions
+log needs a token, so D-01 stays **open** until a green required-CI run exists on a
+pushed SHA.
+
+## 9. Acceptance
 
 Criteria 1, 2, 4–11 hold on `ec852ed` with the defects registered in §6; D-12,
 U-01 and U-02 are closed in this revision. Criterion 3 does not hold — the
-required hosted CI is red at the last pushed SHA and unobserved for this one — and
-criterion 12 (Neon/Brevo) is untouched. **NO-GO.**
+required hosted CI is red at the last pushed SHA (`e519b95`, run 48985978145, §8)
+and unobserved for the fix in §8.3 — and criterion 12 (Neon/Brevo) is untouched.
+**NO-GO.**
 
 Closing it needs two things this session cannot do: the owner's
 `git push origin experimental` followed by a green required-CI run on that exact
 SHA (`gh run list --branch experimental -L 3` then
 `gh run view <run-id> --log-failed`), and the owner's explicit
-accept-or-remediate decision on Neon/Brevo. If the next hosted Browser run also
-fails, its message now names which half is losing the mark: the participant's own
-durable stroke, or the second browser's copy of it.
+accept-or-remediate decision on Neon/Brevo. If the next hosted Browser run fails
+again, the scene-annotation gesture is now watched at three separate points — the
+touch reaching the layer as real pointer events, the drawing browser's own durable
+stroke, and the second browser's copy — so the failing message names which half is
+losing the mark instead of one opaque timeout.
