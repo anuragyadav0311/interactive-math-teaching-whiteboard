@@ -95,7 +95,7 @@ work must respect the dependency chain.
 
 ## Milestone status
 
-Last updated by the M8.8 completion batch. "Complete" means the exit gate
+Last updated by the M8.P0 integration batch. "Complete" means the exit gate
 ran and is recorded — a green suite plus a CI run on the pushed SHA — not that
 the code exists.
 
@@ -109,9 +109,19 @@ the code exists.
 | M6 — Save and share class work | complete | `docs/lessons.md`; durable lessons, reopen, restart recovery, PDF export. |
 | M7 — Interactive 2D graphing | complete | `docs/graphs.md`, `docs/adr/007-graph-renderer.md` (accepted). 2D `y = f(x)` only. |
 | M8 — Interactive 3D graphing | **complete (M8.1–M8.8)** | ADR-008 (Three.js); `docs/graph3d-expressions.md`, `docs/graph3d-sync.md`, `docs/graph3d-views.md`. Rendering, editor, sync, camera sharing, cross-sections with a flat view beside the scene, screen/world annotation model, and PDF export at print resolution. Known limitations: the 3D annotation *drawing* tool is not wired to the model, and 3D annotations are not in the PDF. |
+| M8.P0 — Main integration and local baseline | complete locally; push pending credentials | `main` fast-forwarded over both reconciled histories; `docs/audits/closure/m8-p0-main-integration.md`. Development baseline is SQLite; the TIMESTAMP-declared `lessons.updated_at` start-up refusal is fixed with a SQLite-scoped type comparison and a regression test. |
 | M9 — Verified AI math assistance | not started | — |
 | M10 — Teaching workflow and advanced math | not started | — |
 | M11 — Deployment and release | not started | Docker Compose and a local stack exist; managed hosting, backups and load testing do not. |
+
+**Owner-approved infrastructure deferral (M8.P0).** Neon (managed PostgreSQL),
+Brevo (managed SMTP) and externally hosted deployment are deferred to M11 and are
+*not* M8 acceptance criteria. Development runs on a persistent local SQLite
+database; automated tests may use disposable or correctly configured SQLite.
+PostgreSQL support and migrations, SMTP adapters, production TLS enforcement,
+email-verification security and the SQLite/PostgreSQL/Docker CI jobs stay in
+place and are not weakened by this deferral
+(`docs/audits/closure/m8-p0-main-integration.md`).
 
 Three integration batches landed between M7 and M8 and are **not** part of the
 original sequence. They are recorded here so the sequence is not read as "M7 then
