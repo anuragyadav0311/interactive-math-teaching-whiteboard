@@ -358,13 +358,49 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
       { label: 'the pen stays armed after the grant' })
     await viewer.waitFor(`${element(layer)}?.classList.contains('is-active')`,
       { label: 'the participant can draw on the 3D plot' })
+    // Touch emulation flips `(pointer: coarse)`, which re-lays the classroom out
+    // asynchronously: the scene layer moved +63 px down and shrank 58 px when the
+    // media query landed, because the card's own controls grow from 26 px to 44 px.
+    // Measuring the gesture first and emulating afterwards therefore delivers it
+    // into a layout it was not measured in, and under load into one whose layer has
+    // not been laid out yet. Emulate, wait for the coarse layout and the live
+    // layer, then measure; keep emulation on until the stroke exists, because the
+    // up-handler and its render still run after the touch sequence returns.
+    await viewer.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+    await viewer.waitFor(`matchMedia('(pointer: coarse)').matches`,
+      { label: 'the touch layout is applied' })
+    await viewer.waitFor(`(() => {
+      const node = ${element(layer)}
+      return Boolean(node) && node.classList.contains('is-active') &&
+        node.getBoundingClientRect().height > 0
+    })()`, { label: 'the layer is live in the touch layout' })
     const touchFrom = await point(viewer, 0.55, 0.75)
     const touchTo = await point(viewer, 0.68, 0.84)
-    await viewer.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+    await viewer.evaluate(`(() => {
+      window.__sceneTouch = []
+      const node = ${element(layer)}
+      const record = (event) => window.__sceneTouch.push({
+        type: event.type,
+        pointerType: event.pointerType,
+        onLayer: Boolean(event.target instanceof Element && event.target.closest('.scene-annotation-layer')),
+        trusted: event.isTrusted,
+      })
+      for (const type of ['pointerdown', 'pointermove', 'pointerup']) node.addEventListener(type, record, true)
+      return true
+    })()`)
     await viewer.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchFrom] })
     await viewer.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [touchTo] })
-    await viewer.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await viewer.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+    await viewer.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [touchTo] })
+    // A dropped gesture and a lost mutation are different defects; the hosted runs
+    // only ever showed one opaque timeout, so name the delivered events first.
+    await viewer.waitFor(`(() => {
+      const seen = window.__sceneTouch || []
+      return seen.some((event) => event.type === 'pointerdown' && event.pointerType === 'touch' && event.onLayer) &&
+        seen.some((event) => event.type === 'pointerup' && event.pointerType === 'touch')
+    })()`, { label: 'the touch reaches the 3D layer as real touch pointer events' })
+    await viewer.waitFor(`document.querySelectorAll(${JSON.stringify(screen)}).length === 2`,
+      { label: 'the participant’s own stroke exists before emulation drops' })
+    await viewer.send('Emulation.setTouchEmulationEnabled', { enabled: false, maxTouchPoints: 1 })
     // Creation and publication are separate claims. A host-side count on its own
     // cannot tell a dropped touch gesture from a lost graph mutation; the hosted
     // runs reported both as one opaque timeout. Assert the drawing browser's own
