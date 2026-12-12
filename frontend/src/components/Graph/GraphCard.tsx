@@ -219,8 +219,10 @@ export function GraphCard({
   const graphTool = annotationToolFor(tool)
   const onGraph = attachment2D === 'graph' && graphTool !== null
   const highlighting = onGraph && tool === 'highlighter' && canHighlight
-  // The laser is ephemeral, so a pointer-only participant may still use it.
-  const laserOnGraph = onGraph && tool === 'laser' && canHighlight
+  // The laser is ephemeral and always view-space: it takes the pointer on every
+  // graph card so a drag over a plot paints instead of panning, whichever
+  // durable attachment was chosen last.
+  const laserOnGraph = tool === 'laser' && canHighlight
   const durableDrawing = canWrite && onGraph && isDrawingTool(tool)
     && tool !== 'highlighter' && tool !== 'laser'
   const annotationMode = durableDrawing || highlighting || laserOnGraph
@@ -792,7 +794,11 @@ export function GraphCard({
   // Same lift-out as the 3D card: inside the dialog the card fills the body
   // instead of keeping its board placement.
   return expanded ? (
-    <ExpandedView label="Expanded graph" onClose={() => setExpanded(false)}>
+    <ExpandedView
+      label="Expanded graph"
+      onClose={() => setExpanded(false)}
+      laser={{ active: tool === 'laser', enabled: canHighlight }}
+    >
       {card}
     </ExpandedView>
   ) : card

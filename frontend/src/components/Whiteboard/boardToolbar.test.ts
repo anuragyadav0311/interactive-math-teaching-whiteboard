@@ -267,11 +267,12 @@ describe('one tool across board, graph and scene', () => {
     const twoD = render({ tool: 'pen', selectedGraph: { kind: '2d', id: 'g1' } })
     expect(twoD).toContain('On graph')
     expect(twoD).toContain('On board')
-    expect(twoD).not.toContain('Draw on surface')
+    expect(twoD).not.toContain('Attach to surface')
 
     const threeD = render({ tool: 'pen', selectedGraph: { kind: '3d', id: 's1' } })
-    expect(threeD).toContain('Draw on view')
-    expect(threeD).toContain('Draw on surface')
+    expect(threeD).toContain('Draw over graph')
+    expect(threeD).toContain('Attach to surface')
+    expect(threeD).toContain('About 3D mark attachment')
 
     // Selecting or panning is not a drawing intent, so no attachment is offered.
     expect(render({ tool: 'hand', selectedGraph: { kind: '2d', id: 'g1' } }))
@@ -281,11 +282,15 @@ describe('one tool across board, graph and scene', () => {
   it('explains a missing surface meaning only while a surface mark is intended', () => {
     const onSurface = render({ tool: 'ellipse', selectedGraph: { kind: '3d', id: 's1' }, attachment3D: 'surface' })
     expect(onSurface).toContain('math-toolbar-notice')
-    expect(onSurface).toContain('Ellipse has no surface meaning')
+    expect(onSurface).toContain('Ellipse has no surface form')
+    // The chip is not offered for a tool with no surface form; the phrase
+    // survives once, in the help sentence that explains the pair.
+    expect(onSurface.match(/Attach to surface/g)?.length).toBe(1)
+    expect(render({ tool: 'pen', selectedGraph: { kind: '3d', id: 's1' } }).match(/Attach to surface/g)?.length).toBe(2)
 
     // An ordinary line elsewhere on the board says nothing about surfaces.
     expect(render({ tool: 'line', attachment3D: 'surface' })).not.toContain('math-toolbar-notice')
-    expect(render({ tool: 'line', selectedGraph: { kind: '3d', id: 's1' }, attachment3D: 'view' })).not.toContain('math-toolbar-notice')
+    expect(render({ tool: 'line', selectedGraph: { kind: '3d', id: 's1' }, attachment3D: 'view' })).toContain('math-toolbar-notice')
   })
 
   it('keeps the highlighter inline, with its colours and its own undo', () => {
@@ -298,5 +303,33 @@ describe('one tool across board, graph and scene', () => {
     expect(html).toContain('aria-label="Highlight color Yellow"')
     expect(html).toContain('Clear (2)')
     expect(html).not.toContain('Highlight Layer')
+  })
+})
+
+/**
+ * M8.P1.1: one pen, one colour and width, on every surface.
+ *
+ * The defect: the shared provider initialised #2563eb / 3 while the board's
+ * properties panel had its own defaults, so a graph mark ignored the colour the
+ * teacher had chosen for the board. The native panel is now the source and the
+ * shared defaults follow it; nothing here rewrites a selected element.
+ */
+describe('one pen style across the board and every graph', () => {
+  it('adopts the native properties panel colour and width', () => {
+    expect(wrapper).toContain('state.currentItemStrokeColor')
+    expect(wrapper).toContain('onNativeStyle(nextColor, nextWidth)')
+  })
+
+  it('feeds them into the shared defaults the graph and scene layers read', () => {
+    expect(page).toContain('setAnnotationColor(nextColor)')
+    expect(page).toContain('setAnnotationWidth(nextWidth)')
+    expect(page).toContain('annotationColor={annotationColor}')
+    expect(page).toContain('annotationWidth={annotationWidth}')
+  })
+
+  it('keeps the laser independent of the pen colour', () => {
+    const overlay = read('components/Whiteboard/BoardLaserOverlay.tsx')
+    expect(overlay).toContain('fill={LASER_TRAIL_COLOR}')
+    expect(overlay).not.toContain('stroke={color}')
   })
 })

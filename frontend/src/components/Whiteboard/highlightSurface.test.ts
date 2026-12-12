@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { laserGestureTarget } from './laserTrail.ts'
 
 /**
  * Regression guards for the M5 highlight-surface fix.
@@ -109,5 +110,83 @@ describe('the mathematics island can never sit inside the highlight surface', ()
   it('never floats the island with a fixed position over the board', () => {
     const rule = cssRule(css, '.math-toolbar')
     expect(rule).not.toMatch(/position:\s*(absolute|fixed)/)
+  })
+})
+
+/**
+ * Regression guards for the M8.P1.1 laser fix.
+ *
+ * The defect: the native trail was hidden by CSS, and the replacement overlay
+ * painted only while `pointerOnly` was true. A writer held the laser and saw
+ * nothing (measured: 0 red pixels during a gesture). The trail also took the
+ * shared pen colour on a 2D plot, so "laser" was not red there.
+ */
+describe('one laser trail above every surface', () => {
+  const rule = cssRule(css, '.board-laser-overlay')
+  const overlay = read('components/Whiteboard/BoardLaserOverlay.tsx')
+  const trail = read('components/Whiteboard/laserTrail.ts')
+  const graphLayer = read('components/Graph/GraphAnnotationLayer.tsx')
+  const sceneLayer = read('components/Graph3D/Graph3DAnnotationLayer.tsx')
+
+  it('stacks above the graph and equation layers without taking a pointer', () => {
+    const z = Number(rule.match(/z-index:\s*(-?\d+)/)?.[1])
+    expect(z).toBeGreaterThan(7)
+    expect(rule).toMatch(/pointer-events:\s*none/)
+  })
+
+  it('still hides the vendor trail it replaces, so the line is never doubled', () => {
+    expect(css).toContain('path[fill="red"]')
+    expect(css).toContain('visibility: hidden')
+    expect(trail).toContain("export const LASER_TRAIL_COLOR = '#ff0000'")
+  })
+
+  it('is enabled for the writer, not only for a pointer-only participant', () => {
+    expect(wrapper).toContain("active={tool === 'laser' || pointerMode}")
+    expect(overlay).toContain('if (!active) return')
+    expect(overlay).not.toContain('pointerOnly)')
+  })
+
+  it('leaves the trail painting to the overlay on a plot and in a scene', () => {
+    expect(graphLayer).not.toContain('data-laser-trail')
+    expect(sceneLayer).not.toContain('setLocalPointer')
+    expect(sceneLayer).toContain('LASER_TRAIL_COLOR')
+  })
+})
+
+describe('the laser never starts on a control', () => {
+  const stubTarget = (...tokens: string[]) => ({
+    closest(selector: string) {
+      const matched = selector.split(',').map((part) => part.trim())
+        .some((part) => tokens.includes(part))
+      return matched ? {} : null
+    },
+  })
+  const host = { contains: () => true }
+
+  it('accepts the plot and the blank board', () => {
+    expect(laserGestureTarget(stubTarget('.graph-canvas-svg'), host)).toBe(true)
+    expect(laserGestureTarget(stubTarget('canvas', '.excalidraw__canvas'), host)).toBe(true)
+  })
+
+  it('refuses a card header, a button, a slider and a resize handle', () => {
+    expect(laserGestureTarget(stubTarget('.graph-card-header'), host)).toBe(false)
+    expect(laserGestureTarget(stubTarget('button'), host)).toBe(false)
+    expect(laserGestureTarget(stubTarget('[role="slider"]'), host)).toBe(false)
+    expect(laserGestureTarget(stubTarget('.graph-resize-handle'), host)).toBe(false)
+  })
+
+  it('leaves an expanded graph to its own overlay', () => {
+    expect(laserGestureTarget(stubTarget('.expanded-view', '.expanded-view-body'), host)).toBe(false)
+    expect(laserGestureTarget(
+      stubTarget('.expanded-view-body', '.graph-canvas-svg'),
+      host,
+      { dialog: true },
+    )).toBe(true)
+    expect(laserGestureTarget(stubTarget('.expanded-view'), host, { dialog: true })).toBe(false)
+  })
+
+  it('never starts outside the host it paints on', () => {
+    expect(laserGestureTarget(stubTarget('.graph-canvas-svg'), { contains: () => false })).toBe(false)
+    expect(laserGestureTarget(null, host)).toBe(false)
   })
 })

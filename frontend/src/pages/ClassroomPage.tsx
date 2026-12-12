@@ -1,7 +1,7 @@
 import { LASER_TTL_MS, type ScenePointer } from '../graph3d/annotations3d.ts'
 import { AnnotationHistory, type AnnotationOperation } from '../graph/annotationHistory.ts'
 import { useDrawingTools } from '../tools/useDrawingTools.ts'
-import { toolDefinition } from '../tools/drawingTools.ts'
+import { toolDefinition, supportsSurface } from '../tools/drawingTools.ts'
 import type { GraphAnnotation } from '../types/graph.ts'
 import { viewportCoordsToSceneCoords, getSceneVersion } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -306,12 +306,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     attachment3D,
     setAttachment3D,
     color: annotationColor,
+    setColor: setAnnotationColor,
     width: annotationWidth,
+    setWidth: setAnnotationWidth,
     lastTarget,
     noteTarget,
     selectedGraph,
     setSelectedGraph,
   } = useDrawingTools()
+  // "Attach to surface" is only offered for tools that have a surface form, so
+  // choosing a tool without one returns to drawing over the graph. The control
+  // disappears in the same render, and no gesture is ever converted silently.
+  useEffect(() => {
+    if (attachment3D === 'surface' && !supportsSurface(tool)) setAttachment3D('view')
+  }, [attachment3D, tool, setAttachment3D])
   // The highlighter is now one of the shared tools; the overlay reads it as before.
   const isHighlightMode = tool === 'highlighter'
   const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_COLORS[0].hex)
@@ -3224,6 +3232,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             attachment3D={attachment3D}
             annotationColor={annotationColor}
             annotationWidth={annotationWidth}
+            onNativeStyle={(nextColor, nextWidth) => {
+              setAnnotationColor(nextColor)
+              setAnnotationWidth(nextWidth)
+            }}
             onNoteTarget={noteTarget}
             showClassHighlights={showClassHighlights}
             activeHighlightColor={highlightColor}

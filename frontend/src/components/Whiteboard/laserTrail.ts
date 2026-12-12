@@ -13,6 +13,66 @@ export const LASER_TRAIL_LIFETIME_MS = 1000
 export const LASER_TRAIL_COLOR = '#ff0000'
 export const LASER_TRAIL_SIZE = 4
 
+/**
+ * A press on any of these belongs to the control under it, never to the laser.
+ *
+ * The trail is painted by one overlay above every plot, so a press that lands
+ * on a card header, a menu, a slider or a resize handle reaches the overlay
+ * first (capture phase). Without this list a click "through" a control would
+ * start a stroke and leave a smear across the board, and the control would
+ * still not fire.
+ */
+export const LASER_BLOCKED_SELECTOR = [
+  'button',
+  'a[href]',
+  'input',
+  'select',
+  'textarea',
+  'summary',
+  '[contenteditable="true"]',
+  '[role="menu"]',
+  '[role="menuitem"]',
+  '[role="slider"]',
+  '[role="toolbar"]',
+  '[role="listbox"]',
+  '.math-toolbar',
+  '.graph-card-header',
+  '.graph-resize-handle',
+  '.graph-parameters',
+  '.graph-conflict',
+  '.graph-editor',
+  '.graph-toolstrip',
+  '.scene-annotation-tools',
+  '.graph3d-parameters',
+  '.graph3d-toolstrip',
+  '.expanded-view-bar',
+  '.help-tip',
+  '.excalidraw .Island',
+].join(', ')
+
+interface LaserTarget {
+  closest(selector: string): unknown
+}
+
+/**
+ * Whether a press may start a laser trail.
+ *
+ * The host is the element the overlay covers: for the board it is the whole
+ * canvas host, for an expanded graph it is the dialog. A graph card inside a
+ * dialog owns its own overlay, so the board overlay must ignore those presses
+ * instead of painting a trail hidden behind the dialog.
+ */
+export function laserGestureTarget(
+  target: LaserTarget | null,
+  host: { contains(node: unknown): boolean } | null,
+  options: { dialog?: boolean } = {},
+): boolean {
+  if (!target || !host || !host.contains(target)) return false
+  if (!options.dialog && target.closest('.expanded-view')) return false
+  if (options.dialog && !target.closest('.expanded-view-body')) return false
+  return target.closest(LASER_BLOCKED_SELECTOR) === null
+}
+
 export interface LaserTrailPoint {
   x: number
   y: number

@@ -120,7 +120,7 @@ time is precisely the false claim the brief forbids.
 **Status of the drawing UI.** The model, the projection rules and the pruning rules
 are implemented and tested. Drawing is wired to the shared primary toolbar (M8.U4):
 with a 3D card selected and a drawing tool active, the contextual control offers
-*Draw on view* (screen marks) or *Draw on surface* (world marks), and the gesture is
+*Draw over graph* (screen marks) or *Attach to surface* (world marks), and the gesture is
 routed to this layer. Both spaces are also exported into the PDF (M8.C4). What the
 model still cannot do is convert a screen mark into a surface mark, by design.
 

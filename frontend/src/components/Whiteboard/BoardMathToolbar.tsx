@@ -3,12 +3,14 @@ import type { HighlightColorOption } from '../../types/board.ts'
 import {
   attachmentNotice,
   isDrawingTool,
+  supportsSurface,
   toolDefinition,
   type Attachment2D,
   type Attachment3D,
   type PrimaryTool,
 } from '../../tools/drawingTools.ts'
 import type { SelectedGraph } from '../../tools/useDrawingTools.ts'
+import { HelpTip } from '../ui/HelpTip.tsx'
 
 export interface BoardMathToolbarProps {
   tool: PrimaryTool
@@ -119,10 +121,10 @@ export function BoardMathToolbar({
   }, [menuOpen])
 
   const attachmentGraph = isDrawingTool(tool) ? selectedGraph : null
-  // Only speak about surface support while a surface mark is actually the
-  // active choice; an ordinary line elsewhere on the board needs no notice.
-  const surfaceNotice = attachmentGraph?.kind === '3d' && attachment3D === 'surface'
-    ? attachmentNotice(tool, attachment3D)
+  // Say so once when the held tool has no surface form: the chip is not offered
+  // in that case, and the sentence explains why instead of leaving a gap.
+  const surfaceNotice = attachmentGraph?.kind === '3d' && !supportsSurface(tool)
+    ? attachmentNotice(tool, 'surface')
     : null
 
   return (
@@ -262,17 +264,24 @@ export function BoardMathToolbar({
           ) : (
             <>
               <span className="math-toolbar-caption">3D marks</span>
+              <HelpTip label="About 3D mark attachment">
+                Draw over graph keeps a mark facing this camera: it stays where you drew it on
+                screen. Attach to surface pins it to the model, so it turns with the surface as
+                the camera moves.
+              </HelpTip>
               <button type="button" className="math-toolbar-chip" aria-pressed={attachment3D === 'view'}
                 onClick={() => onSelectAttachment3D('view')}
-                title="Store marks in normalized screen coordinates for this camera">
-                Draw on view
+                title="Keep marks facing this camera, in its screen coordinates">
+                Draw over graph
               </button>
-              <button type="button" className="math-toolbar-chip" aria-pressed={attachment3D === 'surface'}
-                disabled={!canWrite}
-                onClick={() => onSelectAttachment3D('surface')}
-                title="Store marks on the picked surface, in its (u, v) coordinates">
-                Draw on surface
-              </button>
+              {supportsSurface(tool) ? (
+                <button type="button" className="math-toolbar-chip" aria-pressed={attachment3D === 'surface'}
+                  disabled={!canWrite}
+                  onClick={() => onSelectAttachment3D('surface')}
+                  title="Pin marks to the picked surface, so they turn with the model">
+                  Attach to surface
+                </button>
+              ) : null}
             </>
           )}
         </div>

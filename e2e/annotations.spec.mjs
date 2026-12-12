@@ -15,6 +15,7 @@
 import { PageSession, MODIFIER } from './lib/cdp.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
 import { TOOL_HELPERS } from './lib/pageHelpers.mjs'
+import { inkStats } from './lib/pixels.mjs'
 
 /**
  * Injected once per page.
@@ -196,7 +197,7 @@ window.__g = {
   },
   peerHighlights() { return document.querySelectorAll('[data-peer-highlight]').length },
   laserLines() {
-    const svg = document.querySelector('.graph-annotation-svg')
+    const svg = document.querySelector('.board-laser-overlay')
     if (!svg) return 0
     return Array.from(svg.querySelectorAll('[data-laser-trail]'))
       .filter((node) => (node.getAttribute('d') || '').length > 0).length
@@ -432,6 +433,19 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
     timeoutMs: 4000,
   })
   const laserSeen = await teacher.evaluate('window.__g.laserLines()')
+  const laserPaint = await teacher.evaluate(`(() => {
+    const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
+    const overlay = document.querySelector('.board-laser-overlay')
+    const layer = document.querySelector('.graph-board-layer')
+    if (!line || !overlay) return null
+    const native = document.querySelector('.excalidraw .SVGLayer path[fill="red"]')
+    return {
+      fill: getComputedStyle(line).fill,
+      overlay: parseInt(getComputedStyle(overlay).zIndex, 10) || 0,
+      layer: layer ? (parseInt(getComputedStyle(layer).zIndex, 10) || 0) : 0,
+      native: native ? getComputedStyle(native).visibility : 'absent',
+    }
+  })()`)
   const laserState = await teacher.evaluate(`JSON.stringify({
     layers: document.querySelectorAll('.graph-annotation-svg').length,
     drawing: Boolean(document.querySelector('.graph-annotation-svg.is-drawing')),
@@ -450,6 +464,15 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
     laserButton === true && laserSeen > 0 && laserGone === 0 && afterLaser === beforeLaser,
     `trail ${laserSeen} line(s) → ${laserGone} after fading; marks ${beforeLaser} → ${afterLaser}; state ${laserState}`,
   )
+  report.check(
+    'the laser is one native-red trail above the plot, not a doubled one',
+    Boolean(laserPaint) && laserPaint.fill === 'rgb(255, 0, 0)' &&
+      laserPaint.overlay > laserPaint.layer && laserPaint.native !== 'visible',
+    JSON.stringify(laserPaint),
+  )
+
+  await checkBoardLaser(teacher, report)
+  await checkControlPresses(teacher, report)
 
   // -------------------------------------------- 9. the other tools draw
   await drawMark(teacher, 'Line', { fx: 0.3, fy: 0.3 }, { fx: 0.5, fy: 0.35 })
@@ -698,6 +721,191 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await student.close()
 }
 
+/**
+ * The host's laser on the blank board.
+ *
+ * This is the failure in the owner's screenshots: the native trail was hidden by
+ * CSS and the replacement overlay painted only for a laser-only participant, so
+ * a writer held the tool and saw nothing. The screenshot proves pixels; the ink
+ * comparison after the fade proves the gesture left nothing behind.
+ */
+async function checkBoardLaser(teacher, report) {
+  await teacher.evaluate('window.__clickTool("Laser pointer")')
+  await teacher.waitFor('window.__toolPressed("Laser pointer")', { label: 'laser for the board check' })
+  const region = await teacher.evaluate(`(() => {
+    const canvas = document.querySelector('canvas.excalidraw__canvas.interactive')
+    if (!canvas) return null
+    const rect = canvas.getBoundingClientRect()
+    return {
+      x: Math.round(rect.left + rect.width * 0.68),
+      y: Math.round(rect.top + rect.height * 0.74),
+      w: 220,
+      h: 100,
+    }
+  })()`)
+  if (!region) {
+    report.check('the host laser paints on the blank board', false, 'no interactive canvas')
+    return
+  }
+  const before = await inkStats(teacher, region)
+  const from = { x: region.x + 14, y: region.y + region.h - 16 }
+  const to = { x: region.x + region.w - 14, y: region.y + 16 }
+  await teacher.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed', x: from.x, y: from.y, button: 'left', clickCount: 1,
+  })
+  for (let step = 1; step <= 12; step += 1) {
+    await teacher.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: Math.round(from.x + ((to.x - from.x) * step) / 12),
+      y: Math.round(from.y + ((to.y - from.y) * step) / 12),
+      button: 'left',
+      buttons: 1,
+    })
+  }
+  const painted = await teacher.waitFor(`(() => {
+    const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
+    return Boolean(line && (line.getAttribute('d') || '').length > 40)
+  })()`, { label: 'the host laser trail on the blank board', timeoutMs: 4000 })
+    .then(() => true)
+    .catch(() => false)
+  const paint = await teacher.evaluate(`(() => {
+    const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
+    const native = document.querySelector('.excalidraw .SVGLayer path[fill="red"]')
+    return {
+      fill: line ? getComputedStyle(line).fill : null,
+      native: native ? getComputedStyle(native).visibility : 'absent',
+    }
+  })()`)
+  await teacher.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased', x: to.x, y: to.y, button: 'left', clickCount: 1,
+  })
+  await teacher.waitFor(`(() => {
+    const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
+    return !line || (line.getAttribute('d') || '').length === 0
+  })()`, { label: 'the board laser fades' })
+  await sleep(250)
+  const after = await inkStats(teacher, region)
+  report.check(
+    'the host laser paints on the blank board and leaves no ink',
+    painted && paint.fill === 'rgb(255, 0, 0)' && paint.native !== 'visible' &&
+      Math.abs(after.ink - before.ink) <= 4,
+    `painted ${painted}, fill ${paint.fill}, native ${paint.native}, ink ${before.ink} → ${after.ink}`,
+  )
+}
+
+/**
+ * A tool held must not take the graph's own controls away.
+ *
+ * The pen takes the pointer over the plot so a drag draws. A press on a card
+ * button (here the expand control) has to stay a button press: no mark, and the
+ * dialog opens. The dialog then gets its own laser layer, above the lifted card.
+ */
+async function checkControlPresses(teacher, report) {
+  await teacher.send('Page.bringToFront')
+  const before = await teacher.evaluate('window.__g.annotations().length')
+  await teacher.evaluate('window.__clickTool("Pen")')
+  // Native Excalidraw radios carry selection on the checked input, not
+  // aria-pressed; the board mirrors the held tool on data-active-tool.
+  await teacher.waitFor(
+    'document.querySelector("[data-active-tool]")?.getAttribute("data-active-tool") === "pen"',
+    { label: 'pen held for the control check' },
+  )
+  const expand = await teacher.evaluate(`(() => {
+    const button = document.querySelector('button[aria-label="Expand the 2D graph to fill the screen"]')
+    if (!button) return null
+    const rect = button.getBoundingClientRect()
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) }
+  })()`)
+  let opened = false
+  if (expand) {
+    await teacher.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed', x: expand.x, y: expand.y, button: 'left', clickCount: 1,
+    })
+    await teacher.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased', x: expand.x, y: expand.y, button: 'left', clickCount: 1,
+    })
+    opened = await teacher.waitFor('document.querySelector(".expanded-view") !== null', {
+      label: 'the expanded graph opened from its button',
+      timeoutMs: 3000,
+    }).then(() => true).catch(() => false)
+  }
+  const afterPress = await teacher.evaluate('window.__g.annotations().length')
+  report.check(
+    'a graph control still opens while Pen is held, and makes no mark',
+    Boolean(expand) && opened && afterPress === before,
+    `expand ${Boolean(expand)} → ${opened}, marks ${before} → ${afterPress}`,
+  )
+  if (!opened) return
+
+  await teacher.evaluate('window.__clickTool("Laser pointer")')
+  await teacher.waitFor('window.__toolPressed("Laser pointer")', { label: 'laser in the expanded graph' })
+  const plot = await teacher.evaluate(`(() => {
+    const body = document.querySelector('.expanded-view-body')
+    if (!body) return null
+    const rect = body.getBoundingClientRect()
+    const x = Math.round(rect.left + rect.width * 0.4)
+    const y = Math.round(rect.top + rect.height * 0.55)
+    const hit = document.elementFromPoint(x, y)
+    return {
+      x, y,
+      canvas: Boolean(hit && hit.closest('.graph-canvas')),
+      target: hit ? (hit.getAttribute('class') || hit.tagName) : null,
+    }
+  })()`)
+  let expandedTrail = false
+  if (plot && plot.canvas) {
+    await teacher.evaluate(`(() => {
+      window.__laserSeen = []
+      const body = document.querySelector('.expanded-view-body')
+      if (body) body.addEventListener('pointerdown', (event) => {
+        const target = event.target
+        window.__laserSeen.push({
+          target: (target && (target.getAttribute('class') || target.tagName)) || null,
+          blocked: Boolean(target && target.closest('button,[role="toolbar"],.graph-parameters,.graph-toolstrip,.graph-card-header')),
+          inBody: Boolean(target && target.closest('.expanded-view-body')),
+        })
+      }, true)
+    })()`)
+    await teacher.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed', x: plot.x, y: plot.y, button: 'left', clickCount: 1,
+    })
+    for (let step = 1; step <= 10; step += 1) {
+      await teacher.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved', x: plot.x + step * 12, y: plot.y + step * 4, button: 'left', buttons: 1,
+      })
+    }
+    expandedTrail = await teacher.waitFor(`(() => {
+      const line = document.querySelector('.expanded-view .board-laser-overlay [data-laser-trail]')
+      return Boolean(line && (line.getAttribute('d') || '').length > 20)
+    })()`, { label: 'the laser trail over the expanded graph', timeoutMs: 6000 })
+      .then(() => true)
+      .catch(() => false)
+    await teacher.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased', x: plot.x + 120, y: plot.y + 40, button: 'left', clickCount: 1,
+    })
+  }
+  const expandedProbe = await teacher.evaluate(`(() => {
+    const overlay = document.querySelector('.expanded-view .board-laser-overlay')
+    const line = overlay && overlay.querySelector('[data-laser-trail]')
+    return {
+      overlay: Boolean(overlay),
+      dialog: overlay ? overlay.classList.contains('is-dialog') : null,
+      d: line ? (line.getAttribute('d') || '').length : null,
+      tool: document.querySelector('[data-active-tool]')?.getAttribute('data-active-tool'),
+      visible: document.visibilityState,
+      seen: window.__laserSeen || null,
+    }
+  })()`)
+  report.check(
+    'the laser paints over an expanded graph',
+    expandedTrail,
+    `trail ${expandedTrail} ${JSON.stringify({ ...expandedProbe, plot })}`,
+  )
+  await teacher.waitFor('document.querySelector("[data-expanded-close]") !== null', { label: 'the close control' })
+  await teacher.evaluate('document.querySelector("[data-expanded-close]").click()')
+  await teacher.waitFor('document.querySelector(".expanded-view") === null', { label: 'the expanded graph closes' })
+}
+
 async function checkParticipantLaser(student, report) {
   // Chromium can defer the native trail's animation frames in an inactive tab.
   await student.send('Page.bringToFront')
@@ -718,7 +926,7 @@ async function checkParticipantLaser(student, report) {
   })
   const storedBefore = await student.evaluate('window.__g.annotations().length')
   const trailDuringDrag = student.waitFor(`(() => {
-    const line = document.querySelector('.graph-annotation-svg [data-laser-trail]')
+    const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
     if (!line || (line.getAttribute('d') || '').length === 0) return false
     if (typeof line.getTotalLength !== 'function' || line.getTotalLength() < 20) return false
     const plot = document.querySelector('[data-graph-id] .graph-canvas-svg')?.getBoundingClientRect()
@@ -751,7 +959,7 @@ async function checkParticipantLaser(student, report) {
   report.check('the participant’s laser paints a fading trail over the opaque plot',
     span >= 20, `${Math.round(span)} px trail`)
   await student.waitFor(`(() => {
-    const trails = document.querySelectorAll('.graph-annotation-svg [data-laser-trail]')
+    const trails = document.querySelectorAll('.board-laser-overlay [data-laser-trail]')
     return ![...trails].some((node) => (node.getAttribute('d') || '').length > 0)
   })()`, {
     label: 'the participant’s laser fades', timeoutMs: 3_000,

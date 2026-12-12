@@ -148,6 +148,8 @@ interface ExcalidrawWrapperProps {
   attachment3D: Attachment3D
   annotationColor: string
   annotationWidth: number
+  /** Adopt the pen colour and width chosen in Excalidraw's properties panel. */
+  onNativeStyle: (color: string, width: number) => void
   /** The surface a gesture last touched, so the toolbar's Undo targets it. */
   onNoteTarget: (target: DrawingTarget) => void
 }
@@ -238,6 +240,7 @@ export default function ExcalidrawWrapper({
   attachment3D,
   annotationColor,
   annotationWidth,
+  onNativeStyle,
   onNoteTarget,
 }: ExcalidrawWrapperProps) {
   // Discarding local work is destructive and sits next to two safe buttons, so
@@ -315,6 +318,9 @@ export default function ExcalidrawWrapper({
   /** The shared tool the last render described, so the marker below is set on
    * a change rather than on every unrelated re-render. */
   const lastMirroredToolRef = useRef<PrimaryTool | null>(null)
+  /** Last style the properties panel reported, so a render without a style
+   * change does not churn the shared provider. */
+  const nativeStyleRef = useRef({ color: annotationColor, width: annotationWidth })
 
   if (lastMirroredToolRef.current !== tool) {
     lastMirroredToolRef.current = tool
@@ -467,6 +473,18 @@ export default function ExcalidrawWrapper({
             renderTopRightUI={(): ReactElement | null => (mathTools ?? null) as ReactElement | null}
             onChange={(elements, state) => {
               adoptNativeTool(state.activeTool.type)
+              // The native properties panel is the pen: its colour and width
+              // become the defaults for a graph mark and a scene mark too, so
+              // one choice paints the same ink on every surface. Only the tool
+              // default changes here — a selected element keeps its own style.
+              const style = nativeStyleRef.current
+              const nextColor = state.currentItemStrokeColor
+              const nextWidth = state.currentItemStrokeWidth
+              if (typeof nextColor === 'string' && nextColor.length > 0 && Number.isFinite(nextWidth) && nextWidth > 0 &&
+                (style.color !== nextColor || style.width !== nextWidth)) {
+                nativeStyleRef.current = { color: nextColor, width: nextWidth }
+                onNativeStyle(nextColor, nextWidth)
+              }
               const version = getSceneVersion(elements)
               const tool = state.activeTool.type
               const drawing = !viewModeEnabled && (tool === 'freedraw' || (canEdit && canUseLaser && tool === 'laser'))
@@ -500,8 +518,10 @@ export default function ExcalidrawWrapper({
           />
         </div>
 
-        <BoardLaserOverlay enabled={canUseLaser && !viewModeEnabled && !isHighlightActive}
-          pointerOnly={pointerMode} />
+        <BoardLaserOverlay
+          enabled={canUseLaser && !viewModeEnabled && !isHighlightActive}
+          active={tool === 'laser' || pointerMode}
+        />
         <HighlightOverlay
           excalidrawAPI={excalidrawAPI}
           currentUserId={currentUserId}

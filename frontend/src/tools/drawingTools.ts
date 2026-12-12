@@ -152,7 +152,7 @@ export function supportsSurface(tool: PrimaryTool): boolean {
  */
 export function attachmentNotice(tool: PrimaryTool, attachment3D: Attachment3D): string | null {
   if (attachment3D !== 'surface' || supportsSurface(tool)) return null
-  return `${toolDefinition(tool).label} has no surface meaning — use Draw on view, or Pen/Text for a surface mark.`
+  return `${toolDefinition(tool).label} has no surface form, so marks stay over the graph. Pen and Text can attach to a surface.`
 }
 
 /**

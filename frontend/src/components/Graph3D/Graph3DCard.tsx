@@ -71,7 +71,7 @@ interface Graph3DCardProps {
   onCommitPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   /** The tool the shared toolbar holds, already resolved to its scene form (M8.U4). */
   tool: SceneAnnotationTool | null
-  /** Draw on view or draw on surface, chosen once in the toolbar. */
+  /** Draw over graph or attach to surface, chosen once in the toolbar. */
   attachment3D: Attachment3D
   annotationColor?: string
   annotationWidth?: number
@@ -639,7 +639,11 @@ export function Graph3DCard({
   // Expanded, the article is lifted out of the board's transformed layer into a
   // real dialog, so it is positioned against the window and not the board zoom.
   return expanded ? (
-    <ExpandedView label="Expanded 3D graph" onClose={() => setExpanded(false)}>
+    <ExpandedView
+      label="Expanded 3D graph"
+      onClose={() => setExpanded(false)}
+      laser={{ active: tool === 'laser', enabled: canHighlight }}
+    >
       {card}
     </ExpandedView>
   ) : card

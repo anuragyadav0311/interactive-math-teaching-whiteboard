@@ -159,7 +159,7 @@ async function mode(page, attachment, tool) {
   const name = tool ?? attachment
   await pickTool(page, PRIMARY[name] ?? name)
   const drawing = name !== 'Select' && name !== 'Navigate'
-  if (drawing && attachment.startsWith('Draw on')) await button(page, attachment, toolbar)
+  if (drawing) await button(page, attachment, toolbar)
   if (drawing) await page.waitFor(`${element(layer)}?.classList.contains('is-active')`, { label: 'the annotation tool owns the plot' })
 }
 
@@ -256,7 +256,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await viewer.waitFor(`${element(card)}?.dataset.graph3dStatus === 'ready'`, { label: 'second WebGL scene' })
 
     await button(host, 'Annotate 3D graph', card)
-    await mode(host, 'Draw on view', 'Rectangle')
+    await mode(host, 'Draw over graph', 'Rectangle')
     await host.evaluate(`${element(layer)}.focus()`)
     await host.key('Enter')
     await host.key('ArrowRight')
@@ -279,7 +279,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await button(host, 'Top view', card)
     await button(host, 'Switch to orthographic', card)
     await host.waitFor(`${element(card)}?.dataset.graph3dProjection === 'orthographic'`, { label: 'orthographic surface picking' })
-    await mode(host, 'Draw on surface', 'Pen')
+    await mode(host, 'Attach to surface', 'Pen')
     await drag(host, 0.48, 0.58, 0.56, 0.62)
     await viewer.waitFor(path(surface), { label: 'authoritative surface pen stroke' })
     const screenBefore = await host.evaluate(path(screen))
@@ -299,14 +299,14 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     report.check('valid parameter changes move the attached stroke', true)
 
     await button(host, 'Top view', card)
-    await mode(host, 'Draw on surface', 'Pen')
+    await mode(host, 'Attach to surface', 'Pen')
     const original = await host.evaluate(`document.querySelectorAll(${JSON.stringify(surface)}).length`)
     await drag(host, 0.02, 0.9, 0.07, 0.93)
     report.check('a surface gesture in empty space invents no geometry', await host.evaluate(`document.querySelectorAll(${JSON.stringify(surface)}).length`) === original)
     await drawLabel(host, 'Attached label', 0.56, 0.59)
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Attached label'`, { label: 'the attached text is synchronized' })
 
-    await mode(host, 'Draw on view', 'Select')
+    await mode(host, 'Draw over graph', 'Select')
     const markId = await host.evaluate(`${element(surface + '[data-kind="text"]')}.dataset.sceneAnnotation`)
     await field(host, '[aria-label="Inspect 3D annotation"]', markId)
     await field(host, '[aria-label="Edit 3D annotation text"]', 'Revised label')
@@ -324,7 +324,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     // it, and never disturb the other browser.
     const screenId = await host.evaluate(`${element(screen)}.dataset.sceneAnnotation`)
     const screenPathBefore = await viewer.evaluate(path(screen))
-    await mode(host, 'Draw on view', 'Select')
+    await mode(host, 'Draw over graph', 'Select')
     await field(host, '[aria-label="Inspect 3D annotation"]', screenId)
     await host.waitFor(`${element(screen)}?.dataset.selected !== undefined`,
       { label: 'the inspector marks the stroke as selected' })
@@ -334,7 +334,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     report.check('selecting a screen mark opens it and leaves the geometry alone',
       await viewer.evaluate(`${JSON.stringify(screenPathBefore)} === ${path(screen)}`))
 
-    await mode(host, 'Draw on surface', 'Eraser')
+    await mode(host, 'Attach to surface', 'Eraser')
     const attachedPen = surface + '[data-kind="pen"]'
     const attachedId = await host.evaluate(`${element(attachedPen)}.dataset.sceneAnnotation`)
     const attachedOriginal = await host.evaluate(path(attachedPen))
@@ -382,9 +382,18 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
       ${element(card)}?.dataset.graph3dProjection === 'orthographic'`, { label: 'a shared camera aligns participant annotations' })
     await button(viewer, 'Laser pointer', toolbar)
     await drag(viewer, 0.63, 0.69, 0.82, 0.81)
-    await viewer.waitFor(temporary('laser'), { label: 'rendered laser geometry' })
+    // The sender paints its own trail in the one view-space overlay; the peer
+    // receives the normalised pointer through the socket and draws it in the
+    // scene. Both are transient and neither is stored.
+    await viewer.waitFor(`(() => {
+      const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
+      return (line?.getAttribute('d') || '').length > 10
+    })()`, { label: 'the laser trail over the 3D viewport' })
     await host.waitFor(temporary('laser'), { label: 'the same camera receives the live laser' })
-    await viewer.waitFor(`!${element('[data-scene-pointer="laser"]')}`, { label: 'the laser expires' })
+    await viewer.waitFor(`(() => {
+      const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
+      return !line || (line.getAttribute('d') || '').length === 0
+    })()`, { label: 'the laser expires' })
     report.check('the participant’s highlight and laser are visible transient geometry', true)
 
     const permission = (allowed) => apiRequest(stack.apiUrl, 'PATCH', `/rooms/${room.id}/members/${studentId}/permissions`, {

@@ -1,5 +1,5 @@
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ANNOTATION_LIMITS,
   annotationPath,
@@ -15,14 +15,14 @@ import {
 } from '../../graph/annotations.ts'
 import type { AnnotationDraft, AnnotationKind, GraphAnnotation, GraphView } from '../../types/graph.ts'
 import type { HighlightStroke } from '../../types/board.ts'
-import { LASER_TRAIL_LIFETIME_MS, laserTrailPath } from '../Whiteboard/laserTrail.ts'
 
 /**
  * Every tool a teacher can hold over a graph.
  *
- * `laser` and `eraser` are gestures, not stored kinds: the laser leaves a fading
- * trail and the eraser removes. `highlight` is the one tool a participant without
- * write permission gets, because it is non-destructive.
+ * `laser` and `eraser` are gestures, not stored kinds: the eraser removes while
+ * the laser paints a transient trail above the whole board. `highlight` is the
+ * one tool a participant without write permission gets, because it is
+ * non-destructive.
  */
 export type AnnotationTool =
   | 'select'
@@ -35,17 +35,6 @@ export type AnnotationTool =
   | 'ellipse'
   | 'text'
   | 'eraser'
-
-/**
- * The current time, read at event time rather than at render time.
- *
- * Module scope, not an expression in the component body: a laser point has to
- * carry the moment it was drawn, so the call is genuinely impure, and leaving it
- * inline makes the React Compiler refuse to optimise this component.
- */
-function nowMs(): number {
-  return Date.now()
-}
 
 interface GraphAnnotationLayerProps {
   graphId: string
@@ -87,13 +76,6 @@ interface Draft {
   kind: AnnotationKind
   points: LocalPoint[]
 }
-
-/** A laser point plus the moment it was emitted, so the trail can fade out. */
-interface LaserPoint extends LocalPoint {
-  at: number
-}
-
-const LASER_TICK_MS = 90
 
 /**
  * The annotation surface: an SVG the exact size of the plot, above the curves.
@@ -146,32 +128,8 @@ export function GraphAnnotationLayer({
     erased: Set<string>
     move?: { mark: GraphAnnotation; start: LocalPoint }
   } | null>(null)
-  const [laser, setLaser] = useState<LaserPoint[]>([])
   const [pendingText, setPendingText] = useState<{ at: LocalPoint; value: string } | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
-  const laserPathRef = useRef<SVGPathElement>(null)
-  const laserRef = useRef(laser)
-  useLayoutEffect(() => {
-    laserRef.current = laser
-  }, [laser])
-
-  // The trail is repainted every frame — streamline, taper and eased fade —
-  // so the gesture keeps the fluid look the native canvas used to give it.
-  useEffect(() => {
-    if (laser.length === 0) {
-      laserPathRef.current?.removeAttribute('d')
-      return undefined
-    }
-    let frame = window.requestAnimationFrame(function draw() {
-      const points = laserRef.current
-      laserPathRef.current?.setAttribute(
-        'd',
-        points.length > 1 ? laserTrailPath(points, Date.now()) : '',
-      )
-      if (points.length > 0) frame = window.requestAnimationFrame(draw)
-    })
-    return () => window.cancelAnimationFrame(frame)
-  }, [laser.length])
 
   /**
    * Highlighter mode is the participant path.
@@ -184,9 +142,13 @@ export function GraphAnnotationLayer({
   const highlighting = isHighlightActive && canHighlight
   const effectiveTool: AnnotationTool = highlighting ? 'highlight' : tool
   const ephemeral = effectiveTool === 'highlight' || effectiveTool === 'laser'
-  /** The laser is a temporary gesture too: highlight permission, never write. */
-  const laserReady = effectiveTool === 'laser' && canHighlight
-  const drawing = (canAnnotate || highlighting || laserReady) && (!ephemeral || canHighlight)
+  /**
+   * The laser takes the pointer here only to keep the plot from panning under
+   * it: the trail itself is painted above the whole board by the laser overlay,
+   * which is the one renderer for the board, the plots and an expanded graph.
+   */
+  const laserCapture = effectiveTool === 'laser' && canHighlight
+  const drawing = (canAnnotate || highlighting || laserCapture) && (!ephemeral || canHighlight)
   const size = { width, height }
   const projectable = canProject(view)
 
@@ -203,18 +165,6 @@ export function GraphAnnotationLayer({
     setBoardPlot((previous) => previous && previous.x === next.x && previous.y === next.y &&
       previous.sx === next.sx && previous.sy === next.sy ? previous : next)
   }, [boardProjection, boardStrokes.length, width, height])
-
-  useEffect(() => {
-    if (laser.length === 0) return undefined
-    const timer = window.setInterval(() => {
-      const cutoff = Date.now() - LASER_TRAIL_LIFETIME_MS
-      setLaser((points) => {
-        const next = points.filter((point) => point.at >= cutoff)
-        return next.length === points.length ? points : next
-      })
-    }, LASER_TICK_MS)
-    return () => window.clearInterval(timer)
-  }, [laser.length])
 
   const localFromEvent = (event: { clientX: number; clientY: number }): LocalPoint | null => {
     const element = svgRef.current
@@ -293,10 +243,7 @@ export function GraphAnnotationLayer({
       return
     }
     if (effectiveTool === 'eraser') return erase(point, active.current.erased)
-    if (effectiveTool === 'laser') {
-      setLaser([{ ...point, at: nowMs() }])
-      return
-    }
+    if (effectiveTool === 'laser') return
     if (effectiveTool === 'text') {
       setPendingText({ at: point, value: '' })
       return
@@ -318,10 +265,7 @@ export function GraphAnnotationLayer({
       return
     }
     if (effectiveTool === 'eraser') return erase(point, gesture.erased)
-    if (effectiveTool === 'laser') {
-      setLaser((points) => [...points.slice(-199), { ...point, at: nowMs() }])
-      return
-    }
+    if (effectiveTool === 'laser') return
     const pending = draftRef.current
     if (!pending) return
     if (pending.kind === 'pen' || pending.kind === 'highlight') {
@@ -511,10 +455,6 @@ export function GraphAnnotationLayer({
             strokeLinejoin="round"
             strokeDasharray={draft.kind === 'pen' || draft.kind === 'highlight' ? undefined : '4 3'}
           />
-        ) : null}
-
-        {laser.length > 0 ? (
-          <path ref={laserPathRef} data-laser-trail="true" fill={color} />
         ) : null}
       </svg>
 

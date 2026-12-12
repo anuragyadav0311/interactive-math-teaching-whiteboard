@@ -13,7 +13,11 @@ export interface DrawingToolsValue {
   setAttachment2D: (attachment: Attachment2D) => void
   attachment3D: Attachment3D
   setAttachment3D: (attachment: Attachment3D) => void
-  /** Colour and width for new graph/scene marks; the board keeps Excalidraw's defaults. */
+  /**
+   * Colour and width for every new mark. Excalidraw's properties panel is the
+   * normal source (the wrapper adopts it on change); these defaults cover the
+   * first frame, before the board has reported a style.
+   */
   color: string
   setColor: (color: string) => void
   width: number

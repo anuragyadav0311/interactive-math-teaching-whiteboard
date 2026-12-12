@@ -3,7 +3,7 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import { ANNOTATION_LIMITS, localAnnotationPath, localArrowHead, newAnnotationId } from '../../graph/annotations.ts'
 import {
-  annotationSurfaces, annotationViewKey, LASER_TTL_MS, paramsFromPoint, sceneAnnotationPath, scenePointerPath,
+  annotationSurfaces, annotationViewKey, paramsFromPoint, sceneAnnotationPath, scenePointerPath,
   type ScenePointer,
 } from '../../graph3d/annotations3d.ts'
 import type { SceneCamera, SceneDefinition } from '../../graph3d/spec.ts'
@@ -73,11 +73,15 @@ export function Graph3DAnnotationLayer({
   const [selectedId, setSelectedId] = useState('')
   const [preview, setPreview] = useState<SceneAnnotationDraft>()
   const [textDraft, setTextDraft] = useState<SceneAnnotationDraft>()
-  const [localPointer, setLocalPointer] = useState<ScenePointer>()
   const [keyboardPoint, setKeyboardPoint] = useState<Pair>()
+  const [localHighlight, setLocalHighlight] = useState<ScenePointer>()
   const svg = useRef<SVGSVGElement>(null)
   const gesture = useRef<Gesture | null>(null)
-  const pointerTimer = useRef(0)
+  const highlightTimer = useRef(0)
+  // Peers with the same camera receive the shared pointer. The local
+  // highlighter preview is echoed here because the socket list carries other
+  // sessions only; the laser is not echoed, since this client paints its own
+  // trail above the whole board in BoardLaserOverlay.
   const surfaces = useMemo(() => annotationSurfaces(definition), [definition])
   const viewKey = annotationViewKey(camera, viewport.width / viewport.height)
   const temporary = tool === 'laser' || tool === 'highlight'
@@ -91,8 +95,6 @@ export function Graph3DAnnotationLayer({
     return [clip((x - rect.left) / rect.width), clip((y - rect.top) / rect.height)]
   }
 
-  useEffect(() => () => window.clearTimeout(pointerTimer.current), [])
-
   const cancel = useCallback(() => {
     const id = gesture.current?.id
     gesture.current = null
@@ -105,6 +107,8 @@ export function Graph3DAnnotationLayer({
   useEffect(() => {
     if (!active || (gesture.current && gesture.current.viewKey !== viewKey)) cancel()
   }, [active, cancel, viewKey])
+
+  useEffect(() => () => window.clearTimeout(highlightTimer.current), [])
 
   const pickSurface = (x: number, y: number) => {
     const hit = viewport.pick(x, y)
@@ -140,11 +144,18 @@ export function Graph3DAnnotationLayer({
   const relay = (stroke: Gesture, force = false) => {
     if (!canHighlight || stroke.viewKey !== viewKey || stroke.points.length < 2) return
     if (stroke.tool !== 'laser' && stroke.tool !== 'highlight') return
-    const pointer = { sceneId, viewKey, kind: stroke.tool, color: stroke.tool === 'laser' ? '#ef233c' : '#f59e0b',
-      points: stroke.points.slice(-96) } satisfies ScenePointer
-    setLocalPointer(pointer)
-    window.clearTimeout(pointerTimer.current)
-    pointerTimer.current = window.setTimeout(() => setLocalPointer(undefined), stroke.tool === 'laser' ? LASER_TTL_MS : 3000)
+    const pointer = {
+      sceneId,
+      viewKey,
+      kind: stroke.tool,
+      color: stroke.tool === 'laser' ? LASER_TRAIL_COLOR : '#f59e0b',
+      points: stroke.points.slice(-96),
+    } satisfies ScenePointer
+    if (pointer.kind === 'highlight') {
+      setLocalHighlight(pointer)
+      window.clearTimeout(highlightTimer.current)
+      highlightTimer.current = window.setTimeout(() => setLocalHighlight(undefined), 3000)
+    }
     if (force || performance.now() - stroke.lastRelay > 95) {
       stroke.lastRelay = performance.now()
       onPointer(pointer)
@@ -291,7 +302,7 @@ export function Graph3DAnnotationLayer({
     )
   }
 
-  const signals = (localPointer && canHighlight ? [...pointers, localPointer] : pointers)
+  const signals = (localHighlight && canHighlight ? [...pointers, localHighlight] : pointers)
     .filter((pointer) => pointer.sceneId === sceneId)
     .flatMap((pointer) => {
       const points = scenePointerPath(pointer, viewKey, viewport.width, viewport.height)

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import { BoardLaserOverlay } from './Whiteboard/BoardLaserOverlay.tsx'
 
 /**
  * A full-viewport reading of one card.
@@ -13,10 +14,13 @@ import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 export function ExpandedView({
   label,
   onClose,
+  laser,
   children,
 }: {
   label: string
   onClose: () => void
+  /** The laser trail lives above the lifted card, where the board one cannot reach. */
+  laser?: { active: boolean; enabled: boolean }
   children: ReactNode
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
@@ -83,7 +87,10 @@ export function ExpandedView({
             Close
           </button>
         </div>
-        <div className="expanded-view-body">{children}</div>
+        <div className="expanded-view-body">
+          {children}
+          {laser ? <BoardLaserOverlay dialog enabled={laser.enabled} active={laser.active} /> : null}
+        </div>
       </div>
     </div>
   )
