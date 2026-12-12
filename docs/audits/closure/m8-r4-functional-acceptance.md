@@ -356,9 +356,11 @@ of this batch, so both ran on the same files. Gate results on that same tree:
 Gates on this follow-up's tree, all run here after the last edit: `npx tsc -b` 0
 errors, `npm run lint` 0 errors (27 warnings), `npx vitest run` 69 files / 1660
 tests passed (the new signed/area test is the +1), `npm run build` exit 0,
-backend `pytest -q --db-engine=sqlite` 1218 passed and 18 skipped, `npm audit
---omit=dev` 0 vulnerabilities, `pip check` no broken requirements, and the
-isolated 3D suite 57/57 before the full run.
+backend `pytest -q --db-engine=sqlite` 1218 passed and 18 skipped, backend
+`pytest -q --db-engine=postgresql` 1236 passed on PostgreSQL 16 at
+127.0.0.1:5432 (the same suite against the designated test database),
+`npm audit --omit=dev` 0 vulnerabilities, `pip check` no broken requirements, the
+isolated 3D suite 57/57, and the full browser suite 244/244.
 
 One run in this batch **aborted** instead of failing a check, and it was
 investigated rather than dismissed. It reached 206/206 checks with no failure,
