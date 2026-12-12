@@ -178,6 +178,45 @@ GPU-side measurements (frame times, picking latency, resolution sweep) are in [d
 
 ---
 
+### Local startup on macOS, Linux and Windows
+
+The same steps run everywhere; only the virtualenv's executable path differs.
+
+| Step | macOS / Linux | Windows (PowerShell) |
+| --- | --- | --- |
+| Create the venv | `python3 -m venv .venv` | `py -3.12 -m venv .venv` |
+| Install locked dependencies | `.venv/bin/pip install --require-hashes -r requirements.lock` | `.venv\Scripts\pip install --require-hashes -r requirements.lock` |
+| Run the API | `.venv/bin/uvicorn app.main:app --reload` | `.venv\Scripts\uvicorn app.main:app --reload` |
+| Run the frontend | `npm run dev` | `npm run dev` |
+
+A first start creates `backend/mathclass_dev.db`, applies every migration and then serves. Later starts verify the recorded revision and change nothing, so stopping and restarting the API is safe and repeatable. `GET /health` reports the process; `GET /health/ready` answers `503` until the database is reachable and at this build's revision (`DB_AUTO_MIGRATE` defaults to on in development, off in production).
+
+**Existing development databases.** A database created by an older local build upgrades in place; accounts, rooms and lessons are preserved. One older variant declares `lessons.updated_at` as TIMESTAMP where the model says DATETIME. SQLite gives both declarations the same storage class and returns the value unchanged, so startup accepts it rather than rebuilding the table (that rebuild would cascade into lesson files). A genuine schema difference is still refused. Recover without destroying data:
+
+```bash
+cp backend/mathclass_dev.db backend/mathclass_dev.db.bak   # keep the original
+cd backend && .venv/bin/python -m app.cli check-schema      # names the drift, changes nothing
+cd backend && .venv/bin/python -m app.cli migrate           # forward, repeat-safe
+```
+
+A file that predates every supported revision is refused by name. Keep it, start a new database (`DATABASE_URL=sqlite:///./mathclass_new.db`), and move its rows into PostgreSQL with `python -m app.cli migrate-sqlite --source <old-file>` when you need them; never delete a database you did not just create.
+
+**Email in development.** `EMAIL_DELIVERY_MODE=console` (the development default) prints verification links to the API log and sends nothing off the machine. It does not relax verification: the account still needs a verified address wherever the product requires one, exactly as in production. Set `EMAIL_DELIVERY_MODE=disabled` to refuse mail entirely.
+
+**Testing from another device on the LAN.** The API listens on 127.0.0.1 and the browser loads the API from `VITE_API_URL` directly — there is no dev proxy. To use a phone on the same network, listen on all interfaces and point both sides at this computer's address:
+
+```bash
+# backend/ — replace 192.168.1.20 with this machine's LAN address
+CORS_ORIGINS="http://192.168.1.20:5173" \
+  .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+# frontend/ — in a second terminal
+VITE_API_URL="http://192.168.1.20:8000" npm run dev -- --host 0.0.0.0
+```
+
+WebSocket URLs are derived from `VITE_API_URL` (`ws://` or `wss://`), and the API admits a socket with a short-lived ticket sent as its first frame rather than a cookie, so there is no websocket origin list to maintain. The production Content-Security-Policy is only injected when `VITE_CSP=1`, so the dev server needs no exception for a LAN address.
+
+---
+
 ### Option 2: Docker Compose (PostgreSQL + Backend) + Local Frontend
 
 1. **Start PostgreSQL and FastAPI Backend**:
