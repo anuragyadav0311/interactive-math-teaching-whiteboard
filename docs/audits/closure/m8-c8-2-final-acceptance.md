@@ -81,6 +81,12 @@ measured path.
 | Docker Compose | — | not runnable on this machine (no Docker daemon); the CI job "Fresh Docker Compose startup" is the only evidence, and it passed at `b441280` (§2.1) |
 | Dependency security | `npm audit`, `pip check` | carried over from `546579a` (0 vulnerabilities, no broken requirements): `frontend/package-lock.json`, `backend/requirements*.txt` and `pyproject.toml` are unchanged across `546579a..a56ae68` |
 
+Build and the mathematical probes were re-run once more on the report commit
+`5496b90` itself (`npm run build` → `BUILD_EXIT=0`, `✓ built in 1.07s`;
+`node docs/audits/m8-math-regressions.mjs` → `AUDIT_EXIT=0`), so the two gates that
+read this document's own directory are green on the tree that ships the report and
+not only on its parent.
+
 ### 2.1 The hosted runs, as far as they could be read
 
 | Run | SHA | Required jobs | Browser job |
