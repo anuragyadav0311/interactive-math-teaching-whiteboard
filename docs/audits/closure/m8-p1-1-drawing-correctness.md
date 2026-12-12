@@ -79,7 +79,7 @@ PostgreSQL (`--db-engine=postgresql`) was not rerun this batch; no backend code 
 
 ### 7.1 Browser
 
-`node e2e/run.mjs` — **251/251 checks passed, EXIT 0** (846 s, Chrome over CDP, own backend and Vite servers, throwaway SQLite).
+`node e2e/run.mjs` — **252/252 checks passed, EXIT 0** (Chrome over CDP, own backend and Vite servers, throwaway SQLite; the hosting suite's conditional checks can vary the total by one between runs).
 
 New checks in this batch:
 - `the host laser paints on the blank board` — red pixels during the gesture, native path hidden, no element stored.
