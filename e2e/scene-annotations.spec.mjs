@@ -350,6 +350,14 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     })
     await permission(true)
     await pickTool(viewer, 'Pen')
+    // The grant reaches the participant on their own socket, which trails the
+    // PATCH by a few hundred milliseconds: until it lands the scene layer is
+    // read-only and a durable stroke never starts, so the pen has to be armed
+    // and the layer live before the touch begins.
+    await viewer.waitFor(`document.querySelector('[data-active-tool]')?.getAttribute('data-active-tool') === 'pen'`,
+      { label: 'the pen stays armed after the grant' })
+    await viewer.waitFor(`${element(layer)}?.classList.contains('is-active')`,
+      { label: 'the participant can draw on the 3D plot' })
     const touchFrom = await point(viewer, 0.55, 0.75)
     const touchTo = await point(viewer, 0.68, 0.84)
     await viewer.send('Emulation.setTouchEmulationEnabled', { enabled: true })

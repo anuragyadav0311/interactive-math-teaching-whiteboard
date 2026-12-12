@@ -456,3 +456,116 @@ Unaffected and not new work: the backend suites, the resurrection and
 acknowledgement tests, the Docker Compose job and the Neon/Brevo status (§9
 item 5, still BLOCKED pending the owner).
 
+
+---
+
+## 11. Hosted CI follow-up: the annotations browser check
+
+Hosted run 48949117882 at `546579a` passed its backend, frontend and Docker
+jobs; the Browser job died on
+
+```
+Timed out waiting for participant mark acknowledged (last: false)
+```
+
+### 11.1 The assertion
+
+`e2e/scene-annotations.spec.mjs`, "a write-enabled participant can draw a durable
+mark with touch". The participant (read-only until now) is granted write, picks
+the pen and drags with a synthesized touch; the host then waits for its own view
+of the screen-space annotations to reach two:
+
+```js
+await host.waitFor(`document.querySelectorAll(screen).length === 2`,
+  { label: 'participant mark acknowledged' })
+```
+
+`last: false` is that predicate's value at the deadline, so the second mark never
+reached the host.
+
+### 11.2 Cause: the gesture started before the grant was live
+
+The step granted write and drew immediately:
+
+```js
+await permission(true)          // PATCH …/members/:id/permissions
+await pickTool(viewer, 'Pen')
+… Input.dispatchTouchEvent …
+```
+
+Nothing waited for the grant to reach the participant's own client. A durable
+scene stroke requires that flag: `Graph3DAnnotationLayer.tsx:86` computes
+`active` from `canWrite`, and the SVG's `onPointerDown` returns early while it is
+false (`:310`), so a gesture inside the grant window paints nothing and the mark
+can never be published. Measured on a disposable stack (own ports, own database,
+preview build at `a4cb108`), with an instrumented copy of the same suite:
+
+| Measurement | Value |
+| --- | --- |
+| `PATCH …/permissions` answered | 32 ms |
+| Participant's card left `is-readonly` after the PATCH answered | 273 ms |
+| `touchStart` dispatched (unmodified step) | ~0.9–1.2 s after the PATCH answered |
+
+The local pass was therefore luck of two independent timings: the CDP path
+happened to be slower than the socket delivery. On a loaded runner the order can
+invert, and the test fails with the hosted message. The repro is direct: a
+disposable copy that grants write *after* `touchEnd` — every other line
+identical — dies with
+
+```
+CdpError: Timed out waiting for participant mark acknowledged (last: false)
+```
+
+so that message means exactly "the gesture ran before the grant".
+
+The product is correct here: a participant without write access cannot lay down
+durable ink, and revoking write mid-gesture discards the stroke (asserted
+immediately below by "write revocation prevents a durable mark"). The missing
+piece was in the spec, and the repository already had the pattern —
+`e2e/annotations.spec.mjs` waits for `canDrawDurably()` after granting write.
+
+### 11.3 Fix
+
+`e2e/scene-annotations.spec.mjs` now waits, after `pickTool`, for the pen to stay
+armed and for the scene layer to arm:
+
+```js
+await viewer.waitFor(`document.querySelector('[data-active-tool]')?.getAttribute('data-active-tool') === 'pen'`,
+  { label: 'the pen stays armed after the grant' })
+await viewer.waitFor(`${element(layer)}?.classList.contains('is-active')`,
+  { label: 'the participant can draw on the 3D plot' })
+```
+
+`is-active` is the layer's own `active` class (`Graph3DAnnotationLayer.tsx:303`),
+already used by this file's `mode()` helper. Both waits are preconditions, not
+assertions: no expectation, tolerance or timing budget was changed, and no
+product code was touched.
+
+### 11.4 Results on this tree
+
+1. The 3D scene suite alone, twice on disposable stacks: **17/17 both times**.
+2. The full browser gate (`node e2e/run.mjs`): **244/244 checks passed**. The
+   earlier recorded gate on this branch (`a4cb108`) also read 244/244, so the
+   count is unchanged and the annotations step is inside it.
+3. Frontend: `npx vitest run` 1660 tests passed (69 files), `npx tsc -b` exit 0,
+   `npm run lint` 0 errors (27 pre-existing warnings), `npm run build` exit 0;
+   SQLite backend `pytest -q --db-engine=sqlite`: 1218 passed, 18 skipped; the
+   mathematical audit `node docs/audits/m8-math-regressions.mjs` exit 0.
+
+### 11.5 Hosted verification of the pushed SHA
+
+Not observable from this session, and not claimed: the run needs an
+authenticated read (no `GITHUB_TOKEN` in the environment; the unauthenticated
+API answers `403 API rate limit exceeded`, and `gh`'s config is hidden by the
+sandbox, while running it outside needs a per-command human approval that did not
+arrive). The exact step, for the owner or a session with a token:
+
+```bash
+gh run list --branch experimental -L 3 --json databaseId,headSha,conclusion,workflowName
+gh run view <run-id> --log-failed
+```
+
+Everything else in §10's recheck list stands: this follow-up changes one browser
+spec, so criteria 3, 7, 8, 10 and 11 still need their reading at this SHA, and
+the specs in §10 item 1 that changed in the previous follow-up are re-exercised
+by the full browser gate recorded above.
