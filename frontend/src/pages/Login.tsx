@@ -193,7 +193,7 @@ export function LoginPage() {
 
               <div className="field-group">
                 <label htmlFor="auth-email">
-                  Email address <span aria-hidden="true">*</span>
+                  Email <span aria-hidden="true">*</span>
                 </label>
                 <span id="auth-email-hint" className="field-hint">
                   Format: you@school.edu
