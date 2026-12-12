@@ -18,6 +18,35 @@ export function canEditGraphs(input: { canWrite: boolean }): boolean {
   return input.canWrite
 }
 
+/**
+ * What a reconnecting client should do with the graphs in a room snapshot.
+ *
+ * The snapshot's graph collection is authoritative for the epoch that produced
+ * it. A deletion that happened while this tab was disconnected therefore shows
+ * up as an empty collection in the *same* epoch as before — and adopting it is
+ * the correct response, because re-publishing here is exactly how a deleted
+ * graph comes back to life.
+ *
+ * Only a changed epoch means the server lost its memory (a restart): the
+ * collection it reports is then not evidence of any deletion, and re-publishing
+ * the local graphs is recovery of the author's own work rather than an undo of
+ * somebody else's. The one other case is a board that was *just* restored from a
+ * saved lesson: its empty snapshot predates the restore and the restore has
+ * already published its graphs.
+ */
+export function resolveSnapshotGraphs(input: {
+  incoming: readonly AnyGraphSpec[]
+  local: readonly AnyGraphSpec[]
+  sameEpoch: boolean
+  justRestored: boolean
+}): { action: 'adopt' } | { action: 'publish'; graphs: AnyGraphSpec[] } {
+  if (input.incoming.length > 0) return { action: 'adopt' }
+  if (input.local.length === 0) return { action: 'adopt' }
+  if (input.justRestored) return { action: 'adopt' }
+  if (input.sameEpoch) return { action: 'adopt' }
+  return { action: 'publish', graphs: [...input.local] }
+}
+
 export function findGraph(
   graphs: readonly AnyGraphSpec[],
   id: string,

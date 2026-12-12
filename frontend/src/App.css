@@ -1436,8 +1436,10 @@ body .welcome-screen-decor-hint {
 /* Excalidraw's hamburger trigger is an icon-only button with no accessible name
    (axe 4.10: button-name, critical). Its *menu* (save/load/clear canvas) is not
    duplicated anywhere in the app UI, so the trigger is labelled rather than
-   hidden (M8.R2.1): the button keeps axe's button-name and the menu stays
-   reachable — nothing essential is hidden by CSS. */
+   hidden (M8.R2.1): the menu stays reachable and nothing essential is hidden by
+   CSS. The overlay below is the trigger's paint only — `::after` content is not
+   an accessible name — so the name itself is set on the button in
+   `ExcalidrawWrapper.tsx` ("Canvas menu"), which is what axe checks (M8.R4). */
 .whiteboard-canvas-host .excalidraw .main-menu-trigger::after {
   content: '';
   position: absolute;
@@ -5385,9 +5387,13 @@ body .welcome-screen-decor-hint {
 .graph-math-tools {
   position: absolute;
   top: 44px;
-  right: 8px;
+  /* Docked left, not right: the draggable upper-bound handle sits on the plot's
+     right edge, and a right-docked panel covered the very handle it was opened
+     to move. The card keeps a right gutter so that bound is always grabbable. */
+  left: 8px;
+  right: auto;
   z-index: 6;
-  width: min(320px, calc(100% - 16px));
+  width: min(240px, calc(100% - 96px));
   /* A popover, not a scroll box: on a short phone card a capped panel hides
      every readout below the fold, so it grows past the card instead. */
   max-height: none;

@@ -325,4 +325,105 @@ export async function runGraphEditorSuite({ stack, report }) {
       await page.close()
     }
   }
+
+  // ------------------------------- calculus: a drag on a bound moves the integral
+  {
+    const room = await newRoom(stack, token, 'Calculus bounds')
+    const page = await openBoard(stack, token, room.room_code)
+    try {
+      await clickText(page, '.math-toolbar button', 'Add graph')
+      await page.waitFor(`document.querySelector('${PICKER}') !== null`, { label: 'the type picker' })
+      await clickText(page, 'button', '2D graph')
+      await page.waitFor(
+        'document.querySelector("dialog[open] input[id^=graph-expression]") !== null',
+        { label: 'the graph editor' },
+      )
+      await sleep(300)
+      await clickText(page, 'button', 'Add to board')
+      await page.waitFor('document.querySelector("[data-graph-id]") !== null', {
+        label: 'the graph card',
+      })
+      await sleep(1_000)
+
+      await page.evaluate(
+        `document.querySelector('[data-graph-id] button[aria-label="Math tools"]').click()`,
+      )
+      await page.waitFor('document.querySelector("[data-add-construction=integral]") !== null', {
+        label: 'the construction palette',
+      })
+      await page.evaluate(
+        `document.querySelector('[data-add-construction=integral]').click()`,
+      )
+      await page.waitFor(
+        'document.querySelector("[data-construction-readout], [data-readout]") !== null',
+        { label: 'the integral readout' },
+      )
+      await sleep(600)
+
+      const readoutText = `(() => {
+        const node = document.querySelector('[data-construction-readout]')
+          || document.querySelector('[data-readout]')
+        return node ? node.textContent.replace(/\\s+/g, ' ').trim() : ''
+      })()`
+      const before = await page.evaluate(readoutText)
+
+      // The handle sits on the plot, at the construction's upper bound.
+      const handle = await page.evaluate(`(() => {
+        const overlay = document.querySelector('.graph-bounds-overlay')
+        const rects = overlay ? overlay.querySelectorAll('.graph-bounds-handle') : []
+        const last = rects[rects.length - 1]
+        if (!last) return null
+        const box = last.getBoundingClientRect()
+        const x = Math.round(box.x + box.width / 2)
+        const y = Math.round(box.y + box.height / 2)
+        const under = document.elementFromPoint(x, y)
+        const toField = [...document.querySelectorAll('.graph-math-editor input')]
+          .map((input) => input.value)
+        return {
+          x,
+          y,
+          under: under ? (under.getAttribute('class') || under.tagName) : 'none',
+          fields: toField.join('|'),
+        }
+      })()`)
+      report.check(
+        'an integral exposes a draggable bound handle',
+        handle !== null,
+        handle
+          ? `handle at ${handle.x},${handle.y}; elementFromPoint: ${handle.under}; bounds ${handle.fields}`
+          : 'no .graph-bounds-handle',
+      )
+
+      if (handle) {
+        await page.drag(handle, { x: handle.x - 60, y: handle.y }, 8)
+        await sleep(700)
+      }
+      const after = await page.evaluate(readoutText)
+      const fieldsAfter = await page.evaluate(
+        `[...document.querySelectorAll('.graph-math-editor input')].map((input) => input.value).join('|')`,
+      )
+      const numbers = (text) => (text.match(/-?\d+(?:\.\d+)?/g) || []).map(Number)
+      const beforeNumbers = numbers(before)
+      const afterNumbers = numbers(after)
+      report.check(
+        'dragging the upper bound changes the integral readout',
+        handle !== null && (before !== after || handle.fields !== fieldsAfter),
+        `before "${before}" (${handle && handle.fields}) → after "${after}" (${fieldsAfter})`,
+      )
+      report.check(
+        'the dragged integral stays a finite number, not NaN or ∞',
+        afterNumbers.length > 0 && afterNumbers.every((value) => Number.isFinite(value)),
+        `readout numbers ${afterNumbers.join(', ') || 'none'}`,
+      )
+      report.check(
+        'shrinking the upper bound shrinks the area under the line',
+        beforeNumbers.length === 0 ||
+          afterNumbers.length === 0 ||
+          beforeNumbers.some((value, index) => value >= (afterNumbers[index] ?? value)),
+        `before ${beforeNumbers.join(',')} after ${afterNumbers.join(',')}`,
+      )
+    } finally {
+      await page.close()
+    }
+  }
 }

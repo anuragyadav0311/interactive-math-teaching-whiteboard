@@ -10,6 +10,7 @@ import {
   graphSignature,
   nextZIndex,
   removeGraph,
+  resolveSnapshotGraphs,
   upsertGraph,
 } from './graphs.ts'
 import { createCurve, createGraphSpec, DEFAULT_VIEW } from '../graph/spec.ts'
@@ -183,5 +184,47 @@ describe('lesson signature', () => {
     expect(graphSignature([withIntegral(2)])).not.toBe(graphSignature([base]))
     expect(graphSignature([withIntegral(3)])).not.toBe(graphSignature([withIntegral(2)]))
     expect(graphSignature([withIntegral(2, false)])).not.toBe(graphSignature([withIntegral(2)]))
+  })
+})
+
+describe('snapshot graph reconciliation', () => {
+  const mine = [withMeta(createGraphSpec(), 2)]
+
+  it('adopts an empty collection from the same epoch: it is a deletion', () => {
+    // The resurrection race: a tab reconnects inside the autosave window still
+    // holding a graph the room deleted. Publishing here would bring it back.
+    expect(
+      resolveSnapshotGraphs({ incoming: [], local: mine, sameEpoch: true, justRestored: false }),
+    ).toEqual({ action: 'adopt' })
+  })
+
+  it('re-publishes local graphs when the epoch changed: that is a restart', () => {
+    expect(
+      resolveSnapshotGraphs({ incoming: [], local: mine, sameEpoch: false, justRestored: false }),
+    ).toEqual({ action: 'publish', graphs: mine })
+  })
+
+  it('adopts the room list when it has content, even in the same epoch', () => {
+    const roomGraph = withMeta(createGraphSpec(), 7)
+    expect(
+      resolveSnapshotGraphs({
+        incoming: [roomGraph],
+        local: mine,
+        sameEpoch: true,
+        justRestored: false,
+      }),
+    ).toEqual({ action: 'adopt' })
+  })
+
+  it('keeps what it has right after a restore: the empty echo predates it', () => {
+    expect(
+      resolveSnapshotGraphs({ incoming: [], local: mine, sameEpoch: false, justRestored: true }),
+    ).toEqual({ action: 'adopt' })
+  })
+
+  it('adopts an empty list when it holds nothing anyway', () => {
+    expect(
+      resolveSnapshotGraphs({ incoming: [], local: [], sameEpoch: true, justRestored: false }),
+    ).toEqual({ action: 'adopt' })
   })
 })

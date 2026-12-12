@@ -285,6 +285,30 @@ export default function ExcalidrawWrapper({
    * treats the board's own echo (and the highlighter's hand fallback) as "no
    * change", so the pair cannot cycle or re-arm a tool the user just left.
    */
+  /**
+   * Name Excalidraw's hamburger (M8.R4).
+   *
+   * Excalidraw 0.18 renders the canvas menu as an icon-only button with no
+   * accessible name — axe `button-name`, critical — and the menu behind it is
+   * the only way to save, load or clear the canvas. The `::after` overlay in
+   * App.css is paint, not a name, so the button itself is labelled here. It is
+   * mounted a frame after the API callback, hence the same short re-assert the
+   * laser effect uses.
+   */
+  const boardHostRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const host = boardHostRef.current
+    if (!host) return
+    const label = () => {
+      host.querySelectorAll<HTMLButtonElement>('.excalidraw .main-menu-trigger').forEach((trigger) => {
+        if (!trigger.getAttribute('aria-label')) trigger.setAttribute('aria-label', 'Canvas menu')
+      })
+    }
+    label()
+    const timer = window.setTimeout(label, 400)
+    return () => window.clearTimeout(timer)
+  }, [excalidrawAPI, viewModeEnabled])
+
   /** A push from the mirror effect that has not landed yet; reports of the
    * tool before it lands are stale echoes, not a new native selection. */
   const pendingToolRef = useRef<string | null>(null)
@@ -429,7 +453,7 @@ export default function ExcalidrawWrapper({
           ))}
         </div>
       ) : null}
-      <div className="whiteboard-canvas-host">
+      <div className="whiteboard-canvas-host" ref={boardHostRef}>
         <div className="whiteboard-canvas-inner">
           <Excalidraw
             key={roomCode ?? 'default'}

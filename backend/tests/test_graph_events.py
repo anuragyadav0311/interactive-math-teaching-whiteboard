@@ -600,3 +600,197 @@ def test_a_waiting_room_socket_cannot_touch_graphs(client: TestClient) -> None:
         )
         error = _receive_until_type(stu_ws, "ERROR")
         assert error["payload"]["code"] == "WAITING_ADMISSION"
+
+
+def test_a_deleted_graph_cannot_be_republished_under_the_same_id(
+    client: TestClient,
+) -> None:
+    """M8.R4: the delete wins over a stale tab's copy.
+
+    A tab that was disconnected while the room deleted a graph still holds the
+    graph locally; a reconnect or a hydrate from a lesson saved before the
+    deletion republishes it with GRAPH_CREATED. Without a tombstone the id is
+    free again and the graph comes back — the resurrection race M8.U2 named.
+    """
+    educator, room, _ = _setup(client)
+    spec = graph_spec(curves=[curve("x^2")])
+
+    with room_socket(client, room["room_code"], educator["access_token"]) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        _snapshot(edu_ws)
+        edu_ws.send_json(
+            {"type": "GRAPH_DELETED", "payload": {"graphId": spec["id"], "baseRevision": 1}}
+        )
+        _receive_until_type(edu_ws, "GRAPH_DELETED")
+        assert _snapshot(edu_ws)["graphs"] == []
+
+        # The stale copy: same id, same content, no restore flag.
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        error = _receive_until_type(edu_ws, "ERROR")
+        assert error["payload"]["code"] == "GRAPH_WAS_DELETED"
+        assert error["payload"]["graphId"] == spec["id"]
+        # Refused, not stored: the room stays empty.
+        assert _snapshot(edu_ws)["graphs"] == []
+
+
+def test_an_undo_of_a_delete_restores_the_graph_under_its_own_id(
+    client: TestClient,
+) -> None:
+    """The tombstone must not block the author's own undo.
+
+    Undo of a delete replays a create for the same id, marked `restore`. That is
+    a person asking for the object back, so the room lifts the tombstone and the
+    graph returns with a fresh revision.
+    """
+    educator, room, _ = _setup(client)
+    spec = graph_spec(curves=[curve("x^2")])
+
+    with room_socket(client, room["room_code"], educator["access_token"]) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        _snapshot(edu_ws)
+        edu_ws.send_json(
+            {"type": "GRAPH_DELETED", "payload": {"graphId": spec["id"], "baseRevision": 1}}
+        )
+        _receive_until_type(edu_ws, "GRAPH_DELETED")
+
+        edu_ws.send_json(
+            {"type": "GRAPH_CREATED", "payload": {"graph": spec, "restore": True}}
+        )
+        graphs = _snapshot(edu_ws)["graphs"]
+        assert [graph["id"] for graph in graphs] == [spec["id"]]
+
+        # The restore lifted the tombstone; a later ordinary create of the id is a
+        # plain duplicate now, not a resurrection.
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        assert _receive_until_type(edu_ws, "ERROR")["payload"]["code"] == "GRAPH_EXISTS"
+
+
+def test_a_deleted_equation_cannot_be_republished_under_the_same_id(
+    client: TestClient,
+) -> None:
+    """The same resurrection rule for equations, which share the restore path."""
+    educator, room, _ = _setup(client)
+    equation = {"id": "eq-resurrect", "latex": "x + 1 = 2", "x": 10, "y": 10}
+
+    with room_socket(client, room["room_code"], educator["access_token"]) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        edu_ws.send_json({"type": "EQUATION_CREATED", "payload": {"equation": equation}})
+        assert len(_snapshot(edu_ws)["equations"]) == 1
+
+        edu_ws.send_json({"type": "OBJECT_DELETED", "payload": {"id": equation["id"]}})
+        assert _snapshot(edu_ws)["equations"] == []
+
+        edu_ws.send_json({"type": "EQUATION_CREATED", "payload": {"equation": equation}})
+        error = _receive_until_type(edu_ws, "ERROR")
+        assert error["payload"]["code"] == "EQUATION_WAS_DELETED"
+        assert error["payload"]["equationId"] == equation["id"]
+        assert _snapshot(edu_ws)["equations"] == []
+
+
+def test_an_update_is_acknowledged_to_its_sender_with_the_stored_revision(
+    client: TestClient,
+) -> None:
+    """M8.R4: the writer learns its write landed, without a room-wide echo.
+
+    The sender is excluded from its own broadcast, so the revision it holds is a
+    claim. The ack names the operation and the revision the room actually stored.
+    """
+    educator, room, _ = _setup(client)
+    spec = graph_spec(curves=[curve("x^2")])
+
+    with room_socket(client, room["room_code"], educator["access_token"]) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        _snapshot(edu_ws)
+
+        edu_ws.send_json(
+            {
+                "type": "GRAPH_UPDATED",
+                "payload": {
+                    "graph": graph_spec(identifier=spec["id"], curves=[curve("x^3")]),
+                    "baseRevision": 1,
+                    "operationId": "op-ack-1",
+                },
+            }
+        )
+        ack = _receive_until_type(edu_ws, "GRAPH_UPDATE_ACK")["payload"]
+        assert ack["operationId"] == "op-ack-1"
+        assert ack["graphId"] == spec["id"]
+        assert ack["applied"] is True
+        assert ack["revision"] == 2
+        # The revision the ack names is the revision the room serves.
+        assert _snapshot(edu_ws)["graphs"][0]["meta"]["revision"] == ack["revision"]
+
+
+def test_a_duplicate_update_is_acknowledged_without_a_second_revision_bump(
+    client: TestClient,
+) -> None:
+    """Duplicate frames must not fork the revision, and the sender still hears back."""
+    educator, room, _ = _setup(client)
+    spec = graph_spec(curves=[curve("x^2")])
+    updated = graph_spec(identifier=spec["id"], curves=[curve("x^3")])
+
+    with room_socket(client, room["room_code"], educator["access_token"]) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        _snapshot(edu_ws)
+
+        for operation_id, base in (("op-dup-1", 1), ("op-dup-2", 2)):
+            edu_ws.send_json(
+                {
+                    "type": "GRAPH_UPDATED",
+                    "payload": {
+                        "graph": updated,
+                        "baseRevision": base,
+                        "operationId": operation_id,
+                    },
+                }
+            )
+            ack = _receive_until_type(edu_ws, "GRAPH_UPDATE_ACK")["payload"]
+            assert ack["operationId"] == operation_id
+        first_revision = ack["revision"]
+        assert first_revision == 2
+        assert ack["applied"] is False
+        assert _snapshot(edu_ws)["graphs"][0]["meta"]["revision"] == first_revision
+
+        # A retransmit at the *old* base is not a duplicate but a stale write: the
+        # room already passed that revision, so it is refused with the current
+        # graph and does not bump anything.
+        edu_ws.send_json(
+            {
+                "type": "GRAPH_UPDATED",
+                "payload": {
+                    "graph": updated,
+                    "baseRevision": 1,
+                    "operationId": "op-dup-3",
+                },
+            }
+        )
+        stale = _receive_until_type(edu_ws, "ERROR")["payload"]
+        assert stale["code"] == "STALE_GRAPH"
+        assert stale["currentRevision"] == first_revision
+
+
+def test_a_new_epoch_forgets_deletions_so_a_restart_can_recover(
+    client: TestClient,
+) -> None:
+    """A cold restart is genuine state loss: the same id may be created again.
+
+    The tombstone lives in the process, exactly like the room itself. When the
+    server comes up empty it has no memory of the deletion, and a client
+    recovering its lesson copy must be able to re-create the graph.
+    """
+    from app.websocket.manager import RoomConnectionManager
+
+    manager = RoomConnectionManager()
+    graph = graph_spec(curves=[curve("x^2")])
+    manager.put_graph("room-epoch", graph, created=True)
+    graph_id = manager.get_graphs("room-epoch")[0]["id"]
+    manager.delete_graph("room-epoch", graph_id)
+    assert manager.graph_was_deleted("room-epoch", graph_id) is True
+    assert manager.equation_was_deleted("room-epoch", "eq-1") is False
+
+    manager.clear_room("room-epoch")
+    assert manager.graph_was_deleted("room-epoch", graph_id) is False

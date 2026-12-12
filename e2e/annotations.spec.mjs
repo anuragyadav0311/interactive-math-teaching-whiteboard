@@ -947,6 +947,7 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   const editText = async (page, text) => {
     // M8.R2.1: the helper arms the native Selection tool and waits for it, so no
     // separate aria-pressed check on the removed app button is needed.
+    await revealMark(page, selector)
     await click(page, '2D Board')
     const point = await pointFor(page)
     await page.click(point.x, point.y)
@@ -981,6 +982,7 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   await ensureAnnotating(student)
   await student.evaluate('window.__g.clickTool("Eraser")')
   await student.waitFor(`document.querySelector('[data-active-tool]')?.getAttribute('data-active-tool') === 'eraser'`, { label: 'the eraser is active' })
+  await revealMark(student, selector)
   const point = await pointFor(student)
   await student.click(point.x, point.y)
   await teacher.waitFor(`document.querySelector(${selector}) === null`, { label: 'the author erases the whole mark in both browsers' })
@@ -1228,6 +1230,127 @@ async function readAspect(page) {
       return { xSpan: x[x.length - 1] - x[0], ratio: scales.ratio }
     })()
   `)
+}
+
+/**
+ * Bring a mark into a clickable position before anything tries to press it.
+ *
+ * Two things can hide a mark that exists in the DOM:
+ *
+ * 1. The card's own graph view may not contain the mark's data point (the host
+ *    zoomed into a subrange), so the label is drawn outside the plot and the
+ *    card clips it. A user fits the graph to its curves to get back to the full
+ *    picture; the helper presses the card's own Fit control for that.
+ * 2. The board may have been panned so the card is off screen. A user pans the
+ *    board back with the Hand tool; the helper does the same.
+ *
+ * The click that follows is unchanged.
+ */
+async function revealMark(page, selector) {
+  const readBox = () =>
+    page.evaluate(`(() => {
+      const mark = document.querySelector(${selector})
+      if (!mark) return null
+      const box = mark.getBoundingClientRect()
+      // Measure against the board column, not the window: the roster is docked
+      // to the right of the canvas, so a mark inside \`innerWidth\` can still be
+      // clipped by the board and impossible to press.
+      const column = document.querySelector('.classroom-board-column')
+      const area = (column ?? document.documentElement).getBoundingClientRect()
+      return {
+        left: box.left,
+        right: box.right,
+        top: box.top,
+        bottom: box.bottom,
+        width: area.right,
+        height: area.bottom,
+        areaLeft: area.left,
+      }
+    })()`)
+  const margin = 96
+  const visible = (box) =>
+    Boolean(box) &&
+    box.left > box.areaLeft + margin &&
+    box.right < box.width - margin &&
+    box.top > margin &&
+    box.bottom < box.height - margin
+  // (1) If the mark is outside its own plot, fit the graph to its curves —
+  // the same control a user presses when the mark is off the visible window.
+  const clippedByPlot = await page.evaluate(`(() => {
+    const mark = document.querySelector(${selector})
+    const svg = mark?.ownerSVGElement
+    if (!mark || !svg) return false
+    const markBox = mark.getBoundingClientRect()
+    const plotBox = svg.getBoundingClientRect()
+    return (
+      markBox.right < plotBox.left || markBox.left > plotBox.right ||
+      markBox.bottom < plotBox.top || markBox.top > plotBox.bottom
+    )
+  })()`)
+  if (clippedByPlot) {
+    const fitted = await page.evaluate(`(() => {
+      const card = document.querySelector(${selector})?.closest('.graph-card')
+      const fit = card?.querySelector('button[aria-label="Fit graph to its curves"]')
+      if (!fit || fit.disabled) return false
+      fit.click()
+      return true
+    })()`)
+    if (fitted) await sleep(420)
+  }
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const box = await readBox()
+    if (!box) return false
+    if (visible(box)) return true
+    const dx =
+      box.right > box.width - margin
+        ? -Math.min(620, box.right - box.width + margin + 120)
+        : box.left < box.areaLeft + margin
+          ? Math.min(620, box.areaLeft + margin - box.left + 120)
+          : 0
+    const dy =
+      box.bottom > box.height - margin
+        ? -Math.min(420, box.bottom - box.height + margin + 80)
+        : box.top < margin
+          ? Math.min(420, margin - box.top + 80)
+          : 0
+    const empty = await page.evaluate(`(() => {
+      // The drag has to start on the board canvas itself: a point over the
+      // header, roster or toolbar is "free" of cards but pans nothing.
+      const free = (x, y) => {
+        const el = document.elementFromPoint(x, y)
+        if (!el || el.closest('.graph-card')) return false
+        return el.tagName === 'CANVAS' || Boolean(el.closest('[class*="excalidraw"]'))
+      }
+      for (const [fx, fy] of [[0.5, 0.75], [0.2, 0.8], [0.8, 0.8], [0.5, 0.3], [0.2, 0.25], [0.8, 0.25]]) {
+        const x = innerWidth * fx, y = innerHeight * fy
+        if (free(x, y)) return { x, y }
+      }
+      return null
+    })()`)
+    if (!empty) break
+    await page.evaluate(`window.__clickTool('Hand (pan and orbit)')`)
+    await page.drag(empty, { x: empty.x + dx, y: empty.y + dy }, 10)
+    await sleep(260)
+  }
+  if (visible(await readBox())) return true
+  // Fallback: the card's own drag handle nudges the card with the keyboard
+  // (Shift+Arrow = 24 px a step), independent of any free canvas space.
+  const nudged = await page.evaluate(`(() => {
+    const mark = document.querySelector(${selector})
+    const card = mark?.closest('.graph-card')
+    const button = card?.querySelector('.graph-drag-handle')
+    if (!button) return false
+    button.focus()
+    return document.activeElement === button
+  })()`)
+  if (!nudged) return false
+  const box = await readBox()
+  if (!box) return false
+  const leftKey = box.right > box.width - margin ? 'ArrowLeft' : box.left < box.areaLeft + margin ? 'ArrowRight' : null
+  const upKey = box.bottom > box.height - margin ? 'ArrowUp' : box.top < margin ? 'ArrowDown' : null
+  if (leftKey) await nudge(page, '.graph-drag-handle:focus', leftKey, Math.min(60, Math.ceil((Math.abs(box.left - (box.width - margin)) + 60) / 24)))
+  if (upKey) await nudge(page, '.graph-drag-handle:focus', upKey, Math.min(40, Math.ceil((Math.abs(box.top - (box.height - margin)) + 40) / 24)))
+  return visible(await readBox())
 }
 
 /** Drag across the plot. Fractions are of the plot rectangle, not the card. */

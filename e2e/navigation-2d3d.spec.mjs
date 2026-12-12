@@ -264,8 +264,13 @@ export async function runNavigationSuite({ stack, report }) {
 
         const clickFit = () => page.evaluate(`(() => {
           const card = document.querySelectorAll('[data-graph-id]')[${index}]
-          const b = Array.from(card.querySelectorAll('button')).find((x) => (x.textContent || '').trim() === 'Fit')
+          const buttons = Array.from(card.querySelectorAll('button'))
+          // Since the icon pass the control is icon-only: its label, not its
+          // text, is the contract.
+          const b = buttons.find((x) => /^Fit graph to its curves$/i.test(x.getAttribute('aria-label') || ''))
+            || buttons.find((x) => (x.textContent || '').trim() === 'Fit')
           if (b) b.click()
+          return Boolean(b)
         })()`)
 
         const before = await readView()

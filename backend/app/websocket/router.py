@@ -175,6 +175,8 @@ async def _send_protocol_error(
     message: str,
     *,
     annotation_id: str | None = None,
+    graph_id: str | None = None,
+    equation_id: str | None = None,
 ) -> None:
     """Report a protocol problem without breaking the connection.
 
@@ -184,11 +186,16 @@ async def _send_protocol_error(
     ``annotation_id`` is echoed only when a refusal concerns one annotation. The
     sender is excluded from the broadcast of its own mark, so without this the
     client has no way to know *which* optimistic mark to take back — it would
-    keep a mark the room never accepted.
+    keep a mark the room never accepted. ``graph_id`` does the same for a refused
+    graph create: the client must know which of its copies the room deleted.
     """
     payload: dict[str, Any] = {"code": code, "message": message}
     if annotation_id is not None:
         payload["annotationId"] = annotation_id
+    if graph_id is not None:
+        payload["graphId"] = graph_id
+    if equation_id is not None:
+        payload["equationId"] = equation_id
     try:
         await websocket.send_json(
             {
@@ -202,6 +209,40 @@ async def _send_protocol_error(
         pass
 
 
+async def _send_graph_update_ack(
+    websocket: WebSocket,
+    room_code: str,
+    payload: dict[str, Any],
+    *,
+    graph_id: str,
+    revision: int,
+    applied: bool,
+) -> None:
+    """Confirm one named GRAPH_UPDATED to its sender only.
+
+    The room never echoes a sender's own broadcast back, so without this ack the
+    writer only ever learns its write landed by guessing from other users'
+    frames. The operationId is the write's identity; the revision is the
+    authoritative number the room stored.
+    """
+    operation_id = payload.get("operationId")
+    if not isinstance(operation_id, str) or not operation_id:
+        return
+    await websocket.send_json(
+        {
+            "type": "GRAPH_UPDATE_ACK",
+            "roomId": room_code,
+            "senderId": "server",
+            "payload": {
+                "operationId": operation_id[:128],
+                "graphId": graph_id,
+                "revision": revision,
+                "applied": applied,
+            },
+        }
+    )
+
+
 async def _reject_event(
     websocket: WebSocket,
     room_code: str,
@@ -213,6 +254,8 @@ async def _reject_event(
     room_id: str,
     size_bytes: int | None = None,
     annotation_id: str | None = None,
+    graph_id: str | None = None,
+    equation_id: str | None = None,
 ) -> None:
     """Reject a frame and record safe metadata only.
 
@@ -228,7 +271,13 @@ async def _reject_event(
         room_id,
     )
     await _send_protocol_error(
-        websocket, room_code, code, message, annotation_id=annotation_id
+        websocket,
+        room_code,
+        code,
+        message,
+        annotation_id=annotation_id,
+        graph_id=graph_id,
+        equation_id=equation_id,
     )
 
 
@@ -1349,6 +1398,31 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                if room_manager.graph_was_deleted(canonical_room_id, spec.id) and not payload.get("restore"):
+                    # The room deleted this id in this epoch; a stale tab (or a
+                    # hydrate from a lesson saved before the deletion) must not
+                    # resurrect it. Answer only the sender, so it can drop its
+                    # local copy without a room-wide correction. An explicit
+                    # `restore` is the local undo of a delete: a person asked for
+                    # that object back, so the tombstone is lifted.
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="GRAPH_WAS_DELETED",
+                        message=(
+                            "This graph was deleted from the room while you were "
+                            "away. Your copy was removed too."
+                        ),
+                        event="GRAPH_CREATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        graph_id=spec.id,
+                    )
+                    continue
+
+                if payload.get("restore"):
+                    room_manager.forget_graph_deletion(canonical_room_id, spec.id)
+
                 if (
                     len(room_manager.get_graphs(canonical_room_id))
                     >= limits.GRAPH_MAX_PER_LESSON
@@ -1514,6 +1588,14 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 # A retry of the exact same content is a no-op: no broadcast and
                 # no revision bump, so a duplicated frame cannot fork the state.
                 if spec_matches(spec, stored):
+                    await _send_graph_update_ack(
+                        websocket,
+                        room_code,
+                        payload,
+                        graph_id=str(stored.get("id", "")),
+                        revision=current_revision,
+                        applied=False,
+                    )
                     continue
 
                 now = utc_now_iso()
@@ -1573,6 +1655,17 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         {"type": "SCENE_ANNOTATIONS_PRUNED", "roomId": room_code, "senderId": "server",
                          "payload": {"marks": removed_annotations}},
                     )
+                # The sender never sees its own broadcast, so the revision it
+                # holds is a claim. This ack is the authority: it names the
+                # operation and the revision the room stored.
+                await _send_graph_update_ack(
+                    websocket,
+                    room_code,
+                    payload,
+                    graph_id=str(canonical.get("id", "")),
+                    revision=current_revision + 1,
+                    applied=True,
+                )
                 continue
 
             if event_type == "GRAPH_DELETED":
@@ -2263,6 +2356,27 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 raw_eq = payload.get("equation")
                 if not isinstance(raw_eq, dict) or not isinstance(raw_eq.get("id"), str):
                     continue
+                if room_manager.equation_was_deleted(canonical_room_id, raw_eq["id"]) and not payload.get("restore"):
+                    # Same tombstone rule as graphs: a stale tab (or a hydrate
+                    # from a lesson saved before the deletion) must not bring an
+                    # equation the room deleted back into this epoch.
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="EQUATION_WAS_DELETED",
+                        message=(
+                            "This equation was deleted from the room while you "
+                            "were away. Your copy was removed too."
+                        ),
+                        event="EQUATION_CREATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        equation_id=raw_eq["id"],
+                    )
+                    continue
+
+                if payload.get("restore"):
+                    room_manager.forget_equation_deletion(canonical_room_id, raw_eq["id"])
                 valid, normalized_latex, error_msg = validate_latex_expression(
                     str(raw_eq.get("latex", ""))
                 )

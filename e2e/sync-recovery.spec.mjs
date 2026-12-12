@@ -164,9 +164,18 @@ async function addGraph(page) {
 function plotCentre(page) {
   return page.evaluate(`(() => {
     const card = document.querySelector('[data-graph-id]')
-    const svg = card.querySelector('.graph-canvas, svg')
+    // The plot, not the first <svg> in the card: since the icon pass every
+    // toolbar control is an SVG too, and grabbing one of those put the
+    // "navigation" gestures on the card chrome instead of the graph.
+    const svg = card.querySelector('.graph-canvas-svg') || card.querySelector('.graph-canvas')
     const box = (svg || card).getBoundingClientRect()
-    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+    return {
+      x: Math.round(box.x + box.width / 2),
+      y: Math.round(box.y + box.height / 2),
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+      onPlot: Boolean(svg),
+    }
   })()`)
 }
 
@@ -237,24 +246,46 @@ export async function runSyncRecoverySuite({ stack, report }) {
       await tabB.evaluate('window.__wsLog.length = 0')
 
       const centre = await plotCentre(tabA)
+      report.check(
+        'the navigation probe targets the plot, not a toolbar icon',
+        centre.onPlot && centre.width >= 200 && centre.height >= 120,
+        `plot ${centre.width}x${centre.height}, onPlot=${centre.onPlot}`,
+      )
       for (let index = 0; index < 100; index += 1) {
         await tabA.wheel(centre.x, centre.y, index % 2 === 0 ? -60 : 60)
         await sleep(10)
       }
-      await tabA.evaluate(`(() => {
-        const fit = Array.from(document.querySelectorAll('[data-graph-id] button'))
-          .find((b) => (b.textContent || '').trim() === 'Fit')
+      const fitted = await tabA.evaluate(`(() => {
+        const buttons = Array.from(document.querySelectorAll('[data-graph-id] button'))
+        const fit = buttons.find((b) => /Fit graph to its curves/i.test(b.getAttribute('aria-label') || ''))
+          || buttons.find((b) => (b.textContent || '').trim() === 'Fit')
         if (fit) fit.click()
         return Boolean(fit)
       })()`)
+      report.check(
+        'the Fit control is reachable by its accessible name',
+        fitted === true,
+        fitted ? 'clicked "Fit graph to its curves"' : 'no Fit control on the card',
+      )
       await tabA.drag({ x: centre.x, y: centre.y }, { x: centre.x + 50, y: centre.y + 25 }, 10)
       await sleep(1_500)
 
       const writes = await tabA.evaluate('window.__graphWrites()')
+      const lastWrite = await tabA.evaluate(`(() => {
+        const frame = [...window.__wsLog].reverse()
+          .find((e) => e.dir === 'out' && e.type === 'GRAPH_UPDATED')
+        if (!frame || !frame.payload) return null
+        const graph = frame.payload.graph || {}
+        return {
+          id: String(graph.id || '').slice(0, 8),
+          revision: graph.meta && graph.meta.revision,
+          operationId: Boolean(frame.payload.operationId),
+        }
+      })()`)
       report.check(
         '100 local pan/zoom/Fit actions send no graph writes',
         writes === 0,
-        `${writes} GRAPH_UPDATED frame(s) sent`,
+        `${writes} GRAPH_UPDATED frame(s) sent${lastWrite ? ` — last: ${JSON.stringify(lastWrite)}` : ''}`,
       )
       report.check(
         'ordinary navigation raises no conflict',
@@ -499,14 +530,45 @@ export async function runSyncRecoverySuite({ stack, report }) {
 
       // The second tab reconnects with its own stale copy still in memory.
       //
-      // Wait until the deletion is *durable* first. A reconnect restores from
-      // the saved lesson, so reconnecting inside the autosave window tests
-      // whether the save has landed, not whether a deletion survives — and on a
-      // slower machine that window is wide enough to fail for the wrong reason.
-      // The unsaved window is a real limitation and is recorded as one.
+      // This is the M8.U2 race itself: reconnect *inside* the autosave window,
+      // before the deletion has reached the saved lesson. The reconnecting tab
+      // restores the graph from that stale lesson and publishes it again; the
+      // room's tombstone is what must refuse it, so no card survives. Waiting
+      // for the save instead would only test the save.
+      await tabB.evaluate('window.__wsLog.length = 0')
+      await tabB.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+      await tabB.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
+        label: 'the reconnected board',
+      })
+      await sleep(2_500)
+
+      const cardsInWindow = await tabB.evaluate(
+        'document.querySelectorAll("[data-graph-id]").length',
+      )
+      const republishedInWindow = await tabB.evaluate(
+        `window.__wsLog.filter((e) => e.dir === 'out' && e.type === 'GRAPH_CREATED').length`,
+      )
+      const refusedInWindow = await tabB.evaluate(
+        `window.__wsLog.filter((e) => e.dir === 'in' && e.type === 'ERROR' && e.code === 'GRAPH_WAS_DELETED').length`,
+      )
+      report.check(
+        'a deleted graph is not resurrected by a tab reconnecting inside the autosave window',
+        cardsInWindow === 0,
+        `${cardsInWindow} card(s) after an immediate reconnect; ${republishedInWindow} GRAPH_CREATED, ${refusedInWindow} refused`,
+      )
+      report.check(
+        'a stale republish inside the autosave window is refused by the room',
+        republishedInWindow === 0 || refusedInWindow > 0,
+        republishedInWindow === 0
+          ? 'the tab published nothing'
+          : `${refusedInWindow} GRAPH_WAS_DELETED refusal(s) for ${republishedInWindow} publish(es)`,
+      )
+
+      // A reconnect *after* the deletion is durable takes the ordinary path: the
+      // lesson no longer lists the graph, so nothing is even sent.
       const durable = await waitForLessonWithout(stack, hostToken, room.id, 15_000)
       report.check(
-        'the deletion reaches the saved lesson before a reconnect is tested',
+        'the deletion reaches the saved lesson before the second reconnect is tested',
         durable,
         durable ? 'the stored lesson no longer lists the graph' : 'the saved lesson still lists it',
       )
@@ -574,7 +636,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
       })()`)
       const shared = await host.evaluate(`(() => {
         const button = Array.from(document.querySelectorAll('[data-graph-id] button'))
-          .find((b) => /Share view/.test(b.textContent || ''))
+          .find((b) => /^Share (graph view|3D camera)/i.test(b.getAttribute('aria-label') || ''))
         if (button) button.click()
         return Boolean(button)
       })()`)

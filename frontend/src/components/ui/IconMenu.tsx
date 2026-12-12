@@ -118,6 +118,7 @@ export function IconMenu({ triggerLabel, items, onSelect, align = 'end' }: IconM
               type="button"
               role="menuitem"
               className={item.danger ? 'menu-item is-danger' : 'menu-item'}
+              aria-label={item.label}
               disabled={item.disabled}
               onClick={() => {
                 setOpen(false)

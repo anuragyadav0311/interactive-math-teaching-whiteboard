@@ -13,6 +13,11 @@ from fastapi import WebSocket, status
 # a stalled one cannot become the room's latency.
 DEFAULT_SEND_TIMEOUT_SECONDS = 5.0
 
+# Deleted object ids remembered per room, so a stale tab cannot create an object
+# the room already deleted. A real room holds far fewer objects than this; the cap
+# only bounds a session that deletes for hours.
+_MAX_DELETION_TOMBSTONES = 256
+
 
 def _send_timeout_seconds() -> float:
     raw = os.getenv("WS_SEND_TIMEOUT_SECONDS")
@@ -58,6 +63,14 @@ class RoomConnectionManager:
         # on create and delete, so a reconnecting client can tell whether its
         # collection is stale without diffing every spec.
         self._graph_revisions: dict[str, int] = defaultdict(int)
+        # Deleted ids in this process epoch, oldest first. A reconnecting tab can
+        # still hold a graph or equation the room deleted while it was away, and
+        # a restore from a lesson saved before the deletion republishes it. The
+        # tombstone is what makes the delete win: a create for a tombstoned id is
+        # refused instead of accepted as a new object. Cleared with the process,
+        # so a genuine restart may still recover the object from a saved lesson.
+        self._deleted_graph_ids: dict[str, list[str]] = defaultdict(list)
+        self._deleted_equation_ids: dict[str, list[str]] = defaultdict(list)
         # Graph annotations: room_id -> list of canonical annotation dicts, in the
         # order they were added. A separate collection from `_graphs` on purpose:
         # adding a mark is append-only, so it never contends with a spec's
@@ -248,6 +261,7 @@ class RoomConnectionManager:
         if len(next_items) == len(items):
             return False
         self._equations[room_id] = next_items
+        self._remember_deletion(self._deleted_equation_ids, room_id, equation_id)
         return True
 
     # --- Graphs ------------------------------------------------------------
@@ -289,7 +303,40 @@ class RoomConnectionManager:
             return self._graph_revisions.get(room_id, 0)
         self._graphs[room_id] = next_items
         self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
+        self._remember_deletion(self._deleted_graph_ids, room_id, graph_id)
         return self._graph_revisions[room_id]
+
+    def graph_was_deleted(self, room_id: str, graph_id: str) -> bool:
+        return graph_id in self._deleted_graph_ids.get(room_id, [])
+
+    def forget_graph_deletion(self, room_id: str, graph_id: str) -> None:
+        """Lift a tombstone: a local undo is bringing the graph back on purpose."""
+        ids = self._deleted_graph_ids.get(room_id)
+        if ids and graph_id in ids:
+            ids.remove(graph_id)
+
+    def equation_was_deleted(self, room_id: str, equation_id: str) -> bool:
+        return equation_id in self._deleted_equation_ids.get(room_id, [])
+
+    def forget_equation_deletion(self, room_id: str, equation_id: str) -> None:
+        ids = self._deleted_equation_ids.get(room_id)
+        if ids and equation_id in ids:
+            ids.remove(equation_id)
+
+    def _remember_deletion(
+        self,
+        bucket: dict[str, list[str]],
+        room_id: str,
+        object_id: str,
+    ) -> None:
+        """Keep the newest deletions only, so a long session cannot grow without bound."""
+        ids = bucket[room_id]
+        if object_id in ids:
+            return
+        ids.append(object_id)
+        overflow = len(ids) - _MAX_DELETION_TOMBSTONES
+        if overflow > 0:
+            del ids[:overflow]
 
     # --- Graph annotations -------------------------------------------------
     #
@@ -428,6 +475,8 @@ class RoomConnectionManager:
         self._equations.pop(room_id, None)
         self._graphs.pop(room_id, None)
         self._graph_revisions.pop(room_id, None)
+        self._deleted_graph_ids.pop(room_id, None)
+        self._deleted_equation_ids.pop(room_id, None)
         self._graph_annotations.pop(room_id, None)
         self._removed_graph_annotations.pop(room_id, None)
         self._graph_annotation_revisions.pop(room_id, None)

@@ -85,6 +85,7 @@ import {
   applyServerGraph,
   canEditGraphs,
   removeGraph,
+  resolveSnapshotGraphs,
 } from '../store/graphs.ts'
 import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
 import { Icon } from '../components/ui/Icon.tsx'
@@ -169,6 +170,11 @@ const HIGHLIGHT_COLORS = [
   { name: 'Rose', hex: '#f43f5e' },
   { name: 'Green', hex: '#22c55e' },
 ]
+
+/** Most graph writes that can wait for the room's ack at once. */
+const MAX_PENDING_GRAPH_ACKS = 24
+/** A write with no ack by then is forgotten; the optimistic copy stays. */
+const GRAPH_ACK_TIMEOUT_MS = 12_000
 
 /** Render-time projection of the graph undo stack. */
 function historyView(history: GraphHistory) {
@@ -386,6 +392,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const sentWritesRef = useRef<Map<string, { spec: GraphSpec; claim: number }[]>>(new Map())
 
   /**
+   * GRAPH_UPDATED writes awaiting the room's acknowledgement, oldest first and
+   * bounded. The server does not echo a sender's own broadcast, so this map is
+   * the only record that a write is still in flight; an ack, a refusal or the
+   * timeout removes the entry. The cap is what keeps a dead socket from
+   * accumulating writes forever: the oldest pending write is dropped (its spec
+   * stays in the graph list untouched) to make room for the newest.
+   */
+  const pendingGraphAcksRef = useRef<Map<string, {
+    timer: number
+    graphId: string
+    operationId: string
+    sentAt: number
+  }>>(new Map())
+
+  /**
    * Graphs whose last local write the server refused as stale. Kept until the
    * teacher chooses what to do, because a refused write is not a saved one.
    */
@@ -593,6 +614,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // invokes mount effects twice in development), so it is made idempotent here
   // rather than relying on the caller running once.
   const publishedGraphIdsRef = useRef<Set<string>>(new Set())
+
+  /**
+   * Graph ids the room deleted in this epoch. Nothing republishes them: a
+   * reconnect, a lesson restore and a cold-restart recovery all publish our own
+   * work, and undoing somebody else's delete is not part of that.
+   */
+  const deletedGraphIdsRef = useRef<Set<string>>(new Set())
   /**
    * Annotation ids already published to the live room in this epoch.
    *
@@ -638,11 +666,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * Publish graphs to the live room, once per id per epoch.
    *
    * A new epoch means the server forgot the room (a restart), so the ids are
-   * cleared and the graphs are published again.
+   * cleared and the graphs are published again. Ids the room deleted in this
+   * epoch are never sent: a re-publish after a reconnect is recovery of our own
+   * work, not permission to undo somebody else's deletion.
    */
   const publishGraphs = useCallback((items: readonly AnyGraphSpec[]) => {
     for (const graph of items) {
       if (!isGraphSpec(graph)) continue
+      if (deletedGraphIdsRef.current.has(graph.id)) continue
       if (publishedGraphIdsRef.current.has(graph.id)) continue
       publishedGraphIdsRef.current.add(graph.id)
       wsClientRef.current?.sendGraphCreated(graph)
@@ -965,13 +996,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             setEquations(event.payload.equations)
           }
           const epoch = event.payload.epoch ?? null
+          const sameEpoch = epoch !== null && epoch === roomEpochRef.current
           if (epoch !== roomEpochRef.current) {
             // The server started a new room epoch: it no longer remembers what we
             // published, so allow every graph and every mark to be published
-            // again.
+            // again. Its deletions went with the rest of its memory, so no graph
+            // id is tombstoned any more, and no write from the old epoch can
+            // still be acknowledged.
             roomEpochRef.current = epoch
             publishedGraphIdsRef.current = new Set()
             publishedAnnotationIdsRef.current = new Set()
+            deletedGraphIdsRef.current = new Set()
+            for (const entry of pendingGraphAcksRef.current.values()) {
+              window.clearTimeout(entry.timer)
+            }
+            pendingGraphAcksRef.current.clear()
           }
           if (event.payload.graphs) {
             const incoming = event.payload.graphs
@@ -981,14 +1020,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             // restore already re-published the graphs, so publishing again here
             // would only earn a GRAPH_EXISTS error.
             const justRestored = lessonSyncRef.current.shouldIgnoreEmptySnapshot()
-            if (incoming.length === 0 && local.length > 0 && !justRestored) {
-              // The room is empty but this client holds graphs. That is a server
-              // restart, not a deletion: adopting the empty list would delete the
-              // graphs from the durable lesson on the next autosave. Re-publish
-              // them instead, the same way the board is re-published after a
-              // restart. A genuine deletion arrives as GRAPH_DELETED, which is
-              // handled separately and does clear the card.
-              publishGraphs(local)
+            const decision = resolveSnapshotGraphs({
+              incoming,
+              local,
+              // A same-epoch empty collection is the room's answer to a
+              // deletion this tab missed while disconnected, not state loss.
+              sameEpoch,
+              justRestored,
+            })
+            if (decision.action === 'publish') {
+              // The epoch changed: the server forgot the room (a restart), so
+              // this is recovery of the author's own work, not an undo of
+              // somebody else's deletion.
+              publishGraphs(decision.graphs)
             } else {
               setGraphs(incoming)
             }
@@ -1126,6 +1170,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         if (event.type === 'GRAPH_DELETED') {
           const { graphId, acknowledged } = event.payload
           // Nothing about a deleted graph may be sent again.
+          deletedGraphIdsRef.current.add(graphId)
           lastServerGraphRef.current.delete(graphId)
           sentWritesRef.current.delete(graphId)
           // The origin already applied the graph edit and must keep its undo entry.
@@ -1316,18 +1361,55 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'GRAPH_UPDATE_ACK') {
+          const operationId = event.payload.operationId
+          const pending = pendingGraphAcksRef.current.get(operationId)
+          if (pending) {
+            pendingGraphAcksRef.current.delete(operationId)
+            window.clearTimeout(pending.timer)
+            if (event.payload.applied) {
+              adoptServerGraphRevision(event.payload.graphId, event.payload.revision)
+            }
+          }
+          return
+        }
+
         if (event.type === 'ERROR') {
+          if (event.payload.annotationId) {
+            publishedAnnotationIdsRef.current.delete(event.payload.annotationId)
+            client.requestSnapshot()
+          }
           // A duplicate publish is expected: a second tab, or a reconnect after a
           // restart, re-sends a graph the room already has. The graph is present
           // either way, so this is not a state the teacher needs to act on.
           if (event.payload.code === 'GRAPH_EXISTS') {
             console.warn('graph already published in this room; ignoring the duplicate')
+          } else if (
+            event.payload.code === 'GRAPH_WAS_DELETED' &&
+            typeof event.payload.graphId === 'string'
+          ) {
+            // The room deleted this graph in this epoch and this client tried to
+            // bring its copy back (a reconnect, or a restore from a lesson saved
+            // before the deletion). The delete wins: drop the copy here too, so
+            // the next autosave cannot write it back into the durable lesson.
+            const deletedId = event.payload.graphId
+            deletedGraphIdsRef.current.add(deletedId)
+            publishedGraphIdsRef.current.delete(deletedId)
+            lastServerGraphRef.current.delete(deletedId)
+            sentWritesRef.current.delete(deletedId)
+            graphHistoryRef.current = dropGraphHistory(graphHistoryRef.current, deletedId)
+            syncGraphHistoryView()
+            setGraphs((prev) => prev.filter((graph) => graph.id !== deletedId))
+            setSelectedGraphId((current) => (current === deletedId ? null : current))
+            adoptAnnotations(removeAnnotationsForGraph(graphAnnotationsRef.current, deletedId))
+          } else if (
+            event.payload.code === 'EQUATION_WAS_DELETED' &&
+            typeof event.payload.equationId === 'string'
+          ) {
+            const deletedEquation = event.payload.equationId
+            setEquations((prev) => prev.filter((eq) => eq.id !== deletedEquation))
           } else {
             notify(event.payload.message, 'rejected')
-          }
-          if (event.payload.annotationId) {
-            publishedAnnotationIdsRef.current.delete(event.payload.annotationId)
-            client.requestSnapshot()
           }
           // A refused graph write leaves the client holding a revision the
           // server does not have. What to do about it depends on *which fields*
@@ -1414,6 +1496,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 [...rebased, { spec: merged, claim: serverRevision }].slice(-4),
               )
               wsClientRef.current?.sendGraphUpdated(merged, serverRevision)
+              // The same advance as `sendGraphUpdate`: the room's next revision
+              // is this write's, and the sender never hears about it otherwise.
+              lastServerGraphRef.current.set(merged.id, {
+                ...merged,
+                meta: { ...merged.meta, revision: serverRevision + 1 },
+              })
               notify(
                 'Your edit was applied on top of a newer version.',
                 'recovered',
@@ -1456,6 +1544,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       client.disconnect()
       wsClientRef.current = null
       syncController.dispose()
+      // The socket is gone, so no ack can arrive for anything still waiting.
+      for (const entry of pendingGraphAcksRef.current.values()) {
+        window.clearTimeout(entry.timer)
+      }
+      pendingGraphAcksRef.current.clear()
     }
   }, [
     authReady,
@@ -1732,6 +1825,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       notify('You can only edit annotations you drew.', 'rejected')
       return
     }
+    // Editing a mark through a card's inspector is still work on that card, so
+    // the shared Undo/Redo targets it rather than whichever surface was last
+    // drawn on.
+    const edited = graphById(before.graphId)
+    noteTarget({ kind: edited && isScene3DSpec(edited) ? 'graph3d' : 'graph2d', id: before.graphId })
     sendAnnotationOperation({
       action: 'edit', id: before.id, graphId: before.graphId, revision: before.revision ?? 0, before, draft,
     })
@@ -1835,12 +1933,59 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     Map<string, { mine: GraphSpec; base: GraphSpec | null; keepMine: boolean }>
   >(new Map())
 
+  /**
+   * Remember one in-flight graph write until the room acknowledges it.
+   *
+   * The map is bounded by count and by time: a write whose ack never arrives
+   * (socket died mid-flight) is forgotten after the timeout, and a burst cannot
+   * grow the map past the cap. Forgetting a write never changes the board — the
+   * optimistic copy stays exactly as the author left it.
+   */
+  const trackPendingGraphAck = (operationId: string, graphId: string) => {
+    const pending = pendingGraphAcksRef.current
+    if (pending.size >= MAX_PENDING_GRAPH_ACKS) {
+      let oldestKey: string | null = null
+      let oldestAt = Number.POSITIVE_INFINITY
+      for (const [key, entry] of pending) {
+        if (entry.sentAt < oldestAt) {
+          oldestAt = entry.sentAt
+          oldestKey = key
+        }
+      }
+      if (oldestKey !== null) {
+        const dropped = pending.get(oldestKey)
+        if (dropped) window.clearTimeout(dropped.timer)
+        pending.delete(oldestKey)
+      }
+    }
+    const timer = window.setTimeout(() => {
+      pendingGraphAcksRef.current.delete(operationId)
+    }, GRAPH_ACK_TIMEOUT_MS)
+    pending.set(operationId, { timer, graphId, operationId, sentAt: Date.now() })
+  }
+
+  /**
+   * Move a graph's known room revision forward from an authoritative ack.
+   *
+   * Only forward: a duplicated or late ack for an older operation must never
+   * drag the revision back, which would make the next write claim a revision
+   * the room has already passed and earn a refusal.
+   */
+  const adoptServerGraphRevision = (graphId: string, revision: number) => {
+    const known = lastServerGraphRef.current.get(graphId)
+    if (!known || !isGraphSpec(known)) return
+    if (revision <= graphRevisionOf(known)) return
+    lastServerGraphRef.current.set(graphId, {
+      ...known,
+      meta: { ...known.meta, revision },
+    })
+  }
+
   const sendGraphUpdate = (
     next: GraphSpec | Scene3DSpec,
     baseRevision: number,
     claimedRevision: number | null = null,
-  ) => {
-    if (!isAuthenticated) return
+  ) => {    if (!isAuthenticated) return
     if (isGraphSpec(next)) {
       // The claim is the revision of the copy the room is known to hold. The
       // local number is bumped optimistically by the edit itself, so claiming it
@@ -1858,10 +2003,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       })
       const sent = sentWritesRef.current.get(next.id) ?? []
       sentWritesRef.current.set(next.id, [...sent, { spec: next, claim }].slice(-4))
-      wsClientRef.current?.sendGraphUpdated(next, claim)
+      // An accepted write gets exactly the next revision, but the server never
+      // echoes a mutation to its sender, so without this the following write
+      // would claim a revision the room has already moved past and be refused
+      // as stale. A refusal still arrives and overwrites this with the room's
+      // copy.
+      lastServerGraphRef.current.set(next.id, {
+        ...next,
+        meta: { ...next.meta, revision: claim + 1 },
+      })
+      const operationId = crypto.randomUUID()
+      trackPendingGraphAck(operationId, next.id)
+      wsClientRef.current?.sendGraphUpdated(next, claim, operationId)
       return
     }
-    wsClientRef.current?.sendGraphUpdated(next, baseRevision)
+    const operationId = crypto.randomUUID()
+    trackPendingGraphAck(operationId, next.id)
+    wsClientRef.current?.sendGraphUpdated(next, baseRevision, operationId)
   }
 
   /**
@@ -1875,6 +2033,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     graphId: string,
     after: AnyGraphSpec | null,
     label: string,
+    beforeOverride?: AnyGraphSpec | null,
   ) => {
     // Fall back to the board when this graph has never been committed here (a
     // lesson reopened mid-session), so the first undo still has a real `before`.
@@ -1883,9 +2042,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     // the author's own content, so an older pointer is not used.
     const committed = lastCommittedGraphRef.current.get(graphId) ?? null
     const before =
-      committed && (!after || graphRevisionOf(committed) >= graphRevisionOf(after))
-        ? committed
-        : (graphById(graphId) ?? committed ?? null)
+      beforeOverride !== undefined
+        ? beforeOverride
+        : committed && (!after || graphRevisionOf(committed) >= graphRevisionOf(after))
+          ? committed
+          : (graphById(graphId) ?? committed ?? null)
     const next = recordEntry(graphHistoryRef.current, { graphId, before, after, label })
     if (next !== graphHistoryRef.current) {
       graphHistoryRef.current = next
@@ -1910,6 +2071,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const coalescedGraphWritesRef = useRef<Map<string, number>>(new Map())
 
+  /**
+   * The board a slider gesture started from, per graph.
+   *
+   * The preview writes straight to the board, so by the time the coalesced
+   * write flushes the board already holds the new value and cannot stand as the
+   * state Undo restores. Captured on the first preview event of the gesture.
+   */
+  const previewBaseRef = useRef<Map<string, GraphSpec>>(new Map())
+
   const flushCoalescedGraphWrite = (graphId: string) => {
     const timer = coalescedGraphWritesRef.current.get(graphId)
     if (timer === undefined) return
@@ -1918,9 +2088,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const current = graphById(graphId)
     if (!current) return
     const baseRevision = current.meta?.revision ?? 0
+    const gestureBase = previewBaseRef.current.get(graphId)
+    previewBaseRef.current.delete(graphId)
     setGraphs((prev) => applyLocalPatch(prev, graphId, current))
     sendGraphUpdate(current, baseRevision)
-    recordGraphEdit(graphId, current, 'change graph')
+    recordGraphEdit(graphId, current, 'change graph', gestureBase)
   }
 
   const scheduleCoalescedGraphWrite = (graphId: string, delayMs = 180) => {
@@ -2002,7 +2174,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const spec = action.spec
       if (!isGraphSpec(spec)) return
       setGraphs((prev) => applyCreatedGraph(prev, spec, currentUser.id))
-      if (isAuthenticated) wsClientRef.current?.sendGraphCreated(spec)
+      // An undo of a delete is the author asking for the object back, so the
+      // write says so and the room lifts its tombstone for this id.
+      const restoringOwnDelete = deletedGraphIdsRef.current.has(spec.id)
+      if (restoringOwnDelete) deletedGraphIdsRef.current.delete(spec.id)
+      if (isAuthenticated) wsClientRef.current?.sendGraphCreated(spec, restoringOwnDelete)
       lastCommittedGraphRef.current.set(spec.id, spec)
       return
     }
@@ -2495,6 +2671,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   })
 
   const handlePreviewGraphParameter = (id: string, name: string, value: number) => {
+    const existing = graphById(id)
+    if (existing && !previewBaseRef.current.has(id)) previewBaseRef.current.set(id, existing)
     setGraphs((prev) =>
       prev.map((graph) =>
         graph.id === id && isGraphSpec(graph) ? withParameter(graph, name, value) : graph,

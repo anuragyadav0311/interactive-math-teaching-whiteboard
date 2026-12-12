@@ -326,6 +326,7 @@ export interface SocketErrorEvent {
     graphId?: string
     currentRevision?: number
     graph?: GraphSpec
+    equationId?: string
     /**
      * Present when an annotation write was refused.
      *
@@ -364,6 +365,17 @@ export type ClassroomSocketEvent =
   | GraphCreatedEvent
   | GraphUpdatedEvent
   | GraphDeletedEvent
+  | {
+      type: 'GRAPH_UPDATE_ACK'
+      roomId: string
+      senderId: string
+      payload: {
+        operationId: string
+        graphId: string
+        revision: number
+        applied: boolean
+      }
+    }
   | GraphViewChangedEvent
   | GraphCameraChangedEvent
   | GraphAnnotationAddedEvent
@@ -533,19 +545,26 @@ export class ClassroomWebSocketClient {
     })
   }
 
-  sendGraphCreated(graph: GraphSpec | Scene3DSpec): void {
+  sendGraphCreated(graph: GraphSpec | Scene3DSpec, restore = false): void {
     this.send({
       type: 'GRAPH_CREATED',
       roomId: this.roomCode,
-      payload: { graph },
+      // `restore` marks a local undo of a delete: the room deleted this id and
+      // the author is deliberately bringing it back, so the server lifts its
+      // tombstone. A stale tab publishing its copy never sets this.
+      payload: restore ? { graph, restore: true } : { graph },
     })
   }
 
-  sendGraphUpdated(graph: GraphSpec | Scene3DSpec, baseRevision: number): void {
+  sendGraphUpdated(
+    graph: GraphSpec | Scene3DSpec,
+    baseRevision: number,
+    operationId?: string,
+  ): void {
     this.send({
       type: 'GRAPH_UPDATED',
       roomId: this.roomCode,
-      payload: { graph, baseRevision },
+      payload: operationId ? { graph, baseRevision, operationId } : { graph, baseRevision },
     })
   }
 

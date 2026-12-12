@@ -26,10 +26,43 @@ export async function pdfFidelityFixture() {
     curves: [createCurve(0, 'x^2-3')],
     placement: { x: 510, y: 40, width: 250, height: 185, zIndex: 3 },
   })
+  // A real calculus object on the printed page: the signed integral of x²−3 over
+  // [0, 2] as a shaded region with its value, so the PDF regression covers the
+  // constructions, not only the curves.
+  const calculus = createGraphSpec({
+    curves: [createCurve(0, 'x^2-3')],
+    placement: { x: 510, y: 300, width: 250, height: 185, zIndex: 3 },
+  })
+  calculus.definition.constructions = [
+    {
+      id: 'fixture-integral',
+      kind: 'integral',
+      curveId: calculus.definition.curves[0].id,
+      from: 0,
+      to: 2,
+      showValue: true,
+      visible: true,
+    },
+  ]
   let solid = addSlice(createDefaultScene3D(), 'z')
   solid = setSliceValue(solid, solid.definition.slices[0].id, 2)
   solid = addSlice(solid, 'x')
   solid.definition.objects[0].label = 'Paraboloid with a deliberately long caption describing the sampled and exact cross sections'
+  // A 3D calculus object on the printed page too: the volume under the paraboloid
+  // over [−1,1]² down to z = 0, which is 8/3 ≈ 2.667, with its readout printed
+  // beside the scene, so the PDF regression covers the 3D construction families
+  // and not only the surfaces.
+  solid.definition.constructions = [
+    {
+      id: 'fixture-volume',
+      kind: 'volume-under',
+      visible: true,
+      surfaceId: solid.definition.objects[0].id,
+      x: { min: -1, max: 1 },
+      y: { min: -1, max: 1 },
+      reference: 0,
+    },
+  ]
   solid.placement = { x: -110, y: 1660, width: 545, height: 325, zIndex: 4 }
   const nearby = createDefaultScene3D()
   nearby.placement = { x: 420, y: 1820, width: 310, height: 240, zIndex: 2 }
@@ -63,7 +96,7 @@ export async function pdfFidelityFixture() {
     mark(solid, 'text', '#35d400', [[-1, 0.8]], 'scene-surface',
       { surfaceId: solid.definition.objects[0].id, text: 'Surface anchor' }),
   ]
-  const common = { elements, files: {}, appState: {}, equations, graphs: [flat, small, nearby, solid], graphAnnotations,
+  const common = { elements, files: {}, appState: {}, equations, graphs: [flat, small, calculus, nearby, solid], graphAnnotations,
     sceneCameras: { [solid.id]: { ...namedView('top', solid.definition.camera), projection: 'orthographic' } },
     title: 'Lesson export fidelity fixture', roomCode: 'AUDIT', exportedAt: new Date('2026-12-05T12:00:00Z') }
   const inputs = [
@@ -149,6 +182,14 @@ export async function runPdfFidelitySuite({ stack, report, output = join(stack.r
   const equationGreen = (r, g, b) => g >= 85 && g > r * 1.45 && g > b * 1.23
   const blue = (r, g, b) => b > 125 && r < 50 && g < 100
   const orange = (r, g, b) => r > 145 && g > 55 && g < 155 && b < 70
+  // Constructions paint their regions in the indigo of `CONSTRUCTION_COLORS`
+  // (#4f46e5); nothing else on the page uses it, so ink of this family on a
+  // page is the construction's own. The floors reject stray antialiasing.
+  const indigo = (r, g, b) => b > 150 && b - r > 60 && b - g > 60
+  report.check('the signed integral prints its region on the board page',
+    count(first, indigo) > 1000, `${count(first, indigo)} px`)
+  report.check('the 3D volume under the paraboloid prints its region on the current view',
+    count(view, indigo) > 1000, `${count(view, indigo)} px`)
   report.check('rendered PDF paints durable 2D annotations and rotated board ink', count(first, magenta) > 100 && count(first, blue) > 300)
   report.check('current-view PDF shows both 3D coordinate spaces', count(view, magenta) > 25 && count(view, attachedGreen) > 25)
   report.check('the deliberately overlapping equation is legible on the board page',
