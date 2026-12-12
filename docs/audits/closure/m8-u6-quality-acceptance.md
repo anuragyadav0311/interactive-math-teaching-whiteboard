@@ -87,6 +87,16 @@ All runs report **zero** serious/critical violations (full log:
    (`.main-menu-trigger`) is hidden inside the board host (axe critical
    `button-name`; the app provides its own named toolbar).
 
+   > **Later correction (M8.R4).** This claim no longer matched the merged
+   > implementation after M8.R2.1/R3. The hamburger is **not** hidden: its menu
+   > (save, load, clear canvas) is not duplicated anywhere in the app, so R2.1
+   > kept the trigger visible. The `::after` overlay added here paints a glyph
+   > and gives the button no accessible name, so axe still reported
+   > `button-name` (critical) on `/classroom/*` in M8.R4. The name is now set on
+   > the button itself (`ExcalidrawWrapper.tsx` labels it `Canvas menu`), and the
+   > classroom page reports zero violations. The original text above is kept as
+   > history; it is not an accurate description of the final code.
+
 Verification after the fixes (final code): frontend `npx vitest run` **66 files,
 1570/1570 passed**; `npx tsc -b` exit 0; `npm run build` ✓ (2.3 s); a11y script
 all-PASS.
@@ -342,7 +352,19 @@ accounts untouched.
 
 ### 9.1 Repeat browser-suite runs
 
-<!-- E2E_REPEAT_RESULTS -->
+The placeholder is replaced with the measured runs of the M8.R4 batch
+(2026-12-12), each from a clean state with its own throwaway stack:
+
+| Run | Log | Finished | Result |
+| --- | --- | --- | --- |
+| 1 | `/tmp/r4-fullF.log` | 03:28 | **238/238 checks passed**, exit 0 |
+| 2 | `/tmp/r4-fullH.log` | 13:15 | **238/238 checks passed**, exit 0 |
+
+Both runs covered the same 12 suites (annotations, contrast, scene
+annotations, 3D graph, 2D graph, hosting, PDF fidelity, policy, responsive,
+sync recovery, navigation, graph editor) with no failing check and no abort.
+Full details, including the one memory-pressure abort investigated in this
+batch, are in `docs/audits/closure/m8-r4-functional-acceptance.md` §8.
 
 ---
 
