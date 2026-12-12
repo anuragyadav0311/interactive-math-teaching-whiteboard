@@ -63,11 +63,53 @@ async function openRoom(stack, token, code) {
   return page
 }
 
-async function point(page, nx, ny) {
-  return page.evaluate(`(() => {
-    const rect = ${element(layer)}.getBoundingClientRect()
-    return { x: rect.left + rect.width * ${nx}, y: rect.top + rect.height * ${ny} }
+/**
+ * Where the live 3D annotation layer is, in viewport pixels.
+ *
+ * `Graph3DCanvas` mounts the layer only while its WebGL scene is ready, so the
+ * node is legitimately absent for a moment whenever that scene is rebuilt — and
+ * a hosted runner sits in that window longer than a developer machine, which is
+ * how this suite used to die on `null.getBoundingClientRect()` right after the
+ * keyboard undo. Wait (bounded) for the geometry the gesture will hit, and name
+ * what was on screen if it never arrives.
+ */
+async function layerBox(page, { timeoutMs = 15_000, label = 'the 3D annotation layer is laid out' } = {}) {
+  const state = await page.evaluate(`(async () => {
+    const read = () => {
+      const node = ${element(layer)}
+      const viewport = document.querySelector('.graph3d-viewport')
+      const rect = node ? node.getBoundingClientRect() : null
+      return {
+        found: Boolean(node),
+        box: rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
+        scene: viewport ? viewport.getAttribute('data-graph3d-status') : 'no viewport',
+        canvases: document.querySelectorAll('.graph3d-canvas').length,
+        placeholder: document.querySelector('.graph3d-placeholder')?.textContent ?? null,
+      }
+    }
+    const laidOut = (state) => Boolean(state.box) && state.box.width > 0 && state.box.height > 0
+    const deadline = performance.now() + ${timeoutMs}
+    let state = read()
+    while (!laidOut(state) && performance.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      state = read()
+    }
+    return state
   })()`)
+  if (!state.box || state.box.width <= 0 || state.box.height <= 0) {
+    throw new Error(
+      `Timed out waiting for ${label}: ` +
+      `layer ${state.found ? 'present' : 'absent'}, box ${JSON.stringify(state.box)}, ` +
+      `scene ${state.scene ?? 'unknown'}, canvases ${state.canvases}, ` +
+      `placeholder ${JSON.stringify(state.placeholder)}`,
+    )
+  }
+  return state.box
+}
+
+async function point(page, nx, ny) {
+  const rect = await layerBox(page)
+  return { x: rect.left + rect.width * nx, y: rect.top + rect.height * ny }
 }
 
 async function drag(page, nx, ny, ex, ey) {
