@@ -4465,6 +4465,14 @@ body .welcome-screen-decor-hint {
   padding: 2px 12px 12px;
 }
 
+/* An author `display` beats the browser's own rule that hides a closed details
+   body, so a closed section kept rendering its controls outside its own 36px box
+   — hanging under the sticky Save bar, where no pointer could reach the slice
+   rows (M8.R4 follow-up). A closed section must render its summary only. */
+.editor-section:not([open]) > .editor-section-body {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .editor-section-chevron {
     transition: none;

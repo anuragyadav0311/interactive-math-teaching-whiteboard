@@ -780,6 +780,250 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     `${framesAfterSlice - framesBeforeSlice} frames for one slice move`,
   )
 
+  // §3 names the range control as well as the exact field. The exact-input check
+  // above proves one path; a programmatic value set proves neither the pointer path
+  // nor the native control. This drags the real thumb with CDP mouse events, then
+  // reads back what the board stored.
+  const lessonState = `fetch(${JSON.stringify(`${stack.apiUrl}/rooms/${room.id}/lesson`)}, {
+    headers: { Authorization: 'Bearer ' + localStorage.getItem('math-classroom-auth-token-v1') },
+  }).then(async (res) => {
+    if (!res.ok) return null
+    const graph = (await res.json()).graphs?.find((item) => item.id === window.__cards()[0]?.id)
+    if (!graph || !graph.definition) return null
+    return { objects: graph.definition.objects, slices: graph.definition.slices ?? [] }
+  })`
+  const waitStored = async (predicate, timeoutMs = 15_000) => {
+    const deadline = Date.now() + timeoutMs
+    let last = null
+    while (Date.now() < deadline) {
+      last = await page.evaluate(lessonState)
+      if (last && predicate(last)) return last
+      await sleep(200)
+    }
+    return null
+  }
+
+  await page.evaluate('window.__clickText("Save now")')
+  const storedBeforeDrag = await waitStored((state) => state.slices[0]?.value === 6)
+  report.check(
+    'the exact-input slice value reaches the stored graph',
+    storedBeforeDrag !== null,
+    storedBeforeDrag
+      ? `stored slice 1 at ${storedBeforeDrag.slices[0].value} on ${storedBeforeDrag.slices[0].axis}`
+      : 'the stored graph never reported slice 1 at 6',
+  )
+
+  await page.evaluate(`
+    (() => {
+      const card = document.querySelector('[data-graph3d-card]')
+      const button = card.querySelector('[aria-label="Edit 3D graph"]')
+      if (button) button.click()
+      return true
+    })()
+  `)
+  await page.waitFor('window.__editor() !== null', { label: 'the editor for the slice drag' })
+  // The slice rows sit inside the "Cross-sections" section, which starts closed.
+  // A closed `<details>` must render its summary only: an author `display` on the
+  // body used to keep the rows in the layout below the section box, under the
+  // sticky Save bar, where no pointer could reach them (M8.R4 follow-up).
+  const crossSectionsTitle = `(node.querySelector('.editor-section-title')?.textContent || '').includes('Cross-sections')`
+  const crossSectionsOpen = `(() => {
+    const section = Array.from(document.querySelectorAll('details.editor-section')).find(
+      (node) => ${crossSectionsTitle},
+    )
+    return Boolean(section && section.open)
+  })()`
+  const closedSection = await page.evaluate(`(() => {
+    const section = Array.from(document.querySelectorAll('details.editor-section')).find(
+      (node) => ${crossSectionsTitle},
+    )
+    if (!section) return null
+    const summary = section.querySelector('summary')
+    const body = section.querySelector('.editor-section-body')
+    const bodyBox = body ? body.getBoundingClientRect() : null
+    const row = section.querySelector('[aria-label="Slice 1 value"]')
+    const rowBox = row ? row.getBoundingClientRect() : null
+    return {
+      open: section.open,
+      sectionHeight: Math.round(section.getBoundingClientRect().height),
+      summaryHeight: Math.round(summary.getBoundingClientRect().height),
+      bodyHeight: bodyBox ? Math.round(bodyBox.height) : null,
+      rowHeight: rowBox ? Math.round(rowBox.height) : null,
+    }
+  })()`)
+  report.check(
+    'a closed editor section keeps its controls out of the layout',
+    closedSection !== null &&
+      closedSection.open === false &&
+      closedSection.bodyHeight === 0 &&
+      closedSection.rowHeight === 0,
+    closedSection
+      ? `"Cross-sections" closed: the section is ${closedSection.sectionHeight} px (summary ${closedSection.summaryHeight} px), its body ${closedSection.bodyHeight} px and the slice range row ${closedSection.rowHeight} px`
+      : 'no Cross-sections section in the editor',
+  )
+  let sectionOpened = closedSection !== null && closedSection.open === true
+  let sectionHit = 'not needed'
+  if (closedSection && closedSection.open === false) {
+    // Opening the section is the gesture a teacher makes, so it is a real click on
+    // the summary — which first has to be scrolled clear of the sticky Save bar.
+    await page.evaluate(`(() => {
+      const summary = Array.from(document.querySelectorAll('details.editor-section')).find(
+        (node) => ${crossSectionsTitle},
+      )?.querySelector('summary')
+      if (summary) summary.scrollIntoView({ block: 'center' })
+      return true
+    })()`)
+    await sleep(250)
+    const target = await page.evaluate(`(() => {
+      const summary = Array.from(document.querySelectorAll('details.editor-section')).find(
+        (node) => ${crossSectionsTitle},
+      )?.querySelector('summary')
+      if (!summary) return null
+      const box = summary.getBoundingClientRect()
+      const x = Math.round(box.left + box.width / 2)
+      const y = Math.round(box.top + box.height / 2)
+      const hit = document.elementFromPoint(x, y)
+      return {
+        x,
+        y,
+        inside: Boolean(hit && (hit === summary || summary.contains(hit))),
+        hit: hit ? hit.tagName.toLowerCase() : 'none',
+      }
+    })()`)
+    if (target) {
+      sectionHit = `${target.hit} at ${target.x},${target.y}${target.inside ? '' : ' (not the summary)'}`
+      if (target.inside) await page.click(target.x, target.y)
+    }
+    const deadline = Date.now() + 4_000
+    while (!sectionOpened && Date.now() < deadline) {
+      await sleep(100)
+      sectionOpened = await page.evaluate(crossSectionsOpen)
+    }
+  }
+  const measureRange = `(() => {
+    const input = document.querySelector('[aria-label="Slice 1 value"]')
+    if (!input) return null
+    const box = input.getBoundingClientRect()
+    const min = Number(input.min)
+    const max = Number(input.max)
+    const value = Number(input.value)
+    // Chromium insets the track by half the thumb at each end. A press a few pixels
+    // off still engages the native drag, so this only aims at the thumb.
+    const inset = 8
+    const trackLeft = box.left + inset
+    const trackWidth = Math.max(1, box.width - inset * 2)
+    const x = trackLeft + (max > min ? ((value - min) / (max - min)) * trackWidth : 0)
+    const y = box.top + box.height / 2
+    const hit = document.elementFromPoint(x, y)
+    const dialog = document.querySelector('.graph-editor-dialog')
+    const actions = document.querySelector('.graph-editor-surface .dialog-actions')
+    return {
+      min,
+      max,
+      value,
+      x,
+      y,
+      right: box.right,
+      hit: hit ? hit.getAttribute('aria-label') || hit.tagName : 'none',
+      onScreen: box.top >= 0 && box.bottom <= window.innerHeight && box.width > 40,
+      barTop: actions ? Math.round(actions.getBoundingClientRect().top) : null,
+      scroller: dialog
+        ? { top: Math.round(dialog.scrollTop), height: dialog.scrollHeight, client: dialog.clientHeight }
+        : null,
+    }
+  })()`
+  const aimAtRange = async () => {
+    await page.evaluate(`(() => {
+      const input = document.querySelector('[aria-label="Slice 1 value"]')
+      if (input) input.scrollIntoView({ block: 'center' })
+      return true
+    })()`)
+    await sleep(150)
+    return page.evaluate(measureRange)
+  }
+  let rangeScroll = 'scrollIntoView({ block: "center" })'
+  let sliceRange = await aimAtRange()
+  if (sliceRange === null || sliceRange.onScreen !== true || sliceRange.hit !== 'Slice 1 value') {
+    // A row can end up under the sticky Save bar, the same class of defect R4 §3.3
+    // recorded for the 2D bounds handle, so fall back to the end of the scroll range
+    // and report which path the pointer needed.
+    rangeScroll = 'the end of the dialog scroll range'
+    await page.evaluate(`(() => {
+      const dialog = document.querySelector('.graph-editor-dialog')
+      if (dialog) dialog.scrollTop = dialog.scrollHeight
+      return true
+    })()`)
+    await sleep(200)
+    sliceRange = await aimAtRange()
+  }
+  report.check(
+    'the slice range control is reachable by a real pointer',
+    sliceRange !== null &&
+      sectionOpened === true &&
+      sliceRange.onScreen === true &&
+      sliceRange.hit === 'Slice 1 value',
+    sliceRange
+      ? `"Cross-sections" ${sectionOpened ? 'opened by a click on' : 'did not open from'} ${sectionHit}; range ${sliceRange.min}..${sliceRange.max} holding ${sliceRange.value} at ${Math.round(sliceRange.x)},${Math.round(sliceRange.y)}; the pointer lands on "${sliceRange.hit}"${sliceRange.onScreen ? '' : ' (off screen)'}; reached by ${rangeScroll}; scroll ${sliceRange.scroller ? `${sliceRange.scroller.top}/${sliceRange.scroller.height - sliceRange.scroller.client}` : '?'} px, Save bar top ${sliceRange.barTop}`
+      : 'no [aria-label="Slice 1 value"]',
+  )
+
+  const sliceDragFramesBefore = await page.evaluate('window.__frames()')
+  if (sliceRange) {
+    // Past the right end of the track: the native control clamps there, so the
+    // expected value is the axis maximum exactly, not a pixel estimate.
+    await drag(
+      page,
+      { x: sliceRange.x, y: sliceRange.y },
+      { x: sliceRange.right + 60, y: sliceRange.y },
+      10,
+    )
+    await sleep(200)
+  }
+  const dragged = await page.evaluate(`(() => {
+    const slider = document.querySelector('[aria-label="Slice 1 value"]')
+    const exact = document.querySelector('[aria-label="Slice 1 exact value"]')
+    return slider
+      ? { value: Number(slider.value), exact: exact ? Number(exact.value) : null }
+      : null
+  })()`)
+  report.check(
+    'dragging the slice range control moves the slice to the axis maximum',
+    sliceRange !== null &&
+      dragged !== null &&
+      dragged.value === sliceRange.max &&
+      dragged.value !== sliceRange.value,
+    sliceRange && dragged
+      ? `pointer drag ${sliceRange.value} → ${dragged.value} (axis maximum ${sliceRange.max}); the exact field reads ${dragged.exact}`
+      : 'the range control reported no value after the drag',
+  )
+  await page.evaluate('window.__clickText("Save changes")')
+  await page.waitFor('window.__editor() === null', { label: 'the drag to save' })
+  const storedAfterDrag = await waitStored(
+    (state) => sliceRange !== null && state.slices[0]?.value === sliceRange.max,
+  )
+  const objectsAgree =
+    storedBeforeDrag !== null &&
+    storedAfterDrag !== null &&
+    JSON.stringify(storedBeforeDrag.objects) === JSON.stringify(storedAfterDrag.objects)
+  const otherSlicesAgree =
+    storedBeforeDrag !== null &&
+    storedAfterDrag !== null &&
+    JSON.stringify(storedBeforeDrag.slices.slice(1)) ===
+      JSON.stringify(storedAfterDrag.slices.slice(1))
+  report.check(
+    'the dragged slice is stored at the axis maximum, with the surface unchanged',
+    storedAfterDrag !== null && objectsAgree && otherSlicesAgree,
+    storedAfterDrag
+      ? `slice 1 on ${storedAfterDrag.slices[0]?.axis} at ${storedAfterDrag.slices[0]?.value}; the source objects are ${objectsAgree ? 'identical' : 'changed'} and the other slice rows are ${otherSlicesAgree ? 'unchanged' : 'changed'} against the pre-drag lesson`
+      : 'the stored graph never reported the dragged value',
+  )
+  const sliceDragFramesAfter = await framesAdvance(page, sliceDragFramesBefore + 1)
+  report.check(
+    'dragging the slice redraws the scene',
+    sliceDragFramesAfter > sliceDragFramesBefore,
+    `${sliceDragFramesAfter - sliceDragFramesBefore} frames after the pointer drag`,
+  )
+
   // ---------------------------------------------------- 3D PDF export
   // The brief's headline requirement: a 3D scene has to reach the handout. The
   // export re-renders at print resolution from the spec and this user's camera, so

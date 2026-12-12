@@ -149,35 +149,73 @@ in `e2e/graph-editor.spec.mjs`:
 | Case | Construction | Expected | Observed in the browser |
 |---|---|---|---|
 | ∫₋₅⁵ (2x+3) dx | signed integral | 30 | 30 |
-| ∫₂⁵ (2x+3) dx after dragging the lower bound 60 px | signed integral | 0 | 0 |
-| ∫₀² (x²−3) dx | signed integral, crosses zero | signed −14/3 = −4.66667 · area 4√3−10/3 = 3.59489 | region printed on the PDF board page (4 571 px of its own indigo, run F); the readout string is canvas pixels, so it is pinned by the integration tests above, not by text extraction |
+| ∫₋₅² (2x+3) dx after dragging the upper bound 60 px (lower bound stays −5) | signed integral | 0 | readout `Signed ≈ 30` → `Signed ≈ 0`; bound pair −5\|5 → −5\|2 |
+| ∫₀² (x²−3) dx | signed integral and geometric area, asserted separately (the curve crosses zero at x = √3 inside the interval) | signed −10/3 · geometric area 4√3 − 10/3 | region printed on the PDF board page (4 571 px of its own indigo, run F); both numbers are asserted on their own closed forms in `frontend/src/graph/numericalAudit.test.ts` ("separates the signed integral and the geometric area for x^2 - 3 on [0, 2]") |
 | x² + y² over [−1,1]² down to z = 0 | volume under | 8/3 = 2.6667 | region printed on the current-view PDF page (11 207 px) |
 
-The signed/geometric distinction is surfaced, not hidden: when the curve
-crosses zero the readout says `signed ≈ … · area ≈ …`, and the 3D volume readout
-prints `∫∫(f − reference) dA ≈ signed · geometric volume ≈ …`. Undefined or
-partially covered regions are reported by status (`undefined`, `singular`,
-`budget`) rather than by a number, and a work budget that runs out says so
-instead of printing an unconverged sum as exact.
+The signed/geometric distinction is surfaced, not hidden, and the two numbers
+travel on separate channels: `[data-construction-readout]` always leads with the
+signed value (`Signed −10/3 of …`) and carries the geometric area in its detail
+line (`Geometric area ≈ 4√3 − 10/3 · … evaluations · tolerance …`,
+`frontend/src/graph/constructions.ts:621`), while the plot label prints both only
+when the signed integral cancels to zero (`signed ≈ 0 · area ≈ …`,
+`constructions.ts:597`). For x²−3 on [0, 2] it does not cancel — the signed value
+is −10/3 and the area is 4√3 − 10/3 — so the signed readout is not evidence of
+the area; it differs from it by exactly 4√3. The 3D volume readout prints
+`∫∫(f − reference) dA ≈ signed · geometric volume ≈ …`. Undefined or partially
+covered regions are reported by status (`undefined`, `singular`, `budget`) rather
+than by a number, and a work budget that runs out says so instead of printing an
+unconverged sum as exact.
 
 ### 3.3 Real gestures
 
 `e2e/graph-editor.spec.mjs` drives the draggable bound handle with a real
 pointer drag (not a programmatic event): it reads `[data-construction-readout]`,
 drags `.graph-bounds-handle` 60 px left, and asserts the readout changed, the
-numbers are finite, and the area shrank. The 3D slice value is moved through its
-exact-value field (`[aria-label="Slice 1 exact value"]`,
-`e2e/graph3d.spec.mjs:773`), which is the keyboard path for it, and the check
-asserts the scene redraws and the surface is unchanged. Undo/redo restores the
-construction and its bounds; Hide keeps the object and drops its marks; Delete
-removes it from the room and from the saved lesson.
+numbers are finite, and the area shrank. The handle it grabs is the upper one,
+so the bound pair goes from −5|5 to −5|2 and the signed integral of 2x + 3 falls
+from 30 to 0 across the drag (`Signed ≈ 30` → `Signed ≈ 0`); the lower bound is
+untouched. Undo/redo restores the construction and its bounds; Hide keeps the
+object and drops its marks; Delete removes it from the room and from the saved
+lesson.
 
-This is where acceptance found a real defect: the maths panel (`App.css`
-`.graph-math-tools`) was docked over the right edge of the plot and covered the
-upper-bound handle — `elementFromPoint` on the handle returned `graph-math-add`,
-so the drag never reached it. The panel is now docked left with a right gutter
-(`left: 8px; right: auto; width: min(240px, calc(100% - 96px))`), and the same
-drag lands on the handle.
+Both slice paths are now exercised in 3D, which §3 previously did not do.
+
+- **Exact field (kept).** `[aria-label="Slice 1 exact value"]`
+  (`e2e/graph3d.spec.mjs:773`) is the keyboard path: it sets 6, and the check
+  asserts the scene redraws and, new, that the stored lesson carries slice 1 at 6
+  on the z axis before the drag starts.
+- **Range control (new).** A real pointer drag on `[aria-label="Slice 1 value"]`
+  (`e2e/graph3d.spec.mjs:974`). The rows live in the "Cross-sections" section, so
+  the check first opens that `<details>` with a real click on its summary, then
+  reads the native control's box, presses on the thumb with CDP mouse events and
+  moves past the right end of the track, where the control clamps. The expected
+  value is therefore the axis maximum exactly (10 for the z axis), not a pixel
+  estimate; the run reports the control going 6.04 → 10 with the exact field
+  reading 10. After "Save changes" the check asserts the slider and the exact
+  field agree, that the lesson stores slice 1 at 10 on z, that the stored source
+  objects and the other slice row are byte-identical to the pre-drag lesson (the
+  surface is unchanged), and that the scene redraws (`frames` advance).
+
+Acceptance found two real defects here, both of the same kind: a control the
+mouse could not reach.
+
+1. The maths panel (`App.css` `.graph-math-tools`) was docked over the right edge
+   of the plot and covered the upper-bound handle — `elementFromPoint` on the
+   handle returned `graph-math-add`, so the drag never reached it. The panel is now
+   docked left with a right gutter
+   (`left: 8px; right: auto; width: min(240px, calc(100% - 96px))`), and the same
+   drag lands on the handle.
+2. The slice range could not be moved by pointer at all. The rows sit in the
+   closed "Cross-sections" `<details>`, and `.editor-section-body { display: flex }`
+   beat the browser's own rule for a closed details body, so the closed section
+   kept rendering its 196 px body outside its 36 px box. The rows hung under the
+   sticky Save bar: `elementFromPoint` at the range returned the bar's `div`, and
+   the drag never started (the programmatic set of the exact field hid this, which
+   is why it survived the earlier batches). `App.css` now restores the hiding
+   (`.editor-section:not([open]) > .editor-section-body { display: none }`), and
+   the browser check pins it: with the section closed, its body and the slice range
+   row both measure 0 px.
 
 ### 3.4 Rendered PDF fixture
 
@@ -306,6 +344,7 @@ profile, `e2e/lib/stack.mjs`):
 | --- | --- | --- | --- |
 | 1 | `/tmp/r4-fullF.log` | 2026-12-12 03:28 | **238/238 checks passed** (`E2EF=0`), 12 suites |
 | 2 | `/tmp/r4-fullH.log` | 2026-12-12 13:15 | **238/238 checks passed** (`E2EH=0`), 12 suites |
+| 3 (follow-up) | `/tmp/e2e-r4follow.log` | 2026-12-12 14:41 | **244/244 checks passed** (`EXIT=0`), 12 suites — the 238 checks plus the six this follow-up adds (§3.3) |
 
 Both runs reached the same 238 checks; neither failed a check and neither
 aborted. Run 2 started after the final source edit (02:35) and after the commit
@@ -313,6 +352,13 @@ of this batch, so both ran on the same files. Gate results on that same tree:
 `npx tsc -b` 0 errors, `npm run lint` 0 errors (27 pre-existing warnings),
 `npx vitest run` 69 files / 1659 tests passed, `npm run build` exit 0, backend
 `pytest -q` 1218 passed and 18 skipped.
+
+Gates on this follow-up's tree, all run here after the last edit: `npx tsc -b` 0
+errors, `npm run lint` 0 errors (27 warnings), `npx vitest run` 69 files / 1660
+tests passed (the new signed/area test is the +1), `npm run build` exit 0,
+backend `pytest -q --db-engine=sqlite` 1218 passed and 18 skipped, `npm audit
+--omit=dev` 0 vulnerabilities, `pip check` no broken requirements, and the
+isolated 3D suite 57/57 before the full run.
 
 One run in this batch **aborted** instead of failing a check, and it was
 investigated rather than dismissed. It reached 206/206 checks with no failure,
@@ -364,4 +410,47 @@ marked as a later correction, not edited into the old text.
 7. **A `/tmp/r4-baseline` git worktree is still on disk.** It was created to
    prove the pre-fix behaviour and its removal was declined, so it is left in
    place (`git worktree remove /tmp/r4-baseline` when convenient).
+
+---
+
+## 10. Follow-up (this revision) and what C8.2 must recheck
+
+C8.2 (independent final acceptance) began at `546579a` before this follow-up.
+That audit was read-only and its report was never written, so what follows is the
+whole delta it has to absorb — not a repeat of the work that still passes.
+
+Changed by this follow-up:
+
+| File | Change |
+|---|---|
+| `e2e/graph3d.spec.mjs` | a real pointer drag on `[aria-label="Slice 1 value"]`, its stored-value and unchanged-surface assertions, a click that opens the "Cross-sections" section, and the closed-section pin |
+| `frontend/src/App.css` | `.editor-section:not([open]) > .editor-section-body { display: none }` |
+| `frontend/src/graph/numericalAudit.test.ts` | signed −10/3 and geometric area 4√3 − 10/3 asserted separately for x²−3 on [0, 2] |
+| `docs/audits/closure/m8-r4-functional-acceptance.md` | §3.2 rows and §3.3 reconciled, and this section |
+
+C8.2 must re-run, at the SHA this follow-up lands on:
+
+1. **Criterion 3 (every mandatory gate).** The browser gate in full
+   (`node e2e/run.mjs`) and the frontend gate (`npx tsc -b`, `npm run lint`,
+   `npx vitest run`, `npm run build`). A spec, a unit test and a stylesheet
+   changed, so every earlier gate result is evidence about `546579a` only.
+2. **Criterion 7 (redesigned editors understandable and polished).** The new rule
+   changes what a closed editor section renders. Read the editor again at 390 px
+   and 1280 px: closed sections show their summary only, and the slice rows are
+   reachable once the section is open.
+3. **Criterion 8 (2D/3D navigation, hover/pin, restrictions, calculus).** Re-drive
+   the 3D slice drag and the 2D bound drag; both go through real pointer events.
+4. **Criterion 10 (rendered PDF fidelity).** No PDF code changed, but the PDF
+   suite runs inside the full gate, so read its result from the new run rather
+   than reusing the old one.
+5. **Criterion 11 (accessibility, performance, dependency security).** Re-run
+   `node scripts/m8u6-a11y.mjs` and `node scripts/m8u6-perf.mjs` because the
+   stylesheet changed. Dependency security reads manifests and is unaffected.
+6. **The required CI jobs at the exact pushed SHA.** The Browser job is the one
+   that failed at `546579a`, and it now exercises the new spec, so its conclusion
+   has to be read again; the old verdict says nothing about this tree.
+
+Unaffected and not new work: the backend suites, the resurrection and
+acknowledgement tests, the Docker Compose job and the Neon/Brevo status (§9
+item 5, still BLOCKED pending the owner).
 

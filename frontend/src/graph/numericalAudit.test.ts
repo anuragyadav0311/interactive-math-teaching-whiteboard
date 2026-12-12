@@ -173,6 +173,18 @@ describe('M8.U5.1 numerical calculus', () => {
     expect(result.cancelled).toBe(true)
   })
 
+  // M8.R4 follow-up: the R4 report quoted one number for both, and the signed value
+  // does not equal the area when the curve crosses zero inside the interval. Each is
+  // asserted on its own closed form: ∫₀² (x²−3) dx = −10/3 and the geometric area is
+  // 4√3 − 10/3, with the crossing at x = √3 between the two. `cancelled` stays false:
+  // it means the signed integral sums to zero, which this one does not.
+  it('separates the signed integral and the geometric area for x^2 - 3 on [0, 2]', () => {
+    const result = integrate(fn('x^2 - 3'), 0, 2)
+    expect(result.status).toBe('ordinary')
+    expect(Math.abs((result.signed ?? NaN) - -10 / 3)).toBeLessThan(1e-6)
+    expect(Math.abs((result.geometric ?? NaN) - (4 * Math.sqrt(3) - 10 / 3))).toBeLessThan(1e-6)
+  })
+
   it('measures the area between x and x^2 on [0, 1] as 1/6', () => {
     const result = areaBetween(fn('x'), fn('x^2'), 0, 1)
     expect(result.status).toBe('ordinary')
