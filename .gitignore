@@ -30,8 +30,12 @@ Thumbs.db
 # Agent workspace data (never commit)
 .workbuddy-ai/
 
-# Development-only harnesses and captured evidence (never commit)
-scripts/
+# Development-only probe scripts and captured evidence (never commit). The two
+# measurement harnesses the closure reports cite are tracked, so a clean checkout
+# can rerun the numbers those reports quote.
+scripts/*
+!scripts/m8u6-a11y.mjs
+!scripts/m8u6-perf.mjs
 docs/evidence/
 frontend/graph-demo.html
 frontend/src/dev/
