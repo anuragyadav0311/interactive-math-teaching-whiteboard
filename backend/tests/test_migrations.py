@@ -14,7 +14,8 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import Engine, inspect, text
+from alembic.operations import Operations
+from sqlalchemy import Engine, Text, TIMESTAMP, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from app.database.migrations import (
@@ -725,6 +726,53 @@ def test_head_with_missing_index_refuses_startup(db_engine: Engine) -> None:
     ensure_current(db_engine)
     with db_engine.begin() as connection:
         connection.execute(text("DROP INDEX ix_rooms_room_code"))
+    with pytest.raises(SchemaMismatch, match="schema drift"):
+        ensure_current(db_engine)
+
+
+def test_timestamp_declared_datetime_column_is_not_drift(db_engine: Engine) -> None:
+    """A database from an earlier local checkout spells ``updated_at`` TIMESTAMP.
+
+    Regression (M8.P0): startup compared the reflected TIMESTAMP with the model's
+    DATETIME, reported ``schema drift: modify_type`` and refused to serve an
+    otherwise current schema. SQLite gives both declarations the same storage
+    class, so the value must be accepted as it stands rather than rebuilt.
+    """
+    ensure_current(db_engine)
+    _insert_legacy_rows(db_engine)
+    with db_engine.begin() as connection:
+        connection.execute(
+            text("UPDATE lessons SET updated_at='2026-04-05 06:07:08.000009' WHERE id='l1'")
+        )
+        operations = Operations(MigrationContext.configure(connection))
+        with operations.batch_alter_table("lessons") as batch:
+            batch.alter_column("updated_at", type_=TIMESTAMP(timezone=True))
+    updated_at_type = next(
+        column["type"]
+        for column in inspect(db_engine).get_columns("lessons")
+        if column["name"] == "updated_at"
+    )
+    assert type(updated_at_type).__name__ == "TIMESTAMP"
+
+    assert ensure_current(db_engine) == HEAD
+    # Idempotent: a restart on the same database does the same thing once more.
+    assert ensure_current(db_engine) == HEAD
+
+    with db_engine.connect() as connection:
+        stored = connection.execute(
+            text("SELECT title, updated_at FROM lessons WHERE id='l1'")
+        ).one()
+    assert stored[0] == "Legacy lesson"
+    assert str(stored[1]).startswith("2026-04-05 06:07:08")
+
+
+def test_genuine_type_drift_at_head_is_still_refused(db_engine: Engine) -> None:
+    """Accepting SQLite's TIMESTAMP spelling must not blunt drift detection."""
+    ensure_current(db_engine)
+    with db_engine.begin() as connection:
+        operations = Operations(MigrationContext.configure(connection))
+        with operations.batch_alter_table("lessons") as batch:
+            batch.alter_column("title", type_=Text())
     with pytest.raises(SchemaMismatch, match="schema drift"):
         ensure_current(db_engine)
 

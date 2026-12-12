@@ -24,7 +24,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import DateTime, Engine, inspect, text
 from sqlalchemy.engine import URL
 
 logger = logging.getLogger(__name__)
@@ -137,11 +137,36 @@ def migration_lock(engine: Engine) -> Iterator[None]:
             connection.commit()
 
 
+def _same_datetime_type_on_sqlite(
+    context, inspected_column, metadata_column, inspected_type, metadata_type
+) -> bool | None:
+    """Treat SQLite's TIMESTAMP and DATETIME spellings of a datetime column as one type.
+
+    A database written by an earlier local checkout declares
+    ``lessons.updated_at`` as TIMESTAMP while the model says DATETIME. SQLite has
+    dynamic typing: both declarations get NUMERIC affinity, and SQLAlchemy parses
+    the stored text through the model's own column type, so the value round-trips
+    unchanged. Calling that schema drift refused to start an otherwise current
+    database; rebuilding the table to respell the column is worse, because the
+    batch rebuild drops and recreates ``lessons`` and cascades to its children.
+
+    Only the datetime family is exempt, and only on SQLite: every other type
+    difference, and every difference on PostgreSQL, still reports drift.
+    """
+    if context.dialect.name != "sqlite":
+        return None
+    if isinstance(inspected_type, DateTime) and isinstance(metadata_type, DateTime):
+        return False
+    return None
+
+
 def _verify_head_schema(engine: Engine) -> None:
     from app.database.models import Base
 
     with engine.connect() as connection:
-        context = MigrationContext.configure(connection, opts={"compare_type": True})
+        context = MigrationContext.configure(
+            connection, opts={"compare_type": _same_datetime_type_on_sqlite}
+        )
         differences = compare_metadata(context, Base.metadata)
     if differences:
         # Report operations, without dumping raw column defaults or connection data.
