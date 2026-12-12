@@ -95,6 +95,44 @@ export async function runResponsiveSuite({ stack, report, room, token, accountNa
         classroom.offscreen.length === 0,
         classroom.offscreen.length ? classroom.offscreen.join(', ') : 'every control is inside',
       )
+      // U-01: below the docked breakpoint the roster is an overlay, so opening
+      // it on entry would hide the board the classroom just loaded. Measured as
+      // rectangles, not z-order: whatever sits on top at the board's centre, an
+      // overlaying roster would intersect the board's own box.
+      const layout = await page.evaluate(`(() => {
+        const panel = document.querySelector('.classroom-sidebar')
+        const board = document.querySelector('.excalidraw') || document.querySelector('main')
+        if (!board) return { board: null, roster: null }
+        const b = board.getBoundingClientRect()
+        return {
+          board: { left: b.left, right: b.right, top: b.top, bottom: b.bottom },
+          roster: panel ? (() => { const r = panel.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } })() : null,
+        }
+      })()`)
+      const overlap = layout.board && layout.roster
+        ? layout.roster.left < layout.board.right - 8 && layout.roster.right > layout.board.left + 8
+          && layout.roster.top < layout.board.bottom - 8 && layout.roster.bottom > layout.board.top + 8
+        : false
+      report.check(
+        `the roster does not cover the board on entry at ${viewport.name} width`,
+        Boolean(layout.board) && (layout.roster === null || viewport.width >= 901 ? !overlap : !overlap && layout.roster === null),
+        layout.roster === null
+          ? 'roster closed on entry'
+          : overlap ? 'roster overlays the board' : 'roster docked beside the board',
+      )
+      // Prove the closed state is a choice, not an absence: with the roster
+      // docked at this width, shrinking the window below the breakpoint must
+      // close it rather than leave the overlay over the board.
+      if (viewport.name === 'desktop' && layout.roster !== null) {
+        await page.setViewport(390, 844)
+        const closed = await page.waitFor('document.querySelector(".classroom-sidebar") === null', { label: 'the roster closes when the window shrinks', timeout: 5000 }).then(() => true, () => false)
+        await page.setViewport(viewport.width, viewport.height)
+        report.check(
+          'shrinking below the docked breakpoint closes the roster',
+          closed,
+          `docked at ${viewport.width}, closed at 390: ${closed}`,
+        )
+      }
     }
   } finally {
     await page.close()

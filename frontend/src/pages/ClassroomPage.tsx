@@ -217,6 +217,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // Below 900px the roster becomes an overlay, so opening it by default would
   // hide the board the teacher just created.
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => initialSidebarOpen(isWideViewport()))
+  // Crossing the docked breakpoint keeps that promise: a window shrunk below it
+  // must not leave the overlay parked over the board. Growing back does not force
+  // the roster open — that is the teacher's choice, and springing it open would
+  // shift the board under a stroke someone is already drawing.
+  useEffect(() => {
+    const query = window.matchMedia(`(min-width: ${SIDEBAR_DOCKED_MIN_WIDTH}px)`)
+    const apply = (event: MediaQueryListEvent) => {
+      if (!event.matches) setIsSidebarOpen(false)
+    }
+    query.addEventListener('change', apply)
+    return () => query.removeEventListener('change', apply)
+  }, [])
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     try {
       return parseStoredSidebarWidth(window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY))
