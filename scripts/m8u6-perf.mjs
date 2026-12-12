@@ -385,15 +385,20 @@ async function main() {
     if (failed.length > 0) {
       console.log('Failed budgets:')
       for (const item of failed) console.log(`  - ${item.name} — ${item.detail}`)
-      process.exit(1)
+      return 1
     }
     console.log('M8.U6 performance benchmark: all budgets met.')
+    return 0
   } finally {
     await stack.stop()
   }
 }
 
-main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+// Exit explicitly rather than waiting for the event loop to drain: a stray
+// handle from a child process must not turn a finished benchmark into a hang.
+main()
+  .then((code) => process.exit(code))
+  .catch((error) => {
+    console.error(error)
+    process.exit(1)
+  })
