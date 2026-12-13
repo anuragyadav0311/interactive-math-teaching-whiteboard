@@ -15,41 +15,44 @@ export interface RouteDefinition {
   matches: (cleanPath: string) => boolean
 }
 
+/** Canonical path for a page segment; `page()` keeps one path format. */
+const page = (segment: string): string => `/${segment}`
+
 // One table for every page the app can render. Internal links use these paths
 // verbatim, so a target is either declared here or it does not exist. Kept free
 // of DOM APIs: the Vite config imports it to emit one page per static route.
 export const ROUTE_DEFINITIONS: RouteDefinition[] = [
   {
     name: 'home',
-    path: '/',
+    path: page(''),
     matches: (cleanPath) => cleanPath === '/',
   },
   {
     name: 'login',
-    path: '/login',
-    matches: (cleanPath) => cleanPath === '/login',
+    path: page('login'),
+    matches: (cleanPath) => cleanPath === page('login'),
   },
   {
     name: 'dashboard',
-    path: '/dashboard',
-    matches: (cleanPath) => cleanPath === '/dashboard',
+    path: page('dashboard'),
+    matches: (cleanPath) => cleanPath === page('dashboard'),
   },
-  { name: 'account', path: '/account', matches: (path) => path === '/account' },
-  { name: 'create', path: '/create', matches: (path) => path === '/create' },
-  { name: 'join', path: '/join', matches: (path) => path === '/join' },
+  { name: 'account', path: page('account'), matches: (path) => path === page('account') },
+  { name: 'create', path: page('create'), matches: (path) => path === page('create') },
+  { name: 'join', path: page('join'), matches: (path) => path === page('join') },
   {
     name: 'verifyEmail',
-    path: '/verify-email',
-    matches: (cleanPath) => cleanPath === '/verify-email',
+    path: page('verify-email'),
+    matches: (cleanPath) => cleanPath === page('verify-email'),
   },
   {
     name: 'classroom',
-    path: '/classroom/:roomId',
+    path: `${page('classroom')}/:roomId`,
     matches: (cleanPath) => /^\/classroom\/[^/]+$/.test(cleanPath),
   },
   {
     name: 'join',
-    path: '/join/:roomId',
+    path: `${page('join')}/:roomId`,
     matches: (cleanPath) => /^\/join\/[^/]+$/.test(cleanPath),
   },
 ]
