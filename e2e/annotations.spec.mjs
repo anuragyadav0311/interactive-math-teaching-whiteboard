@@ -665,6 +665,7 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await checkRevokedGesture(teacher, student, stack, room, teacherToken, participantToken, report)
   await checkBoardInk(teacher, report)
   await checkBoardTransforms(teacher, report)
+  await checkPenPlacementAtBoardZoom(teacher, report, stack, room, teacherToken)
   await checkGraphEquationOverlap(teacher, report)
 
   // ------------------------------- 14. reload restores the saved annotations
@@ -1280,6 +1281,176 @@ async function checkBoardInk(teacher, report) {
     `document.querySelector('[data-active-tool]')?.getAttribute('data-active-tool') === 'select'`,
     { label: 'selection after the board pen' },
   )
+}
+
+/**
+ * M8.P1.2 follow-up: a pen stroke made on the card must appear under the
+ * pointer and be stored in graph data space at *board* zooms other than 100 %.
+ * The conversion divides by the board zoom, so a wrong factor is invisible at
+ * 100 % and shows up as ink that sits at 50 % or 200 % of the finger's travel.
+ */
+async function checkPenPlacementAtBoardZoom(teacher, report, stack, room, token) {
+  const boardZoom = `(() => {
+    const node = document.querySelector('[data-graph-id]')
+    return node ? node.getBoundingClientRect().width / node.offsetWidth : null
+  })()`
+
+  const setBoardZoom = async (target) => {
+    for (let index = 0; index < 30; index += 1) {
+      const now = await teacher.evaluate(boardZoom)
+      if (now === null) throw new Error('the graph card left the DOM while changing board zoom')
+      if (Math.abs(Math.log(target / now)) < 0.03) return now
+      const control = target > now ? '.zoom-in-button' : '.zoom-out-button'
+      await teacher.evaluate(`document.querySelector(${JSON.stringify(control)})?.closest('button')?.click()`)
+      await sleep(90)
+    }
+    throw new Error(`board zoom stuck at ${await teacher.evaluate(boardZoom)} instead of ${target}`)
+  }
+
+  const endpoints = (id) => teacher.evaluate(`(() => {
+    const node = document.querySelector('.graph-annotation-svg [data-annotation-id="${id}"]')
+    const path = node ? (node.tagName === 'path' ? node : node.querySelector('path')) : null
+    if (!path) return null
+    const ctm = path.getScreenCTM()
+    const total = path.getTotalLength()
+    const at = (length) => {
+      const point = path.getPointAtLength(length)
+      const out = new DOMPoint(point.x, point.y).matrixTransform(ctm)
+      return { x: out.x, y: out.y }
+    }
+    return { start: at(0), end: at(total) }
+  })()`)
+
+  const saveNow = async () => {
+    await teacher.evaluate('window.__clickText("Save now")')
+    await teacher.waitFor(
+      `document.querySelector('.lesson-save-label')?.textContent?.trim() === 'Saved'`,
+      { label: 'a confirmed save while measuring board zoom', timeoutMs: 15_000 },
+    )
+  }
+
+  const centreCard = async () => {
+    const move = await teacher.evaluate(`(() => {
+      const card = document.querySelector('[data-graph-id]')
+      const handle = card?.querySelector('.graph-drag-handle')
+      const board = document.querySelector('.classroom-board-column')
+      if (!card || !handle || !board) return null
+      const box = card.getBoundingClientRect()
+      const grip = handle.getBoundingClientRect()
+      const boardBox = board.getBoundingClientRect()
+      return {
+        from: { x: grip.left + grip.width / 2, y: grip.top + grip.height / 2 },
+        to: {
+          x: grip.left + grip.width / 2 + boardBox.left + boardBox.width / 2 - (box.left + box.width / 2),
+          y: grip.top + grip.height / 2 + boardBox.top + boardBox.height / 2 - (box.top + box.height / 2),
+        },
+      }
+    })()`)
+    if (!move) throw new Error('the graph has no header to centre it by')
+    await teacher.drag(move.from, move.to, 6)
+    await sleep(200)
+  }
+
+  const checkAt = async (zoom) => {
+    const achieved = await setBoardZoom(zoom)
+    const label = `${Math.round(achieved * 100)} % board zoom`
+    // The card takes the shared pen only while it is the selection and the
+    // mathematics island is attached to the graph. The previous check left the
+    // pen attached to the board on purpose, so choose "On graph" again.
+    const plotCentre = await teacher.evaluate('window.__g.at(0.5, 0.5)')
+    if (!plotCentre) throw new Error(`the plot has no measurable centre at ${label}`)
+    await teacher.click(plotCentre.x, plotCentre.y)
+    await sleep(250)
+    await teacher.evaluate(`window.__clickTool('Pen')`)
+    const attachGraph = `[...document.querySelectorAll('.math-toolbar button')].find((node) => (node.textContent || '').trim() === 'On graph')`
+    await teacher.waitFor(`${attachGraph} !== undefined`, { label: `the graph attachment control at ${label}` })
+    await teacher.evaluate(`${attachGraph}.click()`)
+    await teacher.waitFor(`${attachGraph}?.getAttribute('aria-pressed') === 'true'`,
+      { label: `the pen attached to the graph at ${label}` })
+    await teacher.waitFor("document.querySelector('.graph-annotation-svg.is-drawing') !== null",
+      { label: `the graph takes the pen at ${label}` })
+    await sleep(300)
+
+    const before = await teacher.evaluate(`window.__g.annotations().map((mark) => mark.id)`)
+    const start = await exposedPlotPoint(teacher, { fx: 0.34, fy: 0.36 }, 'Pen')
+    const end = await exposedPlotPoint(teacher, { fx: 0.54, fy: 0.6 }, 'Pen')
+    await teacher.drag(start, end, 6)
+    const ids = await teacher.waitFor(`(() => {
+      const seen = window.__g.annotations().map((mark) => mark.id)
+      return seen.length > ${before.length} ? seen : false
+    })()`, { label: `a committed pen mark at ${label}` })
+    const id = ids.find((mark) => !before.includes(mark))
+    const drawn = await endpoints(id)
+    const painted = drawn
+      ? Math.max(Math.hypot(drawn.start.x - start.x, drawn.start.y - start.y),
+        Math.hypot(drawn.end.x - end.x, drawn.end.y - end.y))
+      : Number.POSITIVE_INFINITY
+
+    const scales = await teacher.evaluate('window.__g.axisScales()')
+    const plot = await teacher.evaluate('window.__g.geometry()')
+    await saveNow()
+    const saved = await apiRequest(stack.apiUrl, 'GET', `/rooms/${room.id}/lesson`, { token })
+    const record = (saved.graph_annotations || []).find((item) => item.id === id)
+    const points = (record?.points || []).map((point) => (Array.isArray(point)
+      ? { x: point[0], y: point[1] }
+      : point))
+    const first = points[0] || {}
+    const last = points[points.length - 1] || {}
+    const expected = scales && plot
+      ? {
+        x: Math.abs(end.x - start.x) / ((plot.width / plot.vbW) * scales.pxPerUnitX),
+        y: Math.abs(end.y - start.y) / ((plot.height / plot.vbH) * scales.pxPerUnitY),
+      }
+      : null
+    const stored = {
+      x: Math.abs((last.x ?? 0) - (first.x ?? 0)),
+      y: Math.abs((last.y ?? 0) - (first.y ?? 0)),
+    }
+    const spanError = expected
+      ? Math.max(
+        Math.abs(stored.x - expected.x) / Math.max(expected.x, 1e-3),
+        Math.abs(stored.y - expected.y) / Math.max(expected.y, 1e-3),
+      )
+      : Number.POSITIVE_INFINITY
+
+    report.check(
+      `pen ink drawn at ${label} lands under the pointer`,
+      painted <= 2.5,
+      `${painted.toFixed(2)} px from the pointer at ${JSON.stringify(start)} → ${JSON.stringify(end)}`,
+    )
+    report.check(
+      `the mark stored at ${label} spans the drag in graph coordinates`,
+      Boolean(record) && record.coordinateSpace === 'graph-data' && spanError <= 0.06,
+      `stored Δ (${stored.x.toFixed(2)}, ${stored.y.toFixed(2)}) vs ` +
+        `expected (${expected?.x.toFixed(2)}, ${expected?.y.toFixed(2)}); ` +
+        `${(spanError * 100).toFixed(1)} % off, space ${record?.coordinateSpace}`,
+    )
+
+    const undone = await teacher.evaluate('window.__clickTool("Undo mark")')
+    if (!undone) throw new Error(`the Undo mark control is missing at ${label}`)
+    await teacher.waitFor(`!document.querySelector('[data-annotation-id="${id}"]')`,
+      { label: `the pen mark is undone at ${label}` })
+    await saveNow()
+    const after = await apiRequest(stack.apiUrl, 'GET', `/rooms/${room.id}/lesson`, { token })
+    report.check(
+      `undo at ${label} clears the layer and the stored lesson`,
+      !(after.graph_annotations || []).some((item) => item.id === id),
+      `mark ${id} ${(after.graph_annotations || []).some((item) => item.id === id) ? 'still stored' : 'gone from the lesson'}`,
+    )
+  }
+
+  await centreCard()
+  await checkAt(0.5)
+  await checkAt(2)
+  await setBoardZoom(1)
+  // Leave the island the way checkBoardInk set it up: the pen back on the board.
+  const attachBoard = `[...document.querySelectorAll('.math-toolbar button')].find((node) => (node.textContent || '').trim() === 'On board')`
+  if (await teacher.evaluate(`Boolean(${attachBoard})`)) {
+    await teacher.evaluate(`${attachBoard}.click()`)
+    await teacher.waitFor(`${attachBoard}?.getAttribute('aria-pressed') === 'true'`,
+      { label: 'the pen returned to the board' })
+  }
+  await teacher.evaluate('window.__g.leaveAnnotating()')
 }
 
 async function checkBoardTransforms(teacher, report) {

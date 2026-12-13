@@ -194,7 +194,41 @@ serves the same code with CORS configured.
   reproduced here. The orbit change is derived from the old constant, not from a WebKit capture.
 - **Annotation picking at non-100 % board zoom** is covered indirectly (the WebGL backing-store
   ratio); no check drags a pen stroke on a card at 50 % or 200 % and compares the stored point to
-  the drawn one.
+  the drawn one. *Closed by §7: two checks per card kind now draw at 50 % and 200 % board zoom and
+  compare the finger, the painted pixels and the stored lesson entry.*
 - **The roster panel covers the right third at 1440 px.** A card parked at x ≈ 1250 has no reachable
   header grip there. The test now parks cards where a person could still grab them; the underlying
   overlap is a layout question for the redesign, not a placement bug.
+
+## 7. Follow-up: pen placement at non-default board zoom
+
+The last open item above is now measured instead of assumed. A pen stroke was drawn on a 2D card
+and on a 3D card at board zoom 100 %, 50 % and 200 % in the disposable suite, and three things were
+compared per stroke: where the pointer went, where the painted path ends (`getPointAtLength` mapped
+through `getScreenCTM`), and the point the lesson stores.
+
+| card | board zoom | painted end vs pointer | stored span vs the drag |
+| --- | --- | --- | --- |
+| 2D | 50 % | 0.01 px | 26.68 × 18.22 vs 26.68 × 18.22 (0.0 %) |
+| 2D | 200 % | 0.02 px | 26.68 × 18.22 vs 26.68 × 18.22 (0.0 %) |
+| 3D | 50 % | 0.00 px | stored fractions equal the pointer fractions (0.4203, 0.3994) → (0.5598, 0.5414) |
+| 3D | 200 % | 0.00 px | stored fractions equal the pointer fractions (0.4203, 0.3994) → (0.5598, 0.5399) |
+
+The 2D row is the load-bearing one. `GraphAnnotationLayer` converts a pointer to plot-local units by
+dividing the client offset by the board zoom (`localFromEvent`, `GraphAnnotationLayer.tsx:162`) and
+`GraphCanvas` hands the overlay `width = rect.width / zoom`; the same screen drag at 50 % and 200 %
+therefore stores the same graph-data span, which is what the table shows. The 3D layer stores view
+fractions of its own rect (`pointAt`, `Graph3DAnnotationLayer.tsx:93`), so the board zoom cancels out
+by construction and the stored fractions match the pointer to four decimals. Undo removed each mark
+from both the layer and the lesson at every zoom.
+
+No coordinate bug was found, so no product code changed. The regression coverage is two new blocks:
+`checkPenPlacementAtBoardZoom` in `e2e/annotations.spec.mjs` (painted pixels vs pointer, stored span
+vs the drag in graph units via `__g.axisScales()`, undo clears layer and lesson) and
+`checkPenAtBoardZoom` in `e2e/scene-annotations.spec.mjs` (painted pixels vs pointer, stored fractions
+vs pointer fractions, undo clears layer and lesson), each at 50 % and 200 % and restoring 100 %.
+
+Both suites were run together on a throwaway stack: 67/67 checks, the six new ones included, with the
+suites' own later checks (reload restores 8 marks, duplication, restart, deletion cascade) still
+green, so the new block leaves no state behind. The 2D block returns the island's pen to "On board",
+where `checkBoardInk` left it, before handing back to the next check.

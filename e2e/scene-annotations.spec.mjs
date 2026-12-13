@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
 import { TOOL_HELPERS, clickCardMenu } from './lib/pageHelpers.mjs'
-import { apiRequest } from './lib/stack.mjs'
+import { apiRequest, sleep } from './lib/stack.mjs'
 
 const card = '[data-graph3d-card]'
 const layer = '.scene-annotation-layer'
@@ -276,6 +276,146 @@ async function paintEvidence(page, report, selector, filename) {
   report.check('a durable screen-space stroke paints visible pixels over 3D', inkPixels > 10, `${inkPixels} ink pixels at ${ink || 'the fallback colour'}`)
 }
 
+/**
+ * M8.P1.2 follow-up: a view-space pen stroke must land under the pointer at
+ * board zooms other than 100 %. View marks store layer fractions, so a
+ * conversion that used board pixels would drift by exactly the zoom factor.
+ */
+async function checkPenAtBoardZoom(host, report, stack, room, token) {
+  const zoomOf = `(() => {
+    const node = document.querySelector(${JSON.stringify(card)})
+    return node ? node.getBoundingClientRect().width / node.offsetWidth : null
+  })()`
+
+  const setZoom = async (target) => {
+    for (let index = 0; index < 30; index += 1) {
+      const now = await host.evaluate(zoomOf)
+      if (now === null) throw new Error('the 3D card left the DOM while changing board zoom')
+      if (Math.abs(Math.log(target / now)) < 0.03) return now
+      const control = target > now ? '.zoom-in-button' : '.zoom-out-button'
+      await host.evaluate(`document.querySelector(${JSON.stringify(control)})?.closest('button')?.click()`)
+      await sleep(90)
+    }
+    throw new Error(`board zoom stuck at ${await host.evaluate(zoomOf)} instead of ${target}`)
+  }
+
+  const saveNow = async () => {
+    await button(host, 'Save now')
+    await host.waitFor(
+      `document.querySelector('.lesson-save-label')?.textContent?.trim() === 'Saved'`,
+      { label: 'a confirmed save while measuring board zoom', timeoutMs: 15_000 },
+    )
+  }
+
+  const move = await host.evaluate(`(() => {
+    const node = document.querySelector(${JSON.stringify(card)})
+    const handle = node?.querySelector('.graph-drag-handle')
+    const board = document.querySelector('.classroom-board-column')
+    if (!node || !handle || !board) return null
+    const box = node.getBoundingClientRect()
+    const grip = handle.getBoundingClientRect()
+    const boardBox = board.getBoundingClientRect()
+    return {
+      from: { x: grip.left + grip.width / 2, y: grip.top + grip.height / 2 },
+      to: {
+        x: grip.left + grip.width / 2 + boardBox.left + boardBox.width / 2 - (box.left + box.width / 2),
+        y: grip.top + grip.height / 2 + boardBox.top + boardBox.height / 2 - (box.top + box.height / 2),
+      },
+    }
+  })()`)
+  if (!move) throw new Error('the 3D card has no header to centre it by')
+  await host.drag(move.from, move.to, 6)
+  await sleep(200)
+
+  for (const zoom of [0.5, 2]) {
+    const achieved = await setZoom(zoom)
+    const label = `${Math.round(achieved * 100)} % board zoom`
+    await mode(host, 'Draw over graph', 'Pen')
+    await sleep(250)
+    const layerBoxNow = await layerBox(host)
+    const start = { x: Math.round(layerBoxNow.left + layerBoxNow.width * 0.42), y: Math.round(layerBoxNow.top + layerBoxNow.height * 0.4) }
+    const end = { x: Math.round(layerBoxNow.left + layerBoxNow.width * 0.56), y: Math.round(layerBoxNow.top + layerBoxNow.height * 0.54) }
+    const exposed = await host.evaluate(`(() => {
+      const node = ${element(layer)}
+      return Boolean(node &&
+        document.elementFromPoint(${start.x}, ${start.y})?.closest(${JSON.stringify(layer)}) === node &&
+        document.elementFromPoint(${end.x}, ${end.y})?.closest(${JSON.stringify(layer)}) === node)
+    })()`)
+    if (!exposed) throw new Error(`the 3D layer is not exposed at ${label}`)
+
+    const before = await host.evaluate(`Array.from(document.querySelectorAll('[data-coordinate-space="scene-screen"]'))
+      .map((node) => node.getAttribute('data-scene-annotation'))`)
+    await host.drag(start, end, 7)
+    const ids = await host.waitFor(`(() => {
+      const seen = Array.from(document.querySelectorAll('[data-coordinate-space="scene-screen"]'))
+        .map((node) => node.getAttribute('data-scene-annotation'))
+      return seen.length > ${before.length} ? seen : false
+    })()`, { label: `a committed 3D view mark at ${label}` })
+    const id = ids.find((markId) => !before.includes(markId))
+    const drawn = await host.evaluate(`(() => {
+      const node = document.querySelector('[data-scene-annotation="${id}"]')
+      const paths = node ? Array.from(node.querySelectorAll('path')).filter((path) => path.getAttribute('stroke') !== 'none') : []
+      const path = paths[paths.length - 1] || node?.querySelector('path')
+      if (!path) return null
+      const ctm = path.getScreenCTM()
+      const total = path.getTotalLength()
+      const at = (length) => {
+        const point = path.getPointAtLength(length)
+        const out = new DOMPoint(point.x, point.y).matrixTransform(ctm)
+        return { x: out.x, y: out.y }
+      }
+      return { start: at(0), end: at(total) }
+    })()`)
+    const painted = drawn
+      ? Math.max(Math.hypot(drawn.start.x - start.x, drawn.start.y - start.y),
+        Math.hypot(drawn.end.x - end.x, drawn.end.y - end.y))
+      : Number.POSITIVE_INFINITY
+
+    await saveNow()
+    const saved = await apiRequest(stack.apiUrl, 'GET', `/rooms/${room.id}/lesson`, { token })
+    const record = (saved.graph_annotations || []).find((item) => item.id === id)
+    const points = (record?.points || []).map((point) => (Array.isArray(point)
+      ? { x: point[0], y: point[1] }
+      : point))
+    const first = points[0] || {}
+    const last = points[points.length - 1] || {}
+    const pointer = {
+      start: { x: (start.x - layerBoxNow.left) / layerBoxNow.width, y: (start.y - layerBoxNow.top) / layerBoxNow.height },
+      end: { x: (end.x - layerBoxNow.left) / layerBoxNow.width, y: (end.y - layerBoxNow.top) / layerBoxNow.height },
+    }
+    const fractionError = Math.max(
+      Math.hypot((first.x ?? 0) - pointer.start.x, (first.y ?? 0) - pointer.start.y),
+      Math.hypot((last.x ?? 0) - pointer.end.x, (last.y ?? 0) - pointer.end.y),
+    )
+
+    report.check(
+      `3D pen ink drawn at ${label} lands under the pointer`,
+      painted <= 3,
+      `${painted.toFixed(2)} px from the pointer at ${JSON.stringify(start)} → ${JSON.stringify(end)}`,
+    )
+    report.check(
+      `the 3D mark stored at ${label} keeps the pointer's view fractions`,
+      Boolean(record) && record.coordinateSpace === 'scene-screen' && fractionError <= 0.005,
+      `stored (${(first.x ?? 0).toFixed(4)}, ${(first.y ?? 0).toFixed(4)}) → ` +
+        `(${(last.x ?? 0).toFixed(4)}, ${(last.y ?? 0).toFixed(4)}) vs pointer ` +
+        `(${pointer.start.x.toFixed(4)}, ${pointer.start.y.toFixed(4)}) → ` +
+        `(${pointer.end.x.toFixed(4)}, ${pointer.end.y.toFixed(4)}); space ${record?.coordinateSpace}`,
+    )
+
+    await button(host, 'Undo mark', toolbar)
+    await host.waitFor(`!${element(`[data-scene-annotation="${id}"]`)}`, { label: `the 3D mark is undone at ${label}` })
+    await saveNow()
+    const after = await apiRequest(stack.apiUrl, 'GET', `/rooms/${room.id}/lesson`, { token })
+    report.check(
+      `undo at ${label} clears the layer and the stored lesson`,
+      !(after.graph_annotations || []).some((item) => item.id === id),
+      `mark ${id} ${(after.graph_annotations || []).some((item) => item.id === id) ? 'still stored' : 'gone from the lesson'}`,
+    )
+  }
+
+  await setZoom(1)
+}
+
 export async function runSceneAnnotationSuite({ stack, report, teacherToken, studentToken, studentId }) {
   const room = await apiRequest(stack.apiUrl, 'POST', '/rooms', { token: teacherToken, body: { name: '3D annotation acceptance' } })
   const invite = await apiRequest(stack.apiUrl, 'POST', `/rooms/${room.id}/invitations`, { token: teacherToken, body: {} })
@@ -329,6 +469,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await button(host, 'Undo mark', toolbar)
     await viewer.waitFor(`!${element(rectangle)}`, { label: 'keyboard rectangle undone' })
     report.check('keyboard drawing creates and undoes a real 3D view shape', true)
+    await checkPenAtBoardZoom(host, report, stack, room, teacherToken)
     // New marks take the one shared ink from the toolbar (M8.U4 removed the
     // per-card colour picker), so the evidence below matches the mark's own
     // colour instead of a hard-coded red.
