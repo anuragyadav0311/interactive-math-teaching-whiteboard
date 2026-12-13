@@ -145,7 +145,7 @@ export interface ExpressionTemplates {
  */
 export const EXPRESSION_TEMPLATES: readonly ExpressionTemplates[] = [
   { label: 'Linear', expression: '2x + 3', title: 'y = 2x + 3' },
-  { label: 'Quadratic', expression: 'x^2', title: 'y = x²' },
+  { label: 'Parabola', expression: 'x^2', title: 'y = x²' },
   { label: 'Polynomial', expression: 'x^3 - 3x + 1', title: 'y = x³ − 3x + 1' },
   { label: 'Trigonometric', expression: 'sin(x)', title: 'y = sin x' },
   { label: 'Exponential', expression: '2^x', title: 'y = 2ˣ' },

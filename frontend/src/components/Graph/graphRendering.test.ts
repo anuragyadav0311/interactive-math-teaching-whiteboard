@@ -262,7 +262,7 @@ describe('the editor', () => {
     const markup = renderToStaticMarkup(
       h(GraphEditor, { open: true, initialSpec: null, onSave: noop, onClose: noop }),
     )
-    for (const label of ['Linear', 'Quadratic', 'Polynomial', 'Trigonometric', 'Exponential', 'Logarithmic']) {
+    for (const label of ['Linear', 'Parabola', 'Polynomial', 'Trigonometric', 'Exponential', 'Logarithmic']) {
       expect(markup).toContain(label)
     }
   })

@@ -32,6 +32,8 @@ Desmos restraint), reusing the M8.R3 token system in `frontend/src/App.css`.
 - Removed paragraphs that restated UI behaviour (functions intro trimmed to one line,
   domain/view explanation and "You can also use the buttons above" dropped). Field
   hints, syntax help, validation errors and domain restrictions are unchanged.
+- The quadratic example is labelled "Parabola" (like "Linear") so the picker names
+  shapes rather than only categories.
 
 ### 3. 3D editor
 
@@ -70,8 +72,11 @@ product name and were left alone.
     "M8P3 creation checks | InkPlot". No page errors, no horizontal overflow, 0 clipped
     text, 0 low-contrast text.
   - 390px: sign in → room → `Add graph` → `2D graph` → open `Examples` → apply
-    `Trigonometric` → preview visible. No horizontal overflow, 0 clipped text,
-    0 low-contrast text.
+    `Parabola` → "Parabola" and the live preview visible. No horizontal overflow,
+    0 clipped text, 0 low-contrast text.
+  - Every linked route opened directly, no 404: `/create` ("Create a room"), `/join`
+    ("Join a room"), `/login` ("Sign in"), `/dashboard` (signed out: "Sign in to see
+    your work"; signed in: the room list). Titles carry the ` | InkPlot` suffix.
 - Backend untouched in this batch; no backend tests rerun.
 
 ## Open items / notes
