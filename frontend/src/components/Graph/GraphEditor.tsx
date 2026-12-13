@@ -25,16 +25,13 @@ import { GraphCanvas } from './GraphCanvas.tsx'
 import { EditorSection } from './EditorSection.tsx'
 import { HelpTip } from '../ui/HelpTip.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { IconMenu } from '../ui/IconMenu.tsx'
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  CopyIcon,
   EyeIcon,
   EyeOffIcon,
   IconButton,
   NumberField,
   Toggle,
-  TrashIcon,
 } from './EditorControls.tsx'
 
 interface GraphEditorProps {
@@ -445,22 +442,35 @@ function GraphEditorForm({
               </span>
             </legend>
             <p className="graph-type-note" id="graph-functions-help">
-              Type an expression of x, or start from an example. Every curve shares the same axes.
+              Every curve shares the same axes.
             </p>
 
-            <div className="graph-template-row" role="group" aria-label="Examples">
-              {EXPRESSION_TEMPLATES.map((template) => (
-                <button
-                  key={template.label}
-                  type="button"
-                  className="graph-template-chip"
-                  title={template.title}
-                  onClick={() => applyTemplate(template)}
-                >
-                  {template.label}
-                </button>
-              ))}
-            </div>
+            <details className="editor-section graph-examples">
+              <summary className="editor-section-summary">
+                <span className="editor-section-chevron" aria-hidden="true">
+                  <svg width="10" height="10" viewBox="0 0 10 10" focusable="false">
+                    <path d="M3 1.5 7 5l-4 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                  </svg>
+                </span>
+                <span className="editor-section-title">Examples</span>
+                <span className="editor-section-hint">
+                  {EXPRESSION_TEMPLATES.length} functions to start from
+                </span>
+              </summary>
+              <div className="graph-template-row" role="group" aria-label="Examples">
+                {EXPRESSION_TEMPLATES.map((template) => (
+                  <button
+                    key={template.label}
+                    type="button"
+                    className="graph-template-chip"
+                    title={template.title}
+                    onClick={() => applyTemplate(template)}
+                  >
+                    {template.label}
+                  </button>
+                ))}
+              </div>
+            </details>
 
             {draft.definition.curves.map((curve, index) => {
               const inputId = `graph-expression-${curve.id}`
@@ -511,63 +521,60 @@ function GraphEditorForm({
                         {curve.visible ? <EyeIcon /> : <EyeOffIcon />}
                       </IconButton>
 
-                      <IconButton
-                        label={`Duplicate ${curve.label || `curve ${index + 1}`}`}
-                        disabled={draft.definition.curves.length >= GRAPH_LIMITS.maxCurves}
-                        onClick={() =>
+                      {/* Duplicate, reorder and remove are one-off actions: they
+                          live behind the overflow trigger so the row keeps its
+                          colour, name and expression on one line. */}
+                      <IconMenu
+                        triggerLabel={`More actions for ${curve.label || `curve ${index + 1}`}`}
+                        items={[
+                          {
+                            id: 'duplicate',
+                            label: `Duplicate ${curve.label || `curve ${index + 1}`}`,
+                            icon: 'copy',
+                            disabled: draft.definition.curves.length >= GRAPH_LIMITS.maxCurves,
+                          },
+                          {
+                            id: 'move-up',
+                            label: `Move ${curve.label || `curve ${index + 1}`} up`,
+                            icon: 'arrowUp',
+                            disabled: index === 0,
+                          },
+                          {
+                            id: 'move-down',
+                            label: `Move ${curve.label || `curve ${index + 1}`} down`,
+                            icon: 'arrowDown',
+                            disabled: index === draft.definition.curves.length - 1,
+                          },
+                          {
+                            id: 'remove',
+                            label: `Remove ${curve.label || `curve ${index + 1}`}`,
+                            icon: 'trash',
+                            danger: true,
+                            disabled: !canRemove,
+                            separatorBefore: true,
+                          },
+                        ]}
+                        onSelect={(action) => {
+                          if (action === 'remove') {
+                            removeCurve(curve.id)
+                            return
+                          }
                           setDraft((current) => ({
                             ...current,
                             definition: {
                               ...current.definition,
-                              curves: duplicateCurve(current.definition.curves, curve.id),
+                              curves:
+                                action === 'duplicate'
+                                  ? duplicateCurve(current.definition.curves, curve.id)
+                                  : moveCurve(
+                                      current.definition.curves,
+                                      curve.id,
+                                      action === 'move-up' ? -1 : 1,
+                                    ),
                             },
                           }))
-                        }
-                      >
-                        <CopyIcon />
-                      </IconButton>
-
-                      <IconButton
-                        label={`Move ${curve.label || `curve ${index + 1}`} up`}
-                        disabled={index === 0}
-                        onClick={() =>
-                          setDraft((current) => ({
-                            ...current,
-                            definition: {
-                              ...current.definition,
-                              curves: moveCurve(current.definition.curves, curve.id, -1),
-                            },
-                          }))
-                        }
-                      >
-                        <ArrowUpIcon />
-                      </IconButton>
-
-                      <IconButton
-                        label={`Move ${curve.label || `curve ${index + 1}`} down`}
-                        disabled={index === draft.definition.curves.length - 1}
-                        onClick={() =>
-                          setDraft((current) => ({
-                            ...current,
-                            definition: {
-                              ...current.definition,
-                              curves: moveCurve(current.definition.curves, curve.id, 1),
-                            },
-                          }))
-                        }
-                      >
-                        <ArrowDownIcon />
-                      </IconButton>
-
-                      <IconButton
-                        label={`Remove ${curve.label || `curve ${index + 1}`}`}
-                        disabled={!canRemove}
-                        danger
-                        title={canRemove ? undefined : 'A graph needs at least one function.'}
-                        onClick={() => removeCurve(curve.id)}
-                      >
-                        <TrashIcon />
-                      </IconButton>
+                        }}
+                      />
                     </div>
                   </div>
 
@@ -681,10 +688,6 @@ function GraphEditorForm({
             title="Domain and range"
             hint="Where the graph is defined and what the card shows"
           >
-            <p className="graph-type-note">
-              The domain is the x interval Fit and the domain hint use. The view is the window the card
-              opens with.
-            </p>
             <div className="graph-field-row">
               <NumberField
                 label="Domain from"
@@ -845,7 +848,7 @@ function GraphEditorForm({
               onViewCommit={handlePreviewView}
             />
           </div>
-          <p className="graph-type-note">Drag to pan, scroll to zoom. You can also use the buttons above.</p>
+          <p className="graph-type-note">Drag to pan, scroll to zoom.</p>
         </aside>
       </div>
 

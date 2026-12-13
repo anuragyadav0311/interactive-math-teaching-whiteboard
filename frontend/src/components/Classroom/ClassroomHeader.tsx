@@ -89,7 +89,7 @@ export function ClassroomHeader({
           <span className="brand-mark" aria-hidden="true">
             ∑
           </span>
-          <span className="brand-text-compact">Mathematics Classroom</span>
+          <span className="brand-text-compact">InkPlot</span>
         </RouterLink>
 
         <div className="room-title-meta">

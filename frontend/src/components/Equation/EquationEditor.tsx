@@ -69,11 +69,38 @@ function EquationEditorForm({
 }: EquationEditorFormProps) {
   const mathHostRef = useRef<HTMLDivElement | null>(null)
   const mathFieldRef = useRef<MathfieldElement | null>(null)
+  const formRef = useRef<HTMLFormElement | null>(null)
 
   const initialLatex = initialEquation ? initialEquation.latex : DEFAULT_SAMPLE_LATEX
   const [latex, setLatex] = useState(initialLatex)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [isValidating, setIsValidating] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const keepEditingRef = useRef<HTMLButtonElement>(null)
+
+  // Escape, a backdrop tap and the Cancel button all run through this guard:
+  // a typed equation is not thrown away without an explicit choice.
+  const dirty = latex.trim() !== initialLatex.trim()
+
+  useEffect(() => {
+    if (!dirty) setConfirmDiscard(false)
+  }, [dirty])
+
+  useEffect(() => {
+    if (confirmDiscard) keepEditingRef.current?.focus()
+  }, [confirmDiscard])
+
+  useEffect(() => {
+    const dialog = formRef.current?.closest('dialog')
+    if (!dialog) return
+    const handleCancel = (event: Event) => {
+      if (!dirty) return
+      event.preventDefault()
+      setConfirmDiscard(true)
+    }
+    dialog.addEventListener('cancel', handleCancel)
+    return () => dialog.removeEventListener('cancel', handleCancel)
+  }, [dirty])
 
   useEffect(() => {
     const host = mathHostRef.current
@@ -169,13 +196,13 @@ function EquationEditorForm({
   const isEditMode = initialEquation !== null
 
   return (
-    <form className="dialog-surface" onSubmit={handleSubmit}>
+    <form className="dialog-surface" ref={formRef} onSubmit={handleSubmit}>
       <div className="dialog-header">
-        <h1 id={titleId}>
-          {isEditMode ? 'Edit Equation' : 'Insert Mathematical Equation'}
-        </h1>
+        <h2 id={titleId}>
+          {isEditMode ? 'Edit equation' : 'Insert an equation'}
+        </h2>
         <p className="muted-copy">
-          Type naturally or pick notation symbols below, then place it on the board.
+          Type naturally or pick notation symbols, then place it on the board.
         </p>
       </div>
 
@@ -194,13 +221,13 @@ function EquationEditorForm({
       </div>
 
       <div className="equation-input-block">
-        <span className="equation-field-label">Visual Editor</span>
+        <span className="equation-field-label">Equation</span>
         <div ref={mathHostRef} className="equation-mathlive-host" />
       </div>
 
       <div className="equation-input-block">
         <label htmlFor="equation-raw-latex" className="equation-field-label">
-          LaTeX Source
+          LaTeX
         </label>
         <input
           id="equation-raw-latex"
@@ -227,11 +254,31 @@ function EquationEditorForm({
         </p>
       ) : null}
 
+      {confirmDiscard ? (
+        <div className="editor-inline-confirm" role="status">
+          <span>Discard this equation without adding it to the board?</span>
+          <button type="button" className="btn btn-secondary btn-xs" onClick={onCancel}>
+            Discard
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            ref={keepEditingRef}
+            onClick={() => setConfirmDiscard(false)}
+          >
+            Keep editing
+          </button>
+        </div>
+      ) : null}
+
       <div className="dialog-actions">
         <button
           type="button"
           className="btn"
-          onClick={onCancel}
+          onClick={() => {
+            if (dirty) setConfirmDiscard(true)
+            else onCancel()
+          }}
           disabled={isValidating}
         >
           Cancel

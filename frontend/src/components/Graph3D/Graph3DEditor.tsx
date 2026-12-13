@@ -67,6 +67,8 @@ interface Graph3DEditorProps {
   newPlacement?: Record<string, number>
   onSave: (spec: Scene3DSpec) => void
   onClose: () => void
+  /** Offered for unsaved scenes: returns to the 2D/3D picker. */
+  onChangeType?: () => void
 }
 
 /**
@@ -82,7 +84,7 @@ interface Graph3DEditorProps {
  * changed is where they live — the mathematics a teacher edits every lesson is
  * on the card, the rest is one disclosed section away.
  */
-export function Graph3DEditor({ open, initialSpec, nextIndex, newPlacement, onSave, onClose }: Graph3DEditorProps) {
+export function Graph3DEditor({ open, initialSpec, nextIndex, newPlacement, onSave, onClose, onChangeType }: Graph3DEditorProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
 
@@ -121,6 +123,7 @@ export function Graph3DEditor({ open, initialSpec, nextIndex, newPlacement, onSa
           newPlacement={newPlacement}
           onSave={onSave}
           onCancel={() => dialogRef.current?.close()}
+          onChangeType={onChangeType}
         />
       ) : null}
     </dialog>
@@ -133,6 +136,7 @@ interface Graph3DEditorFormProps {
   newPlacement?: Record<string, number>
   onSave: (spec: Scene3DSpec) => void
   onCancel: () => void
+  onChangeType?: () => void
 }
 
 function Graph3DEditorForm({
@@ -141,6 +145,7 @@ function Graph3DEditorForm({
   newPlacement,
   onSave,
   onCancel,
+  onChangeType,
 }: Graph3DEditorFormProps) {
   const titleId = useId()
   const [draft, setDraft] = useState<Scene3DSpec>(() =>
@@ -155,6 +160,50 @@ function Graph3DEditorForm({
   const [camera, setCamera] = useState<SceneCamera>(() => ({ ...draft.definition.camera }))
   const [previewStatus, setPreviewStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const canvasRef = useRef<Graph3DControls | null>(null)
+
+  // Compared by value against the scene as opened — the submit payload is the
+  // same composition — so only a real edit earns the discard warning when
+  // switching to the 2D editor.
+  const [initialSnapshot] = useState(() =>
+    JSON.stringify({ ...draft, definition: { ...draft.definition, camera } }),
+  )
+  const draftEdited = useMemo(
+    () =>
+      JSON.stringify({ ...draft, definition: { ...draft.definition, camera } }) !==
+      initialSnapshot,
+    [draft, camera, initialSnapshot],
+  )
+  const [confirmTypeChange, setConfirmTypeChange] = useState(false)
+  const keepEditingRef = useRef<HTMLButtonElement>(null)
+
+  // The confirmation is a choice, not a notification: focus goes to the button
+  // that changes nothing, so a stray Enter cannot throw the scene away.
+  useEffect(() => {
+    if (confirmTypeChange) keepEditingRef.current?.focus()
+  }, [confirmTypeChange])
+
+  const requestTypeChange = () => {
+    if (!onChangeType) return
+    if (draftEdited) setConfirmTypeChange(true)
+    else onChangeType()
+  }
+
+  const typeChangeConfirm = confirmTypeChange ? (
+    <div className="editor-inline-confirm" role="status">
+      <span>Changing the type opens the picker again and discards this scene.</span>
+      <button type="button" className="btn btn-secondary btn-xs" onClick={onChangeType}>
+        Switch and discard
+      </button>
+      <button
+        type="button"
+        className="btn btn-ghost btn-xs"
+        ref={keepEditingRef}
+        onClick={() => setConfirmTypeChange(false)}
+      >
+        Keep editing
+      </button>
+    </div>
+  ) : null
 
   const errors = useMemo(() => validateScene(draft), [draft])
 
@@ -255,8 +304,14 @@ function Graph3DEditorForm({
               sampling setup needed.
             </p>
           </div>
+          {onChangeType && !confirmTypeChange ? (
+            <button type="button" className="btn btn-ghost btn-xs" onClick={requestTypeChange}>
+              ← Change graph type
+            </button>
+          ) : null}
         </div>
 
+        {typeChangeConfirm}
         <fieldset className="graph-fieldset">
           <legend>What would you like to draw?</legend>
           <div className="editor-choice-grid">
@@ -297,9 +352,7 @@ function Graph3DEditorForm({
         </fieldset>
 
         <div className="dialog-actions">
-          <p className="graph-type-note">
-            Pick an object type or an example to begin. Nothing is saved until you choose.
-          </p>
+          <p className="graph-type-note">Nothing is saved until you pick a type and add the graph.</p>
           <button type="button" className="btn btn-secondary" onClick={onCancel}>
             Cancel
           </button>
@@ -323,13 +376,21 @@ function Graph3DEditorForm({
             <code>pi</code>, <code>e</code> and the listed functions.
           </p>
         </div>
-        {!initialSpec ? (
-          <button type="button" className="btn btn-ghost btn-xs" onClick={() => setMode('picker')}>
-            ← Change object choice
-          </button>
+        {!initialSpec && !confirmTypeChange ? (
+          <>
+            <button type="button" className="btn btn-ghost btn-xs" onClick={() => setMode('picker')}>
+              ← Change object choice
+            </button>
+            {onChangeType ? (
+              <button type="button" className="btn btn-ghost btn-xs" onClick={requestTypeChange}>
+                ← Change graph type
+              </button>
+            ) : null}
+          </>
         ) : null}
       </div>
 
+      {typeChangeConfirm}
       <div className="editor-layout">
         <div className="editor-main">
           <fieldset className="graph-fieldset">
@@ -429,8 +490,8 @@ function Graph3DEditorForm({
 
           <EditorSection title="Domain and range" hint="Where objects are defined and what the camera may show">
             <p className="graph-type-note">
-              A domain is mathematics: the rectangle a surface is sampled over. A range is what the
-              camera can see. Panning and zooming never change a domain.
+              A domain is the rectangle a surface is sampled over; a range is what the camera can
+              see. Panning and zooming never change a domain.
             </p>
 
             <label className="graph-inline-field">
@@ -566,8 +627,7 @@ function Graph3DEditorForm({
             hint={`${draft.definition.parameters.length} declared`}
           >
             <p className="graph-type-note">
-              A parameter is a named number. Changing one redraws the scene without making it a
-              different graph.
+              Changing a parameter redraws the scene; it does not make it a different graph.
             </p>
 
             {draft.definition.parameters.map((parameter, index) => (
@@ -626,8 +686,7 @@ function Graph3DEditorForm({
 
           <EditorSection title="Sampling quality" hint="How finely surfaces and curves are drawn">
             <p className="graph-type-note">
-              Higher values look smoother and cost more on a phone. 64 is a good lesson default; use 96
-              or more for a close-up.
+              64 is a good lesson default; use 96 or more for a close-up.
             </p>
             {objects.map((object, index) => {
               const base = `scene.definition.objects.${index}`

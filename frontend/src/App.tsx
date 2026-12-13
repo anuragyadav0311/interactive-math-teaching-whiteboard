@@ -27,7 +27,7 @@ function AppRoutes() {
       : ''
 
   useEffect(() => {
-    const baseTitle = 'Mathematics Classroom'
+    const baseTitle = 'InkPlot'
     if (route.name === 'home') {
       document.title = `Home | ${baseTitle}`
     } else if (route.name === 'login') {

@@ -4240,6 +4240,16 @@ body .welcome-screen-decor-hint {
   margin-bottom: 10px;
 }
 
+/* The examples picker lives inside a closed-by-default disclosure, so the
+   basic flow stays: enter a function, preview, add to board. */
+.graph-examples .editor-section-summary {
+  font-size: 0.8rem;
+}
+
+.graph-examples .graph-template-row {
+  padding-top: 8px;
+}
+
 .graph-template-chip {
   appearance: none;
   border: 1px solid var(--border-soft);

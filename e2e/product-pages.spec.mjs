@@ -28,7 +28,7 @@ async function click(page, label, selector = 'button, a') {
 async function pageIdentity(page, path, heading) {
   await page.waitFor(`location.pathname === ${JSON.stringify(path)} &&
     document.querySelector('main h1')?.textContent.trim() === ${JSON.stringify(heading)} &&
-    document.title.endsWith(' | Mathematics Classroom')`, { label: `${heading} page identity` })
+    document.title.endsWith(' | InkPlot')`, { label: `${heading} page identity` })
 }
 
 async function fill(page, fields) {
@@ -104,7 +104,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await click(host, 'Create & Enter Room')
     await host.waitFor(BOARD_READY, { label: 'new room workspace' })
     const classroomPath = await host.evaluate('location.pathname')
-    await host.waitFor(`document.title === ${JSON.stringify(ROOM + ' | Mathematics Classroom')}`)
+    await host.waitFor(`document.title === ${JSON.stringify(ROOM + ' | InkPlot')}`)
     await host.evaluate(TOOL_HELPERS)
     await host.waitFor(`window.__toolButton('Rectangle') !== null`, { label: 'rectangle tool' })
     await host.evaluate(`window.__clickTool('Rectangle')`)

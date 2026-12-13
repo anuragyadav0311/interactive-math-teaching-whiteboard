@@ -14,7 +14,7 @@ export function SiteHeader({ currentPage }: SiteHeaderProps) {
       <div className="site-header-inner">
         <RouterLink className="brand-link" to="/" aria-current={currentPage === 'home' ? 'page' : undefined}>
           <span className="brand-mark" aria-hidden="true">∑</span>
-          <span className="brand-text">Mathematics Classroom</span>
+          <span className="brand-text">InkPlot</span>
         </RouterLink>
 
         <nav className="site-nav" aria-label="Primary">

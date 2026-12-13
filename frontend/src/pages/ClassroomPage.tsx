@@ -3492,6 +3492,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           setIsScene3DEditorOpen(false)
           setEditingScene3DId(null)
         }}
+        onChangeType={() => {
+          setIsScene3DEditorOpen(false)
+          setEditingScene3DId(null)
+          setIsAddGraphOpen(true)
+        }}
       />
 
       <GraphEditor

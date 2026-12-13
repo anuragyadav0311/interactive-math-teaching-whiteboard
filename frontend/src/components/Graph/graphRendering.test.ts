@@ -15,6 +15,7 @@ vi.mock('@excalidraw/excalidraw', () => ({
   }) => ({ x: sceneX, y: sceneY }),
 }))
 import { GraphCard } from './GraphCard.tsx'
+import { Graph3DEditor } from '../Graph3D/Graph3DEditor.tsx'
 import { GraphParameterControls } from './GraphParameterControls.tsx'
 import { GraphEditor } from './GraphEditor.tsx'
 import { GraphBoardLayer } from './GraphBoardLayer.tsx'
@@ -516,5 +517,29 @@ describe('a stale graph write is shown, not swallowed', () => {
       }),
     )
     expect(html).not.toContain('Use my version')
+  })
+})
+
+// M8.P3: the 2D and 3D creation editors share one type-switching contract.
+describe('the 3D editor matches the 2D type navigation', () => {
+  it('offers no type switch when the caller provides none (saved scene)', () => {
+    const markup = renderToStaticMarkup(
+      h(Graph3DEditor, { open: true, initialSpec: null, onSave: noop, onClose: noop }),
+    )
+    expect(markup).not.toContain('Change graph type')
+  })
+
+  it('returns to the type picker for a new scene, like the 2D editor', () => {
+    const onChangeType = vi.fn()
+    const markup = renderToStaticMarkup(
+      h(Graph3DEditor, {
+        open: true,
+        initialSpec: null,
+        onSave: noop,
+        onClose: noop,
+        onChangeType,
+      }),
+    )
+    expect(markup).toContain('← Change graph type')
   })
 })

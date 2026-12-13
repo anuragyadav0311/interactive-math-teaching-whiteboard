@@ -24,8 +24,8 @@ export function HomePage({ prefillJoinCode }: { prefillJoinCode?: string }) {
           </div>
           <figure className="product-preview">
             <img src={theme === 'dark' ? '/workspace-preview-dark.webp' : '/workspace-preview.webp'}
-              alt="A Mathematics Classroom board with a plotted parabola and a math equation" width="1100" height="625" />
-            <figcaption>A shared board in Mathematics Classroom</figcaption>
+              alt="An InkPlot board with a plotted parabola and a math equation" width="1100" height="625" />
+            <figcaption>A shared board in InkPlot</figcaption>
           </figure>
         </section>
       </main>
