@@ -171,6 +171,14 @@ The classroom's **Back to Classrooms / Leave room** targets `/dashboard`, which 
 (`frontend/src/App.tsx:34`) and renders the signed-out shell rather than a 404; opened directly in
 the browser.
 
+The managed preview can only render signed-out pages here: it serves on `http://127.0.0.1:3003`
+while the development API allows `http://localhost:3000` and `http://localhost:5173`, so the login
+POST is refused by CORS and the dashboard never appears. The port is fixed for the session and the
+project's `vite:command-lock` plugin stops a second dev server on 3000, so the workaround is to add
+the preview origin to `CORS_ORIGINS` (or let the preview start its own API with `JWT_SECRET_KEY`).
+The signed-in pages were therefore checked at 390 and 1280 through the suite's own stack, which
+serves the same code with CORS configured.
+
 ## 6. Open
 
 - **Three checks in `e2e/sync-recovery.spec.mjs` fail on the baseline too.** `a parameter edit on a
