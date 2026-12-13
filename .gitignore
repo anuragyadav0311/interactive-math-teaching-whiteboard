@@ -46,3 +46,6 @@ frontend/src/dev/
 # other directory under prototypes/ stays ignored.
 prototypes/*
 !prototypes/graph3d-eval/
+
+# Local editor metadata
+/.mlai/
