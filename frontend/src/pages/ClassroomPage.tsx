@@ -2428,8 +2428,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         ...spec,
         placement: {
           ...spec.placement,
-          x: 80 + (graphs.length % 6) * 28,
-          y: 80 + (graphs.length % 6) * 28,
+          // Clear of the board's floating toolbar island, which reaches about
+          // 200 px into the canvas: the anchor is the card's true position, so
+          // an 80 px inset would hide the card's left edge under the chrome.
+          x: 232 + (graphs.length % 6) * 28,
+          y: 96 + (graphs.length % 6) * 28,
           zIndex: 10 + graphs.length,
         },
       }

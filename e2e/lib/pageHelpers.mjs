@@ -6,6 +6,28 @@
  * against React.
  */
 
+/**
+ * Open a 3D card's overflow menu and click one of its items.
+ *
+ * The menu is mounted only while open, so its actions are not in the document
+ * until the trigger is pressed — by design, since a closed menu used to paint,
+ * take clicks and sit in the tab order. Every spec that used to query an item
+ * inside a closed card must come through here.
+ */
+export async function clickCardMenu(page, label, { index = 0 } = {}) {
+  const opened = await page.evaluate(`(() => {
+    const card = document.querySelectorAll('[data-graph3d-card]')[${index}]
+    const trigger = card && card.querySelector('[aria-label="More 3D graph actions"]')
+    if (!trigger) return false
+    trigger.click()
+    return true
+  })()`)
+  if (!opened) throw new Error(`3D card ${index} has no overflow menu`)
+  const selector = `.menu-popover [aria-label=${JSON.stringify(label)}]`
+  await page.waitFor(`document.querySelector(${JSON.stringify(selector)}) !== null`, { label })
+  await page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`)
+}
+
 /** Installs `window.__setValue` and `window.__clickText`. Evaluate once per page. */
 export const PAGE_HELPERS = `
 window.__setValue = function (selector, value) {
@@ -37,6 +59,29 @@ window.__clickTextContaining = function (text, selector) {
   return true
 }
 window.__text = function () { return document.body.innerText || '' }
+window.__openGraphCardMenu = function (index) {
+  var cards = document.querySelectorAll('[data-graph3d-card]')
+  var card = cards[index || 0]
+  var trigger = card && card.querySelector('[aria-label="More 3D graph actions"]')
+  if (!trigger) return Promise.resolve(false)
+  trigger.click()
+  return new Promise(function (resolve) {
+    var attempts = 40
+    var tick = function () {
+      var menu = document.querySelector('.menu-popover')
+      if (menu) resolve(true)
+      else if (attempts <= 0) resolve(false)
+      else { attempts -= 1; setTimeout(tick, 25) }
+    }
+    tick()
+  })
+}
+window.__openCardMenu = window.__openGraphCardMenu
+window.__cardMenuItems = function () {
+  return Array.prototype.slice
+    .call(document.querySelectorAll('.menu-popover [role="menuitem"]'))
+    .map(function (node) { return node.getAttribute('aria-label') })
+}
 true
 `
 

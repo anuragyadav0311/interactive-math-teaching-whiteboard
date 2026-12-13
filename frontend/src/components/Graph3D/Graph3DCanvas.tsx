@@ -9,6 +9,7 @@ import {
   visibleWindow,
   wheelZoomFactor,
 } from '../../graph3d/camera.ts'
+import { orbitRadiansPerPixel } from '../../graph/wheel.ts'
 import type { NamedView, Projection, ViewWindow } from '../../graph3d/camera.ts'
 import type { BuiltScene } from '../../graph3d/buildScene.ts'
 import type { SliceCurve } from '../../graph3d/crossSection.ts'
@@ -70,10 +71,21 @@ interface Graph3DCanvasProps {
   emphasisSliceId?: string | null
   /** The slice curves, for the 2D panel beside the viewport. */
   onSlices?: (slices: SliceCurve[]) => void
+  /** Board zoom, so a CSS-scaled card keeps a crisp drawing buffer. */
+  boardZoom?: number
   ref?: React.Ref<Graph3DControls>
 }
 
 const PICK_TRAVEL_PX = 4
+
+/**
+ * The board scales a card with a CSS transform, which does not change its
+ * layout size. Scale the drawing buffer with it so the 3D picture stays sharp;
+ * the cap keeps a 200% card on a retina screen within a sensible buffer.
+ */
+function pixelRatioFor(boardZoom: number): number {
+  return Math.min(3, (window.devicePixelRatio || 1) * (boardZoom > 0 ? boardZoom : 1))
+}
 
 /**
  * A stable identity for a definition, for the explore-mode resample cache.
@@ -98,10 +110,13 @@ export function Graph3DCanvas({
   emphasisSliceId,
   onSlices,
   renderAnnotations,
+  boardZoom = 1,
   ref,
 }: Graph3DCanvasProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const rendererRef = useRef<ThreeSceneRenderer | null>(null)
+  const zoomRef = useRef(boardZoom)
+  zoomRef.current = boardZoom
   const [annotationViewport, setAnnotationViewport] = useState<AnnotationViewport>()
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [readout, setReadout] = useState<{
@@ -166,7 +181,7 @@ export function Graph3DCanvas({
         }
         const rect = host.getBoundingClientRect()
         aspectRef.current = rect.width / Math.max(1, rect.height)
-        renderer.resize(rect.width || 480, rect.height || 360)
+        renderer.resize(rect.width || 480, rect.height || 360, pixelRatioFor(zoomRef.current))
         // The camera effect below runs immediately after this one and applies the
         // real state, so nothing is lost by not reading it here.
         renderer.requestRender()
@@ -319,11 +334,21 @@ export function Graph3DCanvas({
     const observer = new ResizeObserver(() => {
       const rect = host.getBoundingClientRect()
       aspectRef.current = rect.width / Math.max(1, rect.height)
-      rendererRef.current?.resize(rect.width, rect.height)
+      rendererRef.current?.resize(rect.width, rect.height, pixelRatioFor(zoomRef.current))
     })
     observer.observe(host)
     return () => observer.disconnect()
   }, [])
+
+  // A transform-only zoom fires no ResizeObserver, so rebuild the buffer here.
+  useEffect(() => {
+    const host = hostRef.current
+    const renderer = rendererRef.current
+    if (!host || !renderer) return
+    const rect = host.getBoundingClientRect()
+    renderer.resize(rect.width, rect.height, pixelRatioFor(boardZoom))
+    renderer.requestRender()
+  }, [boardZoom])
 
   // --- pointer interaction ------------------------------------------------
   const dragRef = useRef<{
@@ -331,6 +356,9 @@ export function Graph3DCanvas({
     startX: number
     startY: number
     travel: number
+    /** Card size at grab time: the orbit rate is a fraction of it. */
+    width: number
+    height: number
   } | null>(null)
 
   /**
@@ -369,7 +397,15 @@ export function Graph3DCanvas({
     beginPinchIfTwo()
     if (pinchRef.current) return
     const mode = event.shiftKey || event.button === 1 || event.button === 2 ? 'pan' : 'orbit'
-    dragRef.current = { mode, startX: event.clientX, startY: event.clientY, travel: 0 }
+    const rect = event.currentTarget.getBoundingClientRect()
+    dragRef.current = {
+      mode,
+      startX: event.clientX,
+      startY: event.clientY,
+      travel: 0,
+      width: rect.width,
+      height: rect.height,
+    }
     event.currentTarget.setPointerCapture(event.pointerId)
     setReadout(null)
   }
@@ -417,7 +453,14 @@ export function Graph3DCanvas({
     const renderer = rendererRef.current
     if (!renderer) return
     if (drag.mode === 'pan') renderer.pan(dx, dy)
-    else renderer.orbit(-dx * 0.01, -dy * 0.01)
+    else {
+      // A drag across the card turns the camera by the same angle whatever the
+      // card's size or the board's zoom, so orbit feel is stable from a small
+      // inset to an expanded view.
+      const rateX = orbitRadiansPerPixel(drag.width)
+      const rateY = orbitRadiansPerPixel(drag.height)
+      renderer.orbit(-dx * rateX, -dy * rateY)
+    }
     commitCamera(renderer)
   }
 

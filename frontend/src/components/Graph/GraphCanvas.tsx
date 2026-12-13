@@ -12,6 +12,7 @@ import { buildScene, type GraphScene } from '../../graph/scene.ts'
 import { plotStatus } from '../../graph/plotStatus.ts'
 import { sampleGraph } from '../../graph/sampler.ts'
 import { clampView, viewRangeMode } from '../../graph/spec.ts'
+import { wheelZoomFactor } from '../../graph/wheel.ts'
 import {
   describeHit,
   findNearestCurve,
@@ -269,7 +270,10 @@ export function GraphCanvas({
     const anchorX = spec.view.xMin + fractionX * (spec.view.xMax - spec.view.xMin)
     const anchorY = spec.view.yMax - fractionY * (spec.view.yMax - spec.view.yMin)
 
-    const factor = event.deltaY > 0 ? 1.12 : 1 / 1.12
+    // Same conversion as the 3D scene: a mouse notch is one 12% step, a
+    // trackpad gesture accumulates by the pixels it reports, and Firefox's
+    // line/page delta modes are normalised rather than treated as pixels.
+    const factor = wheelZoomFactor(event.deltaY, event.deltaMode, rect.height)
     const zoomAxis = (min: number, max: number, anchor: number) => ({
       min: anchor + (min - anchor) * factor,
       max: anchor + (max - anchor) * factor,

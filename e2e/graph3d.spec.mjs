@@ -17,6 +17,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
+import { clickCardMenu } from './lib/pageHelpers.mjs'
 import { sleep } from './lib/stack.mjs'
 
 const SETUP = `
@@ -148,6 +149,30 @@ window.__clickAria = function (label, root) {
   if (!node) return false
   node.click()
   return true
+}
+// The overflow menu is mounted only while open (M8.P1.2), so a menu action is
+// reached by opening it first — the same path a teacher takes.
+window.__openCardMenu = function (index) {
+  var cards = document.querySelectorAll('[data-graph3d-card]')
+  var card = cards[index || 0]
+  var trigger = card && card.querySelector('[aria-label="More 3D graph actions"]')
+  if (!trigger) return Promise.resolve(false)
+  trigger.click()
+  return new Promise(function (resolve) {
+    var attempts = 40
+    var tick = function () {
+      var menu = document.querySelector('.menu-popover')
+      if (menu) resolve(true)
+      else if (attempts <= 0) resolve(false)
+      else { attempts -= 1; setTimeout(tick, 25) }
+    }
+    tick()
+  })
+}
+window.__cardMenuItems = function () {
+  return Array.prototype.slice
+    .call(document.querySelectorAll('.menu-popover [role="menuitem"]'))
+    .map(function (node) { return node.getAttribute('aria-label') })
 }
 true
 `
@@ -606,14 +631,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   // keep the card's identity: a save that produced a new id would look like a
   // delete-and-add to everyone else in the room.
   const beforeEdit = await page.evaluate('window.__cards()')
-  await page.evaluate(`
-    (() => {
-      const card = document.querySelector('[data-graph3d-card]')
-      const button = card.querySelector('[aria-label="Edit 3D graph"]')
-      if (button) button.click()
-      return true
-    })()
-  `)
+  await clickCardMenu(page, 'Edit 3D graph')
   await page.waitFor('window.__editor() !== null', { label: 'the editor reopened' })
   const reopened = await page.evaluate('window.__editor()')
   report.check(
@@ -693,14 +711,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   // ---------------------------------------------------- slice planes
   // A cross-section must be the real intersection, so the checks look at the curve
   // that comes out rather than at the controls that asked for it.
-  await page.evaluate(`
-    (() => {
-      const card = document.querySelector('[data-graph3d-card]')
-      const button = card.querySelector('[aria-label="Edit 3D graph"]')
-      if (button) button.click()
-      return true
-    })()
-  `)
+  await clickCardMenu(page, 'Edit 3D graph')
   await page.waitFor('window.__editor() !== null', { label: 'the editor' })
   await page.evaluate('window.__clickAria("Add slice z = c")')
   await page.waitFor('window.__editor() !== null', { label: 'the slice row' })
@@ -734,14 +745,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   )
 
   // An x slice directly evaluates the expression at each sample.
-  await page.evaluate(`
-    (() => {
-      const card = document.querySelector('[data-graph3d-card]')
-      const button = card.querySelector('[aria-label="Edit 3D graph"]')
-      if (button) button.click()
-      return true
-    })()
-  `)
+  await clickCardMenu(page, 'Edit 3D graph')
   await page.waitFor('window.__editor() !== null', { label: 'the editor' })
   await page.evaluate('window.__clickAria("Add slice x = c")')
   await page.evaluate('window.__clickText("Save changes")')
@@ -761,14 +765,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
 
   // Moving the slice must redraw, and must not change the surface.
   const framesBeforeSlice = await page.evaluate('window.__frames()')
-  await page.evaluate(`
-    (() => {
-      const card = document.querySelector('[data-graph3d-card]')
-      const button = card.querySelector('[aria-label="Edit 3D graph"]')
-      if (button) button.click()
-      return true
-    })()
-  `)
+  await clickCardMenu(page, 'Edit 3D graph')
   await page.waitFor('window.__editor() !== null', { label: 'the editor' })
   await page.evaluate('window.__setValue(\'[aria-label="Slice 1 exact value"]\', "6")')
   await page.evaluate('window.__clickText("Save changes")')
@@ -813,14 +810,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
       : 'the stored graph never reported slice 1 at 6',
   )
 
-  await page.evaluate(`
-    (() => {
-      const card = document.querySelector('[data-graph3d-card]')
-      const button = card.querySelector('[aria-label="Edit 3D graph"]')
-      if (button) button.click()
-      return true
-    })()
-  `)
+  await clickCardMenu(page, 'Edit 3D graph')
   await page.waitFor('window.__editor() !== null', { label: 'the editor for the slice drag' })
   // The slice rows sit inside the "Cross-sections" section, which starts closed.
   // A closed `<details>` must render its summary only: an author `display` on the
@@ -1075,15 +1065,8 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   )
 
   // ------------------------------------------------------------ delete
-  const deleteAttempt = await page.evaluate(`
-    (() => {
-      const cards = Array.from(document.querySelectorAll('[data-graph3d-card]'))
-      const button = cards[0] && cards[0].querySelector('[aria-label="Delete 3D graph"]')
-      if (!button) return 'no delete button on the first card'
-      button.click()
-      return 'clicked'
-    })()
-  `)
+  await clickCardMenu(page, 'Delete 3D graph')
+  const deleteAttempt = 'clicked Delete 3D graph in the card menu'
   const deleted = await page.evaluate(`
     (() => {
       return new Promise((resolve) => {
@@ -1136,13 +1119,18 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
 
   // A participant without write permission gets no editor and no edit control.
   const participantControls = await participant.evaluate(`
-    (() => {
+    (async () => {
+      const opened = await window.__openCardMenu(0)
+      const labels = window.__cardMenuItems()
       const card = document.querySelector('[data-graph3d-card]')
-      return {
-        edit: card.querySelector('[aria-label="Edit 3D graph"]') !== null,
-        remove: card.querySelector('[aria-label="Delete 3D graph"]') !== null,
+      const controls = {
+        opened,
+        edit: labels.includes('Edit 3D graph'),
+        remove: labels.includes('Delete 3D graph'),
         share: card.querySelector('[aria-label="Share 3D camera"]') !== null,
       }
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      return controls
     })()
   `)
   report.check(
@@ -1158,14 +1146,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
 
   // -------------------------------------------------- an edit reaches them
   const beforeEditId = participantCards[0].id
-  await page.evaluate(`
-    (() => {
-      const card = document.querySelector('[data-graph3d-card]')
-      const button = card.querySelector('[aria-label="Edit 3D graph"]')
-      if (button) button.click()
-      return true
-    })()
-  `)
+  await clickCardMenu(page, 'Edit 3D graph')
   await page.waitFor('window.__editor() !== null', { label: 'the editor' })
   await page.evaluate('window.__setExpression("x^2 - y^2")')
   await page.waitFor('window.__editor().saveDisabled === false', { label: 'a valid expression' })
@@ -1214,7 +1195,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
 
 async function checkMathematicalPicks(page, participant, stack, room, report) {
   await page.waitFor('window.__cards()[0]?.status === "ready"', { label: 'the reopened renderer' })
-  await page.evaluate('window.__clickAria("Edit 3D graph")')
+  await clickCardMenu(page, 'Edit 3D graph')
   await page.waitFor('window.__editor()?.objects === 1', { label: 'the saved surface editor' })
 
   const set = (selector, value) =>
@@ -1328,7 +1309,7 @@ async function checkMathematicalPicks(page, participant, stack, room, report) {
       readout ?? 'no readout')
   }
 
-  await page.evaluate('window.__clickAria("Edit 3D graph")')
+  await clickCardMenu(page, 'Edit 3D graph')
   await page.waitFor('window.__editor()?.objects === 4', { label: 'the stored fixture editor' })
   await setLabel('Expression for Plane 2 (in x, y)', 'x^2+y^2')
   const converted = await page.evaluate('window.__clickText("Convert to surface", ".graph-editor-dialog")')

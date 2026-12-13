@@ -1,11 +1,10 @@
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import {
-  useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
 } from 'react'
+import { clampCardSize, useCardDrag } from '../../graph/cardPlacement.ts'
 import { visibleRuns } from '../../graph/clip.ts'
 import { fitViewToContent } from '../../graph/fit.ts'
 import { plotBoxFor } from '../../graph/scene.ts'
@@ -105,34 +104,6 @@ const NO_ANNOTATION_EDITING: AnnotationEditing = {
 
 const MIN_WIDTH = 240
 const MIN_HEIGHT = 180
-const MAX_SIZE = 4000
-
-/**
- * One graph on the board.
- *
- * The card is chrome around `GraphCanvas`: a header that doubles as the move
- * handle, the plot, a legend, and — only for a writer — parameter sliders and a
- * resize corner. Nothing here knows how a curve is drawn; it hands the spec down
- * and takes edits back up.
- *
- * M8.U4 removed the card's own drawing strip. The tool comes from the primary
- * toolbar, and the overlay is active only while that tool is a drawing tool and
- * the contextual attachment says the gesture belongs to this graph.
- */
-interface DragState {
-  mode: 'move' | 'resize'
-  startClientX: number
-  startClientY: number
-  originX: number
-  originY: number
-  originWidth: number
-  originHeight: number
-  last: { x: number; y: number; width: number; height: number }
-}
-
-function clampSize(value: number, minimum: number): number {
-  return Math.round(Math.max(minimum, Math.min(MAX_SIZE, value)))
-}
 
 /**
  * One graph on the board.
@@ -189,7 +160,6 @@ export function GraphCard({
   onResolveConflict,
   onDismissConflict,
 }: GraphCardProps) {
-  const dragRef = useRef<DragState | null>(null)
   const summary = summariseGraph(spec)
   const parameters = spec.definition.parameters
 
@@ -231,68 +201,17 @@ export function GraphCard({
   const annotationColor = sharedColor
   const annotationWidth = sharedWidth
 
-  const startDrag = (event: ReactPointerEvent<HTMLElement>, mode: DragState['mode']) => {
-    if (!canWrite || event.button !== 0) return
-    // The board must not start a selection rectangle behind the card.
-    event.preventDefault()
-    event.stopPropagation()
-    event.currentTarget.setPointerCapture(event.pointerId)
-    dragRef.current = {
-      mode,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      originX: spec.placement.x,
-      originY: spec.placement.y,
-      originWidth: spec.placement.width,
-      originHeight: spec.placement.height,
-      last: {
-        x: spec.placement.x,
-        y: spec.placement.y,
-        width: spec.placement.width,
-        height: spec.placement.height,
-      },
-    }
-    onSelect(spec.id)
-  }
-
-  const moveDrag = (event: ReactPointerEvent<HTMLElement>) => {
-    const drag = dragRef.current
-    if (!drag) return
-    const scale = zoom > 0 ? zoom : 1
-    const dx = (event.clientX - drag.startClientX) / scale
-    const dy = (event.clientY - drag.startClientY) / scale
-
-    const next =
-      drag.mode === 'move'
-        ? {
-            ...drag.last,
-            x: Math.round(drag.originX + dx),
-            y: Math.round(drag.originY + dy),
-          }
-        : {
-            ...drag.last,
-            width: clampSize(drag.originWidth + dx, MIN_WIDTH),
-            height: clampSize(drag.originHeight + dy, MIN_HEIGHT),
-          }
-
-    if (
-      next.x === drag.last.x &&
-      next.y === drag.last.y &&
-      next.width === drag.last.width &&
-      next.height === drag.last.height
-    ) {
-      return
-    }
-    drag.last = next
-    onPreviewPlacement(spec.id, next)
-  }
-
-  const finishDrag = () => {
-    const drag = dragRef.current
-    if (!drag) return
-    dragRef.current = null
-    onCommitPlacement(spec.id, drag.last)
-  }
+  const drag = useCardDrag({
+    id: spec.id,
+    placement: spec.placement,
+    zoom,
+    canWrite,
+    minWidth: MIN_WIDTH,
+    minHeight: MIN_HEIGHT,
+    onSelect,
+    onPreview: onPreviewPlacement,
+    onCommit: onCommitPlacement,
+  })
 
   const nudge = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (!canWrite) return
@@ -331,8 +250,8 @@ export function GraphCard({
     else return
     event.preventDefault()
     const placement = {
-      width: clampSize(spec.placement.width + dw, MIN_WIDTH),
-      height: clampSize(spec.placement.height + dh, MIN_HEIGHT),
+      width: clampCardSize(spec.placement.width + dw, MIN_WIDTH),
+      height: clampCardSize(spec.placement.height + dh, MIN_HEIGHT),
     }
     onPreviewPlacement(spec.id, placement)
     onCommitPlacement(spec.id, placement)
@@ -473,11 +392,11 @@ export function GraphCard({
           aria-label={`Move graph ${summary}. Use arrow keys to nudge.`}
           title={canWrite ? 'Drag to move, or use arrow keys' : 'Move unavailable'}
           disabled={!canWrite}
-          onPointerDown={(event) => startDrag(event, 'move')}
-          onPointerMove={moveDrag}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
-          onLostPointerCapture={finishDrag}
+          onPointerDown={(event) => drag.start(event, 'move')}
+          onPointerMove={drag.move}
+          onPointerUp={drag.finish}
+          onPointerCancel={drag.cancel}
+          onLostPointerCapture={drag.cancel}
           onKeyDown={nudge}
         >
           <Icon name="grip" size={13} />
@@ -781,11 +700,11 @@ export function GraphCard({
           aria-label="Resize graph. Use arrow keys with Shift to resize."
           title="Drag to resize"
           onKeyDown={resizeByKeys}
-          onPointerDown={(event) => startDrag(event, 'resize')}
-          onPointerMove={moveDrag}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
-          onLostPointerCapture={finishDrag}
+          onPointerDown={(event) => drag.start(event, 'resize')}
+          onPointerMove={drag.move}
+          onPointerUp={drag.finish}
+          onPointerCancel={drag.cancel}
+          onLostPointerCapture={drag.cancel}
         />
       ) : null}
     </article>

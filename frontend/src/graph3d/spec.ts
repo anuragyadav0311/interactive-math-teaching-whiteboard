@@ -602,8 +602,11 @@ export function createDefaultScene3D(options: {
       slices: [],
     },
     placement: {
-      x: options.x ?? 80,
-      y: options.y ?? 80,
+      // Clear of Excalidraw's floating toolbar island (~200 px wide): the
+      // anchor is the card's true scene position, so an x of 80 would open the
+      // card — and the left part of its viewport — underneath the chrome.
+      x: options.x ?? 232,
+      y: options.y ?? 96,
       width: 520,
       height: 420,
       zIndex: options.zIndex ?? 10,

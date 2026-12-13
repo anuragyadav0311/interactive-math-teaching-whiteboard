@@ -172,13 +172,21 @@ describe('design system (M8.R3)', () => {
     expect(icons).toContain("aria-hidden={title ? undefined : true}")
   })
 
-  it('keeps the graph card menus reachable while they are closed', () => {
-    // The menus suppress painting, not semantics: an action must stay findable by
-    // its accessible name, which is how the browser suites check permissions.
+  it('mounts a graph card menu only while it is open', () => {
+    // `hidden` lost to `.menu-popover { display: flex }`, so a "closed" menu
+    // still painted over the plot, took clicks and sat in the tab order. The
+    // contract is now conditional mounting: no box, no focus stop and no
+    // accessibility-tree entry unless the menu is actually open.
     const menu = read('components/ui/IconMenu.tsx')
-    expect(menu).toContain('hidden={!open}')
+    expect(menu).not.toContain('hidden={!open}')
+    expect(menu).toContain('{open')
+    expect(menu).toContain('createPortal')
     expect(menu).toContain('aria-haspopup="menu"')
+    expect(menu).toContain('aria-expanded={open}')
     expect(menu).toContain("event.key === 'Escape'")
+    expect(menu).toContain("document.addEventListener('pointerdown', onPointerDown, true)")
     expect(menu).toContain('role="menuitem"')
+    // Portalled above the expanded view's 2000, clamped in the viewport.
+    expect(read('App.css')).toContain('--z-menu: 2100')
   })
 })

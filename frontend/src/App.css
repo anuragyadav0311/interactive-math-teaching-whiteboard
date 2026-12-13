@@ -87,6 +87,9 @@
   --dur-fast: 120ms;
   --dur-base: 200ms;
   --dur-slow: 320ms;
+  /* Contextual menus are portalled to the body, so they must sit above the
+     expanded graph view (2000) and every card stacking context. */
+  --z-menu: 2100;
   color-scheme: light;
 }
 
@@ -1093,9 +1096,12 @@
 
 /* Contextual menu: the shared popover used where a control row would
    otherwise grow past the card it belongs to. */
+/* Portalled to the body and positioned in viewport coordinates by IconMenu,
+   which also clamps it inside the window and flips it above the trigger when
+   there is no room below. Only open menus exist in the DOM at all. */
 .menu-popover {
-  position: absolute;
-  z-index: 40;
+  position: fixed;
+  z-index: var(--z-menu);
   min-inline-size: 196px;
   display: flex;
   flex-direction: column;
@@ -1105,14 +1111,6 @@
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-popover);
-}
-
-.menu-popover.align-end {
-  inset-inline-end: 0;
-}
-
-.menu-popover.align-start {
-  inset-inline-start: 0;
 }
 
 .menu-slot {
@@ -3592,7 +3590,10 @@ body .welcome-screen-decor-hint {
   flex: 1 1 auto;
   min-height: 0;
   border-radius: 8px;
-  overflow: hidden;
+  /* Not a clipping box: the math-tools popover is docked in here and is taller
+     than a short card, so clipping cut its lower readouts at every width. The
+     plot below clips itself and keeps the frame's rounded corners. */
+  overflow: visible;
   border: 1px solid var(--border-soft);
 }
 
@@ -3600,6 +3601,8 @@ body .welcome-screen-decor-hint {
   position: relative;
   width: 100%;
   height: 100%;
+  border-radius: 7px;
+  overflow: hidden;
 }
 
 .graph-canvas.is-interactive {
@@ -5417,7 +5420,8 @@ body .welcome-screen-decor-hint {
   z-index: 6;
   width: min(240px, calc(100% - 96px));
   /* A popover, not a scroll box: on a short phone card a capped panel hides
-     every readout below the fold, so it grows past the card instead. */
+     every readout below the fold, so it grows past the card instead — which is
+     why `.graph-card-body` does not clip its children. */
   max-height: none;
   padding: 10px 12px 12px;
   border: 1px solid var(--line-strong, #d4d8e1);

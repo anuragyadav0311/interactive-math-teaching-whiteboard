@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
-import { TOOL_HELPERS } from './lib/pageHelpers.mjs'
+import { TOOL_HELPERS, clickCardMenu } from './lib/pageHelpers.mjs'
 import { apiRequest } from './lib/stack.mjs'
 
 const card = '[data-graph3d-card]'
@@ -15,6 +15,11 @@ const element = (selector) => `document.querySelector(${JSON.stringify(selector)
 async function button(page, label, scope = 'body') {
   const match = `[...${element(scope)}.querySelectorAll('button')].find((button) =>
     button.textContent.trim() === ${JSON.stringify(label)} || button.getAttribute('aria-label') === ${JSON.stringify(label)})`
+  // Card actions live in the overflow menu, which exists only while open.
+  if (scope === card && !(await page.evaluate(`Boolean(${match})`))) {
+    await clickCardMenu(page, label)
+    return
+  }
   await page.waitFor(`Boolean((${match}) && !(${match}).disabled)`, { label })
   await page.evaluate(`(${match}).click()`)
 }

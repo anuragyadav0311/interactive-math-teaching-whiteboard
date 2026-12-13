@@ -15,6 +15,7 @@ import {
   worldPerPixel,
   zoom,
 } from './camera.ts'
+import { orbitRadiansPerPixel } from '../graph/wheel.ts'
 import type { SceneCamera } from './spec.ts'
 
 /**
@@ -324,5 +325,26 @@ describe('wheelZoomFactor', () => {
   it('caps a single event so a flung page-scroll cannot cross the whole range', () => {
     expect(wheelZoomFactor(5000)).toBeCloseTo(wheelZoomFactor(400), 10)
     expect(wheelZoomFactor(-5000)).toBeCloseTo(wheelZoomFactor(-400), 10)
+  })
+})
+
+describe('orbitRadiansPerPixel', () => {
+  it('turns the camera by the same angle for a drag across any large card', () => {
+    // The rate is a fraction of the viewport: a full-width drag on a 400 px
+    // card and on a 1200 px expanded card must orbit the same 216°.
+    const small = orbitRadiansPerPixel(400) * 400
+    const large = orbitRadiansPerPixel(1200) * 1200
+    expect(small).toBeCloseTo(large, 10)
+    expect(small).toBeCloseTo(Math.PI * 1.2, 10)
+  })
+
+  it('floors the rate so a very narrow card does not spin away', () => {
+    expect(orbitRadiansPerPixel(120)).toBeCloseTo(orbitRadiansPerPixel(240), 10)
+    expect(orbitRadiansPerPixel(120)).toBeGreaterThan(orbitRadiansPerPixel(600))
+  })
+
+  it('is gentler than the old fixed 0.01 rad/px on a normal card', () => {
+    expect(orbitRadiansPerPixel(480)).toBeLessThan(0.01)
+    expect(orbitRadiansPerPixel(480) * 100).toBeCloseTo((Math.PI * 1.2 * 100) / 480, 10)
   })
 })

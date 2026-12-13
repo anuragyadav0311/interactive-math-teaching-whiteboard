@@ -97,8 +97,11 @@ export function createCurve(
 
 export function defaultPlacement(index: number): GraphPlacement {
   // Cascade new cards so two graphs never land exactly on top of each other.
+  // The left margin clears Excalidraw's floating toolbar island (about 200 px):
+  // placement is now the card's true scene position, so a card at x=120 would
+  // open with its left edge — and the first part of its plot — under the chrome.
   const step = (index % 6) * 28
-  return { x: 120 + step, y: 90 + step, width: 480, height: 360, zIndex: 10 + index }
+  return { x: 232 + step, y: 96 + step, width: 480, height: 360, zIndex: 10 + index }
 }
 
 export interface CreateGraphOptions {

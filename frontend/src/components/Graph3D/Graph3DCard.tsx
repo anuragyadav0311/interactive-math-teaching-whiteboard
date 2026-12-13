@@ -3,7 +3,8 @@ import type { ScenePointer } from '../../graph3d/annotations3d.ts'
 import type { SceneAnnotation, SceneAnnotationDraft } from '../../types/graph.ts'
 import type { SceneStats } from '../../graph3d/renderTypes.ts'
 import { useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { clampCardSize, useCardDrag } from '../../graph/cardPlacement.ts'
 import { classifyView } from '../../graph3d/camera.ts'
 import type { SliceCurve } from '../../graph3d/crossSection.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
@@ -87,9 +88,8 @@ interface Graph3DCardProps {
 }
 
 function clampSize(value: number, minimum: number): number {
-  return Math.max(minimum, Math.round(value))
+  return clampCardSize(value, minimum)
 }
-
 export function Graph3DCard({
   spec,
   selected,
@@ -119,16 +119,17 @@ export function Graph3DCard({
 }: Graph3DCardProps) {
   const [annotationsOpen, setAnnotationsOpen] = useState(false)
   const controls = useRef<Graph3DControls | null>(null)
-  const dragRef = useRef<{
-    mode: 'move' | 'resize'
-    startClientX: number
-    startClientY: number
-    originX: number
-    originY: number
-    originWidth: number
-    originHeight: number
-    last: { x: number; y: number; width: number; height: number }
-  } | null>(null)
+  const drag = useCardDrag({
+    id: spec.id,
+    placement: spec.placement,
+    zoom,
+    canWrite,
+    minWidth: MIN_WIDTH,
+    minHeight: MIN_HEIGHT,
+    onSelect,
+    onPreview: onPreviewPlacement,
+    onCommit: onCommitPlacement,
+  })
 
   const [localCamera, setLocalCamera] = useState<SceneCamera>(spec.definition.camera)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -174,64 +175,6 @@ export function Graph3DCard({
    * the effect that applies them.
    */
   const camera = !detached && remoteCamera ? remoteCamera.camera : localCamera
-
-  const startDrag = (event: ReactPointerEvent<HTMLElement>, mode: 'move' | 'resize') => {
-    if (!canWrite) return
-    event.stopPropagation()
-    event.preventDefault()
-    onSelect(spec.id)
-    ;(event.target as HTMLElement).setPointerCapture?.(event.pointerId)
-    dragRef.current = {
-      mode,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      originX: spec.placement.x,
-      originY: spec.placement.y,
-      originWidth: spec.placement.width,
-      originHeight: spec.placement.height,
-      last: {
-        x: spec.placement.x,
-        y: spec.placement.y,
-        width: spec.placement.width,
-        height: spec.placement.height,
-      },
-    }
-  }
-
-  const moveDrag = (event: ReactPointerEvent<HTMLElement>) => {
-    const drag = dragRef.current
-    if (!drag) return
-    const scale = zoom > 0 ? zoom : 1
-    const dx = (event.clientX - drag.startClientX) / scale
-    const dy = (event.clientY - drag.startClientY) / scale
-
-    const next =
-      drag.mode === 'move'
-        ? { ...drag.last, x: Math.round(drag.originX + dx), y: Math.round(drag.originY + dy) }
-        : {
-            ...drag.last,
-            width: clampSize(drag.originWidth + dx, MIN_WIDTH),
-            height: clampSize(drag.originHeight + dy, MIN_HEIGHT),
-          }
-
-    if (
-      next.x === drag.last.x &&
-      next.y === drag.last.y &&
-      next.width === drag.last.width &&
-      next.height === drag.last.height
-    ) {
-      return
-    }
-    drag.last = next
-    onPreviewPlacement(spec.id, next)
-  }
-
-  const finishDrag = () => {
-    const drag = dragRef.current
-    if (!drag) return
-    dragRef.current = null
-    onCommitPlacement(spec.id, drag.last)
-  }
 
   const nudge = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (!canWrite) return
@@ -279,10 +222,10 @@ export function Graph3DCard({
     <article
       className={`graph-card graph3d-card${selected ? ' is-selected' : ''}${canWrite ? '' : ' is-readonly'}${expanded ? ' is-expanded' : ''}`}
       style={{
-        left: spec.placement.x,
-        top: spec.placement.y,
         width: spec.placement.width,
         height: spec.placement.height,
+        transform: `scale(${zoom > 0 ? zoom : 1})`,
+        transformOrigin: 'top left',
         zIndex: spec.placement.zIndex,
       }}
       data-graph3d-card={spec.id}
@@ -305,10 +248,11 @@ export function Graph3DCard({
           type="button"
           className="graph-drag-handle"
           aria-label={`Move 3D graph ${summary}. Use arrow keys to nudge.`}
-          onPointerDown={(event) => startDrag(event, 'move')}
-          onPointerMove={moveDrag}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
+          onPointerDown={(event) => drag.start(event, 'move')}
+          onPointerMove={drag.move}
+          onPointerUp={drag.finish}
+          onPointerCancel={drag.cancel}
+          onLostPointerCapture={drag.cancel}
           onKeyDown={nudge}
         >
           <Icon name="grip" size={13} />
@@ -505,6 +449,7 @@ export function Graph3DCard({
       <div className={`graph3d-body${slices.length > 0 ? ' has-cross' : ''}`} data-graph3d-body>
         <Graph3DCanvas
           ref={controls}
+          boardZoom={zoom}
           definition={spec.definition}
           renderAnnotations={(viewport) => (
             <Graph3DAnnotationLayer sceneId={spec.id} definition={spec.definition} camera={camera}
@@ -626,10 +571,11 @@ export function Graph3DCard({
           type="button"
           className="graph-resize-handle"
           aria-label="Resize 3D graph. Use arrow keys with Shift to resize."
-          onPointerDown={(event) => startDrag(event, 'resize')}
-          onPointerMove={moveDrag}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
+          onPointerDown={(event) => drag.start(event, 'resize')}
+          onPointerMove={drag.move}
+          onPointerUp={drag.finish}
+          onPointerCancel={drag.cancel}
+          onLostPointerCapture={drag.cancel}
           onKeyDown={resizeByKeys}
         />
       )}
