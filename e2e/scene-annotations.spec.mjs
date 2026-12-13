@@ -496,10 +496,21 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     }
     report.check('orbit reprojects surface ink while the screen stroke stays fixed', await host.evaluate(path(screen)) === screenBefore)
     const beforeParameter = await host.evaluate(path(surface))
+    // M8.P2: the 3D parameter slider lives in the inspector's Math category,
+    // opened from the card's overflow menu.
+    await button(host, 'Math tools', card)
+    await host.waitFor(`document.querySelector('[aria-label="Parameter a"]') !== null`, {
+      label: 'the 3D parameter slider in the inspector',
+    })
     await field(host, '[aria-label="Parameter a"]', '2')
     await host.evaluate(`${element('[aria-label="Parameter a"]')}.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'ArrowRight' }))`)
     await host.waitFor(`${path(surface)} && ${path(surface)} !== ${JSON.stringify(beforeParameter)}`, { label: 'surface stroke follows the parameter' })
     report.check('valid parameter changes move the attached stroke', true)
+    // Dismiss the inspector again: the gestures below start at the canvas edge.
+    await host.key('Escape')
+    await host.waitFor(`document.querySelector('[aria-label="Parameter a"]') === null`, {
+      label: 'the 3D inspector dismissed after the parameter change',
+    })
 
     await button(host, 'Top view', card)
     await mode(host, 'Attach to surface', 'Pen')

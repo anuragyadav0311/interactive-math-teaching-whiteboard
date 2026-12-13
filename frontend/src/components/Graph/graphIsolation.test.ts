@@ -117,7 +117,7 @@ describe('graph editing is a board action, not a second mode', () => {
   it('does not introduce a separate graph toolbar', () => {
     // The graph action lives in the one mathematics island, beside equations.
     const graphIndex = toolbar.indexOf('aria-label="Add graph"')
-    const equationIndex = toolbar.indexOf('aria-label="+ Equation"')
+    const equationIndex = toolbar.indexOf('aria-label="Insert equation"')
     expect(graphIndex).toBeGreaterThan(-1)
     expect(equationIndex).toBeGreaterThan(-1)
     expect(Math.abs(graphIndex - equationIndex)).toBeLessThan(2000)

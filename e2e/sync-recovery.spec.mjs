@@ -189,8 +189,23 @@ function plotCentre(page) {
  * actually shows afterwards, which is what the assertions compare against.
  */
 async function setParameter(page, target) {
+  // M8.P2: the slider lives in the docked inspector's Math category, not on the
+  // card, so open it from the card's Math tools button the first time.
+  await page.evaluate(`(() => {
+    if (document.querySelector('.workspace-inspector input[type=range]')) return true
+    const button = document.querySelector('[data-graph-id] button[aria-label="Math tools"]')
+    if (button) button.click()
+    return true
+  })()`)
+  await page.waitFor(
+    'document.querySelector(".workspace-inspector input[type=range]") !== null',
+    { label: 'the parameter slider in the inspector' },
+  )
+  // The dock slides in; measure the slider only once it has settled, or the
+  // press lands where the thumb was a frame ago.
+  await sleep(400)
   const slider = await page.evaluate(`(() => {
-    const node = document.querySelector('[data-graph-id] input[type=range]')
+    const node = document.querySelector('.workspace-inspector input[type=range]')
     if (!node) return null
     const box = node.getBoundingClientRect()
     return {

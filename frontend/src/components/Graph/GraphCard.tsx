@@ -1,9 +1,13 @@
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import {
+  useEffect,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
+import { createPortal } from 'react-dom'
+import { InspectorFrame } from '../Inspector/InspectorFrame.tsx'
+import { useInspector } from '../Inspector/inspectorContext.tsx'
 import { clampCardSize, useCardDrag } from '../../graph/cardPlacement.ts'
 import { visibleRuns } from '../../graph/clip.ts'
 import { fitViewToContent } from '../../graph/fit.ts'
@@ -16,12 +20,12 @@ import type {
   AnnotationDraft,
   GraphAnnotation,
   GraphConstruction,
-  GraphParameter,
   GraphSpec,
   GraphView,
 } from '../../types/graph.ts'
 import type { HighlightStroke } from '../../types/board.ts'
 import { GraphAnnotationLayer } from './GraphAnnotationLayer.tsx'
+import { GraphParameterControls } from './GraphParameterControls.tsx'
 import { GraphCanvas } from './GraphCanvas.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import {
@@ -181,10 +185,31 @@ export function GraphCard({
     sceneSize ?? { width: spec.placement.width, height: spec.placement.height },
   )
   const [selectedMarkId, setSelectedMarkId] = useState<string | null>(null)
-  const [mathOpen, setMathOpen] = useState(false)
+  /*
+    The card no longer carries the maths panel: the workspace inspector owns it,
+    docked beside the board, so a card shows mathematics instead of a popover
+    over its own plot. Opening the card's maths control asks the inspector for
+    the Math category; closing the inspector closes the maths state with it.
+  */
+  const inspector = useInspector()
+  const [inspectorTab, setInspectorTab] = useState<'style' | 'math' | 'view'>('math')
+  const graphKey = `graph:${spec.id}`
+  const inspectorOpen = inspector.request?.key === graphKey
+  const mathOpen = inspectorOpen && inspectorTab === 'math'
+  const setMathOpen = (next: boolean | ((open: boolean) => boolean)) => {
+    const value = typeof next === 'function' ? next(mathOpen) : next
+    if (value) {
+      setInspectorTab('math')
+      inspector.open({ key: graphKey, kind: 'graph-2d', title: summary, focusOnOpen: false })
+    } else if (inspectorOpen) {
+      inspector.close()
+    }
+  }
   const [selectedConstructionId, setSelectedConstructionId] = useState<string | null>(null)
   const selectedMark = annotations.find((mark) => mark.id === selectedMarkId)
   const canManageSelected = selectedMark && annotationEditing.canManage(selectedMark)
+  const markKey = selectedMark ? `mark:${selectedMark.id}` : null
+  const markInspectorOpen = markKey !== null && inspector.request?.key === markKey
 
   const graphTool = annotationToolFor(tool)
   const onGraph = attachment2D === 'graph' && graphTool !== null
@@ -198,6 +223,22 @@ export function GraphCard({
   const annotationMode = durableDrawing || highlighting || laserOnGraph
   const interactiveCanvas = canWrite && !annotationMode && !boardDrawing
   const layerTool = graphTool ?? 'select'
+  /*
+    Selecting a mark opens its inspector once. It does not take focus — the
+    teacher's finger is on the mark — and dismissing the panel clears the
+    selection instead of leaving a hidden object selected.
+  */
+  useEffect(() => {
+    if (!markKey || !selectedMark || !canManageSelected) return
+    if (inspector.request?.key === markKey) return
+    if (!(onGraph && tool === 'select' && canWrite)) return
+    inspector.open({
+      key: markKey,
+      kind: 'annotation',
+      title: 'Selected annotation',
+      focusOnOpen: false,
+    })
+  }, [markKey, selectedMark, canManageSelected, onGraph, tool, canWrite, inspector])
   const annotationColor = sharedColor
   const annotationWidth = sharedWidth
 
@@ -566,22 +607,127 @@ export function GraphCard({
           </div>
         ) : null}
 
-        {canWrite ? (
-          <GraphMathTools
-            spec={spec}
-            open={mathOpen}
-            selectedId={selectedConstructionId}
-            onSelect={setSelectedConstructionId}
-            onPreview={(list) => onPreviewConstructions(spec.id, list)}
-            onCommit={(list) => onCommitConstructions(spec.id, list)}
-            onClose={() => setMathOpen(false)}
-          />
-        ) : null}
+        {/*
+          Maths, appearance and window controls live in the workspace inspector,
+          not in a popover over the plot: the card's job is to show mathematics.
+          The panel is portalled into the one docked host, so no second
+          properties panel can open beside it.
+        */}
+        {canWrite && inspectorOpen && inspector.host
+          ? createPortal(
+            <InspectorFrame
+              kind="2D graph"
+              title={summary}
+              tabs={[
+                { id: 'style', label: 'Style' },
+                { id: 'math', label: 'Math' },
+                { id: 'view', label: 'View' },
+              ]}
+              active={inspectorTab}
+              onTab={(id) => setInspectorTab(id as 'style' | 'math' | 'view')}
+              onClose={() => { setMathOpen(false); setSelectedMarkId(null) }}
+            >
+              {inspectorTab === 'style' ? (
+                <>
+                  <p className="workspace-inspector-note">
+                    Curve colours, dashes and visibility travel with the graph definition, so they
+                    are edited beside the expressions rather than in two places.
+                  </p>
+                  {spec.definition.curves.length > 0 ? (
+                    <ul className="graph-legend" aria-label="Plotted functions">
+                      {spec.definition.curves.map((curve) => (
+                        <li key={curve.id} className="graph-legend-item">
+                          <span
+                            className="graph-legend-swatch"
+                            style={{ backgroundColor: curve.style.color, opacity: curve.visible ? 1 : 0.35 }}
+                            aria-hidden="true"
+                          />
+                          <span>{curve.label?.trim() || `y = ${curve.expression}`}</span>
+                          <span className="workspace-inspector-value">
+                            {curve.visible ? `${curve.style.width}px` : 'hidden'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="workspace-inspector-action"
+                    onClick={() => onEdit(spec.id)}
+                  >
+                    <Icon name="pencil" size={14} />
+                    Edit curves and colours
+                  </button>
+                </>
+              ) : null}
+              {inspectorTab === 'math' ? (
+                <>
+                  <GraphMathTools
+                    spec={spec}
+                    open={mathOpen}
+                    docked
+                    selectedId={selectedConstructionId}
+                    onSelect={setSelectedConstructionId}
+                    onPreview={(list) => onPreviewConstructions(spec.id, list)}
+                    onCommit={(list) => onCommitConstructions(spec.id, list)}
+                    onClose={() => setMathOpen(false)}
+                  />
+                  <GraphParameterControls
+                    parameters={parameters}
+                    onChange={(parameter, value) => onPreviewParameter(spec.id, parameter.name, value)}
+                    onCommit={(parameter, value) => onCommitParameter(spec.id, parameter.name, value)}
+                  />
+                </>
+              ) : null}
+              {inspectorTab === 'view' ? (
+                <div className="graph-inspector-view">
+                  <p className="workspace-inspector-note">
+                    {viewRangeMode(spec.view) === 'fixed'
+                      ? 'This window is fixed by its bounds. Change them in the graph editor.'
+                      : 'The window follows the curves unless the graph pins it. Panning and pinching change it.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="workspace-inspector-action"
+                    disabled={viewRangeMode(spec.view) === 'fixed'}
+                    onClick={fitToCurves}
+                  >
+                    <Icon name="fit" size={14} />
+                    Fit to curves
+                  </button>
+                </div>
+              ) : null}
+            </InspectorFrame>,
+            inspector.host,
+          )
+          : null}
+
+        {markInspectorOpen && selectedMark && canManageSelected && inspector.host
+          ? createPortal(
+            <InspectorFrame
+              kind="Annotation"
+              title={selectedMark.text?.trim() || 'Selected annotation'}
+              tabs={[{ id: 'annotation', label: 'Annotation' }]}
+              active="annotation"
+              onTab={() => undefined}
+              onClose={() => { setSelectedMarkId(null); inspector.close() }}
+            >
+              <AnnotationSelectionEditor
+                key={selectedMark.id}
+                mark={selectedMark}
+                pending={annotationEditing.isPending(selectedMark.id)}
+                onEdit={annotationEditing.edit}
+                onDelete={() => onEraseAnnotation(selectedMark.id)}
+              />
+            </InspectorFrame>,
+            inspector.host,
+          )
+          : null}
 
         <GraphCanvas
           spec={spec}
           width={spec.placement.width}
-          height={spec.placement.height - (parameters.length > 0 && canWrite ? 96 : 76)}
+          height={spec.placement.height - 76}
           onSceneSize={setSceneSize}
           interactive={interactiveCanvas}
           // Inspection is read-only, so a viewer keeps it: their card is
@@ -648,16 +794,6 @@ export function GraphCard({
         />
       </div>
 
-      {canWrite && tool === 'select' && canManageSelected && (
-        <AnnotationSelectionEditor
-          key={selectedMark.id}
-          mark={selectedMark}
-          pending={annotationEditing.isPending(selectedMark.id)}
-          onEdit={annotationEditing.edit}
-          onDelete={() => onEraseAnnotation(selectedMark.id)}
-        />
-      )}
-
       <GraphConstructionReadouts spec={spec} />
 
       {spec.view.showLegend && spec.definition.curves.length > 0 ? (
@@ -678,19 +814,6 @@ export function GraphCard({
               </li>
             ))}
         </ul>
-      ) : null}
-
-      {canWrite && parameters.length > 0 ? (
-        <div className="graph-parameters" role="group" aria-label="Graph parameters">
-          {parameters.map((parameter) => (
-            <ParameterControl
-              key={parameter.name}
-              parameter={parameter}
-              onChange={(value) => onPreviewParameter(spec.id, parameter.name, value)}
-              onCommit={(value) => onCommitParameter(spec.id, parameter.name, value)}
-            />
-          ))}
-        </div>
       ) : null}
 
       {canWrite ? (
@@ -722,73 +845,6 @@ export function GraphCard({
     </ExpandedView>
   ) : card
 }
-
-interface ParameterControlProps {
-  parameter: GraphParameter
-  onChange: (value: number) => void
-  onCommit: (value: number) => void
-}
-
-/**
- * A slider only when the spec defines a range.
- *
- * M7.4 forbids inventing a range: if `min`/`max` are absent the control is a
- * number input, so a teacher is never handed a made-up domain that would
- * silently clamp their parameter.
- */
-function ParameterControl({ parameter, onChange, onCommit }: ParameterControlProps) {
-  const hasRange =
-    typeof parameter.min === 'number' &&
-    typeof parameter.max === 'number' &&
-    parameter.min < parameter.max
-  const step = parameter.step && parameter.step > 0 ? parameter.step : hasRange ? (parameter.max! - parameter.min!) / 100 : 0.1
-  const inputId = `param-${parameter.name}`
-
-  if (!hasRange) {
-    return (
-      <label className="graph-parameter" htmlFor={inputId}>
-        <span className="graph-parameter-name">{parameter.name}</span>
-        <input
-          id={inputId}
-          className="graph-parameter-number"
-          type="number"
-          step={step}
-          value={Number.isFinite(parameter.value) ? parameter.value : 0}
-          onChange={(event) => {
-            const value = Number(event.target.value)
-            if (Number.isFinite(value)) onCommit(value)
-          }}
-        />
-      </label>
-    )
-  }
-
-  return (
-    <label className="graph-parameter" htmlFor={inputId}>
-      <span className="graph-parameter-name">{parameter.name}</span>
-      <input
-        id={inputId}
-        className="graph-parameter-slider"
-        type="range"
-        min={parameter.min}
-        max={parameter.max}
-        step={step}
-        value={Math.min(parameter.max!, Math.max(parameter.min!, parameter.value))}
-        // `input` gives live feedback while the handle moves. React maps
-        // `onChange` for a range input to the native `input` event, so this
-        // fires on every step of a drag; the page coalesces those into one
-        // write per gesture, which is where the revision is bumped.
-        onInput={(event) => onChange(Number((event.target as HTMLInputElement).value))}
-        onChange={(event) => onCommit(Number(event.target.value))}
-        aria-valuetext={`${parameter.name} = ${parameter.value}`}
-      />
-      <output className="graph-parameter-value" htmlFor={inputId}>
-        {Number(parameter.value.toFixed(4))}
-      </output>
-    </label>
-  )
-}
-
 
 function AnnotationSelectionEditor({
   mark, pending, onEdit, onDelete,

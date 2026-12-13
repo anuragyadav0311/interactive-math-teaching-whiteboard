@@ -285,6 +285,25 @@ async function framesAdvance(page, target, timeoutMs = 4000) {
   return last
 }
 
+/**
+ * M8.P2: open the docked inspector on its View category, where writers read the
+ * cross-section panel. Idempotent.
+ */
+async function openViewInspector(page) {
+  await clickCardMenu(page, 'Math tools')
+  await page.evaluate(`(() => {
+    const tab = Array.from(document.querySelectorAll('.workspace-inspector-tabs [role="tab"]')).find(
+      (element) => element.textContent?.trim() === 'View',
+    )
+    if (tab) tab.click()
+    return true
+  })()`)
+  await page.waitFor('document.querySelector("[data-graph3d-cross]") !== null', {
+    label: 'the cross-section panel in the inspector',
+    timeoutMs: 15_000,
+  })
+}
+
 async function click(page, point) {
   await page.send('Input.dispatchMouseEvent', {
     type: 'mousePressed',
@@ -663,10 +682,16 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   // The brief's §3: changing a parameter updates the graph without recreating its
   // identity. The slider is the path a teacher actually uses, so it is the one
   // tested — and the identity check is the card id, not a coincidence of layout.
+  // M8.P2: the sliders live in the docked inspector's Math category, reached
+  // from the card's overflow menu.
+  await clickCardMenu(page, 'Math tools')
+  await page.waitFor(`document.querySelector('[aria-label="Parameter a"]') !== null`, {
+    label: 'the 3D parameter slider in the inspector',
+  })
   const sliderPresent = await page.evaluate(
     'document.querySelector(\'[aria-label="Parameter a"]\') !== null',
   )
-  report.check('a declared parameter gets a slider', sliderPresent === true, 'slider rendered on the card')
+  report.check('a declared parameter gets a slider', sliderPresent === true, 'slider rendered in the inspector')
 
   const framesBeforeParam = await page.evaluate('window.__frames()')
   const idBeforeParam = await page.evaluate('window.__cards()[0].id')
@@ -708,6 +733,12 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     'both cards still render after the edit',
   )
 
+  // Leave the inspector as the scenario found it, same as the 2D suite.
+  await page.key('Escape')
+  await page.waitFor(`document.querySelector('[aria-label="Parameter a"]') === null`, {
+    label: 'the 3D inspector dismissed after the parameter checks',
+  })
+
   // ---------------------------------------------------- slice planes
   // A cross-section must be the real intersection, so the checks look at the curve
   // that comes out rather than at the controls that asked for it.
@@ -718,10 +749,9 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   await page.evaluate('window.__clickText("Save changes")')
   await page.waitFor('window.__editor() === null', { label: 'the editor to close' })
 
-  await page.waitFor('document.querySelector("[data-graph3d-cross]") !== null', {
-    label: 'the cross-section panel',
-    timeoutMs: 15_000,
-  })
+  // M8.P2: the cross-section panel renders in the inspector's View category
+  // for writers.
+  await openViewInspector(page)
   const cross = await page.evaluate(`
     (() => {
       const panel = document.querySelector('[data-graph3d-cross]')
@@ -1256,6 +1286,9 @@ async function checkMathematicalPicks(page, participant, stack, room, report) {
   await page.waitFor('window.__editor()?.saveDisabled === false', { label: 'the mathematical picking fixture' })
   await page.evaluate('window.__clickText("Save changes")')
   await page.waitFor('window.__editor() === null', { label: 'save the mathematical picking fixture' })
+  // M8.P2: the cross-section panel lives in the inspector's View category for
+  // writers, so open it before reading the fixture section.
+  await openViewInspector(page)
   await page.waitFor('document.querySelector("[data-graph3d-cross] .graph3d-cross-line") !== null', {
     label: 'the host draws the fixture cross-section',
   })

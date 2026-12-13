@@ -213,7 +213,7 @@ window.__g = {
     // being usable, and as the app's equation control being enabled.
     const pen = window.__nativeToolButton('Pen')
     const input = pen ? pen.querySelector('input') : null
-    const equation = window.__islandToolButton('+ Equation')
+    const equation = window.__islandToolButton('Insert equation')
     return Boolean(input && !input.disabled && pen.offsetParent !== null && equation && !equation.disabled)
   },
   leaveAnnotating() {
@@ -1489,13 +1489,12 @@ async function checkBoardTransforms(teacher, report) {
 }
 
 async function checkGraphEquationOverlap(teacher, report) {
-  // M8.R2.1: the equation control is the island's icon button ("+ Equation"
-  // aria-label); the app toolbar's text button it used to be is gone.
+  // M8.P2: the equation control is the rail's sigma icon ("Insert equation").
   await teacher.waitFor(
-    `(() => { const b = document.querySelector('button[aria-label="+ Equation"]'); return b !== null && !b.disabled })()`,
+    `(() => { const b = document.querySelector('button[aria-label="Insert equation"]'); return b !== null && !b.disabled })()`,
     { label: 'the equation control is enabled' },
   )
-  await teacher.evaluate(`document.querySelector('button[aria-label="+ Equation"]').click()`)
+  await teacher.evaluate(`document.querySelector('button[aria-label="Insert equation"]').click()`)
   await teacher.waitFor('document.querySelector("#equation-raw-latex") !== null', { label: 'the equation editor' })
   await teacher.evaluate(`window.__setValue('#equation-raw-latex', 'x^2+1')`)
   await teacher.evaluate('window.__clickText("Add to Board", "dialog[open] button")')

@@ -15,10 +15,11 @@ vi.mock('@excalidraw/excalidraw', () => ({
   }) => ({ x: sceneX, y: sceneY }),
 }))
 import { GraphCard } from './GraphCard.tsx'
+import { GraphParameterControls } from './GraphParameterControls.tsx'
 import { GraphEditor } from './GraphEditor.tsx'
 import { GraphBoardLayer } from './GraphBoardLayer.tsx'
 import { createCurve, createGraphSpec, DEFAULT_VIEW } from '../../graph/spec.ts'
-import type { AnyGraphSpec, GraphSpec } from '../../types/graph.ts'
+import type { AnyGraphSpec, GraphParameter, GraphSpec } from '../../types/graph.ts'
 
 /**
  * Rendering assertions without a browser.
@@ -151,15 +152,17 @@ describe('discontinuities reach the DOM as separate paths', () => {
 })
 
 describe('parameter controls match the specification', () => {
+  // M8.P2 moved the sliders out of the graph card into the docked inspector,
+  // so the contract is on `GraphParameterControls`; the card-level assertion
+  // below only pins that a read-only viewer never sees a slider.
+  function controlsMarkup(parameters: GraphParameter[]): string {
+    return renderToStaticMarkup(
+      h(GraphParameterControls, { parameters, onChange: noop, onCommit: noop }),
+    )
+  }
+
   it('renders a slider with the declared range', () => {
-    const spec = specWith(['a*x^2'], {
-      definition: {
-        ...createGraphSpec().definition,
-        curves: [createCurve(0, 'a*x^2', { id: 'cur_a' })],
-        parameters: [{ name: 'a', value: 1, min: -5, max: 5, step: 0.1 }],
-      },
-    })
-    const markup = cardMarkup(spec, true)
+    const markup = controlsMarkup([{ name: 'a', value: 1, min: -5, max: 5, step: 0.1 }])
     expect(markup).toContain('type="range"')
     expect(markup).toContain('min="-5"')
     expect(markup).toContain('max="5"')
@@ -167,14 +170,7 @@ describe('parameter controls match the specification', () => {
   })
 
   it('does not invent a range when the spec has none', () => {
-    const spec = specWith(['a*x^2'], {
-      definition: {
-        ...createGraphSpec().definition,
-        curves: [createCurve(0, 'a*x^2', { id: 'cur_a' })],
-        parameters: [{ name: 'a', value: 2 }],
-      },
-    })
-    const markup = cardMarkup(spec, true)
+    const markup = controlsMarkup([{ name: 'a', value: 2 }])
     expect(markup).not.toContain('type="range"')
     expect(markup).toContain('type="number"')
   })
@@ -188,6 +184,7 @@ describe('parameter controls match the specification', () => {
       },
     })
     expect(cardMarkup(spec, false)).not.toContain('type="range"')
+    expect(cardMarkup(spec, false)).not.toContain('type="number"')
   })
 })
 

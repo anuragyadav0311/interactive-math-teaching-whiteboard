@@ -13,6 +13,9 @@ import { sceneCaptionLines } from '../../services/scene3dRaster.ts'
 import type { Graph3DControls } from './Graph3DCanvas.tsx'
 import { Graph3DCanvas } from './Graph3DCanvas.tsx'
 import { Graph3DAnnotationLayer } from './Graph3DAnnotationLayer.tsx'
+import { createPortal } from 'react-dom'
+import { InspectorFrame } from '../Inspector/InspectorFrame.tsx'
+import { useInspector } from '../Inspector/inspectorContext.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
 import { SceneMathTools } from './SceneMathTools.tsx'
 import { ExpandedView } from '../ExpandedView.tsx'
@@ -140,7 +143,25 @@ export function Graph3DCard({
       : sceneStats?.issues.includes('numeric-range') ? 'Some coordinates exceed the drawing range.'
       : sceneStats?.emptyObjectIds.length ? 'No drawable samples found for an object in this scene.' : null)
   const [slices, setSlices] = useState<SliceCurve[]>([])
-  const [mathOpen, setMathOpen] = useState(false)
+  /*
+    The scene's maths and cross-section settings live in the one workspace
+    inspector, so the card keeps its plot, camera and playback, and a teacher's
+    controls never sit on top of the surface they are studying.
+  */
+  const inspector = useInspector()
+  const [inspectorTab, setInspectorTab] = useState<'math' | 'view'>('math')
+  const sceneKey = `scene:${spec.id}`
+  const inspectorOpen = inspector.request?.key === sceneKey
+  const mathOpen = inspectorOpen && inspectorTab === 'math'
+  const setMathOpen = (next: boolean | ((open: boolean) => boolean)) => {
+    const value = typeof next === 'function' ? next(mathOpen) : next
+    if (value) {
+      setInspectorTab('math')
+      inspector.open({ key: sceneKey, kind: 'graph-3d', title: summary, focusOnOpen: false })
+    } else if (inspectorOpen) {
+      inspector.close()
+    }
+  }
   const [selectedSliceId, setSelectedSliceId] = useState<string | null>(null)
   const [constructionReadouts, setConstructionReadouts] = useState<readonly ConstructionReadout[]>([])
   const [parameterPreview, setParameterPreview] = useState(false)
@@ -446,7 +467,7 @@ export function Graph3DCard({
         </div>
       </header>
 
-      <div className={`graph3d-body${slices.length > 0 ? ' has-cross' : ''}`} data-graph3d-body>
+      <div className={`graph3d-body${!canWrite && slices.length > 0 ? ' has-cross' : ''}`} data-graph3d-body>
         <Graph3DCanvas
           ref={controls}
           boardZoom={zoom}
@@ -477,94 +498,138 @@ export function Graph3DCard({
           onConstructionReadouts={setConstructionReadouts}
           emphasisSliceId={selectedSliceId}
         />
-        {mathOpen && (
-          <SceneMathTools
-            spec={spec}
-            open={mathOpen}
-            readouts={constructionReadouts}
-            canWrite={canWrite}
-            onPreview={(constructions) => onPreviewConstructions(spec.id, constructions)}
-            onCommit={(constructions) => onCommitConstructions(spec.id, constructions)}
-            onClose={() => setMathOpen(false)}
-          />
-        )}
         {geometryMessage && (
           <p className="graph3d-empty" role="status">
             {geometryMessage}
           </p>
         )}
+        {/*
+          A viewer has no inspector (it is write-gated), but a slice is still a
+          result they are meant to read: without this they would see the plane
+          in the scene and nothing of the section it cuts. Writers read the same
+          panel from the inspector's View category.
+        */}
+        {!canWrite && slices.length > 0 ? (
+          <CrossSectionPanel
+            slices={slices}
+            labelFor={(curve) => `${curve.axis} = ${Number(curve.value.toFixed(2))}`}
+            selectedSliceId={selectedSliceId}
+            onSelectSlice={(sliceId) =>
+              setSelectedSliceId((current) => (current === sliceId ? null : sliceId))
+            }
+            range={spec.definition.range}
+            canEdit={false}
+          />
+        ) : null}
       </div>
 
-      {slices.length > 0 && (
-        <CrossSectionPanel
-          slices={slices}
-          // The plane equation is the whole caption: a reader needs to know which
-          // slice they are looking at, and the axis they are *not* seeing.
-          labelFor={(curve) => `${curve.axis} = ${Number(curve.value.toFixed(2))}`}
-          selectedSliceId={selectedSliceId}
-          onSelectSlice={(sliceId) =>
-            setSelectedSliceId((current) => (current === sliceId ? null : sliceId))
-          }
-          range={spec.definition.range}
-          canEdit={canWrite}
-          onPreviewSliceValue={
-            onPreviewSliceValue ? (sliceId, value) => onPreviewSliceValue(spec.id, sliceId, value) : undefined
-          }
-          onCommitSliceValue={
-            onCommitSliceValue ? (sliceId, value) => onCommitSliceValue(spec.id, sliceId, value) : undefined
-          }
-        />
-      )}
-
-      {canWrite && spec.definition.parameters.length > 0 && (
-        <div className="graph3d-parameters" role="group" aria-label="Parameters">
-          {spec.definition.parameters.map((parameter) => {
-            const minimum = parameter.min ?? -5
-            const maximum = parameter.max ?? 5
-            const step = parameter.step ?? 0.1
-            const live = parameter.value
-            return (
-              <label className="graph3d-parameter" key={parameter.name}>
-                <span className="graph3d-parameter-name">{parameter.name}</span>
-                <input
-                  type="range"
-                  min={minimum}
-                  max={maximum}
-                  step={step}
-                  value={live}
-                  aria-label={`Parameter ${parameter.name}`}
-                  onChange={(event) => {
-                    const value = Number(event.target.value)
-                    // Preview only: no revision bump, no network. A drag would
-                    // otherwise emit a write per pixel.
-                    setParameterPreview(true)
-                    onPreviewParameter(spec.id, parameter.name, value)
-                  }}
-                  onPointerUp={(event) => {
-                    setParameterPreview(false)
-                    onCommitParameter(
-                      spec.id,
-                      parameter.name,
-                      Number((event.target as HTMLInputElement).value),
-                    )
-                  }}
-                  onPointerCancel={() => setParameterPreview(false)}
-                  onBlur={() => setParameterPreview(false)}
-                  onKeyUp={(event) => {
-                    setParameterPreview(false)
-                    onCommitParameter(
-                      spec.id,
-                      parameter.name,
-                      Number((event.target as HTMLInputElement).value),
-                    )
-                  }}
+      {canWrite && inspectorOpen && inspector.host
+        ? createPortal(
+          <InspectorFrame
+            kind="3D scene"
+            title={summary}
+            tabs={[
+              { id: 'math', label: 'Math' },
+              { id: 'view', label: 'View' },
+            ]}
+            active={inspectorTab}
+            onTab={(id) => setInspectorTab(id as 'math' | 'view')}
+            onClose={() => setMathOpen(false)}
+          >
+            {inspectorTab === 'math' ? (
+              <>
+                <SceneMathTools
+                  spec={spec}
+                  open
+                  docked
+                  readouts={constructionReadouts}
+                  canWrite={canWrite}
+                  onPreview={(constructions) => onPreviewConstructions(spec.id, constructions)}
+                  onCommit={(constructions) => onCommitConstructions(spec.id, constructions)}
+                  onClose={() => setMathOpen(false)}
                 />
-                <span className="graph3d-parameter-value">{live.toFixed(2)}</span>
-              </label>
-            )
-          })}
-        </div>
-      )}
+                {spec.definition.parameters.length > 0 ? (
+                  <div className="graph3d-parameters" role="group" aria-label="Parameters">
+                    {spec.definition.parameters.map((parameter) => {
+                      const minimum = parameter.min ?? -5
+                      const maximum = parameter.max ?? 5
+                      const step = parameter.step ?? 0.1
+                      const live = parameter.value
+                      return (
+                        <label className="graph3d-parameter" key={parameter.name}>
+                          <span className="graph3d-parameter-name">{parameter.name}</span>
+                          <input
+                            type="range"
+                            min={minimum}
+                            max={maximum}
+                            step={step}
+                            value={live}
+                            aria-label={`Parameter ${parameter.name}`}
+                            onChange={(event) => {
+                              const value = Number(event.target.value)
+                              // Preview only: no revision bump, no network. A drag
+                              // would otherwise emit a write per pixel.
+                              setParameterPreview(true)
+                              onPreviewParameter(spec.id, parameter.name, value)
+                            }}
+                            onPointerUp={(event) => {
+                              setParameterPreview(false)
+                              onCommitParameter(
+                                spec.id,
+                                parameter.name,
+                                Number((event.target as HTMLInputElement).value),
+                              )
+                            }}
+                            onPointerCancel={() => setParameterPreview(false)}
+                            onBlur={() => setParameterPreview(false)}
+                            onKeyUp={(event) => {
+                              setParameterPreview(false)
+                              onCommitParameter(
+                                spec.id,
+                                parameter.name,
+                                Number((event.target as HTMLInputElement).value),
+                              )
+                            }}
+                          />
+                          <span className="graph3d-parameter-value">{live.toFixed(2)}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+            {inspectorTab === 'view' ? (
+              slices.length > 0 ? (
+                <CrossSectionPanel
+                  slices={slices}
+                  // The plane equation is the whole caption: a reader needs to know which
+                  // slice they are looking at, and the axis they are *not* seeing.
+                  labelFor={(curve) => `${curve.axis} = ${Number(curve.value.toFixed(2))}`}
+                  selectedSliceId={selectedSliceId}
+                  onSelectSlice={(sliceId) =>
+                    setSelectedSliceId((current) => (current === sliceId ? null : sliceId))
+                  }
+                  range={spec.definition.range}
+                  canEdit={canWrite}
+                  onPreviewSliceValue={
+                    onPreviewSliceValue ? (sliceId, value) => onPreviewSliceValue(spec.id, sliceId, value) : undefined
+                  }
+                  onCommitSliceValue={
+                    onCommitSliceValue ? (sliceId, value) => onCommitSliceValue(spec.id, sliceId, value) : undefined
+                  }
+                />
+              ) : (
+                <p className="workspace-inspector-note">
+                  No cross-sections yet. Add one under Math · Volume and tangent plane; it appears
+                  here with its plane equation.
+                </p>
+              )
+            ) : null}
+          </InspectorFrame>,
+          inspector.host,
+        )
+        : null}
 
       {canWrite && (
         <button

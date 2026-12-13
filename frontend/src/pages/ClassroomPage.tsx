@@ -32,6 +32,7 @@ import { EquationEditor } from '../components/Equation/EquationEditor.tsx'
 import { GraphEditor } from '../components/Graph/GraphEditor.tsx'
 import { AddGraphDialog } from '../components/Graph/AddGraphDialog.tsx'
 import { BoardMathToolbar } from '../components/Whiteboard/BoardMathToolbar.tsx'
+import { InspectorDock, InspectorProvider } from '../components/Inspector/inspectorContext.tsx'
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
   WhiteboardSyncController,
@@ -238,6 +239,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   })
   // Distraction-free board: the header is hidden and the toolbar floats.
   const [isFocusMode, setIsFocusMode] = useState(false)
+  // Native board selection yields the properties panel to Excalidraw's own.
+  const [nativeSelectionCount, setNativeSelectionCount] = useState(0)
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isPolicyOpen, setIsPolicyOpen] = useState(false)
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
@@ -3120,6 +3123,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` } as React.CSSProperties}
       >
         <main id="main-content" tabIndex={-1} className="classroom-board-column" data-active-tool={tool}>
+          {/* One docked inspector for every app-owned object. The selected card
+              portals its Style, Math and View categories into it, so graph
+              controls never sit on top of the mathematics they edit. */}
+          <InspectorProvider suppressed={nativeSelectionCount > 0}>
+            <InspectorDock />
           {/* The single mathematics island. Excalidraw's `renderTopRightUI` slot
               mounts it inside chrome that pointer mode hides and whose buttons
               do not receive their handlers in this build, so the island lives in
@@ -3132,7 +3140,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                   setTool(next)
                   if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
                 }}
-                canUseLaser={canViewerHighlight}
+                canUseLaser={!canViewerWrite && canViewerHighlight}
                 canHighlight={canViewerHighlight}
                 canWrite={canViewerWrite}
                 canWriteGraphs={canEditGraphObjects && canViewerWrite}
@@ -3239,6 +3247,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               setAnnotationColor(nextColor)
               setAnnotationWidth(nextWidth)
             }}
+            onNativeSelection={setNativeSelectionCount}
             onNoteTarget={noteTarget}
             showClassHighlights={showClassHighlights}
             activeHighlightColor={highlightColor}
@@ -3308,6 +3317,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onPointerUpdate={handlePointerUpdate}
             theme={theme}
           />
+
+          </InspectorProvider>
 
         </main>
 

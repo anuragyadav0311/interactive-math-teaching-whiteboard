@@ -44,6 +44,8 @@ export interface GraphMathToolsProps {
   onPreview: (constructions: GraphConstruction[]) => void
   onCommit: (constructions: GraphConstruction[]) => void
   onClose: () => void
+  /** Rendered in the docked inspector, where it flows under the tabs. */
+  docked?: boolean
 }
 
 function usesBounds(construction: GraphConstruction): construction is GraphConstruction & { from: number; to: number } {
@@ -109,6 +111,7 @@ export function GraphMathTools({
   onPreview,
   onCommit,
   onClose,
+  docked = false,
 }: GraphMathToolsProps) {
   const constructions = constructionsOf(spec)
   const readouts = buildConstructionOverlay(spec).readouts
@@ -131,18 +134,24 @@ export function GraphMathTools({
       || (selected.kind === 'inequality' && selected.relation === 'between'))
 
   return (
-    <section className="graph-math-tools" aria-label="Math tools" data-graph-math={spec.id}>
-      <header className="graph-math-header">
-        <h3>Math tools</h3>
-        <button
-          type="button"
-          className="graph-mini-btn"
-          aria-label="Close math tools"
-          onClick={onClose}
-        >
-          ✕
-        </button>
-      </header>
+    <section
+      className={`graph-math-tools${docked ? ' is-docked' : ''}`}
+      aria-label="Math tools"
+      data-graph-math={spec.id}
+    >
+      {docked ? null : (
+        <header className="graph-math-header">
+          <h3>Math tools</h3>
+          <button
+            type="button"
+            className="graph-mini-btn"
+            aria-label="Close math tools"
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        </header>
+      )}
 
       <div className="graph-math-add" role="group" aria-label="Add a construction">
         {ADD_ORDER.map((kind) => {

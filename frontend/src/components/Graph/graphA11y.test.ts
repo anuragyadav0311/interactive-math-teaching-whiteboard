@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { GraphEditor } from './GraphEditor.tsx'
 import { GraphCard } from './GraphCard.tsx'
+import { GraphParameterControls } from './GraphParameterControls.tsx'
 import { createCurve, createGraphSpec } from '../../graph/spec.ts'
 import type { GraphSpec } from '../../types/graph.ts'
 
@@ -140,17 +141,18 @@ describe('the graph card', () => {
   })
 
   it('gives each parameter slider a label and a value readout', () => {
-    const spec = specWith(['a*x'], {
-      definition: {
-        ...createGraphSpec().definition,
-        curves: [createCurve(0, 'a*x', { id: 'cur_a' })],
+    // M8.P2: the sliders live in the inspector's parameter group, not on the
+    // card, so the labelling contract is asserted on that component.
+    const markup = renderToStaticMarkup(
+      h(GraphParameterControls, {
         parameters: [{ name: 'a', value: 1, min: 0, max: 4, step: 0.5 }],
-      },
-    })
-    const withParameter = cardMarkup(spec)
-    expect(withParameter).toMatch(/<label[^>]*for="param-a"/)
-    expect(withParameter).toContain('id="param-a"')
-    expect(withParameter).toContain('aria-valuetext')
+        onChange: noop,
+        onCommit: noop,
+      }),
+    )
+    expect(markup).toMatch(/<label[^>]*for="param-a"/)
+    expect(markup).toContain('id="param-a"')
+    expect(markup).toContain('aria-valuetext')
   })
 })
 

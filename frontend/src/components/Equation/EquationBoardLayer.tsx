@@ -7,8 +7,14 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
+import { createPortal } from 'react-dom'
 import type { EquationObject } from '../../types/board.ts'
+import { InspectorFrame } from '../Inspector/InspectorFrame.tsx'
+import { useInspector } from '../Inspector/inspectorContext.tsx'
+import { Icon } from '../ui/Icon.tsx'
 import { EquationRenderer } from './EquationRenderer.tsx'
+
+type EquationTab = 'math' | 'style'
 
 interface EquationBoardLayerProps {
   excalidrawAPI: ExcalidrawImperativeAPI | null
@@ -49,6 +55,20 @@ export function EquationBoardLayer({
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [liveAnnouncement, setLiveAnnouncement] = useState('')
   const dragRef = useRef<ActiveDragState | null>(null)
+  const inspector = useInspector()
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [tab, setTab] = useState<EquationTab>('math')
+  const selectedEquation = equations.find((eq) => `equation:${eq.id}` === inspector.request?.key) ?? null
+
+  const selectEquation = (eq: EquationObject) => {
+    setSelectedId(eq.id)
+    setTab('math')
+    inspector.open({
+      key: `equation:${eq.id}`,
+      kind: 'equation',
+      title: `Equation ${eq.latex}`,
+    })
+  }
 
   useEffect(() => {
     if (!excalidrawAPI) return
@@ -185,9 +205,12 @@ export function EquationBoardLayer({
             key={eq.id}
             className={`equation-card ${canWrite ? 'is-editable' : 'is-readonly'} ${
               isDragging ? 'is-dragging' : ''
-            }`}
+            } ${selectedId === eq.id ? 'is-selected' : ''}`}
             style={{
               transform: `translate3d(${pos.x}px, ${pos.y}px, 0) scale(${renderScale})`,
+            }}
+            onPointerDown={(e) => {
+              if (e.button === 0) selectEquation(eq)
             }}
           >
             {canWrite ? (
@@ -252,6 +275,72 @@ export function EquationBoardLayer({
           </div>
         )
       })}
+
+      {selectedEquation && inspector.host
+        ? createPortal(
+          <InspectorFrame
+            kind="Equation"
+            title={selectedEquation.latex}
+            tabs={[
+              { id: 'math', label: 'Math' },
+              { id: 'style', label: 'Style' },
+            ]}
+            active={tab}
+            onTab={(id) => setTab(id as EquationTab)}
+            onClose={() => {
+              setSelectedId(null)
+              inspector.close()
+            }}
+          >
+            {tab === 'math' ? (
+              <>
+                <p className="workspace-inspector-note">
+                  LaTeX source for this equation. Editing keeps its place on the board.
+                </p>
+                <code className="workspace-inspector-code">{selectedEquation.latex}</code>
+                <button
+                  type="button"
+                  className="workspace-inspector-action is-primary"
+                  disabled={!canWrite}
+                  onClick={() => onEditEquation(selectedEquation)}
+                >
+                  <Icon name="pencil" />
+                  Edit equation
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="workspace-inspector-note">
+                  Rendered size <span className="workspace-inspector-value">{Math.round(selectedEquation.scale * 100)}%</span>
+                </p>
+                <div className="workspace-inspector-row">
+                  <button
+                    type="button"
+                    className="workspace-inspector-action"
+                    aria-label="Decrease equation size"
+                    disabled={!canWrite || selectedEquation.scale <= 0.6}
+                    onClick={() => adjustScale(selectedEquation, -0.15)}
+                  >
+                    <Icon name="minus" />
+                    Smaller
+                  </button>
+                  <button
+                    type="button"
+                    className="workspace-inspector-action"
+                    aria-label="Increase equation size"
+                    disabled={!canWrite || selectedEquation.scale >= 3}
+                    onClick={() => adjustScale(selectedEquation, 0.15)}
+                  >
+                    <Icon name="plus" />
+                    Larger
+                  </button>
+                </div>
+              </>
+            )}
+          </InspectorFrame>,
+          inspector.host,
+        )
+        : null}
     </div>
   )
 }

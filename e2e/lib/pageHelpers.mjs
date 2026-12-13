@@ -115,11 +115,12 @@ window.__toolAliases = {
   'Pen': 'Draw',
   'Hand (pan and orbit)': 'Hand',
   '2D Board': 'Selection',
+  'Laser pointer': 'Laser',
 }
 window.__nativeToolButton = function (label) {
   var want = window.__toolAliases[label] || label
   return Array.prototype.slice
-    .call(document.querySelectorAll('.excalidraw .App-toolbar label.ToolIcon'))
+    .call(document.querySelectorAll('.excalidraw label.ToolIcon'))
     .find(function (node) {
       var title = node.getAttribute('title') || ''
       return title === want || title.indexOf(want + ' ') === 0
@@ -136,15 +137,57 @@ window.__toolButton = function (label) {
   if (native) return native.querySelector('input') || native
   return window.__islandToolButton(label)
 }
+window.__openMoreTools = function () {
+  var trigger = Array.prototype.slice
+    .call(document.querySelectorAll('.excalidraw .App-toolbar button'))
+    .find(function (node) {
+      return (node.getAttribute('aria-label') || node.getAttribute('title') || '') === 'More tools'
+    })
+  if (!trigger) return false
+  trigger.click()
+  return true
+}
 window.__clickTool = function (label) {
   var button = window.__toolButton(label)
-  if (!button) return false
-  button.click()
-  return true
+  if (button) {
+    button.click()
+    return true
+  }
+  // Excalidraw 0.18 keeps the laser inside the native "More tools" popover,
+  // whose labels only exist while it is open. M8.P2 removed the app rail's
+  // duplicate laser for writers, so the native route is the real one.
+  if (!window.__openMoreTools()) return false
+  return new Promise(function (resolve) {
+    var deadline = Date.now() + 3000
+    function attempt() {
+      var item = window.__toolButton(label)
+      if (item) {
+        item.click()
+        resolve(true)
+        return
+      }
+      if (Date.now() > deadline) {
+        resolve(false)
+        return
+      }
+      setTimeout(attempt, 50)
+    }
+    attempt()
+  })
 }
 window.__toolPressed = function (label) {
   var button = window.__toolButton(label)
-  return Boolean(button && button.getAttribute('aria-pressed') === 'true')
+  if (button) {
+    // Native island tools are radio inputs; the app island reports aria-pressed.
+    if (button.tagName === 'INPUT') return Boolean(button.checked)
+    return button.getAttribute('aria-pressed') === 'true'
+  }
+  // A tool chosen from the native "More tools" popover unmounts with it; the
+  // app mirrors the native box onto data-active-tool, which stays mounted.
+  var mirrored = { 'Laser pointer': 'laser' }[label]
+  if (!mirrored) return false
+  var board = document.querySelector('[data-active-tool]')
+  return board ? board.getAttribute('data-active-tool') === mirrored : false
 }
 true
 `

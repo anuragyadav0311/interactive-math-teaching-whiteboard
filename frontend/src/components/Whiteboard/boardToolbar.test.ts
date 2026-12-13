@@ -101,7 +101,7 @@ describe('mathematics island inventory', () => {
       'Laser pointer',
       'Highlighter',
       'Add graph',
-      '+ Equation',
+      'Insert equation',
       'Board options',
       'Undo mark',
       'Redo mark',
@@ -127,8 +127,11 @@ describe('mathematics island inventory', () => {
   it('preserves role-based availability', () => {
     const viewer = render({ canWrite: false, canHighlight: false, canUseLaser: false, canWriteGraphs: false })
     expect(viewer).toMatch(/aria-label="Highlighter"[^>]*disabled/)
-    expect(viewer).toMatch(/aria-label="Laser pointer"[^>]*disabled/)
-    expect(viewer).toMatch(/aria-label="\+ Equation"[^>]*disabled/)
+    // A writer points with Excalidraw's own laser, so the rail shows none;
+    // a reader in pointer mode gets the one affordance the vendor hides.
+    expect(viewer).not.toContain('aria-label="Laser pointer"')
+    expect(render({ canUseLaser: true })).toContain('aria-label="Laser pointer"')
+    expect(viewer).toMatch(/aria-label="Insert equation"[^>]*disabled/)
     expect(viewer).toMatch(/aria-label="Add graph"[^>]*disabled/)
     // Clear All is the host's alone, and only when there is something to clear.
     expect(toolbar).toContain('isHostView && totalHighlightCount > 0')

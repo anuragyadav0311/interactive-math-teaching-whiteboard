@@ -13,6 +13,7 @@ import type {
   HighlightStroke,
 } from '../../types/board.ts'
 import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
+import { useInspector } from '../Inspector/inspectorContext.tsx'
 import { GraphBoardLayer } from '../Graph/GraphBoardLayer.tsx'
 import type { Notice } from '../../store/notifications.ts'
 import { boardToolFor, mirroredTool } from '../../tools/drawingTools.ts'
@@ -152,6 +153,9 @@ interface ExcalidrawWrapperProps {
   onNativeStyle: (color: string, width: number) => void
   /** The surface a gesture last touched, so the toolbar's Undo targets it. */
   onNoteTarget: (target: DrawingTarget) => void
+  /** How many native board elements are selected, so the workspace can yield
+      the properties panel to Excalidraw's own while that is true. */
+  onNativeSelection?: (count: number) => void
 }
 
 export default function ExcalidrawWrapper({
@@ -242,6 +246,7 @@ export default function ExcalidrawWrapper({
   annotationWidth,
   onNativeStyle,
   onNoteTarget,
+  onNativeSelection,
 }: ExcalidrawWrapperProps) {
   // Discarding local work is destructive and sits next to two safe buttons, so
   // it takes a second, explicitly labelled click. Arming is keyed to the exact
@@ -321,6 +326,19 @@ export default function ExcalidrawWrapper({
   /** Last style the properties panel reported, so a render without a style
    * change does not churn the shared provider. */
   const nativeStyleRef = useRef({ color: annotationColor, width: annotationWidth })
+  const selectionRef = useRef(0)
+  const inspector = useInspector()
+
+  // An explicit app selection (Math tools, an equation card) wins over a native
+  // one: clear the board selection so Excalidraw's own panel yields and the two
+  // properties panels never compete.
+  useEffect(() => {
+    if (!inspector.request || !excalidrawAPI) return
+    const selected = excalidrawAPI.getAppState().selectedElementIds
+    if (Object.keys(selected).length > 0) {
+      excalidrawAPI.updateScene({ appState: { selectedElementIds: {} } })
+    }
+  }, [inspector.request?.key, excalidrawAPI])
 
   if (lastMirroredToolRef.current !== tool) {
     lastMirroredToolRef.current = tool
@@ -473,6 +491,13 @@ export default function ExcalidrawWrapper({
             renderTopRightUI={(): ReactElement | null => (mathTools ?? null) as ReactElement | null}
             onChange={(elements, state) => {
               adoptNativeTool(state.activeTool.type)
+              // One properties panel at a time: while a board element is
+              // selected the app inspector steps aside for Excalidraw's own.
+              const selectedCount = Object.keys(state.selectedElementIds).length
+              if (selectedCount !== selectionRef.current) {
+                selectionRef.current = selectedCount
+                onNativeSelection?.(selectedCount)
+              }
               // The native properties panel is the pen: its colour and width
               // become the defaults for a graph mark and a scene mark too, so
               // one choice paints the same ink on every surface. Only the tool

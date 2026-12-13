@@ -142,6 +142,9 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
     `${afterDomain ? 'editor closed' : 'editor still open'}; Fit frames the plot at ${label || '?'} for a [-4, 4] domain`,
   )
 
+  // The value readout renders only while the inspector's Math category is open,
+  // so open it before the baseline read.
+  await openMathInspector(teacher)
   const parameterBefore = await paramValue(teacher)
   const parameterChanged = await teacher.evaluate(`
     (() => {
@@ -178,6 +181,18 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
     `parameter ${parameterBefore ?? 'none'} → 3; after undo ${afterUndo ?? 'none'}, ` +
       `after redo ${afterRedo ?? 'none'} (${undid ?? 'no undo control'} / ${redid ?? 'no redo control'})`,
   )
+
+  // Leave the inspector as the scenario found it: later checks measure the
+  // card and the plot without the dock open.
+  await teacher.evaluate(`(() => {
+    if (!document.getElementById('param-a')) return true
+    const button = document.querySelector('[data-graph-id] button[aria-label="Math tools"]')
+    button?.click()
+    return true
+  })()`)
+  await teacher.waitFor('document.getElementById("param-a") === null', {
+    label: 'the inspector dismissed after the parameter checks',
+  })
 
   // ------------------------------------------------------------ move, resize
   const moved = await keyboardNudge(teacher, 'button.graph-drag-handle', 'ArrowRight', 2)
@@ -272,11 +287,29 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
   const restrictedPlot = `(() => {
     const svg = document.querySelector('[data-graph-id] .graph-canvas-svg')
     const clip = svg?.querySelector('clipPath rect')
-    const paths = svg?.querySelectorAll('g[clip-path] path')
-    if (!clip || paths.length !== 2) return false
+    if (!clip) return false
     const width = Number(clip.getAttribute('width'))
-    const ratio = paths[0].getBBox().width / width
-    return ratio > 0.05 && ratio < 0.7 && paths[1].getBBox().width / width > 0.95
+    // All curve paths share one clipped group; a curve is identified by its
+    // stroke colour, and may come back as several runs when it leaves the
+    // fitted y-range (scene.ts emits one path per visible run).
+    const byStroke = new Map()
+    for (const path of svg.querySelectorAll('g[clip-path] path')) {
+      const stroke = path.getAttribute('stroke')
+      if (!stroke) continue
+      const box = path.getBBox()
+      const entry = byStroke.get(stroke) ?? { minX: Infinity, maxX: -Infinity }
+      entry.minX = Math.min(entry.minX, box.x)
+      entry.maxX = Math.max(entry.maxX, box.x + box.width)
+      byStroke.set(stroke, entry)
+    }
+    const extents = [...byStroke.values()]
+      .map((entry) => (entry.maxX - entry.minX) / width)
+      .sort((a, b) => a - b)
+    return (
+      extents.length === 2 &&
+      extents[0] > 0.05 && extents[0] < 0.7 &&
+      extents[1] > 0.95
+    )
   })()`
   await teacher.waitFor(restrictedPlot, { label: 'host geometry obeys only the edited curve restriction' })
   await student.waitFor(restrictedPlot, { label: 'participant receives the same independent bounds' })
@@ -284,6 +317,9 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
 
   const currentHeight = `document.querySelector('[data-graph-id] .graph-canvas-svg g[clip-path] path').getBBox().height`
   const beforeSlider = await student.evaluate(currentHeight)
+  // The page reloaded above, so the inspector is closed again and the slider
+  // lives only behind the Math tools button.
+  await openMathInspector(teacher)
   await teacher.evaluate(`
     (() => {
       const slider = document.getElementById('param-a')
@@ -450,11 +486,31 @@ async function createGraphWithParameters(page) {
   })
 }
 
-/** The rendered value of the first parameter control, or null when there is none. */
+/**
+ * The rendered value of the first parameter control, or null when there is none.
+ */
 function paramValue(page) {
   return page.evaluate(
     "document.querySelector('.graph-parameter-value')?.textContent?.trim() ?? null",
   )
+}
+
+/**
+ * M8.P2: the parameter sliders render in the docked inspector's Math category,
+ * reached through the card header's "Math tools" button. Idempotent — a no-op
+ * when the slider is already on screen, because the button toggles.
+ */
+async function openMathInspector(page) {
+  await page.evaluate(`(() => {
+    if (document.getElementById('param-a')) return true
+    const button = document.querySelector('[data-graph-id] button[aria-label="Math tools"]')
+    if (!button) return false
+    button.click()
+    return true
+  })()`)
+  await page.waitFor('document.getElementById("param-a") !== null', {
+    label: 'the parameter slider in the inspector',
+  })
 }
 
 /**

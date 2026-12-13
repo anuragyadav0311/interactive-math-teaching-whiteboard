@@ -43,6 +43,8 @@ export interface SceneMathToolsProps {
   onPreview: (constructions: SceneConstruction[]) => void
   onCommit: (constructions: SceneConstruction[]) => void
   onClose: () => void
+  /** Rendered in the docked inspector, where it flows under the tabs. */
+  docked?: boolean
 }
 
 function NumberField({
@@ -263,6 +265,7 @@ export function SceneMathTools({
   onPreview,
   onCommit,
   onClose,
+  docked = false,
 }: SceneMathToolsProps) {
   const [openId, setOpenId] = useState<string | null>(null)
   if (!open) return null
@@ -292,13 +295,19 @@ export function SceneMathTools({
   }
 
   return (
-    <section className="graph-math-tools" aria-label="3D math tools" data-scene-math-tools>
-      <header className="graph-math-header">
-        <h3>Math tools</h3>
-        <button type="button" className="graph-mini-btn" aria-label="Close math tools" onClick={onClose}>
-          ✕
-        </button>
-      </header>
+    <section
+      className={`graph-math-tools${docked ? ' is-docked' : ''}`}
+      aria-label="3D math tools"
+      data-scene-math-tools
+    >
+      {docked ? null : (
+        <header className="graph-math-header">
+          <h3>Math tools</h3>
+          <button type="button" className="graph-mini-btn" aria-label="Close math tools" onClick={onClose}>
+            ✕
+          </button>
+        </header>
+      )}
 
       {canWrite && (
         <div className="graph-math-add" role="group" aria-label="Add a construction">

@@ -45,6 +45,10 @@ export type IconName =
   | 'follow'
   | 'pen'
   | 'function'
+  | 'sigma'
+  | 'laser'
+  | 'graph'
+  | 'highlighter'
   | 'pencil'
   | 'palette'
   | 'people'
@@ -202,6 +206,25 @@ const ICONS: Record<IconName, ReactNode> = {
     </>
   ),
   function: <path d="M16 4.8h-2.6a2 2 0 0 0-2 2V19M8.6 11.4h6.2" />,
+  sigma: <path d="M18 5.4H7.4l5.8 6.6-5.8 6.6H18" />,
+  laser: (
+    <>
+      <path d="M4.6 3.6 17.8 10l-5.7 1.5-2.4 5.5z" />
+      <circle cx="17.6" cy="17.6" r="2" fill="currentColor" stroke="none" />
+    </>
+  ),
+  graph: (
+    <>
+      <path d="M4 4v16h16" />
+      <path d="M7 16c2.6-6.4 6.2-7.8 13-6.4" />
+    </>
+  ),
+  highlighter: (
+    <>
+      <path d="m14.6 3.4 5.4 5.4-9.6 9.6-5.9 1.5 1.5-5.9z" />
+      <path d="M4 21.4h8.2" />
+    </>
+  ),
   pencil: (
     <>
       <path d="M4 20.5h4.2L20 8.7a2 2 0 0 0 0-2.8l-1.9-1.9a2 2 0 0 0-2.8 0L3.5 15.8z" />

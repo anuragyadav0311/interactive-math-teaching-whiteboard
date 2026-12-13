@@ -6,25 +6,32 @@
    set on <html> by ThemeProvider. Light values are the original palette.
 --------------------------------------------------------------------------- */
 :root {
-  --app-bg: #f6f7fb;
+  /* M8.P2 palette: a calm workspace, a white surface and one indigo accent.
+     Every pair below is measured: secondary text 5.76:1 on surface, 5.47:1 on
+     workspace, accent text 6.53:1 on surface and 5.56:1 on the selected
+     surface. */
+  --app-bg: #f8f9fc;
   --surface: #ffffff;
-  --surface-muted: #f8fafc;
-  --surface-muted-2: #f1f5f9;
-  --border: #e5e7eb;
-  --border-soft: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text: #111827;
-  --text-strong: #334155;
-  --text-muted: #475569;
-  --text-subtle: #64748b;
-  --accent: #4f46e5;
+  --surface-muted: #f4f6fb;
+  --surface-muted-2: #eef1f8;
+  --border: #e2e5ec;
+  --border-soft: #e9ecf3;
+  --border-strong: #cfd4e0;
+  --text: #171923;
+  --text-strong: #262a36;
+  --text-muted: #4a5162;
+  --text-subtle: #5f6675;
+  --accent: #5146d8;
   /* Filled accent surfaces carry white text, so they stay dark in both themes. */
-  --accent-solid: #4f46e5;
-  --accent-soft: #eef2ff;
-  --accent-soft-2: #e0e7ff;
-  --accent-ink: #3730a3;
-  --accent-ink-2: #4338ca;
-  --accent-border: #c7d2fe;
+  --accent-solid: #5146d8;
+  --accent-soft: #edebfc;
+  --accent-soft-2: #ded9fa;
+  --accent-ink: #3a32a8;
+  --accent-ink-2: #5146d8;
+  --accent-border: #c9c3f5;
+  /* Accent text is its own token: dark mode's lighter accent only reaches
+     4.17:1 on the selected surface, so text swaps to a deeper ink there. */
+  --accent-text: #4b40c9;
   /* Backdrop: the CSS gradient under the canvas, and the veil over it. */
   --backdrop-tint-1: #eaf0ff;
   --backdrop-tint-2: #dbe6ff;
@@ -90,28 +97,46 @@
   /* Contextual menus are portalled to the body, so they must sit above the
      expanded graph view (2000) and every card stacking context. */
   --z-menu: 2100;
+  /* Shared top control rail (M8.P2). The maths extension mirrors the native
+     Excalidraw island: the same 36px control, 8px radius, same elevation, so
+     the two read as one rail rather than two toolbars. */
+  --rail-bg: var(--surface);
+  --rail-border: var(--border);
+  --rail-radius: 8px;
+  --rail-btn: var(--control-md);
+  --rail-pad: 3px;
+  --rail-gap: 2px;
+  --rail-shadow:
+    0 0 1px rgba(15, 23, 42, 0.17),
+    0 1px 3px rgba(15, 23, 42, 0.08),
+    0 7px 14px rgba(15, 23, 42, 0.05);
+  /* One contextual inspector, docked at the start of the board column. */
+  --inspector-width: 304px;
+  --inspector-gap: var(--space-3);
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --app-bg: #0b1120;
-  --surface: #111827;
-  --surface-muted: #0f172a;
-  --surface-muted-2: #1a2333;
-  --border: #1f2937;
-  --border-soft: #273244;
-  --border-strong: #334155;
-  --text: #e5e7eb;
-  --text-strong: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-subtle: #94a3b8;
-  --accent: #818cf8;
-  --accent-solid: #4f46e5;
-  --accent-soft: #1e1b4b;
-  --accent-soft-2: #312e81;
-  --accent-ink: #c7d2fe;
-  --accent-ink-2: #a5b4fc;
-  --accent-border: #3730a3;
+  --app-bg: #111318;
+  --surface: #1b1e26;
+  --surface-muted: #171a21;
+  --surface-muted-2: #232732;
+  --border: #303540;
+  --border-soft: #282d38;
+  --border-strong: #3c4250;
+  --text: #f1f3f8;
+  --text-strong: #d8dce6;
+  --text-muted: #a3aab9;
+  --text-subtle: #a3aab9;
+  --accent: #8b83f6;
+  --accent-solid: #5146d8;
+  --accent-soft: #302c50;
+  --accent-soft-2: #3b3665;
+  --accent-ink: #c9c5fb;
+  --accent-ink-2: #a9a2f9;
+  --accent-border: #4a4478;
+  /* 8.03:1 on the selected surface; the lighter accent is 4.17:1 there. */
+  --accent-text: #c9c5fb;
   --backdrop-tint-1: #1b2450;
   --backdrop-tint-2: #141c3d;
   --backdrop-tint-3: #0e1428;
@@ -1452,31 +1477,44 @@ body .welcome-screen-decor-hint {
   color: var(--ink);
 }
 
-/* M8.R2.1 — one floating toolbar, native style.
+/* M8.P2 — the mathematics rail shares the top band with Excalidraw's island.
  *
- * Excalidraw's own floating toolbar is the primary drawing toolbar. The old
- * full-width app toolbar is gone; the mathematics accessories (highlighter,
- * equations, graphs, attachments, graph history) render in Excalidraw's
- * documented `renderTopRightUI` slot, styled with Excalidraw's own theme
- * variables so the island reads as part of the same floating UI.
+ * `useMathRail` measures the native island and writes two custom properties, so
+ * the rail sits shoulder to shoulder with it without reparenting vendor nodes,
+ * private APIs or vendor selectors inside the vendor tree. The chrome mirrors
+ * the island from app tokens: a 36px control, an 8px radius, one hairline
+ * border and one elevation — never an undefined vendor variable with a white
+ * fallback, which is what made the old toolbar go white in dark mode.
  */
 .math-toolbar {
+  /* The island's own variable names, bound here to app tokens: outside the
+     vendor theme the vendor variable is undefined, and the old white fallback
+     was what turned this rail white in dark mode. Defined, not inherited. */
+  --island-bg-color: var(--rail-bg);
+  --island-border: var(--rail-border);
+  position: relative;
+  z-index: 8;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  max-width: 320px;
+  gap: 2px;
+  inline-size: max-content;
+  max-inline-size: min(440px, calc(100vw - 24px));
+  padding: var(--rail-pad);
+  background: var(--island-bg-color);
+  border: 1px solid var(--island-border);
+  border-radius: var(--rail-radius);
+  box-shadow: var(--rail-shadow);
+  color: var(--text);
+}
+
+.math-toolbar[data-placed='false'] {
+  visibility: hidden;
 }
 
 .math-toolbar-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  background: var(--island-bg-color, var(--bg-elevated, #ffffff));
-  border: 1px solid var(--island-border, var(--border, rgba(0 0 0 / 0.12)));
-  border-radius: 10px;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
-  padding: 4px;
+  gap: var(--rail-gap);
 }
 
 .math-toolbar-btn {
@@ -1484,44 +1522,49 @@ body .welcome-screen-decor-hint {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 34px;
-  block-size: 34px;
+  inline-size: var(--rail-btn);
+  block-size: var(--rail-btn);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
-  color: var(--ink);
+  color: var(--text-muted);
   cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .math-toolbar-btn:hover:not(:disabled) {
-  background: var(--surface-hover, rgb(0 0 0 / 0.05));
+  background: var(--surface-muted-2);
+  color: var(--text);
 }
 
 .math-toolbar-btn:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 
 .math-toolbar-btn:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
 .math-toolbar-btn[aria-pressed='true'] {
-  background: var(--accent-soft, var(--accent));
-  color: var(--accent-ink, var(--ink));
-  border-color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
 }
 
 .math-toolbar-count {
   position: absolute;
-  inset-block-start: -4px;
-  inset-inline-end: -4px;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
   min-inline-size: 15px;
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-contrast, #fff);
-  font: 600 9px/15px var(--font-stack, inherit);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font: 600 9px/13px var(--font-stack);
   text-align: center;
   padding-inline: 3px;
 }
@@ -1529,54 +1572,59 @@ body .welcome-screen-decor-hint {
 .math-toolbar-divider {
   inline-size: 1px;
   block-size: 20px;
-  background: var(--border, rgba(0 0 0 / 0.16));
+  margin-inline: 2px;
+  background: var(--border);
 }
 
 .math-toolbar-chip {
-  border: 1px solid var(--border, rgba(0 0 0 / 0.16));
-  border-radius: 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
   background: transparent;
-  color: var(--ink);
-  font: 500 11px/1 var(--font-stack, inherit);
-  padding: 5px 8px;
+  color: var(--text-muted);
+  font: 500 var(--text-2xs) / 1 var(--font-stack);
+  padding: 6px 8px;
   cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .math-toolbar-chip:hover:not(:disabled) {
-  background: var(--surface-hover, rgb(0 0 0 / 0.05));
+  background: var(--surface-muted-2);
+  color: var(--text);
 }
 
 .math-toolbar-chip:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 
 .math-toolbar-chip:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: 0.4;
 }
+
 .math-toolbar-chip[aria-pressed='true'] {
-  background: var(--accent-soft, var(--accent));
-  border-color: var(--accent);
-  color: var(--accent-ink, var(--ink));
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
 }
 
 .math-toolbar-caption {
-  font: 500 10px/1 var(--font-stack, inherit);
-  letter-spacing: 0.04em;
+  font: 500 var(--text-2xs) / 1 var(--font-stack);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--muted-ink);
+  color: var(--text-subtle);
 }
 
 .math-toolbar-notice {
-  margin: 0;
+  margin: 2px 0 0;
   max-inline-size: 300px;
-  border-radius: 8px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border, rgba(0 0 0 / 0.12));
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.1);
-  color: var(--ink);
-  font: 500 11px/1.45 var(--font-stack, inherit);
+  border-radius: 6px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-soft);
+  color: var(--text-muted);
+  font: 500 var(--text-2xs) / 1.45 var(--font-stack);
   padding: 6px 8px;
 }
 
@@ -1588,13 +1636,22 @@ body .welcome-screen-decor-hint {
   position: absolute;
   inset-block-start: calc(100% + 6px);
   inset-inline-end: 0;
-  min-inline-size: 190px;
-  background: var(--island-bg-color, var(--bg-elevated, #ffffff));
-  border: 1px solid var(--island-border, var(--border, rgba(0 0 0 / 0.12)));
-  border-radius: 10px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  min-inline-size: 200px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
   padding: 4px;
   z-index: 12;
+}
+
+.math-toolbar-popover-label {
+  display: block;
+  padding: 6px 10px 2px;
+  color: var(--text-subtle);
+  font: 600 var(--text-2xs) / 1 var(--font-stack);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .math-toolbar-popover button {
@@ -1603,20 +1660,25 @@ body .welcome-screen-decor-hint {
   text-align: start;
   border: 0;
   background: transparent;
-  color: var(--ink);
-  font: 500 12px/1.4 var(--font-stack, inherit);
+  color: var(--text);
+  font: 500 var(--text-sm) / 1.4 var(--font-stack);
   padding: 8px 10px;
-  border-radius: 7px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
-.math-toolbar-popover button:hover {
-  background: var(--surface-hover, rgb(0 0 0 / 0.05));
+.math-toolbar-popover button:hover:not(:disabled) {
+  background: var(--surface-muted-2);
 }
 
 .math-toolbar-popover button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
+}
+
+.math-toolbar-popover button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .math-toolbar-popover button.is-danger {
@@ -1624,9 +1686,15 @@ body .welcome-screen-decor-hint {
 }
 
 .math-toolbar-context {
-  flex-direction: row;
   flex-wrap: wrap;
   justify-content: flex-end;
+  margin-block-start: 1px;
+  padding-block-start: 5px;
+  border-block-start: 1px solid var(--border-soft);
+}
+
+.math-toolbar[data-compact='true'] .math-toolbar-caption {
+  display: none;
 }
 
 /* Screen-reader announcement of the active tool; visually hidden everywhere. */
@@ -2314,6 +2382,11 @@ body .welcome-screen-decor-hint {
   color: var(--equation-ink);
   border: 1px solid var(--border-strong);
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
+}
+
+.equation-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--selected-surface), 0 6px 20px rgba(15, 23, 42, 0.12);
 }
 
 .equation-card.is-readonly {
@@ -3250,10 +3323,17 @@ body .welcome-screen-decor-hint {
    every width. It is accessories only — the native floating toolbar remains the
    one drawing toolbar — and it stays reachable in pointer mode, where the
    vendor chrome is hidden. */
+/* The rail positions itself against the native island (see `.math-toolbar`), so
+   its wrapper no longer reserves a corner of the board. */
+/* The rail docks inside the board column, anchored to the native island's
+   measured box (`useMathRail`). It belongs to the column, not the viewport, so
+   it clips with the board and moves with the layout. */
 .math-toolbar-standalone {
   position: absolute;
-  inset-block-end: 72px;
-  inset-inline-start: 16px;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 0;
+  block-size: 0;
   z-index: 8;
   pointer-events: none;
 }
@@ -5432,6 +5512,23 @@ body .welcome-screen-decor-hint {
   color: var(--ink, #1f2937);
 }
 
+/* Dock in the workspace inspector: the same controls, in flow under the tabs.
+   Absolute positioning here laid the panel over the parameter sliders it owns,
+   so every slider was unclickable. */
+.graph-math-tools.is-docked {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  inline-size: auto;
+  max-block-size: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+
 .graph-math-header {
   display: flex;
   align-items: center;
@@ -5721,4 +5818,236 @@ body .welcome-screen-decor-hint {
   max-height: none !important;
   margin: 0 !important;
   touch-action: none;
+}
+
+/* ---------------------------------------------------------------------------
+   M8.P2 — one contextual inspector
+   ---------------------------------------------------------------------------
+   Docked at the start of the board column, below the top chrome and clear of
+   the floating drawing toolbar. The selected object owns the content and
+   portals it here, so no second properties panel can compete with it. On a
+   phone it becomes a bottom sheet with the same tabs. */
+
+.workspace-inspector {
+  position: absolute;
+  inset-block-start: 76px;
+  inset-inline-start: 12px;
+  /* Above every board card (z 20-40) so its controls stay clickable, below the
+     portalled menus (z 60) and dialogs (z 100). */
+  z-index: 45;
+  inline-size: var(--inspector-width);
+  max-block-size: calc(100% - 176px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+}
+
+.workspace-inspector[data-open='false'] {
+  display: none;
+}
+
+.workspace-inspector-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-panel);
+  color: var(--text);
+}
+
+.workspace-inspector-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.workspace-inspector-identity {
+  min-inline-size: 0;
+}
+
+.workspace-inspector-kind {
+  margin: 0 0 2px;
+  font: 600 var(--text-2xs) / 1.2 var(--font-stack);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.workspace-inspector-title {
+  margin: 0;
+  font: 600 var(--text-base) / 1.3 var(--font-stack);
+  letter-spacing: -0.01em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.workspace-inspector-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  block-size: 30px;
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.workspace-inspector-close:hover {
+  background: var(--surface-muted-2);
+  color: var(--text);
+}
+
+.workspace-inspector-close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.workspace-inspector-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+
+.workspace-inspector-tab {
+  flex: 1 1 auto;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: 600 var(--text-xs) / 1 var(--font-stack);
+  padding: 7px 10px;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.workspace-inspector-tab:hover {
+  color: var(--text);
+}
+
+.workspace-inspector-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.workspace-inspector-tab[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--accent-text);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+}
+
+.workspace-inspector-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.workspace-inspector-panel > * {
+  max-inline-size: 100%;
+}
+
+.workspace-inspector-note {
+  margin: 0;
+  color: var(--text-subtle);
+  font: 500 var(--text-2xs) / 1.5 var(--font-stack);
+}
+
+.workspace-inspector-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: 600 var(--text-xs) / 1 var(--font-stack);
+  padding-inline: 10px;
+  cursor: pointer;
+}
+
+.workspace-inspector-action:hover {
+  background: var(--surface-muted-2);
+}
+
+.workspace-inspector-action:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.workspace-inspector-action.is-primary {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: #fff;
+}
+
+.workspace-inspector-action.is-primary:hover {
+  filter: brightness(1.06);
+}
+
+.workspace-inspector-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.workspace-inspector-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.workspace-inspector-code {
+  display: block;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface-raised, var(--surface));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-xs);
+  color: var(--text);
+}
+
+@media (max-width: 760px) {
+  .workspace-inspector {
+    position: fixed;
+    inset-inline: 8px;
+    inset-block-end: 8px;
+    inset-block-start: auto;
+    inline-size: auto;
+    max-block-size: 54vh;
+    z-index: 9;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-inspector[data-open='true'] {
+    animation: inspector-in var(--dur-base) var(--ease-out);
+  }
+}
+
+@keyframes inspector-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
