@@ -179,13 +179,70 @@ async function drawLabel(page, text, nx, ny) {
 
 const path = (selector) => `${element(selector + ' path')}?.getAttribute('d')`
 
+/**
+ * Where a committed mark is on the writer's own board, in viewport pixels.
+ *
+ * A writer never renders its own mark optimistically: `handleAddGraphAnnotation`
+ * sends a socket operation and the node exists only once the server echoes it
+ * back, so a participant can show the mark first — a hosted runner spends long
+ * enough in that window that this suite aborted on `null.getBoundingClientRect()`
+ * right after the keyboard undo. Wait (bounded) for the node the evidence is read
+ * from, and name what was on screen if it never arrives.
+ */
+async function markBox(page, selector, { timeoutMs = 15_000, label = 'the committed mark is laid out' } = {}) {
+  const state = await page.evaluate(`(async () => {
+    const read = () => {
+      const node = ${element(selector)}
+      const layerNode = ${element(layer)}
+      const viewport = document.querySelector('.graph3d-viewport')
+      const cardNode = ${element(card)}
+      const rect = node ? node.getBoundingClientRect() : null
+      return {
+        found: Boolean(node),
+        box: rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
+        layer: Boolean(layerNode),
+        marks: layerNode ? layerNode.querySelectorAll('[data-scene-annotation]').length : 0,
+        card: cardNode ? cardNode.dataset.graph3dStatus ?? 'unknown' : 'no card',
+        scene: viewport ? viewport.getAttribute('data-graph3d-status') : 'no viewport',
+      }
+    }
+    const laidOut = (state) => Boolean(state.box) && state.box.width > 0 && state.box.height > 0
+    const deadline = performance.now() + ${timeoutMs}
+    let state = read()
+    while (!laidOut(state) && performance.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      state = read()
+    }
+    return state
+  })()`)
+  if (!state.box || state.box.width <= 0 || state.box.height <= 0) {
+    throw new Error(
+      `Timed out waiting for ${label} (${selector}): ` +
+      `mark ${state.found ? 'present' : 'absent'}, box ${JSON.stringify(state.box)}, ` +
+      `layer ${state.layer ? 'present' : 'absent'}, marks on layer ${state.marks}, ` +
+      `card ${state.card}, scene ${state.scene ?? 'unknown'}`,
+    )
+  }
+  return state.box
+}
+
+/**
+ * A committed mark's data attribute on a page, once that page has the node.
+ *
+ * Same window as `markBox`: the inspector and the editors are driven from the
+ * mark's own id, so reading it straight off the writer's DOM is a null deref
+ * whenever the writer's echo has not landed yet.
+ */
+async function markAttribute(page, selector, attribute, label) {
+  return page.waitFor(`(() => {
+    const node = ${element(selector)}
+    return node ? node.dataset[${JSON.stringify(attribute)}] ?? null : null
+  })()`, { label })
+}
+
 async function paintEvidence(page, report, selector, filename) {
   await page.send('Page.bringToFront')
-  const bounds = await page.evaluate(`(() => {
-    const node = ${element(selector)}
-    const { left, top, width, height } = node.getBoundingClientRect()
-    return { left, top, width, height }
-  })()`)
+  const bounds = await markBox(page, selector, { label: 'the writer paints its own committed view mark' })
   const ink = await page.evaluate(`${element(selector + ' path')}?.getAttribute('stroke') || ''`)
   const target = /^#([0-9a-f]{6})$/i.exec(String(ink))
   const rgb = target
@@ -312,13 +369,19 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Attached label'`, { label: 'the attached text is synchronized' })
 
     await mode(host, 'Draw over graph', 'Select')
-    const markId = await host.evaluate(`${element(surface + '[data-kind="text"]')}.dataset.sceneAnnotation`)
+    const markId = await markAttribute(host, surface + '[data-kind="text"]', 'sceneAnnotation',
+      "the writer's own attached label is committed")
     await field(host, '[aria-label="Inspect 3D annotation"]', markId)
     await field(host, '[aria-label="Edit 3D annotation text"]', 'Revised label')
     await button(host, 'Apply', tools)
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Revised label'`, { label: 'a confirmed text edit' })
+    // The history buttons enable from the writer's own copy of the mark, so the
+    // click below must not race the writer's echo (it silently does nothing on a
+    // disabled button).
+    await host.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Revised label'`, { label: "the writer's own text edit is committed" })
     await button(host, 'Undo mark', toolbar)
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Attached label'`, { label: 'confirmed 3D undo' })
+    await host.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Attached label'`, { label: "the writer's own undo is committed" })
     await button(host, 'Redo mark', toolbar)
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Revised label'`, { label: 'confirmed 3D redo' })
     report.check('3D label editing, undo and redo converge in both browsers', true)
@@ -327,7 +390,8 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     // reads "Select is the orbit tool in 3D; marks are picked from the inspector
     // list", so picking a mark must highlight it and open its editor — never move
     // it, and never disturb the other browser.
-    const screenId = await host.evaluate(`${element(screen)}.dataset.sceneAnnotation`)
+    const screenId = await markAttribute(host, screen, 'sceneAnnotation',
+      "the writer's own view mark is committed")
     const screenPathBefore = await viewer.evaluate(path(screen))
     await mode(host, 'Draw over graph', 'Select')
     await field(host, '[aria-label="Inspect 3D annotation"]', screenId)
@@ -341,11 +405,13 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
 
     await mode(host, 'Attach to surface', 'Eraser')
     const attachedPen = surface + '[data-kind="pen"]'
-    const attachedId = await host.evaluate(`${element(attachedPen)}.dataset.sceneAnnotation`)
+    const attachedId = await markAttribute(host, attachedPen, 'sceneAnnotation',
+      "the writer's own attached stroke is committed")
     const attachedOriginal = await host.evaluate(path(attachedPen))
     const erase = await visibleStrokePoint(host, attachedPen)
     await host.click(erase.x, erase.y)
     await viewer.waitFor(`!${element(attachedPen)}`, { label: 'peer receives whole-stroke erasure' })
+    await host.waitFor(`!${element(attachedPen)}`, { label: "the writer's own erasure is committed" })
     await button(host, 'Undo mark', toolbar)
     // Compare the authoritative mark's identity and anchor, not the peer's
     // rendered `d` string: the two browsers' cameras can disagree for a frame,
@@ -358,6 +424,8 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     })()`
     await viewer.waitFor(`${restored} === ${JSON.stringify(`${attachedId}|scene-surface`)}`,
       { label: 'peer receives the restored attachment mark' })
+    await host.waitFor(`!!${element(attachedPen)}`,
+      { label: "the writer's own undo restores the attached stroke" })
     report.check('the surface eraser and undo preserve attachment geometry',
       await host.evaluate(`${path(attachedPen)} === ${JSON.stringify(attachedOriginal)}`))
 
