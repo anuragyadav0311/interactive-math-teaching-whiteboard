@@ -77,6 +77,23 @@ product name and were left alone.
   - Every linked route opened directly, no 404: `/create` ("Create a room"), `/join`
     ("Join a room"), `/login` ("Sign in"), `/dashboard` (signed out: "Sign in to see
     your work"; signed in: the room list). Titles carry the ` | InkPlot` suffix.
+
+## Route pages in the build (M8.P3 follow-up)
+
+The app is a single-page application; the build used to ship only `index.html`, so a
+deep link on a plain static host was a 404 even though the router resolved it. The
+Vite config now emits one real page per static route from `ROUTE_DEFINITIONS`
+(`src/router/routePaths.ts`, DOM-free so the config can import it): `login/`,
+`dashboard/`, `account/`, `create/`, `join/`, `verify-email/` each get an
+`index.html`, and `404.html` covers dynamic room and invitation links on hosts that
+use it as the fallback. A route cannot be linked without existing in the build.
+
+Verified on the built output: `dist/` contains those pages; plain
+`python3 -m http.server` (no fallback) returns 200 for `/login/`, `/dashboard/`,
+`/create/`, `/join/`; `vite preview` returns 200 for those plus `/account`,
+`/verify-email`, `/classroom/MATH-9697`, `/join/MATH-9697`; the browser loads
+`/login`, `/create`, `/join` at 390 and `/login`, `/dashboard` at 1280 with no page
+errors, no overflow and 0 clipped/overlapping/low-contrast elements.
 - Backend untouched in this batch; no backend tests rerun.
 
 ## Open items / notes
