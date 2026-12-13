@@ -332,6 +332,7 @@ export async function runNavigationSuite({ stack, report }) {
           if (!node) return null
           const box = node.getBoundingClientRect()
           const anchor = node.parentElement.getBoundingClientRect()
+          const board = document.querySelector('.excalidraw').getBoundingClientRect()
           const handle = node.querySelector('[aria-label^="Move"]')
           const resize = node.querySelector('.graph-resize-handle')
           const grip = handle ? handle.getBoundingClientRect() : null
@@ -340,6 +341,7 @@ export async function runNavigationSuite({ stack, report }) {
             x: box.x, y: box.y, w: box.width, h: box.height,
             layoutWidth: node.offsetWidth,
             anchorX: anchor.x, anchorY: anchor.y,
+            boardX: board.x, boardY: board.y,
             handle: grip ? { x: grip.x + Math.min(14, grip.width / 2), y: grip.y + grip.height / 2 } : null,
             corner: corner ? { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 } : null,
           }
@@ -385,10 +387,16 @@ export async function runNavigationSuite({ stack, report }) {
       const twoStart = await readCard(twoSelector)
       await dragFrom(twoStart.handle, 300, 380)
       const twoApart = await readCard(twoSelector)
+      // Measure placement from the board origin so a header reflow during
+      // autosave cannot get counted as movement of the card on its board.
+      const boardDX = twoApart.boardX - twoStart.boardX
+      const boardDY = twoApart.boardY - twoStart.boardY
+      const cardDX = twoApart.x - twoStart.x - boardDX
+      const cardDY = twoApart.y - twoStart.y - boardDY
       report.check(
         'a 2D card follows a 300×380 px drag at 100% zoom',
-        Math.abs(twoApart.x - twoStart.x - 300) < 2 && Math.abs(twoApart.y - twoStart.y - 380) < 2,
-        `moved ${(twoApart.x - twoStart.x).toFixed(1)} × ${(twoApart.y - twoStart.y).toFixed(1)} px`,
+        Math.abs(cardDX - 300) < 2 && Math.abs(cardDY - 380) < 2,
+        `moved ${cardDX.toFixed(1)} × ${cardDY.toFixed(1)} px; board translated ${boardDX.toFixed(1)} × ${boardDY.toFixed(1)} px`,
       )
 
       // The placement contract: each card's rendered box starts exactly where

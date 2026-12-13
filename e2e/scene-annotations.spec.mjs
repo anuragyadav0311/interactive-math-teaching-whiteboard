@@ -365,7 +365,8 @@ async function checkPenAtBoardZoom(host, report, stack, room, token) {
       const node = document.querySelector('[data-scene-annotation="${id}"]')
       const paths = node ? Array.from(node.querySelectorAll('path')).filter((path) => path.getAttribute('stroke') !== 'none') : []
       const path = paths[paths.length - 1] || node?.querySelector('path')
-      if (!path) return null
+      const layerBounds = path?.closest(${JSON.stringify(layer)})?.getBoundingClientRect()
+      if (!path || !layerBounds) return null
       const ctm = path.getScreenCTM()
       const total = path.getTotalLength()
       const at = (length) => {
@@ -373,11 +374,14 @@ async function checkPenAtBoardZoom(host, report, stack, room, token) {
         const out = new DOMPoint(point.x, point.y).matrixTransform(ctm)
         return { x: out.x, y: out.y }
       }
-      return { start: at(0), end: at(total) }
+      return { start: at(0), end: at(total), left: layerBounds.left, top: layerBounds.top }
     })()`)
-    const painted = drawn
-      ? Math.max(Math.hypot(drawn.start.x - start.x, drawn.start.y - start.y),
-        Math.hypot(drawn.end.x - end.x, drawn.end.y - end.y))
+    // A header reflow can translate the whole board between the drag and the
+    // server echo. Compare the pointer and the painted SVG in the layer's frame.
+    const measured = drawn ? { x: drawn.left - layerBoxNow.left, y: drawn.top - layerBoxNow.top } : null
+    const painted = drawn && measured
+      ? Math.max(Math.hypot(drawn.start.x - start.x - measured.x, drawn.start.y - start.y - measured.y),
+        Math.hypot(drawn.end.x - end.x - measured.x, drawn.end.y - end.y - measured.y))
       : Number.POSITIVE_INFINITY
 
     await saveNow()
@@ -400,7 +404,7 @@ async function checkPenAtBoardZoom(host, report, stack, room, token) {
     report.check(
       `3D pen ink drawn at ${label} lands under the pointer`,
       painted <= 3,
-      `${painted.toFixed(2)} px from the pointer at ${JSON.stringify(start)} → ${JSON.stringify(end)}`,
+      `${painted.toFixed(2)} px from the pointer at ${JSON.stringify(start)} → ${JSON.stringify(end)}; layer translation ${JSON.stringify(measured)}`,
     )
     report.check(
       `the 3D mark stored at ${label} keeps the pointer's view fractions`,
