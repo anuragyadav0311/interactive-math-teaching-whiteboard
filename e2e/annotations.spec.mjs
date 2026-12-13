@@ -811,12 +811,14 @@ async function checkControlPresses(teacher, report) {
     'document.querySelector("[data-active-tool]")?.getAttribute("data-active-tool") === "pen"',
     { label: 'pen held for the control check' },
   )
-  const expand = await teacher.evaluate(`(() => {
+  const expand = await teacher.waitFor(`(() => {
     const button = document.querySelector('button[aria-label="Expand the 2D graph to fill the screen"]')
-    if (!button) return null
+    if (!button || button.disabled) return false
     const rect = button.getBoundingClientRect()
-    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) }
-  })()`)
+    const x = Math.round(rect.left + rect.width / 2)
+    const y = Math.round(rect.top + rect.height / 2)
+    return document.elementFromPoint(x, y)?.closest('button') === button && { x, y }
+  })()`, { label: 'the expand button receives the pointer while Pen is held', timeoutMs: 5000 }).catch(() => null)
   let opened = false
   if (expand) {
     await teacher.send('Input.dispatchMouseEvent', {
@@ -1267,12 +1269,12 @@ async function checkBoardInk(teacher, report) {
   await teacher.waitFor('document.querySelector(".graph-board-layer.is-board-ink") !== null', { label: 'the board pen is still active' })
   await teacher.drag(positions.inside, positions.outside, 4)
   await teacher.waitFor(`${crossingCount} === 2`, { label: 'a board pen path crosses visibly out of the graph' })
-  const controls = await teacher.evaluate(`(() => {
+  const controls = await teacher.waitFor(`(() => {
     const button = document.querySelector('[aria-label="Edit graph"]')
     if (!button) return false
     const { left, top, width, height } = button.getBoundingClientRect()
     return document.elementFromPoint(left + width / 2, top + height / 2)?.closest('button') === button
-  })()`)
+  })()`, { label: 'the edit button receives the pointer after drawing', timeoutMs: 5000 }).catch(() => false)
   report.check('board pen crosses the plot and graph controls keep their hit targets', controls)
   // Back to the select tool: with the Pen still attached to the board every card is
   // click-through by design, so a card cannot be dragged until selection returns.

@@ -925,6 +925,26 @@
   min-inline-size: 0;
 }
 
+/* A changing save label or action must not move the canvas under a pointer.
+   On desktop the room title already supports truncation, so it can absorb
+   that width change while the controls stay on the same row. */
+@media (min-width: 1200px) {
+  .classroom-header,
+  .classroom-header-left,
+  .classroom-header-right {
+    flex-wrap: nowrap;
+  }
+
+  .classroom-header-left,
+  .classroom-header .room-title-meta {
+    flex: 1 1 0;
+  }
+
+  .classroom-header-left .brand-link {
+    flex-shrink: 0;
+  }
+}
+
 /* Save state + socket state read as one instrument, divided by a hairline. */
 .header-status {
   display: inline-flex;

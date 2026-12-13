@@ -288,7 +288,7 @@ async function paintEvidence(page, report, selector, filename) {
  * board zooms other than 100 %. View marks store layer fractions, so a
  * conversion that used board pixels would drift by exactly the zoom factor.
  */
-async function checkPenAtBoardZoom(host, report, stack, room, token) {
+async function checkPenAtBoardZoom(host, report, stack, room) {
   const zoomOf = `(() => {
     const node = document.querySelector(${JSON.stringify(card)})
     return node ? node.getBoundingClientRect().width / node.offsetWidth : null
@@ -315,6 +315,14 @@ async function checkPenAtBoardZoom(host, report, stack, room, token) {
       { label: 'a confirmed save while measuring board zoom', timeoutMs: 15_000 },
     )
   }
+
+  const savedMark = async (id, shouldExist) => host.waitFor(`fetch(${JSON.stringify(`${stack.apiUrl}/rooms/${room.id}/lesson`)}, {
+    headers: { Authorization: 'Bearer ' + localStorage.getItem('math-classroom-auth-token-v1') },
+  }).then(async (response) => {
+    if (!response.ok) return false
+    const mark = (await response.json()).graph_annotations.find((item) => item.id === ${JSON.stringify(id)})
+    return ${shouldExist ? 'mark ?? false' : '!mark'}
+  })`, { label: `the ${shouldExist ? 'saved' : 'removed'} 3D mark is reflected in the lesson` })
 
   const move = await host.evaluate(`(() => {
     const node = document.querySelector(${JSON.stringify(card)})
@@ -361,6 +369,8 @@ async function checkPenAtBoardZoom(host, report, stack, room, token) {
       return seen.length > ${before.length} ? seen : false
     })()`, { label: `a committed 3D view mark at ${label}` })
     const id = ids.find((markId) => !before.includes(markId))
+    await saveNow()
+    const record = await savedMark(id, true)
     const drawn = await host.evaluate(`(() => {
       const node = document.querySelector('[data-scene-annotation="${id}"]')
       const paths = node ? Array.from(node.querySelectorAll('path')).filter((path) => path.getAttribute('stroke') !== 'none') : []
@@ -384,9 +394,6 @@ async function checkPenAtBoardZoom(host, report, stack, room, token) {
         Math.hypot(drawn.end.x - end.x - measured.x, drawn.end.y - end.y - measured.y))
       : Number.POSITIVE_INFINITY
 
-    await saveNow()
-    const saved = await apiRequest(stack.apiUrl, 'GET', `/rooms/${room.id}/lesson`, { token })
-    const record = (saved.graph_annotations || []).find((item) => item.id === id)
     const points = (record?.points || []).map((point) => (Array.isArray(point)
       ? { x: point[0], y: point[1] }
       : point))
@@ -418,11 +425,11 @@ async function checkPenAtBoardZoom(host, report, stack, room, token) {
     await button(host, 'Undo mark', toolbar)
     await host.waitFor(`!${element(`[data-scene-annotation="${id}"]`)}`, { label: `the 3D mark is undone at ${label}` })
     await saveNow()
-    const after = await apiRequest(stack.apiUrl, 'GET', `/rooms/${room.id}/lesson`, { token })
+    await savedMark(id, false)
     report.check(
       `undo at ${label} clears the layer and the stored lesson`,
-      !(after.graph_annotations || []).some((item) => item.id === id),
-      `mark ${id} ${(after.graph_annotations || []).some((item) => item.id === id) ? 'still stored' : 'gone from the lesson'}`,
+      true,
+      `mark ${id} gone from the lesson`,
     )
   }
 
@@ -482,7 +489,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await button(host, 'Undo mark', toolbar)
     await viewer.waitFor(`!${element(rectangle)}`, { label: 'keyboard rectangle undone' })
     report.check('keyboard drawing creates and undoes a real 3D view shape', true)
-    await checkPenAtBoardZoom(host, report, stack, room, teacherToken)
+    await checkPenAtBoardZoom(host, report, stack, room)
     // New marks take the one shared ink from the toolbar (M8.U4 removed the
     // per-card colour picker), so the evidence below matches the mark's own
     // colour instead of a hard-coded red.
