@@ -13,6 +13,12 @@ function returnPath(fallback: string): string {
     url.pathname !== '/login' ? url.pathname + url.search + url.hash : fallback
 }
 
+/** True when ?next= came from the join page, so the sign-in is part of an invitation. */
+function isJoinInvitation(): boolean {
+  const next = returnPath('')
+  return next === '/join' || next.startsWith('/join/') || next.startsWith('/join?')
+}
+
 type AuthMode = 'login' | 'register'
 
 function readModeFromUrl(): AuthMode {
@@ -37,6 +43,7 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
+  const invitation = isJoinInvitation()
 
   const { validateFormOnSubmit, getFieldProps, resetValidation } = useAccessibleForm()
 
@@ -103,10 +110,13 @@ export function LoginPage() {
         {!authReady || isAuthenticated ? <p role="status">Loading your account…</p> : (
           <section className="card surface-card product-form-card">
             <div className="card-header">
+              {invitation ? <p className="eyebrow">Request to Join Classroom</p> : null}
               <h1>{mode === 'login' ? 'Sign in' : 'Create an account'}</h1>
-              <p className="muted-copy">{mode === 'login'
-                ? 'Open your rooms and saved boards.'
-                : 'Create rooms and join shared boards with one account.'}</p>
+              <p className="muted-copy">{invitation
+                ? 'Sign in or register and we’ll take you back to the invitation. The host admits you when you arrive.'
+                : mode === 'login'
+                  ? 'Open your rooms and saved boards.'
+                  : 'Create rooms and join shared boards with one account.'}</p>
             </div>
 
             <div className="auth-mode-tabs" role="tablist" aria-label="Authentication mode"
