@@ -128,7 +128,7 @@ export function LoginPage() {
                 className={mode === 'login' ? 'chip-btn is-active' : 'chip-btn'}
                 onClick={() => switchMode('login')}
               >
-                Sign in
+                Sign in to your account
               </button>
               <button
                 type="button"
