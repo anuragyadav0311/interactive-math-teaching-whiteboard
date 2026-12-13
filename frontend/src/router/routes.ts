@@ -1,20 +1,11 @@
 import {
   ROUTE_DEFINITIONS,
   ROUTE_PATHS,
-  routePath,
   type RouteDefinition,
   type RouteName,
-  type StaticRouteName,
 } from './routePaths.ts'
 
-export {
-  ROUTE_DEFINITIONS,
-  ROUTE_PATHS,
-  routePath,
-  type RouteDefinition,
-  type RouteName,
-  type StaticRouteName,
-}
+export { ROUTE_DEFINITIONS, ROUTE_PATHS, type RouteDefinition, type RouteName }
 
 export type ParsedRoute =
   | { name: 'home'; prefillJoinCode?: string }

@@ -4,7 +4,6 @@ import { SavedLessonsPanel } from '../components/Classroom/SavedLessonsPanel.tsx
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
-import { routePath } from '../router/routes.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 
 export function DashboardPage() {
@@ -64,8 +63,8 @@ export function DashboardPage() {
             <p className="muted-copy">Pick up where you left off or start a new room.</p>
           </div>
           <div className="product-actions">
-            <RouterLink to={routePath('create')} className="btn btn-primary">Create room</RouterLink>
-            <RouterLink to={routePath('join')} className="btn btn-secondary">Join room</RouterLink>
+            <RouterLink to="/create" className="btn btn-primary">Create room</RouterLink>
+            <RouterLink to="/join" className="btn btn-secondary">Join room</RouterLink>
           </div>
         </div>
         {!authReady ? <p className="product-state card" role="status">Loading your account…</p>
@@ -75,7 +74,7 @@ export function DashboardPage() {
           </section> : <>
             {currentUser.emailVerificationAvailable && !currentUser.emailVerified ? (
               <aside className="product-inline-note">
-                Some rooms require a verified email. <RouterLink to={routePath('account')} className="text-link">Verify your email</RouterLink>
+                Some rooms require a verified email. <RouterLink to="/account" className="text-link">Verify your email</RouterLink>
               </aside>
             ) : null}
             <section className="card dashboard-work" aria-label="Your work">

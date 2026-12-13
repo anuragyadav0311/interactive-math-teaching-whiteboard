@@ -40,7 +40,7 @@ import {
 } from '../components/Whiteboard/whiteboardSync.ts'
 import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { RouterLink } from '../router/Link.tsx'
-import { navigateTo, routePath } from '../router/routes.ts'
+import { navigateTo } from '../router/routes.ts'
 import { getStoredAuthToken } from '../services/api.ts'
 import {
   ClassroomWebSocketClient,
@@ -2919,7 +2919,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       flushLesson(),
       new Promise((resolve) => setTimeout(resolve, 2500)),
     ])
-    navigateTo(routePath('dashboard'))
+    navigateTo('/dashboard')
   }, [flushLesson])
 
   // Read at render time and carried into the export callback as a dependency:
@@ -3022,7 +3022,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               >
                 Rejoin Waiting Room
               </button>
-              <RouterLink to={routePath('dashboard')} className="btn btn-secondary">
+              <RouterLink to="/dashboard" className="btn btn-secondary">
                 Back to Classrooms
               </RouterLink>
             </div>
@@ -3119,7 +3119,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 <button type="submit" className="btn btn-primary">
                   Request to Join Classroom
                 </button>
-                <RouterLink to={routePath('home')} className="btn btn-secondary">
+                <RouterLink to="/" className="btn btn-secondary">
                   Back to Home
                 </RouterLink>
               </div>
@@ -3146,10 +3146,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               </p>
             </div>
             <div className="form-actions">
-              <RouterLink to={routePath('dashboard')} className="btn btn-primary">
+              <RouterLink to="/dashboard" className="btn btn-primary">
                 Back to Classrooms
               </RouterLink>
-              <RouterLink to={routePath('home')} className="btn btn-secondary">
+              <RouterLink to="/" className="btn btn-secondary">
                 Go to Home
               </RouterLink>
             </div>
@@ -3203,7 +3203,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 className="btn btn-secondary"
                 onClick={() => {
                   void removeRoomMember(room.roomCode, currentUser.id).finally(() => {
-                    navigateTo(routePath('dashboard'))
+                    navigateTo('/dashboard')
                   })
                 }}
               >
@@ -3581,7 +3581,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           await flushLesson()
           await endRoom(room.roomCode)
           setIsEndDialogOpen(false)
-          navigateTo(routePath('dashboard'))
+          navigateTo('/dashboard')
         }}
       />
 
