@@ -1,172 +1,85 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RouterLink } from '../../router/Link.tsx'
 import { duplicateRoomLesson, fetchMyLessons } from '../../services/lessons.ts'
 import type { LessonSummary } from '../../types/lesson.ts'
 
-type PanelStatus = 'loading' | 'ready' | 'error'
-
 function formatSavedAt(value: string | null): string {
-  if (!value) return 'not saved yet'
+  if (!value) return 'Date unavailable'
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'not saved yet'
-  return date.toLocaleString()
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : `Saved ${date.toLocaleDateString()}`
 }
 
-/**
- * Saved lessons for the classrooms this teacher owns.
- *
- * The list is the entry point for reopening work: opening a lesson is just
- * opening its classroom, where the board is restored from the canonical copy.
- * Loading, empty, error and retry are all explicit — an empty list never looks
- * like a failure, and a failure never looks empty.
- */
-export function SavedLessonsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
-  const [status, setStatus] = useState<PanelStatus>('loading')
+export function SavedLessonsPanel({ query, onDuplicate }: { query: string; onDuplicate: () => void }) {
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [lessons, setLessons] = useState<LessonSummary[]>([])
-  const [error, setError] = useState('')
-  const [reloadToken, setReloadToken] = useState(0)
+  const [reload, setReload] = useState(0)
   const [duplicating, setDuplicating] = useState<string | null>(null)
   const [duplicateError, setDuplicateError] = useState('')
-
-  const load = useCallback(() => {
-    // Status is set by the action that starts a load, not inside the effect:
-    // the effect only reports the outcome.
-    setStatus('loading')
-    setError('')
-    setReloadToken((token) => token + 1)
-  }, [])
+  const ongoing = useRef(false)
 
   useEffect(() => {
     let active = true
-    void fetchMyLessons()
-      .then((items) => {
-        if (!active) return
-        setLessons(items)
-        setStatus('ready')
-      })
-      .catch((cause: unknown) => {
-        if (!active) return
-        setStatus('error')
-        setError(
-          cause instanceof Error && cause.message
-            ? cause.message
-            : 'Could not load your saved lessons.',
-        )
-      })
-    return () => {
-      active = false
-    }
-  }, [refreshKey, reloadToken])
+    void fetchMyLessons().then((items) => {
+      if (active) { setLessons(items); setStatus('ready') }
+    }, () => {
+      if (active) setStatus('error')
+    })
+    return () => { active = false }
+  }, [reload])
 
   const duplicate = async (lesson: LessonSummary) => {
+    if (ongoing.current) return
+    ongoing.current = true
     setDuplicating(lesson.roomCode)
     setDuplicateError('')
     try {
       await duplicateRoomLesson(lesson.roomCode)
-      // The copy is a new room, so the list is the honest way to show it.
-      setReloadToken((token) => token + 1)
+      setReload((value) => value + 1)
+      onDuplicate()
     } catch (cause) {
-      setDuplicateError(
-        cause instanceof Error && cause.message
-          ? cause.message
-          : 'Could not copy this lesson.',
-      )
+      setDuplicateError(cause instanceof Error ? cause.message : 'Could not duplicate this board.')
     } finally {
+      ongoing.current = false
       setDuplicating(null)
     }
   }
 
+  const matches = lessons.filter((lesson) =>
+    [lesson.title, lesson.roomCode].some((value) => value.toLowerCase().includes(query)),
+  )
+
   return (
-    <section className="saved-lessons" aria-labelledby="saved-lessons-heading">
-      <div className="saved-lessons-header">
-        <div>
-          <h2 id="saved-lessons-heading">Saved lessons</h2>
-          <p className="muted-copy">
-            Boards are saved automatically while you teach. Open one to pick up
-            where you left off.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-ghost btn-xs"
-          onClick={load}
-          disabled={status === 'loading'}
-        >
-          Refresh
-        </button>
-      </div>
-
-      {status === 'loading' ? (
-        <ul className="lesson-list" aria-hidden="true">
-          {[0, 1].map((index) => (
-            <li key={index} className="lesson-row lesson-row-skeleton">
-              <span className="skeleton-line skeleton-line-sm" />
-              <span className="skeleton-line" />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {status === 'error' ? (
-        <div className="lesson-list-message" role="alert">
-          <p>{error}</p>
-          <button type="button" className="btn btn-secondary btn-xs" onClick={load}>
-            Retry
-          </button>
-        </div>
-      ) : null}
-
-      {status === 'ready' && lessons.length === 0 ? (
-        <div className="lesson-list-message">
-          <p>
-            No saved lessons yet. Open a classroom and draw — the board saves
-            itself.
-          </p>
-        </div>
-      ) : null}
-
-      {duplicateError ? (
-        <p className="lesson-list-error" role="alert">
-          {duplicateError}
-        </p>
-      ) : null}
-
-      {status === 'ready' && lessons.length > 0 ? (
-        <ul className="lesson-list">
-          {lessons.map((lesson) => (
-            <li key={lesson.id} className="lesson-row">
-              <div className="lesson-row-main">
-                <h3 className="lesson-row-title">{lesson.title}</h3>
-                <p className="lesson-row-meta">
-                  Room {lesson.roomCode} · revision {lesson.revision} ·{' '}
-                  {lesson.elementCount} element
-                  {lesson.elementCount === 1 ? '' : 's'} · saved{' '}
-                  {formatSavedAt(lesson.updatedAt)}
-                </p>
-              </div>
-              <div className="lesson-row-actions">
-                <RouterLink
-                  to={`/classroom/${encodeURIComponent(lesson.roomCode)}`}
-                  className="btn btn-secondary btn-xs"
-                  aria-label={`Open saved lesson ${lesson.title}`}
-                >
-                  Open
-                </RouterLink>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-xs"
-                  onClick={() => void duplicate(lesson)}
-                  disabled={duplicating !== null}
-                  aria-busy={duplicating === lesson.roomCode}
-                  aria-label={`Duplicate saved lesson ${lesson.title}`}
-                >
-                  {duplicating === lesson.roomCode ? 'Copying…' : 'Duplicate'}
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+    <section aria-label="Saved boards">
+      {status === 'loading' ? <p className="product-state" role="status">Loading saved boards…</p> : null}
+      {status === 'error' ? <div className="product-state">
+        <p role="alert">Could not load saved boards.</p>
+        <button type="button" className="btn btn-secondary"
+          onClick={() => { setStatus('loading'); setReload((value) => value + 1) }}>Retry</button>
+      </div> : null}
+      {duplicateError ? <p className="error-banner" role="alert">{duplicateError}</p> : null}
+      {status === 'ready' && matches.length === 0 ? <div className="product-state">
+        <h2>{lessons.length === 0 ? 'No saved boards yet' : 'No matching boards'}</h2>
+        <p className="muted-copy">{lessons.length === 0
+          ? 'Your board saves as you work in a room you host.'
+          : 'Try a different search.'}</p>
+      </div> : null}
+      {status === 'ready' && matches.length > 0 ? <ul className="product-list">
+        {matches.map((lesson) => <li key={lesson.id} className="product-list-row saved-board-row">
+          <div className="product-row-main">
+            <h3>{lesson.title}</h3>
+            <p className="muted-copy">{formatSavedAt(lesson.updatedAt)} · {lesson.roomCode}</p>
+          </div>
+          <div className="product-row-actions">
+            <RouterLink to={`/classroom/${encodeURIComponent(lesson.roomCode)}`}
+              className="btn btn-secondary" aria-label={`Open saved board ${lesson.title}`}>Open board</RouterLink>
+            <button type="button" className="btn btn-ghost" onClick={() => void duplicate(lesson)}
+              disabled={duplicating !== null} aria-busy={duplicating === lesson.roomCode}
+              aria-label={`Duplicate saved board ${lesson.title}`}>
+              {duplicating === lesson.roomCode ? 'Copying…' : 'Duplicate'}
+            </button>
+          </div>
+        </li>)}
+      </ul> : null}
     </section>
   )
 }

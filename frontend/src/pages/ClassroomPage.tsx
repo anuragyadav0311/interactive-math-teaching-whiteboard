@@ -3439,6 +3439,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         room={room}
         open={isPolicyOpen}
         onClose={() => setIsPolicyOpen(false)}
+        onSaved={() => { void refreshRoom(room.roomCode).catch(() => {}) }}
       />
 
       <EndSessionDialog

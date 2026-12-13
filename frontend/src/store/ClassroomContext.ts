@@ -41,7 +41,7 @@ export interface ClassroomContextValue {
   getRoomByCode: (roomCode: string) => ClassroomRoom | undefined
   registerAccount: (input: RegisterAccountInput) => Promise<void>
   loginAccount: (input: LoginAccountInput) => Promise<void>
-  logoutAccount: () => Promise<void>
+  logoutAccount: () => Promise<boolean>
   refreshRooms: () => Promise<void>
   refreshRoom: (roomCode: string) => Promise<ClassroomRoom | null>
   /**
@@ -49,6 +49,7 @@ export interface ClassroomContextValue {
    * only thing that changed is the account itself.
    */
   refreshAccount: () => Promise<void>
+  updateProfileName: (name: string) => Promise<void>
   updateSession: (session: { name: string; email?: string }) => void
   createRoom: (input: CreateRoomInput) => Promise<ClassroomRoom>
   joinRoom: (input: JoinRoomInput) => Promise<{ room: ClassroomRoom; createdStub: boolean }>

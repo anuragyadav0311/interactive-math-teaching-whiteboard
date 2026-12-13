@@ -163,19 +163,39 @@ export async function joinBackendRoom(invitationToken: string): Promise<Classroo
   return mapRoom(data)
 }
 
-export async function createRoomInvitation(
-  roomId: string,
-): Promise<{ token: string; expiresAt: string }> {
-  const data = await apiRequest<{ token: string; expires_at: string }>(
-    `/rooms/${encodeURIComponent(roomId)}/invitations`,
-    { method: 'POST' },
-  )
-  return { token: data.token, expiresAt: data.expires_at }
+export interface InvitationStatus {
+  room_active: boolean
+  active: boolean
+  invitation_id: string | null
+  expires_at: string | null
+  revoked_at: string | null
 }
 
-export async function revokeRoomInvitations(roomId: string): Promise<void> {
-  await apiRequest<void>(`/rooms/${encodeURIComponent(roomId)}/invitations`, {
+export interface IssuedInvitation {
+  token: string
+  invitation_id: string
+}
+
+function invitationPath(roomId: string, expected?: string): string {
+  const path = `/rooms/${encodeURIComponent(roomId)}/invitations`
+  return expected === undefined ? path : `${path}?expected=${encodeURIComponent(expected)}`
+}
+
+export function fetchRoomInvitationStatus(roomId: string): Promise<InvitationStatus> {
+  return apiRequest(invitationPath(roomId), { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
+}
+
+export async function createRoomInvitation(roomId: string, expected: string): Promise<IssuedInvitation> {
+  return apiRequest<IssuedInvitation>(
+    invitationPath(roomId, expected),
+    { method: 'POST', signal: AbortSignal.timeout(15_000) },
+  )
+}
+
+export async function revokeRoomInvitations(roomId: string, expected: string): Promise<void> {
+  await apiRequest<void>(invitationPath(roomId, expected), {
     method: 'DELETE',
+    signal: AbortSignal.timeout(15_000),
   })
 }
 

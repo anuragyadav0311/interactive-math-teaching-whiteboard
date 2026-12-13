@@ -39,6 +39,13 @@ describe('parseRoute', () => {
     expect(paths).toEqual(expect.arrayContaining(['/', '/login', '/dashboard']))
   })
 
+  it('resolves account settings and separate create and join pages', () => {
+    expect(parseRoute('/account')).toEqual({ name: 'account' })
+    expect(parseRoute('/create')).toEqual({ name: 'create' })
+    expect(parseRoute('/join')).toEqual({ name: 'join', roomId: undefined })
+    expect(parseRoute('/join/a%2')).toEqual({ name: 'join', roomId: 'a%2' })
+  })
+
   it('parses the concrete form of every declared route path', () => {
     for (const definition of ROUTE_DEFINITIONS) {
       const concrete = definition.path.replace(':roomId', 'ABC')

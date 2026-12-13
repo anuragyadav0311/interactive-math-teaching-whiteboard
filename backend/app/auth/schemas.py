@@ -1,7 +1,22 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+
+class ProfileUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=2, max_length=80)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def clean_name(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip()
+            if any(ord(character) < 32 or 127 <= ord(character) <= 159 for character in value):
+                raise ValueError("Use a display name without control characters.")
+        return value
 
 
 class RegisterRequest(BaseModel):

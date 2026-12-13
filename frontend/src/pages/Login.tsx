@@ -5,6 +5,14 @@ import { navigateTo } from '../router/routes.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 import { Icon } from '../components/ui/Icon.tsx'
 
+function returnPath(fallback: string): string {
+  const next = new URLSearchParams(window.location.search).get('next')
+  if (!next || !next.startsWith('/') || next.startsWith('//')) return fallback
+  const url = new URL(next, window.location.origin)
+  return url.origin === window.location.origin && !url.pathname.startsWith('//') &&
+    url.pathname !== '/login' ? url.pathname + url.search + url.hash : fallback
+}
+
 type AuthMode = 'login' | 'register'
 
 function readModeFromUrl(): AuthMode {
@@ -16,12 +24,11 @@ function readModeFromUrl(): AuthMode {
 
 export function LoginPage() {
   const {
-    currentUser,
+    authReady,
     isAuthenticated,
     registerAccount,
     loginAccount,
-    logoutAccount,
-    } = useClassroom()
+  } = useClassroom()
 
   const [mode, setMode] = useState<AuthMode>(readModeFromUrl)
   const [name, setName] = useState('')
@@ -30,12 +37,11 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
-  const [statusMessage, setStatusMessage] = useState('')
 
   const { validateFormOnSubmit, getFieldProps, resetValidation } = useAccessibleForm()
 
   const nameField = getFieldProps('displayName', 'auth-name-hint', 'auth-name-error')
-  const emailField = getFieldProps('email', 'auth-email-hint', 'auth-email-error')
+  const emailField = getFieldProps('email', undefined, 'auth-email-error')
   const passwordField = getFieldProps(
     'password',
     'auth-password-hint',
@@ -45,7 +51,6 @@ export function LoginPage() {
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode)
     setApiError('')
-    setStatusMessage('')
     resetValidation()
     const params = new URLSearchParams(window.location.search)
     if (nextMode === 'register') params.set('mode', 'register')
@@ -66,7 +71,6 @@ export function LoginPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setApiError('')
-    setStatusMessage('')
     if (!validateFormOnSubmit(event.currentTarget)) return
 
     setIsSubmitting(true)
@@ -77,9 +81,7 @@ export function LoginPage() {
         await loginAccount({ email, password })
       }
       // Honour a pending invite (or any other deep link) captured by ?next=.
-      const next = new URLSearchParams(window.location.search).get('next')
-      const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard'
-      navigateTo(safeNext)
+      navigateTo(returnPath('/dashboard'), true)
     } catch (err) {
       setApiError(
         err instanceof Error ? err.message : 'Unable to authenticate. Please try again.',
@@ -89,74 +91,51 @@ export function LoginPage() {
     }
   }
 
-  const handleLogout = async () => {
-    setIsSubmitting(true)
-    try {
-      await logoutAccount()
-      setStatusMessage('Signed out.')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
+  useEffect(() => {
+    if (authReady && isAuthenticated && !isSubmitting) navigateTo(returnPath('/account'), true)
+  }, [authReady, isAuthenticated, isSubmitting])
 
   return (
     <div className="page-shell">
       <SiteHeader currentPage="login" />
 
-      <main id="main-content" tabIndex={-1} className="page-main narrow-main">
-        {isAuthenticated ? (
-          <section className="card surface-card">
+      <main id="main-content" tabIndex={-1} className="page-main product-form-main">
+        {!authReady || isAuthenticated ? <p role="status">Loading your account…</p> : (
+          <section className="card surface-card product-form-card">
             <div className="card-header">
-              <p className="eyebrow">Authenticated Session</p>
-              <h1>{currentUser.name}</h1>
-              <p className="muted-copy">
-                Signed in as <strong>{currentUser.email}</strong> with live FastAPI + JWT
-                verification.
-              </p>
+              <h1>{mode === 'login' ? 'Sign in' : 'Create an account'}</h1>
+              <p className="muted-copy">{mode === 'login'
+                ? 'Open your rooms and saved boards.'
+                : 'Create rooms and join shared boards with one account.'}</p>
             </div>
 
-            <div className="form-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => navigateTo('/dashboard')}
-              >
-                Go to Classrooms
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={isSubmitting}
-                onClick={() => void handleLogout()}
-              >
-                Sign Out
-              </button>
-            </div>
-          </section>
-        ) : (
-          <section className="card surface-card">
-            <div className="card-header">
-              <p className="eyebrow">Backend Authentication</p>
-              <h1>{mode === 'login' ? 'Welcome back' : 'Create Account'}</h1>
-              <p className="muted-copy">
-                Sign in or register to create rooms that persist, join through a
-                shareable link, and have permissions enforced by the server.
-              </p>
-            </div>
-
-            <div className="auth-mode-tabs" role="tablist" aria-label="Authentication mode">
+            <div className="auth-mode-tabs" role="tablist" aria-label="Authentication mode"
+              onKeyDown={(event) => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+                event.preventDefault()
+                const next = event.key === 'Home' ? 'login' : event.key === 'End' ? 'register'
+                  : mode === 'login' ? 'register' : 'login'
+                switchMode(next)
+                event.currentTarget.querySelector<HTMLButtonElement>(`#auth-tab-${next}`)?.focus()
+              }}>
               <button
                 type="button"
                 role="tab"
+                id="auth-tab-login"
+                aria-controls="auth-panel"
+                tabIndex={mode === 'login' ? 0 : -1}
                 aria-selected={mode === 'login'}
                 className={mode === 'login' ? 'chip-btn is-active' : 'chip-btn'}
                 onClick={() => switchMode('login')}
               >
-                Log in to your account
+                Sign in
               </button>
               <button
                 type="button"
                 role="tab"
+                id="auth-tab-register"
+                aria-controls="auth-panel"
+                tabIndex={mode === 'register' ? 0 : -1}
                 aria-selected={mode === 'register'}
                 className={mode === 'register' ? 'chip-btn is-active' : 'chip-btn'}
                 onClick={() => switchMode('register')}
@@ -165,162 +144,152 @@ export function LoginPage() {
               </button>
             </div>
 
-            {apiError ? (
-              <p role="alert" className="error-banner">
-                {apiError}
-              </p>
-            ) : null}
+            <div id="auth-panel" role="tabpanel" aria-labelledby={`auth-tab-${mode}`}>
+              {new URLSearchParams(window.location.search).get('signedOut') === 'local' ? (
+                <p role="status" className="product-inline-note">Signed out on this device. Sign-out on other devices could not be confirmed.</p>
+              ) : null}
+              {apiError ? (
+                <p role="alert" className="error-banner">
+                  {apiError}
+                </p>
+              ) : null}
 
-            <form
-              className="stacked-form"
-              method="POST"
-              onSubmit={(e) => void handleSubmit(e)}
-              noValidate
-            >
-              {mode === 'register' ? (
+              <form
+                className="stacked-form"
+                method="POST"
+                onSubmit={(e) => void handleSubmit(e)}
+                noValidate
+              >
+                {mode === 'register' ? (
+                  <div className="field-group">
+                    <label htmlFor="auth-name">
+                      Full name <span aria-hidden="true">*</span>
+                    </label>
+                    <span id="auth-name-hint" className="field-hint">
+                      Shown in rooms and on the participant roster.
+                    </span>
+                    <input
+                      id="auth-name"
+                      name="displayName"
+                      type="text"
+                      autoComplete="name"
+                      required
+                      minLength={2}
+                      maxLength={80}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      data-missing-msg="Please enter your full name."
+                      data-short-msg="Enter at least 2 characters for your name."
+                      aria-invalid={nameField['aria-invalid']}
+                      aria-describedby={nameField['aria-describedby']}
+                      onBlur={nameField.onBlur}
+                      onInput={nameField.onInput}
+                      className={nameField.className}
+                    />
+                    {nameField.error ? (
+                      <p id="auth-name-error" className="field-error">
+                        <span className="field-error-icon">
+                          <Icon name="warning" size={14} title="Error" />
+                        </span>{' '}
+                        {nameField.error}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
                 <div className="field-group">
-                  <label htmlFor="auth-name">
-                    Full name <span aria-hidden="true">*</span>
+                  <label htmlFor="auth-email">
+                    Email <span aria-hidden="true">*</span>
                   </label>
-                  <span id="auth-name-hint" className="field-hint">
-                    Shown in rooms and on the participant roster.
-                  </span>
                   <input
-                    id="auth-name"
-                    name="displayName"
-                    type="text"
-                    autoComplete="name"
+                    id="auth-email"
+                    name="email"
+                    type="email"
+                    autoComplete={mode === 'register' ? 'email' : 'username'}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     required
-                    minLength={2}
-                    maxLength={80}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    data-missing-msg="Please enter your full name."
-                    data-short-msg="Enter at least 2 characters for your name."
-                    aria-invalid={nameField['aria-invalid']}
-                    aria-describedby={nameField['aria-describedby']}
-                    onBlur={nameField.onBlur}
-                    onInput={nameField.onInput}
-                    className={nameField.className}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    data-missing-msg="Please enter your email address."
+                    data-format-msg="Enter a valid email address such as you@school.edu."
+                    aria-invalid={emailField['aria-invalid']}
+                    aria-describedby={emailField['aria-describedby']}
+                    onBlur={emailField.onBlur}
+                    onInput={emailField.onInput}
+                    className={emailField.className}
                   />
-                  {nameField.error ? (
-                    <p id="auth-name-error" className="field-error">
+                  {emailField.error ? (
+                    <p id="auth-email-error" className="field-error">
                       <span className="field-error-icon">
                         <Icon name="warning" size={14} title="Error" />
                       </span>{' '}
-                      {nameField.error}
+                      {emailField.error}
                     </p>
                   ) : null}
                 </div>
-              ) : null}
 
-              <div className="field-group">
-                <label htmlFor="auth-email">
-                  Email <span aria-hidden="true">*</span>
-                </label>
-                <span id="auth-email-hint" className="field-hint">
-                  Format: you@school.edu
-                </span>
-                <input
-                  id="auth-email"
-                  name="email"
-                  type="email"
-                  autoComplete={mode === 'register' ? 'email' : 'username'}
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  data-missing-msg="Please enter your email address."
-                  data-format-msg="Enter a valid email address such as you@school.edu."
-                  aria-invalid={emailField['aria-invalid']}
-                  aria-describedby={emailField['aria-describedby']}
-                  onBlur={emailField.onBlur}
-                  onInput={emailField.onInput}
-                  className={emailField.className}
-                />
-                {emailField.error ? (
-                  <p id="auth-email-error" className="field-error">
-                    <span className="field-error-icon">
-                      <Icon name="warning" size={14} title="Error" />
-                    </span>{' '}
-                    {emailField.error}
-                  </p>
-                ) : null}
-              </div>
+                <div className="field-group">
+                  <div className="label-row">
+                    <label htmlFor="auth-password">
+                      Password <span aria-hidden="true">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      className="btn-inline-link"
+                      aria-pressed={showPassword}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      onClick={() => setShowPassword((prev) => !prev)}
+                    >
+                      {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                  <span id="auth-password-hint" className="field-hint">
+                    {mode === 'register'
+                      ? 'Use at least 8 characters.'
+                      : 'Enter your account password.'}
+                  </span>
+                  <input
+                    id="auth-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                    required
+                    minLength={mode === 'register' ? 8 : 1}
+                    maxLength={128}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    data-missing-msg="Please enter your password."
+                    data-short-msg="Password must be at least 8 characters."
+                    aria-invalid={passwordField['aria-invalid']}
+                    aria-describedby={passwordField['aria-describedby']}
+                    onBlur={passwordField.onBlur}
+                    onInput={passwordField.onInput}
+                    className={passwordField.className}
+                  />
+                  {passwordField.error ? (
+                    <p id="auth-password-error" className="field-error">
+                      <span className="field-error-icon">
+                        <Icon name="warning" size={14} title="Error" />
+                      </span>{' '}
+                      {passwordField.error}
+                    </p>
+                  ) : null}
+                </div>
 
-              <div className="field-group">
-                <div className="label-row">
-                  <label htmlFor="auth-password">
-                    Password <span aria-hidden="true">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    className="btn-inline-link"
-                    aria-pressed={showPassword}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                  >
-                    {showPassword ? 'Hide' : 'Show'}
+                <div className="form-actions auth-submit">
+                  <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+                    {isSubmitting
+                      ? 'Please wait…'
+                      : mode === 'login'
+                        ? 'Sign In'
+                        : 'Create Account'}
                   </button>
                 </div>
-                <span id="auth-password-hint" className="field-hint">
-                  {mode === 'register'
-                    ? 'Use at least 8 characters.'
-                    : 'Enter your account password.'}
-                </span>
-                <input
-                  id="auth-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                  required
-                  minLength={mode === 'register' ? 8 : 1}
-                  maxLength={128}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  data-missing-msg="Please enter your password."
-                  data-short-msg="Password must be at least 8 characters."
-                  aria-invalid={passwordField['aria-invalid']}
-                  aria-describedby={passwordField['aria-describedby']}
-                  onBlur={passwordField.onBlur}
-                  onInput={passwordField.onInput}
-                  className={passwordField.className}
-                />
-                {passwordField.error ? (
-                  <p id="auth-password-error" className="field-error">
-                    <span className="field-error-icon">
-                      <Icon name="warning" size={14} title="Error" />
-                    </span>{' '}
-                    {passwordField.error}
-                  </p>
-                ) : null}
-              </div>
 
-              {mode === 'register' ? (
-                <p className="field-hint">
-                  One account does both: host your own room, or join someone
-                  else&rsquo;s as a participant.
-                </p>
-              ) : null}
-
-              <div className="form-actions">
-                <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                  {isSubmitting
-                    ? 'Please wait…'
-                    : mode === 'login'
-                      ? 'Sign In'
-                      : 'Create Account'}
-                </button>
-              </div>
-
-              {statusMessage ? (
-                <p role="status" className="status-banner">
-                  {statusMessage}
-                </p>
-              ) : null}
-            </form>
+              </form>
+            </div>
           </section>
         )}
       </main>

@@ -1,0 +1,32 @@
+# M8.P4 — Product pages and invitations
+
+## Product changes
+
+- Home keeps the original mathematics backdrop. The foreground uses the M8.P2 workspace palette, typography, surface and control tokens. The preview shows an actual classroom with a graph and equation in both themes. Create room, Join room, Sign in and registration lead to working flows.
+- Dashboard puts recent rooms first, with a separate Saved boards view and a shared search field. Room status filtering, owner invitation controls and confirmed deletion are available in the room list. Saved boards retain their open and duplicate actions. Verification appears as a contextual account link.
+- Account settings show the signed-in email and verification state, allow editing the display name, and expose the existing send, resend, refresh and sign-out actions. The appearance choice persists on the current browser. The authenticated profile endpoint updates the caller's name only.
+- Opening an invite dialog reads the owner-only status. Link creation, regeneration and revocation each require an explicit action. Active link addresses can be shown again while their issuing view still holds the matching token. After a reload or navigation, the status remains visible and previously shared links remain valid. Regeneration explains that it invalidates older links and asks for confirmation.
+- Invitation mutations serialize per room and compare the displayed version before changing it. Copy rechecks status and offers a selected-text fallback. Only the token hash is stored in the database, and application audit events carry identifiers. Email restrictions, waiting-room admission and board permissions use the existing server rules.
+- The production preview images were captured from the live classroom using a disposable room. Password change, email change, hosted providers and account roles were outside the implementation. Neon and Brevo were left deferred.
+
+## Local verification
+
+| Check | Result |
+| --- | --- |
+| Frontend unit suite | 1,681 passed across 69 files |
+| Frontend lint and production build | Passed. Existing workspace lint and bundle size warnings remained. |
+| SQLite backend suite | 1,222 passed, 18 PostgreSQL-specific tests skipped |
+| PostgreSQL 16 backend suite | 1,240 passed on an isolated local cluster |
+| Migrations | Both backend suites exercised fresh and legacy-schema migrations. The profile and invitation work uses the current schema. |
+| Security and regressions | Backend auth, permission, invitation hash and logging tests passed. Backend and mathematics regression probes passed. Production npm audit reported zero known advisories. |
+| LAN origin | In-app browser created a link from a loopback-host page using a configured LAN frontend origin. The link showed the same-network notice and rendered Join a room when opened over that address. A second authenticated account reached the waiting room over the LAN and received the board when the host admitted them. |
+
+The browser scenarios verify rendered route identity and cover independent host and participant accounts, a second session for the same host, profile and verification persistence, saved-board duplication and reopening, admission and write permissions, link status across navigation, regeneration, revocation, expiration, and clipboard fallback. The LAN check used the host machine's LAN interface. A second physical device was outside the test environment.
+
+## Visual evidence
+
+Local screenshots are under [docs/evidence/m8-p4](../../evidence/m8-p4/). They cover Home, Dashboard, Account, Create room, Join room, the active invitation dialog, sign-in and registration at 390, 768, 1280 and 1440 CSS pixels in both themes. The screenshot fixture redacts the disposable invitation credential. Reproduce the matrix with `M8_P4_SCREENSHOTS` pointing to a local directory when running `node e2e/run.mjs`.
+
+## Hosted validation
+
+The [main branch CI workflow](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/workflows/ci.yml?query=branch%3Amain) runs the backend SQLite and PostgreSQL suites, fresh Compose startup, frontend checks and browser integration. Match the run's head SHA to the pushed M8.P4 commit.

@@ -17,7 +17,7 @@ import {
   BOARD_READY,
   PAGE_HELPERS,
   WAITING_ROOM_VISIBLE,
-  signedInAs,
+  AUTHENTICATED_HEADER,
 } from './lib/pageHelpers.mjs'
 
 const HOST = { name: 'Hana Host', email: 'hana@example.com', password: 'Passw0rd!23' }
@@ -45,15 +45,20 @@ async function registerInBrowser(page, account, webUrl) {
 
 /** Read the invite URL the share dialog issued. */
 async function readInviteUrl(page) {
-  await page.evaluate(`window.__clickText('Share Link')`)
+  await page.evaluate(`window.__clickText('Share link')`)
+  await page.waitFor(`document.querySelector('.invite-dialog .invite-status strong')?.textContent !== 'Checking link…'`,
+    { label: 'invitation status to load' })
+  if (await page.evaluate(`window.__text().includes('No link yet')`)) {
+    await page.evaluate(`window.__clickText('Create link')`)
+  }
   await page.waitFor(
     `(() => {
-      const input = document.querySelector('.classroom-dialog input.field-input')
+      const input = document.querySelector('.invite-dialog textarea.field-input')
       return Boolean(input && input.value.startsWith('http'))
     })()`,
     { label: 'the share dialog to issue an invite link' },
   )
-  return page.evaluate(`document.querySelector('.classroom-dialog input.field-input').value`)
+  return page.evaluate(`document.querySelector('.invite-dialog textarea.field-input').value`)
 }
 
 export async function runHostingSuite({ stack, report }) {
@@ -72,7 +77,8 @@ export async function runHostingSuite({ stack, report }) {
   // page load renders the signed-out header before storage is read.
   await host.navigate(`${stack.webUrl}/`)
   await host.evaluate(PAGE_HELPERS)
-  await host.waitFor(signedInAs(HOST.name), { label: 'the host session to rehydrate' })
+  await host.waitFor(AUTHENTICATED_HEADER, { label: 'the host session to rehydrate' })
+  await host.evaluate(`window.__clickText('Create room', 'main a')`)
   await host.waitFor('document.querySelector("#room-title") !== null', {
     label: 'the create-room form',
   })
@@ -99,7 +105,7 @@ export async function runHostingSuite({ stack, report }) {
   // The invite link comes from the real share dialog, not from an API call.
   await host.navigate(`${stack.webUrl}/dashboard`)
   await host.evaluate(PAGE_HELPERS)
-  await host.waitFor(signedInAs(HOST.name), { label: 'the host session again' })
+  await host.waitFor(AUTHENTICATED_HEADER, { label: 'the host session again' })
   await host.waitFor(`window.__text().includes('Hosting acceptance room')`, {
     label: 'the room to appear on the dashboard',
   })
@@ -125,7 +131,7 @@ export async function runHostingSuite({ stack, report }) {
     reopenedUrl === inviteUrl,
     reopenedUrl === inviteUrl
       ? 'the same token is shown again'
-      : `a new token replaced the shared one (${reopenedUrl.slice(-8)} vs ${inviteUrl.slice(-8)})`,
+      : 'the displayed link changed',
   )
   await host.evaluate(`window.__clickText('Done')`)
 
@@ -142,7 +148,7 @@ export async function runHostingSuite({ stack, report }) {
 
   await guest.navigate(inviteUrl)
   await guest.evaluate(PAGE_HELPERS)
-  await guest.waitFor(signedInAs(GUEST.name), { label: 'the guest session to rehydrate' })
+  await guest.waitFor(AUTHENTICATED_HEADER, { label: 'the guest session to rehydrate' })
   // A signed-in guest is already known, so the form asks only for the join
   // action - the display-name field appears for signed-out visitors.
   await guest.waitFor('document.querySelector("#join-room-code") !== null', {

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   buildInviteUrl,
   extractInviteToken,
+  inviteOriginNotice,
   normalizeRoomCode,
   normalizeRoomIdentifier,
+  resolveInviteOrigin,
 } from './classroomStore.ts'
 
 /**
@@ -37,6 +39,23 @@ describe('invite links round-trip', () => {
   it('returns the same token that was placed in the link', () => {
     const token = 'AbC-123_xYz'
     expect(extractInviteToken(buildInviteUrl(token))).toBe(token)
+  })
+})
+
+describe('invitation origin', () => {
+  const local = 'http://127.0.0.1:5173'
+
+  it('uses a valid configured site origin and falls back for invalid origins', () => {
+    expect(resolveInviteOrigin(local, ' http://192.168.1.20:5173/ ')).toBe('http://192.168.1.20:5173')
+    expect(resolveInviteOrigin(local, 'https://class.example.edu/join')).toBe(local)
+    expect(resolveInviteOrigin(local, 'https://user@host.example')).toBe(local)
+  })
+
+  it('labels private network and loopback links based on both dependencies', () => {
+    expect(inviteOriginNotice('http://192.168.1.20:5173', 'http://192.168.1.20:8000')).toMatch(/same network/)
+    expect(inviteOriginNotice('https://class.example.edu', 'http://localhost:8000')).toMatch(/only works on this computer/)
+    expect(inviteOriginNotice(local, 'https://api.example.edu')).toMatch(/only works on this computer/)
+    expect(inviteOriginNotice('https://class.example.edu', 'https://api.example.edu')).toBe('')
   })
 })
 

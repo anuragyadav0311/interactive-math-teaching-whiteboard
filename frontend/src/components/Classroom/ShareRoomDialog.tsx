@@ -1,6 +1,13 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { createRoomInvitation } from '../../services/rooms.ts'
-import { buildInviteUrl } from '../../store/classroomStore.ts'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { API_BASE_URL } from '../../services/api.ts'
+import {
+  createRoomInvitation,
+  fetchRoomInvitationStatus,
+  revokeRoomInvitations,
+  type InvitationStatus,
+  type IssuedInvitation,
+} from '../../services/rooms.ts'
+import { buildInviteUrl, inviteOriginNotice } from '../../store/classroomStore.ts'
 import type { ClassroomRoom } from '../../types/classroom.ts'
 
 interface ShareRoomDialogProps {
@@ -10,203 +17,279 @@ interface ShareRoomDialogProps {
 }
 
 export function ShareRoomDialog({ room, open, onClose }: ShareRoomDialogProps) {
+  const [links] = useState(() => new Map<string, IssuedInvitation>())
+  const [changes] = useState(() => new Map<string, Promise<void>>())
+
+  return open && room ? (
+    <InvitationDialog key={room.id} room={room} onClose={onClose}
+      links={links} changes={changes} />
+  ) : null
+}
+
+function versionOf(status: InvitationStatus) {
+  if (!status.invitation_id) return 'none'
+  return status.revoked_at ? `revoked-${status.invitation_id}` : status.invitation_id
+}
+
+function isCurrent(status: InvitationStatus, issued?: IssuedInvitation) {
+  return status.active && status.invitation_id === issued?.invitation_id &&
+    Boolean(status.expires_at && Date.parse(status.expires_at) > Date.now())
+}
+
+function formatInvitationDate(value: string) {
+  return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+type Action = 'create' | 'replace' | 'revoke'
+
+function InvitationDialog({
+  room, onClose, links, changes,
+}: {
+  room: ClassroomRoom
+  onClose: () => void
+  links: Map<string, IssuedInvitation>
+  changes: Map<string, Promise<void>>
+}) {
+  const roomId = room.id
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const mounted = useRef(false)
+  const inFlight = useRef(false)
+  const generation = useRef(0)
   const titleId = useId()
   const inputId = useId()
-  const [copyStatus, setCopyStatus] = useState('')
-  const [shareUrl, setShareUrl] = useState('')
-  const [inviteError, setInviteError] = useState('')
-  const [linkNotice, setLinkNotice] = useState('')
+  const [status, setStatus] = useState<InvitationStatus | null>(null)
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [confirmation, setConfirmation] = useState<{ action: Action; version: string } | null>(null)
+  const [reload, setReload] = useState(0)
+  const [now, setNow] = useState(Date.now)
 
-  /**
-   * The link this dialog has already issued, kept for as long as it is mounted.
-   *
-   * Invitation tokens are only ever returned once, at creation time, and
-   * creating one revokes every earlier link for the room. A host who closes
-   * this dialog and opens it again - to copy the link a second time, or because
-   * someone arrived late - must get the same link back, not a silent revocation
-   * of the one the class is already holding.
-   */
-  const issuedLinkRef = useRef<{ roomId: string; token: string } | null>(null)
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    mounted.current = true
+    dialog?.showModal()
+    return () => {
+      mounted.current = false
+      dialog?.close()
+    }
+  }, [])
 
   useEffect(() => {
-    if (!open || !room) return
-
-    const issued = issuedLinkRef.current
-    if (issued && issued.roomId === room.id) {
-      setShareUrl(buildInviteUrl(issued.token))
-      setLinkNotice('This is the link you already shared — it is still valid.')
-      setInviteError('')
-      return
-    }
-
     let active = true
-    createRoomInvitation(room.id)
-      .then(({ token }) => {
-        if (!active) return
-        issuedLinkRef.current = { roomId: room.id, token }
-        setShareUrl(buildInviteUrl(token))
-        setLinkNotice(
-          'A new link was created. If you shared an earlier link for this room, it no longer works — send this one instead.',
-        )
-        setInviteError('')
-      })
-      .catch(() => {
-        if (!active) return
-        setShareUrl('')
-        setLinkNotice('')
-        setInviteError(
-          'Could not create an invitation. Sign in as the room owner and try again.',
-        )
-      })
+    let reading = false
+    const read = async () => {
+      if (reading || inFlight.current) return
+      reading = true
+      const revision = generation.current
+      const current = () => active && generation.current === revision
+      try {
+        await changes.get(roomId)?.catch(() => {})
+        if (!current()) return
+        const next = await fetchRoomInvitationStatus(roomId)
+        if (!current()) return
+        if (!isCurrent(next, links.get(roomId))) links.delete(roomId)
+        setNow(Date.now())
+        setStatus(next)
+        setError('')
+      } catch {
+        if (!current()) return
+        setStatus(null)
+        setError('Could not check the invitation. Try again.')
+      } finally {
+        reading = false
+        if (current()) setBusy(false)
+      }
+    }
+    // The first read starts after Strict Mode has finished replaying effects.
+    queueMicrotask(() => { if (active) void read() })
+    window.addEventListener('focus', read)
+    const poll = window.setInterval(read, 10_000)
     return () => {
       active = false
+      window.removeEventListener('focus', read)
+      window.clearInterval(poll)
     }
-  }, [open, room])
+  }, [roomId, links, changes, reload])
 
+  const issued = links.get(roomId)
+  const live = Boolean(room.active && status?.active && status.expires_at &&
+    Date.parse(status.expires_at) > now)
   useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
+    if (!live || !status?.expires_at) return
+    const delay = Math.max(0, Date.parse(status.expires_at) - Date.now())
+    const timer = window.setTimeout(() => setNow(Date.now()),
+      Math.min(delay, 2_147_483_647))
+    return () => window.clearTimeout(timer)
+  }, [live, status?.expires_at, now])
 
-    if (open && room) {
-      if (!dialog.open) {
-        dialog.showModal()
+  const link = live && issued && status?.invitation_id === issued.invitation_id
+    ? buildInviteUrl(issued.token)
+    : ''
+  const originNotice = inviteOriginNotice(new URL(buildInviteUrl(''), window.location.origin).origin, API_BASE_URL)
+  const currentConfirmation = status && confirmation?.version === versionOf(status) ? confirmation : null
+
+  const manage = async (action: Action) => {
+    if (!room.active || !status?.room_active || busy || inFlight.current || changes.has(roomId)) return
+    const version = versionOf(status)
+    if (action !== 'create' && currentConfirmation?.action !== action) {
+      setConfirmation({ action, version })
+      return
+    }
+    inFlight.current = true
+    generation.current += 1
+    setBusy(true)
+    setConfirmation(null)
+    setNotice('')
+    setError('')
+    const change = (async () => {
+      if (action === 'revoke') {
+        await revokeRoomInvitations(roomId, version)
+        links.delete(roomId)
+      } else {
+        links.set(roomId, await createRoomInvitation(roomId, version))
       }
-    } else if (!open && dialog.open) {
-      dialog.close()
-    }
-  }, [open, room])
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-
-    const handleClose = () => {
-      dialog.returnValue = ''
-      setCopyStatus('')
-      setShareUrl('')
-      setInviteError('')
-      onClose()
-    }
-
-    dialog.addEventListener('close', handleClose)
-
-    // Fallback light dismiss when browser lacks native closedBy support
-    let pressedOutside = false
-    const isOutside = (event: PointerEvent) => {
-      const rect = dialog.getBoundingClientRect()
-      return (
-        event.clientX < rect.left ||
-        event.clientX > rect.right ||
-        event.clientY < rect.top ||
-        event.clientY > rect.bottom
-      )
-    }
-
-    const supportsClosedBy = 'closedBy' in HTMLDialogElement.prototype
-    const onPointerDown = (event: PointerEvent) => {
-      if (supportsClosedBy) return
-      pressedOutside = isOutside(event)
-    }
-    const onPointerUp = (event: PointerEvent) => {
-      if (supportsClosedBy) return
-      if (pressedOutside && isOutside(event)) {
-        dialog.close()
-      }
-      pressedOutside = false
-    }
-
-    dialog.addEventListener('pointerdown', onPointerDown)
-    dialog.addEventListener('pointerup', onPointerUp)
-
-    return () => {
-      dialog.removeEventListener('close', handleClose)
-      dialog.removeEventListener('pointerdown', onPointerDown)
-      dialog.removeEventListener('pointerup', onPointerUp)
-    }
-  }, [onClose])
-
-  const handleCopyLink = async () => {
-    if (!shareUrl) return
+    })()
+    changes.set(roomId, change)
+    let failure = ''
     try {
-      await navigator.clipboard.writeText(shareUrl)
-      setCopyStatus('Invite link copied to clipboard.')
+      await change
+    } catch (cause) {
+      failure = cause instanceof Error ? cause.message : 'Could not change the link.'
+    } finally {
+      changes.delete(roomId)
+    }
+    if (!mounted.current) return
+    try {
+      const next = await fetchRoomInvitationStatus(roomId)
+      if (!mounted.current) return
+      if (!isCurrent(next, links.get(roomId))) links.delete(roomId)
+      setNow(Date.now())
+      setStatus(next)
+      setError(failure)
     } catch {
-      setCopyStatus('Select and copy the link above.')
+      if (!mounted.current) return
+      setStatus(null)
+      setError('Could not confirm the link status. Check it before trying again.')
+    } finally {
+      inFlight.current = false
+      if (mounted.current) setBusy(false)
     }
   }
 
+  const copy = async () => {
+    if (!link || !issued || busy || inFlight.current) return
+    inFlight.current = true
+    generation.current += 1
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const next = await fetchRoomInvitationStatus(roomId)
+      if (!mounted.current) return
+      setNow(Date.now())
+      setStatus(next)
+      if (!isCurrent(next, issued)) {
+        links.delete(roomId)
+        setNotice('The link changed or expired.')
+        return
+      }
+      try {
+        await navigator.clipboard.writeText(link)
+        if (mounted.current) setNotice('Link copied.')
+      } catch {
+        if (mounted.current) setNotice('Copy the selected link using your device’s copy command.')
+        // controls are enabled again by the end of the request
+        requestAnimationFrame(() => {
+          inputRef.current?.focus()
+          inputRef.current?.select()
+        })
+      }
+    } catch {
+      if (!mounted.current) return
+      setStatus(null)
+      setError('Could not verify that this link still works. Try again.')
+    } finally {
+      inFlight.current = false
+      if (mounted.current) setBusy(false)
+    }
+  }
+
+  const ended = !room.active || status?.room_active === false
+  const linkStatus = ended ? 'Room ended' : live ? 'Active' : status?.revoked_at ? 'Revoked'
+    : status?.invitation_id ? 'Expired' : status ? 'No link yet' : 'Checking link…'
+  const managementAction = live ? 'replace' : 'create'
+
   return (
-    <dialog
-      ref={dialogRef}
-      className="classroom-dialog"
-      aria-labelledby={titleId}
-      {...({ closedby: 'any' } as Record<string, string>)}
-    >
+    <dialog ref={dialogRef} className="classroom-dialog invite-dialog" aria-labelledby={titleId}
+      onCancel={(event) => { event.preventDefault(); onClose() }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <div className="dialog-surface">
         <div className="dialog-header">
-          <h1 id={titleId}>Share Room Invite</h1>
-          <p className="muted-copy">
-            {room
-              ? `Students joining ${room.name} start in view-only mode until you grant write access.`
-              : ''}
-          </p>
+          <h2 id={titleId}>Invite participants</h2>
+          <p className="muted-copy invite-room-name">{room.name} · {room.roomCode}</p>
         </div>
-
         <div className="dialog-body">
-          <div className="share-code-box">
-            <span className="share-code-label">Session</span>
-            <strong className="share-code-value">{room?.name ?? ''}</strong>
-            <p className="field-hint">
-              The room code ({room?.roomCode ?? ''}) is only a label. Students join
-              with the invitation link below, which is required and expires.
-            </p>
+          <div className="invite-status" aria-live="polite">
+            <strong className={live ? 'room-status-pill' : 'room-status-pill room-status-ended'}>
+              {!status && error ? 'Status unavailable' : linkStatus}
+            </strong>
+            {status?.revoked_at ? <span className="muted-copy">
+              Revoked {formatInvitationDate(status.revoked_at)}
+            </span> : null}
+            {status?.expires_at ? <span className="muted-copy">
+              {live ? 'Expires' : 'Expiry'} {formatInvitationDate(status.expires_at)}
+            </span> : null}
           </div>
-
-          {linkNotice ? (
-            <p className="share-link-notice" role="status">
-              {linkNotice}
-            </p>
-          ) : null}
-
-          {inviteError ? (
-            <p role="alert" className="error-banner">
-              {inviteError}
-            </p>
-          ) : null}
-
-          <div className="field-group">
-            <label htmlFor={inputId}>Shareable invite URL</label>
-            <div className="copy-input-row">
-              <input
-                id={inputId}
-                type="text"
-                readOnly
-                value={shareUrl}
-                className="field-input"
-                onFocus={(e) => e.currentTarget.select()}
-              />
-              <button
-                type="button"
-                className="btn btn-primary"
-                autoFocus
-                onClick={() => void handleCopyLink()}
-              >
-                Copy Link
-              </button>
+          {link ? (
+            <div className="field-group">
+              <label htmlFor={inputId}>Invitation link</label>
+              <div className="copy-input-row">
+                <textarea ref={inputRef} id={inputId} value={link} rows={2} readOnly className="field-input"
+                  onFocus={(event) => event.currentTarget.select()} />
+                <button type="button" className="btn btn-primary" disabled={busy}
+                  onClick={() => void copy()}>Copy link</button>
+              </div>
             </div>
-          </div>
-
-          <p role="status" className="dialog-status-line">
-            {copyStatus}
+          ) : live ? <p className="muted-copy">
+            The current link still works. Its address is only shown when it’s created.
+          </p> : null}
+          {originNotice && !ended ? <p className="product-inline-note">{originNotice}</p> : null}
+          <p className="muted-copy">
+            Participants wait for the host to let them in. The room’s email restrictions still apply.
           </p>
+          {error ? <p className="error-banner" role="alert">{error}</p> : null}
+          {notice ? <p className="muted-copy" role="status">{notice}</p> : null}
+          {currentConfirmation ? (
+            <div className="invite-confirmation" role="group" aria-label="Confirm link change">
+              <p>{currentConfirmation.action === 'revoke'
+                ? 'Revoke this link? People who already joined keep their access.'
+                : 'Regenerate the link? Older invitation links will stop working.'}</p>
+              <div className="form-actions">
+                <button type="button" className="btn btn-danger-soft" disabled={busy}
+                  onClick={() => void manage(currentConfirmation.action)}>
+                  {currentConfirmation.action === 'revoke' ? 'Confirm revoke' : 'Confirm regeneration'}
+                </button>
+                <button type="button" className="btn btn-secondary"
+                  onClick={() => setConfirmation(null)}>Cancel</button>
+              </div>
+            </div>
+          ) : null}
         </div>
-
-        <form method="dialog" className="dialog-footer">
-          <button type="submit" value="close" className="btn btn-secondary">
-            Done
-          </button>
-        </form>
+        <div className="dialog-footer">
+          {status && !ended && !currentConfirmation ? <>
+            <button type="button" className={live ? 'btn btn-secondary' : 'btn btn-primary'}
+              disabled={busy} onClick={() => void manage(managementAction)}>
+              {live ? 'Regenerate link' : 'Create link'}
+            </button>
+            {live ? <button type="button" className="btn btn-ghost" disabled={busy}
+              onClick={() => void manage('revoke')}>Revoke link</button> : null}
+          </> : null}
+          {!status && error ? <button type="button" className="btn btn-secondary" disabled={busy}
+            onClick={() => { setBusy(true); setError(''); setReload((value) => value + 1) }}>Retry</button> : null}
+          <button type="button" className="btn btn-ghost" autoFocus onClick={onClose}>Done</button>
+        </div>
       </div>
     </dialog>
   )

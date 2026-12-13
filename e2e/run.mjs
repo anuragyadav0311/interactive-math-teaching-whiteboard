@@ -24,6 +24,7 @@ import { runGraph3DSuite } from './graph3d.spec.mjs'
 import { runGraphSuite } from './graph.spec.mjs'
 import { runHostingSuite } from './hosting.spec.mjs'
 import { runPdfFidelitySuite } from './pdf-fidelity.spec.mjs'
+import { runProductPagesSuite } from './product-pages.spec.mjs'
 import { runPolicySuite } from './policy.spec.mjs'
 import { runResponsiveSuite } from './responsive.spec.mjs'
 import { runSyncRecoverySuite } from './sync-recovery.spec.mjs'
@@ -211,6 +212,7 @@ async function main() {
     })
 
     await runHostingSuite({ stack, report })
+    await runProductPagesSuite({ stack, report })
     await runPolicySuite({ stack, report, openRoomInviteUrl })
     await runPdfFidelitySuite({ stack, report })
     await runContrastSuite({ stack, report, token: hostAuth.access_token })
@@ -226,7 +228,6 @@ async function main() {
       report,
       room,
       token: hostAuth.access_token,
-      accountName: hostAuth.user.name,
     })
     ok = summarise()
   } catch (error) {

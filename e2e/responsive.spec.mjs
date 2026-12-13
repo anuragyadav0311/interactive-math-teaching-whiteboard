@@ -35,7 +35,7 @@ const METRICS = `(() => {
   }
 })()`
 
-export async function runResponsiveSuite({ stack, report, room, token, accountName }) {
+export async function runResponsiveSuite({ stack, report, room, token }) {
   const { PageSession } = await import('./lib/cdp.mjs')
   const page = await PageSession.create(stack.browser)
 
@@ -56,23 +56,10 @@ export async function runResponsiveSuite({ stack, report, room, token, accountNa
       await page.waitFor('document.querySelector(".dashboard-header-row") !== null', {
         label: `the dashboard at ${viewport.name} width`,
       })
-      // A session that did not rehydrate would render the signed-out landing
-      // page, whose geometry says nothing about the dashboard. The header
-      // paints before /me answers, so wait for the account name rather than
-      // reading "Guest" from the first frame.
-      let signedIn = ''
-      for (let attempt = 0; attempt < 50; attempt += 1) {
-        signedIn = await page.evaluate(
-          `((document.querySelector('.user-name') || {}).textContent || '').trim()`,
-        )
-        if (accountName ? signedIn === accountName : signedIn.length > 0) break
-        await new Promise((resolve) => setTimeout(resolve, 100))
-      }
-      report.check(
-        `the dashboard is signed in at ${viewport.name} width`,
-        accountName ? signedIn === accountName : signedIn.length > 0,
-        `header shows "${signedIn}"`,
-      )
+      await page.waitFor(`document.querySelector('.dashboard-work .product-list-row') !== null`, {
+        label: 'the signed-in dashboard with room data',
+      })
+      report.check(`the dashboard is signed in at ${viewport.name} width`, true)
       const dashboard = await page.evaluate(METRICS)
       report.check(
         `the dashboard fits a ${viewport.name} viewport`,

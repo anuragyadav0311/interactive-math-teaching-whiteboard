@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   fetchRoomPolicy,
   updateRoomPolicy,
@@ -11,19 +11,19 @@ interface RoomPolicyDialogProps {
   room: ClassroomRoom | null
   open: boolean
   onClose: () => void
+  onSaved: () => void
 }
 
-/**
- * Who may join, editable after the room exists.
- *
- * Two things this deliberately does not do. It does not eject anyone: the
- * people already in the room were admitted under the rule that applied then, and
- * ending someone's session because a setting changed is a worse outcome than the
- * mismatch it would fix. And it does not pretend: if the server cannot confirm
- * an address, the restriction is offered as unavailable rather than stored and
- * silently ignored.
- */
-export function RoomPolicyDialog({ room, open, onClose }: RoomPolicyDialogProps) {
+export function RoomPolicyDialog({ room, open, onClose, onSaved }: RoomPolicyDialogProps) {
+  return open && room ? <PolicyDialog key={room.id} room={room} onClose={onClose} onSaved={onSaved} /> : null
+}
+
+function PolicyDialog({ room, onClose, onSaved }: {
+  room: ClassroomRoom
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const roomId = room.id
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const domainsId = useId()
@@ -36,77 +36,48 @@ export function RoomPolicyDialog({ room, open, onClose }: RoomPolicyDialogProps)
   const [status, setStatus] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const [reload, setReload] = useState(0)
+  const savingRef = useRef(false)
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+
   useEffect(() => {
-    if (!open || !room) return
     let active = true
-    // Feedback is cleared when the dialog closes, not here: setting state
-    // synchronously inside an effect starts a render for a value the render
-    // already knows is stale.
-    fetchRoomPolicy(room.id)
+    fetchRoomPolicy(roomId)
       .then((loaded) => {
         if (!active) return
         setPolicy(loaded)
         setChoice(loaded.joinDomainPolicy)
         setDomainInput(loaded.allowedDomains.join('\n'))
         setError('')
-        setStatus('')
       })
       .catch(() => {
-        if (!active) return
-        // Fall back to what the room record already says, so the dialog is still
-        // usable if the policy endpoint is unreachable.
-        setPolicy({
-          joinDomainPolicy: room.joinDomainPolicy,
-          allowedDomains: room.allowedDomains,
-          enforcementAvailable: true,
-          admittedOutsidePolicy: 0,
-        })
-        setChoice(room.joinDomainPolicy)
-        setDomainInput(room.allowedDomains.join('\n'))
+        if (active) setError('Could not load room access settings.')
       })
-    return () => {
-      active = false
-    }
-  }, [open, room])
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (open && room) {
-      if (!dialog.open) dialog.showModal()
-    } else if (!open && dialog.open) {
-      dialog.close()
-    }
-  }, [open, room])
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    const handleClose = () => {
-      dialog.returnValue = ''
-      setStatus('')
-      setError('')
-      onClose()
-    }
-    dialog.addEventListener('close', handleClose)
-    return () => dialog.removeEventListener('close', handleClose)
-  }, [onClose])
+    return () => { active = false }
+  }, [roomId, reload])
 
   const parsedDomains = parseDomainList(domainInput)
   const enforcementAvailable = policy?.enforcementAvailable ?? false
   const incomplete = choice === 'EMAIL_DOMAIN' && parsedDomains.length === 0
 
   const save = async () => {
-    if (!room) return
+    if (!policy || savingRef.current) return
+    savingRef.current = true
     setSaving(true)
     setError('')
     setStatus('')
     try {
-      const updated = await updateRoomPolicy(room.id, {
+      const updated = await updateRoomPolicy(roomId, {
         joinDomainPolicy: choice,
         allowedDomains: choice === 'EMAIL_DOMAIN' ? parsedDomains : [],
       })
       setPolicy(updated)
+      onSaved()
       setStatus(
         updated.admittedOutsidePolicy > 0
           ? `Saved. ${updated.admittedOutsidePolicy} ${
@@ -117,6 +88,7 @@ export function RoomPolicyDialog({ room, open, onClose }: RoomPolicyDialogProps)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the join policy.')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
@@ -124,25 +96,21 @@ export function RoomPolicyDialog({ room, open, onClose }: RoomPolicyDialogProps)
   return (
     <dialog
       ref={dialogRef}
-      className="classroom-dialog"
+      className="classroom-dialog product-policy-dialog"
       aria-labelledby={titleId}
-      {...({ closedby: 'any' } as Record<string, string>)}
+      onCancel={(event) => { event.preventDefault(); onClose() }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
     >
       <div className="dialog-surface">
         <div className="dialog-header">
           <h1 id={titleId}>Who can join this room</h1>
-          <p className="muted-copy">
-            {room
-              ? `${room.name} currently: ${describeJoinPolicy(
-                  policy?.joinDomainPolicy ?? room.joinDomainPolicy,
-                  policy?.allowedDomains ?? room.allowedDomains,
-                ).toLowerCase()}.`
-              : ''}
-          </p>
+          <p className="muted-copy invite-room-name">{room.name} · {room.roomCode}</p>
+          {policy ? <p className="muted-copy">{describeJoinPolicy(policy.joinDomainPolicy, policy.allowedDomains)}.</p> : null}
         </div>
 
         <div className="dialog-body">
-          <fieldset className="field-group policy-fieldset">
+          {!policy && !error ? <p role="status" className="muted-copy">Loading room access…</p> : null}
+          {policy ? <fieldset className="field-group policy-fieldset" disabled={saving}>
             <legend className="visually-hidden">Join policy</legend>
             <label className="policy-option">
               <input
@@ -155,8 +123,7 @@ export function RoomPolicyDialog({ room, open, onClose }: RoomPolicyDialogProps)
               <span>
                 <strong>Anyone with an invite link</strong>
                 <span className="field-hint">
-                  No email confirmation needed. You still admit each person from the
-                  roster.
+                  You still admit each participant from the roster.
                 </span>
               </span>
             </label>
@@ -172,29 +139,27 @@ export function RoomPolicyDialog({ room, open, onClose }: RoomPolicyDialogProps)
               <span>
                 <strong>Only verified addresses at chosen domains</strong>
                 <span className="field-hint">
-                  Confirming an address proves the person can read mail there. It does
-                  not prove they are enrolled anywhere.
+                  Participants need a verified email from one of the allowed domains.
                 </span>
               </span>
             </label>
             {!enforcementAvailable ? (
               <p className="field-hint">
-                This server cannot confirm email addresses, so a domain restriction
-                could not be enforced and is unavailable here.
+                Email verification is unavailable here.
               </p>
             ) : null}
-          </fieldset>
+          </fieldset> : null}
 
           {choice === 'EMAIL_DOMAIN' && enforcementAvailable ? (
             <div className="field-group">
               <label htmlFor={domainsId}>Allowed email domains</label>
               <span id={domainsHintId} className="field-hint">
-                One per line or comma-separated. An address must end in one of these
-                exactly.
+                Separate exact domains with commas or new lines.
               </span>
               <textarea
                 id={domainsId}
-                rows={3}
+                rows={2}
+                disabled={saving}
                 value={domainInput}
                 onChange={(e) => setDomainInput(e.target.value)}
                 aria-describedby={domainsHintId}
@@ -224,15 +189,13 @@ export function RoomPolicyDialog({ room, open, onClose }: RoomPolicyDialogProps)
             type="button"
             className="btn btn-primary"
             onClick={() => void save()}
-            disabled={saving || incomplete || !enforcementAvailable && choice === 'EMAIL_DOMAIN'}
+            disabled={!policy || saving || incomplete || (!enforcementAvailable && choice === 'EMAIL_DOMAIN')}
           >
             {saving ? 'Saving…' : 'Save policy'}
           </button>
-          <form method="dialog">
-            <button type="submit" value="close" className="btn btn-secondary">
-              Done
-            </button>
-          </form>
+          {!policy && error ? <button type="button" className="btn btn-secondary"
+            onClick={() => { setError(''); setReload((value) => value + 1) }}>Retry</button> : null}
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Done</button>
         </div>
       </div>
     </dialog>

@@ -95,7 +95,7 @@ export async function apiRequest<T>(
   } catch {
     throw new ApiError(
       0,
-      'Cannot reach the classroom backend server. Check that FastAPI is running on port 8000.',
+      'Could not connect. Check your connection and try again.',
     )
   }
 

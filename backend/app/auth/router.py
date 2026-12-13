@@ -6,6 +6,7 @@ from app.auth.dependencies import get_current_user, get_optional_user
 from app.auth.schemas import (
     AuthResponse,
     LoginRequest,
+    ProfileUpdateRequest,
     RegisterRequest,
     UserResponse,
     VerificationConfirmRequest,
@@ -139,6 +140,18 @@ def logout(
 
 @router.get("/me", response_model=UserResponse)
 def me(current_user: User = Depends(get_current_user)) -> UserResponse:
+    return _to_user_response(current_user)
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_profile(
+    payload: ProfileUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserResponse:
+    current_user.name = payload.name
+    db.commit()
+    audit("profile_updated", user_id=current_user.id)
     return _to_user_response(current_user)
 
 

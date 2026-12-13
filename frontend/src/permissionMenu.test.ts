@@ -126,23 +126,24 @@ describe('the laser rides on the laser/highlighting permission', () => {
 })
 
 describe('invite links survive sign-in', () => {
-  const home = read('pages/Home.tsx')
+  const entry = read('pages/RoomEntry.tsx')
   const login = read('pages/Login.tsx')
 
   it('sends a signed-out visitor to sign in with the invite preserved', () => {
     // Before this, an invited visitor fell through to the local demo stub and
     // never joined the real classroom.
-    expect(home).toContain('if (!isAuthenticated)')
-    expect(home).toContain('/login?next=')
-    expect(home).toContain('extractInviteToken')
+    expect(entry).toContain('if (!isAuthenticated)')
+    expect(entry).toContain('/login?next=')
+    expect(entry).toContain('extractInviteToken')
   })
 
   it('returns to the invite after authenticating', () => {
     expect(login).toContain("new URLSearchParams(window.location.search).get('next')")
-    expect(login).toContain('navigateTo(safeNext)')
+    expect(login).toContain("navigateTo(returnPath('/dashboard'), true)")
   })
 
   it('only follows same-origin paths from ?next=', () => {
-    expect(login).toMatch(/next\.startsWith\('\/'\) && !next\.startsWith\('\/\/'\)/)
+    expect(login).toContain('url.origin === window.location.origin')
+    expect(login).toContain("!url.pathname.startsWith('//')")
   })
 })

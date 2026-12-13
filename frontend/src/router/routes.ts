@@ -2,8 +2,10 @@ export type ParsedRoute =
   | { name: 'home'; prefillJoinCode?: string }
   | { name: 'login' }
   | { name: 'dashboard' }
+  | { name: 'account' }
+  | { name: 'create' }
   | { name: 'classroom'; roomId: string }
-  | { name: 'join'; roomId: string }
+  | { name: 'join'; roomId?: string }
   | { name: 'verifyEmail'; token: string }
 
 export type RouteName = ParsedRoute['name']
@@ -33,6 +35,9 @@ export const ROUTE_DEFINITIONS: RouteDefinition[] = [
     path: '/dashboard',
     matches: (cleanPath) => cleanPath === '/dashboard',
   },
+  { name: 'account', path: '/account', matches: (path) => path === '/account' },
+  { name: 'create', path: '/create', matches: (path) => path === '/create' },
+  { name: 'join', path: '/join', matches: (path) => path === '/join' },
   {
     name: 'verifyEmail',
     path: '/verify-email',
@@ -62,6 +67,10 @@ export function parseRoute(pathname: string, search = ''): ParsedRoute {
       return { name: 'login' }
     case 'dashboard':
       return { name: 'dashboard' }
+    case 'account':
+      return { name: 'account' }
+    case 'create':
+      return { name: 'create' }
     case 'verifyEmail':
       // The token is read from the query string and never put in the path: a
       // path segment ends up in history and in any screenshot of the address bar.
@@ -69,15 +78,23 @@ export function parseRoute(pathname: string, search = ''): ParsedRoute {
     case 'classroom':
       return {
         name: 'classroom',
-        roomId: decodeURIComponent(cleanPath.split('/')[2] ?? ''),
+        roomId: decodeSegment(cleanPath.split('/')[2] ?? ''),
       }
     case 'join':
       return {
         name: 'join',
-        roomId: decodeURIComponent(cleanPath.split('/')[2] ?? ''),
+        roomId: decodeSegment(cleanPath.split('/')[2] ?? '') || undefined,
       }
     default:
       return { name: 'home', prefillJoinCode }
+  }
+}
+
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
   }
 }
 

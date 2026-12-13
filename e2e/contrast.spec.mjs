@@ -136,14 +136,14 @@ export async function runContrastSuite({ stack, report, token }) {
       {
         route: '/dashboard',
         selector: '.dashboard-header-row .muted-copy',
-        name: 'dashboard signed-in line',
+        name: 'dashboard description',
         ready: '.dashboard-header-row',
       },
       {
         route: '/',
-        selector: '.section-heading-row h2',
-        name: 'classrooms section heading',
-        ready: '.section-heading-row',
+        selector: '.product-hero h1',
+        name: 'landing headline',
+        ready: '.product-hero',
       },
     ]
 
@@ -161,7 +161,7 @@ export async function runContrastSuite({ stack, report, token }) {
         })
         // The header renders signed-out first and rehydrates from storage.
         await page.waitFor(
-          `(() => { const n = document.querySelector('.user-name'); return Boolean(n && n.textContent.trim()) })()`,
+          `document.querySelector('.site-nav a[href="/account"]') !== null`,
           { label: `the session to rehydrate for ${target.name}` },
         )
         const applied = await page.evaluate(

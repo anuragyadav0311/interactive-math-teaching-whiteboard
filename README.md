@@ -215,6 +215,8 @@ VITE_API_URL="http://192.168.1.20:8000" npm run dev -- --host 0.0.0.0
 
 WebSocket URLs are derived from `VITE_API_URL` (`ws://` or `wss://`), and the API admits a socket with a short-lived ticket sent as its first frame rather than a cookie, so there is no websocket origin list to maintain. The production Content-Security-Policy is only injected when `VITE_CSP=1`, so the dev server needs no exception for a LAN address.
 
+Open the frontend at its LAN address before creating an invitation link. The link uses the address in the host's browser by default. Deployments with a separate canonical frontend address can set `VITE_INVITE_ORIGIN` when building or starting the frontend. For example, set it to `http://192.168.1.20:5173` when hosting the frontend on that LAN address. Add the canonical frontend origin to `CORS_ORIGINS` and serve `/join/...` through the frontend's SPA fallback. `APP_PUBLIC_BASE_URL` configures email verification links separately.
+
 ---
 
 ### Option 2: Docker Compose (PostgreSQL + Backend) + Local Frontend
@@ -265,6 +267,7 @@ WebSocket URLs are derived from `VITE_API_URL` (`ws://` or `wss://`), and the AP
 | Backend | `SMTP_TIMEOUT_SECONDS` | `10` | Relay timeout, 1–120 seconds |
 | Backend | `SMTP_ALLOW_PLAINTEXT` | `false` | Permit an unencrypted relay. Development and test only; refused in production |
 | Frontend | `VITE_API_URL` | `http://localhost:8000` | Backend HTTP/WS base URL |
+| Frontend | `VITE_INVITE_ORIGIN` | Browser's current origin | Optional absolute HTTP(S) frontend origin for room invitations. Supply only the scheme, host, and optional port. |
 | Frontend | `VITE_CSP` | unset | Set to `1` to inject the SPA Content-Security-Policy into the production build (see [docs/security.md](./docs/security.md)) |
 
 ### Database

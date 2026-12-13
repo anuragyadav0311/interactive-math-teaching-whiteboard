@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from api_helpers import join_with_invite, register_account
+from api_helpers import invite, join_with_invite, register_account
 
 
 def _register_and_headers(
@@ -134,6 +134,8 @@ def test_room_creation_join_and_permission_enforcement(client: TestClient) -> No
     )
     assert student_end.status_code == 403
 
+    late_token = invite(client, room_code, educator_headers)
+
     # Educator ends the meeting -> room becomes inactive and blocks new joins
     end_res = client.post(
         f"/rooms/{room_code}/end",
@@ -142,7 +144,7 @@ def test_room_creation_join_and_permission_enforcement(client: TestClient) -> No
     assert end_res.status_code == 200
     assert end_res.json()["active"] is False
 
-    late_join = join_with_invite(client, room_code, educator_headers, outsider_headers)
+    late_join = client.post("/rooms/join", json={"token": late_token}, headers=outsider_headers)
     # An ended session's invitation is no longer usable, and the response is the
     # same generic 404 used for unknown/expired tokens.
     assert late_join.status_code == 404

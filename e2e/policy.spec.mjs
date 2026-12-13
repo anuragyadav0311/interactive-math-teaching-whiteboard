@@ -19,7 +19,7 @@ import {
   BOARD_READY,
   PAGE_HELPERS,
   WAITING_ROOM_VISIBLE,
-  signedInAs,
+  AUTHENTICATED_HEADER,
 } from './lib/pageHelpers.mjs'
 
 const ALLOWED_DOMAIN = 'insider.edu'
@@ -51,13 +51,12 @@ async function registerInBrowser(page, account, webUrl) {
 async function verifyInBrowser(page, stack, account) {
   await page.navigate(`${stack.webUrl}/dashboard`)
   await page.evaluate(PAGE_HELPERS)
-  await page.waitFor(signedInAs(account.name), { label: 'the session to rehydrate' })
-  await page.waitFor(`window.__text().includes('Confirm your email address')`, {
-    label: 'the verification banner',
-  })
+  await page.waitFor(AUTHENTICATED_HEADER, { label: 'the session to rehydrate' })
+  await page.evaluate(`window.__clickText('Account', 'a')`)
+  await page.waitFor(`document.querySelector('#profile-name') !== null`, { label: 'account settings' })
   await page.evaluate(`window.__clickText('Send verification link')`)
   await page.waitFor(
-    `window.__text().includes('Link sent') || window.__text().includes('Check the inbox')`,
+    `window.__text().includes('local development console') || window.__text().includes('Check your inbox')`,
     { label: 'the sent confirmation' },
   )
   const link = await stack.waitForVerificationLink(account.email)
@@ -70,10 +69,10 @@ async function verifyInBrowser(page, stack, account) {
 }
 
 /** Open an invite link and press Join. Returns the text the page settled on. */
-async function attemptJoin(page, inviteUrl, account, stack, expected) {
+async function attemptJoin(page, inviteUrl, expected) {
   await page.navigate(inviteUrl)
   await page.evaluate(PAGE_HELPERS)
-  await page.waitFor(signedInAs(account.name), { label: 'the session to rehydrate' })
+  await page.waitFor(AUTHENTICATED_HEADER, { label: 'the session to rehydrate' })
   await page.waitFor('document.querySelector("#join-room-code") !== null', {
     label: 'the join form behind the invitation',
   })
@@ -104,7 +103,8 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
 
   await host.navigate(`${stack.webUrl}/`)
   await host.evaluate(PAGE_HELPERS)
-  await host.waitFor(signedInAs(HOST.name), { label: 'the host session to rehydrate' })
+  await host.waitFor(AUTHENTICATED_HEADER, { label: 'the host session to rehydrate' })
+  await host.evaluate(`window.__clickText('Create room', 'main a')`)
   await host.waitFor('document.querySelector("#room-title") !== null', {
     label: 'the create-room form',
   })
@@ -136,18 +136,6 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
   await host.evaluate(
     `window.__setValue('#room-domains', ${JSON.stringify(`  ${ALLOWED_DOMAIN.toUpperCase()}. , ${ALLOWED_DOMAIN}`)})`,
   )
-  // The preview proves the client normalized what the host typed before sending.
-  const normalizedPreview = await host.evaluate(
-    `Array.from(document.querySelectorAll('.field-hint'))
-       .map((node) => node.textContent || '')
-       .find((text) => text.startsWith('Will allow:')) || ''`,
-  )
-  report.check(
-    'the domain list is normalized before it is sent',
-    normalizedPreview === `Will allow: ${ALLOWED_DOMAIN}`,
-    normalizedPreview || 'no preview rendered',
-  )
-
   await host.evaluate(`window.__clickText('Create & Enter Room')`)
   await host.waitFor('window.location.pathname.startsWith("/classroom/")', {
     label: 'the classroom after creating a restricted room',
@@ -168,8 +156,8 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
     label: 'the join-policy control in the roster',
   })
   await host.evaluate(`window.__clickText('Who can join')`)
-  await host.waitFor(`window.__text().includes('Who can join this room')`, {
-    label: 'the policy dialog',
+  await host.waitFor(`document.querySelector('.product-policy-dialog[open]')?.innerText.includes(${JSON.stringify(ALLOWED_DOMAIN)})`, {
+    label: 'the loaded room access policy',
   })
   // Two dialogs live in the DOM; only one is open, and a closed one renders no
   // text. Selecting `[open]` is what makes this read the right one.
@@ -201,16 +189,18 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
   await host.waitFor(`window.__text().includes('Insider-only seminar')`, {
     label: 'the restricted room on the dashboard',
   })
-  await host.evaluate(`window.__clickTextContaining('Share Link')`)
+  await host.evaluate(`window.__clickText('Share link')`)
+  await host.waitFor(`window.__text().includes('No link yet')`, { label: 'empty invitation status' })
+  await host.evaluate(`window.__clickText('Create link')`)
   await host.waitFor(
     `(() => {
-      const input = document.querySelector('.classroom-dialog input.field-input')
+      const input = document.querySelector('.invite-dialog textarea.field-input')
       return Boolean(input && input.value.startsWith('http'))
     })()`,
     { label: 'the share dialog to issue an invite link' },
   )
   const restrictedInviteUrl = await host.evaluate(
-    `document.querySelector('.classroom-dialog[open] input.field-input').value`,
+    `document.querySelector('.invite-dialog[open] textarea.field-input').value`,
   )
   await host.evaluate(
     `(() => {
@@ -230,8 +220,6 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
   const refusedWhileUnverified = await attemptJoin(
     insider,
     restrictedInviteUrl,
-    INSIDER,
-    stack,
     'verified email address',
   )
   report.check(
@@ -242,7 +230,7 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
 
   await verifyInBrowser(insider, stack, INSIDER)
   report.check(
-    'the banner sends a link and the link confirms the address',
+    'account settings send a link and the link confirms the address',
     true,
     `${INSIDER.email} confirmed through the development console link`,
   )
@@ -250,8 +238,6 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
   const admittedAfterVerification = await attemptJoin(
     insider,
     restrictedInviteUrl,
-    INSIDER,
-    stack,
     'waiting room',
   )
   report.check(
@@ -270,8 +256,6 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
   const refusedByDomain = await attemptJoin(
     outsider,
     restrictedInviteUrl,
-    OUTSIDER,
-    stack,
     'only accepts email addresses at',
   )
   report.check(
@@ -283,8 +267,6 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
   const joinedOpenRoom = await attemptJoin(
     outsider,
     openRoomInviteUrl,
-    OUTSIDER,
-    stack,
     'waiting room',
   )
   const inWaitingRoom =

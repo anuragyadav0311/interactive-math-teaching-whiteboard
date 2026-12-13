@@ -4,6 +4,7 @@ export type VerificationOutcome =
   | 'already_verified'
   | 'expired'
   | 'invalid'
+  | 'unavailable'
 
 export interface OutcomeCopy {
   heading: string
@@ -38,14 +39,20 @@ export function describeVerificationOutcome(outcome: VerificationOutcome): Outco
     case 'expired':
       return {
         heading: 'This link has expired',
-        body: 'Verification links are valid for 24 hours. Ask for a fresh one from your classrooms page.',
+        body: 'Verification links are valid for 24 hours. Ask for a fresh one from account settings.',
         tone: 'warning',
+      }
+    case 'unavailable':
+      return {
+        heading: 'Could not check the link',
+        body: 'Check your connection and try again, or check your verification status in account settings.',
+        tone: 'error',
       }
     case 'invalid':
     default:
       return {
         heading: 'This link is not valid',
-        body: 'It may have been used already, replaced by a newer link, or typed incompletely. Ask for a fresh one from your classrooms page.',
+        body: 'It may have been used already, replaced by a newer link, or typed incompletely. Ask for a fresh one from account settings.',
         tone: 'error',
       }
   }

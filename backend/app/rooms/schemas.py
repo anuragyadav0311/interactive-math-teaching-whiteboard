@@ -76,6 +76,7 @@ class InvitationResponse(BaseModel):
     """Returned once, at creation time. The token is never stored in plaintext."""
 
     token: str
+    invitation_id: str
     room_id: str
     expires_at: datetime
 
@@ -83,6 +84,8 @@ class InvitationResponse(BaseModel):
 class InvitationStatusResponse(BaseModel):
     room_id: str
     active: bool
+    room_active: bool
+    invitation_id: str | None = None
     expires_at: datetime | None = None
     revoked_at: datetime | None = None
 

@@ -37,12 +37,9 @@ describe('durable lessons are owner-only in the UI', () => {
     expect(classroomPage).toContain('setLiveStateSettled(true)')
   })
 
-  it('keeps participants off the saved-lesson list', () => {
-    expect(dashboard).toContain('showSavedLessons')
-    // Any signed-in account may host, so the gate is authentication plus the
-    // fact that the API only returns lessons for rooms the caller hosts.
-    expect(dashboard).toContain('authReady && isAuthenticated')
-    expect(dashboard).toContain('{!loading && showSavedLessons ? <SavedLessonsPanel /> : null}')
+  it('offers the own-board list only to signed-in accounts', () => {
+    expect(dashboard).toMatch(/!isAuthenticated[\s\S]*Sign in to see your work[\s\S]*<SavedLessonsPanel/)
+    expect(lessonsPanel).toContain('fetchMyLessons()')
   })
 })
 

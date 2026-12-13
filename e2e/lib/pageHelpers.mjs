@@ -95,9 +95,7 @@ export const ROSTER_TOGGLE = 'button[aria-controls]'
  * the signed-out header first. Acting before it settles is how a create click
  * ends up redirected to the sign-in page.
  */
-export function signedInAs(name) {
-  return `((document.querySelector('.user-name') || {}).textContent || '').trim() === ${JSON.stringify(name)}`
-}
+export const AUTHENTICATED_HEADER = `document.querySelector('.site-nav a[href="/account"]') !== null`
 
 /** True once the page is showing the classroom board (not the waiting room). */
 export const BOARD_READY = 'document.querySelector(".excalidraw .App-toolbar") !== null'

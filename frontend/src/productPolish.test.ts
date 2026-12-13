@@ -56,8 +56,8 @@ describe('classroom lifecycle', () => {
   const card = read('components/Classroom/RoomCard.tsx')
 
   it('offers deletion only for an ended room the viewer owns', () => {
-    expect(dashboard).toContain('!room.active && room.ownerId === currentUser.id')
-    expect(card).toContain('onDelete')
+    expect(dashboard).toContain('owned={room.ownerId === currentUser.id}')
+    expect(card).toMatch(/room.active \?[\s\S]*?: owned \?[\s\S]*?onClick=\{onDelete\}/)
   })
 
   it('arms deletion before acting, because it cannot be undone', () => {
@@ -66,19 +66,19 @@ describe('classroom lifecycle', () => {
   })
 
   it('explains the first run instead of showing an empty grid', () => {
-    expect(dashboard).toContain('first-run-card')
-    expect(dashboard).toContain('Create or join a room')
+    expect(dashboard).toContain('No rooms yet')
+    expect(dashboard).toContain('Create a room or join with an invitation link.')
   })
 
-  it('shows a loading skeleton instead of a blank flash', () => {
-    expect(dashboard).toContain('room-card-skeleton')
+  it('shows an announced loading state', () => {
+    expect(dashboard).toContain('role="status">Loading rooms')
     expect(dashboard).toContain('loading')
   })
 })
 
 describe('subject is optional', () => {
   it('is not asked for when creating a classroom', () => {
-    expect(read('pages/Home.tsx')).not.toContain('room-subject')
+    expect(read('pages/RoomEntry.tsx')).not.toContain('room-subject')
   })
 
   it('is only shown on a card when it exists', () => {

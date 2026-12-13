@@ -2,8 +2,8 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import delete, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy import case, delete, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth.dependencies import get_current_user
@@ -508,6 +508,8 @@ async def join_with_invitation(
 )
 def create_invitation(
     room_id: str,
+    response: Response,
+    expected: str | None = Query(default=None, max_length=44),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> InvitationResponse:
@@ -515,47 +517,91 @@ def create_invitation(
 
     The plaintext token is returned exactly once; only its hash is persisted.
     """
-    room = _find_room(db, room_id)
-    require_room_host(db, room, current_user)
+    room = _lock_invitation_room(db, room_id, current_user)
+    if not room.active:
+        raise HTTPException(status_code=409, detail="This room has ended.")
+    _check_invitation_version(expected, _current_invitation(db, room.id))
 
     now = datetime.now(timezone.utc)
-    for existing_invitation in room.invitations:
-        if existing_invitation.revoked_at is None:
-            existing_invitation.revoked_at = now
+    _revoke_room_links(db, room.id, now)
 
     token = secrets.token_urlsafe(32)
     invitation = RoomInvitation(
         room_id=room.id,
         token_hash=_hash_invitation_token(token),
         created_by=current_user.id,
+        created_at=now,
         expires_at=now + timedelta(hours=limits.INVITATION_TTL_HOURS),
     )
     db.add(invitation)
     db.commit()
 
     audit("invitation_created", room_id=room.id, actor_id=current_user.id)
+    response.headers["Cache-Control"] = "no-store"
     return InvitationResponse(
         token=token,
+        invitation_id=invitation.id,
         room_id=room.id,
-        expires_at=invitation.expires_at,
+        expires_at=_as_utc(invitation.expires_at),
     )
+
+
+def _lock_invitation_room(db: Session, identifier: str, user: User) -> Room:
+    # UPDATE takes a row lock on PostgreSQL and the write lock on SQLite.
+    # Both invite mutations read the current version only after acquiring it.
+    room_id = db.scalar(
+        update(Room)
+        .where(Room.owner_id == user.id, or_(Room.id == identifier.strip(),
+                                            Room.room_code == identifier.strip().upper()))
+        .values(active=Room.active)
+        .returning(Room.id)
+    )
+    room = _find_room(db, room_id or identifier)
+    require_room_host(db, room, user)
+    return room
+
+
+def _current_invitation(db: Session, room_id: str) -> RoomInvitation | None:
+    # Earlier builds could issue overlapping links from concurrent host sessions.
+    # Report a usable link before falling back to the latest historical entry.
+    is_live = RoomInvitation.revoked_at.is_(None) & (
+        RoomInvitation.expires_at > datetime.now(timezone.utc)
+    )
+    return db.scalar(
+        select(RoomInvitation)
+        .where(RoomInvitation.room_id == room_id)
+        .order_by(case((is_live, 0), else_=1), RoomInvitation.created_at.desc(), RoomInvitation.id.desc())
+        .limit(1)
+    )
+
+
+def _check_invitation_version(expected: str | None, invitation: RoomInvitation | None) -> None:
+    version = "none"
+    if invitation is not None:
+        version = f"revoked-{invitation.id}" if invitation.revoked_at else invitation.id
+    if expected is not None and expected != version:
+        raise HTTPException(status_code=409, detail="The link changed. Review its current status and try again.")
+
+
+def _revoke_room_links(db: Session, room_id: str, now: datetime) -> int:
+    result = db.execute(
+        update(RoomInvitation)
+        .where(RoomInvitation.room_id == room_id, RoomInvitation.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    return result.rowcount
 
 
 @router.delete("/{room_id}/invitations", status_code=status.HTTP_204_NO_CONTENT)
 def revoke_invitations(
     room_id: str,
+    expected: str | None = Query(default=None, max_length=44),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
-    room = _find_room(db, room_id)
-    require_room_host(db, room, current_user)
-
-    now = datetime.now(timezone.utc)
-    revoked = 0
-    for invitation in room.invitations:
-        if invitation.revoked_at is None:
-            invitation.revoked_at = now
-            revoked += 1
+    room = _lock_invitation_room(db, room_id, current_user)
+    _check_invitation_version(expected, _current_invitation(db, room.id))
+    revoked = _revoke_room_links(db, room.id, datetime.now(timezone.utc))
     db.commit()
 
     audit("invitations_revoked", room_id=room.id, actor_id=current_user.id, count=revoked)
@@ -565,26 +611,25 @@ def revoke_invitations(
 @router.get("/{room_id}/invitations", response_model=InvitationStatusResponse)
 def get_invitation_status(
     room_id: str,
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> InvitationStatusResponse:
     room = _find_room(db, room_id)
     require_room_host(db, room, current_user)
 
-    now = datetime.now(timezone.utc)
-    active = [
-        invitation
-        for invitation in room.invitations
-        if invitation.revoked_at is None and _as_utc(invitation.expires_at) > now
-    ]
-    if not active:
-        return InvitationStatusResponse(room_id=room.id, active=False)
-    latest = max(active, key=lambda invitation: _as_utc(invitation.created_at))
+    response.headers["Cache-Control"] = "no-store"
+    latest = _current_invitation(db, room.id)
+    expires_at = _as_utc(latest.expires_at) if latest else None
+    revoked_at = _as_utc(latest.revoked_at) if latest and latest.revoked_at else None
     return InvitationStatusResponse(
         room_id=room.id,
-        active=True,
-        expires_at=latest.expires_at,
-        revoked_at=None,
+        room_active=room.active,
+        active=(room.active and revoked_at is None and expires_at is not None
+                and expires_at > datetime.now(timezone.utc)),
+        invitation_id=latest.id if latest else None,
+        expires_at=expires_at,
+        revoked_at=revoked_at,
     )
 
 

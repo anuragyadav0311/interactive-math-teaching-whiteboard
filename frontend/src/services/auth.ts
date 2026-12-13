@@ -72,11 +72,12 @@ export async function loginUser(input: {
   return toUserSession(data.user)
 }
 
-export async function logoutUser(): Promise<void> {
+export async function logoutUser(): Promise<boolean> {
   try {
     await apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST' })
+    return true
   } catch {
-    // Clear local session even if server is offline
+    return false
   } finally {
     clearStoredAuthToken()
   }
@@ -84,6 +85,14 @@ export async function logoutUser(): Promise<void> {
 
 export async function fetchCurrentUser(): Promise<UserSession> {
   const data = await apiRequest<BackendUser>('/auth/me')
+  return toUserSession(data)
+}
+
+export async function updateDisplayName(name: string): Promise<UserSession> {
+  const data = await apiRequest<BackendUser>('/auth/me', {
+    method: 'PATCH',
+    body: JSON.stringify({ name }),
+  })
   return toUserSession(data)
 }
 

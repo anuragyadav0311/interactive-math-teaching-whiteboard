@@ -12,6 +12,7 @@ import {
   loginUser,
   logoutUser,
   registerUser,
+  updateDisplayName,
 } from '../services/auth.ts'
 import {
   admitAllBackendWaiting,
@@ -82,7 +83,8 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     if (!token) return
 
     let active = true
-    Promise.all([fetchCurrentUser(), fetchMyRooms()])
+    const roomsRequest = fetchMyRooms().catch(() => [])
+    Promise.all([fetchCurrentUser(), roomsRequest])
       .then(([user, backendRooms]) => {
         if (!active) return
         setState({ currentUser: user, rooms: backendRooms })
@@ -158,7 +160,9 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const refreshRooms = useCallback(async () => {
     if (!isAuthenticated) return
+    const token = getStoredAuthToken()
     const backendRooms = await fetchMyRooms()
+    if (token !== getStoredAuthToken()) return
     setState((prev) => ({
       ...prev,
       rooms: backendRooms.map(reconcileRoom),
@@ -186,7 +190,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const registerAccount = useCallback(async (input: RegisterAccountInput) => {
     const user = await registerUser(input)
-    const backendRooms = await fetchMyRooms()
+    const backendRooms = await fetchMyRooms().catch(() => [])
     setState({ currentUser: user, rooms: backendRooms })
     setIsAuthenticated(true)
     setAuthReady(true)
@@ -194,7 +198,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const loginAccount = useCallback(async (input: LoginAccountInput) => {
     const user = await loginUser(input)
-    const backendRooms = await fetchMyRooms()
+    const backendRooms = await fetchMyRooms().catch(() => [])
     setState({ currentUser: user, rooms: backendRooms })
     setIsAuthenticated(true)
     setAuthReady(true)
@@ -202,16 +206,35 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const refreshAccount = useCallback(async () => {
     if (!isAuthenticated) return
+    const token = getStoredAuthToken()
     const user = await fetchCurrentUser()
-    setState((prev) => ({ ...prev, currentUser: user }))
+    if (token !== getStoredAuthToken()) return
+    setState((prev) => prev.currentUser.id === user.id ? { ...prev, currentUser: user } : prev)
   }, [isAuthenticated])
 
+  const updateProfileName = useCallback(async (name: string) => {
+    const token = getStoredAuthToken()
+    const user = await updateDisplayName(name)
+    if (token !== getStoredAuthToken()) return
+    setState((prev) => prev.currentUser.id !== user.id ? prev : {
+      currentUser: user,
+      rooms: prev.rooms.map((room) => ({
+        ...room,
+        ownerName: room.ownerId === user.id ? user.name : room.ownerName,
+        members: room.members.map((member) => member.userId === user.id
+          ? { ...member, name: user.name }
+          : member),
+      })),
+    })
+  }, [])
+
   const logoutAccount = useCallback(async () => {
-    await logoutUser()
+    const signedOutEverywhere = await logoutUser()
     setIsAuthenticated(false)
     // Presence belongs to the socket session that just ended.
     presenceRef.current = {}
     setState(loadStoreState())
+    return signedOutEverywhere
   }, [])
 
   const updateSession = useCallback(
@@ -776,6 +799,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       refreshRooms,
       refreshRoom,
       refreshAccount,
+      updateProfileName,
       updateSession,
       createRoom,
       joinRoom,
@@ -808,6 +832,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       refreshRooms,
       refreshRoom,
       refreshAccount,
+      updateProfileName,
       updateSession,
       createRoom,
       joinRoom,

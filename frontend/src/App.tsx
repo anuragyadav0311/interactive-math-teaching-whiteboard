@@ -7,11 +7,14 @@ import { DashboardPage } from './pages/Dashboard.tsx'
 import { HomePage } from './pages/Home.tsx'
 import { LoginPage } from './pages/Login.tsx'
 import { VerifyEmailPage } from './pages/VerifyEmail.tsx'
+import { AccountPage } from './pages/Account.tsx'
+import { RoomEntryPage } from './pages/RoomEntry.tsx'
 import { useRouter } from './router/useRouter.ts'
 import { normalizeRoomCode } from './store/classroomStore.ts'
 import { ThemeProvider } from './store/ThemeProvider.tsx'
 import { useClassroom } from './store/useClassroom.ts'
 import './App.css'
+import './ProductPages.css'
 
 function AppRoutes() {
   const route = useRouter()
@@ -32,7 +35,11 @@ function AppRoutes() {
       // heading is "Sign In"; a title saying "Profile & Role" matched neither.
       document.title = `Sign In | ${baseTitle}`
     } else if (route.name === 'dashboard') {
-      document.title = `Classrooms | ${baseTitle}`
+      document.title = `Dashboard | ${baseTitle}`
+    } else if (route.name === 'account') {
+      document.title = `Account | ${baseTitle}`
+    } else if (route.name === 'create') {
+      document.title = `Create room | ${baseTitle}`
     } else if (route.name === 'join') {
       // Never put the invitation token in the document title: titles leak into
       // history, tab strips, and screenshots.
@@ -63,11 +70,19 @@ function AppRoutes() {
     )
   }
 
+  if (route.name === 'account') {
+    return <><SkipLink /><AccountPage /></>
+  }
+
+  if (route.name === 'create') {
+    return <><SkipLink /><RoomEntryPage key="create" mode="create" /></>
+  }
+
   if (route.name === 'verifyEmail') {
     return (
       <>
         <SkipLink />
-        <VerifyEmailPage token={route.token} />
+        <VerifyEmailPage key={route.token} token={route.token} />
       </>
     )
   }
@@ -87,7 +102,7 @@ function AppRoutes() {
     return (
       <>
         <SkipLink />
-        <HomePage prefillJoinCode={route.roomId} isJoinLanding />
+        <RoomEntryPage key={route.roomId ?? 'join'} mode="join" invite={route.roomId} />
       </>
     )
   }

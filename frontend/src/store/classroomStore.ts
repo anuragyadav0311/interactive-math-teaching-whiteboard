@@ -68,11 +68,40 @@ export function extractInviteToken(input: string): string {
   return (urlMatch?.[1] ?? trimmed).trim()
 }
 
-export function buildInviteUrl(token: string): string {
-  if (typeof window === 'undefined') {
-    return `/join/${encodeURIComponent(token)}`
+export function resolveInviteOrigin(current: string, configured?: string): string {
+  if (!configured?.trim()) return current
+  try {
+    const url = new URL(configured.trim())
+    if (['http:', 'https:'].includes(url.protocol) && url.pathname === '/' &&
+        !url.username && !url.password && !url.search && !url.hash) return url.origin
+  } catch {
+    // Fall back to the current site if the configured origin is malformed.
   }
-  return `${window.location.origin}/join/${encodeURIComponent(token)}`
+  return current
+}
+
+export function isLocalOnlyInviteHost(host: string): boolean {
+  return host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' ||
+    host === '[::]' || host.startsWith('127.') || host === '0.0.0.0'
+}
+
+export function inviteOriginNotice(origin: string, apiBase: string): string {
+  const host = new URL(origin).hostname
+  const apiHost = new URL(apiBase, origin).hostname
+  if (isLocalOnlyInviteHost(host) || isLocalOnlyInviteHost(apiHost)) {
+    return 'This link only works on this computer. For other devices, open the app at its network address.'
+  }
+  const localNetwork = (name: string) => /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|\[(?:fc|fd|fe80))|\.local$/i.test(name)
+  if (localNetwork(host) || localNetwork(apiHost)) {
+    return 'Local network link. Participants need access to the same network.'
+  }
+  return ''
+}
+
+export function buildInviteUrl(token: string): string {
+  const current = typeof window === 'undefined' ? '' : window.location.origin
+  const origin = resolveInviteOrigin(current, import.meta.env.VITE_INVITE_ORIGIN)
+  return `${origin}/join/${encodeURIComponent(token)}`
 }
 
 /**
