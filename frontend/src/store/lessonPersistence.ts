@@ -319,6 +319,30 @@ export function sceneSignature(
 }
 
 /**
+ * What one save answer is allowed to change.
+ *
+ * A save request outlives the page state it was made from: the author can keep
+ * editing, switch rooms, or leave the page while it is in flight. `saved` is
+ * the only answer that may say the stored copy is up to date — an answer whose
+ * content is already superseded leaves the state pending so the queued save
+ * still runs, and an answer from another room (or another stored copy) changes
+ * nothing at all, because its revision says nothing about this one.
+ */
+export type SaveAnswerDisposition = 'ignore' | 'still-pending' | 'saved'
+
+export function classifySaveAnswer(input: {
+  disposed: boolean
+  sameRoom: boolean
+  sameEpoch: boolean
+  savedSignature: string
+  currentSignature: string
+}): SaveAnswerDisposition {
+  if (input.disposed || !input.sameRoom || !input.sameEpoch) return 'ignore'
+  if (input.savedSignature !== input.currentSignature) return 'still-pending'
+  return 'saved'
+}
+
+/**
  * Whether a reported scene should enter the save queue.
  *
  * `queuedSignature` is what was last scheduled, not what was last saved, and it

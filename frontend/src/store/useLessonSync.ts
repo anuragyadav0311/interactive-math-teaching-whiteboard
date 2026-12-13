@@ -11,6 +11,7 @@ import { LessonAutosave } from './lessonAutosave.ts'
 import {
   buildLessonPayload,
   canSendKeepalive,
+  classifySaveAnswer,
   decideLessonRestore,
   initialLessonSaveState,
   markLessonConflict,
@@ -162,6 +163,8 @@ export function useLessonSync({
   const enabledRef = useRef(enabled)
   const roomCodeRef = useRef(roomCode)
   const disposedRef = useRef(false)
+  /** Bumped whenever the stored copy changes hands: room switch, reload, unmount. */
+  const saveEpochRef = useRef(0)
 
   const getSceneRef = useRef(getScene)
   const signatureOfRef = useRef(signatureOf)
@@ -225,6 +228,7 @@ export function useLessonSync({
     const code = roomCodeRef.current
     if (!code || !enabledRef.current || disposedRef.current) return
     if (!force && snapshot.signature === lastSignatureRef.current) return
+    const epoch = saveEpochRef.current
 
     updateState(markLessonSaving)
     try {
@@ -238,12 +242,33 @@ export function useLessonSync({
           baseRevision: baseRevisionRef.current,
         }),
       )
+      const disposition = classifySaveAnswer({
+        disposed: disposedRef.current,
+        sameRoom: roomCodeRef.current === code,
+        sameEpoch: saveEpochRef.current === epoch,
+        savedSignature: snapshot.signature,
+        currentSignature: signatureOfRef.current(getSceneRef.current()),
+      })
+      if (disposition === 'ignore') {
+        // The answer belongs to a room (or a stored copy) that is no longer
+        // open. Adopting its revision would make the next save of this room
+        // claim a revision it never had.
+        return
+      }
       baseRevisionRef.current = saved.revision
       lastSignatureRef.current = snapshot.signature
+      if (disposition === 'still-pending') {
+        // The room holds what was sent, but the board moved on while the request
+        // was in flight. Labeling that "Saved" would tell the author their newer
+        // work is stored when it is not; the queued save still has to run.
+        updateState(markLessonPending)
+        return
+      }
       updateState((previous) =>
         markLessonSaved(previous, saved.revision, saved.updatedAt),
       )
     } catch (error) {
+      if (disposedRef.current || roomCodeRef.current !== code || saveEpochRef.current !== epoch) return
       if (isLessonConflict(error)) {
         // Retrying the same payload can only produce another 409. Stop the
         // timer and let the user choose reload or overwrite.
@@ -259,6 +284,8 @@ export function useLessonSync({
 
   // Load (or re-load) the stored copy for this room.
   useEffect(() => {
+    // Any save still in flight belongs to the previous room or stored copy.
+    saveEpochRef.current += 1
     if (!enabled || !roomCode) {
       loadStatusRef.current = 'idle'
       setLoadStatus('idle')

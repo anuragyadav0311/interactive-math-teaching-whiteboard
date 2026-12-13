@@ -5,6 +5,7 @@ import {
   buildLessonPayload,
   canPersistLesson,
   canSendKeepalive,
+  classifySaveAnswer,
   decideLessonRestore,
   describeLessonSave,
   initialLessonSaveState,
@@ -450,5 +451,41 @@ describe('unload-time saves', () => {
       baseRevision: 0,
     })
     expect(canSendKeepalive(huge)).toBe(false)
+  })
+})
+
+describe('what a save answer is allowed to change', () => {
+  const base = {
+    disposed: false,
+    sameRoom: true,
+    sameEpoch: true,
+    savedSignature: 'v1',
+    currentSignature: 'v1',
+  }
+
+  it('marks the stored copy saved when nothing changed while the request was out', () => {
+    expect(classifySaveAnswer(base)).toBe('saved')
+  })
+
+  it('keeps the state pending when the board moved on during the request', () => {
+    // The ack is for the content that was sent, not for what is on the board
+    // now. Calling that "Saved" would retire a queued save of newer work.
+    expect(classifySaveAnswer({ ...base, currentSignature: 'v2' })).toBe(
+      'still-pending',
+    )
+  })
+
+  it('ignores an answer from a room that is no longer open', () => {
+    expect(
+      classifySaveAnswer({ ...base, sameRoom: false, currentSignature: 'v2' }),
+    ).toBe('ignore')
+  })
+
+  it('ignores an answer from a stored copy that was replaced', () => {
+    expect(classifySaveAnswer({ ...base, sameEpoch: false })).toBe('ignore')
+  })
+
+  it('ignores an answer that arrives after the page was left', () => {
+    expect(classifySaveAnswer({ ...base, disposed: true })).toBe('ignore')
   })
 })
