@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
+import { routePath } from '../router/routes.ts'
 import {
   confirmEmailVerification,
   type VerificationConfirmResult,
@@ -83,7 +84,7 @@ export function VerifyEmailPage({ token }: { token: string }) {
           <div className="form-actions">
             {outcome === 'unavailable' ? <button type="button" className="btn btn-secondary"
               onClick={() => { setResult(null); setAttempt((value) => value + 1) }}>Try again</button> : null}
-            <RouterLink to="/account" className="btn btn-primary">
+            <RouterLink to={routePath('account')} className="btn btn-primary">
               Go to account settings
             </RouterLink>
           </div>

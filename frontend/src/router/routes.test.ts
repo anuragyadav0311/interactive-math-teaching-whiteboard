@@ -1,5 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { parseRoute, ROUTE_DEFINITIONS } from './routes.ts'
+import { parseRoute, ROUTE_DEFINITIONS, ROUTE_PATHS } from './routes.ts'
 
 describe('parseRoute', () => {
   it('reads the verification token from the query string', () => {
@@ -50,6 +53,69 @@ describe('parseRoute', () => {
     for (const definition of ROUTE_DEFINITIONS) {
       const concrete = definition.path.replace(':roomId', 'ABC')
       expect(parseRoute(concrete).name, concrete).toBe(definition.name)
+    }
+  })
+})
+
+const SRC = fileURLToPath(new URL('../', import.meta.url))
+const LINK_PATTERNS = [
+  /to="(\/[^"]*)"/g,
+  /to=\{['"](\/[^'"]*)['"]\}/g,
+  /navigateTo\(['"](\/[^'"]*)['"]\)/g,
+  /navigateTo\(`(\/[^`]*)`\)/g,
+]
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return sourceFiles(path)
+    return /\.tsx?$/.test(entry.name) && !entry.name.includes('.test.')
+      ? [path]
+      : []
+  })
+}
+
+/** The page a link target reaches: query, hash and template tail dropped. */
+function linkedPath(target: string): string {
+  const path = target.split('?')[0].split('#')[0].split('${')[0].replace(/\/+$/, '')
+  return path === '' ? '/' : path
+}
+
+/** Declared pages plus the static base of a dynamic one (`/classroom`). */
+const ACCEPTED_PATHS = new Set<string>(['/'])
+for (const definition of ROUTE_DEFINITIONS) {
+  ACCEPTED_PATHS.add(definition.path)
+  if (definition.path.includes('/:')) {
+    ACCEPTED_PATHS.add(definition.path.slice(0, definition.path.indexOf('/:')))
+  }
+}
+
+describe('internal links', () => {
+  it('never targets a page the route table does not declare', () => {
+    const dead: string[] = []
+    let seen = 0
+    for (const file of sourceFiles(SRC)) {
+      const source = readFileSync(file, 'utf8')
+      for (const pattern of LINK_PATTERNS) {
+        for (const match of source.matchAll(pattern)) {
+          seen += 1
+          const path = linkedPath(match[1])
+          if (!ACCEPTED_PATHS.has(path) && parseRoute(path).name === 'home') {
+            dead.push(`${match[1]} in ${file.slice(SRC.length)}`)
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThanOrEqual(5)
+    expect(dead).toEqual([])
+  })
+
+  it('declares each static page address literally in one table', () => {
+    const declared = new Set(ROUTE_DEFINITIONS.map((definition) => definition.path))
+    for (const [name, path] of Object.entries(ROUTE_PATHS)) {
+      expect(path.startsWith('/'), name).toBe(true)
+      expect(declared.has(path), path).toBe(true)
+      expect(parseRoute(path).name, path).toBe(name)
     }
   })
 })

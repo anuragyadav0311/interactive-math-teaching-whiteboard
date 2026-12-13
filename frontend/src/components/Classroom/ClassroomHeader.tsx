@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { RouterLink } from '../../router/Link.tsx'
+import { routePath } from '../../router/routes.ts'
 import type { SocketConnectionStatus } from '../../services/websocket.ts'
 import { countOnlineAdmittedMembers } from '../../store/presence.ts'
 import type { LessonSaveState } from '../../store/lessonPersistence.ts'
@@ -85,7 +86,7 @@ export function ClassroomHeader({
   return (
     <header className="classroom-header">
       <div className="classroom-header-left">
-        <RouterLink to="/dashboard" className="brand-link" aria-label="Back to classrooms">
+        <RouterLink to={routePath('dashboard')} className="brand-link" aria-label="Back to classrooms">
           <span className="brand-mark" aria-hidden="true">
             ∑
           </span>

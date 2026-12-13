@@ -1,12 +1,13 @@
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
+import { routePath } from '../router/routes.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 import { useTheme } from '../store/useTheme.ts'
 
 export function HomePage({ prefillJoinCode }: { prefillJoinCode?: string }) {
   const { isAuthenticated } = useClassroom()
   const { theme } = useTheme()
-  const joinPath = prefillJoinCode ? `/join/${encodeURIComponent(prefillJoinCode)}` : '/join'
+  const joinPath = prefillJoinCode ? `${routePath('join')}/${encodeURIComponent(prefillJoinCode)}` : routePath('join')
 
   return (
     <div className="page-shell">
@@ -17,7 +18,7 @@ export function HomePage({ prefillJoinCode }: { prefillJoinCode?: string }) {
             <h1 id="home-title">Work through math together.</h1>
             <p>Draw, graph, and explore equations on a shared whiteboard. Invite others into a room and pick up from your saved board anytime.</p>
             <div className="product-actions">
-              <RouterLink className="btn btn-primary" to="/create">Create room</RouterLink>
+              <RouterLink className="btn btn-primary" to={routePath('create')}>Create room</RouterLink>
               <RouterLink className="btn btn-secondary" to={joinPath}>Join room</RouterLink>
             </div>
             {!isAuthenticated ? <RouterLink className="text-link" to="/login?mode=register">Create an account</RouterLink> : null}
