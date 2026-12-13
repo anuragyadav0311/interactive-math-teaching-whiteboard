@@ -133,6 +133,7 @@ async function main() {
     const openRoomInviteUrl = `${stack.webUrl}/join/${openInvitation.token}`
 
     await stack.launchBrowser()
+    await runProductPagesSuite({ stack, report })
     await runGraphSuite({
       stack,
       report,
@@ -212,7 +213,6 @@ async function main() {
     })
 
     await runHostingSuite({ stack, report })
-    await runProductPagesSuite({ stack, report })
     await runPolicySuite({ stack, report, openRoomInviteUrl })
     await runPdfFidelitySuite({ stack, report })
     await runContrastSuite({ stack, report, token: hostAuth.access_token })

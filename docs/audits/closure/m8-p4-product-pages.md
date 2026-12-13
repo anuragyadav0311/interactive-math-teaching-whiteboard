@@ -30,3 +30,5 @@ Local screenshots are under [docs/evidence/m8-p4](../../evidence/m8-p4/). They c
 ## Hosted validation
 
 The [main branch CI workflow](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/workflows/ci.yml?query=branch%3Amain) runs the backend SQLite and PostgreSQL suites, fresh Compose startup, frontend checks and browser integration. Match the run's head SHA to the pushed M8.P4 commit.
+
+The [first exact-SHA run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/49136594697) passed the backend, frontend and Compose gates. Its browser job stopped when the existing 3D annotation scenario could not find Undo mark in the main rail. The browser harness now exercises the same history action through Board options when the rail is compact and runs the M8.P4 product scenario before the graph scenarios.

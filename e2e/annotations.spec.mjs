@@ -14,7 +14,7 @@
 
 import { PageSession, MODIFIER } from './lib/cdp.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
-import { TOOL_HELPERS } from './lib/pageHelpers.mjs'
+import { TOOL_HELPERS, clickMarkHistory } from './lib/pageHelpers.mjs'
 import { inkStats } from './lib/pixels.mjs'
 
 /**
@@ -981,6 +981,7 @@ async function checkParticipantLaser(student, report) {
 async function checkAnnotationEditing(teacher, student, stack, room, report) {
   await teacher.evaluate(SET_VALUE)
   const click = async (label) => {
+    if (label === 'Undo mark' || label === 'Redo mark') return clickMarkHistory(teacher, label)
     const control = JSON.stringify(`button[aria-label="${label}"]`)
     const hasButton = await teacher.evaluate(`document.querySelector(${control}) !== null`)
     if (hasButton) {
@@ -1103,6 +1104,7 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   const hasText = (markId, expected) => `window.__g.annotations().some((mark) =>
     mark.id === ${JSON.stringify(markId)} && mark.path === ${JSON.stringify(expected)})`
   const click = async (page, label) => {
+    if (label === 'Undo mark' || label === 'Redo mark') return clickMarkHistory(page, label)
     // M8.R2.1: graph-annotation history is the island's "Undo mark"/"Redo mark"
     // chips now; the app toolbar that used to carry plain Undo/Redo is gone, and
     // Excalidraw's own history controls only board elements. The chip is armed
@@ -1426,8 +1428,7 @@ async function checkPenPlacementAtBoardZoom(teacher, report, stack, room, token)
         `${(spanError * 100).toFixed(1)} % off, space ${record?.coordinateSpace}`,
     )
 
-    const undone = await teacher.evaluate('window.__clickTool("Undo mark")')
-    if (!undone) throw new Error(`the Undo mark control is missing at ${label}`)
+    await clickMarkHistory(teacher, 'Undo mark')
     await teacher.waitFor(`!document.querySelector('[data-annotation-id="${id}"]')`,
       { label: `the pen mark is undone at ${label}` })
     await saveNow()

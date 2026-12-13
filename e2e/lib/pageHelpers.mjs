@@ -100,6 +100,26 @@ export const AUTHENTICATED_HEADER = `document.querySelector('.site-nav a[href="/
 /** True once the page is showing the classroom board (not the waiting room). */
 export const BOARD_READY = 'document.querySelector(".excalidraw .App-toolbar") !== null'
 
+/** Use the rail history control or its equivalent inside the compact menu. */
+export async function clickMarkHistory(page, label) {
+  await page.waitFor(`(() => {
+    const rail = document.querySelector('.math-toolbar')
+    if (!rail) return false
+    const label = ${JSON.stringify(label)}
+    const action = [...rail.querySelectorAll('button')].find((button) =>
+      button.getAttribute('aria-label') === label || button.textContent.trim() === label)
+    if (action && !action.disabled) {
+      action.click()
+      return true
+    }
+    if (!action && rail.dataset.compact === 'true') {
+      const options = rail.querySelector('button[aria-label="Board options"]')
+      if (options?.getAttribute('aria-expanded') === 'false') options.click()
+    }
+    return false
+  })()`, { label: `the ${label} action in the math rail or Board options` })
+}
+
 /**
  * Tool selection for the one primary toolbar (M8.R2.1).
  *
