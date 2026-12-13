@@ -1,5 +1,5 @@
 import asyncio
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from collections.abc import Callable
 from datetime import datetime, timezone
 import json
@@ -17,6 +17,14 @@ DEFAULT_SEND_TIMEOUT_SECONDS = 5.0
 # the room already deleted. A real room holds far fewer objects than this; the cap
 # only bounds a session that deletes for hours.
 _MAX_DELETION_TOMBSTONES = 256
+
+# Applied graph operations remembered per room, so a retransmission after a lost
+# acknowledgement is answered instead of re-judged. A retransmission arrives with
+# the original operation id and the original base revision; by then the room has
+# moved on, so without this ledger the frame would be refused as stale. The cap
+# bounds the ledger by count; the newest operations are the ones a lost ack can
+# still retransmit.
+_MAX_GRAPH_OPERATIONS = 512
 
 
 def _send_timeout_seconds() -> float:
@@ -71,6 +79,14 @@ class RoomConnectionManager:
         # so a genuine restart may still recover the object from a saved lesson.
         self._deleted_graph_ids: dict[str, list[str]] = defaultdict(list)
         self._deleted_equation_ids: dict[str, list[str]] = defaultdict(list)
+        # Applied GRAPH_UPDATED operations: room_id -> OrderedDict of
+        # operation_id -> (graph_id, revision the room stored, content digest).
+        # Ordered oldest-first so the cap evicts the least recently used. The
+        # digest is what tells an identical retransmission apart from a client
+        # that reused one operation id for a different mutation.
+        self._graph_operations: dict[str, OrderedDict[str, tuple[str, int, str]]] = (
+            defaultdict(OrderedDict)
+        )
         # Graph annotations: room_id -> list of canonical annotation dicts, in the
         # order they were added. A separate collection from `_graphs` on purpose:
         # adding a mark is append-only, so it never contends with a spec's
@@ -323,6 +339,42 @@ class RoomConnectionManager:
         if ids and equation_id in ids:
             ids.remove(equation_id)
 
+    def graph_operation(
+        self, room_id: str, operation_id: str
+    ) -> tuple[str, int, str] | None:
+        """What this room already did for one operation id, if anything."""
+        return self._graph_operations.get(room_id, {}).get(operation_id)
+
+    def remember_graph_operation(
+        self,
+        room_id: str,
+        operation_id: str,
+        *,
+        graph_id: str,
+        revision: int,
+        digest: str,
+    ) -> None:
+        """Record an applied write so its retransmission is answered, not re-judged."""
+        ledger = self._graph_operations[room_id]
+        ledger[operation_id] = (graph_id, revision, digest)
+        ledger.move_to_end(operation_id)
+        while len(ledger) > _MAX_GRAPH_OPERATIONS:
+            ledger.popitem(last=False)
+
+    def forget_graph_operations(self, room_id: str, graph_id: str) -> None:
+        """Drop the ledger entries for one graph.
+
+        Called when the graph is created or deleted, so an operation id is only
+        ever matched against the same graph lifetime. Without this, a
+        retransmission from before a delete-and-restore would be answered as a
+        duplicate of a write whose effects that graph no longer has.
+        """
+        ledger = self._graph_operations.get(room_id)
+        if not ledger:
+            return
+        for operation_id in [k for k, v in ledger.items() if v[0] == graph_id]:
+            del ledger[operation_id]
+
     def _remember_deletion(
         self,
         bucket: dict[str, list[str]],
@@ -477,6 +529,7 @@ class RoomConnectionManager:
         self._graph_revisions.pop(room_id, None)
         self._deleted_graph_ids.pop(room_id, None)
         self._deleted_equation_ids.pop(room_id, None)
+        self._graph_operations.pop(room_id, None)
         self._graph_annotations.pop(room_id, None)
         self._removed_graph_annotations.pop(room_id, None)
         self._graph_annotation_revisions.pop(room_id, None)

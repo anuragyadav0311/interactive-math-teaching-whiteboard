@@ -794,3 +794,148 @@ def test_a_new_epoch_forgets_deletions_so_a_restart_can_recover(
 
     manager.clear_room("room-epoch")
     assert manager.graph_was_deleted("room-epoch", graph_id) is False
+
+
+def test_a_retransmission_after_a_lost_ack_is_confirmed_not_refused(
+    client: TestClient,
+) -> None:
+    """A lost acknowledgement, then the identical frame again.
+
+    The retransmission still carries the original operation id and the original
+    base revision, and by then the room has moved past that revision. It is the
+    same mutation, so the room confirms it against what it now holds instead of
+    judging it as a stale write from an out-of-date tab.
+    """
+    educator, room, _ = _setup(client)
+    spec = graph_spec(curves=[curve("x^2")])
+    changed = graph_spec(identifier=spec["id"], curves=[curve("x^3")])
+    frame = {"graph": changed, "baseRevision": 1, "operationId": "op-retransmit-1"}
+
+    with room_socket(client, room["room_code"], educator["access_token"]) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        _snapshot(edu_ws)
+
+        edu_ws.send_json({"type": "GRAPH_UPDATED", "payload": frame})
+        first = _receive_until_type(edu_ws, "GRAPH_UPDATE_ACK")["payload"]
+        assert first["applied"] is True
+        assert first["revision"] == 2
+
+        # The ack never arrived at the client, so it resends the same frame.
+        edu_ws.send_json({"type": "GRAPH_UPDATED", "payload": frame})
+        again = _receive_until_type(edu_ws, "GRAPH_UPDATE_ACK")["payload"]
+        assert again["operationId"] == "op-retransmit-1"
+        assert again["applied"] is False
+        assert again["revision"] == 2
+
+        stored = _snapshot(edu_ws)["graphs"][0]
+        assert stored["meta"]["revision"] == 2
+        assert stored["definition"]["curves"][0]["expression"] == "x^3"
+
+
+def test_one_operation_id_cannot_apply_a_different_mutation(
+    client: TestClient,
+) -> None:
+    """An operation id names one mutation, for its whole recorded lifetime."""
+    educator, room, _ = _setup(client)
+    spec = graph_spec(curves=[curve("x^2")])
+
+    with room_socket(client, room["room_code"], educator["access_token"]) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        _snapshot(edu_ws)
+
+        first = graph_spec(identifier=spec["id"], curves=[curve("x^3")])
+        edu_ws.send_json(
+            {
+                "type": "GRAPH_UPDATED",
+                "payload": {"graph": first, "baseRevision": 1, "operationId": "op-shared-1"},
+            }
+        )
+        assert _receive_until_type(edu_ws, "GRAPH_UPDATE_ACK")["payload"]["applied"] is True
+
+        second = graph_spec(identifier=spec["id"], curves=[curve("x^4")])
+        edu_ws.send_json(
+            {
+                "type": "GRAPH_UPDATED",
+                "payload": {"graph": second, "baseRevision": 2, "operationId": "op-shared-1"},
+            }
+        )
+        error = _receive_until_type(edu_ws, "ERROR")["payload"]
+        assert error["code"] == "OPERATION_REUSED"
+        assert error["graphId"] == spec["id"]
+
+        stored = _snapshot(edu_ws)["graphs"][0]
+        assert stored["meta"]["revision"] == 2
+        assert stored["definition"]["curves"][0]["expression"] == "x^3"
+
+
+def test_a_refused_graph_restore_leaves_the_tombstone_in_place(
+    client: TestClient, monkeypatch
+) -> None:
+    """A restore that cannot be stored must not make the deleted id creatable.
+
+    The tombstone is what stops a stale tab from resurrecting the graph. A
+    restore refused by the room's own limits is not a restore, so the id stays
+    protected and a plain re-create is still refused as a resurrection.
+    """
+    monkeypatch.setattr(limits, "GRAPH_MAX_PER_LESSON", 1)
+    educator, room, _ = _setup(client)
+    spec = graph_spec(curves=[curve("x^2")])
+    filler = graph_spec(curves=[curve("x")])
+
+    with room_socket(client, room["room_code"], educator["access_token"]) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        _snapshot(edu_ws)
+        edu_ws.send_json(
+            {"type": "GRAPH_DELETED", "payload": {"graphId": spec["id"], "baseRevision": 1}}
+        )
+        _receive_until_type(edu_ws, "GRAPH_DELETED")
+
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": filler}})
+        _snapshot(edu_ws)
+
+        edu_ws.send_json(
+            {"type": "GRAPH_CREATED", "payload": {"graph": spec, "restore": True}}
+        )
+        assert (
+            _receive_until_type(edu_ws, "ERROR")["payload"]["code"]
+            == "GRAPH_LIMIT_EXCEEDED"
+        )
+        assert [graph["id"] for graph in _snapshot(edu_ws)["graphs"]] == [filler["id"]]
+
+        edu_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        assert (
+            _receive_until_type(edu_ws, "ERROR")["payload"]["code"]
+            == "GRAPH_WAS_DELETED"
+        )
+
+
+def test_a_refused_equation_restore_leaves_the_tombstone_in_place(
+    client: TestClient,
+) -> None:
+    """The same rule for equations: invalid LaTeX cannot lift a tombstone."""
+    educator, room, _ = _setup(client)
+    equation = {"id": "eq-refused-restore", "latex": "x + 1 = 2", "x": 10, "y": 10}
+
+    with room_socket(client, room["room_code"], educator["access_token"]) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        edu_ws.send_json({"type": "EQUATION_CREATED", "payload": {"equation": equation}})
+        assert len(_snapshot(edu_ws)["equations"]) == 1
+
+        edu_ws.send_json({"type": "OBJECT_DELETED", "payload": {"id": equation["id"]}})
+        assert _snapshot(edu_ws)["equations"] == []
+
+        broken = {**equation, "latex": "\\input{bad}"}
+        edu_ws.send_json(
+            {"type": "EQUATION_CREATED", "payload": {"equation": broken, "restore": True}}
+        )
+        assert _receive_until_type(edu_ws, "ERROR")["payload"]["code"] == "INVALID_EQUATION"
+        assert _snapshot(edu_ws)["equations"] == []
+
+        edu_ws.send_json({"type": "EQUATION_CREATED", "payload": {"equation": equation}})
+        assert (
+            _receive_until_type(edu_ws, "ERROR")["payload"]["code"]
+            == "EQUATION_WAS_DELETED"
+        )

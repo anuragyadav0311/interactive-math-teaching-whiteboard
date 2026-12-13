@@ -174,8 +174,103 @@ const HIGHLIGHT_COLORS = [
 
 /** Most graph writes that can wait for the room's ack at once. */
 const MAX_PENDING_GRAPH_ACKS = 24
-/** A write with no ack by then is forgotten; the optimistic copy stays. */
+/** A write with no ack by then is retransmitted once, then marked unconfirmed. */
 const GRAPH_ACK_TIMEOUT_MS = 12_000
+
+type PendingGraphAck = {
+  timer: number
+  graphId: string
+  operationId: string
+  sentAt: number
+  /** The exact frame that was sent, kept so a lost ack can be retransmitted. */
+  spec: GraphSpec | Scene3DSpec
+  baseRevision: number
+  /** The revision the frame claimed; the optimistic copy sits at this + 1. */
+  claim: number
+  /** One retransmission only: a second timeout is a real failure, not jitter. */
+  retransmitted: boolean
+}
+
+type GraphAckDeps = {
+  pending: { current: Map<string, PendingGraphAck> }
+  send: (spec: GraphSpec | Scene3DSpec, baseRevision: number, operationId: string) => void
+  /** Give up an unconfirmed optimistic revision claim for one graph. */
+  onUnconfirmed: (graphId: string, baseRevision: number, claim: number) => void
+}
+
+/**
+ * Handle one graph write that the room never acknowledged.
+ *
+ * The retransmission is the same frame — same operation id, same base revision
+ * — so the room answers it as the duplicate it is instead of judging it a stale
+ * write. If that answer never comes either, the copy stays exactly as the
+ * author left it and only the assumed revision is given up.
+ */
+function expireGraphAck(operationId: string, deps: GraphAckDeps) {
+  const entry = deps.pending.current.get(operationId)
+  if (!entry) return
+  if (!entry.retransmitted) {
+    entry.retransmitted = true
+    entry.sentAt = Date.now()
+    entry.timer = window.setTimeout(
+      () => expireGraphAck(operationId, deps),
+      GRAPH_ACK_TIMEOUT_MS,
+    )
+    deps.send(entry.spec, entry.baseRevision, operationId)
+    return
+  }
+  deps.pending.current.delete(operationId)
+  deps.onUnconfirmed(entry.graphId, entry.baseRevision, entry.claim)
+}
+
+/**
+ * Remember one in-flight graph write until the room acknowledges it.
+ *
+ * Bounded by count and by time. A write whose ack never arrives makes exactly
+ * one retransmission attempt; after that it is reported as unconfirmed rather
+ * than silently forgotten.
+ */
+function trackGraphAck(
+  operationId: string,
+  entry: {
+    graphId: string
+    spec: GraphSpec | Scene3DSpec
+    baseRevision: number
+    claim: number
+  },
+  deps: GraphAckDeps,
+) {
+  const pending = deps.pending.current
+  if (pending.size >= MAX_PENDING_GRAPH_ACKS) {
+    let oldestKey: string | null = null
+    let oldestAt = Number.POSITIVE_INFINITY
+    for (const [key, item] of pending) {
+      if (item.sentAt < oldestAt) {
+        oldestAt = item.sentAt
+        oldestKey = key
+      }
+    }
+    if (oldestKey !== null) {
+      const dropped = pending.get(oldestKey)
+      if (dropped) window.clearTimeout(dropped.timer)
+      pending.delete(oldestKey)
+    }
+  }
+  const timer = window.setTimeout(
+    () => expireGraphAck(operationId, deps),
+    GRAPH_ACK_TIMEOUT_MS,
+  )
+  pending.set(operationId, {
+    timer,
+    graphId: entry.graphId,
+    operationId,
+    sentAt: Date.now(),
+    spec: entry.spec,
+    baseRevision: entry.baseRevision,
+    claim: entry.claim,
+    retransmitted: false,
+  })
+}
 
 /** Render-time projection of the graph undo stack. */
 function historyView(history: GraphHistory) {
@@ -427,6 +522,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     graphId: string
     operationId: string
     sentAt: number
+    /** The exact frame that was sent, kept so a lost ack can be retransmitted. */
+    spec: GraphSpec | Scene3DSpec
+    baseRevision: number
+    /** The revision the frame claimed; the optimistic copy sits at this + 1. */
+    claim: number
+    /** One retransmission only: a second timeout is a real failure, not jitter. */
+    retransmitted: boolean
   }>>(new Map())
 
   /**
@@ -1390,10 +1492,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (pending) {
             pendingGraphAcksRef.current.delete(operationId)
             window.clearTimeout(pending.timer)
-            if (event.payload.applied) {
-              adoptServerGraphRevision(event.payload.graphId, event.payload.revision)
-            }
           }
+          // `applied: false` means the room already held exactly this content —
+          // a duplicate, or a retransmission after a lost ack. The revision it
+          // names is still the authority on what the room holds.
+          adoptServerGraphRevision(event.payload.graphId, event.payload.revision)
           return
         }
 
@@ -1507,7 +1610,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               // Sent directly rather than through `sendGraphUpdate`: this
               // effect would otherwise capture a helper declared later in the
               // component, and a stale closure is exactly what a resend cannot
-              // afford.
+              // afford. It carries an operation id all the same, so this rebased
+              // write is acknowledged exactly like any other.
               pendingWritesRef.current.set(merged.id, {
                 mine: merged,
                 base: theirs,
@@ -1518,7 +1622,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 merged.id,
                 [...rebased, { spec: merged, claim: serverRevision }].slice(-4),
               )
-              wsClientRef.current?.sendGraphUpdated(merged, serverRevision)
+              const operationId = crypto.randomUUID()
+              trackGraphAck(
+                operationId,
+                {
+                  graphId: merged.id,
+                  spec: merged,
+                  baseRevision: serverRevision,
+                  claim: serverRevision,
+                },
+                graphAckDepsRef.current,
+              )
+              wsClientRef.current?.sendGraphUpdated(merged, serverRevision, operationId)
               // The same advance as `sendGraphUpdate`: the room's next revision
               // is this write's, and the sender never hears about it otherwise.
               lastServerGraphRef.current.set(merged.id, {
@@ -1928,7 +2043,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     runBoardHistory('redo')
   }
 
-  const graphById = useCallback((id: string): GraphSpec | null => {    const found = graphsRef.current.find((graph) => graph.id === id)
+  const graphById = useCallback((id: string): GraphSpec | null => {
+    const found = graphsRef.current.find((graph) => graph.id === id)
     return found && isGraphSpec(found) ? found : null
   }, [])
 
@@ -1957,35 +2073,39 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   >(new Map())
 
   /**
-   * Remember one in-flight graph write until the room acknowledges it.
-   *
-   * The map is bounded by count and by time: a write whose ack never arrives
-   * (socket died mid-flight) is forgotten after the timeout, and a burst cannot
-   * grow the map past the cap. Forgetting a write never changes the board — the
-   * optimistic copy stays exactly as the author left it.
+   * The dependencies the ack tracker and its timer need, held in one stable
+   * object: a render must not hand the socket effect or a live timer a new copy
+   * of the send path, or a retransmission could go out on a dead client.
    */
-  const trackPendingGraphAck = (operationId: string, graphId: string) => {
-    const pending = pendingGraphAcksRef.current
-    if (pending.size >= MAX_PENDING_GRAPH_ACKS) {
-      let oldestKey: string | null = null
-      let oldestAt = Number.POSITIVE_INFINITY
-      for (const [key, entry] of pending) {
-        if (entry.sentAt < oldestAt) {
-          oldestAt = entry.sentAt
-          oldestKey = key
-        }
+  /**
+   * The socket effect resends a rebased write through the tracker, and a timer
+   * reports a write the room never confirmed. Both need the same tiny object
+   * and neither may be re-created by a render, so it lives in a ref.
+   */
+  const graphAckDepsRef = useRef<GraphAckDeps>({
+    pending: pendingGraphAcksRef,
+    send: (spec, baseRevision, operationId) => {
+      wsClientRef.current?.sendGraphUpdated(spec, baseRevision, operationId)
+    },
+    onUnconfirmed: (graphId, baseRevision, claim) => {
+      const known = lastServerGraphRef.current.get(graphId)
+      if (known && isGraphSpec(known) && graphRevisionOf(known) === claim + 1) {
+        // The optimistic claim was never confirmed. Put the known revision back
+        // where the room left it: the next write then earns the refusal it
+        // should have earned, and is rebased from the room's real copy instead
+        // of silently overwriting it.
+        lastServerGraphRef.current.set(graphId, {
+          ...known,
+          meta: { ...known.meta, revision: baseRevision },
+        })
       }
-      if (oldestKey !== null) {
-        const dropped = pending.get(oldestKey)
-        if (dropped) window.clearTimeout(dropped.timer)
-        pending.delete(oldestKey)
-      }
-    }
-    const timer = window.setTimeout(() => {
-      pendingGraphAcksRef.current.delete(operationId)
-    }, GRAPH_ACK_TIMEOUT_MS)
-    pending.set(operationId, { timer, graphId, operationId, sentAt: Date.now() })
-  }
+      notify(
+        'The room did not confirm your last change to a graph yet. It is kept on the board and is checked again the next time you edit that graph.',
+        'status',
+        'graph-unconfirmed',
+      )
+    },
+  })
 
   /**
    * Move a graph's known room revision forward from an authoritative ack.
@@ -2008,7 +2128,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     next: GraphSpec | Scene3DSpec,
     baseRevision: number,
     claimedRevision: number | null = null,
-  ) => {    if (!isAuthenticated) return
+  ) => {
+    if (!isAuthenticated) return
     if (isGraphSpec(next)) {
       // The claim is the revision of the copy the room is known to hold. The
       // local number is bumped optimistically by the edit itself, so claiming it
@@ -2036,12 +2157,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         meta: { ...next.meta, revision: claim + 1 },
       })
       const operationId = crypto.randomUUID()
-      trackPendingGraphAck(operationId, next.id)
+      trackGraphAck(
+        operationId,
+        { graphId: next.id, spec: next, baseRevision: claim, claim },
+        graphAckDepsRef.current,
+      )
       wsClientRef.current?.sendGraphUpdated(next, claim, operationId)
       return
     }
     const operationId = crypto.randomUUID()
-    trackPendingGraphAck(operationId, next.id)
+    trackGraphAck(
+      operationId,
+      { graphId: next.id, spec: next, baseRevision, claim: baseRevision },
+      graphAckDepsRef.current,
+    )
     wsClientRef.current?.sendGraphUpdated(next, baseRevision, operationId)
   }
 

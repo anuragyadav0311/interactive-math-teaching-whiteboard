@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import math
@@ -207,6 +208,19 @@ async def _send_protocol_error(
         )
     except Exception:
         pass
+
+
+def _graph_operation_digest(raw_graph: Any) -> str:
+    """A stable identity for the mutation an operation id names.
+
+    Two frames with the same operation id and the same digest are the same
+    mutation, so the second is a retransmission. A different digest under one
+    operation id is a client bug that must never apply as a second write.
+    """
+    encoded = json.dumps(
+        raw_graph, sort_keys=True, separators=(",", ":"), default=str
+    ).encode()
+    return hashlib.sha256(encoded).hexdigest()
 
 
 async def _send_graph_update_ack(
@@ -1420,9 +1434,6 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
-                if payload.get("restore"):
-                    room_manager.forget_graph_deletion(canonical_room_id, spec.id)
-
                 if (
                     len(room_manager.get_graphs(canonical_room_id))
                     >= limits.GRAPH_MAX_PER_LESSON
@@ -1470,9 +1481,16 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                if payload.get("restore"):
+                    # Lifted only now, after every check that can refuse the
+                    # restore: a refused restore must not leave the id
+                    # resurrectable by a stale tab.
+                    room_manager.forget_graph_deletion(canonical_room_id, spec.id)
+
                 graph_revision = room_manager.put_graph(
                     canonical_room_id, canonical, created=True
                 )
+                room_manager.forget_graph_operations(canonical_room_id, spec.id)
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
                     {
@@ -1551,6 +1569,45 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
 
                 stored_meta = stored.get("meta") or {}
                 current_revision = int(stored_meta.get("revision", 0))
+                operation_id = payload.get("operationId")
+                if not isinstance(operation_id, str) or not operation_id:
+                    operation_id = None
+                else:
+                    operation_id = operation_id[:128]
+                digest = _graph_operation_digest(raw_graph) if operation_id else ""
+                if operation_id is not None:
+                    seen = room_manager.graph_operation(canonical_room_id, operation_id)
+                    if seen is not None:
+                        seen_graph_id, _, seen_digest = seen
+                        if seen_graph_id == identifier and seen_digest == digest:
+                            # The same mutation again: the first copy either
+                            # applied or was a no-op, and this frame is the
+                            # retransmission of a lost acknowledgement. Confirm
+                            # against the revision the room holds now, without
+                            # re-judging it as stale and without writing twice.
+                            await _send_graph_update_ack(
+                                websocket,
+                                room_code,
+                                payload,
+                                graph_id=identifier,
+                                revision=current_revision,
+                                applied=False,
+                            )
+                            continue
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="OPERATION_REUSED",
+                            message=(
+                                "That operation id was already used for a different "
+                                "change. Reload the graph and try again."
+                            ),
+                            event="GRAPH_UPDATED",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                            graph_id=identifier,
+                        )
+                        continue
                 if base_revision != current_revision:
                     # Hand back the current spec so the client can rebase without
                     # a second round trip. There is no merge, by design.
@@ -1588,6 +1645,14 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 # A retry of the exact same content is a no-op: no broadcast and
                 # no revision bump, so a duplicated frame cannot fork the state.
                 if spec_matches(spec, stored):
+                    if operation_id is not None:
+                        room_manager.remember_graph_operation(
+                            canonical_room_id,
+                            operation_id,
+                            graph_id=identifier,
+                            revision=current_revision,
+                            digest=digest,
+                        )
                     await _send_graph_update_ack(
                         websocket,
                         room_code,
@@ -1658,6 +1723,14 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 # The sender never sees its own broadcast, so the revision it
                 # holds is a claim. This ack is the authority: it names the
                 # operation and the revision the room stored.
+                if operation_id is not None:
+                    room_manager.remember_graph_operation(
+                        canonical_room_id,
+                        operation_id,
+                        graph_id=str(canonical.get("id", "")),
+                        revision=current_revision + 1,
+                        digest=digest,
+                    )
                 await _send_graph_update_ack(
                     websocket,
                     room_code,
@@ -1754,6 +1827,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 graph_revision = room_manager.delete_graph(
                     canonical_room_id, graph_id
                 )
+                room_manager.forget_graph_operations(canonical_room_id, graph_id)
                 # An annotation whose graph is gone can never be drawn again, so
                 # the delete cascades. There is no foreign key to do it: the
                 # collection is JSON in the lesson row.
@@ -2375,8 +2449,6 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
-                if payload.get("restore"):
-                    room_manager.forget_equation_deletion(canonical_room_id, raw_eq["id"])
                 valid, normalized_latex, error_msg = validate_latex_expression(
                     str(raw_eq.get("latex", ""))
                 )
@@ -2444,6 +2516,10 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                if payload.get("restore"):
+                    # Lifted only now: an invalid LaTeX expression or a full room
+                    # is refused above, and neither may weaken the tombstone.
+                    room_manager.forget_equation_deletion(canonical_room_id, raw_eq["id"])
                 room_manager.add_equation(canonical_room_id, equation_obj)
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
