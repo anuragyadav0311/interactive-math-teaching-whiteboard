@@ -307,7 +307,9 @@ async function checkPenAtBoardZoom(host, report, stack, room, token) {
   }
 
   const saveNow = async () => {
-    await button(host, 'Save now')
+    // The mark may have autosaved while geometry was sampled. Both paths
+    // must reach a confirmed save before the lesson payload is checked.
+    await host.evaluate(`document.querySelector('.lesson-save-now:not(:disabled)')?.click()`)
     await host.waitFor(
       `document.querySelector('.lesson-save-label')?.textContent?.trim() === 'Saved'`,
       { label: 'a confirmed save while measuring board zoom', timeoutMs: 15_000 },

@@ -289,8 +289,11 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
               // Keep disposable credentials out of the screenshot evidence.
               await host.evaluate(`(() => {
                 const field = document.querySelector('${dialog} textarea')
-                field.value = new URL(field.value).origin + '/join/[redacted]'
-                field.blur()
+                const masked = field.cloneNode()
+                masked.removeAttribute('id')
+                masked.value = new URL(field.value).origin + '/join/[redacted-invitation-token]'
+                field.style.display = 'none'
+                field.after(masked)
               })()`)
             }
             fits = (await capture(host, screenshots, `${name}-${theme}-${width}`)) && fits

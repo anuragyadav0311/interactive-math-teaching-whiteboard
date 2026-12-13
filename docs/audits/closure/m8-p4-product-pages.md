@@ -23,12 +23,18 @@
 
 The browser scenarios verify rendered route identity and cover independent host and participant accounts, a second session for the same host, profile and verification persistence, saved-board duplication and reopening, admission and write permissions, link status across navigation, regeneration, revocation, expiration, and clipboard fallback. The LAN check used the host machine's LAN interface. A second physical device was outside the test environment.
 
+The focused product browser scenario passed all checks, including its eight theme and viewport overflow checks. The focused policy browser scenario passed verification and domain admission checks, and the six landing and dashboard contrast samples exceeded 7:1. In-app browser checks also confirmed that the account theme survives a reload and sign-in reopens the dashboard after sign-out.
+
 ## Visual evidence
 
 Local screenshots are under [docs/evidence/m8-p4](../../evidence/m8-p4/). They cover Home, Dashboard, Account, Create room, Join room, the active invitation dialog, sign-in and registration at 390, 768, 1280 and 1440 CSS pixels in both themes. The screenshot fixture redacts the disposable invitation credential. Reproduce the matrix with `M8_P4_SCREENSHOTS` pointing to a local directory when running `node e2e/run.mjs`.
+
+Manual review covered the navigation at the narrow breakpoint, the original backdrop around the foreground, both authentic board previews, room and board hierarchy, the account control layout, and invitation URL wrapping. The link field wraps on narrow screens and the modal actions stay within the viewport.
 
 ## Hosted validation
 
 The [main branch CI workflow](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/workflows/ci.yml?query=branch%3Amain) runs the backend SQLite and PostgreSQL suites, fresh Compose startup, frontend checks and browser integration. Match the run's head SHA to the pushed M8.P4 commit.
 
 The [first exact-SHA run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/49136594697) passed the backend, frontend and Compose gates. Its browser job stopped when the existing 3D annotation scenario could not find Undo mark in the main rail. The browser harness now exercises the same history action through Board options when the rail is compact and runs the M8.P4 product scenario before the graph scenarios.
+
+The [second exact-SHA run](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/49137161005) passed all 16 M8.P4 browser checks and reached the next 3D assertion. The 3D persistence check now accepts a confirmed autosave when there is no manual Save now action and still verifies the persisted mark through the lesson API.
