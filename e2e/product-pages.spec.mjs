@@ -120,6 +120,10 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await host.waitFor(BOARD_READY, { label: 'opened saved board' })
     await host.navigate(stack.webUrl + '/dashboard')
     await pageIdentity(host, '/dashboard', 'Dashboard')
+    await host.waitFor(
+      `document.querySelector('.product-list-row:not(.saved-board-row)')?.innerText.includes(${JSON.stringify(ROOM)})`,
+      { label: 'dashboard room list' },
+    )
     await fill(host, { '#room-filter-input': 'impossible-match' })
     await host.waitFor(`document.querySelector('main').innerText.includes('No matching rooms')`)
     await click(host, 'Clear filters')

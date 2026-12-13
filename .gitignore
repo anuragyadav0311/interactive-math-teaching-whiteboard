@@ -36,6 +36,7 @@ Thumbs.db
 scripts/*
 !scripts/m8u6-a11y.mjs
 !scripts/m8u6-perf.mjs
+e2e/.tmp-*
 docs/evidence/
 frontend/graph-demo.html
 frontend/src/dev/

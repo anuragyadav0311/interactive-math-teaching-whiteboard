@@ -25,6 +25,8 @@ The browser scenarios verify rendered route identity and cover independent host 
 
 The focused product browser scenario passed all checks, including its eight theme and viewport overflow checks. The focused policy browser scenario passed verification and domain admission checks, and the six landing and dashboard contrast samples exceeded 7:1. In-app browser checks also confirmed that the account theme survives a reload and sign-in reopens the dashboard after sign-out.
 
+Re-verification on `f780bdc` with the dashboard-filter wait: the full browser gate passed 309 of 309 checks, the product scenario passed 16/16 in two consecutive standalone runs, the frontend unit suite passed 1,681 tests in three runs, `tsc -b` and lint exited 0, and the SQLite backend suite passed 1,222 tests with 18 PostgreSQL-only skips.
+
 ## Visual evidence
 
 Local screenshots are under [docs/evidence/m8-p4](../../evidence/m8-p4/). They cover Home, Dashboard, Account, Create room, Join room, the active invitation dialog, sign-in and registration at 390, 768, 1280 and 1440 CSS pixels in both themes. The screenshot fixture redacts the disposable invitation credential. Reproduce the matrix with `M8_P4_SCREENSHOTS` pointing to a local directory when running `node e2e/run.mjs`.
@@ -42,3 +44,7 @@ The [second exact-SHA run](https://github.com/anuragyadav0311/interactive-math-t
 The [full browser run on the next SHA](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/49137544379) completed 307 of 309 checks. Two existing geometry assertions observed a 44 px viewport displacement between snapshots. The revised assertions measure both snapshots from the observed board or annotation-layer origin, keep the original pixel tolerances, and retain the independent checks for stored coordinates and scene anchoring.
 
 The [geometry rerun](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/49138645796) confirmed that the board origin moved by 44 px while the graph placement itself followed the gesture. The desktop classroom header now stays on a single row as the save controls change width. Annotation browser checks wait for the particular mark to be present in the saved lesson and confirm graph buttons are under the pointer before acting.
+
+The [run on the header fix](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/49140093161) (`f780bdc`) passed the backend SQLite, PostgreSQL, Compose, frontend and dependency-drift jobs; its browser job failed after 10 m 16 s. Signed-out access to the repository shows the job list but not the step log, so the failing assertion could not be read from this machine without a GitHub token.
+
+The product browser scenario on `f780bdc` failed intermittently at the dashboard filter check: it typed into the room filter right after a full reload of `/dashboard`, before the room list request had rendered the created room, so the filtered empty state ("No matching rooms") could not appear and the wait timed out. Two of four full-gate runs on this machine stopped there; the scenario passed when run alone. `e2e/product-pages.spec.mjs` now waits for the room row to show the created room before typing the filter; the filtering assertion itself is unchanged.
