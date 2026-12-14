@@ -38,38 +38,38 @@ export const ROUTE_PATHS = {
 export const ROUTE_DEFINITIONS: RouteDefinition[] = [
   {
     name: 'home',
-    path: ROUTE_PATHS.home,
-    matches: (cleanPath) => cleanPath === ROUTE_PATHS.home,
+    path: '/',
+    matches: (cleanPath) => cleanPath === '/',
   },
   {
     name: 'login',
-    path: ROUTE_PATHS.login,
-    matches: (cleanPath) => cleanPath === ROUTE_PATHS.login,
+    path: '/login',
+    matches: (cleanPath) => cleanPath === '/login',
   },
   {
     name: 'dashboard',
-    path: ROUTE_PATHS.dashboard,
-    matches: (cleanPath) => cleanPath === ROUTE_PATHS.dashboard,
+    path: '/dashboard',
+    matches: (cleanPath) => cleanPath === '/dashboard',
   },
   {
     name: 'account',
-    path: ROUTE_PATHS.account,
-    matches: (cleanPath) => cleanPath === ROUTE_PATHS.account,
+    path: '/account',
+    matches: (cleanPath) => cleanPath === '/account',
   },
   {
     name: 'create',
-    path: ROUTE_PATHS.create,
-    matches: (cleanPath) => cleanPath === ROUTE_PATHS.create,
+    path: '/create',
+    matches: (cleanPath) => cleanPath === '/create',
   },
   {
     name: 'join',
-    path: ROUTE_PATHS.join,
-    matches: (cleanPath) => cleanPath === ROUTE_PATHS.join,
+    path: '/join',
+    matches: (cleanPath) => cleanPath === '/join',
   },
   {
     name: 'verifyEmail',
-    path: ROUTE_PATHS.verifyEmail,
-    matches: (cleanPath) => cleanPath === ROUTE_PATHS.verifyEmail,
+    path: '/verify-email',
+    matches: (cleanPath) => cleanPath === '/verify-email',
   },
   {
     name: 'classroom',
@@ -78,7 +78,7 @@ export const ROUTE_DEFINITIONS: RouteDefinition[] = [
   },
   {
     name: 'join',
-    path: `${ROUTE_PATHS.join}/:roomId`,
+    path: '/join/:roomId',
     matches: (cleanPath) => /^\/join\/[^/]+$/.test(cleanPath),
   },
 ]

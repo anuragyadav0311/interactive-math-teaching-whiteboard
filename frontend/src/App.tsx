@@ -8,6 +8,7 @@ import { HomePage } from './pages/Home.tsx'
 import { LoginPage } from './pages/Login.tsx'
 import { VerifyEmailPage } from './pages/VerifyEmail.tsx'
 import { AccountPage } from './pages/Account.tsx'
+import { CreateRoomPage } from './pages/Create.tsx'
 import { RoomEntryPage } from './pages/RoomEntry.tsx'
 import { useRouter } from './router/useRouter.ts'
 import { normalizeRoomCode } from './store/classroomStore.ts'
@@ -75,7 +76,7 @@ function AppRoutes() {
   }
 
   if (route.name === 'create') {
-    return <><SkipLink /><RoomEntryPage key="create" mode="create" /></>
+    return <><SkipLink /><CreateRoomPage key="create" /></>
   }
 
   if (route.name === 'verifyEmail') {
