@@ -22,7 +22,7 @@ export function SiteHeader({ currentPage }: SiteHeaderProps) {
             {isAuthenticated ? <li><RouterLink to="/dashboard" className="nav-link"
               aria-current={currentPage === 'dashboard' ? 'page' : undefined}>Dashboard</RouterLink></li> : null}
             <li><RouterLink to="/join" className="nav-link"
-              aria-current={currentPage === 'join' ? 'page' : undefined}>Join room</RouterLink></li>
+              aria-current={currentPage === 'join' ? 'page' : undefined}>Join a room</RouterLink></li>
             {authReady ? <li><RouterLink to={isAuthenticated ? '/account' : '/login'} className="nav-link"
               aria-current={currentPage === (isAuthenticated ? 'account' : 'login') ? 'page' : undefined}>
               {isAuthenticated ? 'Account' : 'Sign in'}

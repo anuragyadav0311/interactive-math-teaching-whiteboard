@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { ProductHero } from '../components/ProductHero.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
 import { navigateTo } from '../router/routes.ts'
@@ -8,16 +9,42 @@ import { parseDomainList } from '../store/joinPolicy.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 
 export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; invite?: string }) {
-  const { authReady, currentUser, isAuthenticated, createRoom, joinRoom } = useClassroom()
+  const { authReady, currentUser, isAuthenticated, createRoom, joinRoom, loginAccount } = useClassroom()
   const creating = mode === 'create'
   const [value, setValue] = useState(invite)
   const [restrict, setRestrict] = useState(false)
   const [domains, setDomains] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
   const submitting = useRef(false)
   const available = currentUser.emailVerificationAvailable === true
   const allowedDomains = parseDomainList(domains)
+  // A guest who opens /create gets the product's own introduction and a way in
+  // on the same page, instead of a card that only links somewhere else.
+  const guestCreate = creating && authReady && !isAuthenticated
+
+  /**
+   * A guest does not have to leave the create page: signing in here is enough,
+   * and the room form is then the same form a signed-in teacher sees.
+   */
+  const signInFirst = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (authBusy) return
+    setAuthError('')
+    setAuthBusy(true)
+    try {
+      await loginAccount({ email, password })
+      navigateTo(ROUTE_PATHS.create)
+    } catch (cause) {
+      setAuthError(cause instanceof Error ? cause.message : 'Could not sign in. Check your details and try again.')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -65,7 +92,9 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
   return (
     <div className="page-shell">
       <SiteHeader currentPage={creating ? 'create' : 'join'} />
-      <main id="main-content" tabIndex={-1} className="page-main product-form-main">
+      <main id="main-content" tabIndex={-1}
+        className={guestCreate ? 'page-main create-entry-main' : 'page-main product-form-main'}>
+        {guestCreate ? <ProductHero headingLevel={2} /> : null}
         <section className="card surface-card product-form-card">
           <div className="card-header">
             <h1>{creating ? 'Create a room' : 'Join a room'}</h1>
@@ -74,10 +103,29 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
               : 'Use the invitation link from your host. They’ll let you in when you arrive.'}</p>
           </div>
           {!authReady ? <p role="status" className="muted-copy">Loading your account…</p>
-            : creating && !isAuthenticated ? <div className="product-actions">
-              <RouterLink to={`${ROUTE_PATHS.login}?next=${encodeURIComponent(ROUTE_PATHS.create)}`} className="btn btn-primary">Sign in to create a room</RouterLink>
-              <RouterLink to={`${ROUTE_PATHS.login}?mode=register&next=${encodeURIComponent(ROUTE_PATHS.create)}`} className="btn btn-secondary">Create an account</RouterLink>
-            </div> : (
+            : guestCreate ? (
+              <form className="stacked-form" noValidate={false} onSubmit={(event) => void signInFirst(event)}>
+                <div className="field-group">
+                  <label htmlFor="create-email">Email</label>
+                  <input id="create-email" className="field-input" type="email" autoComplete="username"
+                    required value={email} onChange={(event) => setEmail(event.target.value)} />
+                </div>
+                <div className="field-group">
+                  <label htmlFor="create-password">Password</label>
+                  <input id="create-password" className="field-input" type="password" autoComplete="current-password"
+                    required value={password} onChange={(event) => setPassword(event.target.value)} />
+                </div>
+                {authError ? <p className="error-banner" role="alert">{authError}</p> : null}
+                <div className="product-actions">
+                  <button type="submit" className="btn btn-primary" disabled={authBusy}>
+                    {authBusy ? 'Signing in…' : 'Sign in and create'}
+                  </button>
+                  <RouterLink to={`${ROUTE_PATHS.login}?mode=register&next=${encodeURIComponent(ROUTE_PATHS.create)}`}
+                    className="btn btn-secondary">Create an account</RouterLink>
+                </div>
+                <p className="field-hint">Your room opens as soon as you’re signed in.</p>
+              </form>
+            ) : (
             <form className="stacked-form" onSubmit={(event) => void submit(event)}>
               <div className="field-group">
                 <label htmlFor={creating ? 'room-title' : 'join-room-code'}>{creating ? 'Room name' : 'Invitation link'}</label>
