@@ -15,7 +15,7 @@ export function HomePage({ prefillJoinCode }: { prefillJoinCode?: string }) {
         <section className="product-hero" aria-labelledby="home-title">
           <div className="product-hero-copy">
             <h1 id="home-title">Work through math together.</h1>
-            <p>Draw, graph, and explore equations on a shared whiteboard. Invite others into a room and pick up from your saved board anytime.</p>
+            <p>Draw, graph, and explore equations on a shared whiteboard. Create a room for your class. Join a room with an invitation code and pick up from your saved board anytime.</p>
             <div className="product-actions">
               <RouterLink className="btn btn-primary" to="/create">Create room</RouterLink>
               <RouterLink className="btn btn-secondary" to={joinPath}>Join room</RouterLink>
