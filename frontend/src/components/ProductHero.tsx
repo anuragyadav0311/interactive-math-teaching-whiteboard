@@ -1,4 +1,5 @@
 import { RouterLink } from '../router/Link.tsx'
+import { ROUTE_PATHS } from '../router/routePaths.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 import { useTheme } from '../store/useTheme.ts'
 
@@ -26,11 +27,11 @@ export function ProductHero({ headingLevel = 1, headingId, joinPath = '/join' }:
           : <h2 id={headingId ?? 'product-hero-title'}>{title}</h2>}
         <p>Draw, graph, and explore equations on a shared whiteboard. Create a room for your class. Join a room with an invitation code and pick up from your saved board anytime.</p>
         <div className="product-actions">
-          <RouterLink className="btn btn-primary" to="/create">Create room</RouterLink>
+          <RouterLink className="btn btn-primary" to={ROUTE_PATHS.create}>Create room</RouterLink>
           <RouterLink className="btn btn-secondary" to={joinPath}>Join a room</RouterLink>
         </div>
         {!isAuthenticated && headingLevel === 1
-          ? <RouterLink className="text-link" to="/login?mode=register">Create an account</RouterLink>
+          ? <RouterLink className="text-link" to={`${ROUTE_PATHS.login}?mode=register`}>Create an account</RouterLink>
           : null}
       </div>
       <figure className="product-preview">
