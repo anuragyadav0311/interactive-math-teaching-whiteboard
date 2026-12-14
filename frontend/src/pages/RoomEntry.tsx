@@ -85,6 +85,9 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
                   placeholder={creating ? 'e.g. Quadratic functions' : 'Paste invitation link'}
                   autoCapitalize={creating ? undefined : 'none'}
                   spellCheck={creating} value={value} onChange={(event) => setValue(event.target.value)} />
+                {!creating && !isAuthenticated ? (
+                  <p className="field-hint">You’ll join classroom after signing in — the host admits you when you arrive.</p>
+                ) : null}
               </div>
               {creating ? (
                 <fieldset className="field-group policy-fieldset">
