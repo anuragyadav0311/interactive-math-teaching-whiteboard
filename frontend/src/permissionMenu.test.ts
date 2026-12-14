@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { ROUTE_PATHS } from './router/routePaths.ts'
 
 /**
  * Guards for the per-student actions menu and the invite-link sign-in detour.
@@ -133,7 +134,7 @@ describe('invite links survive sign-in', () => {
     // Before this, an invited visitor fell through to the local demo stub and
     // never joined the real classroom.
     expect(entry).toContain('if (!isAuthenticated)')
-    expect(entry).toContain('/login?next=')
+    expect(entry).toContain('${ROUTE_PATHS.login}?next=')
     expect(entry).toContain('extractInviteToken')
   })
 

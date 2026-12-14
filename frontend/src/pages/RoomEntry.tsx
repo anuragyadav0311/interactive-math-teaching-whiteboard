@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
 import { navigateTo } from '../router/routes.ts'
+import { ROUTE_PATHS } from '../router/routePaths.ts'
 import { extractInviteToken } from '../store/classroomStore.ts'
 import { parseDomainList } from '../store/joinPolicy.ts'
 import { useClassroom } from '../store/useClassroom.ts'
@@ -33,8 +34,8 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
       return
     }
     if (!isAuthenticated) {
-      const next = creating ? '/create' : `/join/${encodeURIComponent(token)}`
-      navigateTo(`/login?next=${encodeURIComponent(next)}`)
+      const next = creating ? ROUTE_PATHS.create : `${ROUTE_PATHS.join}/${encodeURIComponent(token)}`
+      navigateTo(`${ROUTE_PATHS.login}?next=${encodeURIComponent(next)}`)
       return
     }
     if (creating && restrict && allowedDomains.length === 0) {
@@ -74,8 +75,8 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
           </div>
           {!authReady ? <p role="status" className="muted-copy">Loading your account…</p>
             : creating && !isAuthenticated ? <div className="product-actions">
-              <RouterLink to="/login?next=%2Fcreate" className="btn btn-primary">Sign in to create a room</RouterLink>
-              <RouterLink to="/login?mode=register&next=%2Fcreate" className="btn btn-secondary">Create an account</RouterLink>
+              <RouterLink to={`${ROUTE_PATHS.login}?next=${encodeURIComponent(ROUTE_PATHS.create)}`} className="btn btn-primary">Sign in to create a room</RouterLink>
+              <RouterLink to={`${ROUTE_PATHS.login}?mode=register&next=${encodeURIComponent(ROUTE_PATHS.create)}`} className="btn btn-secondary">Create an account</RouterLink>
             </div> : (
             <form className="stacked-form" onSubmit={(event) => void submit(event)}>
               <div className="field-group">
@@ -117,7 +118,7 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
                   {busy ? (creating ? 'Creating…' : 'Joining…') : creating ? 'Create & Enter Room'
                     : isAuthenticated ? 'Join Room' : 'Continue to sign in'}
                 </button>
-                <RouterLink to={isAuthenticated ? '/dashboard' : '/'} className="btn btn-ghost">Cancel</RouterLink>
+                <RouterLink to={isAuthenticated ? ROUTE_PATHS.dashboard : ROUTE_PATHS.home} className="btn btn-ghost">Cancel</RouterLink>
               </div>
             </form>
           )}
