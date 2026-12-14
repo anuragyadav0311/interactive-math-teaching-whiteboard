@@ -76,9 +76,9 @@ export function VerifyEmailPage({ token }: { token: string }) {
           className="card empty-state-card verify-outcome-card"
           aria-labelledby="verify-outcome-heading"
         >
-          <h1 id="verify-outcome-heading">{copy.heading}</h1>
+          <h1 id="verify-outcome-heading">Verify your email</h1>
           <p role={copy.tone === 'error' ? 'alert' : 'status'} className="muted-copy">
-            {copy.body}
+            <strong>{copy.heading}</strong> {copy.body}
           </p>
           <div className="form-actions">
             {outcome === 'unavailable' ? <button type="button" className="btn btn-secondary"
