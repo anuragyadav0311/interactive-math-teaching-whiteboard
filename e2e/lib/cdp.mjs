@@ -232,7 +232,18 @@ export class PageSession {
     return result.result?.value
   }
 
-  async waitFor(expression, { timeoutMs = 20_000, intervalMs = 100, label } = {}) {
+  /**
+   * Wait for a page readiness expression.
+   *
+   * The budget is patience, not a threshold: every caller still has to see its
+   * condition become true, and a hung runner is still stopped by the suite's
+   * own time budget. It was 20 s, which the M8.P6 full runs showed is under this
+   * checkout's page-load latency once the suite is loading the machine: the
+   * classroom page's first request arrived 9–16 s after its navigation (dev
+   * server compiles on the external disk), so the board and peer-card waits
+   * expired while the page was still loading, with no assertion failing.
+   */
+  async waitFor(expression, { timeoutMs = 60_000, intervalMs = 100, label } = {}) {
     const deadline = Date.now() + timeoutMs
     let last
     while (Date.now() < deadline) {
