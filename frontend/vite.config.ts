@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
-import { ROUTE_DEFINITIONS } from './src/router/routePaths.ts'
+import { ROUTE_DEFINITIONS, ROUTE_PATHS } from './src/router/routePaths.ts'
 import { PAGE_META, type PageMeta } from './src/router/pageMeta.ts'
 import { buildContentSecurityPolicy } from './src/security/csp.ts'
 
@@ -57,7 +57,7 @@ function routeDocument(shell: string, meta: PageMeta): string {
       <main>
         <h1>${escapeHtml(meta.heading)}</h1>
         <p>${escapeHtml(meta.blurb)}</p>
-        <p><a href="/login">Sign in to InkPlot</a> to use the shared whiteboard.</p>
+        <p><a href="${ROUTE_PATHS.login}">Sign in to InkPlot</a> to use the shared whiteboard.</p>
       </main>
     </noscript>`,
   )
@@ -94,9 +94,19 @@ function staticRoutePagesPlugin(): Plugin {
       )
       for (const route of pages) {
         const meta = PAGE_META[route.name as keyof typeof PAGE_META]
-        const target = resolve(outDir, route.path.slice(1), 'index.html')
-        await mkdir(dirname(target), { recursive: true })
-        await writeFile(target, routeDocument(shell, meta))
+        const document = routeDocument(shell, meta)
+        // Two names for the same page: `<route>/index.html` for servers that
+        // resolve directories (`/login/`, `try_files $uri/`), and
+        // `<route>.html` for resolvers that append the extension, so the exact
+        // linked URL `/login` also serves this page's own document instead of
+        // the single-page fallback.
+        for (const target of [
+          resolve(outDir, route.path.slice(1), 'index.html'),
+          resolve(outDir, `${route.path.slice(1)}.html`),
+        ]) {
+          await mkdir(dirname(target), { recursive: true })
+          await writeFile(target, document)
+        }
       }
       await writeFile(resolve(outDir, '404.html'), home)
     },
