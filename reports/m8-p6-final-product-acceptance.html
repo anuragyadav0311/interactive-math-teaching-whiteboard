@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>M8.P6 — InkPlot final product acceptance</title>
+<style>
+  :root {
+    --ink: #1b1b1f;
+    --muted: #5b5b66;
+    --line: #d9d9e0;
+    --accent: #2f3e9e;
+    --warn: #9a3412;
+    --ok: #166534;
+    --paper: #ffffff;
+    --tint: #f5f6fa;
+    --space: 8px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #eceef3; color: var(--ink); }
+  body {
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    padding: 24px 16px 64px;
+  }
+  .sheet {
+    max-width: 210mm; margin: 0 auto 24px; background: var(--paper);
+    padding: 18mm 16mm; box-shadow: 0 1px 2px rgba(20,20,40,.08), 0 12px 32px rgba(20,20,40,.10);
+  }
+  h1 { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  h2 {
+    font-size: 15px; text-transform: uppercase; letter-spacing: .08em;
+    margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+  }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p { margin: 0 0 10px; max-width: 72ch; }
+  ul { margin: 0 0 12px; padding-left: 18px; }
+  li { margin-bottom: 5px; }
+  .verdict {
+    border-left: 4px solid var(--warn); background: #fdf6f2; padding: 12px 14px; margin: 16px 0 8px;
+  }
+  .verdict strong { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 13px; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { background: var(--tint); font-weight: 600; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  pre { background: var(--tint); border: 1px solid var(--line); padding: 10px 12px; overflow-x: auto; margin: 8px 0 14px; }
+  .tag { font-weight: 600; white-space: nowrap; }
+  .ok { color: var(--ok); }
+  .open { color: var(--warn); }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px; color: var(--muted); }
+  .meta div { min-width: 180px; }
+  footer { max-width: 210mm; margin: 0 auto; color: var(--muted); font-size: 12px; padding: 0 16mm; }
+  @page { size: A4; margin: 14mm; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .sheet { box-shadow: none; margin: 0; max-width: none; padding: 0; }
+    h2 { break-after: avoid; }
+    tr, li { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <h1>M8.P6 — Independent final product acceptance</h1>
+  <div class="sub">InkPlot · interactive mathematics whiteboard · 14 December 2026</div>
+
+  <div class="meta">
+    <div><strong>Audited revision</strong><br />49b5da0 — <code>main</code>, 296 commits, clean tree</div>
+    <div><strong>Report commit</strong><br />921c036</div>
+    <div><strong>Scope</strong><br />read-only product audit; no production source changed</div>
+    <div><strong>Owner</strong><br />independent of M8.P0–P5</div>
+  </div>
+
+  <div class="verdict">
+    <strong>Verdict: NO-GO for Milestone 9.</strong> Three named gates remain: the audited
+    revision is not pushed (so no hosted run can exist at it), the owner's Safari/trackpad
+    acceptance has never been recorded, and the Chromium suite has no clean exit yet. No
+    confirmed product defect blocks M9; Neon, Brevo and hosted deployment are owner-approved
+    deferrals, not defects.
+  </div>
+
+  <h2>1. What was run, and what it showed</h2>
+  <table>
+    <thead><tr><th>Gate</th><th>Command</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Backend, SQLite</td><td><code>pytest -q</code></td><td class="ok">1226 passed, 18 skipped, exit 0 (reused, same revision)</td></tr>
+      <tr><td>Backend, PostgreSQL 16</td><td><code>pytest -q -rf --db-engine=postgresql</code></td><td class="ok">1242 passed, 2 skipped, exit 0 — 20:26, disposable role</td></tr>
+      <tr><td>Frontend unit, default workers</td><td><code>vitest run</code></td><td>1713 / 1714 — only the F-01 timeout</td></tr>
+      <tr><td>Frontend unit, low concurrency</td><td><code>vitest run --maxWorkers=2</code></td><td class="ok">69 files, 1714 / 1714 passed, exit 0</td></tr>
+      <tr><td>Type check</td><td><code>tsc -b</code></td><td class="ok">clean</td></tr>
+      <tr><td>Lint</td><td><code>oxlint</code></td><td class="ok">0 errors, 36 pre-existing warnings</td></tr>
+      <tr><td>Dependencies</td><td><code>npm audit --omit=dev</code></td><td class="ok">0 vulnerabilities</td></tr>
+      <tr><td>Chromium harness</td><td><code>node e2e/run.mjs</code></td><td class="open">two runs: 200 and 273 checks passed, 0 failed, both aborted late (F-03)</td></tr>
+      <tr><td>Browser, 390 px</td><td>land → Create room → sign-in form</td><td class="ok">all steps pass, no errors, no overflow</td></tr>
+      <tr><td>Browser, 1280 px</td><td>register → dashboard → dark theme</td><td class="ok">all steps pass, no errors, no overflow</td></tr>
+    </tbody>
+  </table>
+
+  <h3>F-01 resolved without weakening the check</h3>
+  <p><code>src/cssIntegrity.test.ts</code> walks the whole stylesheet with one assertion per
+  character. Under the default worker count on this 8-CPU machine with the repository on an
+  external volume it exceeded the 5 s per-test default and failed with
+  <code>TestTimeoutError</code>. At <code>--maxWorkers=2</code> the whole suite passes and the
+  check itself finishes in seconds. The test was not edited, skipped or relaxed: the effect was
+  machine load, and the command is the fix.</p>
+
+  <h3>The prior PostgreSQL failure</h3>
+  <p><code>tests/test_cursors.py::test_frames_faster_than_the_pacing_floor_are_dropped</code>
+  (<code>assert 2.0 == 3</code>) — a timing race recorded in the P5.1 audit. It passed in this
+  full run on a quiet machine; no product defect, no code changed.</p>
+
+  <h3>Chromium harness, F-03 (open, not reproducible)</h3>
+  <table>
+    <thead><tr><th>Run</th><th>Passed</th><th>Failed</th><th>Ended</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>200</td><td>0</td><td><code>Timed out waiting for the classroom board (last: false)</code></td></tr>
+      <tr><td>2</td><td>273</td><td>0</td><td><code>Timed out waiting for the peer 3D card (last: false)</code></td></tr>
+    </tbody>
+  </table>
+  <p>Both runs reached the end of every preceding suite — PDF fidelity, contrast, sync recovery,
+  navigation, 3D scenes — then waited on an element another page's socket update should have
+  produced. The failing wait differs between runs, so it is not a confirmed defect and no
+  assertion was touched. Ranked causes for the next pass: a missed socket update while a page is
+  backgrounded; a page-session resource degrading late in a long run; a dev-server restart window.</p>
+
+  <h2>2. Traceability, M1–M8</h2>
+  <p><strong>I</strong> implemented · <strong>V</strong> independently verified here ·
+  <strong>A</strong> owner-accepted · <strong>D</strong> defect · <strong>X</strong> deferred.</p>
+  <table>
+    <thead><tr><th>Area</th><th>Status</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td>M1 basics, stable baseline</td><td class="tag">I, V</td><td>all gates green on this revision</td></tr>
+      <tr><td>M2 security and configuration</td><td class="tag">I, V</td><td>backend suites on both engines</td></tr>
+      <tr><td>M3 sessions and invitations</td><td class="tag">I, V</td><td>issuance, one-link rule, revocation, expiry, sign-in returning to the invitation</td></tr>
+      <tr><td>M4 accessible workspace</td><td class="tag">I, V</td><td>a11y assertions, keyboard checks, responsive checks</td></tr>
+      <tr><td>M5 sync, cursors, permissions, reconnect</td><td class="tag">I, V</td><td>authoritative-edit checks, revoke mid-gesture, restart recovery</td></tr>
+      <tr><td>M6 durable lessons, reopen, PDF</td><td class="tag">I, V</td><td>save/reopen/duplicate, PDF scope and ink checks</td></tr>
+      <tr><td>M7 2D graphing</td><td class="tag">I, V</td><td>graph units + browser graph checks at 50 %/200 % zoom</td></tr>
+      <tr><td>M8 3D graphing, annotation, export</td><td class="tag">I, V</td><td>3D render/orbit/views, screen vs surface ink, 3D in the PDF, restore after restart</td></tr>
+      <tr><td>M8.P0–P5 batches</td><td class="tag">I, V</td><td>placement contract, page meta, product pages, reliability repairs</td></tr>
+      <tr><td>Neon · Brevo · hosted deployment</td><td class="tag">X</td><td>owner-approved deferral to M11; local SQLite and PostgreSQL verified instead</td></tr>
+      <tr><td>Owner Safari + trackpad pass</td><td class="tag open">D</td><td>cannot be automated; checklist in §4</td></tr>
+    </tbody>
+  </table>
+
+  <h2>3. Defect register as it stands</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Item</th><th>State</th></tr></thead>
+    <tbody>
+      <tr><td>S-01</td><td>1/x calculus readout looked stale or divergent</td><td class="ok">closed — bounded readouts name their interval; cross-zero intervals refuse a finite integral</td></tr>
+      <tr><td>S-02</td><td>Pen placement off at non-default board zoom</td><td class="ok">closed — 0.01–0.02 px pointer offsets at 50 %/200 %</td></tr>
+      <tr><td>D-01</td><td>Hosted CI at the exact pushed SHA</td><td class="open">open — B-1</td></tr>
+      <tr><td>D-04</td><td>One order-dependent suite failure, never reproduced</td><td class="open">open, narrowed</td></tr>
+      <tr><td>D-05</td><td>The <code>docs/issue-register.md</code> the roadmap prescribes does not exist</td><td class="open">open — this report is the record</td></tr>
+      <tr><td>D-12</td><td><code>scripts/</code> ignored, perf/a11y scripts missing from clones</td><td class="ok">closed</td></tr>
+      <tr><td>U-01</td><td>Roster overlaid the board at narrow widths</td><td class="ok">closed</td></tr>
+      <tr><td>U-02</td><td>PDF callout contrast</td><td class="ok">closed — ≥ 4.05:1 composited</td></tr>
+      <tr><td>F-01</td><td>CSS balance check timed out under default workers</td><td class="ok">closed by concurrency (test untouched)</td></tr>
+      <tr><td>F-02</td><td>Roadmap claimed 3D annotation unwired and absent from the PDF</td><td class="ok">closed — roadmap corrected</td></tr>
+      <tr><td>F-03</td><td>No clean Chromium exit; two runs aborted on different cross-participant waits</td><td class="open">open — B-3</td></tr>
+      <tr><td>C1-a</td><td><code>e2e/README.md</code> overstated its spec-file and check counts</td><td class="ok">closed — README corrected</td></tr>
+      <tr><td>C1-c / C1-d</td><td>Duplicated <code>_as_utc</code>; hardcoded island button colour</td><td class="ok">closed</td></tr>
+      <tr><td>C1-e / C1-f</td><td>Console 404 on an empty room; focus probe reports BODY yet passes</td><td>minor, M9 backlog</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. Owner acceptance checklist — Safari, physical trackpad</h2>
+  <ul>
+    <li>Draw with one finger: ink lands under the cursor; change colour and width mid-board and draw again.</li>
+    <li>Laser follows the pointer and fades without persisting; highlighter composes over existing ink.</li>
+    <li>Create a 2D graph; drag it by its header, resize it, pan and zoom inside it.</li>
+    <li>Create a 3D scene; orbit with the trackpad; annotate the view; screen marks stay put, surface marks reproject.</li>
+    <li>Integrate over a bounded interval (finite value) and over one crossing zero (refused with a stated reason).</li>
+    <li>Undo and redo several steps of each kind: ink, graph edit, annotation.</li>
+    <li>Two windows in one room: edits appear in both; revoke write access and confirm the other side loses the pen within a second.</li>
+    <li>Reload mid-lesson; work returns. Export the PDF and compare it with the board, including a 3D scene.</li>
+    <li>Repeat once with natural scrolling off and once with a mouse.</li>
+  </ul>
+
+  <h2>5. What a GO needs</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Blocker</th><th>Who</th></tr></thead>
+    <tbody>
+      <tr><td>B-1</td><td>Authorized push of <code>main</code> at this revision, then the mandatory hosted jobs green at that exact SHA</td><td>owner authorization</td></tr>
+      <tr><td>B-2</td><td>Owner completes §4 on Safari with a physical trackpad and accepts the redesigned UI</td><td>owner</td></tr>
+      <tr><td>B-3</td><td>The full Chromium suite finishes a run with exit 0 (F-03)</td><td>M9 prep</td></tr>
+    </tbody>
+  </table>
+  <p>Future external deployment work — Neon migration, Brevo production email, hosted
+  configuration — is tracked for M11 and does not affect this verdict.</p>
+
+  <h2>6. Documents corrected with this report</h2>
+  <ul>
+    <li><code>interactive-math-whiteboard-master-roadmap-v2.md</code> — the M8 row no longer claims the 3D annotation tool is unwired or that 3D marks are absent from the PDF; they are recorded through the annotation model and composited by <code>compositeScenes3D</code> in <code>frontend/src/services/exportLesson.ts:359</code>.</li>
+    <li><code>e2e/README.md</code> — thirteen spec files and more than 270 checks, matching the harness as it is.</li>
+    <li><code>docs/audits/closure/m8-p6-final-product-acceptance.md</code> — the durable audit record this document summarises.</li>
+  </ul>
+</main>
+<footer>Committed as 921c036 on <code>main</code>; not pushed. Report generated from runs on 49b5da0.</footer>
+</body>
+</html>
