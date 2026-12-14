@@ -7,9 +7,9 @@ browser.
 node e2e/run.mjs
 ```
 
-That is the whole interface. The suite starts everything it needs, runs 156
-checks across eight spec files, prints a PASS/FAIL line per check, and exits
-non-zero if any check fails.
+That is the whole interface. The suite starts everything it needs, runs more
+than 270 checks across thirteen spec files, prints a PASS/FAIL line per check,
+and exits non-zero if any check fails.
 
 The count is measured, not remembered: `node e2e/run.mjs` prints it on the last
 line. It has grown every batch since this file was written, which is why the
