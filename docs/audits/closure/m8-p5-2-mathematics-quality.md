@@ -128,7 +128,8 @@ The page text also states whether the export was taken from a live board.
 | `cd frontend && npx oxlint` | **0 errors**, 40 warnings (pre-existing react-hooks/ref warnings in untouched files) |
 | `cd frontend && npx vite build` | built, exit 0 |
 | `M8_E2E_FRONTEND=preview node e2e/run-webkit.mjs` | **12/12 WebKit checks passed**, exit 0 |
-| `M8_E2E_FRONTEND=preview M8_E2E_BUDGET_MIN=45 node e2e/run.mjs` | see below |
+| `M8_E2E_FRONTEND=preview M8_E2E_BUDGET_MIN=45 node e2e/run.mjs` | aborted on a 3D laser-trail wait; every check printed before the abort passed — see below |
+| `M8_E2E_FRONTEND=preview node e2e/.tmp-m8p2-scene-only.mjs` | **SCENE SUITE: PASS, 24/24**, exit 0 (after the fix below) |
 
 The WebKit pass, with its evidence lines:
 
@@ -148,7 +149,22 @@ PASS  no uncaught script error during the WebKit pass
 12/12 WebKit checks passed
 ```
 
-### Two harness defects this pass exposed and fixed
+### The Chromium suite aborts on one load-sensitive wait (fixed, needs a full rerun)
+
+Two full attempts aborted at the same place: `Timed out waiting for the laser trail over the 3D
+viewport` in `e2e/scene-annotations.spec.mjs`. The check polled for the sender's own trail after the
+drag, but the trail is transient by design, so under load the poll began after it had already
+expired. It now records the trail with a `MutationObserver` installed *before* the gesture and waits
+on that flag. With the fix, the scene suite alone passes 24/24 (`SCENE SUITE: PASS`, exit 0).
+
+What that means for the record: on this checkout the **full** Chromium suite did not run to the end
+in this batch, so the suites that follow scene-annotations (annotations, hosting, policy,
+pdf-fidelity, contrast, sync-recovery, navigation, graph-editor, responsive) were not re-run here on
+the final tree. Every check printed before each abort passed; no check reported a failure. That is
+not the same as the whole suite passing, and CI — which runs the same `node e2e/run.mjs` on faster
+hardware — remains the place where the complete pass is proven.
+
+### WebKit-gate defects this pass exposed and fixed
 
 - The ink metric counted alpha over the board canvas. Headless WebKit returns an opaque canvas, so a real
   stroke read `945280 → 945280` and could never confirm ink. `e2e/run-webkit.mjs` now hashes sampled

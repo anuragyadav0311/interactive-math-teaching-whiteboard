@@ -625,15 +625,27 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await button(host, 'Share 3D camera', card)
     await viewer.waitFor(`${element(card)}?.dataset.graph3dView === 'top' &&
       ${element(card)}?.dataset.graph3dProjection === 'orthographic'`, { label: 'a shared camera aligns participant annotations' })
+    // Recorded before the gesture: the trail is transient, so a poll started
+    // after the drag can find it already expired on a loaded machine, and the
+    // whole suite aborted on that wait twice.
+    await viewer.evaluate(`(() => {
+      const see = () => {
+        const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
+        if ((line?.getAttribute('d') || '').length > 10) window.__laserSeen = true
+      }
+      window.__laserSeen = false
+      window.__laserObserver?.disconnect?.()
+      window.__laserObserver = new MutationObserver(see)
+      window.__laserObserver.observe(document.body, {
+        subtree: true, childList: true, attributes: true, attributeFilter: ['d'],
+      })
+    })()`)
     await button(viewer, 'Laser pointer', toolbar)
     await drag(viewer, 0.63, 0.69, 0.82, 0.81)
     // The sender paints its own trail in the one view-space overlay; the peer
     // receives the normalised pointer through the socket and draws it in the
     // scene. Both are transient and neither is stored.
-    await viewer.waitFor(`(() => {
-      const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
-      return (line?.getAttribute('d') || '').length > 10
-    })()`, { label: 'the laser trail over the 3D viewport' })
+    await viewer.waitFor('window.__laserSeen === true', { label: 'the laser trail over the 3D viewport' })
     await host.waitFor(temporary('laser'), { label: 'the same camera receives the live laser' })
     await viewer.waitFor(`(() => {
       const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
