@@ -811,16 +811,32 @@ async function checkControlPresses(teacher, report) {
     'document.querySelector("[data-active-tool]")?.getAttribute("data-active-tool") === "pen"',
     { label: 'pen held for the control check' },
   )
-  const expand = await teacher.waitFor(`(() => {
+  // The probe keeps the original retry budget and pass condition (the button
+  // must exist, be enabled and own its centre point); the extra fields only
+  // identify what actually won the hit-test when the check fails on a host we
+  // cannot inspect interactively (M8.P6 F-03 hosted follow-up).
+  const expandProbe = `(() => {
     const button = document.querySelector('button[aria-label="Expand the 2D graph to fill the screen"]')
-    if (!button || button.disabled) return false
+    if (!button || button.disabled) return { ready: false }
     const rect = button.getBoundingClientRect()
     const x = Math.round(rect.left + rect.width / 2)
     const y = Math.round(rect.top + rect.height / 2)
-    return document.elementFromPoint(x, y)?.closest('button') === button && { x, y }
-  })()`, { label: 'the expand button receives the pointer while Pen is held', timeoutMs: 5000 }).catch(() => null)
+    const hit = document.elementFromPoint(x, y)
+    return {
+      ready: true, x, y,
+      ok: hit?.closest('button') === button,
+      hit: hit ? hit.tagName.toLowerCase() + (typeof hit.className === 'string' && hit.className ? '.' + hit.className.split(' ').slice(0, 2).join('.') : '') : 'none',
+      at: Math.round(rect.left) + ',' + Math.round(rect.top) + ' ' + Math.round(rect.width) + 'x' + Math.round(rect.height),
+      rail: (() => { const rail = document.querySelector('.math-toolbar'); if (!rail) return 'none'; const r = rail.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) })(),
+    }
+  })()`
+  const expand = await teacher.waitFor(
+    `(() => { const probe = ${expandProbe}; return probe.ready && probe.ok ? { x: probe.x, y: probe.y } : false })()`,
+    { label: 'the expand button receives the pointer while Pen is held', timeoutMs: 5000 },
+  ).catch(async () => ({ probeFailed: await teacher.evaluate(expandProbe).catch(() => null) }))
   let opened = false
-  if (expand) {
+  const pressed = Boolean(expand) && typeof expand.x === 'number'
+  if (pressed) {
     await teacher.send('Input.dispatchMouseEvent', {
       type: 'mousePressed', x: expand.x, y: expand.y, button: 'left', clickCount: 1,
     })
@@ -835,8 +851,8 @@ async function checkControlPresses(teacher, report) {
   const afterPress = await teacher.evaluate('window.__g.annotations().length')
   report.check(
     'a graph control still opens while Pen is held, and makes no mark',
-    Boolean(expand) && opened && afterPress === before,
-    `expand ${Boolean(expand)} → ${opened}, marks ${before} → ${afterPress}`,
+    pressed && opened && afterPress === before,
+    `expand ${pressed} → ${opened}, marks ${before} → ${afterPress}${expand?.probeFailed ? `, probed ${JSON.stringify(expand.probeFailed)}` : ''}`,
   )
   if (!opened) return
 
@@ -1269,13 +1285,31 @@ async function checkBoardInk(teacher, report) {
   await teacher.waitFor('document.querySelector(".graph-board-layer.is-board-ink") !== null', { label: 'the board pen is still active' })
   await teacher.drag(positions.inside, positions.outside, 4)
   await teacher.waitFor(`${crossingCount} === 2`, { label: 'a board pen path crosses visibly out of the graph' })
-  const controls = await teacher.waitFor(`(() => {
+  // Same probe contract as the expand check above: strict pass condition,
+  // with the winning element reported when the hit-test fails.
+  const editProbe = `(() => {
     const button = document.querySelector('[aria-label="Edit graph"]')
-    if (!button) return false
+    if (!button) return { ready: false }
     const { left, top, width, height } = button.getBoundingClientRect()
-    return document.elementFromPoint(left + width / 2, top + height / 2)?.closest('button') === button
-  })()`, { label: 'the edit button receives the pointer after drawing', timeoutMs: 5000 }).catch(() => false)
-  report.check('board pen crosses the plot and graph controls keep their hit targets', controls)
+    const x = left + width / 2
+    const y = top + height / 2
+    const hit = document.elementFromPoint(x, y)
+    return {
+      ready: true, x: Math.round(x), y: Math.round(y),
+      ok: hit?.closest('button') === button,
+      hit: hit ? hit.tagName.toLowerCase() + (typeof hit.className === 'string' && hit.className ? '.' + hit.className.split(' ').slice(0, 2).join('.') : '') : 'none',
+      strokes: document.querySelectorAll('[data-board-stroke="ink"]').length,
+    }
+  })()`
+  const controls = await teacher.waitFor(
+    `(() => { const probe = ${editProbe}; return probe.ready && probe.ok })()`,
+    { label: 'the edit button receives the pointer after drawing', timeoutMs: 5000 },
+  ).catch(async () => ({ probeFailed: await teacher.evaluate(editProbe).catch(() => null) }))
+  report.check(
+    'board pen crosses the plot and graph controls keep their hit targets',
+    controls === true,
+    controls && typeof controls === 'object' ? `probed ${JSON.stringify(controls.probeFailed)}` : '',
+  )
   // Back to the select tool: with the Pen still attached to the board every card is
   // click-through by design, so a card cannot be dragged until selection returns.
   // M8.R2.1: the native Selection tool carries no aria-pressed state; the shared
