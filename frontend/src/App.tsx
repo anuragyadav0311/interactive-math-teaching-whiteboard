@@ -11,6 +11,7 @@ import { AccountPage } from './pages/Account.tsx'
 import { CreateRoomPage } from './pages/Create.tsx'
 import { RoomEntryPage } from './pages/RoomEntry.tsx'
 import { useRouter } from './router/useRouter.ts'
+import { PAGE_META } from './router/pageMeta.ts'
 import { normalizeRoomCode } from './store/classroomStore.ts'
 import { ThemeProvider } from './store/ThemeProvider.tsx'
 import { useClassroom } from './store/useClassroom.ts'
@@ -28,29 +29,13 @@ function AppRoutes() {
       : ''
 
   useEffect(() => {
-    const baseTitle = 'InkPlot'
-    if (route.name === 'home') {
-      document.title = `Home | ${baseTitle}`
-    } else if (route.name === 'login') {
-      // The tab names the page you are on. The nav calls it "Log in" and the page
-      // heading is "Sign In"; a title saying "Profile & Role" matched neither.
-      document.title = `Sign In | ${baseTitle}`
-    } else if (route.name === 'dashboard') {
-      document.title = `Dashboard | ${baseTitle}`
-    } else if (route.name === 'account') {
-      document.title = `Account | ${baseTitle}`
-    } else if (route.name === 'create') {
-      document.title = `Create room | ${baseTitle}`
-    } else if (route.name === 'join') {
-      // Never put the invitation token in the document title: titles leak into
-      // history, tab strips, and screenshots.
-      document.title = `Join | ${baseTitle}`
-    } else if (route.name === 'verifyEmail') {
-      // No token in the title, for the same reason it is not in the path.
-      document.title = `Verify email | ${baseTitle}`
-    } else if (route.name === 'classroom') {
-      document.title = `${activeClassroomTitle} | ${baseTitle}`
-    }
+    // A room title comes from the lesson, and never carries an invitation token:
+    // titles leak into history, tab strips and screenshots. Every other page reads
+    // the same title the build wrote into its own document.
+    document.title =
+      route.name === 'classroom'
+        ? `${activeClassroomTitle} | InkPlot`
+        : PAGE_META[route.name].title
   }, [route, activeClassroomTitle])
 
   if (route.name === 'login') {

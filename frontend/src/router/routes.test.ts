@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { PAGE_META, type StaticRouteName } from './pageMeta.ts'
 import { parseRoute, ROUTE_DEFINITIONS, ROUTE_PATHS } from './routes.ts'
 
 describe('parseRoute', () => {
@@ -117,5 +118,24 @@ describe('internal links', () => {
       expect(declared.has(path), path).toBe(true)
       expect(parseRoute(path).name, path).toBe(name)
     }
+  })
+
+  it('names every linked page its own document', () => {
+    // Every page the build emits used to be a byte-identical copy of the landing
+    // document: one title, one description, no heading, so a crawler or a reader
+    // without JavaScript could not tell /login from /. Each page now carries its
+    // own title, description and heading, and all of them stay distinct.
+    const staticRoutes = ROUTE_DEFINITIONS.filter(
+      (definition) => !definition.path.includes(':'),
+    )
+    const titles = staticRoutes.map((definition) => {
+      const meta = PAGE_META[definition.name as StaticRouteName]
+      expect(meta, definition.path).toBeDefined()
+      expect(meta.description.length, definition.path).toBeGreaterThan(40)
+      expect(meta.heading.length, definition.path).toBeGreaterThan(3)
+      return meta.title
+    })
+    expect(new Set(titles).size).toBe(titles.length)
+    expect(titles.every((title) => title.endsWith(' | InkPlot'))).toBe(true)
   })
 })

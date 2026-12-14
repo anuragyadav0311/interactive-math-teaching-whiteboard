@@ -90,7 +90,10 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await click(host, 'Send verification link')
     await host.waitFor(`document.querySelector('button') && document.querySelector('main').innerText.includes('Resend verification link')`)
     await host.navigate(await stack.waitForVerificationLink(EMAIL))
-    await pageIdentity(host, '/verify-email', 'Address confirmed')
+    await pageIdentity(host, '/verify-email', 'Verify your email')
+    // The page keeps its own name in every outcome, so the confirmation itself is
+    // asserted on the outcome line rather than the heading.
+    await host.waitFor(`document.querySelector('main')?.innerText.includes('Address confirmed')`)
     await click(host, 'Go to account settings', 'main a')
     await pageIdentity(host, '/account', 'Account settings')
     await host.waitFor(`document.querySelector('#profile-name')?.value === ${JSON.stringify(NAME)} &&

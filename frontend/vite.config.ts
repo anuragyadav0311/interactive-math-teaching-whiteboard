@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { ROUTE_DEFINITIONS } from './src/router/routePaths.ts'
+import { PAGE_META, type PageMeta } from './src/router/pageMeta.ts'
 import { buildContentSecurityPolicy } from './src/security/csp.ts'
 
 /**
@@ -29,6 +30,39 @@ function cspMetaPlugin(): Plugin {
   }
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+}
+
+/**
+ * Rewrites one built document so it names its own page: title, description and a
+ * readable heading for readers without JavaScript. Everything after `<title>` is
+ * the same app shell, so hydration still owns the live page.
+ */
+function routeDocument(shell: string, meta: PageMeta): string {
+  const withHead = shell
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(meta.title)}</title>`)
+    .replace(
+      '</head>',
+      `    <meta name="description" content="${escapeHtml(meta.description)}" />\n  </head>`,
+    )
+  return withHead.replace(
+    '<div id="root"></div>',
+    `<div id="root"></div>
+    <noscript>
+      <main>
+        <h1>${escapeHtml(meta.heading)}</h1>
+        <p>${escapeHtml(meta.blurb)}</p>
+        <p><a href="/login">Sign in to InkPlot</a> to use the shared whiteboard.</p>
+      </main>
+    </noscript>`,
+  )
+}
+
 /**
  * Writes one real page per static route into the build output.
  *
@@ -39,6 +73,9 @@ function cspMetaPlugin(): Plugin {
  * build itself, and `404.html` covers dynamic room and invitation links on hosts
  * that use it as the fallback. Paths come from `ROUTE_DEFINITIONS`, so a route
  * cannot be linked without existing here.
+ *
+ * Each emitted page carries its own title, description and heading (`PAGE_META`),
+ * so the pages are distinct documents rather than six copies of the landing page.
  */
 function staticRoutePagesPlugin(): Plugin {
   let outDir = 'dist'
@@ -49,16 +86,19 @@ function staticRoutePagesPlugin(): Plugin {
       outDir = config.build.outDir
     },
     async writeBundle() {
-      const entry = await readFile(resolve(outDir, 'index.html'), 'utf8')
-      const pages = ROUTE_DEFINITIONS.map((route) => route.path).filter(
-        (path) => path !== '/' && !path.includes(':'),
+      const shell = await readFile(resolve(outDir, 'index.html'), 'utf8')
+      const home = routeDocument(shell, PAGE_META.home)
+      await writeFile(resolve(outDir, 'index.html'), home)
+      const pages = ROUTE_DEFINITIONS.filter(
+        (route) => route.path !== '/' && !route.path.includes(':'),
       )
-      for (const page of pages) {
-        const target = resolve(outDir, page.slice(1), 'index.html')
+      for (const route of pages) {
+        const meta = PAGE_META[route.name as keyof typeof PAGE_META]
+        const target = resolve(outDir, route.path.slice(1), 'index.html')
         await mkdir(dirname(target), { recursive: true })
-        await writeFile(target, entry)
+        await writeFile(target, routeDocument(shell, meta))
       }
-      await writeFile(resolve(outDir, '404.html'), entry)
+      await writeFile(resolve(outDir, '404.html'), home)
     },
   }
 }
