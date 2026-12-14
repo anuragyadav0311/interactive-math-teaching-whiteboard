@@ -267,8 +267,10 @@ export async function runGraphEditorSuite({ stack, report }) {
       )
       report.check(
         'every advanced group is named by its summary',
-        summaries.length === 4 &&
-        summaries.every((text) => /^Domain|^Axes, grid and legend|^Parameters and sliders/.test(text)),
+        summaries.length === 5 &&
+        summaries.every((text) =>
+          /^Examples|^Domain|^Axes, grid and legend|^Parameters and sliders/.test(text),
+        ),
         summaries.join(' | '),
       )
 
