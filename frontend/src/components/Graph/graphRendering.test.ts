@@ -1,4 +1,5 @@
 import { createElement as h } from 'react'
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -20,6 +21,7 @@ import { GraphParameterControls } from './GraphParameterControls.tsx'
 import { GraphEditor } from './GraphEditor.tsx'
 import { GraphBoardLayer } from './GraphBoardLayer.tsx'
 import { createCurve, createGraphSpec, DEFAULT_VIEW } from '../../graph/spec.ts'
+import { finishNumberDraft, parseNumberDraft } from './EditorControls.tsx'
 import type { AnyGraphSpec, GraphParameter, GraphSpec } from '../../types/graph.ts'
 
 /**
@@ -541,5 +543,69 @@ describe('the 3D editor matches the 2D type navigation', () => {
       }),
     )
     expect(markup).toContain('← Change graph type')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// M8.P5.2 §2 — what a number field accepts while it is being typed, and what a
+// finished entry means. `Number(text)` maps "" and "  " to 0, so this suite pins
+// the opposite contract: an unfinished entry changes nothing and never commits a
+// zero the teacher did not type.
+// ---------------------------------------------------------------------------
+
+describe('M8.P5.2 §2 number field drafts', () => {
+  it('accepts only a complete decimal, not whatever Number() coerces', () => {
+    expect(parseNumberDraft('2.4')).toBe(2.4)
+    expect(parseNumberDraft('2.')).toBe(2)
+    expect(parseNumberDraft('.5')).toBe(0.5)
+    expect(parseNumberDraft('-.5')).toBe(-0.5)
+    expect(parseNumberDraft('+3')).toBe(3)
+    expect(parseNumberDraft('1e3')).toBe(1000)
+    expect(parseNumberDraft('1E-2')).toBe(0.01)
+    expect(parseNumberDraft(' 8.5 ')).toBe(8.5)
+    for (const unfinished of ['', ' ', '-', '+', '.', '-.', '1e', '1e-', '--2', '2,4', '0x10', 'Infinity', 'NaN']) {
+      expect(parseNumberDraft(unfinished), JSON.stringify(unfinished)).toBeNull()
+    }
+  })
+
+  it('treats a cleared field as unfinished: no zero is committed and the old value returns', () => {
+    expect(finishNumberDraft('', 2.4)).toEqual({ text: '2.4', commit: null })
+    expect(finishNumberDraft('   ', -1)).toEqual({ text: '-1', commit: null })
+    expect(finishNumberDraft('-', 8.5)).toEqual({ text: '8.5', commit: null })
+  })
+
+  it('commits a completed entry exactly once and normalises its text', () => {
+    expect(finishNumberDraft('2.40', 0)).toEqual({ text: '2.4', commit: 2.4 })
+    expect(finishNumberDraft('8.500', 0)).toEqual({ text: '8.5', commit: 8.5 })
+    expect(finishNumberDraft('1e3', 0)).toEqual({ text: '1000', commit: 1000 })
+  })
+
+  it('leaves an invalid entry alone when it loses focus', () => {
+    expect(finishNumberDraft('0x10', 8.5)).toEqual({ text: '8.5', commit: null })
+    expect(finishNumberDraft('abc', 8.5)).toEqual({ text: '8.5', commit: null })
+  })
+
+  // Regression: Escape blurs the input, and the blur handler still holds the
+  // draft it was typed against. The discarded entry must not be committed, and
+  // the text must go back to the value the field started with, not to the
+  // preview the typing had already applied.
+  it('never commits an entry the teacher cancelled with Escape', () => {
+    expect(finishNumberDraft('5', 2, true)).toEqual({ text: '2', commit: null })
+    expect(finishNumberDraft('3.75', 1.2646, true)).toEqual({ text: '1.2646', commit: null })
+    // The same text on the blur path still commits: only cancel refuses it.
+    expect(finishNumberDraft('5', 2)).toEqual({ text: '5', commit: 5 })
+  })
+
+  it('cancels before it blurs, so the blur handler sees the cancel', () => {
+    const source = readFileSync(new URL('./EditorControls.tsx', import.meta.url), 'utf8')
+    const escapes = [...source.matchAll(/event\.key === 'Escape'/g)].map((match) =>
+      source.slice(match.index, match.index + 480),
+    )
+    expect(escapes).toHaveLength(2)
+    for (const branch of escapes) {
+      expect(branch).toContain('cancel()')
+      expect(branch.indexOf('blur()')).toBeGreaterThan(branch.indexOf('cancel()'))
+      expect(branch).not.toContain('setText(String(value))')
+    }
   })
 })

@@ -149,7 +149,7 @@ describe('bounded inspection geometry', () => {
 // M8.U5.1 — numerical calculus on the same safe AST
 // ---------------------------------------------------------------------------
 
-import { areaBetween, derivativeAt, formatNumber, integrate, intersections, makeFunction, riemannSum } from './calculus.ts'
+import { areaBetween, CALCULUS_LIMITS, derivativeAt, formatNumber, integrate, intersections, makeFunction, riemannSum } from './calculus.ts'
 
 function fn(expression: string, parameters: Record<string, number> = {}) {
   const compiled = makeFunction(expression, parameters)
@@ -258,5 +258,164 @@ describe('M8.U5.1 numerical calculus', () => {
   it('formats readouts without floating-point noise', () => {
     expect(formatNumber(8 / 3)).toBe('2.66667')
     expect(formatNumber(0)).toBe('0')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// M8.P5.2 §1 — the owner's 1/x screenshot. The visible interval said [2.4, 8.5]
+// while the readout claimed a pole at x = 0. These tests pin the two arithmetic
+// cases and prove the readout, the shading and the inspector all read the same
+// construction: changing `from`/`to` on one construction moves all three.
+// ---------------------------------------------------------------------------
+
+import { buildConstructionOverlay } from './constructions.ts'
+import type { GraphConstruction } from '../types/graph.ts'
+
+function boundIntegral(from: number, to: number) {
+  const base = createGraphSpec({ curves: [createCurve(0, '1/x')] })
+  const construction: GraphConstruction = {
+    id: 'con_integral1',
+    kind: 'integral',
+    curveId: base.definition.curves[0]?.id ?? '',
+    from,
+    to,
+    visible: true,
+    showValue: true,
+  }
+  const spec = { ...base, definition: { ...base.definition, constructions: [construction] } }
+  return { spec, construction, overlay: buildConstructionOverlay(spec) }
+}
+
+describe('M8.P5.2 §1 definite integral of 1/x', () => {
+  const exact = Math.log(8.5 / 2.4)
+
+  it('gives the ordinary signed value ln(8.5/2.4) on [2.4, 8.5]', () => {
+    const result = integrate(fn('1/x'), 2.4, 8.5)
+    expect(result.status).toBe('ordinary')
+    expect(result.signed).not.toBeNull()
+    expect(Math.abs((result.signed ?? NaN) - exact)).toBeLessThan(1e-6)
+    expect(result.geometric).not.toBeNull()
+    expect(Math.abs((result.geometric ?? NaN) - exact)).toBeLessThan(1e-6)
+  })
+
+  it('shades exactly [2.4, 8.5] and its readout states the same number', () => {
+    const { overlay } = boundIntegral(2.4, 8.5)
+    const readout = overlay.readouts[0]
+    expect(readout?.tone).toBe('ok')
+    expect(readout?.text).toContain(`Signed ≈ ${formatNumber(exact)}`)
+    const xs = overlay.polygons.flatMap((polygon) => polygon.points.map((point) => point.x))
+    expect(xs.length).toBeGreaterThan(0)
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(2.4 - 1e-9)
+    expect(Math.max(...xs)).toBeLessThanOrEqual(8.5 + 1e-9)
+  })
+
+  it('never gives an interval crossing x = 0 a finite ordinary value', () => {
+    const result = integrate(fn('1/x'), -1, 1)
+    expect(result.status).not.toBe('ordinary')
+    expect(result.signed).toBeNull()
+    expect(result.geometric).toBeNull()
+    const { overlay } = boundIntegral(-1, 1)
+    expect(overlay.readouts[0]?.tone).toBe('error')
+    expect(overlay.readouts[0]?.text).toMatch(/Diverges|Unresolved|Undefined/)
+    // No area is shaded, so nothing on the plot can be mistaken for one.
+    expect(overlay.polygons).toHaveLength(0)
+  })
+
+  it('moves readout, shading and label together when the inspector edits bounds', () => {
+    const crossing = boundIntegral(-1, 1)
+    const edited = {
+      ...crossing.spec,
+      definition: {
+        ...crossing.spec.definition,
+        constructions: [{ ...crossing.construction, from: 2.4, to: 8.5 } as GraphConstruction],
+      },
+    }
+    const after = buildConstructionOverlay(edited)
+    expect(after.readouts[0]?.text).toContain(`Signed ≈ ${formatNumber(exact)}`)
+    expect(after.readouts[0]?.tone).toBe('ok')
+    expect(after.polygons.length).toBeGreaterThan(0)
+    expect(after.labels[0]?.text).toContain(formatNumber(exact))
+  })
+
+  it('keeps a divergent interval visible so its bounds cannot be misread', () => {
+    const { overlay } = boundIntegral(-1, 1)
+    // Two dashed guides at the construction's own bounds, drawn even though no
+    // area is shaded: the interval the readout talks about is on screen.
+    expect(overlay.segments).toHaveLength(2)
+    expect(overlay.segments.map((segment) => segment.x1)).toEqual([-1, 1])
+    for (const segment of overlay.segments) expect(segment.x2).toBe(segment.x1)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// M8.P5.2 §3 — analytic references and edges beyond the supplied screenshots.
+// Each expected value is a closed form, not a recorded output.
+// ---------------------------------------------------------------------------
+
+describe('M8.P5.2 §3 analytic references and edge cases', () => {
+  it('integrates sin on [0, π] to exactly 2', () => {
+    const result = integrate(fn('sin(x)'), 0, Math.PI)
+    expect(result.status).toBe('ordinary')
+    expect(Math.abs((result.signed ?? NaN) - 2)).toBeLessThan(1e-6)
+  })
+
+  it('keeps orientation: ∫₂⁰ x² is −8/3 while the geometric area stays 8/3', () => {
+    const result = integrate(fn('x^2'), 2, 0)
+    expect(result.status).toBe('ordinary')
+    expect(Math.abs((result.signed ?? NaN) + 8 / 3)).toBeLessThan(1e-9)
+    expect(Math.abs((result.geometric ?? NaN) - 8 / 3)).toBeLessThan(1e-9)
+  })
+
+  it('treats equal bounds as zero without sampling', () => {
+    const result = integrate(fn('1/x'), 3, 3)
+    expect(result).toMatchObject({ status: 'ordinary', signed: 0, geometric: 0, evaluations: 0 })
+  })
+
+  it('never answers a removable discontinuity with a value it did not prove', () => {
+    // (x²−1)/(x−1) = x+1 away from 1, so a true integral over [0, 2] is 2. The
+    // implementation may decline to prove it; what it must not do is print a
+    // finite number derived from an undefined sample.
+    const result = integrate(fn('(x^2-1)/(x-1)'), 0, 2)
+    if (result.status === 'ordinary') {
+      expect(Math.abs((result.signed ?? NaN) - 2)).toBeLessThan(1e-6)
+    } else {
+      expect(result.signed).toBeNull()
+    }
+  })
+
+  it('refuses an ordinary value for tan across its pole at π/2', () => {
+    const result = integrate(fn('tan(x)'), 0, Math.PI / 2 + 1e-9)
+    expect(result.status).not.toBe('ordinary')
+    expect(result.signed).toBeNull()
+  })
+
+  it('brackets ∫₀² x² with left and right Riemann sums and lands the midpoint inside', () => {
+    const exact = 8 / 3
+    const left = riemannSum(fn('x^2'), 0, 2, 32, 'left')
+    const right = riemannSum(fn('x^2'), 0, 2, 32, 'right')
+    const mid = riemannSum(fn('x^2'), 0, 2, 32, 'midpoint')
+    expect(left.status).toBe('ordinary')
+    expect(right.status).toBe('ordinary')
+    expect(left.sum ?? NaN).toBeLessThan(exact)
+    expect(right.sum ?? NaN).toBeGreaterThan(exact)
+    expect(Math.abs((mid.sum ?? NaN) - exact)).toBeLessThan(Math.abs((left.sum ?? NaN) - exact))
+    expect(mid.integral).not.toBeNull()
+  })
+
+  it('differentiates symbolically: d/dx x² at 3 is 6', () => {
+    const result = derivativeAt(fn('x^2'), 3)
+    expect(result.slope).not.toBeNull()
+    expect(Math.abs((result.slope ?? NaN) - 6)).toBeLessThan(1e-9)
+    expect(result.method).toBe('symbolic')
+    expect(result.status).toBe('exact')
+  })
+
+  it('keeps an extreme but finite interval inside its evaluation budget', () => {
+    const result = integrate(fn('1/(1+x^2)'), -1e4, 1e4)
+    // The clamped evaluation count is the contract: an extreme interval may be
+    // declined, but it may never spend unbounded work to get there.
+    expect(result.evaluations).toBeLessThanOrEqual(CALCULUS_LIMITS.evaluationBudget)
+    expect(result.evaluations).toBeGreaterThan(0)
+    if (result.status === 'ordinary') expect(Math.abs((result.signed ?? NaN) - (2 * Math.atan(1e4)))).toBeLessThan(1e-4)
   })
 })

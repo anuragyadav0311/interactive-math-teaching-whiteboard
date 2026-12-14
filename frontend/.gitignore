@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Browser payload for the WebKit acceptance suite (M8.P5.2)
+.pw-browsers/
+.npm-cache/

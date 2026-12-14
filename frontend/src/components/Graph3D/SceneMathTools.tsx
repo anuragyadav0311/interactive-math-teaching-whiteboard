@@ -9,6 +9,7 @@
  */
 
 import { useState, type ReactNode } from 'react'
+import { DraftNumberField } from '../Graph/EditorControls.tsx'
 import type { Scene3DSpec } from '../../graph3d/spec.ts'
 import {
   SCENE_CONSTRUCTION_COLORS,
@@ -58,44 +59,7 @@ function NumberField({
   onPreview: (value: number) => void
   onCommit: (value: number) => void
 }) {
-  const [draft, setDraft] = useState(String(value))
-  const [lastValue, setLastValue] = useState(value)
-  if (lastValue !== value) {
-    setLastValue(value)
-    setDraft(String(value))
-  }
-  const parse = (text: string): number | null => {
-    const parsed = Number(text)
-    return Number.isFinite(parsed) ? parsed : null
-  }
-  return (
-    <label className="graph-math-field">
-      <span>{label}</span>
-      <input
-        type="number"
-        inputMode="decimal"
-        step="any"
-        value={draft}
-        aria-label={label}
-        onChange={(event) => {
-          setDraft(event.target.value)
-          const parsed = parse(event.target.value)
-          if (parsed !== null) onPreview(parsed)
-        }}
-        onBlur={() => {
-          const parsed = parse(draft)
-          if (parsed !== null) onCommit(parsed)
-          else setDraft(String(value))
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            const parsed = parse(draft)
-            if (parsed !== null) onCommit(parsed)
-          }
-        }}
-      />
-    </label>
-  )
+  return <DraftNumberField label={label} value={value} onPreview={onPreview} onCommit={onCommit} />
 }
 
 function SourceSelect({

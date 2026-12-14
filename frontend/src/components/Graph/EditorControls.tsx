@@ -1,4 +1,81 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+
+/**
+ * Parses a number field's text without the traps of `Number(text)`.
+ *
+ * `Number("")` is 0, `Number("  ")` is 0 and `Number("0x10")` is 16, so a bare
+ * `Number()` call silently commits a zero the teacher never typed. Only a
+ * complete decimal — optional sign, optional exponent — becomes a value;
+ * everything a half-typed entry looks like ("", "-", "2.", "1e", "1e-") returns
+ * `null`, which the fields below treat as "keep the text, change nothing".
+ */
+export function parseNumberDraft(text: string): number | null {
+  const trimmed = text.trim()
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) return null
+  const value = Number(trimmed)
+  return Number.isFinite(value) ? value : null
+}
+
+/**
+ * What a finished entry (Enter or blur) means: commit once, or restore.
+ *
+ * `cancelled` is the Escape path. Escape blurs the input, and the blur handler
+ * closes over the draft text it was typed against, so a cancelled entry has to
+ * be refused here: committing it would apply the number the teacher just threw
+ * away and leave the field showing a different value from the construction.
+ */
+export function finishNumberDraft(
+  text: string,
+  value: number,
+  cancelled = false,
+): { text: string; commit: number | null } {
+  if (cancelled) return { text: String(value), commit: null }
+  const parsed = parseNumberDraft(text)
+  if (parsed === null) return { text: String(value), commit: null }
+  return { text: String(parsed), commit: parsed }
+}
+
+/** One draft-text policy shared by every numeric field in the editors. */
+function useNumberDraft(value: number) {
+  const [text, setText] = useState(String(value))
+  const [lastValue, setLastValue] = useState(value)
+  const focused = useRef(false)
+  // What the field held when the teacher started typing: Escape restores this,
+  // not `value`, which follows the live preview the typing already applied.
+  const anchor = useRef(value)
+  const cancelling = useRef(false)
+
+  // Adjusting during render is React's documented pattern for derived state; an
+  // effect would render one frame with the stale text after a reset. A focused
+  // field keeps its text: that change is either its own preview echoing back or
+  // a remote edit, and neither may eat a half-typed number.
+  if (value !== lastValue) {
+    setLastValue(value)
+    if (!focused.current) setText(String(value))
+  }
+
+  const begin = (): void => {
+    focused.current = true
+    anchor.current = value
+  }
+
+  const finish = (raw: string, commit: (parsed: number) => void): void => {
+    const cancelled = cancelling.current
+    cancelling.current = false
+    const outcome = finishNumberDraft(raw, cancelled ? anchor.current : value, cancelled)
+    if (outcome.commit !== null) commit(outcome.commit)
+    setText(outcome.text)
+  }
+
+  /** Escape: restore the value the field started with and return it. */
+  const cancel = (): number => {
+    cancelling.current = true
+    setText(String(anchor.current))
+    return anchor.current
+  }
+
+  return { text, setText, finish, begin, cancel }
+}
 
 interface NumberFieldProps {
   label: string
@@ -6,42 +83,101 @@ interface NumberFieldProps {
   onChange: (value: number) => void
   step?: number
   compact?: boolean
+  className?: string
 }
 
 /**
  * A numeric input that tolerates a half-typed value.
  *
- * `Number("")` is 0 and `Number("-")` is NaN, so binding straight to the parsed
- * number fights the teacher mid-keystroke. The field keeps its own text and only
- * reports a value once the text parses.
+ * The field keeps its own text and only reports a value once the text parses;
+ * Enter commits, Escape restores the last committed value, and blur commits a
+ * complete entry without ever inventing a zero.
  */
-export function NumberField({ label, value, onChange, step, compact = false }: NumberFieldProps) {
-  const [text, setText] = useState(String(value))
-  const [lastValue, setLastValue] = useState(value)
-
-  // Adjusting during render is React's documented pattern for derived state; an
-  // effect would render one frame with the stale text after a reset.
-  if (value !== lastValue) {
-    setLastValue(value)
-    setText(String(value))
-  }
-
+export function NumberField({ label, value, onChange, step, compact = false, className }: NumberFieldProps) {
+  const { text, setText, finish, begin, cancel } = useNumberDraft(value)
   return (
-    <label className={compact ? 'graph-inline-field is-compact' : 'graph-inline-field'}>
+    <label className={className ?? (compact ? 'graph-inline-field is-compact' : 'graph-inline-field')}>
       <span>{label}</span>
       <input
         className="graph-text-input graph-number-input"
         type="text"
         inputMode="decimal"
+        autoComplete="off"
+        spellCheck={false}
         value={text}
         step={step}
         onChange={(event) => {
-          const next = event.target.value
-          setText(next)
-          const parsed = Number(next)
-          if (next.trim() !== '' && Number.isFinite(parsed)) onChange(parsed)
+          setText(event.target.value)
+          const parsed = parseNumberDraft(event.target.value)
+          if (parsed !== null) onChange(parsed)
+        }}
+        onFocus={begin}
+        onBlur={() => {
+          finish(text, onChange)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            event.currentTarget.blur()
+          } else if (event.key === 'Escape') {
+            const restored = cancel()
+            if (restored !== value) onChange(restored)
+            event.currentTarget.blur()
+          }
         }}
         aria-label={label}
+      />
+    </label>
+  )
+}
+
+interface DraftNumberFieldProps {
+  label: string
+  value: number
+  onPreview: (value: number) => void
+  onCommit: (value: number) => void
+  className?: string
+}
+
+/**
+ * The other half of the pair: the maths inspectors with a shared preview/commit
+ * write path. Typing previews a complete number, Enter or blur commits it, and
+ * Escape throws the draft away without touching the construction.
+ */
+export function DraftNumberField({ label, value, onPreview, onCommit, className }: DraftNumberFieldProps) {
+  const { text, setText, finish, begin, cancel } = useNumberDraft(value)
+  return (
+    <label className={className ?? 'graph-math-field'}>
+      <span>{label}</span>
+      <input
+        className="graph-text-input graph-number-input"
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        spellCheck={false}
+        value={text}
+        aria-label={label}
+        onChange={(event) => {
+          setText(event.target.value)
+          const parsed = parseNumberDraft(event.target.value)
+          if (parsed !== null) onPreview(parsed)
+        }}
+        onFocus={begin}
+        onBlur={() => {
+          finish(text, onCommit)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            event.currentTarget.blur()
+          } else if (event.key === 'Escape') {
+            // Typing already previewed the draft onto the construction, so a
+            // cancel has to put the construction back before it lets go.
+            const restored = cancel()
+            if (restored !== value) onCommit(restored)
+            event.currentTarget.blur()
+          }
+        }}
       />
     </label>
   )

@@ -8,7 +8,8 @@
  * graph edit.
  */
 
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { DraftNumberField } from './EditorControls.tsx'
 import type { GraphConstruction, GraphConstructionKind, GraphSpec } from '../../types/graph.ts'
 import {
   CONSTRUCTION_LABELS,
@@ -63,44 +64,7 @@ function NumberField({
   onPreview: (value: number) => void
   onCommit: (value: number) => void
 }) {
-  const [draft, setDraft] = useState(String(value))
-  const [lastValue, setLastValue] = useState(value)
-  if (lastValue !== value) {
-    // Sync the draft when the committed value changes underneath the editor
-    // (undo, another client's edit) without a cascading effect render.
-    setLastValue(value)
-    setDraft(String(value))
-  }
-  const parse = (text: string): number | null => {
-    const parsed = Number(text)
-    return Number.isFinite(parsed) ? parsed : null
-  }
-  return (
-    <label className="graph-math-field">
-      <span>{label}</span>
-      <input
-        type="number"
-        inputMode="decimal"
-        step="any"
-        value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value)
-          const parsed = parse(event.target.value)
-          if (parsed !== null) onPreview(parsed)
-        }}
-        onBlur={() => {
-          const parsed = parse(draft)
-          if (parsed !== null) onCommit(parsed)
-          else setDraft(String(value))
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.currentTarget.blur()
-          }
-        }}
-      />
-    </label>
-  )
+  return <DraftNumberField label={label} value={value} onPreview={onPreview} onCommit={onCommit} />
 }
 
 export function GraphMathTools({

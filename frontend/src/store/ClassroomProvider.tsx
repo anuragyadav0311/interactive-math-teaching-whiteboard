@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { clearStoredAuthToken, getStoredAuthToken } from '../services/api.ts'
+import { ApiError, clearStoredAuthToken, getStoredAuthToken } from '../services/api.ts'
 import {
   fetchCurrentUser,
   loginUser,
@@ -90,10 +90,15 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         setState({ currentUser: user, rooms: backendRooms })
         setIsAuthenticated(true)
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!active) return
-        clearStoredAuthToken()
         setIsAuthenticated(false)
+        // Only a credential the server actually rejected is thrown away. An
+        // aborted request (the page navigated mid-bootstrap), an offline laptop
+        // or a 5xx must not sign the teacher out on the next page.
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          clearStoredAuthToken()
+        }
       })
       .finally(() => {
         if (active) setAuthReady(true)

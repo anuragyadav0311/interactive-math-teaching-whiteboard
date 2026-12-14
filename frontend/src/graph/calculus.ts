@@ -340,7 +340,17 @@ export function integrate(fn: MathFunction, a: number, b: number): IntegralResul
       note: 'The bounds are equal, so both areas are zero.',
     }
   }
-  if (a > b) return integrate(fn, b, a)
+  if (a > b) {
+    // Orientation is part of the answer: ∫₂⁰ = −∫₀². The geometric area does not
+    // change sign. Every caller that validates bounds rejects this order, so the
+    // swap here only defends direct calls — it must not invent a positive value.
+    const forward = integrate(fn, b, a)
+    return {
+      ...forward,
+      signed: forward.signed === null ? null : -forward.signed,
+      note: forward.note ? `Bounds reversed. ${forward.note}` : 'The bounds are reversed, so the signed value negates.',
+    }
+  }
 
   if (fn.restriction) {
     const overlapStart = Math.max(a, fn.restriction.min)

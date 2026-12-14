@@ -65,6 +65,11 @@ async function main() {
   // are roughly an order of magnitude slower than on an internal disk (M8.U6
   // measured a 5.7 s classroom navigation). Twenty minutes still fails long
   // before a hung runner would, and the CI job's own limit is 15 minutes.
+  //
+  // M8.P5.2 adds a one-off override for a machine slower than CI: the default is
+  // unchanged, and raising it only delays the "hung runner" verdict — it never
+  // skips a check.
+  const budgetMinutes = Number(process.env.M8_E2E_BUDGET_MIN ?? 20)
   const watchdog = setTimeout(() => {
     console.error('')
     console.error('Suite exceeded its time budget; dumping what each process said.')
@@ -73,7 +78,7 @@ async function main() {
       console.error((entry.child.tail?.() ?? '').slice(-3000))
     }
     process.exit(1)
-  }, 20 * 60 * 1000)
+  }, (Number.isFinite(budgetMinutes) && budgetMinutes > 0 ? budgetMinutes : 20) * 60 * 1000)
   watchdog.unref?.()
 
   try {

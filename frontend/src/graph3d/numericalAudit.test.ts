@@ -95,3 +95,39 @@ describe('3D numerical audit regressions', () => {
     expect(planeGeometry(field(expression), domain)).toBeNull()
   })
 })
+
+// ---------------------------------------------------------------------------
+// M8.P5.2 §3 — 3D references with known closed forms.
+// ---------------------------------------------------------------------------
+
+import { doubleIntegral, revolutionVolume } from './calculus3d.ts'
+import { EvaluationBudget } from './evaluate.ts'
+
+describe('M8.P5.2 §3 3D analytic references', () => {
+  const unit = { x: { min: 0, max: 1 }, y: { min: 0, max: 1 } }
+
+  it('integrates the unit field over the unit square to 1', () => {
+    const result = doubleIntegral(() => 1, unit, new EvaluationBudget())
+    expect(Number.isFinite(result.signed)).toBe(true)
+    expect(Math.abs(result.signed - 1)).toBeLessThan(1e-6)
+    expect(Math.abs(result.geometric - 1)).toBeLessThan(1e-6)
+    expect(result.converged).toBe(true)
+  })
+
+  it('integrates x + y over the unit square to 1', () => {
+    const result = doubleIntegral((x, y) => x + y, unit, new EvaluationBudget())
+    expect(Math.abs(result.signed - 1)).toBeLessThan(1e-6)
+  })
+
+  it('never claims a converged finite value for 1/(xy) across both axes', () => {
+    const result = doubleIntegral((x, y) => 1 / (x * y), { x: { min: -1, max: 1 }, y: { min: -1, max: 1 } }, new EvaluationBudget())
+    expect(result.status).not.toBe('converged')
+    expect(Number.isFinite(result.signed) && Math.abs(result.signed) < 1e6).toBe(false)
+  })
+
+  it('sweeps a cylinder of radius 1 over length 3 to 3π', () => {
+    const result = revolutionVolume((t) => ({ x: t, y: 1, z: 0 }), 0, 3, 'x', new EvaluationBudget())
+    expect(result.status).not.toBe('unsupported')
+    expect(Math.abs(result.volume - 3 * Math.PI)).toBeLessThan(1e-6)
+  })
+})

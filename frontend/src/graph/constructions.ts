@@ -592,6 +592,21 @@ function integralOverlay(
     for (const [index, run] of finiteRuns(construction.from, construction.to, (x) => evaluateMathFunction(fn, x)).entries()) {
       overlay.polygons.push(regionPolygon(`${construction.id}-${index}`, run, baseline, color))
     }
+  } else {
+    // Nothing is shaded here, so the interval the readout talks about would be
+    // invisible: mark both bounds so the visible edges can only be this pair.
+    for (const [index, x] of [construction.from, construction.to].entries()) {
+      overlay.segments.push({
+        id: `${construction.id}-bound${index}`,
+        x1: x,
+        y1: spec.view.yMin,
+        x2: x,
+        y2: spec.view.yMax,
+        stroke: color,
+        width: 1.5,
+        dash: '4 4',
+      })
+    }
   }
   const tone: ReadoutTone = result.status === 'ordinary' ? 'ok' : 'error'
   const label =
@@ -612,13 +627,20 @@ function integralOverlay(
       fill: color,
     })
   }
+  // Two integrals over the same curve must never read identically: the interval
+  // is part of every bounded readout, so the number on screen is traceable to
+  // exactly one construction.
+  const boundsLabel =
+    'from' in construction && 'to' in construction
+      ? ` over [${formatNumber(construction.from)}, ${formatNumber(construction.to)}]`
+      : ''
   return {
     overlay,
     readout: {
       id: construction.id,
       kind: construction.kind,
       tone,
-      text: `Signed ${percentage(result.signed, statusText(result.status, result.singularities))} of ${curveName(curve)}`,
+      text: `Signed ${percentage(result.signed, statusText(result.status, result.singularities))} of ${curveName(curve)}${boundsLabel}`,
       detail: result.status === 'ordinary'
         ? `Geometric area ≈ ${formatNumber(result.geometric ?? 0)} · ${result.evaluations} evaluations · tolerance ${result.tolerance}`
         : result.note,

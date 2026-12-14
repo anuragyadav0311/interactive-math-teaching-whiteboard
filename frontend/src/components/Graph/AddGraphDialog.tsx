@@ -21,12 +21,24 @@ export function AddGraphDialog({ open, onChoose, onClose }: AddGraphDialogProps)
   const titleId = useId()
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  // `showModal()` moves focus into the dialog, and closing it leaves focus on
+  // `<body>`: a keyboard teacher who pressed Escape lost their place in the
+  // rail. The trigger is captured before the dialog takes focus and restored
+  // when it closes.
+  const triggerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
     if (open) {
-      if (!dialog.open) dialog.showModal()
+      const active = document.activeElement
+      triggerRef.current = active instanceof HTMLElement && active !== document.body ? active : null
+      if (!dialog.open) {
+        dialog.showModal()
+        // `showModal` focuses the first focusable control; name it so the
+        // dialog always opens on the question it asks.
+        dialog.querySelector<HTMLElement>('.add-graph-option')?.focus()
+      }
     } else if (dialog.open) {
       dialog.close()
     }
@@ -35,7 +47,12 @@ export function AddGraphDialog({ open, onChoose, onClose }: AddGraphDialogProps)
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
-    const handleClose = () => onCloseRef.current()
+    const handleClose = () => {
+      onCloseRef.current()
+      const trigger = triggerRef.current
+      triggerRef.current = null
+      if (trigger?.isConnected) trigger.focus()
+    }
     dialog.addEventListener('close', handleClose)
     return () => dialog.removeEventListener('close', handleClose)
   }, [])
@@ -53,7 +70,7 @@ export function AddGraphDialog({ open, onChoose, onClose }: AddGraphDialogProps)
           </header>
 
           <div className="add-graph-options">
-            <button type="button" className="add-graph-option" autoFocus onClick={() => onChoose('2d')}>
+            <button type="button" className="add-graph-option" onClick={() => onChoose('2d')}>
               <Graph2DArt />
               <span className="add-graph-option-name">2D graph</span>
               <span className="add-graph-option-hint">
