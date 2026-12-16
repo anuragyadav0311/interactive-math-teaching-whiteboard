@@ -90,7 +90,9 @@ dialog, viewer image delivery; e2e `q3-durability`)
   (prepare → confirm) and the room reports `status: "ENDED"`, `active: false`;
   the participant sees the ended state.
 - Full browser regression: `node e2e/run.mjs` (all suites) was started on the
-  committed tree; focused Q3 result above is the exact-SHA evidence.
+  committed tree and reached 131 PASS / 0 FAIL before the turn ended (the
+  background run stops with the task); it is not a completed full-suite result.
+  The focused Q3 result above is the exact-SHA evidence.
 - Math regressions untouched: `node docs/audits/m8-math-regressions.mjs` (not
   rerun; no math-path code changed in Q3).
 
@@ -142,5 +144,6 @@ curl -O https://api.example.com/rooms/$ROOM_CODE/lesson/files/img-1 \
   complete on that tree.
 - **Safari manual check:** unchanged from Q1/Q2, still pending (out of Q3's
   automated scope).
-- Full-suite e2e log reference: `/tmp/q3-e2e-full.log` (run on the committed
-  tree; see §2 for the exact-SHA focused result).
+- Full-suite e2e regression was not completed in this turn (partial log
+  `/tmp/q3-e2e-full.log`: 131 PASS, 0 FAIL when the turn ended); see §2 for the
+  exact-SHA focused result.
