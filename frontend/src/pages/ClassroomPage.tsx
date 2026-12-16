@@ -3510,7 +3510,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               <p className="eyebrow">Room {normalizedRoomId}</p>
               <h1>Sign in to open this room</h1>
               <p className="muted-copy">
-                A room link is not an invitation. Sign in with the account that owns or was admitted to this room, or open the host’s invitation link.
+                A room link is not an invitation. Sign in to open this classroom with the account that owns or was admitted to it, or open the host’s invitation link.
               </p>
             </div>
             <div className="form-actions">
