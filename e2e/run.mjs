@@ -27,6 +27,7 @@ import { runPdfFidelitySuite } from './pdf-fidelity.spec.mjs'
 import { runProductPagesSuite } from './product-pages.spec.mjs'
 import { runPolicySuite } from './policy.spec.mjs'
 import { runQ1ErrorPathsSuite } from './q1-error-paths.spec.mjs'
+import { runQ2BoardSyncSuite } from './q2-board-sync.spec.mjs'
 import { runResponsiveSuite } from './responsive.spec.mjs'
 import { runSyncRecoverySuite } from './sync-recovery.spec.mjs'
 import { runNavigationSuite } from './navigation-2d3d.spec.mjs'
@@ -236,6 +237,7 @@ async function main() {
     // disposable host account. Runs before the responsive suite, which owns
     // the viewport from the point it starts.
     await run('q1-error-paths', () => runQ1ErrorPathsSuite({ stack, report }))
+    await run('q2-board-sync', () => runQ2BoardSyncSuite({ stack, report }))
     // Last: it changes the viewport and navigates away from the board, which
     // would disturb a suite that expects the desktop layout it started with.
     await run('responsive', () => runResponsiveSuite({

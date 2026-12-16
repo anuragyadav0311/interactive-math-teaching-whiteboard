@@ -247,7 +247,7 @@ def _validate_element(element: Any, index: int, *, budget: list[int]) -> str:
             or not all(_bounded_string(group) for group in groups)
         ):
             raise BoardSyncError("INVALID_PAYLOAD", f"{where}.groupIds must be bounded string ids.")
-    if "boundElements" in element:
+    if "boundElements" in element and element["boundElements"] is not None:
         bound = element["boundElements"]
         if not isinstance(bound, list) or len(bound) > 256:
             raise BoardSyncError("INVALID_PAYLOAD", f"{where}.boundElements must be a bounded list.")

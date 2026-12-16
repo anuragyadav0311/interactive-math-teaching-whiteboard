@@ -420,6 +420,40 @@ def test_board_payload_validation_rejects_corruption_and_keeps_board(
         assert [e["id"] for e in snapshot["payload"]["elements"]] == ["kept"]
 
 
+def test_board_update_accepts_excalidraw_null_bound_elements(
+    client: TestClient,
+) -> None:
+    owner, room, _students = _setup(client, label="q2bound", student_count=0)
+    with room_socket(client, room["room_code"], owner["access_token"]) as ws:
+        _receive_until_type(ws, "BOARD_SNAPSHOT")
+        _board_update(
+            ws,
+            room["room_code"],
+            [
+                _versioned(
+                    "ink",
+                    1,
+                    1,
+                    type="freedraw",
+                    points=[[0, 0], [3, 4]],
+                    boundElements=None,
+                )
+            ],
+            base_revision=0,
+            operation_id="q2-freedraw-null-bound",
+        )
+        ack = _receive_until_type(ws, "BOARD_ACK")
+        assert ack["payload"]["applied"] is True
+        assert ack["payload"]["changedIds"] == ["ink"]
+
+        ws.send_json(
+            {"type": "BOARD_REQUEST", "roomId": room["room_code"], "payload": {}}
+        )
+        snapshot = _receive_until_type(ws, "BOARD_SNAPSHOT")
+        assert [e["id"] for e in snapshot["payload"]["elements"]] == ["ink"]
+        assert snapshot["payload"]["elements"][0]["boundElements"] is None
+
+
 def test_protocol_rejects_bad_event_types_and_non_object_payload_cleanly(
     client: TestClient,
 ) -> None:
