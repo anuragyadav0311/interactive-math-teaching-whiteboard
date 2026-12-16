@@ -249,6 +249,58 @@ export async function endBackendRoom(roomId: string): Promise<ClassroomRoom> {
   return mapRoom(data)
 }
 
+/**
+ * Freeze the room before the host settles the final save (B-06). Every mutation
+ * surface refuses work from the moment this returns, and peers get
+ * MEETING_ENDING so their boards stop accepting input.
+ */
+export async function prepareEndBackendRoom(roomId: string): Promise<ClassroomRoom> {
+  const data = await apiRequest<BackendRoom>(
+    `/rooms/${encodeURIComponent(roomId)}/end/prepare`,
+    { method: 'POST' },
+  )
+  return mapRoom(data)
+}
+
+/** Undo a prepared end when the final save failed; the room accepts work again. */
+export async function cancelEndBackendRoom(roomId: string): Promise<ClassroomRoom> {
+  const data = await apiRequest<BackendRoom>(
+    `/rooms/${encodeURIComponent(roomId)}/end/cancel`,
+    { method: 'POST' },
+  )
+  return mapRoom(data)
+}
+
+export interface FinalLessonBody {
+  elements: readonly unknown[]
+  equations: readonly unknown[]
+  graphs: readonly unknown[]
+  graph_annotations: readonly unknown[]
+  notes: string
+  schema_version: number
+  base_revision: number
+}
+
+/**
+ * Close an ENDING room. Either the authoritative final lesson travels with the
+ * request (saved atomically with the room close) or the host explicitly sets
+ * `discard_unsaved: true` after a separate destructive confirmation.
+ */
+export async function confirmEndBackendRoom(
+  roomId: string,
+  options: { finalLesson?: FinalLessonBody; discardUnsaved?: boolean } = {},
+): Promise<ClassroomRoom> {
+  const body = {
+    final_lesson: options.finalLesson ?? null,
+    discard_unsaved: Boolean(options.discardUnsaved),
+  }
+  const data = await apiRequest<BackendRoom>(
+    `/rooms/${encodeURIComponent(roomId)}/end/confirm`,
+    { method: 'POST', body: JSON.stringify(body) },
+  )
+  return mapRoom(data)
+}
+
 export async function admitBackendMember(
   roomId: string,
   userId: string,

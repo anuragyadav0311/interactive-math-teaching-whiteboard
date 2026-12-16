@@ -182,12 +182,30 @@ export interface CursorUpdateEvent {
   }
 }
 
-export interface MeetingEndedEvent {  type: 'MEETING_ENDED'
+export interface MeetingEndedEvent {
+  type: 'MEETING_ENDED'
   roomId: string
   senderId: string
   payload: {
     endedBy: string
   }
+}
+
+/** The host began ending the session: freeze input until it confirms or cancels. */
+export interface MeetingEndingEvent {
+  type: 'MEETING_ENDING'
+  roomId: string
+  senderId: string
+  payload: {
+    endedBy: string
+  }
+}
+
+export interface MeetingEndCancelledEvent {
+  type: 'MEETING_END_CANCELLED'
+  roomId: string
+  senderId: string
+  payload: Record<string, never>
 }
 
 export interface WaitingStatusEvent {
@@ -387,6 +405,8 @@ export type ClassroomSocketEvent =
   | HandStateEvent
   | CursorUpdateEvent
   | MeetingEndedEvent
+  | MeetingEndingEvent
+  | MeetingEndCancelledEvent
   | WaitingStatusEvent
   | AdmissionDecisionEvent
   | MemberRemovedEvent

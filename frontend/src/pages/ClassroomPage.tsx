@@ -50,6 +50,11 @@ import {
   imageFileIds,
   uploadLessonFile,
 } from '../services/lessonFiles.ts'
+import {
+  cancelEndBackendRoom,
+  confirmEndBackendRoom,
+  prepareEndBackendRoom,
+} from '../services/rooms.ts'
 import { estimateBoardPageCount } from '../services/exportLesson.ts'
 import type { PageRange } from '../services/exportLayout.ts'
 import {
@@ -71,6 +76,7 @@ import {
 } from '../store/classroomLayout.ts'
 import { findOwnRequest, parseHandRequests } from '../store/handRequests.ts'
 import {
+  buildLessonPayload,
   canPersistLesson,
   lessonMatchesSavedCopy,
   sceneSignature,
@@ -313,7 +319,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     admitMember,
     admitAllWaiting,
     evictLocalMember,
-    endRoom,
     markRoomEnded,
     applyRoomPresence,
     applyPermissionEvent,
@@ -354,6 +359,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [isPolicyOpen, setIsPolicyOpen] = useState(false)
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
   const [endedByName, setEndedByName] = useState('')
+  // Non-empty while the host is finalizing the end: the board freezes at once
+  // so no participant keeps editing a room the server will refuse to persist.
+  const [endingByName, setEndingByName] = useState('')
   const [removedByName, setRemovedByName] = useState('')
   const [roomLoadState, setRoomLoadState] = useState<
     'idle' | 'loading' | 'ready' | 'not_found' | 'forbidden' | 'error'
@@ -767,12 +775,26 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const storedLessonFilesRef = useRef<Set<string>>(new Set())
   const pendingLessonRestoreRef = useRef<LessonScene | null>(null)
 
+  // Admitted participants can read the room's lesson images (B-08): delivery is
+  // room-scoped, not owner-only, so a viewer's restored board renders instead of
+  // showing empty frames. Removed/waiting members fail the server check.
+  const canFetchLessonImages =
+    isAuthenticated &&
+    Boolean(activeRoomCode) &&
+    (isHostView || myAdmissionStatus === 'ADMITTED')
+  // Writes (staging image bytes) follow room write permission; the durable
+  // lesson manifest itself stays host-only (`canPersist`).
+  const canUploadLessonImages =
+    isAuthenticated &&
+    Boolean(activeRoomCode) &&
+    (isHostView || (myAdmissionStatus === 'ADMITTED' && canViewerWrite))
+
   const hydrateLessonFiles = useCallback(
     async (
       api: ExcalidrawImperativeAPI,
       elements: readonly { type?: string; fileId?: unknown }[],
     ) => {
-      if (!activeRoomCode || !canPersist) return
+      if (!activeRoomCode || !canFetchLessonImages) return
       const present = api.getFiles()
       const missing = imageFileIds(elements).filter(
         (fileId) => !present[fileId] && !storedLessonFilesRef.current.has(fileId),
@@ -789,7 +811,57 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       }
       if (loaded.length > 0) api.addFiles(loaded)
     },
-    [activeRoomCode, canPersist],
+    [activeRoomCode, canFetchLessonImages],
+  )
+
+  // Staged image bytes (B-07/B-10): bytes are uploaded before/independently of
+  // the manifest save, keyed by the immutable Excalidraw file id. In-flight
+  // uploads are shared so a retry never duplicates a request, and a failed
+  // upload stays out of `storedLessonFilesRef` so it can be retried without
+  // another drawing edit.
+  const uploadPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map())
+  const uploadLessonImage = useCallback(
+    (fileId: string, dataURL?: string): Promise<boolean> => {
+      if (!activeRoomCode || !canUploadLessonImages) return Promise.resolve(false)
+      if (storedLessonFilesRef.current.has(fileId)) return Promise.resolve(true)
+      const existing = uploadPromisesRef.current.get(fileId)
+      if (existing) return existing
+      const url =
+        dataURL ?? excalidrawApiRef.current?.getFiles()?.[fileId]?.dataURL
+      if (!url) return Promise.resolve(false)
+      const task = uploadLessonFile(activeRoomCode, fileId, url)
+        .then(() => {
+          storedLessonFilesRef.current.add(fileId)
+          return true
+        })
+        .catch(() => false)
+        .finally(() => {
+          uploadPromisesRef.current.delete(fileId)
+        })
+      uploadPromisesRef.current.set(fileId, task)
+      return task
+    },
+    [activeRoomCode, canUploadLessonImages],
+  )
+
+  const uploadSceneImages = useCallback(() => {
+    if (!canUploadLessonImages) return
+    const files = Object.values(excalidrawApiRef.current?.getFiles() ?? {})
+    for (const file of files) {
+      if (file.dataURL && !storedLessonFilesRef.current.has(file.id)) {
+        void uploadLessonImage(file.id, file.dataURL)
+      }
+    }
+  }, [canUploadLessonImages, uploadLessonImage])
+
+  const handleMissingLessonFiles = useCallback(
+    async (fileIds: string[]) => {
+      const results = await Promise.all(
+        fileIds.map((fileId) => uploadLessonImage(fileId)),
+      )
+      return results.every(Boolean)
+    },
+    [uploadLessonImage],
   )
 
   /**
@@ -996,41 +1068,131 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       return live + pending > 0
     },
     onNotice: (message) => notify(message),
+    onMissingFiles: handleMissingLessonFiles,
   })
 
   // The socket effect must not re-run when save state changes, so it reads the
   // controller through a ref that is synced after render.
-  // A saved lesson is the anchor a file needs (it is stored per lesson). Upload
-  // anything the board references that the server does not have yet.
+  //
+  // Images are staged as soon as they are on the board, for every member with
+  // room write permission — the bytes no longer wait for the host's lesson save
+  // (B-07), and a host's save then commits already-staged bytes atomically.
   const lessonSaveStatus = lessonSync.state.status
   useEffect(() => {
-    if (!canPersist || !activeRoomCode || lessonSaveStatus !== 'saved') return
-    const api = excalidrawApiRef.current
-    if (!api) return
-
-    const pending = Object.values(api.getFiles()).filter(
-      (file) => file.dataURL && !storedLessonFilesRef.current.has(file.id),
-    )
-    if (pending.length === 0) return
-
-    for (const file of pending) storedLessonFilesRef.current.add(file.id)
-    void (async () => {
-      for (const file of pending) {
-        try {
-          await uploadLessonFile(activeRoomCode, file.id, file.dataURL as string)
-        } catch {
-          // Let the next save retry it rather than losing the reference.
-          storedLessonFilesRef.current.delete(file.id)
-        }
-      }
-    })()
-  }, [canPersist, activeRoomCode, lessonSaveStatus])
+    if (!canUploadLessonImages) return
+    uploadSceneImages()
+  }, [canUploadLessonImages, uploadSceneImages, lessonSaveStatus, excalidrawAPI, activeRoomCode])
 
   const lessonSyncRef = useRef(lessonSync)
   useEffect(() => {
     lessonSyncRef.current = lessonSync
   }, [lessonSync])
   const { notifyChange: notifyLessonChange, flush: flushLesson } = lessonSync
+
+  // End-session contract (B-06): a resolved promise from flush is not proof
+  // that the lesson is durable. The room is frozen first (prepare), then the
+  // settled save state is inspected and only `saved`/`loaded`/`idle` can be
+  // confirmed. Failed, conflicted and image-incomplete outcomes reject so the
+  // dialog can offer retry, keeping the session open, or an explicit discard.
+  const endSessionFailure = (message: string, unsaved: boolean) => {
+    const error = new Error(message) as Error & {
+      endSessionKind?: 'unsaved' | 'other'
+    }
+    error.endSessionKind = unsaved ? 'unsaved' : 'other'
+    return error
+  }
+
+  const currentLessonPayload = (baseRevision: number) =>
+    buildLessonPayload({
+      elements: excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? [],
+      equations: equationsRef.current,
+      graphs: graphsRef.current,
+      graphAnnotations: graphAnnotationsRef.current,
+      baseRevision,
+    })
+
+  const handleConfirmEndSession = useCallback(async () => {
+    if (!room) return
+    try {
+      await prepareEndBackendRoom(room.id)
+    } catch (error) {
+      throw endSessionFailure(
+        error instanceof Error
+          ? error.message
+          : 'Could not start ending the session.',
+        false,
+      )
+    }
+    const outcome = await flushLesson()
+    if (
+      outcome.status === 'saved' ||
+      outcome.status === 'loaded' ||
+      outcome.status === 'idle'
+    ) {
+      const payload = currentLessonPayload(outcome.revision)
+      try {
+        await confirmEndBackendRoom(room.id, {
+          finalLesson: {
+            elements: payload.elements,
+            equations: payload.equations,
+            graphs: payload.graphs,
+            graph_annotations: payload.graphAnnotations,
+            notes: payload.notes,
+            schema_version: 3,
+            base_revision: payload.baseRevision,
+          },
+        })
+      } catch (error) {
+        const status = error instanceof ApiError ? error.status : 0
+        throw endSessionFailure(
+          status === 409
+            ? 'The board changed while the session was ending. Retry to save the latest state, or discard unsaved changes.'
+            : error instanceof Error
+              ? error.message
+              : 'Could not confirm the end of the session.',
+          status === 409 || status === 413,
+        )
+      }
+      markRoomEnded(room.roomCode)
+      setIsEndDialogOpen(false)
+      navigateTo('/dashboard')
+      return
+    }
+    const reason =
+      outcome.status === 'conflict'
+        ? 'The saved lesson changed on another client. Retry after reloading, or discard unsaved changes to end.'
+        : outcome.status === 'incomplete'
+          ? outcome.message || 'Some images on the board are not stored yet.'
+          : outcome.message || 'The final save did not complete.'
+    throw endSessionFailure(reason, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room, flushLesson, markRoomEnded, navigateTo])
+
+  const handleKeepSessionOpen = useCallback(async () => {
+    if (!room) return
+    try {
+      await cancelEndBackendRoom(room.id)
+    } catch {
+      // Already ended or never prepared: nothing to reopen.
+    }
+    setEndingByName('')
+    void refreshRoom(room.roomCode)
+  }, [room, refreshRoom])
+
+  const handleDiscardAndEnd = useCallback(async () => {
+    if (!room) return
+    try {
+      await confirmEndBackendRoom(room.id, { discardUnsaved: true })
+    } catch (error) {
+      throw endSessionFailure(
+        error instanceof Error ? error.message : 'Could not end the session.',
+        false,
+      )
+    }
+    markRoomEnded(room.roomCode)
+    setIsEndDialogOpen(false)
+    navigateTo('/dashboard')
+  }, [room, markRoomEnded, navigateTo])
 
   // Graph edits are board edits: they belong in the saved lesson too.
   useEffect(() => {
@@ -1543,7 +1705,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'MEETING_ENDING') {
+          const hostName = event.payload.endedBy || 'the host'
+          setEndingByName(hostName)
+          notify(
+            `${hostName} is ending the session. The board is frozen while the final save completes.`,
+          )
+          return
+        }
+
+        if (event.type === 'MEETING_END_CANCELLED') {
+          setEndingByName('')
+          notify('Session ending was cancelled. The board is editable again.')
+          return
+        }
+
         if (event.type === 'MEETING_ENDED') {
+          setEndingByName('')
           setEndedByName(event.payload.endedBy || 'the host')
           markRoomEnded(roomCode)
           client.disconnect()
@@ -1923,7 +2101,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // A non-writer has no editing surface, but a stray shortcut or a paste can
       // still mutate the local scene. Put the authoritative scene back instead
       // of leaving edits on screen that will never be shared or saved.
-      if (!canViewerWrite && !syncController.isApplyingRemoteNow) {
+      if ((!canViewerWrite || endingByName) && !syncController.isApplyingRemoteNow) {
         const accepted = syncController.getAcceptedElements()
         if (getSceneVersion(elements) !== getSceneVersion(accepted)) {
           syncController.forceApply(excalidrawApiRef.current, accepted)
@@ -1934,6 +2112,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // Saving does not depend on the socket: a dropped connection must not stop
       // the durable copy from being written.
       notifyLessonChange()
+      uploadSceneImages()
       if (!isAuthenticated || !wsClientRef.current) return
       syncController.scheduleLocalBroadcast(
         elements,
@@ -1943,7 +2122,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         },
       )
     },
-    [isAuthenticated, canViewerWrite, notifyLessonChange, syncController],
+    [
+      isAuthenticated,
+      canViewerWrite,
+      endingByName,
+      notifyLessonChange,
+      uploadSceneImages,
+      syncController,
+    ],
   )
 
 
@@ -3635,7 +3821,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             // Excalidraw pans on every drag while `viewModeEnabled`, so the laser
             // tool can be selected but never drawn. A student who may point runs
             // in pointer mode instead: no view mode, no editing tools, laser on.
-            viewModeEnabled={!canViewerWrite && !canViewerHighlight}
+            viewModeEnabled={(!canViewerWrite && !canViewerHighlight) || Boolean(endingByName)}
             canEdit={canViewerWrite}
             // The laser rides on the laser/highlighting permission: a student who
             // lost it keeps pan and zoom but gets no pointer trail.
@@ -3867,14 +4053,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         room={room}
         open={isEndDialogOpen}
         onClose={() => setIsEndDialogOpen(false)}
-        onConfirmEnd={async () => {
-          // Save first: ending the session closes every socket, and the durable
-          // copy is the only thing that survives it.
-          await flushLesson()
-          await endRoom(room.roomCode)
-          setIsEndDialogOpen(false)
-          navigateTo('/dashboard')
-        }}
+        onConfirmEnd={handleConfirmEndSession}
+        onKeepOpen={handleKeepSessionOpen}
+        onDiscardAndEnd={handleDiscardAndEnd}
       />
 
       <EquationEditor

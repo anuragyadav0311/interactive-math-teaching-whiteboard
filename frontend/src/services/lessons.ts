@@ -40,6 +40,7 @@ interface BackendLesson {
   graphs: AnyGraphSpec[]
   graph_annotations: AnyGraphAnnotation[]
   notes: string
+  missing_file_ids?: string[]
   created_at: string
   updated_at: string | null
 }
@@ -84,6 +85,9 @@ function mapLesson(lesson: BackendLesson): LessonRecord {
       ? lesson.graph_annotations
       : [],
     notes: typeof lesson.notes === 'string' ? lesson.notes : '',
+    missingFileIds: Array.isArray(lesson.missing_file_ids)
+      ? lesson.missing_file_ids.filter((id): id is string => typeof id === 'string')
+      : [],
     createdAt: lesson.created_at,
     updatedAt: lesson.updated_at,
   }

@@ -96,7 +96,9 @@ describe('the laser rides on the laser/highlighting permission', () => {
     // Excalidraw 0.18 pans on every drag while viewModeEnabled, so the laser
     // tool can be selected there but never draws. A student who may point runs
     // with view mode off, no editing UI, and the scene guarded.
-    expect(page).toContain('viewModeEnabled={!canViewerWrite && !canViewerHighlight}')
+    expect(page).toContain(
+      'viewModeEnabled={(!canViewerWrite && !canViewerHighlight) || Boolean(endingByName)}',
+    )
     expect(page).toContain('canEdit={canViewerWrite}')
     expect(wrapper).toContain("const pointerMode = !canEdit && !viewModeEnabled")
     expect(wrapper).toContain("'whiteboard is-pointer-mode'")
@@ -104,7 +106,9 @@ describe('the laser rides on the laser/highlighting permission', () => {
   })
 
   it('reverts a stray local scene change from a non-writer', () => {
-    expect(page).toContain('if (!canViewerWrite && !syncController.isApplyingRemoteNow)')
+    expect(page).toContain(
+      'if ((!canViewerWrite || endingByName) && !syncController.isApplyingRemoteNow)',
+    )
     expect(page).toContain('syncController.forceApply(excalidrawApiRef.current, accepted)')
     expect(read('components/Whiteboard/whiteboardSync.ts')).toContain('getAcceptedElements()')
   })

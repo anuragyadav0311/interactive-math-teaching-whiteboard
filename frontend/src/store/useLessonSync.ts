@@ -92,6 +92,13 @@ export interface UseLessonSyncOptions {
    */
   hasLiveContent: () => boolean
   onNotice?: (message: string) => void
+  /**
+   * Upload the bytes for image ids a save response reported missing (B-07).
+   * Resolves true once every id is stored, which arms a follow-up save that
+   * commits the manifest; false keeps the status `incomplete` so the author is
+   * never told the board is saved while referenced images are absent.
+   */
+  onMissingFiles?: (fileIds: string[]) => Promise<boolean>
 }
 
 export interface LessonSync {
@@ -105,8 +112,12 @@ export interface LessonSync {
   /** Keep this board and write over the newer stored copy. Caller confirms. */
   overwriteSaved: () => Promise<void>
   notifyChange: () => void
-  /** Awaitable flush, used before deliberate navigation. */
-  flush: () => Promise<void>
+  /**
+   * Awaitable flush, used before deliberate navigation. Resolves with the
+   * save state the flush settled on: a resolved promise alone is not proof
+   * the content is durable (B-06), callers must read `status`.
+   */
+  flush: () => Promise<LessonSaveState>
   /** Best-effort flush during page unload. */
   flushForExit: () => void
   /** True while a just-restored board has not reached the live server yet. */
@@ -147,6 +158,7 @@ export function useLessonSync({
   onRestoreAnnotations,
   hasLiveContent,
   onNotice,
+  onMissingFiles,
 }: UseLessonSyncOptions): LessonSync {
   const [state, setState] = useState<LessonSaveState>(initialLessonSaveState)
   const [loadStatus, setLoadStatus] = useState<LessonLoadStatus>('idle')
@@ -174,6 +186,7 @@ export function useLessonSync({
   const onRestoreAnnotationsRef = useRef(onRestoreAnnotations)
   const hasLiveContentRef = useRef(hasLiveContent)
   const onNoticeRef = useRef(onNotice)
+  const onMissingFilesRef = useRef(onMissingFiles)
   const performSaveRef = useRef<(snapshot: SaveSnapshot, force: boolean) => Promise<void>>(
     async () => {},
   )
@@ -189,6 +202,7 @@ export function useLessonSync({
   onRestoreAnnotationsRef.current = onRestoreAnnotations
   hasLiveContentRef.current = hasLiveContent
   onNoticeRef.current = onNotice
+  onMissingFilesRef.current = onMissingFiles
   enabledRef.current = enabled
   roomCodeRef.current = roomCode
 
@@ -262,6 +276,37 @@ export function useLessonSync({
         // was in flight. Labeling that "Saved" would tell the author their newer
         // work is stored when it is not; the queued save still has to run.
         updateState(markLessonPending)
+        return
+      }
+      if (saved.missingFileIds.length > 0) {
+        // The manifest is stored, but referenced image bytes are not: never
+        // label this Saved. Ask for the bytes, then write the manifest again so
+        // the server commits them atomically with the lesson.
+        updateState((previous) =>
+          markLessonSaved(
+            previous,
+            saved.revision,
+            saved.updatedAt,
+            saved.missingFileIds,
+          ),
+        )
+        const uploader = onMissingFilesRef.current
+        if (!uploader) return
+        const uploaded = await uploader(saved.missingFileIds).catch(() => false)
+        if (
+          !uploaded ||
+          disposedRef.current ||
+          roomCodeRef.current !== code ||
+          saveEpochRef.current !== epoch
+        ) {
+          return
+        }
+        const scene = getSceneRef.current()
+        autosave.schedule({
+          scene,
+          signature: signatureOfRef.current(scene),
+          force: true,
+        })
         return
       }
       updateState((previous) =>
@@ -516,8 +561,9 @@ export function useLessonSync({
     await saveNow()
   }, [saveNow])
 
-  const flush = useCallback(async () => {
+  const flush = useCallback(async (): Promise<LessonSaveState> => {
     await autosave.flush()
+    return stateRef.current
   }, [autosave])
 
   const flushForExit = useCallback(() => {
@@ -551,6 +597,31 @@ export function useLessonSync({
     window.addEventListener('pagehide', onPageHide)
     return () => window.removeEventListener('pagehide', onPageHide)
   }, [enabled, flushForExit])
+
+  useEffect(() => {
+    if (!enabled) return
+    // A board too large for a keepalive request cannot be rescued during
+    // unload, so navigation away while it has unsaved work must ask first
+    // instead of silently dropping it (H-09).
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      const status = stateRef.current.status
+      if (status === 'idle' || status === 'loaded' || status === 'saved') return
+      if (loadStatusRef.current !== 'ready') return
+      const scene = getSceneRef.current()
+      const payload = buildLessonPayload({
+        elements: scene.elements,
+        equations: scene.equations,
+        graphs: scene.graphs,
+        graphAnnotations: scene.graphAnnotations,
+        baseRevision: baseRevisionRef.current,
+      })
+      if (canSendKeepalive(payload)) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [enabled])
 
   const shouldIgnoreEmptySnapshot = useCallback(
     () =>

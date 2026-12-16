@@ -33,6 +33,8 @@ export interface LessonRecord {
   /** Durable marks over graphs. Stored beside the specs, not inside them. */
   graphAnnotations: AnyGraphAnnotation[]
   notes: string
+  /** Referenced image ids whose bytes the server does not hold yet (B-07). */
+  missingFileIds: string[]
   createdAt: string
   updatedAt: string | null
 }

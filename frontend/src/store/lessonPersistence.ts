@@ -17,6 +17,7 @@ export type LessonSaveStatus =
   | 'pending'
   | 'saving'
   | 'saved'
+  | 'incomplete'
   | 'failed'
   | 'conflict'
 
@@ -30,6 +31,8 @@ export interface LessonSaveState {
   message: string
   /** Revision the server reported in a 409; `null` when there is no conflict. */
   conflictRevision: number | null
+  /** Referenced image ids the server reports as missing (status `incomplete`). */
+  missingFileIds: string[]
 }
 
 export function initialLessonSaveState(): LessonSaveState {
@@ -39,6 +42,7 @@ export function initialLessonSaveState(): LessonSaveState {
     lastSavedAt: null,
     message: '',
     conflictRevision: null,
+    missingFileIds: [],
   }
 }
 
@@ -54,6 +58,7 @@ export function markLessonLoaded(
     lastSavedAt: updatedAt,
     message: '',
     conflictRevision: null,
+    missingFileIds: [],
   }
 }
 
@@ -71,11 +76,29 @@ export function markLessonSaving(state: LessonSaveState): LessonSaveState {
   return { ...state, status: 'saving', message: '' }
 }
 
+/**
+ * Record a 200 from the server. A save whose board references images the server
+ * does not hold yet is *not* "saved": it becomes `incomplete` until the bytes
+ * are uploaded and the manifest is acknowledged complete (B-07).
+ */
 export function markLessonSaved(
   state: LessonSaveState,
   revision: number,
   savedAt: string | null,
+  missingFileIds: readonly string[] = [],
 ): LessonSaveState {
+  const missing = [...missingFileIds]
+  if (missing.length > 0) {
+    return {
+      ...state,
+      status: 'incomplete',
+      revision,
+      lastSavedAt: savedAt,
+      message: `${missing.length} image${missing.length === 1 ? '' : 's'} not stored on the server yet.`,
+      conflictRevision: null,
+      missingFileIds: missing,
+    }
+  }
   return {
     ...state,
     status: 'saved',
@@ -83,6 +106,7 @@ export function markLessonSaved(
     lastSavedAt: savedAt,
     message: '',
     conflictRevision: null,
+    missingFileIds: [],
   }
 }
 
@@ -169,6 +193,16 @@ export function describeLessonSave(state: LessonSaveState): LessonSaveDescriptio
         isBusy: false,
         canSaveNow: false,
         hasUnsavedChanges: false,
+      }
+    case 'incomplete':
+      return {
+        label: 'Save incomplete — images pending',
+        detail:
+          state.message || 'Some images on the board are not stored yet.',
+        tone: 'warn',
+        isBusy: false,
+        canSaveNow: true,
+        hasUnsavedChanges: true,
       }
     case 'failed':
       return {

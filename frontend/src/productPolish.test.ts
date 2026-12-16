@@ -31,7 +31,9 @@ describe('read-only students get the laser', () => {
     const page = read('pages/ClassroomPage.tsx')
     // View mode when there is no laser to hand out; pointer mode (no editing UI,
     // guarded scene) when there is.
-    expect(page).toContain('viewModeEnabled={!canViewerWrite && !canViewerHighlight}')
+    expect(page).toContain(
+      'viewModeEnabled={(!canViewerWrite && !canViewerHighlight) || Boolean(endingByName)}',
+    )
     expect(page).toContain('canEdit={canViewerWrite}')
   })
 })

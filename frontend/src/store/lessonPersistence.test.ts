@@ -489,3 +489,40 @@ describe('what a save answer is allowed to change', () => {
     expect(classifySaveAnswer({ ...base, disposed: true })).toBe('ignore')
   })
 })
+
+describe('saves whose referenced images are not stored yet (B-07)', () => {
+  it('never says Saved while the server reports missing image bytes', () => {
+    const saving = markLessonSaving(markLessonPending(initialLessonSaveState()))
+    const incomplete = markLessonSaved(saving, 3, '2026-12-17T00:00:00Z', [
+      'file-a',
+      'file-b',
+    ])
+    expect(incomplete.status).toBe('incomplete')
+    expect(incomplete.revision).toBe(3)
+    expect(incomplete.missingFileIds).toEqual(['file-a', 'file-b'])
+    expect(lessonMatchesSavedCopy(incomplete)).toBe(false)
+
+    const label = describeLessonSave(incomplete)
+    expect(label.label).not.toBe('Saved')
+    expect(label.label.toLowerCase()).not.toContain('saved')
+    expect(label.hasUnsavedChanges).toBe(true)
+  })
+
+  it('becomes Saved only when a later save reports no missing bytes', () => {
+    const incomplete = markLessonSaved(
+      markLessonSaving(markLessonPending(initialLessonSaveState())),
+      3,
+      '2026-12-17T00:00:00Z',
+      ['file-a'],
+    )
+    const complete = markLessonSaved(
+      markLessonSaving(markLessonPending(incomplete)),
+      4,
+      '2026-12-17T00:01:00Z',
+    )
+    expect(complete.status).toBe('saved')
+    expect(complete.missingFileIds).toEqual([])
+    expect(describeLessonSave(complete).label).toBe('Saved')
+    expect(lessonMatchesSavedCopy(complete)).toBe(true)
+  })
+})

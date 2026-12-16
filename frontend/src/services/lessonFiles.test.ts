@@ -36,9 +36,12 @@ describe('lesson files are fetched and uploaded by the page, not by the board', 
     expect(page).toContain('storedLessonFilesRef')
   })
 
-  it('uploads only after the lesson exists, so the file has an owner', () => {
-    expect(page).toContain("lessonSaveStatus !== 'saved'")
-    expect(page).toContain('uploadLessonFile(activeRoomCode, file.id')
+  it('stages image bytes for room writers and retries missing ones after a save', () => {
+    // B-07: bytes are staged before/independently of the host's manifest save,
+    // not only after the lesson is labelled saved.
+    expect(page).toContain('canUploadLessonImages')
+    expect(page).toContain('uploadLessonFile(activeRoomCode, fileId, url)')
+    expect(page).toContain('onMissingFiles: handleMissingLessonFiles')
   })
 
   it('mirrors the server ceilings instead of inventing its own', () => {
