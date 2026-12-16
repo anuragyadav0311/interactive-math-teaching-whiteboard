@@ -279,6 +279,15 @@ function historyView(history: GraphHistory) {
   }
 }
 
+// HTTP access refusals map to distinct room states; any other failure stays a
+// retryable load error and keeps an already loaded room on screen.
+const ROOM_ACCESS_STATUS_STATES: Readonly<
+  Record<number, 'not_found' | 'forbidden'>
+> = {
+  404: 'not_found',
+  403: 'forbidden',
+}
+
 export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const {
     currentUser,
@@ -1058,12 +1067,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       })
       .catch((error: unknown) => {
         if (!active || error instanceof SessionChangedError) return
-        if (error instanceof ApiError && error.status === 404) {
-          setRoomLoadState('not_found')
-          return
-        }
-        if (error instanceof ApiError && error.status === 403) {
-          setRoomLoadState('forbidden')
+        const accessState =
+          error instanceof ApiError ? ROOM_ACCESS_STATUS_STATES[error.status] : undefined
+        if (accessState) {
+          setRoomLoadState(accessState)
           return
         }
         // Keep an already loaded room visible through a temporary failure.

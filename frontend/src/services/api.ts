@@ -7,6 +7,10 @@ import {
 
 export { clearStoredAuthToken, getStoredAuthToken, setStoredAuthToken } from './session.ts'
 
+// An authenticated request answered with a rejected credential ends the stored
+// session for that generation; other failures keep it intact.
+const SESSION_REJECTION_STATUSES: ReadonlySet<number> = new Set([401])
+
 export const API_BASE_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ||
   'http://localhost:8000'
@@ -127,7 +131,7 @@ export async function apiRequest<T>(
   if (!isSessionCurrent(session.generation)) throw new SessionChangedError()
 
   if (!response.ok) {
-    if (response.status === 401 && token) {
+    if (token && SESSION_REJECTION_STATUSES.has(response.status)) {
       expireStoredAuthToken(session.generation)
     }
     const message = extractErrorMessage(
