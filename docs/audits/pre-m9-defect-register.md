@@ -198,3 +198,21 @@ second account; noted `VITE_INVITE_ORIGIN` for forcing the canonical link origin
 **Regression tests.** Documentation-only; browser journeys use separate browser contexts for two
 accounts on the same canonical origin.
 **Status.** Fixed.
+
+## M8.Q2 — collaboration integrity additions
+
+| ID | Summary | Severity | Status | Batch | Verification |
+| --- | --- | --- | --- | --- | --- |
+| Q2-F01 (`B-01`, `B-02`) Native board lost updates / optimistic broadcast before acceptance | High | Fixed | M8.Q2 | `8cd06e9`, `c883ddf` |
+| Q2-F02 (`B-03`) Native board payload validation and JSON-safety bounds | High | Fixed | M8.Q2 | `8cd06e9`, `c883ddf` |
+| Q2-F03 (`B-18`) Protocol event-type and payload-shape validation before dispatch | Medium | Fixed | M8.Q2 | `8cd06e9`, `c883ddf` |
+| Q2-F04 (`H-07`, `H-08`, `D-04`, `A-11`) Graph/equation/annotation lifecycle idempotency, ACKs and restore authority | High | Fixed | M8.Q2 | `8cd06e9`, `c883ddf` |
+| Q2-F05 (`A-10`) Undo/redo target selection and native undo preservation | Medium | Fixed | M8.Q2 | `c883ddf` |
+
+Evidence is recorded in `docs/audits/closure/m8-q2-collaboration-integrity.md`:
+- backend board regressions and three-participant collaboration tests in
+  `backend/tests/test_multi_client.py`;
+- graph lifecycle/restore and equation operation tests in `backend/tests/test_graph_events.py`;
+- annotation operation replay/reuse tests in `backend/tests/test_graph_annotation_events.py`;
+- frontend ack-gated controller regressions in
+  `frontend/src/components/Whiteboard/snapshotAuthority.test.ts`.
