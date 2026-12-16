@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import get_current_user, get_optional_user
+from app.auth.dependencies import bearer_scheme, get_current_user, get_optional_user
 from app.auth.schemas import (
     AuthResponse,
     LoginRequest,
@@ -16,6 +17,7 @@ from app.auth.schemas import (
 )
 from app.auth.security import (
     create_access_token,
+    decode_access_token,
     hash_password,
     verify_password_with_timing_parity,
 )
@@ -122,18 +124,23 @@ def login(
 
 
 @router.post("/logout")
-def logout(
+async def logout(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, bool]:
     """Invalidate every outstanding token for the current user.
 
     Tokens carry the ``token_version`` they were issued with, so incrementing it
-    rejects all previously issued tokens on both HTTP and WebSocket paths.
+    rejects all previously issued tokens on both HTTP and WebSocket paths. The
+    in-process socket registry is also revoked immediately so an established
+    admitted or waiting socket cannot receive another room update.
     """
+    from app.websocket.manager import room_manager
+
     current_user.token_version += 1
     db.add(current_user)
     db.commit()
+    await room_manager.revoke_user_sessions(current_user.id)
     audit("logout", user_id=current_user.id)
     return {"ok": True}
 
@@ -270,6 +277,7 @@ def confirm_email_verification(
 def issue_websocket_ticket(
     request: Request,
     current_user: User = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ) -> WsTicketResponse:
     """Exchange a bearer token for a single-use WebSocket ticket.
 
@@ -283,10 +291,25 @@ def issue_websocket_ticket(
         window_seconds=limits.WS_TICKET_WINDOW_SECONDS,
         detail="Too many connection attempts. Please wait and try again.",
     )
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        session_expires_at = float(decode_access_token(credentials.credentials)["exp"])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid session",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
     try:
         ticket, expires_in = ticket_store.issue(
             user_id=current_user.id,
             token_version=current_user.token_version,
+            session_expires_at=session_expires_at,
         )
     except TicketCapacityError as exc:
         raise HTTPException(

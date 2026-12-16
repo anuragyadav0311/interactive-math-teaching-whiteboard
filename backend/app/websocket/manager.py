@@ -47,6 +47,7 @@ class RoomConnectionManager:
         # One lock per socket, so two broadcasts cannot interleave a half-written
         # frame on the same connection. Removed when the socket is.
         self._send_locks: dict[WebSocket, asyncio.Lock] = {}
+        self._revoked_websockets: set[WebSocket] = set()
         self._send_timeout = send_timeout if send_timeout is not None else _send_timeout_seconds()
         # Admitted sockets: room_id -> user_id -> active WebSocket connections
         self._rooms: dict[str, dict[str, set[WebSocket]]] = defaultdict(
@@ -106,11 +107,13 @@ class RoomConnectionManager:
         The route accepts the connection first so it can read the AUTH frame that
         carries the ticket; accepting again here would raise.
         """
+        self._revoked_websockets.discard(websocket)
         self._rooms[room_id][user_id].add(websocket)
 
     async def connect_waiting(
         self, room_id: str, user_id: str, websocket: WebSocket
     ) -> None:
+        self._revoked_websockets.discard(websocket)
         self._waiting[room_id][user_id].add(websocket)
 
     def disconnect(self, room_id: str, user_id: str, websocket: WebSocket) -> bool:
@@ -143,6 +146,7 @@ class RoomConnectionManager:
             return False
         sockets.remove(websocket)
         self._send_locks.pop(websocket, None)
+        self._revoked_websockets.discard(websocket)
         if len(sockets) == 0:
             room_users.pop(user_id, None)
             if len(room_users) == 0:
@@ -659,9 +663,15 @@ class RoomConnectionManager:
         receives an authoritative BOARD_SNAPSHOT, which is cheaper and safer than
         replaying the messages it missed.
         """
+        if websocket in self._revoked_websockets:
+            on_failure()
+            return
         lock = self._send_locks.setdefault(websocket, asyncio.Lock())
         try:
             async with lock:
+                if websocket in self._revoked_websockets:
+                    on_failure()
+                    return
                 await asyncio.wait_for(
                     websocket.send_json(message), timeout=self._send_timeout
                 )
@@ -728,6 +738,37 @@ class RoomConnectionManager:
                     pass
                 self.disconnect_waiting(room_id, user_id, ws)
 
+    async def revoke_user_sessions(self, user_id: str) -> int:
+        """Close and unregister every admitted and waiting socket for a user.
+
+        The socket is removed before it is closed so a broadcast racing the
+        logout cannot still deliver a room update; the revoked marker also stops
+        an in-flight ``_deliver`` from writing to it.
+        """
+        revoked: list[WebSocket] = []
+        for bucket in (self._rooms, self._waiting):
+            for room_id in list(bucket.keys()):
+                room_users = bucket.get(room_id)
+                if not room_users:
+                    continue
+                sockets = room_users.pop(user_id, None)
+                if not sockets:
+                    continue
+                for websocket in list(sockets):
+                    self._revoked_websockets.add(websocket)
+                    self._send_locks.pop(websocket, None)
+                    revoked.append(websocket)
+                if not room_users:
+                    bucket.pop(room_id, None)
+        for websocket in revoked:
+            try:
+                await websocket.close(
+                    code=status.WS_1008_POLICY_VIOLATION, reason="Session revoked"
+                )
+            except Exception:
+                pass
+        return len(revoked)
+
     async def remove_user_connections(
         self,
         room_id: str,
@@ -738,6 +779,9 @@ class RoomConnectionManager:
         room_users = self._rooms.get(room_id)
         if room_users and user_id in room_users:
             for ws in list(room_users[user_id]):
+                if ws in self._revoked_websockets:
+                    self.disconnect(room_id, user_id, ws)
+                    continue
                 await self._deliver(
                     ws, message, lambda ws=ws: self.disconnect(room_id, user_id, ws)
                 )

@@ -14,7 +14,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.auth.ws_tickets import ticket_store
+from app.auth.ws_tickets import TicketGrant, ticket_store
 from app.core import limits
 from app.database.models import Room, RoomMember, User
 from app.database.session import get_db
@@ -153,6 +153,43 @@ async def _read_auth_ticket(websocket: WebSocket) -> str | None:
     if not isinstance(ticket, str) or not ticket:
         return None
     return ticket
+
+
+class _SessionExpired(Exception):
+    pass
+
+
+async def _receive_text_or_expire(websocket: WebSocket, grant: TicketGrant) -> str:
+    remaining = grant.session_expires_at - time.time()
+    if remaining <= 0:
+        raise _SessionExpired()
+    try:
+        return await asyncio.wait_for(websocket.receive_text(), timeout=remaining)
+    except asyncio.TimeoutError:
+        raise _SessionExpired() from None
+
+
+async def _close_revoked_connection(websocket: WebSocket) -> None:
+    try:
+        await websocket.close(
+            code=status.WS_1008_POLICY_VIOLATION, reason="Session revoked or expired"
+        )
+    except Exception:
+        pass
+
+
+def _session_is_current(websocket: WebSocket, user_id: str, db: Session | None = None) -> bool:
+    grant = getattr(websocket.state, "session_grant", None)
+    if not isinstance(grant, TicketGrant):
+        return False
+    if grant.user_id != user_id or time.time() >= grant.session_expires_at:
+        return False
+    if db is not None:
+        user = db.get(User, user_id)
+        return user is not None and user.token_version == grant.token_version
+    with _open_db(websocket) as fresh_db:
+        user = fresh_db.get(User, user_id)
+        return user is not None and user.token_version == grant.token_version
 
 
 async def _reject_connection(websocket: WebSocket) -> None:
@@ -584,6 +621,8 @@ def _check_member_in_fresh_session(
     is trusted here.
     """
     with _open_db(websocket) as db:
+        if not _session_is_current(websocket, user_id, db):
+            return None
         member = get_room_member(db, room_id, user_id)
         if member is None:
             return None
@@ -599,6 +638,7 @@ async def _handle_waiting_socket(
     room_code: str,
     user_id: str,
 ) -> None:
+    grant = websocket.state.session_grant
     await room_manager.connect_waiting(canonical_room_id, user_id, websocket)
     await websocket.send_json(
         {
@@ -611,7 +651,14 @@ async def _handle_waiting_socket(
 
     try:
         while True:
-            raw_text = await websocket.receive_text()
+            try:
+                raw_text = await _receive_text_or_expire(websocket, grant)
+            except _SessionExpired:
+                await _close_revoked_connection(websocket)
+                break
+            if not _session_is_current(websocket, user_id):
+                await _close_revoked_connection(websocket)
+                break
             if not await _admit_inbound_frame(
                 websocket, room_code, f"ws-wait:{canonical_room_id}:{user_id}", raw_text
             ):
@@ -686,9 +733,10 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
 
     ticket = await _read_auth_ticket(websocket)
     grant = ticket_store.consume(ticket) if ticket else None
-    if grant is None:
+    if grant is None or grant.session_expires_at <= time.time():
         await _reject_connection(websocket)
         return
+    websocket.state.session_grant = grant
 
     with _open_db(websocket) as db:
         user = db.get(User, grant.user_id)
@@ -846,8 +894,16 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
         # Per-socket cursor pacing. Cursors are ephemeral, so this is the only
         # state the relay keeps, and it dies with the connection.
         last_cursor_at = 0.0
+        grant = websocket.state.session_grant
         while True:
-            raw_text = await websocket.receive_text()
+            try:
+                raw_text = await _receive_text_or_expire(websocket, grant)
+            except _SessionExpired:
+                await _close_revoked_connection(websocket)
+                break
+            if not _session_is_current(websocket, user_id):
+                await _close_revoked_connection(websocket)
+                break
             if not await _admit_inbound_frame(
                 websocket,
                 room_code,

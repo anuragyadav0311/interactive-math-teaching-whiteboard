@@ -1,8 +1,15 @@
+import {
+  expireStoredAuthToken,
+  getSessionAbortSignal,
+  getSessionSnapshot,
+  isSessionCurrent,
+} from './session.ts'
+
+export { clearStoredAuthToken, getStoredAuthToken, setStoredAuthToken } from './session.ts'
+
 export const API_BASE_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ||
   'http://localhost:8000'
-
-const TOKEN_STORAGE_KEY = 'math-classroom-auth-token-v1'
 
 export class ApiError extends Error {
   status: number
@@ -23,31 +30,19 @@ export class ApiError extends Error {
   }
 }
 
-export function getStoredAuthToken(): string | null {
-  if (typeof window === 'undefined') return null
-  try {
-    return window.localStorage.getItem(TOKEN_STORAGE_KEY)
-  } catch {
-    return null
+/**
+ * The account changed while this request was in flight. Callers must ignore its
+ * result instead of writing it into the newly authenticated session.
+ */
+export class SessionChangedError extends Error {
+  constructor() {
+    super('The signed-in account changed before this request finished.')
+    this.name = 'SessionChangedError'
   }
 }
 
-export function setStoredAuthToken(token: string): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-export function clearStoredAuthToken(): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.removeItem(TOKEN_STORAGE_KEY)
-  } catch {
-    // Ignore storage errors
-  }
+export interface ApiRequestOptions extends RequestInit {
+  auth?: boolean
 }
 
 function extractErrorMessage(body: unknown, fallback: string): string {
@@ -74,30 +69,49 @@ function extractErrorDetail(body: unknown): unknown {
 
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {},
+  options: ApiRequestOptions = {},
 ): Promise<T> {
-  const token = getStoredAuthToken()
-  const headers = new Headers(options.headers)
+  const { auth = true, signal: callerSignal, ...requestOptions } = options
+  const session = getSessionSnapshot()
+  const token = auth ? session.token : null
+  const headers = new Headers(requestOptions.headers)
 
-  if (options.body && !headers.has('Content-Type')) {
+  if (requestOptions.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`)
   }
 
+  const requestController = new AbortController()
+  const abortRequest = () => requestController.abort()
+  if (callerSignal) {
+    if (callerSignal.aborted) requestController.abort()
+    else callerSignal.addEventListener('abort', abortRequest, { once: true })
+  }
+  const sessionSignal = getSessionAbortSignal(session.generation)
+  if (sessionSignal.aborted) requestController.abort()
+  else sessionSignal.addEventListener('abort', abortRequest, { once: true })
+
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
+      ...requestOptions,
       headers,
+      signal: requestController.signal,
     })
   } catch {
+    if (!isSessionCurrent(session.generation)) throw new SessionChangedError()
     throw new ApiError(
       0,
       'Could not connect. Check your connection and try again.',
     )
+  } finally {
+    callerSignal?.removeEventListener('abort', abortRequest)
+    sessionSignal.removeEventListener('abort', abortRequest)
   }
+
+  if (!isSessionCurrent(session.generation)) throw new SessionChangedError()
 
   if (response.status === 204) {
     return undefined as T
@@ -110,7 +124,12 @@ export async function apiRequest<T>(
     parsedBody = null
   }
 
+  if (!isSessionCurrent(session.generation)) throw new SessionChangedError()
+
   if (!response.ok) {
+    if (response.status === 401 && token) {
+      expireStoredAuthToken(session.generation)
+    }
     const message = extractErrorMessage(
       parsedBody,
       `Request failed with status ${response.status}`,

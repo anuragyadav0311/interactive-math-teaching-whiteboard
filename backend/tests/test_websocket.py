@@ -6,6 +6,15 @@ from api_helpers import join_with_invite, register_account
 from ws_helpers import issue_ticket, room_socket, receive_until_type as _receive_until_type, receive_json_within
 
 
+def _expect_disconnect(websocket, *, limit: int = 30) -> None:
+    try:
+        for _ in range(limit):
+            receive_json_within(websocket)
+    except WebSocketDisconnect:
+        return
+    raise AssertionError("socket delivered more frames instead of closing")
+
+
 def _register_user(
     client: TestClient,
     *,
@@ -277,3 +286,120 @@ def test_reconnect_snapshot_recovers_a_permission_granted_while_offline(
             assert update["payload"]["elements"] == [
                 {"id": "el_after", "type": "freedraw"}
             ]
+
+
+def test_logout_revokes_established_admitted_waiting_and_unused_tickets(client: TestClient) -> None:
+    host_id, host_token = _register_user(
+        client, name="Revoke Host", email="revoke_host@mathclass.edu", role="EDUCATOR"
+    )
+    admitted_id, admitted_token = _register_user(
+        client, name="Admitted", email="revoke_admitted@mathclass.edu", role="STUDENT"
+    )
+    waiting_id, waiting_token = _register_user(
+        client, name="Waiting", email="revoke_waiting@mathclass.edu", role="STUDENT"
+    )
+    host_headers = {"Authorization": f"Bearer {host_token}"}
+    admitted_headers = {"Authorization": f"Bearer {admitted_token}"}
+    waiting_headers = {"Authorization": f"Bearer {waiting_token}"}
+
+    room = client.post(
+        "/rooms", json={"name": "Revocation Room", "subject": "Algebra"}, headers=host_headers
+    ).json()
+    room_code = room["room_code"]
+    assert join_with_invite(client, room_code, host_headers, admitted_headers).status_code == 200
+    assert client.post(
+        f"/rooms/{room_code}/members/{admitted_id}/admit", headers=host_headers
+    ).status_code == 200
+    assert join_with_invite(client, room_code, host_headers, waiting_headers).status_code == 200
+    unused_ticket = issue_ticket(client, admitted_token)
+
+    with room_socket(client, room_code, host_token) as host_ws:
+        _receive_until_type(host_ws, "BOARD_SNAPSHOT")
+        with room_socket(client, room_code, admitted_token) as admitted_ws:
+            _receive_until_type(admitted_ws, "BOARD_SNAPSHOT")
+            with room_socket(client, room_code, waiting_token) as waiting_ws:
+                assert receive_json_within(waiting_ws)["type"] == "WAITING_STATUS"
+
+                logout = client.post("/auth/logout", headers=admitted_headers)
+                assert logout.status_code == 200
+                # The server closes the established socket; the client is not
+                # trusted to leave voluntarily.
+                _expect_disconnect(admitted_ws)
+                # Other members remain connected: the host's socket still
+                # answers heartbeats after the guest's logout.
+                host_ws.send_json({"type": "PING", "roomId": room_code, "payload": {}})
+                assert _receive_until_type(host_ws, "PONG")["type"] == "PONG"
+                assert client.get("/rooms", headers=admitted_headers).status_code == 401
+
+                # Waiting sockets are revoked too.
+                assert client.post("/auth/logout", headers=waiting_headers).status_code == 200
+                _expect_disconnect(waiting_ws)
+                assert admitted_id and waiting_id
+
+    # A ticket issued before logout cannot authenticate afterwards.
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect(f"/ws/rooms/{room_code}") as ws:
+            ws.send_json({"type": "AUTH", "ticket": unused_ticket})
+            receive_json_within(ws)
+
+
+def test_established_socket_revalidates_token_version_without_logout(client: TestClient, db_engine) -> None:
+    from sqlalchemy import update
+    from sqlalchemy.orm import Session
+
+    from app.database.models import User
+
+    host_id, host_token = _register_user(
+        client, name="Version Host", email="version_host@mathclass.edu", role="EDUCATOR"
+    )
+    room = client.post(
+        "/rooms",
+        json={"name": "Version Room", "subject": "Geometry"},
+        headers={"Authorization": f"Bearer {host_token}"},
+    ).json()
+    room_code = room["room_code"]
+
+    with room_socket(client, room_code, host_token) as host_ws:
+        _receive_until_type(host_ws, "BOARD_SNAPSHOT")
+        with Session(db_engine) as db:
+            db.execute(
+                update(User).where(User.id == host_id).values(token_version=User.token_version + 1)
+            )
+            db.commit()
+        host_ws.send_json({"type": "PING", "roomId": room_code, "payload": {}})
+        _expect_disconnect(host_ws)
+
+
+def test_established_socket_closes_when_jwt_expires(client: TestClient) -> None:
+    import time
+    from datetime import datetime, timedelta, timezone
+
+    import jwt
+
+    from app.core.config import settings
+
+    host_id, _ = _register_user(
+        client, name="Expiry Host", email="expiry_host@mathclass.edu", role="EDUCATOR"
+    )
+    now = datetime.now(timezone.utc)
+    short_token = jwt.encode(
+        {
+            "sub": host_id,
+            "ver": 0,
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(seconds=1)).timestamp()),
+        },
+        settings.jwt_secret_key,
+        algorithm=settings.jwt_algorithm,
+    )
+    room = client.post(
+        "/rooms",
+        json={"name": "Expiry Room", "subject": "Geometry"},
+        headers={"Authorization": f"Bearer {short_token}"},
+    ).json()
+    room_code = room["room_code"]
+
+    with room_socket(client, room_code, short_token) as host_ws:
+        _receive_until_type(host_ws, "BOARD_SNAPSHOT")
+        time.sleep(1.4)
+        _expect_disconnect(host_ws)

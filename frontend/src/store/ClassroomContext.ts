@@ -33,11 +33,20 @@ export interface LoginAccountInput {
   password: string
 }
 
+export type AuthState =
+  | 'loading'
+  | 'anonymous'
+  | 'authenticated'
+  | 'expired'
+  | 'error'
+
 export interface ClassroomContextValue {
   currentUser: UserSession
   rooms: ClassroomRoom[]
   isAuthenticated: boolean
   authReady: boolean
+  authState: AuthState
+  retryAuth: () => void
   getRoomByCode: (roomCode: string) => ClassroomRoom | undefined
   registerAccount: (input: RegisterAccountInput) => Promise<void>
   loginAccount: (input: LoginAccountInput) => Promise<void>

@@ -2,6 +2,7 @@ import type { UserSession } from '../types/classroom.ts'
 import {
   apiRequest,
   clearStoredAuthToken,
+  getStoredAuthToken,
   setStoredAuthToken,
 } from './api.ts'
 
@@ -55,6 +56,7 @@ export async function registerUser(input: {
   const data = await apiRequest<BackendAuthResponse>('/auth/register', {
     method: 'POST',
     body: JSON.stringify(input),
+    auth: false,
   })
   setStoredAuthToken(data.access_token)
   return toUserSession(data.user)
@@ -67,19 +69,23 @@ export async function loginUser(input: {
   const data = await apiRequest<BackendAuthResponse>('/auth/login', {
     method: 'POST',
     body: JSON.stringify(input),
+    auth: false,
   })
   setStoredAuthToken(data.access_token)
   return toUserSession(data.user)
 }
 
 export async function logoutUser(): Promise<boolean> {
+  const token = getStoredAuthToken()
   try {
     await apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST' })
     return true
   } catch {
     return false
   } finally {
-    clearStoredAuthToken()
+    // If another tab signed in while this request was in flight, that new
+    // session must survive the old tab's logout completion.
+    if (getStoredAuthToken() === token) clearStoredAuthToken()
   }
 }
 

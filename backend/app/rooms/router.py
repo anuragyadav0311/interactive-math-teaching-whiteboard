@@ -369,7 +369,7 @@ def update_room_policy(
     many people the new rule would not have let in, so the decision to remove
     anyone stays theirs.
     """
-    room = _find_room(db, room_id)
+    room = _lock_room(db, room_id)
     require_room_host(db, room, current_user)
     _refuse_unenforceable_policy(payload)
 
@@ -411,24 +411,24 @@ async def join_with_invitation(
         )
     )
     now = datetime.now(timezone.utc)
+    if invitation is None:
+        raise _invalid_invitation()
+    # Serialise regeneration/revocation and policy changes against admission.
+    # The invitation is re-read under the room lock so a link revoked while
+    # this request waited cannot still add a member.
+    room = _lock_room(db, invitation.room_id)
+    invitation = db.scalar(
+        select(RoomInvitation)
+        .execution_options(populate_existing=True)
+        .where(RoomInvitation.id == invitation.id)
+    )
     if (
         invitation is None
         or invitation.revoked_at is not None
         or _as_utc(invitation.expires_at) <= now
     ):
         raise _invalid_invitation()
-
-    room = db.scalar(
-        select(Room)
-        .options(
-            selectinload(Room.owner),
-            selectinload(Room.allowed_domains),
-            selectinload(Room.members).selectinload(RoomMember.user),
-        )
-        .execution_options(populate_existing=True)
-        .where(Room.id == invitation.room_id)
-    )
-    if room is None or not room.active:
+    if not room.active:
         raise _invalid_invitation()
 
     # A denial must outlive the member row it removed. Without this check the
@@ -546,17 +546,25 @@ def create_invitation(
     )
 
 
-def _lock_invitation_room(db: Session, identifier: str, user: User) -> Room:
+def _lock_room(db: Session, identifier: str) -> Room:
     # UPDATE takes a row lock on PostgreSQL and the write lock on SQLite.
-    # Both invite mutations read the current version only after acquiring it.
+    # Admission, invitation and policy decisions read state only after this lock.
     room_id = db.scalar(
         update(Room)
-        .where(Room.owner_id == user.id, or_(Room.id == identifier.strip(),
-                                            Room.room_code == identifier.strip().upper()))
+        .where(
+            or_(
+                Room.id == identifier.strip(),
+                Room.room_code == identifier.strip().upper(),
+            )
+        )
         .values(active=Room.active)
         .returning(Room.id)
     )
-    room = _find_room(db, room_id or identifier)
+    return _find_room(db, room_id or identifier)
+
+
+def _lock_invitation_room(db: Session, identifier: str, user: User) -> Room:
+    room = _lock_room(db, identifier)
     require_room_host(db, room, user)
     return room
 
@@ -663,7 +671,7 @@ async def deny_room_member(
     db: Session = Depends(get_db),
 ) -> Response:
     """Refuse a waiting participant and close their waiting-room socket."""
-    room = _find_room(db, room_id)
+    room = _lock_room(db, room_id)
     require_room_host(db, room, current_user)
 
     target = get_room_member(db, room.id, user_id)
@@ -732,7 +740,7 @@ async def admit_room_member(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RoomMemberResponse:
-    room = _find_room(db, room_id)
+    room = _lock_room(db, room_id)
     require_room_host(db, room, current_user)
 
     target = get_room_member(db, room.id, user_id)
@@ -793,7 +801,7 @@ async def admit_all_waiting_members(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RoomResponse:
-    room = _find_room(db, room_id)
+    room = _lock_room(db, room_id)
     require_room_host(db, room, current_user)
 
     admitted_ids: list[str] = []

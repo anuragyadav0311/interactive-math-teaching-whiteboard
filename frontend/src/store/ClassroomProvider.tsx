@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { ApiError, clearStoredAuthToken, getStoredAuthToken } from '../services/api.ts'
+import { ApiError, SessionChangedError } from '../services/api.ts'
 import {
   fetchCurrentUser,
   loginUser,
@@ -29,7 +29,13 @@ import {
 } from '../services/rooms.ts'
 import type { ClassroomRoom, UserSession } from '../types/classroom.ts'
 import {
+  getSessionSnapshot,
+  isSessionCurrent,
+  subscribeSession,
+} from '../services/session.ts'
+import {
   ClassroomContext,
+  type AuthState,
   type ClassroomContextValue,
   type CreateRoomInput,
   type JoinRoomInput,
@@ -58,10 +64,22 @@ import {
   type PresenceByRoom,
 } from './presence.ts'
 
+function initialAuthState(session: ReturnType<typeof getSessionSnapshot>): AuthState {
+  if (session.token) return 'loading'
+  return session.reason === 'expired' ? 'expired' : 'anonymous'
+}
+
 export function ClassroomProvider({ children }: { children: ReactNode }) {
+  const [initialSession] = useState(() => getSessionSnapshot())
   const [state, setState] = useState<ClassroomStoreState>(() => loadStoreState())
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [authReady, setAuthReady] = useState(() => !getStoredAuthToken())
+  const [sessionSnapshot, setSessionSnapshot] = useState(initialSession)
+  const [authState, setAuthState] = useState<AuthState>(() =>
+    initialAuthState(initialSession),
+  )
+  const [authAttempt, setAuthAttempt] = useState(0)
+  const isAuthenticated = authState === 'authenticated'
+  const authReady = authState !== 'loading'
+  const lastSessionRef = useRef(initialSession)
   const roomsRef = useRef(state.rooms)
   // Presence outlives any single roster fetch. It is deliberately not part of
   // `state`: it is transient, must never be written to localStorage, and must
@@ -78,36 +96,26 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     }
   }, [state, isAuthenticated])
 
-  useEffect(() => {
-    const token = getStoredAuthToken()
-    if (!token) return
-
-    let active = true
-    const roomsRequest = fetchMyRooms().catch(() => [])
-    Promise.all([fetchCurrentUser(), roomsRequest])
-      .then(([user, backendRooms]) => {
-        if (!active) return
-        setState({ currentUser: user, rooms: backendRooms })
-        setIsAuthenticated(true)
-      })
-      .catch((error: unknown) => {
-        if (!active) return
-        setIsAuthenticated(false)
-        // Only a credential the server actually rejected is thrown away. An
-        // aborted request (the page navigated mid-bootstrap), an offline laptop
-        // or a 5xx must not sign the teacher out on the next page.
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-          clearStoredAuthToken()
+  useEffect(
+    () =>
+      subscribeSession((snapshot) => {
+        const previous = lastSessionRef.current
+        if (snapshot.generation === previous.generation) return
+        lastSessionRef.current = snapshot
+        setSessionSnapshot(snapshot)
+        presenceRef.current = {}
+        if (!snapshot.token) {
+          setState(loadStoreState())
+          setAuthState(snapshot.reason === 'expired' ? 'expired' : 'anonymous')
+          return
         }
-      })
-      .finally(() => {
-        if (active) setAuthReady(true)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [])
+        // Never leave another account's rooms or membership visible while the
+        // new identity is being loaded.
+        setState(createInitialStoreState())
+        setAuthState('loading')
+      }),
+    [],
+  )
 
   // Single choke point for "roster data just entered state". Anything built from
   // an HTTP payload passes through here, so the API's `status: 'away'` can never
@@ -117,6 +125,48 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       reconcileRoomPresence(room, presenceRef.current),
     [],
   )
+
+  useEffect(() => {
+    const session = getSessionSnapshot()
+    if (!session.token) {
+      setAuthState(session.reason === 'expired' ? 'expired' : 'anonymous')
+      return
+    }
+    const generation = session.generation
+    let active = true
+    setAuthState('loading')
+
+    void fetchCurrentUser()
+      .then(async (user) => {
+        if (!active || !isSessionCurrent(generation)) return
+        const rooms = await fetchMyRooms().catch((error: unknown) => {
+          if (error instanceof SessionChangedError) throw error
+          // A failed room-list fetch must not replace the previous list with [].
+          return null
+        })
+        if (!active || !isSessionCurrent(generation)) return
+        setState((prev) => ({
+          currentUser: user,
+          rooms: rooms === null ? prev.rooms.map(reconcileRoom) : rooms.map(reconcileRoom),
+        }))
+        setAuthState('authenticated')
+      })
+      .catch((error: unknown) => {
+        if (!active || error instanceof SessionChangedError) return
+        if (!isSessionCurrent(generation)) return
+        setAuthState(
+          error instanceof ApiError && error.status === 401 ? 'expired' : 'error',
+        )
+      })
+
+    return () => {
+      active = false
+    }
+  }, [sessionSnapshot.generation, sessionSnapshot.token, authAttempt, reconcileRoom])
+
+  const retryAuth = useCallback(() => {
+    setAuthAttempt((attempt) => attempt + 1)
+  }, [])
 
   const upsertRoom = useCallback(
     (updatedRoom: ClassroomRoom) => {
@@ -165,9 +215,9 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const refreshRooms = useCallback(async () => {
     if (!isAuthenticated) return
-    const token = getStoredAuthToken()
+    const generation = getSessionSnapshot().generation
     const backendRooms = await fetchMyRooms()
-    if (token !== getStoredAuthToken()) return
+    if (!isSessionCurrent(generation)) throw new SessionChangedError()
     setState((prev) => ({
       ...prev,
       rooms: backendRooms.map(reconcileRoom),
@@ -177,6 +227,9 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
   const refreshRoom = useCallback(
     async (roomCode: string): Promise<ClassroomRoom | null> => {
       const normalized = normalizeRoomIdentifier(roomCode)
+      if (authState === 'loading') {
+        throw new ApiError(0, 'Still restoring your account. Try again in a moment.')
+      }
       if (!isAuthenticated) {
         return (
           roomsRef.current.find(
@@ -184,43 +237,59 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
           ) ?? null
         )
       }
+      const generation = getSessionSnapshot().generation
       const room = await fetchBackendRoom(normalized)
+      if (!isSessionCurrent(generation)) throw new SessionChangedError()
       upsertRoom(room)
       // Return the reconciled room, not the raw payload, so callers never read
       // the API's stale "away" statuses.
       return reconcileRoom(room)
     },
-    [isAuthenticated, reconcileRoom, upsertRoom],
+    [authState, isAuthenticated, reconcileRoom, upsertRoom],
   )
 
   const registerAccount = useCallback(async (input: RegisterAccountInput) => {
     const user = await registerUser(input)
-    const backendRooms = await fetchMyRooms().catch(() => [])
-    setState({ currentUser: user, rooms: backendRooms })
-    setIsAuthenticated(true)
-    setAuthReady(true)
-  }, [])
+    const generation = getSessionSnapshot().generation
+    const backendRooms = await fetchMyRooms().catch((error: unknown) => {
+      if (error instanceof SessionChangedError) throw error
+      return null
+    })
+    if (!isSessionCurrent(generation)) return
+    setState((prev) => ({
+      currentUser: user,
+      rooms: backendRooms === null ? prev.rooms.map(reconcileRoom) : backendRooms.map(reconcileRoom),
+    }))
+    setAuthState('authenticated')
+  }, [reconcileRoom])
 
   const loginAccount = useCallback(async (input: LoginAccountInput) => {
     const user = await loginUser(input)
-    const backendRooms = await fetchMyRooms().catch(() => [])
-    setState({ currentUser: user, rooms: backendRooms })
-    setIsAuthenticated(true)
-    setAuthReady(true)
-  }, [])
+    const generation = getSessionSnapshot().generation
+    const backendRooms = await fetchMyRooms().catch((error: unknown) => {
+      if (error instanceof SessionChangedError) throw error
+      return null
+    })
+    if (!isSessionCurrent(generation)) return
+    setState((prev) => ({
+      currentUser: user,
+      rooms: backendRooms === null ? prev.rooms.map(reconcileRoom) : backendRooms.map(reconcileRoom),
+    }))
+    setAuthState('authenticated')
+  }, [reconcileRoom])
 
   const refreshAccount = useCallback(async () => {
     if (!isAuthenticated) return
-    const token = getStoredAuthToken()
+    const generation = getSessionSnapshot().generation
     const user = await fetchCurrentUser()
-    if (token !== getStoredAuthToken()) return
+    if (!isSessionCurrent(generation)) return
     setState((prev) => prev.currentUser.id === user.id ? { ...prev, currentUser: user } : prev)
   }, [isAuthenticated])
 
   const updateProfileName = useCallback(async (name: string) => {
-    const token = getStoredAuthToken()
+    const generation = getSessionSnapshot().generation
     const user = await updateDisplayName(name)
-    if (token !== getStoredAuthToken()) return
+    if (!isSessionCurrent(generation)) return
     setState((prev) => prev.currentUser.id !== user.id ? prev : {
       currentUser: user,
       rooms: prev.rooms.map((room) => ({
@@ -235,10 +304,11 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
 
   const logoutAccount = useCallback(async () => {
     const signedOutEverywhere = await logoutUser()
-    setIsAuthenticated(false)
-    // Presence belongs to the socket session that just ended.
+    // A new sign-in in another tab during logout must not be erased here.
+    if (getSessionSnapshot().token !== null) return signedOutEverywhere
     presenceRef.current = {}
     setState(loadStoreState())
+    setAuthState('anonymous')
     return signedOutEverywhere
   }, [])
 
@@ -318,7 +388,14 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       // Backend joins use the invitation token; the offline demo path still
       // works on a local pseudo-code.
       if (isAuthenticated) {
-        const joined = await joinBackendRoom(extractInviteToken(input.roomCodeOrLink))
+        const token = extractInviteToken(input.roomCodeOrLink)
+        if (!token) {
+          throw new ApiError(
+            400,
+            'Room codes and room addresses are not invitations. Open the host’s invitation link instead.',
+          )
+        }
+        const joined = await joinBackendRoom(token)
         upsertRoom(joined)
         return { room: joined, createdStub: false }
       }
@@ -797,6 +874,8 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       rooms: state.rooms,
       isAuthenticated,
       authReady,
+      authState,
+      retryAuth,
       getRoomByCode,
       registerAccount,
       loginAccount,
@@ -830,6 +909,8 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       state.rooms,
       isAuthenticated,
       authReady,
+      authState,
+      retryAuth,
       getRoomByCode,
       registerAccount,
       loginAccount,

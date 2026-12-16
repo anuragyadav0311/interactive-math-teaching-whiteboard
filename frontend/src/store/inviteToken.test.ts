@@ -33,6 +33,13 @@ describe('extractInviteToken', () => {
   it('trims surrounding whitespace from pasted links', () => {
     expect(extractInviteToken('  /join/AbC123  ')).toBe('AbC123')
   })
+
+  it('refuses room codes, UUIDs and classroom URLs as invitation credentials', () => {
+    expect(extractInviteToken('MATH-401')).toBe('')
+    expect(extractInviteToken('/classroom/MATH-401')).toBe('')
+    expect(extractInviteToken('https://host.example/classroom/26bfd8ec-4e5f-46b1-b6a2-08b07684e20c')).toBe('')
+    expect(extractInviteToken('26bfd8ec-4e5f-46b1-b6a2-08b07684e20c')).toBe('')
+  })
 })
 
 describe('invite links round-trip', () => {

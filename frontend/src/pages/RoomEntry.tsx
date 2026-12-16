@@ -4,7 +4,8 @@ import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
 import { navigateTo } from '../router/routes.ts'
 import { ROUTE_PATHS } from '../router/routePaths.ts'
-import { extractInviteToken } from '../store/classroomStore.ts'
+import { ApiError } from '../services/api.ts'
+import { extractInviteToken, isRoomReferenceNotInvitation } from '../store/classroomStore.ts'
 import { parseDomainList } from '../store/joinPolicy.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 
@@ -15,6 +16,9 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
   const [restrict, setRestrict] = useState(false)
   const [domains, setDomains] = useState('')
   const [error, setError] = useState('')
+  const [errorKind, setErrorKind] = useState<
+    '' | 'network' | 'invitation' | 'session' | 'ended' | 'validation'
+  >('')
   const [busy, setBusy] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -50,14 +54,22 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
     event.preventDefault()
     if (!authReady || submitting.current) return
     setError('')
+    setErrorKind('')
     const cleaned = value.trim()
     if (creating && cleaned.length < 3) {
       setError('Enter a room name with at least 3 characters.')
+      setErrorKind('validation')
+      return
+    }
+    if (!creating && isRoomReferenceNotInvitation(cleaned)) {
+      setError('That is a room code or room address, not an invitation. Open the host’s invitation link instead.')
+      setErrorKind('invitation')
       return
     }
     const token = creating ? '' : extractInviteToken(cleaned)
     if (!creating && !/^[A-Za-z0-9_-]{8,200}$/.test(token)) {
       setError('Paste the invitation link shared by the host.')
+      setErrorKind('invitation')
       return
     }
     if (!isAuthenticated) {
@@ -67,6 +79,7 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
     }
     if (creating && restrict && allowedDomains.length === 0) {
       setError('Add at least one email domain.')
+      setErrorKind('validation')
       return
     }
 
@@ -82,7 +95,25 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
         : (await joinRoom({ roomCodeOrLink: token })).room
       navigateTo(`/classroom/${encodeURIComponent(room.roomCode)}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not open the room. Try again.')
+      if (cause instanceof ApiError) {
+        if (cause.status === 0) {
+          setErrorKind('network')
+          setError('Could not reach the classroom server. Check your connection and try again.')
+        } else if (cause.status === 401) {
+          setErrorKind('session')
+          setError('Your session expired. Sign in again to continue.')
+        } else if (cause.status === 404 && !creating) {
+          setErrorKind('invitation')
+          setError('This invitation link is invalid or has expired. Ask the host for a current link.')
+        } else if (cause.status === 409 && !creating) {
+          setErrorKind('ended')
+          setError(cause.message)
+        } else {
+          setError(cause.message || 'Could not open the room. Try again.')
+        }
+      } else {
+        setError(cause instanceof Error ? cause.message : 'Could not open the room. Try again.')
+      }
     } finally {
       submitting.current = false
       setBusy(false)
@@ -160,7 +191,11 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
                   </div> : null}
                 </fieldset>
               ) : null}
-              {error ? <p className="error-banner" role="alert">{error}</p> : null}
+              {error ? (
+                <p className="error-banner" role="alert" data-error-kind={errorKind || undefined}>
+                  {error}
+                </p>
+              ) : null}
               <div className="product-actions">
                 <button type="submit" className="btn btn-primary" disabled={busy}>
                   {busy ? (creating ? 'Creating…' : 'Joining…') : creating ? 'Create & Enter Room'

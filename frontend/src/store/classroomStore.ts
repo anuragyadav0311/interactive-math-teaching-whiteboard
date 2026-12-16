@@ -62,9 +62,19 @@ export function buildShareableRoomUrl(roomCode: string): string {
  * the token. Tokens are case-sensitive, so this deliberately does not normalise
  * them the way room codes are normalised.
  */
+export function isRoomReferenceNotInvitation(input: string): boolean {
+  const trimmed = input.trim()
+  return (
+    /^MATH-\d+$/i.test(trimmed) ||
+    UUID_PATTERN.test(trimmed) ||
+    /\/classroom\//i.test(trimmed)
+  )
+}
+
 export function extractInviteToken(input: string): string {
   const trimmed = input.trim()
-  const urlMatch = trimmed.match(/\/(?:join|classroom)\/([A-Za-z0-9_-]+)/i)
+  if (!trimmed || isRoomReferenceNotInvitation(trimmed)) return ''
+  const urlMatch = trimmed.match(/\/join\/([A-Za-z0-9_-]+)/i)
   return (urlMatch?.[1] ?? trimmed).trim()
 }
 

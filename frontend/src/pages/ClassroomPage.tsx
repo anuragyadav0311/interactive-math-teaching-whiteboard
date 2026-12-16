@@ -11,7 +11,6 @@ import {
   useId,
   useRef,
   useState,
-  type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
@@ -38,10 +37,9 @@ import {
   WhiteboardSyncController,
   type SceneElements,
 } from '../components/Whiteboard/whiteboardSync.ts'
-import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
 import { RouterLink } from '../router/Link.tsx'
-import { navigateTo } from '../router/routes.ts'
-import { getStoredAuthToken } from '../services/api.ts'
+import { ROUTE_PATHS, navigateTo } from '../router/routes.ts'
+import { ApiError, SessionChangedError, getStoredAuthToken } from '../services/api.ts'
 import {
   ClassroomWebSocketClient,
   type HandRequest,
@@ -89,7 +87,6 @@ import {
   resolveSnapshotGraphs,
 } from '../store/graphs.ts'
 import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
-import { Icon } from '../components/ui/Icon.tsx'
 import { withNextRevision } from '../graph3d/editorModel.ts'
 import type { SceneCamera } from '../graph3d/spec.ts'
 import type { Scene3DSpec } from '../graph3d/spec.ts'
@@ -287,9 +284,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     currentUser,
     isAuthenticated,
     authReady,
+    authState,
+    retryAuth,
     getRoomByCode,
     refreshRoom,
-    joinRoom,
     setParticipantWritePermission,
     setParticipantHighlightPermission,
     grantParticipantAccess,
@@ -341,7 +339,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
   const [endedByName, setEndedByName] = useState('')
   const [removedByName, setRemovedByName] = useState('')
-  const [guestName, setGuestName] = useState(currentUser.name)
+  const [roomLoadState, setRoomLoadState] = useState<
+    'idle' | 'loading' | 'ready' | 'not_found' | 'forbidden' | 'error'
+  >(() => (authState === 'loading' ? 'loading' : 'idle'))
+  const [roomLoadMessage, setRoomLoadMessage] = useState('')
+  const [roomRetryTick, setRoomRetryTick] = useState(0)
 
   /**
    * This client's own window on each 2D graph.
@@ -391,7 +393,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [cursors, setCursors] = useState<CursorMap>({})
   const [connectionStatus, setConnectionStatus] =
     useState<SocketConnectionStatus>('disconnected')
-  const [actionError, setActionError] = useState('')
 
 
   const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null)
@@ -568,7 +569,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }, [])
 
   const sidebarId = useId()
-  const joinForm = useAccessibleForm()
+
 
   const sidebarToggleRef = useRef<HTMLButtonElement | null>(null)
   const lastCursorSentRef = useRef(0)
@@ -1035,11 +1036,46 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
 
   useEffect(() => {
-    if (!authReady || !isAuthenticated) return
-    void refreshRoom(normalizedRoomId).catch(() => {
-      // Room may require explicit join first
-    })
-  }, [authReady, isAuthenticated, normalizedRoomId, refreshRoom])
+    if (authState === 'loading') {
+      setRoomLoadState('loading')
+      return
+    }
+    if (!isAuthenticated) {
+      setRoomLoadState('idle')
+      return
+    }
+    let active = true
+    setRoomLoadState('loading')
+    setRoomLoadMessage('')
+    void refreshRoom(normalizedRoomId)
+      .then((loaded) => {
+        if (!active) return
+        if (!loaded) {
+          setRoomLoadState('not_found')
+          return
+        }
+        setRoomLoadState('ready')
+      })
+      .catch((error: unknown) => {
+        if (!active || error instanceof SessionChangedError) return
+        if (error instanceof ApiError && error.status === 404) {
+          setRoomLoadState('not_found')
+          return
+        }
+        if (error instanceof ApiError && error.status === 403) {
+          setRoomLoadState('forbidden')
+          return
+        }
+        // Keep an already loaded room visible through a temporary failure.
+        setRoomLoadMessage(
+          error instanceof Error ? error.message : 'Could not load this room.',
+        )
+        setRoomLoadState('error')
+      })
+    return () => {
+      active = false
+    }
+  }, [authState, isAuthenticated, normalizedRoomId, refreshRoom, roomRetryTick])
 
   useEffect(() => {
     const token = getStoredAuthToken()
@@ -2991,39 +3027,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               <p className="eyebrow">Room {normalizedRoomId}</p>
               <h1>Removed from Room</h1>
               <p className="muted-copy">
-                You were removed from this session by {removedByName}. You can request to
-                rejoin and wait in the waiting room for host approval.
+                You were removed from this session by {removedByName}. Ask the host for a
+                current invitation link to request access again.
               </p>
             </div>
-            {actionError ? (
-              <p role="alert" className="error-banner">
-                {actionError}
-              </p>
-            ) : null}
             <div className="form-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  setActionError('')
-                  void joinRoom({
-                    roomCodeOrLink: room?.roomCode ?? normalizedRoomId,
-                    displayName: currentUser.name,
-                  })
-                    .then(() => {
-                      setRemovedByName('')
-                    })
-                    .catch((err) => {
-                      setActionError(
-                        err instanceof Error ? err.message : 'Unable to rejoin room.',
-                      )
-                    })
-                }}
-              >
-                Rejoin Waiting Room
-              </button>
-              <RouterLink to="/dashboard" className="btn btn-secondary">
+              <RouterLink to="/dashboard" className="btn btn-primary">
                 Back to Classrooms
+              </RouterLink>
+              <RouterLink to="/" className="btn btn-secondary">
+                Back to Home
               </RouterLink>
             </div>
           </section>
@@ -3032,27 +3045,25 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     )
   }
 
-  if (!room || !currentMember) {
-    const nameField = joinForm.getFieldProps(
-      'guestName',
-      'missing-room-name-hint',
-      'missing-room-name-error',
+  if (authState === 'loading' || (isAuthenticated && !room && roomLoadState === 'loading')) {
+    return (
+      <div className="page-shell">
+        <SiteHeader currentPage="dashboard" />
+        <main id="main-content" tabIndex={-1} className="page-main narrow-main">
+          <section className="card surface-card" role="status">
+            <div className="card-header">
+              <p className="eyebrow">Room {normalizedRoomId}</p>
+              <h1>Loading classroom</h1>
+              <p className="muted-copy">Restoring your account and checking room access…</p>
+            </div>
+          </section>
+        </main>
+      </div>
     )
+  }
 
-    const handleQuickEnter = async (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault()
-      setActionError('')
-      if (!isAuthenticated && !joinForm.validateFormOnSubmit(event.currentTarget)) return
-      try {
-        await joinRoom({
-          roomCodeOrLink: room?.roomCode ?? normalizedRoomId,
-          displayName: guestName,
-        })
-      } catch (err) {
-        setActionError(err instanceof Error ? err.message : 'Unable to enter room.')
-      }
-    }
-
+  if (authState === 'expired') {
+    const nextPath = `/classroom/${encodeURIComponent(normalizedRoomId)}`
     return (
       <div className="page-shell">
         <SiteHeader currentPage="dashboard" />
@@ -3060,70 +3071,154 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           <section className="card surface-card">
             <div className="card-header">
               <p className="eyebrow">Room {normalizedRoomId}</p>
-              <h1>Join Room {normalizedRoomId}</h1>
+              <h1>Your session expired</h1>
               <p className="muted-copy">
-                {isAuthenticated
-                  ? 'Request to enter this room. You will wait until the host admits you.'
-                  : 'Confirm your display name to enter the room preview.'}
+                Sign in again to return to this room. Your membership has not changed.
               </p>
             </div>
+            <div className="form-actions">
+              <RouterLink
+                to={`${ROUTE_PATHS.login}?next=${encodeURIComponent(nextPath)}`}
+                className="btn btn-primary"
+              >
+                Sign in again
+              </RouterLink>
+              <RouterLink to="/" className="btn btn-secondary">Back to Home</RouterLink>
+            </div>
+          </section>
+        </main>
+      </div>
+    )
+  }
 
-            {actionError ? (
-              <p role="alert" className="error-banner">
-                {actionError}
+  if (authState === 'error') {
+    return (
+      <div className="page-shell">
+        <SiteHeader currentPage="dashboard" />
+        <main id="main-content" tabIndex={-1} className="page-main narrow-main">
+          <section className="card surface-card">
+            <div className="card-header">
+              <p className="eyebrow">Room {normalizedRoomId}</p>
+              <h1>Could not verify your account</h1>
+              <p className="muted-copy">
+                The classroom server did not answer. Your room list has been kept and nothing was removed.
               </p>
-            ) : null}
+            </div>
+            <div className="form-actions">
+              <button type="button" className="btn btn-primary" onClick={retryAuth}>
+                Try again
+              </button>
+              <RouterLink to="/" className="btn btn-secondary">Back to Home</RouterLink>
+            </div>
+          </section>
+        </main>
+      </div>
+    )
+  }
 
-            <form
-              className="stacked-form"
-              onSubmit={(e) => void handleQuickEnter(e)}
-              noValidate
-            >
-              {!isAuthenticated ? (
-                <div className="field-group">
-                  <label htmlFor="missing-room-name">
-                    Your display name <span aria-hidden="true">*</span>
-                  </label>
-                  <span id="missing-room-name-hint" className="field-hint">
-                    Shown in the classroom roster.
-                  </span>
-                  <input
-                    id="missing-room-name"
-                    name="guestName"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={60}
-                    value={guestName}
-                    onChange={(e) => setGuestName(e.target.value)}
-                    data-missing-msg="Enter your name to enter the room."
-                    data-short-msg="Enter at least 2 characters."
-                    aria-invalid={nameField['aria-invalid']}
-                    aria-describedby={nameField['aria-describedby']}
-                    onBlur={nameField.onBlur}
-                    onInput={nameField.onInput}
-                    className={nameField.className}
-                  />
-                  {nameField.error ? (
-                    <p id="missing-room-name-error" className="field-error">
-                      <span className="field-error-icon">
-                        <Icon name="warning" size={14} title="Error" />
-                      </span>{' '}
-                      {nameField.error}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
+  if (!isAuthenticated && !room) {
+    const nextPath = `/classroom/${encodeURIComponent(normalizedRoomId)}`
+    return (
+      <div className="page-shell">
+        <SiteHeader currentPage="dashboard" />
+        <main id="main-content" tabIndex={-1} className="page-main narrow-main">
+          <section className="card surface-card">
+            <div className="card-header">
+              <p className="eyebrow">Room {normalizedRoomId}</p>
+              <h1>Sign in to open this room</h1>
+              <p className="muted-copy">
+                A room link is not an invitation. Sign in with the account that owns or was admitted to this room, or open the host’s invitation link.
+              </p>
+            </div>
+            <div className="form-actions">
+              <RouterLink
+                to={`${ROUTE_PATHS.login}?next=${encodeURIComponent(nextPath)}`}
+                className="btn btn-primary"
+              >
+                Sign in
+              </RouterLink>
+              <RouterLink to="/" className="btn btn-secondary">Back to Home</RouterLink>
+            </div>
+          </section>
+        </main>
+      </div>
+    )
+  }
 
+  if (!room && (roomLoadState === 'not_found' || roomLoadState === 'forbidden')) {
+    return (
+      <div className="page-shell">
+        <SiteHeader currentPage="dashboard" />
+        <main id="main-content" tabIndex={-1} className="page-main narrow-main">
+          <section className="card surface-card">
+            <div className="card-header">
+              <p className="eyebrow">Room {normalizedRoomId}</p>
+              <h1>{roomLoadState === 'forbidden' ? 'Room access denied' : 'Room not found'}</h1>
+              <p className="muted-copy">
+                {roomLoadState === 'forbidden'
+                  ? 'This account cannot open this classroom. Ask the host for an invitation or switch accounts.'
+                  : 'This classroom does not exist under this account, or the account has no membership here. Ask the host for a current invitation link.'}
+              </p>
+            </div>
+            <div className="form-actions">
+              <RouterLink to="/dashboard" className="btn btn-primary">Back to Classrooms</RouterLink>
+              <RouterLink to="/" className="btn btn-secondary">Back to Home</RouterLink>
+            </div>
+          </section>
+        </main>
+      </div>
+    )
+  }
+
+  if (!room && roomLoadState === 'error') {
+    return (
+      <div className="page-shell">
+        <SiteHeader currentPage="dashboard" />
+        <main id="main-content" tabIndex={-1} className="page-main narrow-main">
+          <section className="card surface-card">
+            <div className="card-header">
+              <p className="eyebrow">Room {normalizedRoomId}</p>
+              <h1>Could not load this room</h1>
+              <p role="alert" className="error-banner">
+                {roomLoadMessage || 'The classroom server did not answer. Try again.'}
+              </p>
+            </div>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setRoomRetryTick((tick) => tick + 1)}
+              >
+                Try again
+              </button>
+              <RouterLink to="/dashboard" className="btn btn-secondary">Back to Classrooms</RouterLink>
+            </div>
+          </section>
+        </main>
+      </div>
+    )
+  }
+
+  if (!room || !currentMember) {
+    return (
+      <div className="page-shell">
+        <SiteHeader currentPage="dashboard" />
+        <main id="main-content" tabIndex={-1} className="page-main narrow-main">
+          <section className="card surface-card" role="status">
+            <div className="card-header">
+              <p className="eyebrow">Room {normalizedRoomId}</p>
+              <h1>{room ? 'Not a member of this room' : 'Loading classroom'}</h1>
+              <p className="muted-copy">
+                {room
+                  ? 'This account is not a member of this classroom. Open the invitation link to request access.'
+                  : 'Checking your membership…'}
+              </p>
+            </div>
+            {room ? (
               <div className="form-actions">
-                <button type="submit" className="btn btn-primary">
-                  Request to Join Classroom
-                </button>
-                <RouterLink to="/" className="btn btn-secondary">
-                  Back to Home
-                </RouterLink>
+                <RouterLink to="/dashboard" className="btn btn-primary">Back to Classrooms</RouterLink>
               </div>
-            </form>
+            ) : null}
           </section>
         </main>
       </div>

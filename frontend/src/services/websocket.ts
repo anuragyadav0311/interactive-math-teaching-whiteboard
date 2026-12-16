@@ -404,12 +404,16 @@ export function buildClassroomWebSocketUrl(roomCode: string): string {
  * Exchange the bearer token for a short-lived, single-use socket ticket.
  * Throws `ApiError` when the session is no longer valid.
  */
-export async function requestWebSocketTicket(token: string): Promise<string> {
+export async function requestWebSocketTicket(
+  token: string,
+  signal?: AbortSignal,
+): Promise<string> {
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}/auth/ws-ticket`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
+      signal,
     })
   } catch {
     throw new ApiError(0, 'Cannot reach the classroom backend server.')
@@ -433,6 +437,8 @@ export async function requestWebSocketTicket(token: string): Promise<string> {
   return ticket
 }
 
+const AUTH_READY_TIMEOUT_MS = 15_000
+
 export class ClassroomWebSocketClient {
   private readonly roomCode: string
   private readonly token: string
@@ -442,7 +448,11 @@ export class ClassroomWebSocketClient {
   private reconnectAttempt = 0
   private reconnectTimer: number | null = null
   private heartbeatTimer: number | null = null
+  private readyTimer: number | null = null
   private awaitingPongSince: number | null = null
+  private ready = false
+  private connectionGeneration = 0
+  private ticketController: AbortController | null = null
 
   constructor(roomCode: string, token: string, handlers: ClassroomSocketHandlers) {
     this.roomCode = roomCode
@@ -457,14 +467,20 @@ export class ClassroomWebSocketClient {
 
   disconnect(): void {
     this.intentionallyClosed = true
+    this.connectionGeneration += 1
+    this.ready = false
+    this.ticketController?.abort()
+    this.ticketController = null
     this.stopHeartbeat()
+    this.clearReadyTimer()
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer)
       this.reconnectTimer = null
     }
     if (this.socket) {
-      this.socket.close(1000, 'Client left classroom')
+      const oldSocket = this.socket
       this.socket = null
+      oldSocket.close(1000, 'Client left classroom')
     }
     this.handlers.onStatusChange?.('disconnected')
   }
@@ -620,7 +636,7 @@ export class ClassroomWebSocketClient {
   }
 
   sendAnnotationCommand(payload: AnnotationCommand): boolean {
-    if (this.socket?.readyState !== WebSocket.OPEN) return false
+    if (!this.ready || this.socket?.readyState !== WebSocket.OPEN) return false
     this.send({ type: 'GRAPH_ANNOTATION_COMMAND', roomId: this.roomCode, payload })
     return true
   }
@@ -655,8 +671,20 @@ export class ClassroomWebSocketClient {
   }
 
   private send(data: Record<string, unknown>): void {
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+    if (this.ready && this.socket && this.socket.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify(data))
+    }
+  }
+
+  private isCurrent(generation: number, ws?: WebSocket): boolean {
+    if (this.intentionallyClosed || generation !== this.connectionGeneration) return false
+    return ws === undefined || this.socket === ws
+  }
+
+  private clearReadyTimer(): void {
+    if (this.readyTimer !== null) {
+      window.clearTimeout(this.readyTimer)
+      this.readyTimer = null
     }
   }
 
@@ -670,13 +698,27 @@ export class ClassroomWebSocketClient {
    */
   private async openSocketWithTicket(isReconnect: boolean): Promise<void> {
     if (this.intentionallyClosed) return
+    const generation = ++this.connectionGeneration
+    this.ready = false
+    this.ticketController?.abort()
+    const ticketController = new AbortController()
+    this.ticketController = ticketController
+    if (this.socket) {
+      const oldSocket = this.socket
+      this.socket = null
+      try {
+        oldSocket.close(1000, 'Replaced by a newer connection attempt')
+      } catch {
+        // Already closed.
+      }
+    }
     this.handlers.onStatusChange?.(isReconnect ? 'reconnecting' : 'connecting')
 
     let ticket: string
     try {
-      ticket = await requestWebSocketTicket(this.token)
+      ticket = await requestWebSocketTicket(this.token, ticketController.signal)
     } catch (error) {
-      if (this.intentionallyClosed) return
+      if (!this.isCurrent(generation)) return
       // A signed-out or forbidden session cannot be fixed by retrying.
       if (
         error instanceof ApiError &&
@@ -690,38 +732,61 @@ export class ClassroomWebSocketClient {
       return
     }
 
-    if (this.intentionallyClosed) return
+    if (!this.isCurrent(generation)) return
 
     const ws = new WebSocket(buildClassroomWebSocketUrl(this.roomCode))
     this.socket = ws
 
     ws.onopen = () => {
-      this.reconnectAttempt = 0
+      if (!this.isCurrent(generation, ws)) return
       // Must be the first frame on the wire: the server waits for it before
-      // doing anything else with this socket.
+      // doing anything else with this socket. onopen is not readiness; only
+      // CONNECTION_READY after server authentication reports connected.
       ws.send(JSON.stringify({ type: AUTH_FRAME_TYPE, ticket }))
-      this.handlers.onStatusChange?.('connected')
-      this.startHeartbeat(ws)
+      this.clearReadyTimer()
+      this.readyTimer = window.setTimeout(() => {
+        if (!this.isCurrent(generation, ws) || this.ready) return
+        this.dropDeadSocket(ws)
+      }, AUTH_READY_TIMEOUT_MS)
     }
 
     ws.onmessage = (messageEvent) => {
+      if (!this.isCurrent(generation, ws)) return
       try {
         const parsed = JSON.parse(String(messageEvent.data)) as ClassroomSocketEvent
-        if (parsed && typeof parsed.type === 'string') {
-          // Any server frame proves the link is alive, but only PONG is the
-          // explicit answer to our probe.
-          if (parsed.type === 'PONG') this.awaitingPongSince = null
-          this.handlers.onEvent(parsed)
+        if (!parsed || typeof parsed.type !== 'string') return
+        // The server sends BOARD_SNAPSHOT only after authenticating an admitted
+        // socket, and WAITING_STATUS only after authenticating a waiting one.
+        // Those first state frames — never onopen — prove acceptance.
+        if (
+          parsed.type === 'BOARD_SNAPSHOT' ||
+          parsed.type === 'WAITING_STATUS' ||
+          parsed.type === 'ADMISSION_DECISION'
+        ) {
+          if (parsed.roomId !== this.roomCode) return
+          this.ready = true
+          this.clearReadyTimer()
+          this.reconnectAttempt = 0
+          this.handlers.onStatusChange?.('connected')
+          this.startHeartbeat(ws, generation)
         }
+        if (!this.ready) return
+        if (parsed.type === 'PONG') this.awaitingPongSince = null
+        this.handlers.onEvent(parsed)
       } catch {
         // Ignore malformed non-JSON frames
       }
     }
 
     ws.onclose = (closeEvent) => {
+      if (generation !== this.connectionGeneration || this.socket !== ws) return
       this.stopHeartbeat()
-      if (this.socket === ws) {
-        this.socket = null
+      this.clearReadyTimer()
+      this.ready = false
+      this.socket = null
+      if (this.reconnectTimer !== null) {
+        window.clearTimeout(this.reconnectTimer)
+        this.reconnectTimer = null
       }
       // Do not retry normal close (1000) or policy/auth rejections (1008)
       if (
@@ -745,11 +810,17 @@ export class ClassroomWebSocketClient {
    * answer stops coming. Without this a half-open connection looks connected
    * forever while nothing is actually being delivered.
    */
-  private startHeartbeat(ws: WebSocket): void {
+  private startHeartbeat(ws: WebSocket, generation: number): void {
     this.stopHeartbeat()
     this.awaitingPongSince = null
     this.heartbeatTimer = window.setInterval(() => {
-      if (this.socket !== ws || ws.readyState !== WebSocket.OPEN) return
+      if (
+        !this.isCurrent(generation, ws) ||
+        !this.ready ||
+        ws.readyState !== WebSocket.OPEN
+      ) {
+        return
+      }
 
       if (isHeartbeatStale({ now: Date.now(), awaitingPongSince: this.awaitingPongSince })) {
         this.dropDeadSocket(ws)
@@ -775,8 +846,12 @@ export class ClassroomWebSocketClient {
    * `scheduleReconnect` is idempotent to absorb a late close event.
    */
   private dropDeadSocket(ws: WebSocket): void {
+    if (this.socket !== ws) return
     this.stopHeartbeat()
-    if (this.socket === ws) this.socket = null
+    this.clearReadyTimer()
+    this.connectionGeneration += 1
+    this.ready = false
+    this.socket = null
     try {
       ws.close(4001, 'Heartbeat timeout')
     } catch {

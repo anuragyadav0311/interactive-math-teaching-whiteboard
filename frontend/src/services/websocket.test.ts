@@ -1,4 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, SessionChangedError, apiRequest } from './api.ts'
+import {
+  clearStoredAuthToken,
+  getSessionSnapshot,
+  setStoredAuthToken,
+  subscribeSession,
+} from './session.ts'
 import {
   AUTH_FRAME_TYPE,
   ClassroomWebSocketClient,
@@ -46,6 +53,11 @@ class FakeWebSocket {
   drop(code: number): void {
     this.readyState = 3
     this.onclose?.({ code })
+  }
+
+  /** Simulate a server state frame after authentication. */
+  receive(frame: Record<string, unknown>): void {
+    this.onmessage?.({ data: JSON.stringify(frame) })
   }
 }
 
@@ -183,6 +195,222 @@ describe('ClassroomWebSocketClient handshake', () => {
   })
 })
 
+describe('authenticated connection readiness (B-13)', () => {
+  it('does not report connected on onopen before the authenticated state frame', async () => {
+    const statuses: string[] = []
+    const onEvent = vi.fn()
+    const client = new ClassroomWebSocketClient('MATH-401', JWT, {
+      onEvent,
+      onStatusChange: (status) => statuses.push(status),
+    })
+
+    client.connect()
+    await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1))
+    const socket = FakeWebSocket.instances[0]
+    socket.open()
+
+    expect(statuses.at(-1)).toBe('connecting')
+    expect(client.sendAnnotationCommand({} as never)).toBe(false)
+    socket.receive({
+      type: 'BOARD_SNAPSHOT',
+      roomId: 'MATH-401',
+      senderId: 'server',
+      payload: {},
+    })
+    expect(statuses.at(-1)).toBe('connected')
+    expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'BOARD_SNAPSHOT' }))
+    expect(client.sendAnnotationCommand({} as never)).toBe(true)
+  })
+
+  it('treats WAITING_STATUS as authenticated readiness for a waiting participant', async () => {
+    const statuses: string[] = []
+    const client = new ClassroomWebSocketClient('MATH-401', JWT, {
+      onEvent: vi.fn(),
+      onStatusChange: (status) => statuses.push(status),
+    })
+    client.connect()
+    await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1))
+    const socket = FakeWebSocket.instances[0]
+    socket.open()
+    expect(statuses.at(-1)).toBe('connecting')
+    socket.receive({
+      type: 'WAITING_STATUS',
+      roomId: 'MATH-401',
+      senderId: 'server',
+      payload: { status: 'WAITING' },
+    })
+    expect(statuses.at(-1)).toBe('connected')
+  })
+
+  it('ignores a delayed ticket and stale close events after disconnect or reconnect', async () => {
+    vi.useFakeTimers()
+    let resolveFirst: ((value: unknown) => void) | null = null
+    fetchMock
+      .mockImplementationOnce(
+        () => new Promise((resolve) => { resolveFirst = resolve }),
+      )
+      .mockResolvedValue(jsonResponse({ ticket: 'ticket-2', expires_in: 60 }))
+      .mockResolvedValue(jsonResponse({ ticket: 'ticket-3', expires_in: 60 }))
+    const statuses: string[] = []
+    const client = new ClassroomWebSocketClient('MATH-401', JWT, {
+      onEvent: vi.fn(),
+      onStatusChange: (status) => statuses.push(status),
+    })
+
+    client.connect()
+    client.disconnect()
+    resolveFirst?.(jsonResponse({ ticket: 'stale-ticket', expires_in: 60 }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(FakeWebSocket.instances).toHaveLength(0)
+    expect(statuses.at(-1)).toBe('disconnected')
+
+    client.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(FakeWebSocket.instances).toHaveLength(1)
+    const first = FakeWebSocket.instances[0]
+    first.open()
+    first.receive({
+      type: 'BOARD_SNAPSHOT',
+      roomId: 'MATH-401',
+      senderId: 'server',
+      payload: {},
+    })
+    first.drop(1006)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(FakeWebSocket.instances).toHaveLength(2)
+    const second = FakeWebSocket.instances[1]
+    second.open()
+
+    // Late callbacks from the first socket must not overwrite the new attempt.
+    first.onclose?.({ code: 1006 })
+    first.onmessage?.({ data: JSON.stringify({ type: 'PONG', roomId: 'MATH-401', senderId: 'server', payload: {} }) })
+    second.receive({
+      type: 'BOARD_SNAPSHOT',
+      roomId: 'MATH-401',
+      senderId: 'server',
+      payload: {},
+    })
+    expect(statuses.at(-1)).toBe('connected')
+    expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+
+  it('stops after an authentication rejection and does not retry a 1008 close', async () => {
+    vi.useFakeTimers()
+    const statuses: string[] = []
+    const client = new ClassroomWebSocketClient('MATH-401', JWT, {
+      onEvent: vi.fn(),
+      onStatusChange: (status) => statuses.push(status),
+    })
+    client.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    const socket = FakeWebSocket.instances[0]
+    socket.open()
+    socket.drop(1008)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(statuses.at(-1)).toBe('disconnected')
+    expect(FakeWebSocket.instances).toHaveLength(1)
+  })
+})
+
+class FakeStorageWindow {
+  readonly store = new Map<string, string>()
+  readonly listeners = new Map<string, Set<(event: { key: string | null }) => void>>()
+  readonly localStorage = {
+    getItem: (key: string) => this.store.get(key) ?? null,
+    setItem: (key: string, value: string) => { this.store.set(key, value) },
+    removeItem: (key: string) => { this.store.delete(key) },
+  }
+
+  addEventListener(type: string, listener: (event: { key: string | null }) => void): void {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set())
+    this.listeners.get(type)?.add(listener)
+  }
+
+  removeEventListener(type: string, listener: (event: { key: string | null }) => void): void {
+    this.listeners.get(type)?.delete(listener)
+  }
+
+  emitStorage(key: string | null): void {
+    for (const listener of this.listeners.get('storage') ?? []) listener({ key })
+  }
+}
+
+describe('shared session identity', () => {
+  const fakeWindow = new FakeStorageWindow()
+  beforeEach(() => {
+    vi.stubGlobal('window', fakeWindow)
+    vi.stubGlobal('BroadcastChannel', undefined)
+  })
+
+  it('replaces identity across tabs and rejects an in-flight response from the old account', async () => {
+    let resolveFetch: ((value: unknown) => void) | null = null
+    fetchMock.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveFetch = resolve }),
+    )
+    setStoredAuthToken('token-a')
+    const before = getSessionSnapshot()
+    const seen: number[] = []
+    const unsubscribe = subscribeSession((snapshot) => seen.push(snapshot.generation))
+    const pending = apiRequest('/auth/me')
+    await Promise.resolve()
+
+    setStoredAuthToken('token-b')
+    const after = getSessionSnapshot()
+    expect(after.token).toBe('token-b')
+    expect(after.generation).toBeGreaterThan(before.generation)
+    expect(seen).toContain(after.generation)
+    resolveFetch?.(jsonResponse({ id: 'old-account' }))
+    await expect(pending).rejects.toBeInstanceOf(SessionChangedError)
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'new-account' }))
+    await apiRequest('/auth/me')
+    const headers = fetchMock.mock.calls.at(-1)?.[1]?.headers as Headers
+    expect(headers.get('Authorization')).toBe('Bearer token-b')
+    unsubscribe()
+  })
+
+  it('adopts a storage event from another tab and aborts the old session signal', async () => {
+    setStoredAuthToken('token-a')
+    const oldSignal = getSessionSnapshot()
+    const abortSignal = (await import('./session.ts')).getSessionAbortSignal(oldSignal.generation)
+    fakeWindow.localStorage.setItem('math-classroom-auth-token-v1', 'token-remote')
+    fakeWindow.emitStorage('math-classroom-auth-token-v1')
+
+    const next = getSessionSnapshot()
+    expect(next.token).toBe('token-remote')
+    expect(next.generation).toBeGreaterThan(oldSignal.generation)
+    expect(abortSignal.aborted).toBe(true)
+  })
+
+  it('clears the session on an authenticated 401 but not on a 403', async () => {
+    setStoredAuthToken('token-401')
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'expired' }, 401))
+    await expect(apiRequest('/rooms')).rejects.toBeInstanceOf(ApiError)
+    expect(getSessionSnapshot().token).toBeNull()
+
+    setStoredAuthToken('token-403')
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'forbidden' }, 403))
+    await expect(apiRequest('/rooms/join')).rejects.toMatchObject({ status: 403 })
+    expect(getSessionSnapshot().token).toBe('token-403')
+    clearStoredAuthToken()
+  })
+
+  it('does not erase a newer authentication when an older request fails after replacement', async () => {
+    let resolveFetch: ((value: unknown) => void) | null = null
+    fetchMock.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveFetch = resolve }),
+    )
+    setStoredAuthToken('token-old')
+    const pending = apiRequest('/auth/me')
+    await Promise.resolve()
+    setStoredAuthToken('token-new')
+    resolveFetch?.(jsonResponse({ detail: 'expired' }, 401))
+    await expect(pending).rejects.toBeInstanceOf(SessionChangedError)
+    expect(getSessionSnapshot().token).toBe('token-new')
+    clearStoredAuthToken()
+  })
+})
+
 describe('media removal (Milestone 3)', () => {
   const REMOVED_EVENT_TYPES = [
     'AUDIO_STATE',
@@ -215,6 +443,12 @@ describe('media removal (Milestone 3)', () => {
 
     const socket = FakeWebSocket.instances[0]
     socket.open()
+    socket.receive({
+      type: 'BOARD_SNAPSHOT',
+      roomId: 'MATH-401',
+      senderId: 'server',
+      payload: {},
+    })
     socket.sent = [] // drop the AUTH frame
 
     client.sendBoardUpdate([{ id: 'el-1' }])

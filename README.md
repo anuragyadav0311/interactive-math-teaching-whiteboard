@@ -176,6 +176,18 @@ GPU-side measurements (frame times, picking latency, resolution sweep) are in [d
    share the invite link, wait to be admitted, then grant writing from the
    participant's row menu.
 
+   **One canonical local URL.** Use `http://localhost:5173` for every tab and
+   window on this machine. `http://localhost:5173` and
+   `http://127.0.0.1:5173` are different browser origins with separate
+   `localStorage` (and therefore separate sessions), so opening an invitation
+   link on the other hostname looks like a different account. The app keeps one
+   active account per origin and browser profile and synchronizes sign-out or
+   account replacement across ordinary tabs; a private window or a separate
+   browser profile is an independent session and is the supported way to test
+   two accounts at once. Invitation links use the origin shown in the host's
+   browser; set `VITE_INVITE_ORIGIN=http://localhost:5173` when you need links
+   to always carry that canonical origin.
+
 ---
 
 ### Local startup on macOS, Linux and Windows

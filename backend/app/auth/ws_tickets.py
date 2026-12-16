@@ -32,6 +32,7 @@ class TicketGrant:
     user_id: str
     token_version: int
     expires_at: float
+    session_expires_at: float
 
 
 class TicketStore:
@@ -46,13 +47,16 @@ class TicketStore:
         self._tickets: dict[str, TicketGrant] = {}
         self._lock = threading.Lock()
 
-    def issue(self, user_id: str, token_version: int) -> tuple[str, int]:
+    def issue(
+        self, user_id: str, token_version: int, session_expires_at: float
+    ) -> tuple[str, int]:
         ticket = secrets.token_urlsafe(32)
         now = time.monotonic()
         grant = TicketGrant(
             user_id=user_id,
             token_version=token_version,
             expires_at=now + TICKET_TTL_SECONDS,
+            session_expires_at=session_expires_at,
         )
         with self._lock:
             self._prune_locked(now)

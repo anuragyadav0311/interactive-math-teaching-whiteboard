@@ -70,3 +70,60 @@ def test_invitation_status_and_concurrent_host_actions(client, db_engine, caplog
     revoked = client.get(path, headers=headers).json()
     assert revoked["active"] is False and revoked["revoked_at"]
     assert client.post("/rooms/join", json={"token": fresh["token"]}, headers=_headers(guest)).status_code == 404
+
+
+def test_host_own_invite_and_admitted_member_reopen_keep_their_room_access(client):
+    host = register_account(client, email="own_invite_host@example.com", name="Host")
+    guest = register_account(client, email="own_invite_guest@example.com", name="Guest")
+    room = client.post("/rooms", json={"name": "Own Invite"}, headers=_headers(host)).json()
+    token = client.post(
+        f"/rooms/{room['id']}/invitations", headers=_headers(host)
+    ).json()["token"]
+
+    host_join = client.post("/rooms/join", json={"token": token}, headers=_headers(host))
+    assert host_join.status_code == 200
+    host_member = next(m for m in host_join.json()["members"] if m["user_id"] == host["user"]["id"])
+    assert host_member["admission_status"] == "ADMITTED"
+
+    guest_join = client.post("/rooms/join", json={"token": token}, headers=_headers(guest))
+    assert guest_join.status_code == 200
+    assert guest_join.json()["members"][0]["admission_status"] == "WAITING"
+    assert client.post(
+        f"/rooms/{room['id']}/members/{guest['user']['id']}/admit", headers=_headers(host)
+    ).status_code == 200
+
+    reopened = client.post("/rooms/join", json={"token": token}, headers=_headers(guest))
+    assert reopened.status_code == 200
+    assert reopened.json()["members"][0]["admission_status"] == "ADMITTED"
+    assert client.get(f"/rooms/{room['id']}", headers=_headers(guest)).status_code == 200
+
+
+def test_policy_update_and_admission_are_serialised_against_the_same_room(client, db_engine):
+    host = register_account(client, email="policy_race_host@example.com", name="Host")
+    guest = register_account(client, email="policy_race_guest@example.com", name="Guest")
+    room = client.post("/rooms", json={"name": "Policy Race"}, headers=_headers(host)).json()
+    token = client.post(
+        f"/rooms/{room['id']}/invitations", headers=_headers(host)
+    ).json()["token"]
+    assert client.post("/rooms/join", json={"token": token}, headers=_headers(guest)).status_code == 200
+
+    def deny_guest() -> int:
+        return client.delete(
+            f"/rooms/{room['id']}/members/{guest['user']['id']}", headers=_headers(host)
+        ).status_code
+
+    def restrict_policy() -> int:
+        return client.patch(
+            f"/rooms/{room['id']}/policy",
+            json={"join_domain_policy": "EMAIL_DOMAIN", "allowed_domains": ["school.example"]},
+            headers=_headers(host),
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as sessions:
+        results = list(sessions.map(lambda fn: fn(), [deny_guest, restrict_policy]))
+    # Both operations must complete cleanly instead of interleaving a stale
+    # member row with a new policy row.
+    assert all(code in (200, 204) for code in results), results
+    policy = client.get(f"/rooms/{room['id']}/policy", headers=_headers(host))
+    assert policy.status_code == 200
+    assert policy.json()["join_domain_policy"] == "EMAIL_DOMAIN"
