@@ -216,3 +216,28 @@ Evidence is recorded in `docs/audits/closure/m8-q2-collaboration-integrity.md`:
 - annotation operation replay/reuse tests in `backend/tests/test_graph_annotation_events.py`;
 - frontend ack-gated controller regressions in
   `frontend/src/components/Whiteboard/snapshotAuthority.test.ts`.
+
+## M8.Q3 — durability and termination additions
+
+| ID | Summary | Severity | Status | Batch | Verification |
+| --- | --- | --- | --- | --- | --- |
+| Q3-F01 (`B-05`, `B-06`) End session acknowledged a resolved flush, not a durable save; no freeze, retry or destructive discard | High | Fixed | M8.Q3 | see closure report |
+| Q3-F02 (`B-07`) Board labelled Saved while referenced image bytes were missing; uploads ran after the save | High | Fixed | M8.Q3 | see closure report |
+| Q3-F03 (`B-08`) Lesson files owner-only: admitted participants could not receive image bytes | High | Fixed | M8.Q3 | see closure report |
+| Q3-F04 (`B-09`) Orphan pruning could race a newer save and delete a referenced file | High | Fixed | M8.Q3 | see closure report |
+| Q3-F05 (`B-10`) Duplicate/interrupted uploads and quota races were non-deterministic; decoded dimensions unchecked | Medium | Fixed | M8.Q3 | see closure report |
+| Q3-F06 (`H-09` + related) Large boards could get a false Saved guarantee at pagehide; no unsaved warning for work keepalive cannot carry | Medium | Fixed | M8.Q3 | see closure report |
+| Q3-F07 (`B-11`, `B-12`) Slow sockets could hold room termination open; abandoned in-memory room content never released | Medium | Fixed | M8.Q3 | see closure report |
+
+Evidence is recorded in `docs/audits/closure/m8-q3-durability-and-termination.md`:
+- end-session lifecycle (prepare/confirm/cancel, freeze, retry, discard) in
+  `backend/tests/test_room_termination_q3.py`;
+- attachment commit/delivery/quota/duplicate/restart in
+  `backend/tests/test_attachment_delivery_q3.py`;
+- decoded-dimension limits, manifest-scoped pruning, staged TTL and legacy
+  hashes in `backend/tests/test_attachment_gc_q3.py`;
+- bounded termination and eviction safety in `backend/tests/test_room_memory_q3.py`;
+- save-outcome contract (`incomplete` state never labelled Saved) in
+  `frontend/src/store/lessonPersistence.test.ts`;
+- browser restore, delivery access matrix, PDF image presence and the
+  end-session dialog in `e2e/q3-durability.spec.mjs`.
