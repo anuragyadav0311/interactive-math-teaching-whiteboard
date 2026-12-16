@@ -121,13 +121,17 @@ curl -sS -X POST http://localhost:8000/auth/ws-ticket \
 - The owner-supplied `H-01…H-15`, `A-01…A-15`, `B-01…B-24` lists and 15 manual observations were
   not stored in the repository or `.mlai/attachments`; the defect register records the verified
   Q1 defects and named aliases (`B-04`, `B-13`) instead of inventing unmatched IDs.
-- No dedicated component test exists for the room-list-preservation branch in
-  `ClassroomProvider` (covered by source review and session-generation tests); no separate
-  RoomEntry unit test exists for network-vs-invitation error kinds (covered by e2e invalid-link
-  checks and tsc).
+- The two Q1 error cases previously covered only by source review and the invalid-link e2e
+  check are now pinned on the current source by the focused browser checks in §6:
+  `ClassroomProvider`'s room-list-preservation branch (a failed restore/room-list fetch keeps
+  previously cached rooms and offers Retry rather than an empty list) and `RoomEntry`'s
+  network-vs-invitation error distinction (`data-error-kind="network"` then
+  `data-error-kind="invitation"` for the same token). No DOM component unit test was added
+  because the frontend test stack has no DOM test environment installed; the browser suite
+  exercises the real components on the disposable stack.
 - Neon, Brevo, managed hosting, final branding and Milestone 9 remain deferred as instructed.
 - PostgreSQL/Docker gates were preserved in `.github/workflows/ci.yml`; verification of the
-  hosted PostgreSQL job depends on the pushed SHA (§5).
+  hosted PostgreSQL job depends on the pushed SHA and remains pending (§5).
 
 ## 5. Browser suite and hosted CI
 
@@ -140,6 +144,58 @@ curl -sS -X POST http://localhost:8000/auth/ws-ticket \
 - **First attempt note:** the earlier run with `M8_E2E_FRONTEND=preview` passed its initial 20
   hosting/policy checks then aborted with a dev-server Vite dependency-optimisation fetch error
   for `@excalidraw/excalidraw`; the clean default-mode rerun above completed all 309 checks.
-- **Hosted CI:** recorded below once the commit is pushed to
+- **Scope note (2026-12-17):** the 309/309 result above was recorded on
+  `67101b8f2b6b8d19f413328b9da6d92277da5ff2`, before `ead9c9b` changed HTTP/error
+  classification in `api.ts`/`ClassroomPage.tsx` and `2f2f3a4` completed the root pytest
+  layout. Per the Q1 follow-up scope the full 309-check suite was not rerun; the affected Q1
+  host/invite paths and error branches were re-verified on the current source in §6, and Q2's
+  current-source evidence (`709859f`: vitest 1727 passed, tsc 0 errors, lint 0 errors, build
+  passed, browser preview at 390 px and 1280 px on `/` and `/dashboard`) is reused rather than
+  duplicated.
+- **Hosted CI:** not independently verified for any Q1 or follow-up SHA; no credentials were
+  requested and no push was attempted in the follow-up. Recorded below once the commit is
+  pushed to
   `https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard.git`.
+
+## 6. Q1 verification follow-up (2026-12-17)
+
+**Source under test:** `709859f0a5f805ab335fe5f749661121d81be8de` (Q2 closure plus earlier
+commits; the focused test was committed as
+`0183d49c6269029ffe226daaf7832a060f84cb7b`). No application source was changed in this
+follow-up; Q2 and later changes were preserved.
+
+**Command:** `M8_E2E_ONLY=q1-error-paths node e2e/run.mjs` (from the clean tree at
+`0183d49c6269029ffe226daaf7832a060f84cb7b`; starts its own throwaway SQLite backend, Vite
+frontend and headless Chrome through `e2e/lib/stack.mjs`, registers its own disposable host
+account, and tears all of it down afterwards; the new `M8_E2E_ONLY` filter runs only this spec
+and leaves the default full-suite behavior unchanged).
+
+**Result:** `Browser suite: 15/15 checks passed`, exit 0 (15.7 s). The checks cover:
+
+- Disposable host account registers through the real registration form and reaches the
+  dashboard; the host creates one room through the real create-room form and the dashboard
+  lists it before the failure.
+- Temporary room-list failure (`GET /rooms` rejected at the fetch layer): the dashboard shows
+  the retryable rooms error state ("Could not load your rooms.", Retry offered) and does not
+  claim "No rooms yet"; 2 room-list requests failed. Clearing the failure and pressing Retry
+  restores the previously loaded room.
+- Cached-room retention (Q1-F03): a seeded store snapshot with a cached room (`MATH-…`) is
+  loaded with the restore `GET /rooms` failing; SPA navigation to `/classroom/<code>` keeps
+  the cached room visible without a reload ("Could not load this room" absent), proving the
+  failed fetch did not replace loaded rooms with `[]`.
+- Join page at `/join/<token>` for the signed-in host with a disposable token: with
+  `POST /rooms/join` rejected at the fetch layer the banner is `data-error-kind="network"`
+  ("Could not reach the classroom server. Check your connection and try again."); after
+  clearing the failure the same token gets the 404 invalid-invitation response with
+  `data-error-kind="invitation"` ("This invitation link is invalid or has expired. Ask the
+  host for a current link.") — distinct error kinds and messages.
+- Viewport fit (document horizontal overflow and every visible header/main/dialog control
+  within the viewport) at 1280 px for the room-list error state, dashboard list, host
+  invitation dialog, and retryable network banner; at 390 px for the dashboard list, host
+  invitation dialog, invalid-invitation banner, and retryable network banner.
+
+**Pending / not independently verified:** the owner-supplied `H-01…H-15`, `A-01…A-15`,
+`B-01…B-24` lists and 15 manual observations are still absent from the repository; hosted CI
+for the exact pushed SHA is still unverified; the PostgreSQL/Docker hosted gates remain
+pending. No credentials were requested and no push was attempted in this follow-up.
 
