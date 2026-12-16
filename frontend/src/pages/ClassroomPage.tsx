@@ -3338,7 +3338,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       flushLesson(),
       new Promise((resolve) => setTimeout(resolve, 2500)),
     ])
-    navigateTo('/dashboard')
+    navigateTo(ROUTE_PATHS.dashboard)
   }, [flushLesson])
 
   // Read at render time and carried into the export callback as a dependency:
@@ -3415,7 +3415,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               </p>
             </div>
             <div className="form-actions">
-              <RouterLink to="/dashboard" className="btn btn-primary">
+              <RouterLink to={ROUTE_PATHS.dashboard} className="btn btn-primary">
                 Back to Classrooms
               </RouterLink>
               <RouterLink to="/" className="btn btn-secondary">
@@ -3544,7 +3544,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               </p>
             </div>
             <div className="form-actions">
-              <RouterLink to="/dashboard" className="btn btn-primary">Back to Classrooms</RouterLink>
+              <RouterLink to={ROUTE_PATHS.dashboard} className="btn btn-primary">Back to Classrooms</RouterLink>
               <RouterLink to="/" className="btn btn-secondary">Back to Home</RouterLink>
             </div>
           </section>
@@ -3574,7 +3574,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               >
                 Try again
               </button>
-              <RouterLink to="/dashboard" className="btn btn-secondary">Back to Classrooms</RouterLink>
+              <RouterLink to={ROUTE_PATHS.dashboard} className="btn btn-secondary">Back to Classrooms</RouterLink>
             </div>
           </section>
         </main>
@@ -3599,7 +3599,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             </div>
             {room ? (
               <div className="form-actions">
-                <RouterLink to="/dashboard" className="btn btn-primary">Back to Classrooms</RouterLink>
+                <RouterLink to={ROUTE_PATHS.dashboard} className="btn btn-primary">Back to Classrooms</RouterLink>
               </div>
             ) : null}
           </section>
@@ -3624,7 +3624,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               </p>
             </div>
             <div className="form-actions">
-              <RouterLink to="/dashboard" className="btn btn-primary">
+              <RouterLink to={ROUTE_PATHS.dashboard} className="btn btn-primary">
                 Back to Classrooms
               </RouterLink>
               <RouterLink to="/" className="btn btn-secondary">
@@ -3681,7 +3681,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 className="btn btn-secondary"
                 onClick={() => {
                   void removeRoomMember(room.roomCode, currentUser.id).finally(() => {
-                    navigateTo('/dashboard')
+                    navigateTo(ROUTE_PATHS.dashboard)
                   })
                 }}
               >

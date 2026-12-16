@@ -111,6 +111,20 @@ describe('internal links', () => {
     expect(dead).toEqual([])
   })
 
+  it('keeps classroom dashboard links tied to the declared route constant', () => {
+    const literals: string[] = []
+    for (const relative of [
+      'pages/ClassroomPage.tsx',
+      'components/Classroom/ClassroomHeader.tsx',
+    ]) {
+      const source = readFileSync(join(SRC, relative), 'utf8')
+      if (/to="\/dashboard"|navigateTo\('\/dashboard'\)/.test(source)) {
+        literals.push(relative)
+      }
+    }
+    expect(literals).toEqual([])
+  })
+
   it('declares each static page address literally in one table', () => {
     const declared = new Set(ROUTE_DEFINITIONS.map((definition) => definition.path))
     for (const [name, path] of Object.entries(ROUTE_PATHS)) {
