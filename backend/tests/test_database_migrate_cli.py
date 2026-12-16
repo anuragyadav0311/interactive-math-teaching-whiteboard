@@ -41,7 +41,7 @@ def test_migrate_reaches_head_and_is_safe_to_repeat(bound_engine, capsys) -> Non
     assert cli.migrate() == 0
     second = capsys.readouterr().out
     # The second run has nothing to do, and says so rather than pretending.
-    assert "0007_verification_token_state -> 0007_verification_token_state" in second
+    assert "0008_room_lifecycle_and_file_commit -> 0008_room_lifecycle_and_file_commit" in second
 
 
 def test_migrate_never_prints_a_credential(bound_engine, capsys, monkeypatch) -> None:

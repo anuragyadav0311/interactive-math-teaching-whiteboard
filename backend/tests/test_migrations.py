@@ -28,7 +28,7 @@ from app.database.migrations import (
 )
 from app.database.models import Base
 
-HEAD = "0007_verification_token_state"
+HEAD = "0008_room_lifecycle_and_file_commit"
 
 LEGACY_ROWS = (
     "INSERT INTO users (id,name,email,password_hash,role,token_version,created_at)"

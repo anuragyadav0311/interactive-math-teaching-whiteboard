@@ -123,7 +123,27 @@ class RoomResponse(BaseModel):
     owner_id: str
     owner_name: str
     active: bool
+    status: str
     created_at: datetime
     members: list[RoomMemberResponse]
     join_domain_policy: JoinDomainPolicy = "OPEN"
     allowed_domains: list[str] = Field(default_factory=list)
+
+
+class EndRoomRequest(BaseModel):
+    """Body of ``POST /rooms/{id}/end/confirm`` (and the legacy ``/end``).
+
+    ``final_lesson`` is the host's authoritative last board: it is saved (with
+    the usual revision guard) and committed with the attachment manifest before
+    the room closes. ``discard_unsaved`` is the explicit destructive path for
+    ending without persisting what the host has in front of them. Sending
+    neither is refused when the room already has a durable lesson.
+    """
+
+    final_lesson: "LessonSaveRequest | None" = None
+    discard_unsaved: bool = False
+
+
+from app.lessons.schemas import LessonSaveRequest  # noqa: E402  (cycle-free: lessons.schemas imports no room module)
+
+EndRoomRequest.model_rebuild()

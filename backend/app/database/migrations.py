@@ -76,6 +76,12 @@ ANNOTATIONS_COLUMN = "graph_annotations_json"
 TOKEN_STATE_COLUMN = "status"
 TOKEN_STATE_INDEX = "uq_email_verification_tokens_active_user"
 
+# Added by 0008: the room lifecycle column and the attachment-commit columns.
+# Both groups are markers: seeing one without the other is a half-applied
+# migration.
+ROOM_LIFECYCLE_COLUMN = "status"
+FILE_COMMIT_COLUMNS = frozenset({"content_hash", "committed"})
+
 # Revisions that change data but no DDL. Their schema is indistinguishable from
 # the revision they follow, so detection cannot tell them apart and must not
 # report a mismatch when the recorded revision is one of these.
@@ -267,6 +273,26 @@ def detect_revision(engine: Engine) -> str | None:
             return "0005_email_verification_and_join_policy"
         if not _has_token_state(inspector):
             return "0006_graph_annotations"
+        file_commit_present = FILE_COMMIT_COLUMNS <= file_columns
+        lifecycle_present = ROOM_LIFECYCLE_COLUMN in room_columns
+        if file_commit_present and lifecycle_present:
+            return "0008_room_lifecycle_and_file_commit"
+        if file_commit_present or lifecycle_present:
+            raise SchemaMismatch(
+                "room lifecycle / attachment commit schema is partially migrated: "
+                + ", ".join(
+                    name
+                    for name, present in (
+                        (f"rooms.{ROOM_LIFECYCLE_COLUMN}", lifecycle_present),
+                        (
+                            "lesson_files." + ", ".join(sorted(FILE_COMMIT_COLUMNS)),
+                            file_commit_present,
+                        ),
+                    )
+                    if not present
+                )
+                + " missing"
+            )
         return "0007_verification_token_state"
 
     if ANNOTATIONS_COLUMN in lesson_columns:

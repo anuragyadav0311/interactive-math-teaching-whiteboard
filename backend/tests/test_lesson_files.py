@@ -14,6 +14,24 @@ from fastapi.testclient import TestClient
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
 from app.lessons import files
 
+
+def _padded_png(size: int) -> bytes:
+    """A PNG with a readable IHDR (1x1) padded to ``size`` bytes.
+
+    The quota tests only need a valid PNG header with declared dimensions; the
+    dimension check (M8.Q3) reads width/height from the IHDR chunk, so a bare
+    magic-prefix blob is no longer a well-formed upload.
+    """
+    header = (
+        b"\x89PNG\r\n\x1a\n"
+        + b"\x00\x00\x00\x0dIHDR"
+        + b"\x00\x00\x00\x01"
+        + b"\x00\x00\x00\x01"
+        + b"\x08\x06\x00\x00\x00\x00\x00\x00\x00"
+    )
+    return header + b"y" * (size - len(header))
+
+
 # A real 1x1 transparent PNG.
 PNG_1X1 = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
@@ -128,7 +146,7 @@ def test_the_per_lesson_ceiling_is_enforced(client: TestClient, monkeypatch) -> 
     _save(client, code, token, [])
 
     monkeypatch.setattr(files, "MAX_LESSON_FILE_BYTES", 200_000)
-    payload = b"\x89PNG\r\n\x1a\n" + b"y" * 120_000
+    payload = _padded_png(120_000)
     data_url = "data:image/png;base64," + base64.b64encode(payload).decode()
 
     assert _upload(client, code, token, "one", data_url).status_code == 201
@@ -150,12 +168,14 @@ def test_a_student_cannot_read_or_write_lesson_files(client: TestClient) -> None
         headers=auth_headers(token),
     )
 
-    assert (
-        client.get(
-            f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(student["access_token"])
-        ).status_code
-        == 403
+    # M8.Q3 / B-08: delivery is room-scoped, so an admitted member with view
+    # permission receives the referenced bytes; uploading still needs write
+    # permission (checked below) and managing the durable lesson stays owner-only.
+    download = client.get(
+        f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(student["access_token"])
     )
+    assert download.status_code == 200
+    assert download.content == PNG_1X1
     assert _upload(client, code, student["access_token"], "x").status_code == 403
 
     stranger = register_account(client, name="Out", email="files_stranger@mathclass.edu")

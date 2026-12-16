@@ -208,6 +208,11 @@ class LessonResponse(BaseModel):
     notes: str
     created_at: datetime
     updated_at: datetime | None
+    # Save-outcome contract (M8.Q3 / B-07): board file ids the saved manifest
+    # references but whose bytes are missing or still staged. Empty means the
+    # revision is complete and may be labelled Saved; anything else means the
+    # client must keep the save in `incomplete` and settle those files.
+    missing_file_ids: list[str] = Field(default_factory=list)
 
 
 class LessonSummary(BaseModel):

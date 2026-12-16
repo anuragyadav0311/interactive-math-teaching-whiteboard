@@ -29,6 +29,7 @@ from app.permissions.service import get_room_member, require_room_host
 # room endpoints (404 for an unknown room, id or code accepted).
 # Reuses the rooms module's lookup so a lesson request answers exactly like the
 # room endpoints (404 for an unknown room, id or code accepted).
+from app.rooms import lifecycle as room_lifecycle
 from app.rooms.router import _find_room
 
 router = APIRouter(tags=["lessons"])
@@ -47,6 +48,82 @@ def _require_owner(db: Session, room, user: User) -> None:
             detail="Classroom not found.",
         )
     require_room_host(db, room, user)
+
+
+def _require_lesson_read_access(db: Session, room, user: User):
+    """Host, or an admitted participant with view permission (B-08)."""
+    member = get_room_member(db, room.id, user.id)
+    if member is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Classroom not found.",
+        )
+    if room.owner_id == user.id:
+        return member
+    if member.admission_status != "ADMITTED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admission to this classroom is required.",
+        )
+    if not member.can_view:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to view this classroom.",
+        )
+    if room_lifecycle.room_status(room) == room_lifecycle.ENDED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "ROOM_ENDED", "message": "This session has ended."},
+        )
+    return member
+
+
+def _require_room_mutable(room) -> None:
+    """Management changes (rename/archive/duplicate/delete) wait for the room."""
+    error = room_lifecycle.lifecycle_error(room)
+    if error is not None:
+        raise error
+
+
+def _require_lesson_write_access(db: Session, room, user: User):
+    """Host, or an admitted participant with write permission (B-08).
+
+    Also enforces the session lifecycle boundary: once the host has prepared to
+    end the session, a participant cannot upload or associate image bytes any
+    more; the host keeps access because the final authoritative save and any
+    pending-image settlement run while the room is ENDING.
+    """
+    member = get_room_member(db, room.id, user.id)
+    if member is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Classroom not found.",
+        )
+    is_host = room.owner_id == user.id
+    state = room_lifecycle.room_status(room)
+    if state == room_lifecycle.ENDED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "ROOM_ENDED", "message": "This session has ended."},
+        )
+    if state == room_lifecycle.ENDING and not is_host:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "ROOM_ENDING", "message": "This session is ending."},
+        )
+    if is_host:
+        return member
+    if member.admission_status != "ADMITTED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admission to this classroom is required.",
+        )
+    if not member.can_write:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to add files to this classroom.",
+        )
+    return member
 
 
 @router.get("/lessons", response_model=list[LessonSummary])
@@ -99,19 +176,21 @@ def save_lesson(
     """
     room = _find_room(db, room_id)
     _require_owner(db, room, current_user)
+    if room_lifecycle.room_status(room) == room_lifecycle.ENDED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "ROOM_ENDED", "message": "This session has ended."},
+        )
 
     lesson = service.save_lesson(
         db, room, current_user.id, payload, default_title=room.name
-    )
-    # An image deleted from the board should not keep its bytes (or the quota).
-    files.prune_orphans(
-        db, lesson, files.referenced_file_ids([item.model_dump() for item in payload.elements])
     )
     audit(
         "lesson_saved",
         room_id=room.id,
         actor_id=current_user.id,
         revision=lesson.revision,
+        missing_file_count=len(getattr(lesson, "missing_file_ids", [])),
     )
     return LessonResponse(**service.to_response(lesson, room))
 
@@ -133,6 +212,7 @@ def duplicate_lesson(
     """
     room = _find_room(db, room_id)
     _require_owner(db, room, current_user)
+    _require_room_mutable(room)
     source = service.require_lesson(db, room)
 
     new_room, lesson = service.duplicate_lesson(db, source, room, current_user.id)
@@ -157,6 +237,7 @@ def rename_lesson(
 ) -> LessonResponse:
     room = _find_room(db, room_id)
     _require_owner(db, room, current_user)
+    _require_room_mutable(room)
     lesson = service.require_lesson(db, room)
 
     lesson = service.rename_lesson(db, lesson, payload.title)
@@ -174,6 +255,7 @@ def archive_lesson(
     """Hide or restore a lesson without destroying it."""
     room = _find_room(db, room_id)
     _require_owner(db, room, current_user)
+    _require_room_mutable(room)
     lesson = service.require_lesson(db, room)
 
     lesson = service.set_archived(db, lesson, payload.archived)
@@ -195,6 +277,7 @@ def delete_lesson(
     """Delete the saved lesson. The classroom itself is untouched."""
     room = _find_room(db, room_id)
     _require_owner(db, room, current_user)
+    _require_room_mutable(room)
     lesson = service.require_lesson(db, room)
 
     files.delete_files_for_lesson(db, lesson.id)
@@ -220,11 +303,11 @@ def upload_lesson_file(
     read or write a lesson, so they cannot upload to one either.
     """
     room = _find_room(db, room_id)
-    _require_owner(db, room, current_user)
-    lesson = service.require_lesson(db, room)
+    _require_lesson_write_access(db, room, current_user)
+    lesson = service.ensure_lesson(db, room)
 
     upload = files.parse_data_url(payload.file_id, payload.data_url)
-    record = files.put_file(db, lesson, payload.file_id, upload)
+    record, _created = files.put_file(db, lesson, payload.file_id, upload)
     audit(
         "lesson_file_stored",
         room_id=room.id,
@@ -248,11 +331,14 @@ def download_lesson_file(
 ) -> Response:
     """Return the bytes of one stored image.
 
-    A caller who is not the owner gets the same 404/403 the lesson itself gives,
-    so a file id cannot be used to probe another teacher's lesson.
+    Owner-only management stays owner-only (rename, archive, duplicate, delete),
+    while *delivery* is room-scoped (M8.Q3 / B-08): the host and any admitted
+    member with view permission can receive the bytes a board references, so
+    images work in every admitted client. Non-members and removed participants
+    get the same 404 as a missing room; admitted members without view get 403.
     """
     room = _find_room(db, room_id)
-    _require_owner(db, room, current_user)
+    _require_lesson_read_access(db, room, current_user)
     lesson = service.require_lesson(db, room)
 
     record = files.get_file(db, lesson.id, file_id)

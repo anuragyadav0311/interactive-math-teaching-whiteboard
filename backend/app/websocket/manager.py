@@ -2,8 +2,10 @@ import asyncio
 from collections import OrderedDict, defaultdict
 from collections.abc import Callable
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
+import time
 from typing import Any
 
 from fastapi import WebSocket, status
@@ -12,6 +14,16 @@ from fastapi import WebSocket, status
 # consumer. Long enough for a real client on a poor connection, short enough that
 # a stalled one cannot become the room's latency.
 DEFAULT_SEND_TIMEOUT_SECONDS = 5.0
+
+# How long room termination may wait for one socket to accept MEETING_ENDED and
+# the close frame. A stalled or disconnected participant must not hold the whole
+# room open, so the notify+close of every socket runs under this per-socket
+# bound and the whole teardown under one overall bound (M8.Q3 / B-11).
+DEFAULT_CLOSE_TIMEOUT_SECONDS = 2.0
+# How long an abandoned room's in-memory state stays resident before the idle
+# sweep considers it. Eviction additionally requires that a durable lesson copy
+# matches the live board, so unsaved work is never dropped (M8.Q3 / B-12).
+DEFAULT_IDLE_EVICTION_TTL_SECONDS = 300.0
 
 # Deleted object ids remembered per room, so a stale tab cannot create an object
 # the room already deleted. A real room holds far fewer objects than this; the cap
@@ -46,12 +58,33 @@ def _utc_iso_now() -> str:
 
 
 class RoomConnectionManager:
-    def __init__(self, *, send_timeout: float | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        send_timeout: float | None = None,
+        close_timeout: float | None = None,
+    ) -> None:
         # One lock per socket, so two broadcasts cannot interleave a half-written
         # frame on the same connection. Removed when the socket is.
         self._send_locks: dict[WebSocket, asyncio.Lock] = {}
         self._revoked_websockets: set[WebSocket] = set()
         self._send_timeout = send_timeout if send_timeout is not None else _send_timeout_seconds()
+        # Lifecycle mirror written by the rooms router (M8.Q3): room_id ->
+        # "ENDING" | "ENDED". A frame from a socket admitted before the host
+        # ended the session is refused against this registry; the database row
+        # is the cold-start authority and is checked on every connection.
+        self._closed_rooms: dict[str, str] = {}
+        self._close_timeout = (
+            close_timeout if close_timeout is not None else DEFAULT_CLOSE_TIMEOUT_SECONDS
+        )
+        # Durable-recovery bookkeeping (B-11/B-12): room_id -> canonical board
+        # signature of the last accepted lesson save, room_id -> monotonic instant
+        # the room became empty, and the sweep task that evicts abandoned rooms
+        # only when that signature matches the live board.
+        self._durable_board_signatures: dict[str, str] = {}
+        self._abandoned_since: dict[str, float] = {}
+        self._sweep_task: asyncio.Task | None = None
+        self.idle_eviction_ttl = DEFAULT_IDLE_EVICTION_TTL_SECONDS
         # Admitted sockets: room_id -> user_id -> active WebSocket connections
         self._rooms: dict[str, dict[str, set[WebSocket]]] = defaultdict(
             lambda: defaultdict(set)
@@ -130,12 +163,14 @@ class RoomConnectionManager:
         """
         self._revoked_websockets.discard(websocket)
         self._rooms[room_id][user_id].add(websocket)
+        self._abandoned_since.pop(room_id, None)
 
     async def connect_waiting(
         self, room_id: str, user_id: str, websocket: WebSocket
     ) -> None:
         self._revoked_websockets.discard(websocket)
         self._waiting[room_id][user_id].add(websocket)
+        self._abandoned_since.pop(room_id, None)
 
     def disconnect(self, room_id: str, user_id: str, websocket: WebSocket) -> bool:
         """Remove an admitted socket; return True if user has zero admitted sockets left."""
@@ -172,8 +207,103 @@ class RoomConnectionManager:
             room_users.pop(user_id, None)
             if len(room_users) == 0:
                 bucket.pop(room_id, None)
+                self._note_room_emptied(room_id)
             return True
         return False
+
+    def _note_room_emptied(self, room_id: str) -> None:
+        """Start the idle clock once a room has no admitted or waiting socket."""
+        if self._rooms.get(room_id) or self._waiting.get(room_id):
+            return
+        self._abandoned_since.setdefault(room_id, time.monotonic())
+        self._schedule_eviction_sweep()
+
+    def _schedule_eviction_sweep(self) -> None:
+        if self.idle_eviction_ttl <= 0:
+            return
+        if self._sweep_task is not None and not self._sweep_task.done():
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._sweep_task = loop.create_task(self._run_eviction_sweep())
+
+    async def _run_eviction_sweep(self) -> None:
+        try:
+            while self._abandoned_since:
+                earliest = min(self._abandoned_since.values())
+                delay = max(0.0, earliest + self.idle_eviction_ttl - time.monotonic())
+                await asyncio.sleep(delay)
+                self.evict_abandoned_rooms()
+        except asyncio.CancelledError:
+            raise
+
+    def mark_room_closed(self, room_id: str, state: str) -> None:
+        self._closed_rooms[room_id] = state
+
+    def reopen_room(self, room_id: str) -> None:
+        self._closed_rooms.pop(room_id, None)
+
+    def room_closed_state(self, room_id: str) -> str | None:
+        return self._closed_rooms.get(room_id)
+
+    @staticmethod
+    def board_signature(elements: list[dict[str, Any]]) -> str:
+        canonical = json.dumps(
+            elements, sort_keys=True, separators=(",", ":"), default=str
+        )
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    def record_durable_board(self, room_id: str, elements: list[dict[str, Any]]) -> str:
+        signature = self.board_signature(elements)
+        self._durable_board_signatures[room_id] = signature
+        return signature
+
+    def durable_board_signature(self, room_id: str) -> str | None:
+        return self._durable_board_signatures.get(room_id)
+
+    def room_can_be_evicted(self, room_id: str) -> bool:
+        """True only when dropping the room's live state cannot lose work.
+
+        The room must be empty, and either its live board matches the last
+        durably accepted lesson or the room never held any content worth
+        recovering. A room whose live board is ahead of the durable copy, or
+        that has no durable copy at all and holds content, stays resident.
+        """
+        if self._rooms.get(room_id) or self._waiting.get(room_id):
+            return False
+        live = self._snapshots.get(room_id) or []
+        durable = self._durable_board_signatures.get(room_id)
+        if durable is None:
+            return not (
+                live
+                or self._equations.get(room_id)
+                or self._graphs.get(room_id)
+                or self._graph_annotations.get(room_id)
+            )
+        return durable == self.board_signature(live)
+
+    def evict_abandoned_rooms(
+        self, *, now: float | None = None, ttl: float | None = None
+    ) -> list[str]:
+        """Drop in-memory state of rooms abandoned for at least ``ttl`` seconds.
+
+        Rooms holding unsaved work are kept and re-checked after another TTL;
+        memory pressure never overrides durable recovery.
+        """
+        current = time.monotonic() if now is None else now
+        window = self.idle_eviction_ttl if ttl is None else ttl
+        evicted: list[str] = []
+        for room_id, since in list(self._abandoned_since.items()):
+            if current - since < window:
+                continue
+            if not self.room_can_be_evicted(room_id):
+                self._abandoned_since[room_id] = current
+                continue
+            self.clear_room(room_id)
+            evicted.append(room_id)
+        return evicted
 
     def get_online_user_ids(self, room_id: str) -> list[str]:
         room_users = self._rooms.get(room_id)
@@ -667,29 +797,79 @@ class RoomConnectionManager:
         self._highlights.pop(room_id, None)
         self._waiting.pop(room_id, None)
         self._hands.pop(room_id, None)
+        # Mirrors a restart exactly, including the lifecycle memory and the
+        # recovery bookkeeping: nothing in-process survives ``clear_room``.
+        self._durable_board_signatures.pop(room_id, None)
+        self._abandoned_since.pop(room_id, None)
+        self._closed_rooms.pop(room_id, None)
 
-    async def close_room(self, room_id: str, message: dict[str, Any]) -> None:
+    async def close_room(
+        self,
+        room_id: str,
+        message: dict[str, Any],
+        *,
+        timeout: float | None = None,
+    ) -> None:
         """Notify and close every socket in a room, then release its state.
 
         Ending a session used to leave the board, equations, and highlights
         resident for the lifetime of the process, and left sockets
         open against a room that could no longer be joined. Both are fixed here:
         the room is torn down once, in one place.
+
+        Bounded (M8.Q3 / B-11): each socket gets a per-send timeout and one
+        gather step for accept+close; a slow or disconnected participant is
+        cancelled and detached rather than allowed to hold the room open
+        indefinitely. Sends to different sockets run concurrently so the
+        ordering (message before close) holds for every socket without one slow
+        consumer delaying the rest.
         """
-        for bucket, disconnect in (
-            (self._rooms, self.disconnect),
-            (self._waiting, self.disconnect_waiting),
-        ):
+        bound = self._close_timeout if timeout is None else timeout
+        targets: list[tuple[str, WebSocket, bool]] = []
+        for bucket, is_waiting in ((self._rooms, False), (self._waiting, True)):
             for user_id, sockets in list((bucket.get(room_id) or {}).items()):
                 for websocket in list(sockets):
-                    try:
-                        await websocket.send_json(message)
-                        await websocket.close(code=status.WS_1000_NORMAL_CLOSURE)
-                    except Exception:
-                        pass
-                    disconnect(room_id, user_id, websocket)
+                    targets.append((user_id, websocket, is_waiting))
+        # Detach from the broadcast sets before notifying: no other broadcast can
+        # interleave after MEETING_ENDED, and a slow consumer no longer receives
+        # room traffic while its final frame is pending.
+        for user_id, websocket, is_waiting in targets:
+            if is_waiting:
+                self.disconnect_waiting(room_id, user_id, websocket)
+            else:
+                self.disconnect(room_id, user_id, websocket)
+
+        async def _notify(websocket: WebSocket) -> None:
+            try:
+                await asyncio.wait_for(
+                    self._locked_send(websocket, message), timeout=bound
+                )
+            except Exception:
+                pass
+            try:
+                await asyncio.wait_for(
+                    websocket.close(code=status.WS_1000_NORMAL_CLOSURE), timeout=bound
+                )
+            except Exception:
+                pass
+
+        if targets:
+            tasks = {
+                asyncio.create_task(_notify(websocket))
+                for _user_id, websocket, _is_waiting in targets
+            }
+            _done, pending = await asyncio.wait(tasks, timeout=bound * 2 + 1)
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
 
         self.clear_room(room_id)
+
+    async def _locked_send(self, websocket: WebSocket, message: dict[str, Any]) -> None:
+        lock = self._send_locks.setdefault(websocket, asyncio.Lock())
+        async with lock:
+            await websocket.send_json(message)
 
     @staticmethod
     def serialized_size(value: Any) -> int:

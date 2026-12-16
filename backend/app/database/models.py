@@ -12,6 +12,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -78,6 +79,14 @@ class Room(Base):
     subject: Mapped[str] = mapped_column(String(80), nullable=False, default="Mathematics")
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Three-state lifecycle (M8.Q3): ACTIVE accepts work, ENDING means the host
+    # asked to end the session and the final durable save may still be in
+    # flight (mutations are refused, existing sockets stay connected so they
+    # can display the ending state), ENDED is terminal. ``active`` stays and
+    # means "not ENDED"; rows where the two disagree (active=False) are ENDED.
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="ACTIVE", server_default="ACTIVE"
+    )
     # Survives restarts and tells clients whether this room ever had board
     # content. Without it an empty in-memory snapshot is indistinguishable from
     # "the server lost the board", which is exactly the ambiguity we must not
@@ -303,6 +312,18 @@ class LessonFile(Base):
     mime_type: Mapped[str] = mapped_column(String(64), nullable=False)
     byte_size: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # SHA-256 of `content`, hex. Empty for rows written before M8.Q3: the upload
+    # path verifies those against the actual bytes instead of trusting the cache.
+    content_hash: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="", server_default=""
+    )
+    # Staged (False) bytes are not yet referenced by any accepted lesson save;
+    # committed (True) bytes are immutable. A staged row that is never committed
+    # is orphan storage reclaimable by the same pruning that drops unreferenced
+    # files.
+    committed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utc_now, nullable=False
     )

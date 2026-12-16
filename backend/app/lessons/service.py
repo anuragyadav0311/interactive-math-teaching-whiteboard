@@ -29,6 +29,7 @@ from app.graphs.validate import (
     utc_now_iso,
     validate_graph_collection,
 )
+from app.lessons import files as lesson_files
 from app.lessons.schemas import (
     ANNOTATIONS_SCHEMA_VERSION,
     CURRENT_LESSON_SCHEMA_VERSION,
@@ -46,6 +47,42 @@ def _utc_now() -> datetime:
 
 def load_lesson(db: Session, room_id: str) -> Lesson | None:
     return db.scalar(select(Lesson).where(Lesson.room_id == room_id))
+
+
+def ensure_lesson(db: Session, room: Room) -> Lesson:
+    """Return the room's lesson, creating an empty revision-0 anchor if needed.
+
+    Image staging (B-07) uploads bytes before the manifest that references them
+    is saved, and files are stored against a lesson row. A revision-0 anchor
+    holds only staged bytes; the first accepted save advances it to revision 1
+    exactly as before.
+    """
+    lesson = load_lesson(db, room.id)
+    if lesson is not None:
+        return lesson
+    created = Lesson(
+        room_id=room.id,
+        title=room.name,
+        created_by=room.owner_id,
+        schema_version=CURRENT_LESSON_SCHEMA_VERSION,
+        revision=0,
+        board_state_json="[]",
+        equations_json="[]",
+        graphs_json="[]",
+        graph_annotations_json="[]",
+        notes="",
+    )
+    db.add(created)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = load_lesson(db, room.id)
+        if existing is None:
+            raise
+        return existing
+    db.refresh(created)
+    return created
 
 
 def require_lesson(db: Session, room: Room) -> Lesson:
@@ -303,6 +340,9 @@ def save_lesson(
     stored_graphs = _json_list(lesson.graphs_json) if lesson is not None else []
     validate_payload(payload, stored_graphs=stored_graphs)
 
+    board_items = [item.model_dump() for item in payload.elements]
+    referenced_file_ids = lesson_files.referenced_file_ids(board_items)
+
     board_json = _dump_items(payload.elements)
     equations_json = _dump_items(payload.equations)
     graphs_json = _dump_graphs(
@@ -339,7 +379,13 @@ def save_lesson(
             updated_at=now,
         )
         db.add(created)
+        # Attachment completeness is decided inside the lesson's transaction
+        # (B-07): staged files this manifest references become committed with
+        # the row, and ids with no stored bytes are reported back instead of
+        # being silently accepted as durable.
         try:
+            db.flush()
+            missing = lesson_files.sync_attachments(db, created.id, referenced_file_ids)
             db.commit()
         except IntegrityError:
             # Another request created the lesson between our read and our insert.
@@ -347,6 +393,9 @@ def save_lesson(
             existing = load_lesson(db, room.id)
             raise _stale_conflict(existing.revision if existing is not None else 0)
         db.refresh(created)
+        created.missing_file_ids = missing  # type: ignore[attr-defined]
+        if not missing:
+            room_manager.record_durable_board(room.id, board_items)
         return created
 
     values: dict[str, Any] = {
@@ -383,6 +432,8 @@ def save_lesson(
         current = load_lesson(db, room.id)
         raise _stale_conflict(current.revision if current is not None else 0)
 
+    missing = lesson_files.sync_attachments(db, lesson.id, referenced_file_ids)
+
     try:
         db.commit()
     except Exception:
@@ -392,6 +443,13 @@ def save_lesson(
     db.expire_all()
     refreshed = load_lesson(db, room.id)
     assert refreshed is not None
+    refreshed.missing_file_ids = missing  # type: ignore[attr-defined]
+    if not missing:
+        # The durable copy now matches this board exactly: record the signature
+        # so the room's live state may be evicted when abandoned (B-12). An
+        # incomplete save deliberately leaves no signature, keeping the live
+        # work resident until the missing files are settled.
+        room_manager.record_durable_board(room.id, board_items)
     return refreshed
 
 
@@ -470,6 +528,8 @@ def duplicate_lesson(
                 mime_type=source_file.mime_type,
                 byte_size=source_file.byte_size,
                 content=source_file.content,
+                content_hash=source_file.content_hash,
+                committed=source_file.committed,
             )
         )
 
@@ -529,6 +589,7 @@ def to_response(lesson: Lesson, room: Room) -> dict[str, Any]:
         "notes": lesson.notes,
         "created_at": lesson.created_at,
         "updated_at": lesson.updated_at,
+        "missing_file_ids": list(getattr(lesson, "missing_file_ids", []) or []),
     }
 
 

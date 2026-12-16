@@ -21,6 +21,7 @@ from app.database.session import get_db
 from app.email.delivery import email_delivery_available
 from app.permissions.schemas import PermissionUpdateRequest
 from app.permissions.service import get_room_member, require_room_host
+from app.rooms import lifecycle
 from app.rooms import policy as room_policy
 from app.rooms.schemas import (
     CreateRoomRequest,
@@ -29,6 +30,7 @@ from app.rooms.schemas import (
     InvitationStatusResponse,
     JoinRoomRequest,
     RoomMemberResponse,
+    EndRoomRequest,
     RoomPolicyResponse,
     RoomPolicyUpdateRequest,
     RoomResponse,
@@ -129,6 +131,19 @@ def _find_room(db: Session, room_identifier: str) -> Room:
     return room
 
 
+def _lock_room(db: Session, room_identifier: str) -> Room:
+    """Load the room and take its write lock for the rest of the transaction.
+
+    One no-op UPDATE waits behind any concurrent lifecycle transition or lesson
+    save on the same row (row lock on Postgres, database write lock on SQLite),
+    so two end/cancel/prepare requests cannot interleave.
+    """
+    room = _find_room(db, room_identifier)
+    db.execute(update(Room).where(Room.id == room.id).values(active=Room.active))
+    db.expire(room)
+    return _find_room(db, room.id)
+
+
 def _to_member_response(
     member: RoomMember,
     *,
@@ -185,6 +200,7 @@ def _to_room_response(
         owner_id=room.owner_id,
         owner_name=room.owner.name if room.owner else "Educator",
         active=room.active,
+        status=lifecycle.room_status(room),
         created_at=room.created_at,
         members=[
             _to_member_response(m, viewer_is_host=viewer_is_host)
@@ -1109,15 +1125,21 @@ async def end_room_meeting(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RoomResponse:
+    """End the session (legacy one-shot form).
+
+    Kept for existing clients: marks the room ENDED, notifies and closes every
+    socket with the same bounded teardown the staged flow uses. New clients
+    should drive ``/end/prepare`` -> final save -> ``/end/confirm`` so the last
+    board revision is durable before the room closes.
+    """
     room = _find_room(db, room_id)
     require_room_host(db, room, current_user)
-
-    if room.active:
-        room.active = False
-        db.commit()
+    room.status = lifecycle.ENDED
+    room.active = False
+    db.commit()
 
     hydrated = _find_room(db, room.id)
-
+    room_manager.mark_room_closed(hydrated.id, lifecycle.ENDED)
     audit("meeting_ended", room_id=room.id, actor_id=current_user.id)
 
     ended_message = {
@@ -1128,8 +1150,195 @@ async def end_room_meeting(
             "endedBy": current_user.name,
         },
     }
-    # One teardown path for admitted and waiting sockets, and it releases the
-    # room's in-memory board, equations, and highlights. Leaving
-    # them resident leaked a room's worth of state per ended session.
+    # One bounded teardown path for admitted and waiting sockets; the slow
+    # consumer bound keeps one stalled socket from holding the room open.
+    await room_manager.close_room(hydrated.id, ended_message)
+    return _to_room_response(hydrated)
+
+
+@router.post("/{room_id}/end/prepare", response_model=RoomResponse)
+async def prepare_end_room(
+    room_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RoomResponse:
+    """Freeze the room: every mutation surface refuses new work from now on.
+
+    The host client then settles pending saves/uploads against the frozen room,
+    and either confirms the end or cancels it. An ENDING room can be re-prepared
+    (a retry after a failed final save), which is why this endpoint is
+    idempotent; only ENDED refuses, because that state is terminal.
+    """
+    room = _lock_room(db, room_id)
+    require_room_host(db, room, current_user)
+    if lifecycle.room_status(room) == lifecycle.ENDED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "ROOM_ENDED", "message": "This session has ended."},
+        )
+
+    room.status = lifecycle.ENDING
+    db.commit()
+    room_manager.mark_room_closed(room.id, lifecycle.ENDING)
+
+    hydrated = _find_room(db, room.id)
+    await room_manager.broadcast_to_room(
+        hydrated.id,
+        {
+            "type": "MEETING_ENDING",
+            "roomId": hydrated.room_code,
+            "senderId": "server",
+            "payload": {"endedBy": current_user.name},
+        },
+    )
+    audit("meeting_end_prepared", room_id=room.id, actor_id=current_user.id)
+    return _to_room_response(hydrated)
+
+
+@router.post("/{room_id}/end/cancel", response_model=RoomResponse)
+async def cancel_end_room(
+    room_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RoomResponse:
+    """Undo a prepared end: the room returns to ACTIVE and accepts work again."""
+    room = _lock_room(db, room_id)
+    require_room_host(db, room, current_user)
+    if lifecycle.room_status(room) == lifecycle.ENDED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "ROOM_ENDED", "message": "This session has ended."},
+        )
+
+    room.status = lifecycle.ACTIVE
+    db.commit()
+    room_manager.reopen_room(room.id)
+
+    hydrated = _find_room(db, room.id)
+    await room_manager.broadcast_to_room(
+        hydrated.id,
+        {
+            "type": "MEETING_END_CANCELLED",
+            "roomId": hydrated.room_code,
+            "senderId": "server",
+            "payload": {},
+        },
+    )
+    audit("meeting_end_cancelled", room_id=room.id, actor_id=current_user.id)
+    return _to_room_response(hydrated)
+
+
+@router.post("/{room_id}/end/confirm", response_model=RoomResponse)
+async def confirm_end_room(
+    room_id: str,
+    payload: EndRoomRequest | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RoomResponse:
+    """Close an ENDING room permanently after its final state is settled.
+
+    Deliberately host-only and *not* guarded by ``room_is_writable``: this is the
+    one call that must succeed after the final save, exactly so an ending room
+    can always be closed even though everything else refuses work.
+
+    Contract:
+    - ``final_lesson`` is saved here, in the same request that closes the room,
+      with the normal revision guard and attachment-completeness check. A
+      conflict or missing attachment leaves the room ENDING (not ENDED) so the
+      host can retry or cancel; nothing is lost.
+    - ``discard_unsaved`` is the explicit destructive path. Without either, a
+      room that already has a durable lesson is refused with UNSAVED_WORK.
+    - An ENDED room answers idempotently, which makes a retry after a dropped
+      response safe.
+    """
+    from app.lessons import files as lesson_files
+    from app.lessons import service as lesson_service
+
+    room = _lock_room(db, room_id)
+    require_room_host(db, room, current_user)
+
+    ended_message = {
+        "type": "MEETING_ENDED",
+        "roomId": room.room_code,
+        "senderId": current_user.id,
+        "payload": {"endedBy": current_user.name},
+    }
+
+    state = lifecycle.room_status(room)
+    if state == lifecycle.ENDED:
+        room_manager.mark_room_closed(room.id, lifecycle.ENDED)
+        await room_manager.close_room(room.id, ended_message)
+        return _to_room_response(room)
+
+    if state == lifecycle.ACTIVE:
+        room.status = lifecycle.ENDING
+        db.commit()
+        room_manager.mark_room_closed(room.id, lifecycle.ENDING)
+        room = _find_room(db, room.id)
+
+    final_lesson = payload.final_lesson if payload is not None else None
+    discard = bool(payload.discard_unsaved) if payload is not None else False
+
+    if final_lesson is not None:
+        items = [item.model_dump() for item in final_lesson.elements]
+        referenced = lesson_files.referenced_file_ids(items)
+        existing = lesson_service.load_lesson(db, room.id)
+        if existing is not None:
+            missing = lesson_files.missing_file_ids(db, existing.id, referenced)
+        else:
+            missing = sorted(referenced)
+        if missing:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "MISSING_ATTACHMENTS",
+                    "message": "Some images on the board have no stored bytes yet.",
+                    "missing_file_ids": missing,
+                },
+            )
+        saved = lesson_service.save_lesson(
+            db, room, current_user.id, final_lesson, default_title=room.name
+        )
+        missing_after = list(getattr(saved, "missing_file_ids", []) or [])
+        if missing_after:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "MISSING_ATTACHMENTS",
+                    "message": "Some images on the board have no stored bytes yet.",
+                    "missing_file_ids": missing_after,
+                },
+            )
+        audit(
+            "lesson_saved",
+            room_id=room.id,
+            actor_id=current_user.id,
+            revision=saved.revision,
+        )
+    elif not discard:
+        existing = lesson_service.load_lesson(db, room.id)
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "UNSAVED_WORK",
+                    "message": (
+                        "Send the final lesson or explicitly confirm discarding "
+                        "unsaved work before ending the session."
+                    ),
+                },
+            )
+
+    room = _lock_room(db, room.id)
+    if lifecycle.room_status(room) == lifecycle.ENDED:
+        return _to_room_response(room)
+    room.status = lifecycle.ENDED
+    room.active = False
+    db.commit()
+
+    hydrated = _find_room(db, room.id)
+    room_manager.mark_room_closed(hydrated.id, lifecycle.ENDED)
+    audit("meeting_ended", room_id=hydrated.id, actor_id=current_user.id)
+
     await room_manager.close_room(hydrated.id, ended_message)
     return _to_room_response(hydrated)

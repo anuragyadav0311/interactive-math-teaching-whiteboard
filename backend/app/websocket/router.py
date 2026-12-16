@@ -19,6 +19,7 @@ from app.core import limits
 from app.database.models import Room, RoomMember, User
 from app.database.session import get_db
 from app.equations.router import validate_latex_expression
+from app.rooms import lifecycle as room_lifecycle
 from app.graphs.annotations import (
     ScenePointer,
     annotation_target_error,
@@ -791,7 +792,11 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
             return
 
         room = _find_ws_room(db, room_id)
-        if room is None or not room.active:
+        if (
+            room is None
+            or not room.active
+            or room_lifecycle.room_status(room) != room_lifecycle.ACTIVE
+        ):
             await _reject_connection(websocket)
             return
 
@@ -1005,6 +1010,25 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         "senderId": "server",
                         "payload": {},
                     }
+                )
+                continue
+
+            # Lifecycle boundary (M8.Q3 / B-06): once the host has prepared to
+            # end the session, no connected client may change room state.
+            # BOARD_REQUEST stays readable so a late viewer can see what is
+            # frozen; everything else is refused before any handler runs.
+            closed_state = room_manager.room_closed_state(canonical_room_id)
+            if closed_state is not None and event_type != "BOARD_REQUEST":
+                ending = closed_state == room_lifecycle.ENDING
+                await _send_protocol_error(
+                    websocket,
+                    room_code,
+                    "ROOM_ENDING" if ending else "ROOM_ENDED",
+                    (
+                        "This session is ending."
+                        if ending
+                        else "This session has ended."
+                    ),
                 )
                 continue
 
