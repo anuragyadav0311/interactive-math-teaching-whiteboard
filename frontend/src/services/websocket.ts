@@ -79,6 +79,27 @@ export interface BoardUpdateEvent {
   payload: {
     elements: unknown[]
     version?: number
+    boardRevision?: number
+    operationId?: string | null
+    mode?: 'merge' | 'replace'
+    changedIds?: string[]
+  }
+}
+
+export interface BoardAckEvent {
+  type: 'BOARD_ACK'
+  roomId: string
+  senderId: string
+  payload: {
+    operationId?: string | null
+    boardRevision?: number
+    version?: number
+    applied?: boolean
+    duplicate?: boolean
+    mode?: 'merge' | 'replace'
+    changedIds?: string[]
+    conflictIds?: string[]
+    elements?: unknown[]
   }
 }
 
@@ -229,6 +250,10 @@ export interface GraphCreatedEvent {
   payload: {
     graph: GraphSpec
     graphRevision: number
+    /** Present on the originating socket's confirmation and duplicates. */
+    acknowledged?: boolean
+    duplicate?: boolean
+    operationId?: string
   }
 }
 
@@ -252,6 +277,8 @@ export interface GraphDeletedEvent {
     graphRevision: number
     /** Present only on the originating socket's confirmation. */
     acknowledged?: boolean
+    duplicate?: boolean
+    operationId?: string
     /** The server drops that graph's marks with it, so the collection moved too. */
     graphAnnotationRevision: number
   }
@@ -334,6 +361,9 @@ export interface SocketErrorEvent {
      * the only way it can tell which optimistic mark to take back.
      */
     annotationId?: string
+    /** Present on board errors when the rejected frame carried an operation id. */
+    operationId?: string | null
+    boardRevision?: number
   }
 }
 
@@ -347,6 +377,7 @@ export interface PongEvent {
 export type ClassroomSocketEvent =
   | BoardSnapshotEvent
   | BoardUpdateEvent
+  | BoardAckEvent
   | UserPresenceEvent
   | JoinLeaveRoomEvent
   | PermissionChangedEvent
@@ -485,11 +516,19 @@ export class ClassroomWebSocketClient {
     this.handlers.onStatusChange?.('disconnected')
   }
 
-  sendBoardUpdate(elements: unknown[]): void {
+  sendBoardUpdate(
+    elements: readonly unknown[],
+    options?: {
+      baseRevision?: number
+      operationId?: string
+      mode?: 'merge' | 'replace'
+      kind?: 'edit' | 'reconnect' | 'restore'
+    },
+  ): void {
     this.send({
       type: 'BOARD_UPDATE',
       roomId: this.roomCode,
-      payload: { elements },
+      payload: options ? { elements, ...options } : { elements },
     })
   }
 
@@ -561,14 +600,21 @@ export class ClassroomWebSocketClient {
     })
   }
 
-  sendGraphCreated(graph: GraphSpec | Scene3DSpec, restore = false): void {
+  sendGraphCreated(
+    graph: GraphSpec | Scene3DSpec,
+    restore = false,
+    operationId?: string,
+  ): void {
     this.send({
       type: 'GRAPH_CREATED',
       roomId: this.roomCode,
       // `restore` marks a local undo of a delete: the room deleted this id and
       // the author is deliberately bringing it back, so the server lifts its
       // tombstone. A stale tab publishing its copy never sets this.
-      payload: restore ? { graph, restore: true } : { graph },
+      payload: {
+        ...(restore ? { graph, restore: true } : { graph }),
+        ...(operationId ? { operationId } : {}),
+      },
     })
   }
 
@@ -584,11 +630,19 @@ export class ClassroomWebSocketClient {
     })
   }
 
-  sendGraphDeleted(graphId: string, baseRevision: number): void {
+  sendGraphDeleted(
+    graphId: string,
+    baseRevision: number,
+    operationId?: string,
+  ): void {
     this.send({
       type: 'GRAPH_DELETED',
       roomId: this.roomCode,
-      payload: { graphId, baseRevision },
+      payload: {
+        graphId,
+        baseRevision,
+        ...(operationId ? { operationId } : {}),
+      },
     })
   }
 

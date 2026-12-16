@@ -184,13 +184,16 @@ type PendingGraphAck = {
   baseRevision: number
   /** The revision the frame claimed; the optimistic copy sits at this + 1. */
   claim: number
+  /** Which lifecycle frame this is: retransmit the same frame with the same id. */
+  kind: 'update' | 'create' | 'delete'
+  restore?: boolean
   /** One retransmission only: a second timeout is a real failure, not jitter. */
   retransmitted: boolean
 }
 
 type GraphAckDeps = {
   pending: { current: Map<string, PendingGraphAck> }
-  send: (spec: GraphSpec | Scene3DSpec, baseRevision: number, operationId: string) => void
+  send: (entry: PendingGraphAck) => void
   /** Give up an unconfirmed optimistic revision claim for one graph. */
   onUnconfirmed: (graphId: string, baseRevision: number, claim: number) => void
 }
@@ -213,7 +216,7 @@ function expireGraphAck(operationId: string, deps: GraphAckDeps) {
       () => expireGraphAck(operationId, deps),
       GRAPH_ACK_TIMEOUT_MS,
     )
-    deps.send(entry.spec, entry.baseRevision, operationId)
+    deps.send(entry)
     return
   }
   deps.pending.current.delete(operationId)
@@ -234,6 +237,8 @@ function trackGraphAck(
     spec: GraphSpec | Scene3DSpec
     baseRevision: number
     claim: number
+    kind?: 'update' | 'create' | 'delete'
+    restore?: boolean
   },
   deps: GraphAckDeps,
 ) {
@@ -265,6 +270,8 @@ function trackGraphAck(
     spec: entry.spec,
     baseRevision: entry.baseRevision,
     claim: entry.claim,
+    kind: entry.kind ?? 'update',
+    restore: entry.restore,
     retransmitted: false,
   })
 }
@@ -527,19 +534,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * accumulating writes forever: the oldest pending write is dropped (its spec
    * stays in the graph list untouched) to make room for the newest.
    */
-  const pendingGraphAcksRef = useRef<Map<string, {
-    timer: number
-    graphId: string
-    operationId: string
-    sentAt: number
-    /** The exact frame that was sent, kept so a lost ack can be retransmitted. */
-    spec: GraphSpec | Scene3DSpec
-    baseRevision: number
-    /** The revision the frame claimed; the optimistic copy sits at this + 1. */
-    claim: number
-    /** One retransmission only: a second timeout is a real failure, not jitter. */
-    retransmitted: boolean
-  }>>(new Map())
+  const pendingGraphAcksRef = useRef<Map<string, PendingGraphAck>>(new Map())
 
   /**
    * Graphs whose last local write the server refused as stale. Kept until the
@@ -811,7 +806,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       if (deletedGraphIdsRef.current.has(graph.id)) continue
       if (publishedGraphIdsRef.current.has(graph.id)) continue
       publishedGraphIdsRef.current.add(graph.id)
-      wsClientRef.current?.sendGraphCreated(graph)
+      const operationId = crypto.randomUUID()
+      const revision = Math.max(1, graphRevisionOf(graph))
+      trackGraphAck(
+        operationId,
+        {
+          graphId: graph.id,
+          spec: graph,
+          baseRevision: revision - 1,
+          claim: revision,
+          kind: 'create',
+        },
+        graphAckDepsRef.current,
+      )
+      wsClientRef.current?.sendGraphCreated(graph, false, operationId)
     }
   }, [])
 
@@ -873,7 +881,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // Push the recovered board to the live room: students see it, and the
       // server stops reporting an empty board, which would otherwise look like
       // state loss on the next snapshot.
-      wsClientRef.current?.sendBoardUpdate([...scene.elements])
+      if (wsClientRef.current) {
+        syncController.requestReplacement(
+          [...scene.elements] as unknown as SceneElements,
+          syncController.getSnapshotRevision(),
+          (elementsToSend, meta) => {
+            wsClientRef.current?.sendBoardUpdate([...elementsToSend], meta)
+          },
+          'restore',
+        )
+      }
       // Equations live in their own server-side list, so elements alone leave
       // the live room equation-less. A client that later "keeps the live board"
       // would then save a copy with no equations and destroy the saved ones.
@@ -1240,6 +1257,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 excalidrawApiRef.current,
                 event.payload.elements as readonly { type?: string; fileId?: unknown }[],
               )
+              // A mutation that was outstanding when the socket dropped is
+              // retransmitted with the same operation id after the snapshot.
+              syncController.retransmitPending((pendingElements, meta) => {
+                wsClientRef.current?.sendBoardUpdate([...pendingElements], meta)
+              })
             }
           } else {
             pendingSnapshotRef.current = event.payload.elements
@@ -1257,12 +1279,55 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             syncController.applyRemoteElements(
               excalidrawApiRef.current,
               event.payload.elements,
+              {
+                live: true,
+                serverVersion: event.payload.boardRevision ?? event.payload.version,
+              },
             )
             const liveApi = excalidrawApiRef.current
             if (liveApi) {
               void hydrateLessonFiles(
                 liveApi,
                 event.payload.elements as readonly { type?: string; fileId?: unknown }[],
+              )
+            }
+          }
+          return
+        }
+
+        if (event.type === 'BOARD_ACK') {
+          const outcome = syncController.handleBoardAck(
+            excalidrawApiRef.current,
+            event.payload,
+            (pendingElements, meta) => {
+              wsClientRef.current?.sendBoardUpdate([...pendingElements], meta)
+            },
+          )
+          if (outcome.conflict) {
+            setDesync({
+              kind: 'conflict',
+              serverElements: [...outcome.conflict.serverElements],
+              serverVersion: outcome.conflict.serverRevision,
+            })
+            notify(
+              outcome.conflict.kind === 'conflict'
+                ? 'Another participant edited the same drawing. Choose which copy to keep.'
+                : outcome.conflict.message ?? 'The board change was not accepted.',
+              'rejected',
+            )
+            if (excalidrawApiRef.current && outcome.conflict.serverElements.length > 0) {
+              void hydrateLessonFiles(
+                excalidrawApiRef.current,
+                outcome.conflict.serverElements as readonly { type?: string; fileId?: unknown }[],
+              )
+            }
+          } else if (outcome.matched && outcome.applied) {
+            setDesync((current) => (current?.kind === 'conflict' ? null : current))
+            const ackElements = event.payload.elements
+            if (excalidrawApiRef.current && Array.isArray(ackElements)) {
+              void hydrateLessonFiles(
+                excalidrawApiRef.current,
+                ackElements as readonly { type?: string; fileId?: unknown }[],
               )
             }
           }
@@ -1331,12 +1396,25 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         if (event.type === 'GRAPH_CREATED' || event.type === 'GRAPH_UPDATED') {
           // `applyServerGraph` refuses an older revision, so a snapshot that
           // races a local edit cannot roll it back.
+          if (
+            event.type === 'GRAPH_CREATED' &&
+            event.payload.acknowledged &&
+            typeof event.payload.operationId === 'string'
+          ) {
+            const pending = pendingGraphAcksRef.current.get(
+              event.payload.operationId,
+            )
+            if (pending) {
+              window.clearTimeout(pending.timer)
+              pendingGraphAcksRef.current.delete(event.payload.operationId)
+            }
+          }
           adoptServerGraph(event.payload.graph)
           return
         }
 
         if (event.type === 'GRAPH_DELETED') {
-          const { graphId, acknowledged } = event.payload
+          const { graphId, acknowledged, operationId } = event.payload
           // Nothing about a deleted graph may be sent again.
           deletedGraphIdsRef.current.add(graphId)
           lastServerGraphRef.current.delete(graphId)
@@ -1351,6 +1429,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             lastCommittedGraphRef.current.delete(graphId)
             syncGraphHistoryView()
             setSelectedGraphId((current) => (current === graphId ? null : current))
+          }
+          if (typeof operationId === 'string') {
+            const pending = pendingGraphAcksRef.current.get(operationId)
+            if (pending) {
+              window.clearTimeout(pending.timer)
+              pendingGraphAcksRef.current.delete(operationId)
+            }
           }
           deletedAnnotationTargets.current.add(graphId)
           annotationHistory.current.removeGraph(graphId)
@@ -1544,9 +1629,49 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'ERROR') {
+          if (typeof event.payload.operationId === 'string') {
+            const pending = pendingGraphAcksRef.current.get(
+              event.payload.operationId,
+            )
+            if (pending) {
+              window.clearTimeout(pending.timer)
+              pendingGraphAcksRef.current.delete(event.payload.operationId)
+            }
+          }
           if (event.payload.annotationId) {
             publishedAnnotationIdsRef.current.delete(event.payload.annotationId)
             client.requestSnapshot()
+          }
+          const boardOperationId =
+            typeof event.payload.operationId === 'string' &&
+            typeof event.payload.boardRevision === 'number'
+              ? event.payload.operationId
+              : null
+          const pendingBoardMutation = syncController.getPendingMutation()
+          if (
+            boardOperationId !== null ||
+            (pendingBoardMutation !== null && event.payload.code === 'FORBIDDEN_WRITE')
+          ) {
+            const boardConflict = syncController.handleBoardReject(
+              event.payload.code,
+              event.payload.message,
+              boardOperationId,
+              typeof event.payload.boardRevision === 'number'
+                ? event.payload.boardRevision
+                : undefined,
+            )
+            if (boardConflict) {
+              setDesync({
+                kind: 'conflict',
+                serverElements: [...boardConflict.serverElements],
+                serverVersion: boardConflict.serverRevision,
+              })
+              notify(
+                event.payload.message || 'The board change was not accepted.',
+                'rejected',
+              )
+              return
+            }
           }
           // A duplicate publish is expected: a second tab, or a reconnect after a
           // restart, re-sends a graph the room already has. The graph is present
@@ -1813,8 +1938,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       syncController.scheduleLocalBroadcast(
         elements,
         canViewerWrite,
-        (latestElements) => {
-          wsClientRef.current?.sendBoardUpdate([...latestElements])
+        (latestElements, meta) => {
+          wsClientRef.current?.sendBoardUpdate([...latestElements], meta)
         },
       )
     },
@@ -2127,8 +2252,28 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const graphAckDepsRef = useRef<GraphAckDeps>({
     pending: pendingGraphAcksRef,
-    send: (spec, baseRevision, operationId) => {
-      wsClientRef.current?.sendGraphUpdated(spec, baseRevision, operationId)
+    send: (entry) => {
+      if (entry.kind === 'create') {
+        wsClientRef.current?.sendGraphCreated(
+          entry.spec,
+          entry.restore ?? false,
+          entry.operationId,
+        )
+        return
+      }
+      if (entry.kind === 'delete') {
+        wsClientRef.current?.sendGraphDeleted(
+          entry.graphId,
+          entry.baseRevision,
+          entry.operationId,
+        )
+        return
+      }
+      wsClientRef.current?.sendGraphUpdated(
+        entry.spec,
+        entry.baseRevision,
+        entry.operationId,
+      )
     },
     onUnconfirmed: (graphId, baseRevision, claim) => {
       const known = lastServerGraphRef.current.get(graphId)
@@ -2215,6 +2360,43 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       graphAckDepsRef.current,
     )
     wsClientRef.current?.sendGraphUpdated(next, baseRevision, operationId)
+  }
+
+  const sendTrackedGraphCreated = (
+    spec: GraphSpec | Scene3DSpec,
+    restore = false,
+  ) => {
+    const operationId = crypto.randomUUID()
+    const revision = Math.max(1, graphRevisionOf(spec))
+    trackGraphAck(
+      operationId,
+      {
+        graphId: spec.id,
+        spec,
+        baseRevision: revision - 1,
+        claim: revision,
+        kind: 'create',
+        restore,
+      },
+      graphAckDepsRef.current,
+    )
+    wsClientRef.current?.sendGraphCreated(spec, restore, operationId)
+  }
+
+  const sendTrackedGraphDeleted = (graphId: string, baseRevision: number) => {
+    const operationId = crypto.randomUUID()
+    trackGraphAck(
+      operationId,
+      {
+        graphId,
+        spec: lastServerGraphRef.current.get(graphId) as GraphSpec | Scene3DSpec,
+        baseRevision,
+        claim: baseRevision + 1,
+        kind: 'delete',
+      },
+      graphAckDepsRef.current,
+    )
+    wsClientRef.current?.sendGraphDeleted(graphId, baseRevision, operationId)
   }
 
   /**
@@ -2373,7 +2555,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // write says so and the room lifts its tombstone for this id.
       const restoringOwnDelete = deletedGraphIdsRef.current.has(spec.id)
       if (restoringOwnDelete) deletedGraphIdsRef.current.delete(spec.id)
-      if (isAuthenticated) wsClientRef.current?.sendGraphCreated(spec, restoringOwnDelete)
+      if (isAuthenticated) sendTrackedGraphCreated(spec, restoringOwnDelete)
       lastCommittedGraphRef.current.set(spec.id, spec)
       return
     }
@@ -2384,7 +2566,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     lastCommittedGraphRef.current.delete(action.graphId)
     setSelectedGraphId((selected) => (selected === action.graphId ? null : selected))
     if (isAuthenticated) {
-      wsClientRef.current?.sendGraphDeleted(action.graphId, current.meta?.revision ?? 0)
+      sendTrackedGraphDeleted(action.graphId, current.meta?.revision ?? 0)
     }
   }
 
@@ -2532,7 +2714,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       recordGraphEdit(spec.id, spec, 'edit graph')
     } else {
       setGraphs((prev) => applyCreatedGraph(prev, spec, currentUser.id))
-      if (isAuthenticated) wsClientRef.current?.sendGraphCreated(spec)
+      if (isAuthenticated) sendTrackedGraphCreated(spec)
       recordGraphEdit(spec.id, spec, 'add graph')
     }
     setIsGraphEditorOpen(false)
@@ -2549,7 +2731,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     setGraphs((prev) => removeGraph(prev, id))
     setSelectedGraphId(null)
     if (isAuthenticated) {
-      wsClientRef.current?.sendGraphDeleted(id, graphRevisionOf(existing))
+      sendTrackedGraphDeleted(id, graphRevisionOf(existing))
     }
   }
 
@@ -2612,7 +2794,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         },
       }
       setGraphs((prev) => applyCreatedGraph(prev, placed, currentUser.id))
-      if (isAuthenticated) wsClientRef.current?.sendGraphCreated(placed)
+      if (isAuthenticated) sendTrackedGraphCreated(placed)
       recordGraphEdit(placed.id, placed, 'add 3d graph')
       setSelectedGraphId(placed.id)
     }
@@ -2925,6 +3107,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!desync) return
     // Adopt the server's version too, otherwise the next snapshot is ordered
     // against a stale baseline and can be wrongly ignored as "older".
+    syncController.discardLocalChanges()
     syncController.forceApply(
       excalidrawApiRef.current,
       desync.serverElements,
@@ -2937,7 +3120,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const handleUploadLocalBoard = () => {
     const api = excalidrawApiRef.current
     if (!api || !wsClientRef.current || !canViewerWrite) return
-    wsClientRef.current.sendBoardUpdate([...api.getSceneElementsIncludingDeleted()])
+    syncController.requestReplacement(
+      api.getSceneElementsIncludingDeleted(),
+      desync?.serverVersion ?? Math.max(syncController.getAcceptedRevision(), 0),
+      (elementsToSend, meta) => {
+        wsClientRef.current?.sendBoardUpdate([...elementsToSend], meta)
+      },
+      'restore',
+    )
     // The live equation list is process-local too: recovery has to re-publish it
     // or the room stays equation-less after a restart.
     for (const equation of equationsRef.current) {

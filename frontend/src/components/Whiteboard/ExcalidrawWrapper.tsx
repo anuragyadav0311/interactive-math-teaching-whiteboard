@@ -535,7 +535,9 @@ export default function ExcalidrawWrapper({
                 }),
               })
               if (elements.length > 0) setHasContent(true)
-              onSceneChange?.(elements)
+              // Include deleted elements: a deletion is a versioned tombstone
+              // (isDeleted: true) that the server merges like any other edit.
+              onSceneChange?.(excalidrawAPI?.getSceneElementsIncludingDeleted() ?? elements)
             }}
             onPointerUpdate={(payload) => {
               onPointerUpdate?.(payload.pointer)

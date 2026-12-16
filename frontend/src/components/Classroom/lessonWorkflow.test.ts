@@ -79,8 +79,10 @@ describe('restoring a saved lesson', () => {
     expect(classroomPage).toContain('noteSnapshotContent(')
   })
 
-  it('re-seeds the live room from the restored board', () => {
-    expect(classroomPage).toContain('sendBoardUpdate([...scene.elements])')
+  it('re-seeds the live room from the restored board as an acknowledged replacement', () => {
+    expect(classroomPage).toContain('syncController.requestReplacement(')
+    expect(classroomPage).toContain("'restore'")
+    expect(classroomPage).toContain('sendBoardUpdate([...elementsToSend], meta)')
   })
 
   it('adopts the restored signature so the restore is not saved again', () => {
