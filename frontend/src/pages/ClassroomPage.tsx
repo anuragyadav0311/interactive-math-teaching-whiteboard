@@ -1155,7 +1155,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       }
       markRoomEnded(room.roomCode)
       setIsEndDialogOpen(false)
-      navigateTo('/dashboard')
+      navigateTo(ROUTE_PATHS.dashboard)
       return
     }
     const reason =
@@ -1191,7 +1191,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
     markRoomEnded(room.roomCode)
     setIsEndDialogOpen(false)
-    navigateTo('/dashboard')
+    navigateTo(ROUTE_PATHS.dashboard)
   }, [room, markRoomEnded, navigateTo])
 
   // Graph edits are board edits: they belong in the saved lesson too.
