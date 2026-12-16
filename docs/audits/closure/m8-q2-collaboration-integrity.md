@@ -108,6 +108,46 @@ granted). Local verification below is complete; push and exact-SHA hosted result
 
 ## 5. Open items
 
-- Push `main` to origin (blocked in sandbox) and verify the exact-SHA hosted CI run.
-- Browser e2e suite (`node e2e/run.mjs`) on this commit was not run locally; it remains for
-  the hosted workflow/next step once pushed.
+- Push `main` to origin (not attempted in this follow-up by instruction; blocked in sandbox).
+- Hosted CI for the exact SHA remains unverified; Safari manual verification remains separate.
+- Full `node e2e/run.mjs` was not rerun; only the focused suites below were run on the
+  current source.
+
+## 6. Browser verification follow-up (2026-12-17)
+
+Source under test: `c24c8ff040e8eed6212fdae9c05ea4a7b66511f0` (on top of Q2
+`8cd06e9`/`c883ddf` and the Q1 follow-up `bf4c9c4`). Two ordinary accounts registered
+through the real form on the disposable stack, one room joined by invite, admitted and
+granted write; no production data or servers reused.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Focused classroom sync spec | `M8_E2E_ONLY=q2-board-sync node e2e/run.mjs` | 11/11 PASS, exit 0 (`e2e/q2-board-sync.spec.mjs`) |
+| Existing annotation sync suite | `M8_E2E_ONLY=annotations node e2e/run.mjs` | 44/44 PASS, exit 0 |
+| Backend full suite (after fix) | `backend/.venv/bin/python -m pytest -q` | 1244 passed, 18 skipped, 8 warnings |
+| New regression test before fix | `backend/.venv/bin/python -m pytest -q backend/tests/test_multi_client.py -k excalidraw` | 1 failed (server rejected the real element) |
+| New regression test after fix | `backend/.venv/bin/python -m pytest -q backend/tests/test_multi_client.py` | 13 passed |
+
+The focused spec exercises, in a real browser: a participant native-board stroke synced
+to the host and acked with an `operationId`; a host native-board stroke synced to the
+participant; a graph added and edited in the UI (`GRAPH_CREATED`, `GRAPH_UPDATED`); an
+equation inserted in the UI (`EQUATION_CREATED`) rendered on the participant; a graph
+annotation drawn by the participant (`GRAPH_ANNOTATION_ADDED`) seen by the host; and an
+ordinary reconnect (participant socket closed with code 4000, its classroom reconnect
+temporarily refused while the host made offline edits, then the app's own retry timer
+reconnected). The reconnect snapshot carried all three strokes and both equations,
+showed the offline stroke on the participant, kept the participant's own stroke and
+annotation, and converged in place with no page reload.
+
+**Confirmed functional gap fixed in this follow-up.** Real Excalidraw elements carry
+`boundElements: null` until they are bound; the Q2 validator in
+`backend/app/websocket/board_sync.py` accepted only a list, so every real native-board
+edit was rejected with `INVALID_PAYLOAD` even though backend fixtures (built with
+`boundElements: []`) passed. The validator now accepts `null` (and still rejects
+malformed lists); `test_board_update_accepts_excalidraw_null_bound_elements` in
+`backend/tests/test_multi_client.py` pins the bug (fails before, passes after).
+
+Dashboard navigation is covered by the Q1 follow-up (`e2e/q1-error-paths.spec.mjs` and
+`docs/audits/closure/m8-q1-auth-room-lifecycle.md` §6) and was not re-run here.
+Frontend source was not changed in this follow-up, so the Q2 frontend unit/tsc/lint/build
+evidence at `709859f` carries over.
