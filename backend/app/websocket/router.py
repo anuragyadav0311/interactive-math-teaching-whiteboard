@@ -28,6 +28,15 @@ from app.graphs.annotations import (
     validate_annotation,
 )
 from app.graphs.grammar import GraphError
+from app.websocket.board_sync import (
+    BOARD_KINDS,
+    BOARD_MODES,
+    BoardSyncError,
+    board_operation_digest,
+    merge_board_elements,
+    parse_strict_json,
+    validate_board_elements,
+)
 from app.graph3d.schemas import SCENE_3D_KIND
 from app.graphs.schemas import GraphSpec, GraphView, spec_envelope
 from app.graphs.validate import (
@@ -215,6 +224,8 @@ async def _send_protocol_error(
     annotation_id: str | None = None,
     graph_id: str | None = None,
     equation_id: str | None = None,
+    operation_id: str | None = None,
+    details: dict[str, Any] | None = None,
 ) -> None:
     """Report a protocol problem without breaking the connection.
 
@@ -234,6 +245,11 @@ async def _send_protocol_error(
         payload["graphId"] = graph_id
     if equation_id is not None:
         payload["equationId"] = equation_id
+    if operation_id is not None:
+        payload["operationId"] = operation_id
+    if details:
+        for key, value in details.items():
+            payload.setdefault(key, value)
     try:
         await websocket.send_json(
             {
@@ -256,6 +272,31 @@ def _graph_operation_digest(raw_graph: Any) -> str:
     """
     encoded = json.dumps(
         raw_graph, sort_keys=True, separators=(",", ":"), default=str
+    ).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _parse_operation_id(payload: dict[str, Any]) -> tuple[bool, str | None]:
+    """Return (valid, operationId); absent or null means an unacknowledged frame."""
+    raw = payload.get("operationId")
+    if raw is None:
+        return True, None
+    if (
+        not isinstance(raw, str)
+        or not raw.strip()
+        or len(raw) > 128
+        or any(ord(char) < 32 or ord(char) == 127 for char in raw)
+    ):
+        return False, None
+    return True, raw
+
+
+def _lifecycle_digest(event: str, body: Any) -> str:
+    encoded = json.dumps(
+        {"event": event, "body": body},
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
     ).encode()
     return hashlib.sha256(encoded).hexdigest()
 
@@ -307,6 +348,8 @@ async def _reject_event(
     annotation_id: str | None = None,
     graph_id: str | None = None,
     equation_id: str | None = None,
+    operation_id: str | None = None,
+    details: dict[str, Any] | None = None,
 ) -> None:
     """Reject a frame and record safe metadata only.
 
@@ -329,6 +372,8 @@ async def _reject_event(
         annotation_id=annotation_id,
         graph_id=graph_id,
         equation_id=equation_id,
+        operation_id=operation_id,
+        details=details,
     )
 
 
@@ -912,8 +957,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
             ):
                 continue
             try:
-                raw_message = json.loads(raw_text)
-            except (TypeError, ValueError):
+                raw_message = parse_strict_json(raw_text)
+            except (TypeError, ValueError, RecursionError):
                 await _send_protocol_error(
                     websocket,
                     room_code,
@@ -931,7 +976,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 continue
 
             event_type = raw_message.get("type")
-            if event_type not in SUPPORTED_CLIENT_EVENTS:
+            if not isinstance(event_type, str) or event_type not in SUPPORTED_CLIENT_EVENTS:
                 await _send_protocol_error(
                     websocket,
                     room_code,
@@ -939,9 +984,18 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     "Unsupported event type.",
                 )
                 continue
-            payload = raw_message.get("payload")
-            if not isinstance(payload, dict):
-                payload = {}
+            raw_payload = raw_message.get("payload", {})
+            if raw_payload is None:
+                raw_payload = {}
+            if not isinstance(raw_payload, dict):
+                await _send_protocol_error(
+                    websocket,
+                    room_code,
+                    "INVALID_PAYLOAD",
+                    "Message payload must be a JSON object.",
+                )
+                continue
+            payload = raw_payload
 
             if event_type == "PING":
                 await websocket.send_json(
@@ -1026,48 +1080,118 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
-                elements = payload.get("elements")
-                if not isinstance(elements, list):
+                raw_operation_id = payload.get("operationId")
+                if raw_operation_id is None:
+                    operation_id = None
+                elif (
+                    isinstance(raw_operation_id, str)
+                    and raw_operation_id.strip()
+                    and len(raw_operation_id) <= limits.BOARD_MAX_ID_CHARS
+                    and not any(ord(char) < 32 for char in raw_operation_id)
+                ):
+                    operation_id = raw_operation_id
+                else:
                     await _reject_event(
                         websocket,
                         room_code,
                         code="INVALID_PAYLOAD",
-                        message="BOARD_UPDATE requires an elements list.",
+                        message="operationId must be a bounded, non-empty string.",
                         event="BOARD_UPDATE",
                         user_id=user_id,
                         room_id=canonical_room_id,
                     )
                     continue
 
-                # Structural validation before any mutation: a board update either
-                # applies in full or is refused, never partially applied.
-                if len(elements) > limits.BOARD_MAX_ELEMENTS:
+                raw_base_revision = payload.get("baseRevision")
+                if raw_base_revision is None:
+                    base_revision = None
+                elif (
+                    isinstance(raw_base_revision, int)
+                    and not isinstance(raw_base_revision, bool)
+                    and raw_base_revision >= 0
+                ):
+                    base_revision = raw_base_revision
+                else:
                     await _reject_event(
                         websocket,
                         room_code,
-                        code="BOARD_LIMIT_EXCEEDED",
-                        message=(
-                            f"Board exceeds the {limits.BOARD_MAX_ELEMENTS} element limit."
-                        ),
+                        code="INVALID_PAYLOAD",
+                        message="baseRevision must be a non-negative integer.",
                         event="BOARD_UPDATE",
                         user_id=user_id,
                         room_id=canonical_room_id,
-                        size_bytes=len(elements),
                     )
                     continue
 
-                if not all(
-                    isinstance(element, dict) and isinstance(element.get("id"), str)
-                    for element in elements
+                raw_mode = payload.get("mode")
+                if raw_mode is None:
+                    legacy = operation_id is None and base_revision is None
+                    mode = "replace" if legacy else "merge"
+                else:
+                    if not isinstance(raw_mode, str) or raw_mode not in BOARD_MODES:
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="INVALID_PAYLOAD",
+                            message="mode must be 'merge' or 'replace'.",
+                            event="BOARD_UPDATE",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                        )
+                        continue
+                    mode = raw_mode
+                    legacy = False
+
+                raw_kind = payload.get("kind")
+                if raw_kind is not None and (
+                    not isinstance(raw_kind, str) or raw_kind not in BOARD_KINDS
                 ):
                     await _reject_event(
                         websocket,
                         room_code,
                         code="INVALID_PAYLOAD",
-                        message="Every board element must be an object with a string id.",
+                        message="kind must be edit, reconnect or restore.",
                         event="BOARD_UPDATE",
                         user_id=user_id,
                         room_id=canonical_room_id,
+                    )
+                    continue
+
+                unknown_fields = set(payload) - {
+                    "elements",
+                    "operationId",
+                    "baseRevision",
+                    "mode",
+                    "kind",
+                }
+                if unknown_fields:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="BOARD_UPDATE contains an unsupported field.",
+                        event="BOARD_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                elements = payload.get("elements")
+                # Structural validation before any mutation: a malformed frame
+                # never changes the authoritative board.
+                try:
+                    validate_board_elements(elements)
+                except BoardSyncError as error:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code=error.code,
+                        message=error.message,
+                        event="BOARD_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        operation_id=operation_id,
+                        details={"boardRevision": room_manager.get_board_revision(canonical_room_id)},
                     )
                     continue
 
@@ -1082,44 +1206,222 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         user_id=user_id,
                         room_id=canonical_room_id,
                         size_bytes=board_bytes,
+                        operation_id=operation_id,
                     )
                     continue
 
-                prospective_bytes = room_manager.projected_state_bytes(
-                    canonical_room_id, board=elements
+                current_revision = room_manager.get_board_revision(canonical_room_id)
+                digest = board_operation_digest(
+                    elements,
+                    mode=mode,
+                    base_revision=base_revision,
+                    kind=raw_kind,
                 )
-                if prospective_bytes > limits.ROOM_SNAPSHOT_MAX_BYTES:
+                if operation_id is not None:
+                    previous = room_manager.get_board_operation(
+                        canonical_room_id, operation_id
+                    )
+                    if previous is not None:
+                        if previous.get("digest") != digest:
+                            await _reject_event(
+                                websocket,
+                                room_code,
+                                code="OPERATION_REUSED",
+                                message="operationId was already used for a different board update.",
+                                event="BOARD_UPDATE",
+                                user_id=user_id,
+                                room_id=canonical_room_id,
+                                operation_id=operation_id,
+                                details={"boardRevision": current_revision},
+                            )
+                            continue
+                        authoritative_elements, current_version = room_manager.get_snapshot(
+                            canonical_room_id
+                        )
+                        await websocket.send_json(
+                            {
+                                "type": "BOARD_ACK",
+                                "roomId": room_code,
+                                "senderId": "server",
+                                "payload": {
+                                    "operationId": operation_id,
+                                    "boardRevision": current_version,
+                                    "version": current_version,
+                                    "applied": bool(previous.get("applied", True)),
+                                    "duplicate": True,
+                                    "mode": previous.get("mode", mode),
+                                    "changedIds": [],
+                                    "conflictIds": list(previous.get("conflictIds", [])),
+                                    "elements": authoritative_elements,
+                                },
+                            }
+                        )
+                        continue
+
+                if base_revision is not None and base_revision > current_revision:
                     await _reject_event(
                         websocket,
                         room_code,
-                        code="ROOM_STATE_LIMIT_EXCEEDED",
-                        message="Room state limit reached. Remove some content to continue.",
+                        code="STALE_BOARD",
+                        message="baseRevision is ahead of the authoritative board.",
                         event="BOARD_UPDATE",
                         user_id=user_id,
                         room_id=canonical_room_id,
-                        size_bytes=prospective_bytes,
+                        operation_id=operation_id,
+                        details={"boardRevision": current_revision},
+                    )
+                    continue
+                if (
+                    mode == "replace"
+                    and base_revision is not None
+                    and base_revision != current_revision
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="STALE_BOARD",
+                        message="The board changed since baseRevision; refresh before replacing it.",
+                        event="BOARD_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        operation_id=operation_id,
+                        details={"boardRevision": current_revision},
                     )
                     continue
 
-                version = room_manager.update_snapshot(canonical_room_id, elements)
-                if elements and not had_content:
+                changed_ids: list[str] = []
+                conflict_ids: list[str] = []
+                if mode == "merge":
+                    current_elements, current_version = room_manager.get_snapshot(
+                        canonical_room_id
+                    )
+                    outcome = merge_board_elements(current_elements, elements)
+                    if len(outcome.elements) > limits.BOARD_MAX_ELEMENTS:
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="BOARD_LIMIT_EXCEEDED",
+                            message=(
+                                f"Board exceeds the {limits.BOARD_MAX_ELEMENTS} element limit."
+                            ),
+                            event="BOARD_UPDATE",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                            operation_id=operation_id,
+                            details={"boardRevision": current_version},
+                        )
+                        continue
+                    prospective_bytes = room_manager.projected_state_bytes(
+                        canonical_room_id, board=outcome.elements
+                    )
+                    if prospective_bytes > limits.ROOM_SNAPSHOT_MAX_BYTES:
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="ROOM_STATE_LIMIT_EXCEEDED",
+                            message="Room state limit reached. Remove some content to continue.",
+                            event="BOARD_UPDATE",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                            size_bytes=prospective_bytes,
+                            operation_id=operation_id,
+                            details={"boardRevision": current_version},
+                        )
+                        continue
+                    changed_ids = list(outcome.changed_ids)
+                    conflict_ids = list(outcome.conflict_ids)
+                    if changed_ids:
+                        version = room_manager.update_snapshot(
+                            canonical_room_id, outcome.elements
+                        )
+                    else:
+                        version = current_version
+                    authoritative_elements = (
+                        outcome.elements if changed_ids else current_elements
+                    )
+                    applied = not conflict_ids
+                else:
+                    prospective_bytes = room_manager.projected_state_bytes(
+                        canonical_room_id, board=elements
+                    )
+                    if prospective_bytes > limits.ROOM_SNAPSHOT_MAX_BYTES:
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="ROOM_STATE_LIMIT_EXCEEDED",
+                            message="Room state limit reached. Remove some content to continue.",
+                            event="BOARD_UPDATE",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                            size_bytes=prospective_bytes,
+                            operation_id=operation_id,
+                            details={"boardRevision": current_revision},
+                        )
+                        continue
+                    version = room_manager.update_snapshot(canonical_room_id, elements)
+                    authoritative_elements = elements
+                    changed_ids = [element["id"] for element in elements]
+                    applied = True
+
+                if operation_id is not None:
+                    room_manager.remember_board_operation(
+                        canonical_room_id,
+                        operation_id,
+                        {
+                            "digest": digest,
+                            "revision": version,
+                            "applied": applied,
+                            "mode": mode,
+                            "changedIds": changed_ids,
+                            "conflictIds": conflict_ids,
+                        },
+                    )
+
+                if authoritative_elements and not had_content:
                     # Record once that this room has held content, so a later
                     # restart reports a loss instead of "legitimately empty".
                     _mark_room_had_content(websocket, canonical_room_id)
                     had_content = True
-                await room_manager.broadcast_to_room(
-                    canonical_room_id,
-                    {
-                        "type": "BOARD_UPDATE",
-                        "roomId": room_code,
-                        "senderId": user_id,
-                        "payload": {
-                            "elements": elements,
-                            "version": version,
+
+                should_broadcast = mode == "replace" or bool(changed_ids)
+                if should_broadcast:
+                    await room_manager.broadcast_to_room(
+                        canonical_room_id,
+                        {
+                            "type": "BOARD_UPDATE",
+                            "roomId": room_code,
+                            "senderId": user_id,
+                            "payload": {
+                                "elements": authoritative_elements,
+                                "version": version,
+                                "boardRevision": version,
+                                "operationId": operation_id,
+                                "mode": mode,
+                                "changedIds": changed_ids,
+                            },
                         },
-                    },
-                    exclude_websocket=websocket,
-                )
+                        exclude_websocket=websocket,
+                    )
+
+                if not legacy:
+                    await websocket.send_json(
+                        {
+                            "type": "BOARD_ACK",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "operationId": operation_id,
+                                "boardRevision": version,
+                                "version": version,
+                                "applied": applied,
+                                "duplicate": False,
+                                "mode": mode,
+                                "changedIds": changed_ids,
+                                "conflictIds": conflict_ids,
+                                "elements": authoritative_elements,
+                            },
+                        }
+                    )
                 continue
 
             if event_type == "SCENE_POINTER":
@@ -1455,6 +1757,60 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
                 spec = graph_model(raw_graph)
+                restore = bool(payload.get("restore"))
+                op_valid, operation_id = _parse_operation_id(payload)
+                if not op_valid:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="operationId must be a short string without control characters.",
+                        event="GRAPH_CREATED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        graph_id=spec.id,
+                    )
+                    continue
+                digest = _lifecycle_digest(
+                    "GRAPH_CREATED", {"graph": raw_graph, "restore": restore}
+                )
+                if operation_id is not None:
+                    prior = room_manager.object_operation(
+                        canonical_room_id, operation_id
+                    )
+                    if prior is not None:
+                        if prior["event"] != "GRAPH_CREATED" or prior["digest"] != digest:
+                            await _reject_event(
+                                websocket,
+                                room_code,
+                                code="OPERATION_REUSED",
+                                message="This operation id was already used for a different change.",
+                                event="GRAPH_CREATED",
+                                user_id=user_id,
+                                room_id=canonical_room_id,
+                                graph_id=spec.id,
+                                operation_id=operation_id,
+                            )
+                            continue
+                        stored = room_manager.find_graph(canonical_room_id, spec.id)
+                        ack_graph = stored if stored is not None else prior["result"]["graph"]
+                        await websocket.send_json(
+                            {
+                                "type": "GRAPH_CREATED",
+                                "roomId": room_code,
+                                "senderId": user_id,
+                                "payload": {
+                                    "graph": ack_graph,
+                                    "graphRevision": room_manager.get_graph_revision(
+                                        canonical_room_id
+                                    ),
+                                    "acknowledged": True,
+                                    "duplicate": True,
+                                    "operationId": operation_id,
+                                },
+                            }
+                        )
+                        continue
 
                 if room_manager.find_graph(canonical_room_id, spec.id) is not None:
                     await _reject_event(
@@ -1465,30 +1821,39 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         event="GRAPH_CREATED",
                         user_id=user_id,
                         room_id=canonical_room_id,
+                        graph_id=spec.id,
+                        operation_id=operation_id,
                     )
                     continue
 
-                if room_manager.graph_was_deleted(canonical_room_id, spec.id) and not payload.get("restore"):
+                if room_manager.graph_was_deleted(canonical_room_id, spec.id):
                     # The room deleted this id in this epoch; a stale tab (or a
                     # hydrate from a lesson saved before the deletion) must not
-                    # resurrect it. Answer only the sender, so it can drop its
-                    # local copy without a room-wide correction. An explicit
-                    # `restore` is the local undo of a delete: a person asked for
-                    # that object back, so the tombstone is lifted.
-                    await _reject_event(
-                        websocket,
-                        room_code,
-                        code="GRAPH_WAS_DELETED",
-                        message=(
-                            "This graph was deleted from the room while you were "
-                            "away. Your copy was removed too."
-                        ),
-                        event="GRAPH_CREATED",
-                        user_id=user_id,
-                        room_id=canonical_room_id,
-                        graph_id=spec.id,
+                    # resurrect it. An explicit `restore` is only the local undo
+                    # of the delete for its deleter (or the host); a client flag
+                    # alone is never resurrection authority.
+                    deleter = room_manager.graph_deleted_by(
+                        canonical_room_id, spec.id
                     )
-                    continue
+                    restore_allowed = restore and (
+                        is_host or deleter is None or deleter == user_id
+                    )
+                    if not restore_allowed:
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="GRAPH_WAS_DELETED",
+                            message=(
+                                "This graph was deleted from the room while you "
+                                "were away. Your copy was removed too."
+                            ),
+                            event="GRAPH_CREATED",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                            graph_id=spec.id,
+                            operation_id=operation_id,
+                        )
+                        continue
 
                 if (
                     len(room_manager.get_graphs(canonical_room_id))
@@ -1505,6 +1870,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         event="GRAPH_CREATED",
                         user_id=user_id,
                         room_id=canonical_room_id,
+                        graph_id=spec.id,
+                        operation_id=operation_id,
                     )
                     continue
 
@@ -1534,10 +1901,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         user_id=user_id,
                         room_id=canonical_room_id,
                         size_bytes=room_manager.serialized_size(canonical),
+                        graph_id=spec.id,
+                        operation_id=operation_id,
                     )
                     continue
 
-                if payload.get("restore"):
+                if restore:
                     # Lifted only now, after every check that can refuse the
                     # restore: a refused restore must not leave the id
                     # resurrectable by a stale tab.
@@ -1547,6 +1916,32 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     canonical_room_id, canonical, created=True
                 )
                 room_manager.forget_graph_operations(canonical_room_id, spec.id)
+                ack_payload: dict[str, Any] = {
+                    "graph": canonical,
+                    "graphRevision": graph_revision,
+                    "acknowledged": True,
+                }
+                if operation_id is not None:
+                    room_manager.remember_object_operation(
+                        canonical_room_id,
+                        operation_id,
+                        event="GRAPH_CREATED",
+                        object_id=spec.id,
+                        digest=digest,
+                        result={
+                            "graph": canonical,
+                            "graphRevision": graph_revision,
+                        },
+                    )
+                    ack_payload["operationId"] = operation_id
+                await websocket.send_json(
+                    {
+                        "type": "GRAPH_CREATED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": ack_payload,
+                    }
+                )
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
                     {
@@ -1846,8 +2241,82 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                op_valid, operation_id = _parse_operation_id(payload)
+                if not op_valid:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="operationId must be a short string without control characters.",
+                        event="GRAPH_DELETED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        graph_id=graph_id,
+                        operation_id=None,
+                    )
+                    continue
+                digest = _lifecycle_digest(
+                    "GRAPH_DELETED",
+                    {"graphId": graph_id, "baseRevision": base_revision},
+                )
+                if operation_id is not None:
+                    prior = room_manager.object_operation(
+                        canonical_room_id, operation_id
+                    )
+                    if prior is not None:
+                        if prior["event"] != "GRAPH_DELETED" or prior["digest"] != digest:
+                            await _reject_event(
+                                websocket,
+                                room_code,
+                                code="OPERATION_REUSED",
+                                message="This operation id was already used for a different change.",
+                                event="GRAPH_DELETED",
+                                user_id=user_id,
+                                room_id=canonical_room_id,
+                                graph_id=graph_id,
+                                operation_id=operation_id,
+                            )
+                            continue
+                        await websocket.send_json(
+                            {
+                                "type": "GRAPH_DELETED",
+                                "roomId": room_code,
+                                "senderId": user_id,
+                                "payload": {
+                                    **prior["result"],
+                                    "acknowledged": True,
+                                    "duplicate": True,
+                                    "operationId": operation_id,
+                                },
+                            }
+                        )
+                        continue
+
                 stored = room_manager.find_graph(canonical_room_id, graph_id)
                 if stored is None:
+                    prior_delete = room_manager.object_operation(
+                        canonical_room_id,
+                        operation_id or "",
+                    )
+                    if prior_delete is not None and prior_delete["event"] == "GRAPH_DELETED":
+                        await websocket.send_json(
+                            {
+                                "type": "GRAPH_DELETED",
+                                "roomId": room_code,
+                                "senderId": user_id,
+                                "payload": {
+                                    **prior_delete["result"],
+                                    "acknowledged": True,
+                                    "duplicate": True,
+                                    **(
+                                        {"operationId": operation_id}
+                                        if operation_id is not None
+                                        else {}
+                                    ),
+                                },
+                            }
+                        )
+                        continue
                     await _reject_event(
                         websocket,
                         room_code,
@@ -1856,6 +2325,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         event="GRAPH_DELETED",
                         user_id=user_id,
                         room_id=canonical_room_id,
+                        graph_id=graph_id,
+                        operation_id=operation_id,
                     )
                     continue
 
@@ -1875,13 +2346,18 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                                 "graphId": graph_id,
                                 "currentRevision": current_revision,
                                 "graph": stored,
+                                **(
+                                    {"operationId": operation_id}
+                                    if operation_id is not None
+                                    else {}
+                                ),
                             },
                         }
                     )
                     continue
 
                 graph_revision = room_manager.delete_graph(
-                    canonical_room_id, graph_id
+                    canonical_room_id, graph_id, actor_id=user_id
                 )
                 room_manager.forget_graph_operations(canonical_room_id, graph_id)
                 # An annotation whose graph is gone can never be drawn again, so
@@ -1890,20 +2366,38 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 annotation_revision = room_manager.remove_annotations_for_graph(
                     canonical_room_id, graph_id
                 )
+                deleted_payload: dict[str, Any] = {
+                    "graphId": graph_id,
+                    "graphRevision": graph_revision,
+                    "revision": current_revision + 1,
+                    "graphAnnotationRevision": annotation_revision,
+                }
+                if operation_id is not None:
+                    room_manager.remember_object_operation(
+                        canonical_room_id,
+                        operation_id,
+                        event="GRAPH_DELETED",
+                        object_id=graph_id,
+                        digest=digest,
+                        result=deleted_payload,
+                    )
                 deleted_graph = {
                     "type": "GRAPH_DELETED",
                     "roomId": room_code,
                     "senderId": user_id,
-                    "payload": {
-                        "graphId": graph_id,
-                        "graphRevision": graph_revision,
-                        "revision": current_revision + 1,
-                        "graphAnnotationRevision": annotation_revision,
-                    },
+                    "payload": deleted_payload,
                 }
                 await websocket.send_json({
                     **deleted_graph,
-                    "payload": {**deleted_graph["payload"], "acknowledged": True},
+                    "payload": {
+                        **deleted_graph["payload"],
+                        "acknowledged": True,
+                        **(
+                            {"operationId": operation_id}
+                            if operation_id is not None
+                            else {}
+                        ),
+                    },
                 })
                 await room_manager.broadcast_to_room(
                     canonical_room_id, deleted_graph, exclude_websocket=websocket,
@@ -2148,13 +2642,71 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 if type(sequence) is not int or not 0 < sequence <= 2_147_483_647:
                     await _send_protocol_error(websocket, room_code, "INVALID_ANNOTATION", "Invalid annotation sequence.")
                     continue
+                op_valid, operation_id = _parse_operation_id(payload)
+                if not op_valid:
+                    await _send_protocol_error(
+                        websocket,
+                        room_code,
+                        "INVALID_PAYLOAD",
+                        "operationId must be a short string without control characters.",
+                    )
+                    continue
+                annotation_target_id = payload.get("annotationId")
+                if not isinstance(annotation_target_id, str):
+                    raw_annotation = payload.get("annotation")
+                    annotation_target_id = (
+                        raw_annotation.get("id")
+                        if isinstance(raw_annotation, dict)
+                        and isinstance(raw_annotation.get("id"), str)
+                        else ""
+                    )
+                digest = _lifecycle_digest(
+                    "GRAPH_ANNOTATION_COMMAND",
+                    {
+                        key: value
+                        for key, value in payload.items()
+                        if key not in ("operationId", "sequence", "lease")
+                    },
+                )
                 try:
-                    if payload.get("lease") != annotation_lease or sequence <= last_annotation_sequence:
-                        raise AnnotationConflict("STALE_ANNOTATION", "This annotation action has expired.")
-                    last_annotation_sequence = sequence
                     checked = _check_member_in_fresh_session(websocket, canonical_room_id, user_id)
                     if checked is None or not can_member_write(checked.room, checked.member):
                         raise AnnotationConflict("FORBIDDEN_WRITE", "Write permission is required to change annotations.")
+                    if payload.get("lease") != annotation_lease:
+                        raise AnnotationConflict("STALE_ANNOTATION", "This annotation action has expired.")
+                    if operation_id is not None:
+                        prior = room_manager.annotation_operation(
+                            canonical_room_id, operation_id
+                        )
+                        if prior is not None:
+                            if prior["digest"] != digest or prior["event"] not in (
+                                "GRAPH_ANNOTATION_ADDED",
+                                "GRAPH_ANNOTATION_REMOVED",
+                            ):
+                                raise AnnotationConflict(
+                                    "OPERATION_REUSED",
+                                    "This operation id was already used for a different change.",
+                                )
+                            last_annotation_sequence = max(
+                                last_annotation_sequence, sequence
+                            )
+                            await websocket.send_json(
+                                {
+                                    "type": prior["event"],
+                                    "roomId": room_code,
+                                    "senderId": user_id,
+                                    "payload": {
+                                        **prior["result"],
+                                        "sequence": sequence,
+                                        "duplicate": True,
+                                        "operationId": operation_id,
+                                    },
+                                }
+                            )
+                            continue
+                    if sequence <= last_annotation_sequence:
+                        raise AnnotationConflict("STALE_ANNOTATION", "This annotation action has expired.")
+                    last_annotation_sequence = sequence
                     result_type, result = apply_annotation_command(
                         room_manager, canonical_room_id, payload,
                         actor_id=user_id, actor_name=user_name, is_host=checked.room.owner_id == user_id,
@@ -2162,14 +2714,40 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 except AnnotationConflict as error:
                     await websocket.send_json({
                         "type": "GRAPH_ANNOTATION_REJECTED", "roomId": room_code, "senderId": "server",
-                        "payload": {"sequence": sequence, "code": error.code, "message": str(error)},
+                        "payload": {
+                            "sequence": sequence,
+                            "code": error.code,
+                            "message": str(error),
+                            **(
+                                {"operationId": operation_id}
+                                if operation_id is not None
+                                else {}
+                            ),
+                        },
                     })
                 else:
+                    if operation_id is not None:
+                        room_manager.remember_annotation_operation(
+                            canonical_room_id,
+                            operation_id,
+                            event=result_type,
+                            object_id=annotation_target_id,
+                            digest=digest,
+                            result=result,
+                        )
                     event = {
                         "type": result_type, "roomId": room_code, "senderId": user_id, "payload": result,
                     }
                     await websocket.send_json({
-                        **event, "payload": {**result, "sequence": sequence},
+                        **event, "payload": {
+                            **result,
+                            "sequence": sequence,
+                            **(
+                                {"operationId": operation_id}
+                                if operation_id is not None
+                                else {}
+                            ),
+                        },
                     })
                     await room_manager.broadcast_to_room(canonical_room_id, event, exclude_websocket=websocket)
                 continue
@@ -2486,24 +3064,91 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 raw_eq = payload.get("equation")
                 if not isinstance(raw_eq, dict) or not isinstance(raw_eq.get("id"), str):
                     continue
-                if room_manager.equation_was_deleted(canonical_room_id, raw_eq["id"]) and not payload.get("restore"):
-                    # Same tombstone rule as graphs: a stale tab (or a hydrate
-                    # from a lesson saved before the deletion) must not bring an
-                    # equation the room deleted back into this epoch.
+                eq_id = raw_eq["id"]
+                restore = bool(payload.get("restore"))
+                op_valid, operation_id = _parse_operation_id(payload)
+                if not op_valid:
                     await _reject_event(
                         websocket,
                         room_code,
-                        code="EQUATION_WAS_DELETED",
-                        message=(
-                            "This equation was deleted from the room while you "
-                            "were away. Your copy was removed too."
-                        ),
+                        code="INVALID_PAYLOAD",
+                        message="operationId must be a short string without control characters.",
                         event="EQUATION_CREATED",
                         user_id=user_id,
                         room_id=canonical_room_id,
-                        equation_id=raw_eq["id"],
+                        equation_id=eq_id,
                     )
                     continue
+                digest = _lifecycle_digest(
+                    "EQUATION_CREATED", {"equation": raw_eq, "restore": restore}
+                )
+                if operation_id is not None:
+                    prior = room_manager.object_operation(
+                        canonical_room_id, operation_id
+                    )
+                    if prior is not None:
+                        if prior["event"] != "EQUATION_CREATED" or prior["digest"] != digest:
+                            await _reject_event(
+                                websocket,
+                                room_code,
+                                code="OPERATION_REUSED",
+                                message="This operation id was already used for a different change.",
+                                event="EQUATION_CREATED",
+                                user_id=user_id,
+                                room_id=canonical_room_id,
+                                equation_id=eq_id,
+                                operation_id=operation_id,
+                            )
+                            continue
+                        current_eq = next(
+                            (
+                                item
+                                for item in room_manager.get_equations(canonical_room_id)
+                                if item.get("id") == eq_id
+                            ),
+                            prior["result"]["equation"],
+                        )
+                        await websocket.send_json(
+                            {
+                                "type": "EQUATION_CREATED",
+                                "roomId": room_code,
+                                "senderId": user_id,
+                                "payload": {
+                                    "equation": current_eq,
+                                    "acknowledged": True,
+                                    "duplicate": True,
+                                    "operationId": operation_id,
+                                },
+                            }
+                        )
+                        continue
+                if room_manager.equation_was_deleted(canonical_room_id, eq_id):
+                    # Same tombstone rule as graphs: a stale tab (or a hydrate
+                    # from a lesson saved before the deletion) must not bring an
+                    # equation the room deleted back into this epoch. `restore`
+                    # is only the deleter's (or host's) local undo.
+                    deleter = room_manager.equation_deleted_by(
+                        canonical_room_id, eq_id
+                    )
+                    restore_allowed = restore and (
+                        is_host or deleter is None or deleter == user_id
+                    )
+                    if not restore_allowed:
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="EQUATION_WAS_DELETED",
+                            message=(
+                                "This equation was deleted from the room while you "
+                                "were away. Your copy was removed too."
+                            ),
+                            event="EQUATION_CREATED",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                            equation_id=eq_id,
+                            operation_id=operation_id,
+                        )
+                        continue
 
                 valid, normalized_latex, error_msg = validate_latex_expression(
                     str(raw_eq.get("latex", ""))
@@ -2572,11 +3217,33 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
-                if payload.get("restore"):
+                if restore:
                     # Lifted only now: an invalid LaTeX expression or a full room
                     # is refused above, and neither may weaken the tombstone.
-                    room_manager.forget_equation_deletion(canonical_room_id, raw_eq["id"])
+                    room_manager.forget_equation_deletion(canonical_room_id, eq_id)
                 room_manager.add_equation(canonical_room_id, equation_obj)
+                equation_ack: dict[str, Any] = {
+                    "equation": equation_obj,
+                    "acknowledged": True,
+                }
+                if operation_id is not None:
+                    room_manager.remember_object_operation(
+                        canonical_room_id,
+                        operation_id,
+                        event="EQUATION_CREATED",
+                        object_id=eq_id,
+                        digest=digest,
+                        result={"equation": equation_obj},
+                    )
+                    equation_ack["operationId"] = operation_id
+                await websocket.send_json(
+                    {
+                        "type": "EQUATION_CREATED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": equation_ack,
+                    }
+                )
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
                     {
@@ -2612,6 +3279,55 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 eq_id = payload.get("id")
                 if not isinstance(eq_id, str) or not eq_id:
                     continue
+                op_valid, operation_id = _parse_operation_id(payload)
+                if not op_valid:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="operationId must be a short string without control characters.",
+                        event="OBJECT_MOVED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        equation_id=eq_id,
+                    )
+                    continue
+                move_digest = _lifecycle_digest(
+                    "OBJECT_MOVED",
+                    {k: v for k, v in payload.items() if k != "operationId"},
+                )
+                if operation_id is not None:
+                    prior = room_manager.object_operation(
+                        canonical_room_id, operation_id
+                    )
+                    if prior is not None:
+                        if prior["event"] != "OBJECT_MOVED" or prior["digest"] != move_digest:
+                            await _reject_event(
+                                websocket,
+                                room_code,
+                                code="OPERATION_REUSED",
+                                message="This operation id was already used for a different change.",
+                                event="OBJECT_MOVED",
+                                user_id=user_id,
+                                room_id=canonical_room_id,
+                                equation_id=eq_id,
+                                operation_id=operation_id,
+                            )
+                            continue
+                        await websocket.send_json(
+                            {
+                                "type": "OBJECT_MOVED",
+                                "roomId": room_code,
+                                "senderId": user_id,
+                                "payload": {
+                                    **prior["result"],
+                                    "acknowledged": True,
+                                    "duplicate": True,
+                                    "operationId": operation_id,
+                                },
+                            }
+                        )
+                        continue
                 patch: dict[str, Any] = {}
                 invalid_numeric = False
                 for coord in ("x", "y", "rotation"):
@@ -2637,6 +3353,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         event="OBJECT_MOVED",
                         user_id=user_id,
                         room_id=canonical_room_id,
+                        equation_id=eq_id,
+                        operation_id=operation_id,
                     )
                     continue
                 if "latex" in payload and isinstance(payload["latex"], str):
@@ -2660,6 +3378,25 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
 
                 updated = room_manager.update_equation(canonical_room_id, eq_id, patch)
                 if updated is not None:
+                    move_ack = dict(updated)
+                    if operation_id is not None:
+                        room_manager.remember_object_operation(
+                            canonical_room_id,
+                            operation_id,
+                            event="OBJECT_MOVED",
+                            object_id=eq_id,
+                            digest=move_digest,
+                            result=updated,
+                        )
+                        move_ack["operationId"] = operation_id
+                    await websocket.send_json(
+                        {
+                            "type": "OBJECT_MOVED",
+                            "roomId": room_code,
+                            "senderId": user_id,
+                            "payload": {**move_ack, "acknowledged": True},
+                        }
+                    )
                     await room_manager.broadcast_to_room(
                         canonical_room_id,
                         {
@@ -2693,9 +3430,83 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     continue
 
                 eq_id = payload.get("id")
-                if isinstance(eq_id, str) and room_manager.delete_equation(
-                    canonical_room_id, eq_id
+                if not isinstance(eq_id, str) or not eq_id:
+                    continue
+                op_valid, operation_id = _parse_operation_id(payload)
+                if not op_valid:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="operationId must be a short string without control characters.",
+                        event="OBJECT_DELETED",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        equation_id=eq_id,
+                    )
+                    continue
+                delete_digest = _lifecycle_digest("OBJECT_DELETED", {"id": eq_id})
+                if operation_id is not None:
+                    prior = room_manager.object_operation(
+                        canonical_room_id, operation_id
+                    )
+                    if prior is not None:
+                        if prior["event"] != "OBJECT_DELETED" or prior["digest"] != delete_digest:
+                            await _reject_event(
+                                websocket,
+                                room_code,
+                                code="OPERATION_REUSED",
+                                message="This operation id was already used for a different change.",
+                                event="OBJECT_DELETED",
+                                user_id=user_id,
+                                room_id=canonical_room_id,
+                                equation_id=eq_id,
+                                operation_id=operation_id,
+                            )
+                            continue
+                        await websocket.send_json(
+                            {
+                                "type": "OBJECT_DELETED",
+                                "roomId": room_code,
+                                "senderId": user_id,
+                                "payload": {
+                                    "id": eq_id,
+                                    "acknowledged": True,
+                                    "duplicate": True,
+                                    "operationId": operation_id,
+                                },
+                            }
+                        )
+                        continue
+                if room_manager.delete_equation(
+                    canonical_room_id, eq_id, actor_id=user_id
                 ):
+                    delete_payload: dict[str, Any] = {"id": eq_id}
+                    if operation_id is not None:
+                        room_manager.remember_object_operation(
+                            canonical_room_id,
+                            operation_id,
+                            event="OBJECT_DELETED",
+                            object_id=eq_id,
+                            digest=delete_digest,
+                            result=delete_payload,
+                        )
+                    await websocket.send_json(
+                        {
+                            "type": "OBJECT_DELETED",
+                            "roomId": room_code,
+                            "senderId": user_id,
+                            "payload": {
+                                **delete_payload,
+                                "acknowledged": True,
+                                **(
+                                    {"operationId": operation_id}
+                                    if operation_id is not None
+                                    else {}
+                                ),
+                            },
+                        }
+                    )
                     await room_manager.broadcast_to_room(
                         canonical_room_id,
                         {
@@ -2705,6 +3516,22 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "payload": {"id": eq_id},
                         },
                         exclude_websocket=websocket,
+                    )
+                elif operation_id is not None:
+                    # The equation was already gone; still acknowledge the
+                    # operation so a client retrying after a lost ack can stop.
+                    await websocket.send_json(
+                        {
+                            "type": "OBJECT_DELETED",
+                            "roomId": room_code,
+                            "senderId": user_id,
+                            "payload": {
+                                "id": eq_id,
+                                "acknowledged": True,
+                                "missing": True,
+                                "operationId": operation_id,
+                            },
+                        }
                     )
 
     except WebSocketDisconnect:

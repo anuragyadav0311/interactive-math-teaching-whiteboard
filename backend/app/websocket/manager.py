@@ -25,6 +25,9 @@ _MAX_DELETION_TOMBSTONES = 256
 # bounds the ledger by count; the newest operations are the ones a lost ack can
 # still retransmit.
 _MAX_GRAPH_OPERATIONS = 512
+_MAX_BOARD_OPERATIONS = 512
+_MAX_OBJECT_OPERATIONS = 512
+_MAX_ANNOTATION_OPERATIONS = 512
 
 
 def _send_timeout_seconds() -> float:
@@ -80,12 +83,30 @@ class RoomConnectionManager:
         # so a genuine restart may still recover the object from a saved lesson.
         self._deleted_graph_ids: dict[str, list[str]] = defaultdict(list)
         self._deleted_equation_ids: dict[str, list[str]] = defaultdict(list)
+        # Who deleted each tombstoned object, so a restore is an explicit undo
+        # by the deleter (or the host), not a client-supplied resurrection flag.
+        self._deleted_graph_by: dict[str, dict[str, str]] = defaultdict(dict)
+        self._deleted_equation_by: dict[str, dict[str, str]] = defaultdict(dict)
         # Applied GRAPH_UPDATED operations: room_id -> OrderedDict of
         # operation_id -> (graph_id, revision the room stored, content digest).
         # Ordered oldest-first so the cap evicts the least recently used. The
         # digest is what tells an identical retransmission apart from a client
         # that reused one operation id for a different mutation.
         self._graph_operations: dict[str, OrderedDict[str, tuple[str, int, str]]] = (
+            defaultdict(OrderedDict)
+        )
+        # Applied board operations: room_id -> OrderedDict of operation_id ->
+        # record (content digest, original revision, applied/conflict result).
+        # Bounded oldest-first so a room's memory does not grow without limit.
+        self._board_operations: dict[str, OrderedDict[str, dict[str, Any]]] = (
+            defaultdict(OrderedDict)
+        )
+        # Bounded idempotency ledgers for graph/equation lifecycle frames and
+        # annotation commands: operation_id -> {event, objectId, digest, result}.
+        self._object_operations: dict[str, OrderedDict[str, dict[str, Any]]] = (
+            defaultdict(OrderedDict)
+        )
+        self._annotation_operations: dict[str, OrderedDict[str, dict[str, Any]]] = (
             defaultdict(OrderedDict)
         )
         # Graph annotations: room_id -> list of canonical annotation dicts, in the
@@ -162,6 +183,35 @@ class RoomConnectionManager:
 
     def get_snapshot(self, room_id: str) -> tuple[list[dict[str, Any]], int]:
         return list(self._snapshots.get(room_id, [])), self._versions.get(room_id, 0)
+
+    def get_board_revision(self, room_id: str) -> int:
+        return self._versions.get(room_id, 0)
+
+    def get_board_operation(self, room_id: str, operation_id: str) -> dict[str, Any] | None:
+        record = self._board_operations.get(room_id, {}).get(operation_id)
+        return dict(record) if record is not None else None
+
+    def remember_board_operation(
+        self, room_id: str, operation_id: str, record: dict[str, Any]
+    ) -> None:
+        ledger = self._board_operations[room_id]
+        ledger[operation_id] = dict(record)
+        ledger.move_to_end(operation_id)
+        while len(ledger) > _MAX_BOARD_OPERATIONS:
+            ledger.popitem(last=False)
+
+    def merge_snapshot(
+        self, room_id: str, incoming: list[dict[str, Any]]
+    ) -> tuple[Any, int]:
+        """Merge one incremental update and return (outcome, board revision)."""
+        from app.websocket.board_sync import merge_board_elements
+
+        current = self._snapshots.get(room_id, [])
+        outcome = merge_board_elements(current, incoming)
+        if outcome.changed_ids:
+            self._snapshots[room_id] = outcome.elements
+            self._versions[room_id] = self._versions.get(room_id, 0) + 1
+        return outcome, self._versions.get(room_id, 0)
 
     def update_snapshot(self, room_id: str, elements: list[dict[str, Any]]) -> int:
         self._snapshots[room_id] = elements
@@ -275,14 +325,21 @@ class RoomConnectionManager:
                 return dict(item)
         return None
 
-    def delete_equation(self, room_id: str, equation_id: str) -> bool:
+    def delete_equation(
+        self, room_id: str, equation_id: str, *, actor_id: str | None = None
+    ) -> bool:
         items = self._equations.get(room_id, [])
         next_items = [item for item in items if item.get("id") != equation_id]
         if len(next_items) == len(items):
             return False
         self._equations[room_id] = next_items
         self._remember_deletion(self._deleted_equation_ids, room_id, equation_id)
+        if actor_id is not None:
+            self._deleted_equation_by[room_id][equation_id] = actor_id
         return True
+
+    def equation_deleted_by(self, room_id: str, equation_id: str) -> str | None:
+        return self._deleted_equation_by.get(room_id, {}).get(equation_id)
 
     # --- Graphs ------------------------------------------------------------
     #
@@ -316,7 +373,9 @@ class RoomConnectionManager:
             self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
         return self._graph_revisions.get(room_id, 0)
 
-    def delete_graph(self, room_id: str, graph_id: str) -> int:
+    def delete_graph(
+        self, room_id: str, graph_id: str, *, actor_id: str | None = None
+    ) -> int:
         items = self._graphs.get(room_id, [])
         next_items = [item for item in items if item.get("id") != graph_id]
         if len(next_items) == len(items):
@@ -324,7 +383,12 @@ class RoomConnectionManager:
         self._graphs[room_id] = next_items
         self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
         self._remember_deletion(self._deleted_graph_ids, room_id, graph_id)
+        if actor_id is not None:
+            self._deleted_graph_by[room_id][graph_id] = actor_id
         return self._graph_revisions[room_id]
+
+    def graph_deleted_by(self, room_id: str, graph_id: str) -> str | None:
+        return self._deleted_graph_by.get(room_id, {}).get(graph_id)
 
     def graph_was_deleted(self, room_id: str, graph_id: str) -> bool:
         return graph_id in self._deleted_graph_ids.get(room_id, [])
@@ -334,6 +398,7 @@ class RoomConnectionManager:
         ids = self._deleted_graph_ids.get(room_id)
         if ids and graph_id in ids:
             ids.remove(graph_id)
+        self._deleted_graph_by.get(room_id, {}).pop(graph_id, None)
 
     def equation_was_deleted(self, room_id: str, equation_id: str) -> bool:
         return equation_id in self._deleted_equation_ids.get(room_id, [])
@@ -342,6 +407,63 @@ class RoomConnectionManager:
         ids = self._deleted_equation_ids.get(room_id)
         if ids and equation_id in ids:
             ids.remove(equation_id)
+        self._deleted_equation_by.get(room_id, {}).pop(equation_id, None)
+
+    # --- Bounded lifecycle and annotation operation ledgers ---------------
+
+    def object_operation(
+        self, room_id: str, operation_id: str
+    ) -> dict[str, Any] | None:
+        record = self._object_operations.get(room_id, {}).get(operation_id)
+        return dict(record) if record is not None else None
+
+    def remember_object_operation(
+        self,
+        room_id: str,
+        operation_id: str,
+        *,
+        event: str,
+        object_id: str,
+        digest: str,
+        result: dict[str, Any],
+    ) -> None:
+        ledger = self._object_operations[room_id]
+        ledger[operation_id] = {
+            "event": event,
+            "objectId": object_id,
+            "digest": digest,
+            "result": dict(result),
+        }
+        ledger.move_to_end(operation_id)
+        while len(ledger) > _MAX_OBJECT_OPERATIONS:
+            ledger.popitem(last=False)
+
+    def annotation_operation(
+        self, room_id: str, operation_id: str
+    ) -> dict[str, Any] | None:
+        record = self._annotation_operations.get(room_id, {}).get(operation_id)
+        return dict(record) if record is not None else None
+
+    def remember_annotation_operation(
+        self,
+        room_id: str,
+        operation_id: str,
+        *,
+        event: str,
+        object_id: str,
+        digest: str,
+        result: dict[str, Any],
+    ) -> None:
+        ledger = self._annotation_operations[room_id]
+        ledger[operation_id] = {
+            "event": event,
+            "objectId": object_id,
+            "digest": digest,
+            "result": dict(result),
+        }
+        ledger.move_to_end(operation_id)
+        while len(ledger) > _MAX_ANNOTATION_OPERATIONS:
+            ledger.popitem(last=False)
 
     def graph_operation(
         self, room_id: str, operation_id: str
@@ -533,7 +655,12 @@ class RoomConnectionManager:
         self._graph_revisions.pop(room_id, None)
         self._deleted_graph_ids.pop(room_id, None)
         self._deleted_equation_ids.pop(room_id, None)
+        self._deleted_graph_by.pop(room_id, None)
+        self._deleted_equation_by.pop(room_id, None)
         self._graph_operations.pop(room_id, None)
+        self._board_operations.pop(room_id, None)
+        self._object_operations.pop(room_id, None)
+        self._annotation_operations.pop(room_id, None)
         self._graph_annotations.pop(room_id, None)
         self._removed_graph_annotations.pop(room_id, None)
         self._graph_annotation_revisions.pop(room_id, None)

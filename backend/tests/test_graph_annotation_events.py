@@ -591,3 +591,45 @@ def test_pending_annotation_action_is_rechecked_after_revocation_and_reconnect(c
             host.send_json({"type": "GRAPH_DELETED", "payload": {"graphId": graph["id"], "baseRevision": 1}})
             assert _snapshot(host)["graphAnnotations"] == []
             assert command(ws, new_lease, 1, "edit", 1, {**mark, "color": "#dc2626"}) == []
+
+
+def test_annotation_command_operation_id_replays_ack_and_rejects_reuse(
+    client: TestClient,
+) -> None:
+    owner, room, writer = _setup(client)
+    code = room["room_code"]
+    _grant_write(client, code, owner["access_token"], writer["user"]["id"])
+    graph = graph_spec()
+    mark = annotation(graph["id"], schemaVersion=2, coordinateSpace="graph-data")
+    with room_socket(client, code, owner["access_token"]) as host:
+        _receive_until_type(host, "BOARD_SNAPSHOT")
+        host.send_json({"type": "GRAPH_CREATED", "payload": {"graph": graph}})
+        _snapshot(host)
+        host.send_json({"type": "GRAPH_ANNOTATION_COMMAND", "payload": {
+            "lease": _snapshot(host)["annotationLease"],
+            "sequence": 1, "action": "create", "baseRevision": 0,
+            "annotationId": mark["id"], "annotation": mark,
+            "operationId": "ann-op-1",
+        }})
+        first = _receive_until_type(host, "GRAPH_ANNOTATION_ADDED")["payload"]
+        assert first.get("duplicate") is not True
+        revision = _snapshot(host)["graphAnnotationRevision"]
+        lease = _snapshot(host)["annotationLease"]
+        host.send_json({"type": "GRAPH_ANNOTATION_COMMAND", "payload": {
+            "lease": lease, "sequence": 2, "action": "create", "baseRevision": 0,
+            "annotationId": mark["id"], "annotation": mark,
+            "operationId": "ann-op-1",
+        }})
+        replay = _receive_until_type(host, "GRAPH_ANNOTATION_ADDED")["payload"]
+        assert replay["duplicate"] is True
+        assert _snapshot(host)["graphAnnotationRevision"] == revision
+        host.send_json({"type": "GRAPH_ANNOTATION_COMMAND", "payload": {
+            "lease": lease, "sequence": 3, "action": "create", "baseRevision": 0,
+            "annotationId": mark["id"], "annotation": {**mark, "color": "#dc2626"},
+            "operationId": "ann-op-1",
+        }})
+        rejected = _receive_until_type(host, "GRAPH_ANNOTATION_REJECTED")["payload"]
+        assert rejected["code"] == "OPERATION_REUSED"
+        snapshot = _snapshot(host)
+        assert len(snapshot["graphAnnotations"]) == 1
+        assert snapshot["graphAnnotationRevision"] == revision

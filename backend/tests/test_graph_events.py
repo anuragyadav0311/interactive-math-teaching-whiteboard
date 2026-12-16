@@ -634,6 +634,137 @@ def test_a_deleted_graph_cannot_be_republished_under_the_same_id(
         assert _snapshot(edu_ws)["graphs"] == []
 
 
+def test_graph_lifecycle_operation_ids_are_idempotent_and_reject_reuse(
+    client: TestClient,
+) -> None:
+    educator, room, _student = _setup(client)
+    spec = graph_spec(curves=[curve("x^2")])
+    with room_socket(client, room["room_code"], educator["access_token"]) as ws:
+        _receive_until_type(ws, "BOARD_SNAPSHOT")
+        ws.send_json({"type": "GRAPH_CREATED", "payload": {
+            "graph": spec, "operationId": "graph-create-1",
+        }})
+        created = _receive_until_type(ws, "GRAPH_CREATED")["payload"]
+        assert created["acknowledged"] is True
+        assert created.get("duplicate") is not True
+        ws.send_json({"type": "GRAPH_CREATED", "payload": {
+            "graph": spec, "operationId": "graph-create-1",
+        }})
+        replay = _receive_until_type(ws, "GRAPH_CREATED")["payload"]
+        assert replay["duplicate"] is True
+        assert replay["graphRevision"] == created["graphRevision"]
+        ws.send_json({"type": "GRAPH_CREATED", "payload": {
+            "graph": graph_spec(identifier=spec["id"], curves=[curve("x^3")]),
+            "operationId": "graph-create-1",
+        }})
+        error = _receive_until_type(ws, "ERROR")["payload"]
+        assert error["code"] == "OPERATION_REUSED"
+
+        ws.send_json({"type": "GRAPH_DELETED", "payload": {
+            "graphId": spec["id"], "baseRevision": 1, "operationId": "graph-delete-1",
+        }})
+        deleted = _receive_until_type(ws, "GRAPH_DELETED")["payload"]
+        assert deleted["acknowledged"] is True
+        ws.send_json({"type": "GRAPH_DELETED", "payload": {
+            "graphId": spec["id"], "baseRevision": 1, "operationId": "graph-delete-1",
+        }})
+        repeat = _receive_until_type(ws, "GRAPH_DELETED")["payload"]
+        assert repeat["duplicate"] is True
+        assert repeat["graphRevision"] == deleted["graphRevision"]
+        ws.send_json({"type": "GRAPH_DELETED", "payload": {
+            "graphId": spec["id"], "baseRevision": 2, "operationId": "graph-delete-1",
+        }})
+        assert _receive_until_type(ws, "ERROR")["payload"]["code"] == "OPERATION_REUSED"
+
+
+def test_only_the_deleter_or_host_may_restore_a_deleted_graph(
+    client: TestClient,
+) -> None:
+    educator, room, student = _setup(client)
+    _grant_write(client, room["room_code"], educator["access_token"], student["user"]["id"])
+    spec = graph_spec()
+    with room_socket(client, room["room_code"], educator["access_token"]) as host_ws:
+        _receive_until_type(host_ws, "BOARD_SNAPSHOT")
+        host_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        _snapshot(host_ws)
+        with room_socket(client, room["room_code"], student["access_token"]) as stu_ws:
+            _receive_until_type(stu_ws, "BOARD_SNAPSHOT")
+            host_ws.send_json({"type": "GRAPH_DELETED", "payload": {
+                "graphId": spec["id"], "baseRevision": 1,
+            }})
+            _receive_until_type(stu_ws, "GRAPH_DELETED")
+            stu_ws.send_json({"type": "GRAPH_CREATED", "payload": {
+                "graph": spec, "restore": True,
+            }})
+            refused = _receive_until_type(stu_ws, "ERROR")["payload"]
+            assert refused["code"] == "GRAPH_WAS_DELETED"
+            host_ws.send_json({"type": "BOARD_REQUEST", "payload": {}})
+            assert _receive_until_type(host_ws, "BOARD_SNAPSHOT")["payload"]["graphs"] == []
+            host_ws.send_json({"type": "GRAPH_CREATED", "payload": {
+                "graph": spec, "restore": True,
+            }})
+            restored = _snapshot(host_ws)
+            assert [item["id"] for item in restored["graphs"]] == [spec["id"]]
+
+
+def test_equation_operations_are_idempotent_and_restore_is_authorized(
+    client: TestClient,
+) -> None:
+    educator, room, student = _setup(client)
+    _grant_write(client, room["room_code"], educator["access_token"], student["user"]["id"])
+    equation = {
+        "id": "eq-q2",
+        "type": "equation",
+        "x": 100,
+        "y": 100,
+        "scale": 1,
+        "rotation": 0,
+        "latex": "x^2 + y^2 = 1",
+    }
+    with room_socket(client, room["room_code"], educator["access_token"]) as host_ws:
+        _receive_until_type(host_ws, "BOARD_SNAPSHOT")
+        host_ws.send_json({"type": "EQUATION_CREATED", "payload": {
+            "equation": equation, "operationId": "eq-create-1",
+        }})
+        created = _receive_until_type(host_ws, "EQUATION_CREATED")["payload"]
+        assert created["acknowledged"] is True
+        host_ws.send_json({"type": "EQUATION_CREATED", "payload": {
+            "equation": equation, "operationId": "eq-create-1",
+        }})
+        replay = _receive_until_type(host_ws, "EQUATION_CREATED")["payload"]
+        assert replay["duplicate"] is True
+        host_ws.send_json({"type": "EQUATION_CREATED", "payload": {
+            "equation": {**equation, "latex": "y = x"}, "operationId": "eq-create-1",
+        }})
+        error = _receive_until_type(host_ws, "ERROR")["payload"]
+        assert error["code"] == "OPERATION_REUSED"
+
+        with room_socket(client, room["room_code"], student["access_token"]) as stu_ws:
+            _receive_until_type(stu_ws, "BOARD_SNAPSHOT")
+            host_ws.send_json({"type": "OBJECT_DELETED", "payload": {
+                "id": equation["id"], "operationId": "eq-delete-1",
+            }})
+            deleted = _receive_until_type(host_ws, "OBJECT_DELETED")["payload"]
+            assert deleted["acknowledged"] is True
+            host_ws.send_json({"type": "OBJECT_DELETED", "payload": {
+                "id": equation["id"], "operationId": "eq-delete-1",
+            }})
+            assert _receive_until_type(host_ws, "OBJECT_DELETED")["payload"]["duplicate"] is True
+
+            stu_ws.send_json({"type": "EQUATION_CREATED", "payload": {
+                "equation": equation, "restore": True, "operationId": "eq-stale-restore",
+            }})
+            refused = _receive_until_type(stu_ws, "ERROR")["payload"]
+            assert refused["code"] == "EQUATION_WAS_DELETED"
+            host_ws.send_json({"type": "BOARD_REQUEST", "payload": {}})
+            assert _receive_until_type(host_ws, "BOARD_SNAPSHOT")["payload"]["equations"] == []
+            host_ws.send_json({"type": "EQUATION_CREATED", "payload": {
+                "equation": equation, "restore": True,
+            }})
+            snapshot = _snapshot(host_ws)
+            assert [item["id"] for item in snapshot["equations"]] == [equation["id"]]
+
+
 def test_an_undo_of_a_delete_restores_the_graph_under_its_own_id(
     client: TestClient,
 ) -> None:
