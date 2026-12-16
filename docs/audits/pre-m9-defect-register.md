@@ -1,0 +1,200 @@
+# Pre-M9 consolidated defect register (M8.Q1)
+
+**Baseline:** `6ee3e2635b1aa5a676e67bcd962fdf693933d6c6` (`main`, hosted workflow 49379914888 green)
+**Scope:** M8.Q1 — authentication identity, invitation admission, room lifecycle and WebSocket
+revocation/readiness. Milestone 9 is not started.
+**Environment:** local persistent SQLite for ordinary development, disposable SQLite/PostgreSQL for
+tests, local email adapter (`EMAIL_DELIVERY_MODE=console`). Neon, Brevo, managed hosting and final
+branding remain deferred.
+
+## 1. Sources reviewed
+
+- `docs/audits/closure/m8-p0…m8-p6-*.md` (in particular `m8-p5-1-reliability-security.md` and
+  `m8-p6-final-product-acceptance.md`), `docs/audits/m8-closure-audit.md`, and
+  `interactive-math-whiteboard-master-roadmap-v2.md` §4.
+- The task brief's owner observations (host tab losing access when an invitation opens in another
+  tab; fallback passing a room code/UUID to the invitation endpoint; WebSocket revocation `B-04`;
+  authenticated readiness `B-13`; localhost/127.0.0.1 origin confusion).
+- Production source at the baseline and the Q1 diff (`ClassroomProvider.tsx`, `api.ts`, `auth.ts`,
+  `session.ts`, `websocket.ts`, `ClassroomPage.tsx`, `RoomEntry.tsx`, `classroomStore.ts`,
+  `backend/app/auth/*`, `backend/app/rooms/router.py`, `backend/app/websocket/*`).
+
+**Coverage note.** The literal owner-supplied `H-01…H-15`, `A-01…A-15`, `B-01…B-24` lists and the
+15 manually recorded observations were not present as a file in the repository or `.mlai/attachments`
+at implementation time, and the run's compacted session log is not readable from the tool sandbox.
+Only the aliases named in the Q1 brief (`B-04`, `B-13`) and the defects reproduced in code/tests are
+recorded below; no unverified claim was copied from an earlier report. Aliases already verified as
+closed in M8.P0–P6 are not reopened.
+
+## 2. Register
+
+| ID | Aliases | Severity | Status | Assigned batch | Verification SHA |
+| --- | --- | --- | --- | --- | --- |
+| Q1-F01 Cross-tab session identity divergence | B-04 (adjacent), manual observation: host loses access after invitation opens in another tab | High | Fixed | M8.Q1 | 67101b8f2b6b8d19f413328b9da6d92277da5ff2 |
+| Q1-F02 Generic missing-room fallback / room code submitted as invitation token | manual observations: generic Join Room screen; "invalid or expired invitation" | High | Fixed | M8.Q1 | 67101b8f2b6b8d19f413328b9da6d92277da5ff2 |
+| Q1-F03 Failed room-list fetch replaced loaded rooms with `[]` | — | Medium | Fixed | M8.Q1 | 67101b8f2b6b8d19f413328b9da6d92277da5ff2 |
+| Q1-F04 Policy update / admission / invitation join races | — | High | Fixed | M8.Q1 | 67101b8f2b6b8d19f413328b9da6d92277da5ff2 |
+| Q1-F05 Established sockets not revoked on logout (`B-04`) | B-04 | High | Fixed | M8.Q1 | 67101b8f2b6b8d19f413328b9da6d92277da5ff2 |
+| Q1-F06 `connected` reported on `onopen` before authenticated acceptance (`B-13`) | B-13 | Medium | Fixed | M8.Q1 | 67101b8f2b6b8d19f413328b9da6d92277da5ff2 |
+| Q1-F07 JWT expiry not enforced on already-connected sockets | related to B-04 | High | Fixed | M8.Q1 | 67101b8f2b6b8d19f413328b9da6d92277da5ff2 |
+| Q1-F08 Localhost vs 127.0.0.1 origin isolation undocumented | — | Low | Fixed | M8.Q1 | 67101b8f2b6b8d19f413328b9da6d92277da5ff2 |
+
+### Q1-F01 — cross-tab session identity divergence (high)
+
+**Evidence.** At the baseline the HTTP layer (`frontend/src/services/api.ts`) read the bearer token
+from `localStorage` per request while `auth.ts`, `ClassroomProvider.tsx` and the WebSocket client
+kept their own copies. No `storage` event or `BroadcastChannel` synchronised account replacement or
+sign-out across tabs, and an in-flight response could write the previous account's data into a
+newly signed-in session.
+**Reproduction.** Sign in as account A in tab 1; sign in as account B in tab 2 (or sign out in tab
+2); return to tab 1 — HTTP requests used B's token while React/WebSocket still held A's identity.
+A delayed response from A after B signed in populated B's state.
+**Affected code.** `frontend/src/services/session.ts` (new single authority),
+`frontend/src/services/api.ts` (`SessionChangedError`, generation capture/check, abort signal),
+`frontend/src/services/auth.ts`, `frontend/src/services/websocket.ts`,
+`frontend/src/store/ClassroomProvider.tsx`, `frontend/src/store/ClassroomContext.ts`.
+**Fix.** One active account per origin/profile, synchronised through `storage` events and
+`BroadcastChannel`; each transition bumps a generation and aborts the old request signal. Requests
+throw `SessionChangedError` when the generation moved, so stale responses cannot populate the new
+session. React clears account-specific state and reloads the new identity; the WebSocket client
+closes the old socket and uses the new generation.
+**Regression tests.** `frontend/src/services/websocket.test.ts` → `shared session identity`:
+- `replaces identity across tabs and rejects an in-flight response from the old account`
+- `adopts a storage event from another tab and aborts the old session signal`
+- `clears the session on an authenticated 401 but not on a 403`
+- `does not erase a newer authentication when an older request fails after replacement`
+**Status.** Fixed.
+
+### Q1-F02 — generic missing-room fallback and room code as invitation credential (high)
+
+**Evidence.** `ClassroomPage.tsx` collapsed missing room/member/loading/error into one generic
+"Join Room" form; when the owner's tab lost its loaded room it offered that form. `RoomEntry.tsx`
+forwarded any typed value to `POST /rooms/join`, so a room code (`MATH-xxxx`), UUID or
+`/classroom/...` URL reached the invitation-token endpoint and returned "invalid or expired
+invitation".
+**Reproduction.** Host creates a room and opens an invitation in another tab (same account or
+another profile), or a room fetch fails/session expires: the original host tab renders the generic
+join screen; submitting it/its prefill calls the invitation endpoint with the room code.
+**Affected code.** `frontend/src/pages/ClassroomPage.tsx`, `frontend/src/pages/RoomEntry.tsx`,
+`frontend/src/store/classroomStore.ts` (`isRoomReferenceNotInvitation`, `extractInviteToken`),
+`frontend/src/store/inviteToken.test.ts`.
+**Fix.** Distinct states in `ClassroomPage`: auth loading, auth expired (sign-in link with `next`),
+auth error (retry), signed-out, membership loading, not found, forbidden, retryable request
+failure, non-member, admitted host/participant, waiting participant. The guest join form was
+removed from the classroom page. `extractInviteToken` rejects room codes/UUIDs/classroom URLs and
+only accepts `/join/<token>`; `RoomEntry` distinguishes network, invitation, session, ended-room
+and validation failures and preserves the existing "invalid or has expired" wording.
+**Regression tests.** `frontend/src/store/inviteToken.test.ts` (room code/UUID/classroom URL
+refused); e2e `product-pages.spec.mjs`, `hosting.spec.mjs`, `policy.spec.mjs` invitation flows.
+**Status.** Fixed.
+
+### Q1-F03 — failed room-list fetch replaced loaded rooms with `[]` (medium)
+
+**Evidence.** Auth restore/login/register paths mapped a failed `fetchMyRooms()` to an empty list,
+wiping rooms already loaded and turning a temporary outage into "no rooms".
+**Reproduction.** Block or fail `GET /rooms` during session restore or refresh with existing rooms
+cached/loaded.
+**Affected code.** `frontend/src/store/ClassroomProvider.tsx` (`refreshRooms` generation guard;
+restore/login/register keep `prev.rooms` when the request fails; `SessionChangedError` propagates).
+**Fix.** A failed room-list fetch preserves the previous loaded list; fetch errors never become
+`[]`. `refreshRooms`/`refreshRoom` capture the session generation and throw `SessionChangedError`
+instead of writing state after identity change.
+**Regression tests.** Covered indirectly by `websocket.test.ts` session-generation tests; no
+dedicated component test exists for the room-list preservation path (open, see closure report).
+**Status.** Fixed.
+
+### Q1-F04 — policy update / admission / invitation join races (high)
+
+**Evidence.** `update_room_policy`, `admit_room_member`, `deny_room_member`,
+`admit_all_waiting_members` and `/rooms/join` read the room/invitation before writing without a
+common serialisation point, so a concurrent policy change and admission decision could interleave
+on PostgreSQL (and reuse a stale invitation state). Invitation regeneration/revocation version
+checks were preserved.
+**Reproduction.** Run admission (`DELETE`/`POST admit`) concurrently with a policy `PATCH` on the
+same room; on SQLite/PostgreSQL the two operations could race or admit under superseded policy.
+Host opening their own invitation, an already admitted member reopening the room, and a genuinely
+new member entering the waiting room were verified against the same lock path.
+**Affected code.** `backend/app/rooms/router.py` (`_lock_room` takes a room row lock via
+`UPDATE rooms SET … RETURNING rooms.id` before `_find_room`; used by policy, admit, deny,
+admit-all and join; join re-reads the invitation under the lock and validates revoked/expired/
+ended status, keeping the baseline 404 for ended-room invitations).
+**Fix.** All room-policy state changes for one room serialise on the same row lock inside the
+request transaction. Race-safe admission/policy decisions; prior invitation revocation semantics
+unchanged.
+**Regression tests.** `backend/tests/test_product_accounts_invitations.py`:
+- `test_policy_update_and_admission_are_serialised_against_the_same_room`
+- `test_host_own_invite_and_admitted_member_reopen_keep_their_room_access`
+- `test_invitation_status_and_concurrent_host_actions` (existing, preserved)
+**Status.** Fixed.
+
+### Q1-F05 — established sockets not revoked on logout (`B-04`) (high)
+
+**Evidence.** `POST /auth/logout` incremented `token_version`, invalidating future HTTP/ticket
+use, but already-connected admitted/waiting sockets had captured their grant at handshake and the
+receive loop never re-checked it, so they kept receiving room broadcasts and sending mutations.
+**Reproduction.** Open authenticated host + admitted + waiting sockets; `POST /auth/logout` for
+the admitted/waiting account; observe sockets still delivering frames or accepting writes.
+**Affected code.** `backend/app/auth/router.py` (`logout` calls
+`room_manager.revoke_user_sessions`), `backend/app/websocket/manager.py`
+(`revoke_user_sessions` closes and unregisters every admitted/waiting socket for the user),
+`backend/app/websocket/router.py` (`_session_is_current` revalidates `token_version` against the
+database on frames and grants), `backend/app/auth/ws_tickets.py` (tickets carry the JWT
+`session_expires_at`; unused tickets fail the `token_version` check at handshake).
+**Fix.** Logout bumps `token_version`, closes all live sockets for that account server-side and
+invalidates unused tickets; no reliance on the frontend closing voluntarily. Already-revoked HTTP
+tokens return 401.
+**Regression tests.** `backend/tests/test_websocket.py`:
+- `test_logout_revokes_established_admitted_waiting_and_unused_tickets`
+- `test_established_socket_revalidates_token_version_without_logout`
+**Status.** Fixed.
+
+### Q1-F06 — `connected` reported before authenticated acceptance (`B-13`) (medium)
+
+**Evidence.** `ClassroomWebSocketClient` reported `connected` as soon as `WebSocket.onopen`
+fired, before the server had redeemed the ticket and confirmed membership; callbacks, timers,
+reconnect and heartbeat were not guarded against a superseded socket instance, and stale close
+events or late ticket responses could mutate current state.
+**Reproduction.** Delay the ticket response or reconnect while switching rooms; the client marked
+the room connected on raw `onopen`, even when the server later rejected with 1008 or the socket had
+already been replaced.
+**Affected code.** `frontend/src/services/websocket.ts`.
+**Fix.** A `connectionGeneration` plus `ready` flag: `connected` is reported only after the first
+authenticated server state frame for the room (`BOARD_SNAPSHOT`, `WAITING_STATUS`, matching
+`ADMISSION_DECISION`); all callbacks/timers/heartbeats are generation-guarded; superseded ticket
+fetches are aborted; 1008/1000 closes do not reconnect; a 15 s auth-ready timer bounds acceptance.
+No new server frame type was introduced (existing first-frame contracts preserved).
+**Regression tests.** `frontend/src/services/websocket.test.ts` → `authenticated connection
+readiness (B-13)`: readiness on state frame, WAITING_STATUS readiness, delayed ticket/stale close
+generation guards, authentication rejection / no retry on 1008.
+**Status.** Fixed.
+
+### Q1-F07 — JWT expiry not enforced on connected sockets (high)
+
+**Evidence.** Same receive loop as B-04: the ticket grant carried no JWT expiry, and an already
+connected socket was never closed when its access token expired.
+**Reproduction.** Connect a socket with a short-lived JWT, wait past `exp`, observe the socket
+stay open and usable.
+**Affected code.** `backend/app/auth/router.py` (ticket issuance records the decoded JWT `exp`),
+`backend/app/auth/ws_tickets.py`, `backend/app/websocket/router.py`
+(`_receive_text_or_expire` terminates the receive with `_SessionExpired` when remaining session
+time elapses; closes with policy violation 1008).
+**Fix.** Every socket loop waits on the earlier of an inbound frame and the token's expiry;
+grant used at handshake also checks `session_expires_at`; expired sessions are closed server-side.
+**Regression tests.** `backend/tests/test_websocket.py`:
+`test_established_socket_closes_when_jwt_expires`.
+**Status.** Fixed.
+
+### Q1-F08 — localhost vs 127.0.0.1 origin isolation undocumented (low)
+
+**Evidence.** README directed users to `http://localhost:5173` but did not state that
+`http://127.0.0.1:5173` is a distinct origin with independent `localStorage`, which looks like an
+account change when following an invitation link on the other host.
+**Reproduction.** Open the app on `localhost:5173`, then open an invitation link on
+`127.0.0.1:5173` (or vice versa): the second origin has no session and a different localStorage.
+**Affected code.** `README.md` local development section.
+**Fix.** Documented the single canonical local URL `http://localhost:5173`, per-origin/profile
+session isolation, ordinary-tab synchronisation, and use of a private window/second profile for a
+second account; noted `VITE_INVITE_ORIGIN` for forcing the canonical link origin.
+**Regression tests.** Documentation-only; browser journeys use separate browser contexts for two
+accounts on the same canonical origin.
+**Status.** Fixed.
