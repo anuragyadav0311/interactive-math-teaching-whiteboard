@@ -88,6 +88,7 @@ granted). Local verification below is complete; push and exact-SHA hosted result
 | Lint | `cd frontend && npm run lint` | 0 errors, 38 warnings |
 | Production build | `cd frontend && npm run build` | passed |
 | Math regressions | `node docs/audits/m8-math-regressions.mjs` | all probes passed |
+| Browser preview check | `mcp__mlai__browser` on `http://127.0.0.1:3000` at 390px and 1280px, plus `/dashboard` | passed, no overflow/clipping/overlap/contrast issues or console errors |
 | Browser e2e suite | `node e2e/run.mjs` | not run in this turn (push/hosted CI pending) |
 
 ### Regressions pinning the fixes
