@@ -241,3 +241,25 @@ Evidence is recorded in `docs/audits/closure/m8-q3-durability-and-termination.md
   `frontend/src/store/lessonPersistence.test.ts`;
 - browser restore, delivery access matrix, PDF image presence and the
   end-session dialog in `e2e/q3-durability.spec.mjs`.
+
+## M8.Q4 — stable toolbar and pointer interactions additions
+
+| ID | Summary | Severity | Status | Batch | Verification |
+| --- | --- | --- | --- | --- | --- |
+| Q4-F01 Graph card blocked or stole board pointer input and exposed an interactive canvas to viewers | High | Fixed | M8.Q4 | `cc393539a1c19fa5c4d17266fca6817e23be2475` |
+| Q4-F02 Interrupted annotation/highlight gestures were not cancelled on pointer loss, tool change or permission loss | Medium | Fixed | M8.Q4 | `cc393539a1c19fa5c4d17266fca6817e23be2475` |
+| Q4-F03 3D surface attachment could stay on an incompatible shape without a usable scene tool or explanation | Medium | Fixed | M8.Q4 | `cc393539a1c19fa5c4d17266fca6817e23be2475` |
+| Q4-F04 Highlight erasure lacked host-only peer removal channel and clear role gating | Medium | Fixed | M8.Q4 | `cc393539a1c19fa5c4d17266fca6817e23be2475` |
+| Q4-F05 Duplicate vendor laser affordances and divergent rail/shortcut laser state | Medium | Fixed | M8.Q4 | `cc393539a1c19fa5c4d17266fca6817e23be2475` |
+| Q4-F06 Narrow-width toolbar lost equation access; inspector/popover styling incomplete | Medium | Fixed | M8.Q4 | `cc393539a1c19fa5c4d17266fca6817e23be2475` |
+
+Evidence is recorded in `docs/audits/closure/m8-q4-toolbar-and-pointer.md`:
+- host highlight removal and `FORBIDDEN_ACTION` guards in
+  `backend/tests/test_highlights.py`;
+- 2D/3D eraser role matrix, gesture cancellation hooks, Pen-mode graph chrome,
+  compatible 3D attachment fallback and inspector state in
+  `frontend/src/components/Graph/graphIsolation.test.ts`;
+- single visible laser affordance CSS contract in
+  `frontend/src/components/Whiteboard/highlightSurface.test.ts`;
+- toolbar island/overflow contract and 18 prior Vitest failure classifications in
+  the closure report.
