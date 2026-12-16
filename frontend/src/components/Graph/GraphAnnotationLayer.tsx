@@ -1,5 +1,5 @@
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
-import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ANNOTATION_LIMITS,
   annotationPath,
@@ -49,13 +49,15 @@ interface GraphAnnotationLayerProps {
   /** This participant's own ephemeral strokes, already anchored to this graph. */
   myStrokes: readonly HighlightStroke[]
   /** Other participants' ephemeral strokes, anchored to this graph. */
-  peerStrokes: readonly { userName: string; stroke: HighlightStroke }[]
+  peerStrokes: readonly { userId: string; userName: string; stroke: HighlightStroke }[]
   /** Write permission: every tool, and durable results. */
   canAnnotate: boolean
   /** Highlight permission: the highlighter and the laser, never durable. */
   canHighlight: boolean
   /** True while the board is in highlighter mode. */
   isHighlightActive: boolean
+  canEraseOthers?: boolean
+  onErasePeerStroke?: (ownerId: string, strokeId: string) => void
   tool: AnnotationTool
   color: string
   strokeWidth: number
@@ -105,6 +107,8 @@ export function GraphAnnotationLayer({
   canAnnotate,
   canHighlight,
   isHighlightActive,
+  canEraseOthers = false,
+  onErasePeerStroke,
   tool,
   color,
   strokeWidth,
@@ -126,6 +130,8 @@ export function GraphAnnotationLayer({
     id: number
     tool: AnnotationTool
     erased: Set<string>
+    erasedOwn: Set<string>
+    erasedPeers: Set<string>
     move?: { mark: GraphAnnotation; start: LocalPoint }
   } | null>(null)
   const [pendingText, setPendingText] = useState<{ at: LocalPoint; value: string } | null>(null)
@@ -139,7 +145,7 @@ export function GraphAnnotationLayer({
    * the rest of the board highlights a graph, and it is captured here so the stroke
    * is anchored to the graph rather than to the board behind it.
    */
-  const highlighting = isHighlightActive && canHighlight
+  const highlighting = (tool === 'highlight' || (tool === 'select' && isHighlightActive)) && canHighlight
   const effectiveTool: AnnotationTool = highlighting ? 'highlight' : tool
   const ephemeral = effectiveTool === 'highlight' || effectiveTool === 'laser'
   /**
@@ -148,7 +154,21 @@ export function GraphAnnotationLayer({
    * which is the one renderer for the board, the plots and an expanded graph.
    */
   const laserCapture = effectiveTool === 'laser' && canHighlight
-  const drawing = (canAnnotate || highlighting || laserCapture) && (!ephemeral || canHighlight)
+  const erasing = effectiveTool === 'eraser' && (canAnnotate || canHighlight)
+  const drawing = (canAnnotate || highlighting || laserCapture || erasing) && (!ephemeral || canHighlight)
+
+  useEffect(() => {
+    const pointerId = active.current?.id
+    active.current = null
+    draftRef.current = null
+    setDraft(null)
+    setGestureDraft(null)
+    setMoved(null)
+    setPendingText(null)
+    if (pointerId !== undefined && svgRef.current?.hasPointerCapture(pointerId)) {
+      svgRef.current.releasePointerCapture(pointerId)
+    }
+  }, [drawing, effectiveTool, canAnnotate, canHighlight])
   const size = { width, height }
   const projectable = canProject(view)
 
@@ -207,11 +227,29 @@ export function GraphAnnotationLayer({
     }
   }
 
-  const erase = (point: LocalPoint, seen: Set<string>) => {
-    const hit = findAnnotationAt(annotations, point, view, size, 6)
-    if (hit && !seen.has(hit.id)) {
-      seen.add(hit.id)
-      onErase(hit.id)
+  const erase = (point: LocalPoint, gesture: NonNullable<typeof active.current>) => {
+    // A highlight-only participant cannot erase durable board or graph marks.
+    if (canAnnotate) {
+      const hit = findAnnotationAt(annotations, point, view, size, 6)
+      if (hit && !gesture.erased.has(hit.id)) {
+        gesture.erased.add(hit.id)
+        onErase(hit.id)
+      }
+    }
+    const ownHits = myStrokes.filter(
+      (stroke) => !gesture.erasedOwn.has(stroke.id) && highlightHit(stroke, point, view, size),
+    )
+    if (ownHits.length > 0) {
+      ownHits.forEach((stroke) => gesture.erasedOwn.add(stroke.id))
+      onUpdateMyStrokes(myStrokes.filter((stroke) => !gesture.erasedOwn.has(stroke.id)))
+    }
+    if (canEraseOthers && onErasePeerStroke) {
+      for (const peer of peerStrokes) {
+        if (gesture.erasedPeers.has(peer.stroke.id)) continue
+        if (!highlightHit(peer.stroke, point, view, size)) continue
+        gesture.erasedPeers.add(peer.stroke.id)
+        onErasePeerStroke(peer.userId, peer.stroke.id)
+      }
     }
   }
 
@@ -233,7 +271,13 @@ export function GraphAnnotationLayer({
     event.preventDefault()
     const point = localFromEvent(event)
     if (!point) return
-    active.current = { id: event.pointerId, tool: effectiveTool, erased: new Set() }
+    active.current = {
+      id: event.pointerId,
+      tool: effectiveTool,
+      erased: new Set(),
+      erasedOwn: new Set(),
+      erasedPeers: new Set(),
+    }
     event.currentTarget.setPointerCapture(event.pointerId)
 
     if (effectiveTool === 'select') {
@@ -242,7 +286,7 @@ export function GraphAnnotationLayer({
       if (hit && canManage(hit)) active.current.move = { mark: hit, start: point }
       return
     }
-    if (effectiveTool === 'eraser') return erase(point, active.current.erased)
+    if (effectiveTool === 'eraser') return erase(point, active.current)
     if (effectiveTool === 'laser') return
     if (effectiveTool === 'text') {
       setPendingText({ at: point, value: '' })
@@ -264,7 +308,7 @@ export function GraphAnnotationLayer({
       if (Math.hypot(point.x - start.x, point.y - start.y) >= 2) setMoved(positionMark(mark, start, point))
       return
     }
-    if (effectiveTool === 'eraser') return erase(point, gesture.erased)
+    if (effectiveTool === 'eraser') return erase(point, gesture)
     if (effectiveTool === 'laser') return
     const pending = draftRef.current
     if (!pending) return
@@ -494,6 +538,27 @@ function strokePath(stroke: HighlightStroke, view: GraphView, size: { width: num
       return `${index === 0 ? 'M' : 'L'} ${local.x.toFixed(1)} ${local.y.toFixed(1)}`
     })
     .join(' ')
+}
+
+function highlightHit(
+  stroke: HighlightStroke,
+  point: LocalPoint,
+  view: GraphView,
+  size: { width: number; height: number },
+): boolean {
+  const radius = Math.max(4, stroke.width) / 2 + 8
+  const points = stroke.points.map((entry) => toLocal(entry, view, size))
+  if (points.length === 1) return Math.hypot(points[0].x - point.x, points[0].y - point.y) <= radius
+  for (let index = 1; index < points.length; index += 1) {
+    const start = points[index - 1]
+    const end = points[index]
+    const dx = end.x - start.x
+    const dy = end.y - start.y
+    const lengthSq = dx * dx + dy * dy
+    const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq))
+    if (Math.hypot(point.x - (start.x + dx * t), point.y - (start.y + dy * t)) <= radius) return true
+  }
+  return false
 }
 
 function draftPath(draft: Draft, view: GraphView, size: { width: number; height: number }): string {

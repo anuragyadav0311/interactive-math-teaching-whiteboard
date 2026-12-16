@@ -2,6 +2,13 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import {
+  attachmentNotice,
+  effectiveAttachment3D,
+  graph2DInteraction,
+  graph3DInteraction,
+  sceneToolFor,
+} from '../../tools/drawingTools.ts'
 
 /**
  * Structural guards for the graph layer.
@@ -33,9 +40,17 @@ const page = read('pages/ClassroomPage.tsx')
 const toolbar = read('components/Whiteboard/BoardMathToolbar.tsx')
 
 describe('the layer does not steal board input', () => {
-  it('is click-through except for the cards', () => {
+  it('is click-through except for card chrome and the named plot owner', () => {
     expect(ruleOf('.graph-board-layer')).toContain('pointer-events: none')
-    expect(ruleOf('.graph-card')).toContain('pointer-events: auto')
+    // M8.Q4: the card itself is click-through so it never blocks the board;
+    // its chrome always takes the pointer and only [data-plot-input] gates the plot.
+    expect(ruleOf('.graph-card')).toContain('pointer-events: none')
+    const chrome = css.slice(css.indexOf('.graph-card > :is('))
+    expect(chrome.slice(0, 450)).toContain('pointer-events: auto')
+    expect(chrome.slice(0, 450)).toContain('.graph-card-header')
+    expect(chrome.slice(0, 450)).toContain('.graph-resize-handle')
+    const canvasOwner = css.slice(css.indexOf(".graph-card[data-plot-input='canvas']"))
+    expect(canvasOwner.slice(0, 180)).toContain('pointer-events: auto')
   })
 
   it('stops wheel and pointer events before they reach the canvas', () => {
@@ -147,15 +162,16 @@ describe('graph annotations', () => {
     expect(annotationLayer).toContain('is-drawing')
   })
 
-  it('takes the pointer on a read-only card while a mark is being drawn', () => {
+  it('gives the plot pointer only to the layer the shared tool names', () => {
     // The subtle one. A read-only card is click-through so the laser and the
     // board tools reach the canvas underneath — but a highlighter stroke that
     // falls through is drawn at z-index 2, *under* the graph layer, so the
-    // participant sees nothing. Drawing mode has to win over both rules.
-    const override = css.slice(css.indexOf('.graph-card.is-readonly.is-drawing'))
-    expect(override.slice(0, 260)).toContain('pointer-events: auto')
-    expect(override.slice(0, 260)).toContain('.graph-board-layer.is-passthru .graph-card.is-drawing')
-    expect(card).toContain("annotationMode ? 'is-drawing' : ''")
+    // participant sees nothing. `data-plot-input="annotation"` makes drawing
+    // mode win over both rules without blocking the card's chrome.
+    const override = css.slice(css.indexOf(".graph-card[data-plot-input='annotation']"))
+    expect(override.slice(0, 280)).toContain('pointer-events: auto')
+    expect(override.slice(0, 280)).toContain('.graph-annotation-svg.is-drawing')
+    expect(card).toContain('data-plot-input={interaction.owner}')
   })
 
   it('replaces only its own graph\'s strokes when a mark is drawn', () => {
@@ -272,5 +288,107 @@ describe('graph annotations', () => {
     // this the refused mark would stay on screen and in the lesson.
     const errors = page.slice(page.indexOf("event.type === 'ERROR'"))
     expect(errors.slice(0, 900)).toContain('annotationId')
+  })
+})
+
+describe('Q4 pointer, permission and attachment contracts', () => {
+  const annotationLayer = read('components/Graph/GraphAnnotationLayer.tsx')
+  const sceneLayer = read('components/Graph3D/Graph3DAnnotationLayer.tsx')
+  const highlightOverlay = read('components/Whiteboard/HighlightOverlay.tsx')
+  const sceneCard = read('components/Graph3D/Graph3DCard.tsx')
+  const inspector = read('components/Classroom/ToolInspector.tsx')
+
+  it('gives highlight-only participants the eraser on 2D graphs and viewers none', () => {
+    expect(
+      graph2DInteraction({
+        tool: 'eraser',
+        attachment2D: 'graph',
+        canWrite: false,
+        canHighlight: true,
+      }),
+    ).toMatchObject({ owner: 'annotation', annotationTool: 'eraser' })
+    expect(
+      graph2DInteraction({
+        tool: 'eraser',
+        attachment2D: 'graph',
+        canWrite: false,
+        canHighlight: false,
+      }).owner,
+    ).toBe('none')
+    // 3D has only durable marks, so its eraser stays with writers.
+    expect(
+      graph3DInteraction({
+        tool: 'eraser',
+        attachment3D: 'surface',
+        canWrite: false,
+        canHighlight: true,
+        hasVisibleSurface: true,
+      }).owner,
+    ).toBe('none')
+    expect(
+      graph3DInteraction({
+        tool: 'eraser',
+        attachment3D: 'view',
+        canWrite: true,
+        canHighlight: false,
+        hasVisibleSurface: false,
+      }),
+    ).toMatchObject({ owner: 'annotation', annotationTool: 'eraser' })
+  })
+
+  it('scopes peer highlight erase to the host and keeps durable marks behind canAnnotate', () => {
+    expect(annotationLayer).toContain('if (canAnnotate) {')
+    expect(annotationLayer).toContain('if (canEraseOthers && onErasePeerStroke)')
+    expect(highlightOverlay).toContain('latest.current.canEraseOthers && latest.current.onErasePeerStroke')
+    expect(page).toContain('canEraseOthers={isHostView}')
+    expect(page).toContain('onErasePeerStroke={handleErasePeerStroke}')
+    expect(page).toContain(
+      "eraseActive={tool === 'eraser' && (canViewerWrite || canViewerHighlight)}",
+    )
+  })
+
+  it('cancels interrupted gestures on both layers and the highlight overlay', () => {
+    expect(annotationLayer).toContain('onPointerCancel={resetGesture}')
+    expect(annotationLayer).toContain('onLostPointerCapture={resetGesture}')
+    expect(annotationLayer).toContain('[drawing, effectiveTool, canAnnotate, canHighlight]')
+    expect(sceneLayer).toContain('onPointerCancel={cancel}')
+    expect(sceneLayer).toContain('onLostPointerCapture={() => { if (gesture.current) cancel() }}')
+    expect(sceneLayer).toContain('current.tool !== tool || current.mode !== mode')
+    expect(highlightOverlay).toContain('onPointerCancel={cancelDraftStroke}')
+    expect(highlightOverlay).toContain('onLostPointerCapture={cancelDraftStroke}')
+  })
+
+  it('keeps graph chrome clickable while board ink is active', () => {
+    // The card itself is click-through; its header and controls stay above the
+    // board in Pen mode rather than inheriting pointer-events: none.
+    expect(ruleOf('.graph-card')).toContain('pointer-events: none')
+    const chrome = css.slice(css.indexOf('.graph-card > :is('))
+    expect(chrome.slice(0, 450)).toContain('pointer-events: auto')
+    expect(chrome.slice(0, 450)).toContain('.graph-card-header')
+    expect(css).not.toContain('.graph-card:not(.is-drawing)')
+    expect(card).toContain('data-plot-input={interaction.owner}')
+    expect(sceneCard).toContain('data-plot-input={')
+  })
+
+  it('falls back to a compatible 3D attachment instead of refusing the gesture', () => {
+    const rectangle = graph3DInteraction({
+      tool: 'rectangle',
+      attachment3D: 'surface',
+      canWrite: true,
+      canHighlight: true,
+      hasVisibleSurface: true,
+    })
+    expect(rectangle.effectiveAttachment).toBe('view')
+    expect(rectangle.owner).toBe('annotation')
+    expect(rectangle.annotationTool).toBe('rectangle')
+    expect(effectiveAttachment3D('surface', 'rectangle', true)).toBe('view')
+    expect(sceneToolFor('rectangle', 'surface')).toBe('rectangle')
+    expect(sceneToolFor('pen', 'surface')).toBe('pen')
+    expect(attachmentNotice('rectangle', 'surface')).toContain('has no surface form')
+    expect(attachmentNotice('pen', 'surface')).toBeNull()
+    expect(inspector).toContain("effective3D === 'view'")
+    expect(inspector).toContain("effective3D === 'surface'")
+    expect(inspector).toContain('effectiveAttachment3D(')
+    expect(inspector).toContain('attachmentNotice(tool,')
   })
 })

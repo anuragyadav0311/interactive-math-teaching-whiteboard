@@ -105,8 +105,14 @@ export function Graph3DAnnotationLayer({
   }, [])
 
   useEffect(() => {
-    if (!active || (gesture.current && gesture.current.viewKey !== viewKey)) cancel()
-  }, [active, cancel, viewKey])
+    const current = gesture.current
+    if (
+      !active ||
+      (current && (current.viewKey !== viewKey || current.tool !== tool || current.mode !== mode))
+    ) {
+      cancel()
+    }
+  }, [active, cancel, viewKey, tool, mode])
 
   useEffect(() => () => window.clearTimeout(highlightTimer.current), [])
 

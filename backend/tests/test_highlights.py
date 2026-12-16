@@ -144,3 +144,143 @@ def test_student_highlight_layer_isolation_and_permissions(client: TestClient) -
             )
             hl_err = _receive_until_type(stu_ws, "ERROR")
             assert hl_err["payload"]["code"] == "FORBIDDEN_HIGHLIGHT"
+
+
+def test_host_removes_another_participants_highlight(client: TestClient) -> None:
+    _edu_id, edu_token = _register_user(
+        client,
+        name="Dr. Iyer",
+        email="hl_rm_edu@mathclass.edu",
+        role="EDUCATOR",
+    )
+    stu_id, stu_token = _register_user(
+        client,
+        name="Meera Rao",
+        email="hl_rm_stu@mathclass.edu",
+        role="STUDENT",
+    )
+
+    room = client.post(
+        "/rooms",
+        json={"name": "Highlight Moderation", "subject": "Algebra"},
+        headers={"Authorization": f"Bearer {edu_token}"},
+    ).json()
+    room_code = room["room_code"]
+    assert join_with_invite(client, room_code, edu_token, stu_token).status_code == 200
+    assert (
+        client.post(
+            f"/rooms/{room_code}/members/{stu_id}/admit",
+            headers={"Authorization": f"Bearer {edu_token}"},
+        ).status_code
+        == 200
+    )
+
+    strokes = [
+        {
+            "id": "hl_rm_1",
+            "color": "#10b981",
+            "width": 12,
+            "points": [{"x": 10, "y": 20}, {"x": 60, "y": 70}],
+        },
+        {
+            "id": "hl_rm_2",
+            "color": "#3b82f6",
+            "width": 12,
+            "points": [{"x": 80, "y": 90}, {"x": 140, "y": 120}],
+        },
+    ]
+
+    with room_socket(client, room_code, edu_token) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        _receive_until_type(edu_ws, "USER_PRESENCE")
+
+        with room_socket(client, room_code, stu_token) as stu_ws:
+            _receive_until_type(stu_ws, "BOARD_SNAPSHOT")
+
+            stu_ws.send_json(
+                {
+                    "type": "HIGHLIGHT_UPDATE",
+                    "roomId": room_code,
+                    "senderId": stu_id,
+                    "payload": {"strokes": strokes},
+                }
+            )
+            added = _receive_until_type(edu_ws, "HIGHLIGHT_UPDATE")
+            assert added["payload"]["userId"] == stu_id
+            assert added["payload"]["strokes"] == strokes
+
+            # A student cannot use the host moderation channel, not even on their
+            # own highlights.
+            stu_ws.send_json(
+                {
+                    "type": "HIGHLIGHT_REMOVE",
+                    "roomId": room_code,
+                    "senderId": stu_id,
+                    "payload": {"userId": stu_id, "strokeId": "hl_rm_1"},
+                }
+            )
+            forbidden = _receive_until_type(stu_ws, "ERROR")
+            assert forbidden["payload"]["code"] == "FORBIDDEN_ACTION"
+
+            # The educator removes one stroke; the layer keeps the other stroke.
+            edu_ws.send_json(
+                {
+                    "type": "HIGHLIGHT_REMOVE",
+                    "roomId": room_code,
+                    "senderId": _edu_id,
+                    "payload": {"userId": stu_id, "strokeId": "hl_rm_1"},
+                }
+            )
+            removed = _receive_until_type(stu_ws, "HIGHLIGHT_REMOVE")
+            assert removed["payload"] == {
+                "userId": stu_id,
+                "userName": "Meera Rao",
+                "strokeId": "hl_rm_1",
+                "strokes": [strokes[1]],
+            }
+
+            # The snapshot reflects the removal, not just the broadcast.
+            edu_ws.send_json(
+                {
+                    "type": "BOARD_REQUEST",
+                    "roomId": room_code,
+                    "senderId": _edu_id,
+                    "payload": {},
+                }
+            )
+            snapshot = _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+            assert snapshot["payload"]["highlights"][stu_id]["strokes"] == [strokes[1]]
+
+            # Removing the final stroke drops the empty layer from the snapshot.
+            edu_ws.send_json(
+                {
+                    "type": "HIGHLIGHT_REMOVE",
+                    "roomId": room_code,
+                    "senderId": _edu_id,
+                    "payload": {"userId": stu_id, "strokeId": "hl_rm_2"},
+                }
+            )
+            removed_last = _receive_until_type(edu_ws, "HIGHLIGHT_REMOVE")
+            assert removed_last["payload"]["strokes"] == []
+            edu_ws.send_json(
+                {
+                    "type": "BOARD_REQUEST",
+                    "roomId": room_code,
+                    "senderId": _edu_id,
+                    "payload": {},
+                }
+            )
+            after_snapshot = _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+            assert stu_id not in after_snapshot["payload"]["highlights"]
+
+            # Malformed remove payloads are rejected.
+            edu_ws.send_json(
+                {
+                    "type": "HIGHLIGHT_REMOVE",
+                    "roomId": room_code,
+                    "senderId": _edu_id,
+                    "payload": {"userId": stu_id},
+                }
+            )
+            invalid = _receive_until_type(edu_ws, "ERROR")
+            assert invalid["payload"]["code"] == "FORBIDDEN_ACTION"

@@ -7,8 +7,10 @@ import { describe, expect, it } from 'vitest'
 import { BoardMathToolbar } from './BoardMathToolbar.tsx'
 import {
   TOOL_DEFINITIONS,
+  attachmentNotice,
   boardToolFor,
   annotationToolFor,
+  effectiveAttachment3D,
   isDrawingTool,
   mirroredTool,
   primaryToolForBoardTool,
@@ -33,6 +35,7 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (p: string) => readFileSync(join(SRC, p), 'utf8')
 
 const toolbar = read('components/Whiteboard/BoardMathToolbar.tsx')
+const inspector = read('components/Classroom/ToolInspector.tsx')
 const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
 const page = read('pages/ClassroomPage.tsx')
 const css = read('App.css')
@@ -96,20 +99,33 @@ const MANAGEMENT_CONTROLS = [
 
 describe('mathematics island inventory', () => {
   it('keeps every app capability the board has no native control for', () => {
-    const html = render({ selectedGraph: { kind: '2d', id: 'g1' }, myStrokeCount: 2, tool: 'highlighter' })
+    const html = render({ tool: 'highlighter' })
     for (const label of [
       'Laser pointer',
       'Highlighter',
       'Add graph',
       'Insert equation',
       'Board options',
-      'Undo mark',
-      'Redo mark',
+      'Tool settings',
     ]) {
       expect(html, `island is missing "${label}"`).toContain(`aria-label="${label}"`)
     }
-    expect(html).toContain('role="region"')
+    expect(html).toContain('role="toolbar"')
     expect(html).toContain('aria-label="Mathematics tools"')
+    // M8.Q4 moved contextual controls out of the rail into the docked inspector.
+    expect(html).not.toContain('aria-label="Undo mark"')
+    expect(html).not.toContain('aria-label="Redo mark"')
+    for (const capability of [
+      'aria-label="Undo mark"',
+      'aria-label="Redo mark"',
+      'aria-label="Highlight color"',
+      'Undo highlight',
+      'Clear mine',
+      'Clear all highlights',
+      'aria-label="Attachment"',
+    ]) {
+      expect(inspector, `inspector is missing ${capability}`).toContain(capability)
+    }
   })
 
   it('does not mix classroom management into the mathematics controls', () => {
@@ -126,23 +142,36 @@ describe('mathematics island inventory', () => {
 
   it('preserves role-based availability', () => {
     const viewer = render({ canWrite: false, canHighlight: false, canUseLaser: false, canWriteGraphs: false })
-    expect(viewer).toMatch(/aria-label="Highlighter"[^>]*disabled/)
-    // A writer points with Excalidraw's own laser, so the rail shows none;
-    // a reader in pointer mode gets the one affordance the vendor hides.
+    // A participant without highlight permission does not see the highlighter
+    // or laser action at all, rather than an enabled-looking disabled button.
+    expect(viewer).not.toContain('aria-label="Highlighter"')
     expect(viewer).not.toContain('aria-label="Laser pointer"')
-    expect(render({ canUseLaser: true })).toContain('aria-label="Laser pointer"')
     expect(viewer).toMatch(/aria-label="Insert equation"[^>]*disabled/)
     expect(viewer).toMatch(/aria-label="Add graph"[^>]*disabled/)
-    // Clear All is the host's alone, and only when there is something to clear.
-    expect(toolbar).toContain('isHostView && totalHighlightCount > 0')
-    expect(render({ isHostView: false, totalHighlightCount: 4 })).not.toContain('Clear all highlights')
+
+    // M8.Q4: one visible laser action for every permitted participant, and the
+    // highlight-only participant gets only the highlight-only eraser.
+    const highlighterOnly = render({ canWrite: false, canHighlight: true, canUseLaser: true, canWriteGraphs: false })
+    expect(highlighterOnly).toContain('aria-label="Highlighter"')
+    expect(highlighterOnly).toContain('aria-label="Laser pointer"')
+    expect(highlighterOnly).toContain('aria-label="Eraser"')
+    expect(render({ canWrite: true, canHighlight: true, canUseLaser: true }))
+      .toContain('aria-label="Laser pointer"')
+    expect(render({ canWrite: true, canHighlight: true })).not.toContain('aria-label="Eraser"')
+
+    // Clear All is the host's alone in the inspector, and only when there is
+    // something to clear; it is never a rail button.
+    expect(inspector).toContain('isHostView && totalHighlightCount > 0')
+    expect(inspector).toContain('Clear all highlights')
+    expect(viewer).not.toContain('Clear all highlights')
   })
 
-  it('names the surface its own Undo will act on', () => {
-    const html = render({ canUndo: true, canRedo: true, selectedGraph: { kind: '2d', id: 'g1' } })
-    expect(html).toContain('title="Graph mark"')
-    expect(html.split('aria-label="Undo mark"').length - 1).toBe(1)
-    expect(html.split('aria-label="Redo mark"').length - 1).toBe(1)
+  it('names the surface its own Undo will act on in the inspector', () => {
+    expect(inspector).toContain('aria-label="Undo mark"')
+    expect(inspector).toContain('title={undoLabel ?? undefined}')
+    expect(inspector).toContain('aria-label="Redo mark"')
+    expect(inspector).toContain('title={redoLabel ?? undefined}')
+    expect(render()).not.toContain('title="Graph mark"')
   })
 
   it('carries no status prose', () => {
@@ -157,22 +186,26 @@ describe('one primary toolbar', () => {
     expect(css).not.toContain('.classroom-tools-bar')
   })
 
-  it('renders the mathematics island once, as app chrome beside the native toolbar', () => {
-    // Excalidraw's top-right slot renders inside chrome that pointer mode hides
-    // and whose buttons do not receive their handlers, so the island was moved
-    // into the page's own tree. It stays a single instance for every role, and
-    // the vendor slot receives nothing, so no second island can appear.
+  it('renders the mathematics island once, in Excalidraw\'s supported top-right slot', () => {
+    // M8.Q4: the island is app chrome mounted once through renderTopRightUI,
+    // beside the native toolbar and above the board, never in a measured
+    // standalone absolute position and never as a second full-width bar.
     expect(page.match(/<BoardMathToolbar/g)?.length).toBe(1)
-    expect(page).toMatch(/<div className="math-toolbar-standalone">\s*<BoardMathToolbar/)
-    expect(page).toContain('mathTools={null}')
+    expect(page).toContain('mathTools={mathTools}')
+    expect(page).not.toContain('math-toolbar-standalone')
     expect(wrapper.match(/renderTopRightUI=/g)?.length).toBe(1)
+    expect(wrapper).toContain('mathTools ?? null')
   })
 
-  it('no longer draws board tools in application chrome', () => {
-    // Every drawing tool is Excalidraw's: no app-side pen/line/eraser buttons.
-    for (const label of ['aria-label="Pen"', 'aria-label="Line"', 'aria-label="Eraser"', 'aria-label="2D Board"']) {
+  it('no longer draws native board tools in application chrome', () => {
+    // Native drawing tools are Excalidraw's. The only app-side eraser is the
+    // highlight-only one, so a writer keeps Excalidraw's own eraser.
+    for (const label of ['aria-label="Pen"', 'aria-label="Line"', 'aria-label="2D Board"']) {
       expect(toolbar).not.toContain(label)
     }
+    expect(toolbar).toContain('!canWrite && canHighlight')
+    expect(render({ canWrite: true, canHighlight: true })).not.toContain('aria-label="Eraser"')
+    expect(render({ canWrite: false, canHighlight: true })).toContain('aria-label="Eraser"')
   })
 
   it('styles the island with the vendor theme variables, not one-off colours', () => {
@@ -244,68 +277,77 @@ describe('one tool across board, graph and scene', () => {
 
     expect(sceneToolFor('pen', 'view')).toBe('pen')
     expect(sceneToolFor('pen', 'surface')).toBe('pen')
-    expect(sceneToolFor('rectangle', 'surface')).toBeNull()
+    // M8.Q4 compatibility: a stored surface preference is not rewritten, but a
+    // shape with no surface form falls back to view and says so.
+    expect(effectiveAttachment3D('surface', 'rectangle', true)).toBe('view')
+    expect(sceneToolFor('rectangle', 'surface')).toBe('rectangle')
+    expect(attachmentNotice('rectangle', 'surface')).toContain('Rectangle has no surface form')
+    expect(effectiveAttachment3D('surface', 'pen', true)).toBe('surface')
+    expect(effectiveAttachment3D('surface', 'pen', false)).toBe('view')
+    expect(effectiveAttachment3D('surface', 'highlighter', true)).toBe('view')
+    expect(attachmentNotice('pen', 'surface')).toBeNull()
     expect(isDrawingTool('select')).toBe(false)
     expect(isDrawingTool('highlighter')).toBe(true)
   })
 
-  it('offers every shared tool exactly once across island and vocabulary', () => {
-    const html = render()
+  it('offers every authorized action once per layout group, keeping equation access narrow', () => {
+    const html = render({ canWrite: false, canHighlight: true, canUseLaser: true })
     for (const definition of TOOL_DEFINITIONS) {
-      if (['select', 'hand', 'pen', 'line', 'arrow', 'rectangle', 'diamond', 'ellipse', 'text', 'eraser'].includes(definition.id)) {
+      if (['select', 'hand', 'pen', 'line', 'arrow', 'rectangle', 'diamond', 'ellipse', 'text'].includes(definition.id)) {
         // Native drawing tools are Excalidraw's; the island adds none of them.
         for (const marker of [`aria-label="${definition.label}"`, `aria-label="${definition.label} "`]) {
           expect(html, `"${definition.label}" should not be duplicated in app chrome`).not.toContain(marker)
         }
-        continue
       }
-      const occurrences = html.split(`aria-label="${definition.label}"`).length - 1
-      expect(occurrences, `"${definition.label}" should appear once`).toBe(1)
     }
+    // M8.Q4: one inline row and one predictable overflow disclosure; CSS shows
+    // exactly one group at a time (the overflow holds every essential action,
+    // including Insert equation, at narrow widths).
+    for (const label of ['Laser pointer', 'Highlighter', 'Eraser', 'Insert equation']) {
+      const occurrences = html.split(`aria-label="${label}"`).length - 1
+      expect(occurrences, `"${label}" should appear once inline and once in the overflow`).toBe(2)
+    }
+    expect(css).toMatch(/@media \(max-width: 1150px\)[\s\S]*\.math-toolbar-inline\s*\{[^}]*display:\s*none/)
+    expect(css).toMatch(/\.math-toolbar-overflow\s*\{\s*display:\s*none/)
+    expect(toolbar).toContain("if (key === 'e' && canWrite)")
+    expect(toolbar).toContain("aria-keyshortcuts=\"Shift+E\"")
   })
 
-  it('shows the attachment choice only while a graph is selected', () => {
+  it('shows the attachment choice only while a graph is selected, in the inspector', () => {
+    // M8.Q4 moved attachment controls out of the rail; they live in the docked
+    // inspector and appear only while the selected graph is the active target.
+    expect(inspector).toContain('aria-label="Attachment"')
+    expect(inspector).toContain('{selectedGraph ? (')
+    expect(inspector).toContain('Draw over graph')
+    expect(inspector).toContain('Draw on board')
+    expect(inspector).toContain('Attach to surface')
+    expect(inspector).toContain('About 3D mark attachment')
     expect(render({ tool: 'pen' })).not.toContain('aria-label="Attachment"')
-
-    const twoD = render({ tool: 'pen', selectedGraph: { kind: '2d', id: 'g1' } })
-    expect(twoD).toContain('On graph')
-    expect(twoD).toContain('On board')
-    expect(twoD).not.toContain('Attach to surface')
-
-    const threeD = render({ tool: 'pen', selectedGraph: { kind: '3d', id: 's1' } })
-    expect(threeD).toContain('Draw over graph')
-    expect(threeD).toContain('Attach to surface')
-    expect(threeD).toContain('About 3D mark attachment')
-
-    // Selecting or panning is not a drawing intent, so no attachment is offered.
-    expect(render({ tool: 'hand', selectedGraph: { kind: '2d', id: 'g1' } }))
-      .not.toContain('aria-label="Attachment"')
   })
 
   it('explains a missing surface meaning only while a surface mark is intended', () => {
-    const onSurface = render({ tool: 'ellipse', selectedGraph: { kind: '3d', id: 's1' }, attachment3D: 'surface' })
-    expect(onSurface).toContain('math-toolbar-notice')
-    expect(onSurface).toContain('Ellipse has no surface form')
-    // The chip is not offered for a tool with no surface form; the phrase
-    // survives once, in the help sentence that explains the pair.
-    expect(onSurface.match(/Attach to surface/g)?.length).toBe(1)
-    expect(render({ tool: 'pen', selectedGraph: { kind: '3d', id: 's1' } }).match(/Attach to surface/g)?.length).toBe(2)
-
-    // An ordinary line elsewhere on the board says nothing about surfaces.
-    expect(render({ tool: 'line', attachment3D: 'surface' })).not.toContain('math-toolbar-notice')
-    expect(render({ tool: 'line', selectedGraph: { kind: '3d', id: 's1' }, attachment3D: 'view' })).toContain('math-toolbar-notice')
+    // The notice moved from the rail into the inspector and reflects the
+    // effective attachment (a stored surface preference falls back to view).
+    expect(inspector).toContain('attachmentNotice(tool,')
+    expect(inspector).toContain('effectiveAttachment3D(')
+    expect(inspector).toContain('className="tool-inspector-note" role="status"')
+    expect(attachmentNotice('ellipse', 'surface')).toContain('Ellipse has no surface form')
+    expect(attachmentNotice('pen', 'surface')).toBeNull()
+    expect(attachmentNotice('line', 'view')).toBeNull()
+    expect(render({ tool: 'ellipse' })).not.toContain('math-toolbar-notice')
   })
 
-  it('keeps the highlighter inline, with its colours and its own undo', () => {
-    const html = render({
-      tool: 'highlighter',
-      myStrokeCount: 2,
-      highlightColors: [{ hex: '#fde047', name: 'Yellow' }, { hex: '#93c5fd', name: 'Blue' }],
-    })
+  it('keeps highlight colours, history and clear controls in the inspector, not inline', () => {
+    const html = render({ tool: 'highlighter' })
     expect(html).toContain('aria-pressed="true"')
-    expect(html).toContain('aria-label="Highlight color Yellow"')
-    expect(html).toContain('Clear (2)')
+    expect(html).not.toContain('aria-label="Highlight color Yellow"')
+    expect(html).not.toContain('Clear (2)')
     expect(html).not.toContain('Highlight Layer')
+    expect(inspector).toContain('aria-label={`Highlight color ${swatch.name}`}')
+    expect(html).not.toContain('aria-label="Highlight color Yellow"')
+    expect(inspector).toContain('Undo highlight')
+    expect(inspector).toContain('Clear mine ({myStrokeCount})')
+    expect(inspector).toContain('Show class highlights')
   })
 })
 

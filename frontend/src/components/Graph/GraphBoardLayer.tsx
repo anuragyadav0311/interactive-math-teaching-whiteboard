@@ -21,8 +21,8 @@ import { GraphCard } from './GraphCard.tsx'
 import { Graph3DCard } from '../Graph3D/Graph3DCard.tsx'
 import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import {
-  isDrawingTool,
-  sceneToolFor,
+  graph3DInteraction,
+  sceneHasVisibleSurface,
   type Attachment2D,
   type Attachment3D,
   type DrawingTarget,
@@ -57,6 +57,8 @@ interface GraphBoardLayerProps {
   onEraseAnnotation: (annotationId: string) => void
   annotationEditing: AnnotationEditing
   onUpdateMyStrokes: (strokes: HighlightStroke[]) => void
+  canEraseOthers?: boolean
+  onErasePeerStroke?: (ownerId: string, strokeId: string) => void
   onSelect: (id: string | null) => void
   onEdit: (id: string) => void
   onDelete: (id: string) => void
@@ -139,6 +141,8 @@ export function GraphBoardLayer({
   onEraseAnnotation,
   annotationEditing,
   onUpdateMyStrokes,
+  canEraseOthers = false,
+  onErasePeerStroke,
   onSelect,
   onEdit,
   onDelete,
@@ -180,16 +184,9 @@ export function GraphBoardLayer({
   onDismissConflict,
 }: GraphBoardLayerProps) {
   const [, setViewportTick] = useState(0)
-  /**
-   * A board-spanning gesture: the tool draws and the attachment says "On
-   * board", so every card becomes click-through for the whole gesture. The
-   * stroke then stays an ordinary Excalidraw stroke in board coordinates and is
-   * never chopped at a card boundary.
-   */
-  const boardSpanning = isDrawingTool(tool) && attachment2D === 'board'
-  const layerClass = `graph-board-layer ${
-    isHighlightActive ? 'is-passthru' : boardDrawing || boardSpanning ? 'is-board-ink' : ''
-  }`
+  // Pointer ownership is decided per card from the shared interaction
+  // contract. The layer itself is always click-through; controls keep their
+  // own pointer events in every drawing mode.
 
   useEffect(() => {
     if (!excalidrawAPI) return
@@ -207,7 +204,7 @@ export function GraphBoardLayer({
   if (graphs.length === 0) {
     return (
       <div
-        className={layerClass}
+        className="graph-board-layer"
         role="region"
         aria-label="Board graphs layer"
       />
@@ -251,7 +248,7 @@ export function GraphBoardLayer({
 
   return (
     <div
-      className={layerClass}
+      className="graph-board-layer"
       role="region"
       aria-label="Board graphs layer"
       // A click on empty layer space clears the selection; the click still
@@ -279,8 +276,27 @@ export function GraphBoardLayer({
                 annotations={graphAnnotations.filter((mark) => !isGraphDataAnnotation(mark)).filter((mark) => mark.graphId === graph.id)}
                 scenePointers={scenePointers.filter((pointer) => pointer.sceneId === graph.id)}
                 annotationEditing={annotationEditing}
-                tool={sceneToolFor(tool ?? 'select', attachment3D ?? 'view')}
-                attachment3D={attachment3D ?? 'view'}
+                tool={graph3DInteraction({
+                  tool: tool ?? 'select',
+                  attachment3D: attachment3D ?? 'view',
+                  canWrite,
+                  canHighlight,
+                  hasVisibleSurface: sceneHasVisibleSurface(graph),
+                }).annotationTool}
+                attachment3D={graph3DInteraction({
+                  tool: tool ?? 'select',
+                  attachment3D: attachment3D ?? 'view',
+                  canWrite,
+                  canHighlight,
+                  hasVisibleSurface: sceneHasVisibleSurface(graph),
+                }).effectiveAttachment}
+                plotInputOwner={graph3DInteraction({
+                  tool: tool ?? 'select',
+                  attachment3D: attachment3D ?? 'view',
+                  canWrite,
+                  canHighlight,
+                  hasVisibleSurface: sceneHasVisibleSurface(graph),
+                }).owner}
                 annotationColor={annotationColor}
                 annotationWidth={annotationWidth}
                 onNoteTarget={() => onNoteTarget?.({ kind: 'graph3d', id: graph.id })}
@@ -380,10 +396,12 @@ export function GraphBoardLayer({
                 .flatMap((layer) =>
                   layer.strokes
                     .filter((stroke) => stroke.graphId === graph.id)
-                    .map((stroke) => ({ userName: layer.userName, stroke })),
+                    .map((stroke) => ({ userId: layer.userId, userName: layer.userName, stroke })),
                 )}
               isHighlightActive={isHighlightActive}
               canHighlight={canHighlight}
+              canEraseOthers={canEraseOthers}
+              onErasePeerStroke={onErasePeerStroke}
               boardStrokes={boardStrokes}
               boardProjection={boardProjection}
               boardDrawing={boardDrawing}

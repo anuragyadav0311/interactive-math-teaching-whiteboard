@@ -21,10 +21,10 @@ describe('read-only students get the laser', () => {
     // Excalidraw draws a laser trail, not elements, so a student can point at
     // their doubt without changing the board. The teacher can take that away,
     // and then the tool falls back to the hand.
-    expect(wrapper).toContain("const tool = canUseLaser ? 'laser' : 'hand'")
-    expect(wrapper).toContain('setActiveTool({ type: tool })')
+    expect(wrapper).toContain("const nativeTool = canUseLaser && tool === 'laser' ? 'laser' : 'hand'")
+    expect(wrapper).toContain('excalidrawAPI.setActiveTool({ type: nativeTool })')
     expect(wrapper).toContain('if (viewModeEnabled || canEdit) return')
-    expect(wrapper).toContain('[excalidrawAPI, viewModeEnabled, canEdit, canUseLaser]')
+    expect(wrapper).toContain('[excalidrawAPI, viewModeEnabled, canEdit, canUseLaser, tool]')
   })
 
   it('keeps the board read-only for students who cannot write', () => {

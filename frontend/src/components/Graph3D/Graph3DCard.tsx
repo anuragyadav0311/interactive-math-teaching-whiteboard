@@ -2,7 +2,7 @@ import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { ScenePointer } from '../../graph3d/annotations3d.ts'
 import type { SceneAnnotation, SceneAnnotationDraft } from '../../types/graph.ts'
 import type { SceneStats } from '../../graph3d/renderTypes.ts'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { clampCardSize, useCardDrag } from '../../graph/cardPlacement.ts'
 import { classifyView } from '../../graph3d/camera.ts'
@@ -23,7 +23,7 @@ import { Icon } from '../ui/Icon.tsx'
 import { IconMenu } from '../ui/IconMenu.tsx'
 import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
 import type { SceneConstruction } from '../../graph3d/constructions.ts'
-import type { Attachment3D, SceneAnnotationTool } from '../../tools/drawingTools.ts'
+import type { Attachment3D, PlotInputOwner, SceneAnnotationTool } from '../../tools/drawingTools.ts'
 
 /**
  * A 3D scene as a board object.
@@ -75,6 +75,8 @@ interface Graph3DCardProps {
   onCommitPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   /** The tool the shared toolbar holds, already resolved to its scene form (M8.U4). */
   tool: SceneAnnotationTool | null
+  /** Which layer owns plot pointer input, resolved by the shared interaction contract. */
+  plotInputOwner?: PlotInputOwner
   /** Draw over graph or attach to surface, chosen once in the toolbar. */
   attachment3D: Attachment3D
   annotationColor?: string
@@ -111,6 +113,7 @@ export function Graph3DCard({
   onPreviewPlacement,
   onCommitPlacement,
   tool,
+  plotInputOwner,
   attachment3D,
   annotationColor = '#2563eb',
   annotationWidth = 3,
@@ -121,6 +124,9 @@ export function Graph3DCard({
   onCommitSliceValue,
 }: Graph3DCardProps) {
   const [annotationsOpen, setAnnotationsOpen] = useState(false)
+  useEffect(() => {
+    if (plotInputOwner === 'annotation') setAnnotationsOpen(true)
+  }, [plotInputOwner])
   const controls = useRef<Graph3DControls | null>(null)
   const drag = useCardDrag({
     id: spec.id,
@@ -250,6 +256,7 @@ export function Graph3DCard({
         zIndex: spec.placement.zIndex,
       }}
       data-graph3d-card={spec.id}
+      data-plot-input={plotInputOwner ?? (tool ? 'annotation' : 'canvas')}
       data-graph3d-status={status}
       data-graph3d-view={classifyView(camera) ?? 'free'}
       data-graph3d-projection={camera.projection}

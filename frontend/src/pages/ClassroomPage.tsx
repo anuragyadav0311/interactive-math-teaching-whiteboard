@@ -1,7 +1,11 @@
 import { LASER_TTL_MS, type ScenePointer } from '../graph3d/annotations3d.ts'
 import { AnnotationHistory, type AnnotationOperation } from '../graph/annotationHistory.ts'
 import { useDrawingTools } from '../tools/useDrawingTools.ts'
-import { toolDefinition, supportsSurface } from '../tools/drawingTools.ts'
+import {
+  sceneHasVisibleSurface,
+  toolDefinition,
+  type PrimaryTool,
+} from '../tools/drawingTools.ts'
 import type { GraphAnnotation } from '../types/graph.ts'
 import { viewportCoordsToSceneCoords, getSceneVersion } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -31,6 +35,7 @@ import { EquationEditor } from '../components/Equation/EquationEditor.tsx'
 import { GraphEditor } from '../components/Graph/GraphEditor.tsx'
 import { AddGraphDialog } from '../components/Graph/AddGraphDialog.tsx'
 import { BoardMathToolbar } from '../components/Whiteboard/BoardMathToolbar.tsx'
+import { ToolInspector } from '../components/Classroom/ToolInspector.tsx'
 import { InspectorDock, InspectorProvider } from '../components/Inspector/inspectorContext.tsx'
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
@@ -437,14 +442,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     selectedGraph,
     setSelectedGraph,
   } = useDrawingTools()
-  // "Attach to surface" is only offered for tools that have a surface form, so
-  // choosing a tool without one returns to drawing over the graph. The control
-  // disappears in the same render, and no gesture is ever converted silently.
-  useEffect(() => {
-    if (attachment3D === 'surface' && !supportsSurface(tool)) setAttachment3D('view')
-  }, [attachment3D, tool, setAttachment3D])
+  // The stored 3D attachment is preserved across transient or incompatible
+  // tools; the effective attachment falls back to view without rewriting it.
   // The highlighter is now one of the shared tools; the overlay reads it as before.
-  const isHighlightMode = tool === 'highlighter'
+
   const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_COLORS[0].hex)
   const [showClassHighlights, setShowClassHighlights] = useState(true)
   const [highlightMap, setHighlightMap] = useState<HighlightLayerMap>({})
@@ -1526,6 +1527,27 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'HIGHLIGHT_REMOVE') {
+          const { userId, userName, strokes } = event.payload
+          setHighlightMap((prev) => {
+            if (strokes.length === 0) {
+              const next = { ...prev }
+              delete next[userId]
+              return next
+            }
+            const existing = prev[userId]
+            return {
+              ...prev,
+              [userId]: {
+                userId,
+                userName: userName || existing?.userName || '',
+                strokes,
+              },
+            }
+          })
+          return
+        }
+
         if (event.type === 'HIGHLIGHT_CLEAR_ALL') {
           setHighlightMap({})
           setScenePointers({})
@@ -2151,6 +2173,25 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     })
     if (isAuthenticated && wsClientRef.current) {
       wsClientRef.current.sendHighlightUpdate(nextStrokes)
+    }
+  }
+
+  const handleErasePeerStroke = (ownerId: string, strokeId: string) => {
+    if (!isHostView) return
+    setHighlightMap((prev) => {
+      const layer = prev[ownerId]
+      if (!layer) return prev
+      const strokes = layer.strokes.filter((stroke) => stroke.id !== strokeId)
+      if (strokes.length === layer.strokes.length) return prev
+      if (strokes.length === 0) {
+        const next = { ...prev }
+        delete next[ownerId]
+        return next
+      }
+      return { ...prev, [ownerId]: { ...layer, strokes } }
+    })
+    if (isAuthenticated && wsClientRef.current) {
+      wsClientRef.current.sendRemoveHighlight(ownerId, strokeId)
     }
   }
 
@@ -3694,6 +3735,47 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     )
   }
 
+  const selectedGraphSpec = selectedGraph
+    ? graphs.find((graph) => graph.id === selectedGraph.id)
+    : undefined
+  const selectedGraphHasSurface =
+    selectedGraphSpec !== undefined &&
+    isScene3DSpec(selectedGraphSpec) &&
+    sceneHasVisibleSurface(selectedGraphSpec)
+  const selectSharedTool = (next: PrimaryTool) => {
+    if (next === 'laser' || next === 'highlighter') {
+      if (!canViewerHighlight) return
+    } else if (next === 'eraser' && !canViewerWrite && !canViewerHighlight) {
+      return
+    }
+    setTool(next)
+    if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
+  }
+  const mathTools = (
+    <BoardMathToolbar
+      tool={tool}
+      onSelectTool={selectSharedTool}
+      canUseLaser={canViewerHighlight}
+      canHighlight={canViewerHighlight}
+      canWrite={canViewerWrite}
+      canWriteGraphs={canEditGraphObjects && canViewerWrite}
+      equationCount={equations.length}
+      graphCount={graphs.length}
+      isFocusMode={isFocusMode}
+      isSidebarOpen={isSidebarOpen}
+      onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
+      onAddEquation={() => {
+        setEditingEquation(null)
+        setIsEquationEditorOpen(true)
+      }}
+      onAddGraph={() => setIsAddGraphOpen(true)}
+      onToggleFocusMode={() => {
+        if (isFocusMode) exitFocusMode()
+        else enterFocusMode()
+      }}
+    />
+  )
+
   return (
     <div
       className={`classroom-app${isFocusMode ? ' is-focus-mode' : ''}${
@@ -3735,67 +3817,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               controls never sit on top of the mathematics they edit. */}
           <InspectorProvider suppressed={nativeSelectionCount > 0}>
             <InspectorDock />
-          {/* The single mathematics island. Excalidraw's `renderTopRightUI` slot
-              mounts it inside chrome that pointer mode hides and whose buttons
-              do not receive their handlers in this build, so the island lives in
-              our own tree and drives the same shared tool state. Excalidraw's
-              native floating toolbar stays the one drawing toolbar. */}
-          <div className="math-toolbar-standalone">
-              <BoardMathToolbar
-                tool={tool}
-                onSelectTool={(next) => {
-                  setTool(next)
-                  if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
-                }}
-                canUseLaser={!canViewerWrite && canViewerHighlight}
-                canHighlight={canViewerHighlight}
-                canWrite={canViewerWrite}
-                canWriteGraphs={canEditGraphObjects && canViewerWrite}
-                isHostView={isHostView}
-                highlightColor={highlightColor}
-                highlightColors={HIGHLIGHT_COLORS}
-                myStrokeCount={myStrokes.length}
-                showClassHighlights={showClassHighlights}
-                totalHighlightCount={totalHighlightCount}
-                onToggleClassHighlights={() => setShowClassHighlights((prev) => !prev)}
-                onClearAllHighlights={() => {
-                  setHighlightMap({})
-                  if (isAuthenticated && wsClientRef.current) {
-                    wsClientRef.current.sendClearAllHighlights()
-                  }
-                }}
-                equationCount={equations.length}
-                graphCount={graphs.length}
-                isFocusMode={isFocusMode}
-                isSidebarOpen={isSidebarOpen}
-                onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
-                canUndo={canViewerWrite && canUndoShared}
-                canRedo={canViewerWrite && canRedoShared}
-                undoLabel={undoLabel}
-                redoLabel={graphHistoryView.redoLabel ?? undoLabel}
-                onUndo={handleUndoShared}
-                onRedo={handleRedoShared}
-                selectedGraph={selectedGraph}
-                attachment2D={attachment2D}
-                attachment3D={attachment3D}
-                onSelectAttachment2D={setAttachment2D}
-                onSelectAttachment3D={setAttachment3D}
-                onSelectHighlightColor={setHighlightColor}
-                onUndoHighlight={() => updateMyHighlights(myStrokes.slice(0, -1))}
-                onClearMyHighlights={() => updateMyHighlights([])}
-                onAddEquation={() => {
-                  setEditingEquation(null)
-                  setIsEquationEditorOpen(true)
-                }}
-                onAddGraph={() => setIsAddGraphOpen(true)}
-                onToggleFocusMode={() => {
-                  if (isFocusMode) exitFocusMode()
-                  else enterFocusMode()
-                }}
-            />
-          </div>
           {/* The native Excalidraw toolbar shows the selection visually; this
-              announces it to screen readers, which cannot see the island. */}
+              announces it to screen readers. */}
           <p className="visually-hidden" aria-live="polite">
             {tool === 'select' ? 'Selection tool' : `${toolDefinition(tool).label} tool`}
           </p>
@@ -3837,15 +3860,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onRetrySync={handleRetrySync}
             excalidrawAPI={excalidrawAPI}
             currentUserId={currentUser.id}
-            isHighlightActive={isHighlightMode && canViewerHighlight}
+            isHighlightActive={tool === 'highlighter' && canViewerHighlight && attachment2D === 'board'}
+            eraseActive={tool === 'eraser' && (canViewerWrite || canViewerHighlight)}
+            canEraseOthers={isHostView}
+            onErasePeerStroke={handleErasePeerStroke}
             canHighlight={canViewerHighlight}
             tool={tool}
-            onSelectTool={(next) => {
-              setTool(next)
-              // Leaving a drawing tool drops any half-finished gesture.
-              if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
-            }}
-            mathTools={null}
+            onSelectTool={selectSharedTool}
+            mathTools={mathTools}
             attachment2D={attachment2D}
             attachment3D={attachment3D}
             annotationColor={annotationColor}
@@ -3923,6 +3945,40 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             cursors={cursors}
             onPointerUpdate={handlePointerUpdate}
             theme={theme}
+          />
+          <ToolInspector
+            tool={tool}
+            canWrite={canViewerWrite}
+            canHighlight={canViewerHighlight}
+            canUseLaser={canViewerHighlight}
+            highlightColor={highlightColor}
+            highlightColors={HIGHLIGHT_COLORS}
+            myStrokeCount={myStrokes.length}
+            totalHighlightCount={totalHighlightCount}
+            showClassHighlights={showClassHighlights}
+            isHostView={isHostView}
+            selectedGraph={selectedGraph}
+            hasVisibleSurface={selectedGraphHasSurface}
+            attachment2D={attachment2D}
+            attachment3D={attachment3D}
+            canUndo={canViewerWrite && canUndoShared}
+            canRedo={canViewerWrite && canRedoShared}
+            undoLabel={undoLabel}
+            redoLabel={graphHistoryView.redoLabel ?? undoLabel}
+            onSelectHighlightColor={setHighlightColor}
+            onUndoHighlight={() => updateMyHighlights(myStrokes.slice(0, -1))}
+            onClearMyHighlights={() => updateMyHighlights([])}
+            onToggleClassHighlights={() => setShowClassHighlights((prev) => !prev)}
+            onClearAllHighlights={() => {
+              setHighlightMap({})
+              if (isAuthenticated && wsClientRef.current) {
+                wsClientRef.current.sendClearAllHighlights()
+              }
+            }}
+            onSelectAttachment2D={setAttachment2D}
+            onSelectAttachment3D={setAttachment3D}
+            onUndo={handleUndoShared}
+            onRedo={handleRedoShared}
           />
 
           </InspectorProvider>

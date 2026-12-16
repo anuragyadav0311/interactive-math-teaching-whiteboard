@@ -372,6 +372,33 @@ class RoomConnectionManager:
     def clear_all_highlights(self, room_id: str) -> None:
         self._highlights.pop(room_id, None)
 
+    def remove_highlight(
+        self, room_id: str, user_id: str, stroke_id: str
+    ) -> dict[str, Any] | None:
+        """Remove one stroke from a participant's highlights (host moderation)."""
+        room_hl = self._highlights.get(room_id)
+        if not room_hl:
+            return None
+        entry = room_hl.get(user_id)
+        if entry is None:
+            return None
+        original = entry.get("strokes", [])
+        kept = [
+            stroke
+            for stroke in original
+            if not (isinstance(stroke, dict) and stroke.get("id") == stroke_id)
+        ]
+        if len(kept) == len(original):
+            return None
+        user_name = entry.get("userName", "")
+        self.set_user_highlights(room_id, user_id, user_name, kept)
+        return {
+            "userId": user_id,
+            "userName": user_name,
+            "strokeId": stroke_id,
+            "strokes": kept,
+        }
+
     def clear_user_highlights(self, room_id: str, user_id: str) -> bool:
         room_hl = self._highlights.get(room_id)
         if not room_hl:

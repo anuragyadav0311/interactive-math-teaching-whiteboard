@@ -44,6 +44,7 @@ export type IconName =
   | 'share'
   | 'follow'
   | 'pen'
+  | 'eraser'
   | 'function'
   | 'sigma'
   | 'laser'
@@ -203,6 +204,13 @@ const ICONS: Record<IconName, ReactNode> = {
     <>
       <path d="M4 20.5 5 16l10.2-10.2a2.1 2.1 0 0 1 3 3L8 19z" />
       <path d="m13.6 7.4 3 3" />
+    </>
+  ),
+  eraser: (
+    <>
+      <path d="m7 20.5-3.9-3.9a2.2 2.2 0 0 1 0-3.1l9.1-9.1a2.2 2.2 0 0 1 3.1 0l5.2 5.2a2.2 2.2 0 0 1 0 3.1L13 20.5" />
+      <path d="M20.5 20.5H7" />
+      <path d="m5.2 11.2 8.4 8.4" />
     </>
   ),
   function: <path d="M16 4.8h-2.6a2 2 0 0 0-2 2V19M8.6 11.4h6.2" />,

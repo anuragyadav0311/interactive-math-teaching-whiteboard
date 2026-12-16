@@ -145,7 +145,7 @@ describe('transient collaboration state stays out of the lesson', () => {
   it('keeps the student laser-only default, still gated by the permission', () => {
     const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
     expect(wrapper).toContain('if (viewModeEnabled || canEdit) return')
-    expect(wrapper).toContain("const tool = canUseLaser ? 'laser' : 'hand'")
+    expect(wrapper).toContain("const nativeTool = canUseLaser && tool === 'laser' ? 'laser' : 'hand'")
     expect(read('pages/ClassroomPage.tsx')).toContain('canUseLaser={canViewerHighlight}')
   })
 })

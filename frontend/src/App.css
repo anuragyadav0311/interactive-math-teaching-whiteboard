@@ -1497,44 +1497,56 @@ body .welcome-screen-decor-hint {
   color: var(--ink);
 }
 
-/* M8.P2 — the mathematics rail shares the top band with Excalidraw's island.
- *
- * `useMathRail` measures the native island and writes two custom properties, so
- * the rail sits shoulder to shoulder with it without reparenting vendor nodes,
- * private APIs or vendor selectors inside the vendor tree. The chrome mirrors
- * the island from app tokens: a 36px control, an 8px radius, one hairline
- * border and one elevation — never an undefined vendor variable with a white
- * fallback, which is what made the old toolbar go white in dark mode.
+/* M8.Q4 — the mathematics rail lives in Excalidraw's supported top-right UI
+ * slot inside its own top bar, not in a measured standalone position. One
+ * fixed-height row is the whole geometry contract: the rail never changes
+ * height when a tool, panel or notice changes. Contextual properties live in
+ * the inspector.
  */
 .math-toolbar {
-  /* The island's own variable names, bound here to app tokens: outside the
-     vendor theme the vendor variable is undefined, and the old white fallback
-     was what turned this rail white in dark mode. Defined, not inherited. */
   --island-bg-color: var(--rail-bg);
   --island-border: var(--rail-border);
   position: relative;
-  z-index: 8;
+  z-index: 40;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: var(--rail-gap);
+  block-size: calc(var(--rail-btn) + 2 * var(--rail-pad) + 2px);
   inline-size: max-content;
-  max-inline-size: min(440px, calc(100vw - 24px));
+  max-inline-size: calc(100vw - 16px);
   padding: var(--rail-pad);
   background: var(--island-bg-color);
   border: 1px solid var(--island-border);
   border-radius: var(--rail-radius);
   box-shadow: var(--rail-shadow);
   color: var(--text);
+  pointer-events: auto;
 }
 
-.math-toolbar[data-placed='false'] {
-  visibility: hidden;
-}
-
-.math-toolbar-row {
+.math-toolbar-inline {
   display: flex;
   align-items: center;
   gap: var(--rail-gap);
+}
+
+.math-toolbar-overflow {
+  display: none;
+  position: relative;
+}
+
+.math-toolbar-options {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.math-toolbar-btn-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .math-toolbar-btn {
@@ -1652,11 +1664,28 @@ body .welcome-screen-decor-hint {
   position: relative;
 }
 
+/* Narrow layouts keep one predictable overflow trigger in the rail. Every
+   authorized action is in that disclosure with a visible text label. */
+@media (max-width: 1150px) {
+  .math-toolbar-inline {
+    display: none;
+  }
+
+  .math-toolbar-overflow {
+    display: block;
+  }
+}
+
 .math-toolbar-popover {
+  display: none;
   position: absolute;
   inset-block-start: calc(100% + 6px);
   inset-inline-end: 0;
   min-inline-size: 200px;
+  max-inline-size: min(300px, calc(100vw - 24px));
+  max-block-size: min(70vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1675,8 +1704,11 @@ body .welcome-screen-decor-hint {
 }
 
 .math-toolbar-popover button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   inline-size: 100%;
+  min-block-size: 36px;
   text-align: start;
   border: 0;
   background: transparent;
@@ -1685,6 +1717,15 @@ body .welcome-screen-decor-hint {
   padding: 8px 10px;
   border-radius: 6px;
   cursor: pointer;
+}
+
+.math-toolbar-popover .math-toolbar-btn-label {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
 }
 
 .math-toolbar-popover button:hover:not(:disabled) {
@@ -1705,16 +1746,16 @@ body .welcome-screen-decor-hint {
   color: var(--danger-ink);
 }
 
-.math-toolbar-context {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  margin-block-start: 1px;
-  padding-block-start: 5px;
-  border-block-start: 1px solid var(--border-soft);
+.math-toolbar details > summary {
+  list-style: none;
 }
 
-.math-toolbar[data-compact='true'] .math-toolbar-caption {
+.math-toolbar details > summary::-webkit-details-marker {
   display: none;
+}
+
+.math-toolbar details[open] > .math-toolbar-popover {
+  display: block;
 }
 
 /* Screen-reader announcement of the active tool; visually hidden everywhere. */
@@ -3333,8 +3374,14 @@ body .welcome-screen-decor-hint {
    forced by the wrapper, and the page reverts any stray local scene change.
 --------------------------------------------------------------------------- */
 .whiteboard.is-pointer-mode .App-toolbar-container,
-.whiteboard.is-pointer-mode .App-menu_top {
+.whiteboard.is-pointer-mode .App-menu_top__left {
   display: none;
+}
+
+/* The rail lives in Excalidraw's top-right UI slot, which must still be
+   reachable for highlight-only participants. */
+.whiteboard.is-pointer-mode .App-menu_top {
+  display: grid;
 }
 
 /* The mathematics island floats in the board column, clear of Excalidraw's own
@@ -3343,23 +3390,12 @@ body .welcome-screen-decor-hint {
    every width. It is accessories only — the native floating toolbar remains the
    one drawing toolbar — and it stays reachable in pointer mode, where the
    vendor chrome is hidden. */
-/* The rail positions itself against the native island (see `.math-toolbar`), so
-   its wrapper no longer reserves a corner of the board. */
-/* The rail docks inside the board column, anchored to the native island's
-   measured box (`useMathRail`). It belongs to the column, not the viewport, so
-   it clips with the board and moves with the layout. */
-.math-toolbar-standalone {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  inline-size: 0;
-  block-size: 0;
-  z-index: 8;
-  pointer-events: none;
-}
-
-.math-toolbar-standalone .math-toolbar {
-  pointer-events: auto;
+/* Excalidraw 0.18.1 offers no public toolbar-item API. Its overflow item for
+   laser is hidden here so the mathematics rail owns the one visible laser
+   action; the native tool itself stays usable through the shared contract. */
+.whiteboard .dropdown-menu [data-testid='toolbar-laser'],
+.whiteboard .ToolIcon__LaserPointer {
+  display: none !important;
 }
 
 /* Page-range picker inside the export control (M6.6 selection scope). */
@@ -3412,11 +3448,6 @@ body .welcome-screen-decor-hint {
   overflow: hidden;
 }
 
-.graph-board-layer.is-passthru,
-.graph-board-layer.is-passthru .graph-card {
-  pointer-events: none;
-}
-
 .graph-card-anchor {
   position: absolute;
   inset-block-start: 0;
@@ -3434,36 +3465,48 @@ body .welcome-screen-decor-hint {
   border: 1px solid var(--border-strong);
   background: var(--surface);
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);
-  pointer-events: auto;
+  pointer-events: none;
   color: var(--text-strong);
 }
 
 .graph-card.is-readonly {
-  /* A viewer must be able to pan and draw underneath the card. */
-  pointer-events: none;
   box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
 }
 
-/*
- * …except while a mark is being drawn on the card.
- *
- * A read-only card is click-through so the laser and the board tools reach the
- * canvas underneath. But the highlighter has to land *on the plot*, not behind
- * it: a scene-space stroke is drawn under the graph layer and is invisible over
- * a card. So the card opts back in for as long as a tool is held. The second
- * selector is the same override for `.graph-board-layer.is-passthru`, which is
- * otherwise more specific.
- */
-.graph-card.is-readonly.is-drawing,
-.graph-board-layer.is-passthru .graph-card.is-drawing {
+/* One explicit pointer contract (M8.Q4). The card itself never blocks the board;
+ * its chrome always takes the pointer, and only the plot layer named by
+ * `data-plot-input` (resolved by graph2DInteraction / graph3DInteraction) captures
+ * gestures in the plot region. */
+.graph-card > :is(.graph-card-header, .graph-resize-handle, .graph-parameters, .graph-conflict, .graph-toolstrip, .graph-annotation-selection),
+.graph-card :is(button, input, select, textarea, summary, a, [role='button']) {
   pointer-events: auto;
 }
 
-.graph-board-layer.is-board-ink .graph-card:not(.is-drawing) {
+.graph-card .graph-canvas,
+.graph-card .graph3d-body,
+.graph-card .graph3d-viewport {
   pointer-events: none;
 }
 
-.graph-board-layer.is-board-ink .graph-card.is-editable > :is(.graph-card-header, .graph-resize-handle, .graph-parameters, .graph-conflict) {
+.graph-card[data-plot-input='canvas'] .graph-canvas,
+.graph-card[data-plot-input='canvas'] .graph3d-viewport {
+  pointer-events: auto;
+}
+
+.graph-card .graph-annotation-svg.is-drawing,
+.graph-card .scene-annotation-layer.is-active {
+  pointer-events: none;
+}
+
+.graph-card[data-plot-input='annotation'] .graph-annotation-svg.is-drawing,
+.graph-card[data-plot-input='annotation'] .scene-annotation-layer.is-active {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+.graph-card .graph3d-cross,
+.graph-card .scene-annotation-tools,
+.graph-card .graph-annotation-text-input {
   pointer-events: auto;
 }
 
@@ -3836,6 +3879,10 @@ body .welcome-screen-decor-hint {
 .graph-annotation-svg.is-drawing {
   pointer-events: auto;
   cursor: crosshair;
+}
+
+.graph-card .graph-annotation-svg.is-drawing {
+  pointer-events: none;
 }
 
 /*
@@ -5993,6 +6040,101 @@ body .welcome-screen-decor-hint {
   margin: 0;
   color: var(--text-subtle);
   font: 500 var(--text-2xs) / 1.5 var(--font-stack);
+}
+
+.tool-inspector-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--border-soft);
+}
+
+.tool-inspector-section:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.tool-inspector-section h3 {
+  margin: 0;
+  color: var(--text-subtle);
+  font: 600 var(--text-2xs) / 1.2 var(--font-stack);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.tool-inspector-status {
+  margin: 0;
+  color: var(--text);
+  font: 600 var(--text-sm) / 1.4 var(--font-stack);
+  overflow-wrap: anywhere;
+}
+
+.tool-inspector-note {
+  margin: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-s);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font: 500 var(--text-2xs) / 1.45 var(--font-stack);
+  padding: 6px 8px;
+}
+
+.tool-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tool-inspector-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 var(--text-xs) / 1.2 var(--font-stack);
+  padding-inline: 10px;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.tool-inspector-actions button:hover:not(:disabled) {
+  background: var(--surface-muted-2);
+}
+
+.tool-inspector-actions button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.tool-inspector-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.tool-inspector-actions button.is-active,
+.tool-inspector-actions button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.tool-inspector-actions button.is-danger {
+  border-color: var(--danger-border, var(--border));
+  color: var(--danger-ink);
+}
+
+.tool-inspector-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 6px;
 }
 
 .workspace-inspector-action {

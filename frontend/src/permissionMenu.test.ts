@@ -85,11 +85,11 @@ describe('the laser rides on the laser/highlighting permission', () => {
 
   it('only arms the laser when the permission is on', () => {
     expect(wrapper).toContain('canUseLaser')
-    expect(wrapper).toContain("const tool = canUseLaser ? 'laser' : 'hand'")
+    expect(wrapper).toContain("const nativeTool = canUseLaser && tool === 'laser' ? 'laser' : 'hand'")
     // A writer keeps their own tool; only a non-writer gets one forced.
     expect(wrapper).toContain('if (viewModeEnabled || canEdit) return')
     // Revoking it must take the tool away without a reload.
-    expect(wrapper).toContain('[excalidrawAPI, viewModeEnabled, canEdit, canUseLaser]')
+    expect(wrapper).toContain('[excalidrawAPI, viewModeEnabled, canEdit, canUseLaser, tool]')
   })
 
   it('runs the board in pointer mode, because view mode swallows the laser drag', () => {

@@ -95,15 +95,15 @@ describe('highlight overlay is confined to the canvas host', () => {
 describe('the mathematics island can never sit inside the highlight surface', () => {
   const page = read('pages/ClassroomPage.tsx')
 
-  it('renders the island once, above the highlight overlay', () => {
-    // The island is app chrome in the board column, which stacks above the
-    // highlight overlay — so it can never be swallowed by it, and it is not a
-    // second full-width toolbar. One instance serves writer and reader alike;
-    // the vendor render slot receives nothing.
+  it('renders the island once, in the supported top-right slot above the highlight overlay', () => {
+    // M8.Q4: the island is mounted once through Excalidraw's renderTopRightUI
+    // slot, which stacks above the highlight overlay and below its own toolbar
+    // ladder — no measured standalone position and no second full-width bar.
     expect(page.match(/<BoardMathToolbar/g)?.length).toBe(1)
-    expect(page).toMatch(/<div className="math-toolbar-standalone">\s*<BoardMathToolbar/)
-    expect(page).toContain('mathTools={null}')
-    expect(wrapper).toContain('renderTopRightUI')
+    expect(page).toContain('mathTools={mathTools}')
+    expect(page).not.toContain('math-toolbar-standalone')
+    expect(wrapper.match(/renderTopRightUI=/g)?.length).toBe(1)
+    expect(wrapper).toContain('mathTools ?? null')
     expect(page).not.toContain('<BoardToolbar')
   })
 
@@ -140,10 +140,22 @@ describe('one laser trail above every surface', () => {
     expect(trail).toContain("export const LASER_TRAIL_COLOR = '#ff0000'")
   })
 
-  it('is enabled for the writer, not only for a pointer-only participant', () => {
-    expect(wrapper).toContain("active={tool === 'laser' || pointerMode}")
+  it('is enabled for every writer with permission, not only for a pointer-only participant', () => {
+    expect(wrapper).toContain('enabled={canUseLaser && !viewModeEnabled}')
+    expect(wrapper).toContain("active={canUseLaser && tool === 'laser'}")
+    expect(wrapper).toContain("event.key.toLowerCase() !== 'k'")
+    expect(wrapper).toContain("onSelectTool(tool === 'laser' ? 'select' : 'laser')")
     expect(overlay).toContain('if (!active) return')
     expect(overlay).not.toContain('pointerOnly)')
+  })
+
+  it('keeps one visible native-laser affordance by hiding both vendor affordances', () => {
+    // Excalidraw 0.18.1 has no public option to remove a single tool, so the
+    // overflow menu's duplicate laser item and the collaborating-room toolbar
+    // LaserPointerButton are hidden by a scoped CSS adapter; the native tool
+    // stays reachable through the shared rail/K contract.
+    expect(css).toContain(".whiteboard .dropdown-menu [data-testid='toolbar-laser']")
+    expect(css).toContain('.whiteboard .ToolIcon__LaserPointer')
   })
 
   it('leaves the trail painting to the overlay on a plot and in a scene', () => {

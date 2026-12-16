@@ -34,8 +34,7 @@ import {
   GraphMathTools,
 } from './GraphMathTools.tsx'
 import {
-  annotationToolFor,
-  isDrawingTool,
+  graph2DInteraction,
   type Attachment2D,
   type PrimaryTool,
 } from '../../tools/drawingTools.ts'
@@ -58,10 +57,12 @@ interface GraphCardProps {
   /** This participant's own ephemeral strokes, anchored to this graph. */
   myStrokes: readonly HighlightStroke[]
   /** Other participants' ephemeral strokes, anchored to this graph. */
-  peerStrokes: readonly { userName: string; stroke: HighlightStroke }[]
+  peerStrokes: readonly { userId: string; userName: string; stroke: HighlightStroke }[]
   /** True while the board is in highlighter mode. */
-  isHighlightActive: boolean
+  isHighlightActive?: boolean
   canHighlight: boolean
+  canEraseOthers?: boolean
+  onErasePeerStroke?: (ownerId: string, strokeId: string) => void
   boardStrokes?: readonly BoardStroke[]
   boardProjection?: BoardProjection
   boardDrawing?: boolean
@@ -130,6 +131,8 @@ export function GraphCard({
   myStrokes,
   peerStrokes,
   canHighlight,
+  canEraseOthers = false,
+  onErasePeerStroke,
   boardStrokes = [],
   boardProjection,
   boardDrawing,
@@ -211,18 +214,13 @@ export function GraphCard({
   const markKey = selectedMark ? `mark:${selectedMark.id}` : null
   const markInspectorOpen = markKey !== null && inspector.request?.key === markKey
 
-  const graphTool = annotationToolFor(tool)
-  const onGraph = attachment2D === 'graph' && graphTool !== null
-  const highlighting = onGraph && tool === 'highlighter' && canHighlight
-  // The laser is ephemeral and always view-space: it takes the pointer on every
-  // graph card so a drag over a plot paints instead of panning, whichever
-  // durable attachment was chosen last.
-  const laserOnGraph = tool === 'laser' && canHighlight
-  const durableDrawing = canWrite && onGraph && isDrawingTool(tool)
-    && tool !== 'highlighter' && tool !== 'laser'
-  const annotationMode = durableDrawing || highlighting || laserOnGraph
-  const interactiveCanvas = canWrite && !annotationMode && !boardDrawing
-  const layerTool = graphTool ?? 'select'
+  const interaction = graph2DInteraction({ tool, attachment2D, canWrite, canHighlight })
+  const annotationMode = interaction.owner === 'annotation'
+  const highlighting = annotationMode && interaction.annotationTool === 'highlight'
+  const durableDrawing = canWrite && annotationMode && interaction.annotationTool !== null
+    && interaction.annotationTool !== 'highlight' && interaction.annotationTool !== 'laser'
+  const interactiveCanvas = canWrite && interaction.owner === 'canvas' && !boardDrawing
+  const layerTool = interaction.annotationTool ?? 'select'
   /*
     Selecting a mark opens its inspector once. It does not take focus — the
     teacher's finger is on the mark — and dismissing the panel clears the
@@ -231,14 +229,14 @@ export function GraphCard({
   useEffect(() => {
     if (!markKey || !selectedMark || !canManageSelected) return
     if (inspector.request?.key === markKey) return
-    if (!(onGraph && tool === 'select' && canWrite)) return
+    if (!(interaction.owner === 'canvas' && tool === 'select')) return
     inspector.open({
       key: markKey,
       kind: 'annotation',
       title: 'Selected annotation',
       focusOnOpen: false,
     })
-  }, [markKey, selectedMark, canManageSelected, onGraph, tool, canWrite, inspector])
+  }, [markKey, selectedMark, canManageSelected, interaction.owner, tool, inspector])
   const annotationColor = sharedColor
   const annotationWidth = sharedWidth
 
@@ -396,13 +394,10 @@ export function GraphCard({
         'graph-card',
         selected ? 'is-selected' : '',
         canWrite ? 'is-editable' : 'is-readonly',
-        // The card takes the pointer while a mark is being drawn on it. Without
-        // this a participant's highlighter falls through to the board overlay and
-        // lands *behind* the plot, where nobody can see it.
-        annotationMode ? 'is-drawing' : '',
       ]
         .filter(Boolean)
         .join(' ')}
+      data-plot-input={interaction.owner}
       style={{
         width: `${spec.placement.width}px`,
         height: `${spec.placement.height}px`,
@@ -750,6 +745,8 @@ export function GraphCard({
               peerStrokes={peerStrokes}
               canAnnotate={durableDrawing}
               canHighlight={canHighlight}
+              canEraseOthers={canEraseOthers}
+              onErasePeerStroke={onErasePeerStroke}
               isHighlightActive={highlighting}
               tool={layerTool}
               color={annotationColor}
@@ -762,10 +759,10 @@ export function GraphCard({
                 onNoteTarget?.()
                 onEraseAnnotation(id)
               }}
-              selectedMarkId={onGraph && tool === 'select' ? selectedMarkId : null}
+              selectedMarkId={interaction.owner === 'canvas' && tool === 'select' ? selectedMarkId : null}
               // Selection is read-only, so a viewer gets it too; an edit they make
               // is refused by the same authority that always guarded marks.
-              selecting={onGraph && tool === 'select'}
+              selecting={interaction.owner === 'canvas' && tool === 'select'}
               onSelectMark={(id) => {
                 if (id) onNoteTarget?.()
                 setSelectedMarkId(id)

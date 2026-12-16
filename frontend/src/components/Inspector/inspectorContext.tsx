@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 
-export type InspectorKind = 'graph-2d' | 'graph-3d' | 'equation' | 'annotation'
+export type InspectorKind = 'graph-2d' | 'graph-3d' | 'equation' | 'annotation' | 'tool'
 
 export interface InspectorRequest {
   /** Identifies the object, so only its owner renders the panel. */

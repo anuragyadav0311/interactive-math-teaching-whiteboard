@@ -146,6 +146,18 @@ export interface HighlightUpdateEvent {
   }
 }
 
+export interface HighlightRemoveEvent {
+  type: 'HIGHLIGHT_REMOVE'
+  roomId: string
+  senderId: string
+  payload: {
+    userId: string
+    userName: string
+    strokeId: string
+    strokes: HighlightStroke[]
+  }
+}
+
 export interface HighlightClearAllEvent {
   type: 'HIGHLIGHT_CLEAR_ALL'
   roomId: string
@@ -401,6 +413,7 @@ export type ClassroomSocketEvent =
   | PermissionChangedEvent
   | { type: 'SCENE_POINTER'; roomId: string; senderId: string; payload: ScenePointer }
   | HighlightUpdateEvent
+  | HighlightRemoveEvent
   | HighlightClearAllEvent
   | HandStateEvent
   | CursorUpdateEvent
@@ -557,6 +570,14 @@ export class ClassroomWebSocketClient {
       type: 'HIGHLIGHT_UPDATE',
       roomId: this.roomCode,
       payload: { strokes },
+    })
+  }
+
+  sendRemoveHighlight(userId: string, strokeId: string): void {
+    this.send({
+      type: 'HIGHLIGHT_REMOVE',
+      roomId: this.roomCode,
+      payload: { userId, strokeId },
     })
   }
 

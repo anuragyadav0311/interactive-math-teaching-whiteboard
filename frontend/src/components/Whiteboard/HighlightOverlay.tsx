@@ -19,6 +19,12 @@ interface HighlightOverlayProps {
   activeColor: string
   highlightMap: HighlightLayerMap
   onUpdateMyStrokes: (nextStrokes: HighlightStroke[]) => void
+  /** True while the shared eraser is active and this participant may erase highlights. */
+  eraseActive?: boolean
+  /** Writers keep Excalidraw's own eraser; highlight-only participants erase here. */
+  canEdit?: boolean
+  canEraseOthers?: boolean
+  onErasePeerStroke?: (ownerId: string, strokeId: string) => void
 }
 
 function buildSvgPath(points: { x: number; y: number }[]): string {
@@ -32,6 +38,32 @@ function buildSvgPath(points: { x: number; y: number }[]): string {
     .join(' ')
 }
 
+function highlightHit(
+  stroke: HighlightStroke,
+  point: HighlightPoint,
+  zoom: number,
+): boolean {
+  const tolerance = Math.max(4, stroke.width) / 2 + 8 / Math.max(0.1, zoom)
+  const points = stroke.points
+  if (points.length === 1) {
+    return Math.hypot(points[0].x - point.x, points[0].y - point.y) <= tolerance
+  }
+  for (let index = 1; index < points.length; index += 1) {
+    const start = points[index - 1]
+    const end = points[index]
+    const dx = end.x - start.x
+    const dy = end.y - start.y
+    const lengthSq = dx * dx + dy * dy
+    const t = lengthSq === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq))
+    const cx = start.x + dx * t
+    const cy = start.y + dy * t
+    if (Math.hypot(point.x - cx, point.y - cy) <= tolerance) return true
+  }
+  return false
+}
+
 export function HighlightOverlay({
   excalidrawAPI,
   currentUserId,
@@ -41,11 +73,35 @@ export function HighlightOverlay({
   activeColor,
   highlightMap,
   onUpdateMyStrokes,
+  eraseActive = false,
+  canEdit = true,
+  canEraseOthers = false,
+  onErasePeerStroke,
 }: HighlightOverlayProps) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [draftStroke, setDraftStroke] = useState<HighlightStroke | null>(null)
   const heldPointer = useRef<number | null>(null)
   const [, setCameraTick] = useState(0)
+  const erasedOwn = useRef<Set<string>>(new Set())
+  const erasedPeers = useRef<Set<string>>(new Set())
+  const erasePointer = useRef<number | null>(null)
+
+  const latest = useRef({
+    excalidrawAPI,
+    currentUserId,
+    highlightMap,
+    onUpdateMyStrokes,
+    canEraseOthers,
+    onErasePeerStroke,
+  })
+  latest.current = {
+    excalidrawAPI,
+    currentUserId,
+    highlightMap,
+    onUpdateMyStrokes,
+    canEraseOthers,
+    onErasePeerStroke,
+  }
 
   useEffect(() => {
     if (!excalidrawAPI) return
@@ -89,9 +145,138 @@ export function HighlightOverlay({
     }
   }
 
+  const eraseAt = (clientX: number, clientY: number) => {
+    const api = latest.current.excalidrawAPI
+    if (!api) return
+    const appState = api.getAppState()
+    const scenePoint = viewportCoordsToSceneCoords(
+      { clientX, clientY },
+      {
+        zoom: appState.zoom,
+        offsetLeft: appState.offsetLeft,
+        offsetTop: appState.offsetTop,
+        scrollX: appState.scrollX,
+        scrollY: appState.scrollY,
+      },
+    )
+    const zoom = appState.zoom.value
+    const layers = latest.current.highlightMap
+    const ownerId = latest.current.currentUserId
+    const mine = layers[ownerId]?.strokes ?? []
+    const ownHits = mine.filter(
+      (stroke) =>
+        !stroke.graphId &&
+        !erasedOwn.current.has(stroke.id) &&
+        highlightHit(stroke, scenePoint, zoom),
+    )
+    if (ownHits.length > 0) {
+      ownHits.forEach((stroke) => erasedOwn.current.add(stroke.id))
+      latest.current.onUpdateMyStrokes(
+        mine.filter((stroke) => stroke.graphId || !erasedOwn.current.has(stroke.id)),
+      )
+    }
+    if (latest.current.canEraseOthers && latest.current.onErasePeerStroke) {
+      for (const layer of Object.values(layers)) {
+        if (layer.userId === ownerId) continue
+        for (const stroke of layer.strokes) {
+          if (stroke.graphId) continue
+          if (erasedPeers.current.has(stroke.id)) continue
+          if (!highlightHit(stroke, scenePoint, zoom)) continue
+          erasedPeers.current.add(stroke.id)
+          latest.current.onErasePeerStroke(layer.userId, stroke.id)
+        }
+      }
+    }
+  }
+  const eraseAtRef = useRef(eraseAt)
+  eraseAtRef.current = eraseAt
+
   const interactive = isDrawActive && canHighlight
+  const erasingHere = eraseActive && !canEdit
+
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!interactive && !erasingHere && heldPointer.current !== null) {
+      const pointer = heldPointer.current
+      heldPointer.current = null
+      if (svg?.hasPointerCapture(pointer)) svg.releasePointerCapture(pointer)
+      setDraftStroke(null)
+    }
+    if (!eraseActive) {
+      erasePointer.current = null
+      erasedOwn.current = new Set()
+      erasedPeers.current = new Set()
+    }
+  }, [interactive, erasingHere, eraseActive])
+
+  useEffect(() => {
+    return () => {
+      const svg = svgRef.current
+      const pointer = heldPointer.current
+      heldPointer.current = null
+      if (svg && pointer !== null && svg.hasPointerCapture(pointer)) {
+        svg.releasePointerCapture(pointer)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!eraseActive || !canEdit) return
+    const begin = (event: globalThis.PointerEvent) => {
+      if (event.button !== 0 || erasePointer.current !== null) return
+      const target = event.target as Element | null
+      if (!target?.closest('.whiteboard-canvas-host')) return
+      if (
+        target.closest(
+          '.graph-card, .equation-card, .math-toolbar, button, input, select, textarea, a, [role="menu"], [role="dialog"]',
+        )
+      ) {
+        return
+      }
+      erasePointer.current = event.pointerId
+      erasedOwn.current = new Set()
+      erasedPeers.current = new Set()
+      eraseAtRef.current(event.clientX, event.clientY)
+    }
+    const move = (event: globalThis.PointerEvent) => {
+      if (erasePointer.current !== event.pointerId) return
+      eraseAtRef.current(event.clientX, event.clientY)
+    }
+    const end = (event: globalThis.PointerEvent) => {
+      if (erasePointer.current !== event.pointerId) return
+      erasePointer.current = null
+      erasedOwn.current = new Set()
+      erasedPeers.current = new Set()
+    }
+    window.addEventListener('pointerdown', begin, true)
+    window.addEventListener('pointermove', move, true)
+    window.addEventListener('pointerup', end, true)
+    window.addEventListener('pointercancel', end, true)
+    window.addEventListener('lostpointercapture', end, true)
+    return () => {
+      window.removeEventListener('pointerdown', begin, true)
+      window.removeEventListener('pointermove', move, true)
+      window.removeEventListener('pointerup', end, true)
+      window.removeEventListener('pointercancel', end, true)
+      window.removeEventListener('lostpointercapture', end, true)
+      erasePointer.current = null
+      erasedOwn.current = new Set()
+      erasedPeers.current = new Set()
+    }
+  }, [eraseActive, canEdit])
 
   const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
+    if (erasingHere) {
+      if (event.button !== 0 || heldPointer.current !== null) return
+      heldPointer.current = event.pointerId
+      event.currentTarget.setPointerCapture(event.pointerId)
+      event.preventDefault()
+      event.stopPropagation()
+      erasedOwn.current = new Set()
+      erasedPeers.current = new Set()
+      eraseAt(event.clientX, event.clientY)
+      return
+    }
     if (!interactive || event.button !== 0 || heldPointer.current !== null) return
     const scenePt = toScenePoint(event.clientX, event.clientY)
     if (!scenePt) return
@@ -107,6 +292,13 @@ export function HighlightOverlay({
   }
 
   const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    if (erasingHere) {
+      if (heldPointer.current !== event.pointerId) return
+      event.preventDefault()
+      event.stopPropagation()
+      eraseAt(event.clientX, event.clientY)
+      return
+    }
     if (!interactive || heldPointer.current !== event.pointerId || !draftStroke) return
     const scenePt = toScenePoint(event.clientX, event.clientY)
     if (!scenePt) return
@@ -128,10 +320,16 @@ export function HighlightOverlay({
     if (heldPointer.current !== event.pointerId) return
     heldPointer.current = null
     setDraftStroke(null)
+    erasedOwn.current = new Set()
+    erasedPeers.current = new Set()
   }
 
   const commitDraftStroke = (event: PointerEvent<SVGSVGElement>) => {
     if (heldPointer.current !== event.pointerId) return
+    if (erasingHere) {
+      cancelDraftStroke(event)
+      return
+    }
     cancelDraftStroke(event)
     if (!interactive || !draftStroke) return
     const existing = highlightMap[currentUserId]?.strokes ?? []
@@ -164,11 +362,13 @@ export function HighlightOverlay({
   return (
     <svg
       ref={svgRef}
-      className={
-        interactive
-          ? 'highlight-overlay-svg is-interactive'
-          : 'highlight-overlay-svg'
-      }
+      className={[
+        'highlight-overlay-svg',
+        interactive || erasingHere ? 'is-interactive' : '',
+        erasingHere ? 'is-erasing' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       aria-label="Participant personal highlight overlay"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

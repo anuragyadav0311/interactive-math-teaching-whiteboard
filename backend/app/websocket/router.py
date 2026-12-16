@@ -110,6 +110,7 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "BOARD_UPDATE",
         "HIGHLIGHT_UPDATE",
         "SCENE_POINTER",
+        "HIGHLIGHT_REMOVE",
         "HIGHLIGHT_CLEAR_ALL",
         "EQUATION_CREATED",
         "OBJECT_MOVED",
@@ -1542,6 +1543,50 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         "payload": entry,
                     },
                     exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "HIGHLIGHT_REMOVE":
+                checked = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                target_user = payload.get("userId")
+                stroke_id = payload.get("strokeId")
+                if (
+                    checked is None
+                    or checked.member.admission_status != "ADMITTED"
+                    or not is_host
+                    or not isinstance(target_user, str)
+                    or not isinstance(stroke_id, str)
+                ):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_ACTION",
+                                "message": "Only the educator can remove another participant's highlight.",
+                            },
+                        }
+                    )
+                    continue
+
+                removed = room_manager.remove_highlight(
+                    canonical_room_id, target_user, stroke_id
+                )
+                if removed is None:
+                    continue
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "HIGHLIGHT_REMOVE",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": removed,
+                    },
                 )
                 continue
 

@@ -133,10 +133,54 @@ export function annotationToolFor(tool: PrimaryTool): GraphAnnotationTool | null
   return toolDefinition(tool).graph
 }
 
+interface SceneLikeForSurface {
+  definition?: {
+    objects?: readonly { kind: string; visible?: boolean }[]
+  }
+}
+
+/** True when the scene contains at least one visible surface or plane to draw on. */
+export function sceneHasVisibleSurface(scene: SceneLikeForSurface | null | undefined): boolean {
+  const objects = scene?.definition?.objects ?? []
+  return objects.some((object) =>
+    object.visible !== false && (object.kind === 'surface' || object.kind === 'plane'),
+  )
+}
+
+/**
+ * The attachment actually used for a gesture. Laser and highlighter are
+ * transient and always stay in screen space; a stored surface preference is
+ * kept for the next compatible durable tool instead of being rewritten.
+ */
+export function effectiveAttachment3D(
+  attachment: Attachment3D,
+  tool: PrimaryTool,
+  hasVisibleSurface = true,
+): Attachment3D {
+  if (tool === 'laser' || tool === 'highlighter') return 'view'
+  if (attachment !== 'surface') return attachment
+  if (!supportsSurface(tool) || !hasVisibleSurface) return 'view'
+  return 'surface'
+}
+
+/** True when the selected scene can offer a surface attachment for this tool. */
+export function canAttachToSurface(
+  tool: PrimaryTool,
+  hasVisibleSurface: boolean,
+): boolean {
+  return hasVisibleSurface && supportsSurface(tool)
+}
+
 /** The 3D scene tool, or null when this tool does not draw on a scene. */
-export function sceneToolFor(tool: PrimaryTool, attachment: Attachment3D): SceneAnnotationTool | null {
+export function sceneToolFor(
+  tool: PrimaryTool,
+  attachment: Attachment3D,
+  hasVisibleSurface = true,
+): SceneAnnotationTool | null {
   const definition = toolDefinition(tool)
-  if (attachment === 'surface') return definition.surface3d ? definition.graph : null
+  if (effectiveAttachment3D(attachment, tool, hasVisibleSurface) === 'surface') {
+    return definition.surface3d ? definition.graph : null
+  }
   return definition.view3d ? definition.graph : null
 }
 
@@ -206,11 +250,105 @@ export function mirroredTool(tool: PrimaryTool, native: string): PrimaryTool | n
   const mapped = primaryToolForBoardTool(native)
   if (!mapped || mapped === tool) return null
   if (boardToolFor(tool) === native) return null
-  // The highlighter owns the board's pointer but not its tool: the permission
-  // effect parks a read-only board on `laser`, and the highlighter's own board
-  // mapping is `hand`. Either is the board echoing the app's choice, not a new
-  // selection, so neither may demote the highlighter the participant picked.
-  if (tool === 'highlighter' && (native === 'laser' || native === 'hand')) return null
+  // The highlighter owns the board's pointer through its overlay and parks the
+  // native board on `hand`; that hand report is our own echo. A native `laser`
+  // report is an explicit selection (toolbar or K shortcut), so it must become
+  // the one active tool rather than leaving highlighting active underneath.
+  if (tool === 'highlighter' && native === 'hand') return null
   return mapped
+}
+
+export type PlotInputOwner = 'annotation' | 'canvas' | 'none'
+
+/**
+ * One explicit pointer contract for a 2D graph card.
+ *
+ * `owner` decides only who receives gestures on the drawable plot: the
+ * annotation layer, the graph/canvas interaction itself, or nobody (the board
+ * underneath). Controls on the card are never governed by this value, so a
+ * drawing tool can never make a graph header, menu, slider or handle inert.
+ */
+export interface GraphInteractionContract {
+  owner: PlotInputOwner
+  annotationTool: GraphAnnotationTool | null
+  effectiveAttachment: Attachment2D | Attachment3D
+}
+
+export function graph2DInteraction({
+  tool,
+  attachment2D,
+  canWrite,
+  canHighlight,
+}: {
+  tool: PrimaryTool
+  attachment2D: Attachment2D
+  canWrite: boolean
+  canHighlight: boolean
+}): GraphInteractionContract {
+  if (tool === 'laser') {
+    return canHighlight
+      ? { owner: 'annotation', annotationTool: 'laser', effectiveAttachment: attachment2D }
+      : { owner: 'none', annotationTool: null, effectiveAttachment: attachment2D }
+  }
+  if (tool === 'eraser') {
+    return canWrite || canHighlight
+      ? { owner: 'annotation', annotationTool: 'eraser', effectiveAttachment: attachment2D }
+      : { owner: 'none', annotationTool: null, effectiveAttachment: attachment2D }
+  }
+  if (tool === 'highlighter') {
+    if (!canHighlight) return { owner: 'none', annotationTool: null, effectiveAttachment: attachment2D }
+    return attachment2D === 'graph'
+      ? { owner: 'annotation', annotationTool: 'highlight', effectiveAttachment: attachment2D }
+      : { owner: 'none', annotationTool: null, effectiveAttachment: attachment2D }
+  }
+  const matching = annotationToolFor(tool)
+  if (matching && isDrawingTool(tool)) {
+    if (!canWrite) return { owner: 'none', annotationTool: null, effectiveAttachment: attachment2D }
+    return attachment2D === 'graph'
+      ? { owner: 'annotation', annotationTool: matching, effectiveAttachment: attachment2D }
+      : { owner: 'none', annotationTool: null, effectiveAttachment: attachment2D }
+  }
+  return { owner: 'canvas', annotationTool: null, effectiveAttachment: attachment2D }
+}
+
+export interface Graph3DInteractionContract extends Omit<GraphInteractionContract, 'effectiveAttachment'> {
+  effectiveAttachment: Attachment3D
+}
+
+export function graph3DInteraction({
+  tool,
+  attachment3D,
+  canWrite,
+  canHighlight,
+  hasVisibleSurface,
+}: {
+  tool: PrimaryTool
+  attachment3D: Attachment3D
+  canWrite: boolean
+  canHighlight: boolean
+  hasVisibleSurface: boolean
+}): Graph3DInteractionContract {
+  const effectiveAttachment = effectiveAttachment3D(attachment3D, tool, hasVisibleSurface)
+  if (tool === 'laser') {
+    return canHighlight
+      ? { owner: 'annotation', annotationTool: 'laser', effectiveAttachment }
+      : { owner: 'none', annotationTool: null, effectiveAttachment }
+  }
+  if (tool === 'eraser') {
+    return canWrite
+      ? { owner: 'annotation', annotationTool: 'eraser', effectiveAttachment }
+      : { owner: 'none', annotationTool: null, effectiveAttachment }
+  }
+  if (tool === 'highlighter') {
+    return canHighlight
+      ? { owner: 'annotation', annotationTool: 'highlight', effectiveAttachment }
+      : { owner: 'none', annotationTool: null, effectiveAttachment }
+  }
+  const matching = sceneToolFor(tool, effectiveAttachment, hasVisibleSurface)
+  if (matching && isDrawingTool(tool)) {
+    if (!canWrite) return { owner: 'none', annotationTool: null, effectiveAttachment }
+    return { owner: 'annotation', annotationTool: matching, effectiveAttachment }
+  }
+  return { owner: 'canvas', annotationTool: null, effectiveAttachment }
 }
 

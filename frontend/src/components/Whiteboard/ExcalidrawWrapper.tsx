@@ -67,6 +67,9 @@ interface ExcalidrawWrapperProps {
   currentUserId: string
   isHighlightActive: boolean
   canHighlight: boolean
+  eraseActive?: boolean
+  canEraseOthers?: boolean
+  onErasePeerStroke?: (ownerId: string, strokeId: string) => void
   showClassHighlights: boolean
   activeHighlightColor: string
   highlightMap: HighlightLayerMap
@@ -175,6 +178,9 @@ export default function ExcalidrawWrapper({
   currentUserId,
   isHighlightActive,
   canHighlight,
+  eraseActive = false,
+  canEraseOthers = false,
+  onErasePeerStroke,
   showClassHighlights,
   activeHighlightColor,
   highlightMap,
@@ -273,15 +279,36 @@ export default function ExcalidrawWrapper({
     // View mode has no tool to arm (every drag pans), and a writer keeps their
     // own tool.
     if (viewModeEnabled || canEdit) return
-    const tool = canUseLaser ? 'laser' : 'hand'
-    excalidrawAPI.setActiveTool({ type: tool })
+    const nativeTool = canUseLaser && tool === 'laser' ? 'laser' : 'hand'
+    excalidrawAPI.setActiveTool({ type: nativeTool })
     // Excalidraw finishes mounting after the API callback fires, so the tool can
     // be reset to selection on the first frame; re-assert it once the board is up.
     const timer = window.setTimeout(() => {
-      if (excalidrawAPI.getAppState().activeTool.type !== tool) excalidrawAPI.setActiveTool({ type: tool })
+      if (excalidrawAPI.getAppState().activeTool.type !== nativeTool) {
+        excalidrawAPI.setActiveTool({ type: nativeTool })
+      }
     }, 400)
     return () => window.clearTimeout(timer)
-  }, [excalidrawAPI, viewModeEnabled, canEdit, canUseLaser])
+  }, [excalidrawAPI, viewModeEnabled, canEdit, canUseLaser, tool])
+
+  // One shared laser contract: K toggles the same Laser action the rail exposes,
+  // and the native Excalidraw shortcut cannot select a tool the permission does
+  // not allow or compete with an active drawing mode.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="dialog"]')) return
+      if (event.defaultPrevented) return
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+      if (viewModeEnabled || !canUseLaser) return
+      onSelectTool(tool === 'laser' ? 'select' : 'laser')
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [canUseLaser, onSelectTool, tool, viewModeEnabled])
 
   /**
    * One tool, everywhere (M8.U4, completed in M8.R2.1).
@@ -381,6 +408,14 @@ export default function ExcalidrawWrapper({
    */
   const adoptNativeTool = useCallback(
     (nativeType: string) => {
+      // Pointer-mode participants drive every tool from the shared toolbar and
+      // overlays; the parked native hand/laser is an implementation detail, not
+      // a selection to mirror back into shared state.
+      if (!canEdit) return
+      if (nativeType === 'laser' && !canUseLaser) {
+        if (excalidrawAPI) excalidrawAPI.setActiveTool({ type: boardToolFor(tool) })
+        return
+      }
       const pending = pendingToolRef.current
       if (pending !== null) {
         // A push is in flight. Every report until it lands still describes the
@@ -393,7 +428,7 @@ export default function ExcalidrawWrapper({
       const next = mirroredTool(tool, nativeType)
       if (next) onSelectTool(next)
     },
-    [tool, onSelectTool],
+    [canEdit, canUseLaser, excalidrawAPI, tool, onSelectTool],
   )
 
   const showEmptyHint = !hasContent && equations.length === 0 && graphs.length === 0 && !desync
@@ -546,8 +581,8 @@ export default function ExcalidrawWrapper({
         </div>
 
         <BoardLaserOverlay
-          enabled={canUseLaser && !viewModeEnabled && !isHighlightActive}
-          active={tool === 'laser' || pointerMode}
+          enabled={canUseLaser && !viewModeEnabled}
+          active={canUseLaser && tool === 'laser'}
         />
         <HighlightOverlay
           excalidrawAPI={excalidrawAPI}
@@ -558,6 +593,10 @@ export default function ExcalidrawWrapper({
           activeColor={activeHighlightColor}
           highlightMap={highlightMap}
           onUpdateMyStrokes={onUpdateMyHighlights}
+          eraseActive={eraseActive}
+          canEdit={canEdit}
+          canEraseOthers={canEraseOthers}
+          onErasePeerStroke={onErasePeerStroke}
         />
 
         {showEmptyHint ? (
@@ -579,6 +618,8 @@ export default function ExcalidrawWrapper({
           canWrite={canEditGraphs}
           isHighlightActive={isHighlightActive}
           canHighlight={canHighlight}
+          canEraseOthers={canEraseOthers}
+          onErasePeerStroke={onErasePeerStroke}
           tool={tool}
           attachment2D={attachment2D}
           attachment3D={attachment3D}
