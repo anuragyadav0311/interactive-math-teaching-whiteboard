@@ -26,6 +26,7 @@ import { runHostingSuite } from './hosting.spec.mjs'
 import { runPdfFidelitySuite } from './pdf-fidelity.spec.mjs'
 import { runProductPagesSuite } from './product-pages.spec.mjs'
 import { runPolicySuite } from './policy.spec.mjs'
+import { runQ1ErrorPathsSuite } from './q1-error-paths.spec.mjs'
 import { runResponsiveSuite } from './responsive.spec.mjs'
 import { runSyncRecoverySuite } from './sync-recovery.spec.mjs'
 import { runNavigationSuite } from './navigation-2d3d.spec.mjs'
@@ -39,6 +40,11 @@ const report = {
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`)
   },
 }
+
+// A focused run for one suite on the same disposable stack, without re-running
+// the whole browser matrix (M8.Q1 follow-up). Unset, every suite runs.
+const onlySuite = process.env.M8_E2E_ONLY?.trim()
+const run = (name, suite) => (!onlySuite || onlySuite === name ? suite() : Promise.resolve())
 
 function summarise() {
   const passed = results.filter((item) => item.ok).length
@@ -138,14 +144,14 @@ async function main() {
     const openRoomInviteUrl = `${stack.webUrl}/join/${openInvitation.token}`
 
     await stack.launchBrowser()
-    await runProductPagesSuite({ stack, report })
-    await runGraphSuite({
+    await run('product-pages', () => runProductPagesSuite({ stack, report }))
+    await run('graph', () => runGraphSuite({
       stack,
       report,
       teacherToken: hostAuth.access_token,
       studentToken: participantAuth.access_token,
       room,
-    })
+    }))
 
     // 3D runs against its own room: the suite creates and deletes cards, and the
     // graph checks above count cards on the board they share.
@@ -172,18 +178,18 @@ async function main() {
       `/rooms/${sceneRoom.id}/members/${participantAuth.user.id}/admit`,
       { token: hostAuth.access_token, body: {} },
     )
-    await runGraph3DSuite({
+    await run('graph3d', () => runGraph3DSuite({
       stack,
       report,
       teacherToken: hostAuth.access_token,
       studentToken: participantAuth.access_token,
       room: sceneRoom,
-    })
+    }))
 
-    await runSceneAnnotationSuite({
+    await run('scene-annotations', () => runSceneAnnotationSuite({
       stack, report, teacherToken: hostAuth.access_token,
       studentToken: participantAuth.access_token, studentId: participantAuth.user.id,
-    })
+    }))
 
     // A second room for the annotation scenarios, created after the graph suite
     // has finished. The annotation checks measure axis ranges and path geometry,
@@ -209,31 +215,35 @@ async function main() {
       `/rooms/${annotationRoom.id}/members/${participantAuth.user.id}/admit`,
       { token: hostAuth.access_token, body: {} },
     )
-    await runAnnotationSuite({
+    await run('annotations', () => runAnnotationSuite({
       stack,
       report,
       teacherToken: hostAuth.access_token,
       participantToken: participantAuth.access_token,
       room: annotationRoom,
-    })
+    }))
 
-    await runHostingSuite({ stack, report })
-    await runPolicySuite({ stack, report, openRoomInviteUrl })
-    await runPdfFidelitySuite({ stack, report })
-    await runContrastSuite({ stack, report, token: hostAuth.access_token })
+    await run('hosting', () => runHostingSuite({ stack, report }))
+    await run('policy', () => runPolicySuite({ stack, report, openRoomInviteUrl }))
+    await run('pdf-fidelity', () => runPdfFidelitySuite({ stack, report }))
+    await run('contrast', () => runContrastSuite({ stack, report, token: hostAuth.access_token }))
     // Its own rooms and accounts: the sync scenarios deliberately desynchronise
     // two tabs, which would disturb a suite sharing their board.
-    await runSyncRecoverySuite({ stack, report })
-    await runNavigationSuite({ stack, report })
-    await runGraphEditorSuite({ stack, report })
+    await run('sync-recovery', () => runSyncRecoverySuite({ stack, report }))
+    await run('navigation-2d3d', () => runNavigationSuite({ stack, report }))
+    await run('graph-editor', () => runGraphEditorSuite({ stack, report }))
+    // M8.Q1 follow-up: error paths on the current source, with its own
+    // disposable host account. Runs before the responsive suite, which owns
+    // the viewport from the point it starts.
+    await run('q1-error-paths', () => runQ1ErrorPathsSuite({ stack, report }))
     // Last: it changes the viewport and navigates away from the board, which
     // would disturb a suite that expects the desktop layout it started with.
-    await runResponsiveSuite({
+    await run('responsive', () => runResponsiveSuite({
       stack,
       report,
       room,
       token: hostAuth.access_token,
-    })
+    }))
     ok = summarise()
   } catch (error) {
     console.error('')
