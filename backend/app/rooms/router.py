@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import hmac
+import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -85,24 +86,37 @@ def _invitation_token_matches(invitation: RoomInvitation) -> str | None:
     return token
 
 
+def _parse_invitation_credential(token: str) -> tuple[str, int] | None:
+    """Validate the versioned credential format; return (invitation_id, expiry)."""
+    pattern = re.compile(
+        rf"^{re.escape(INVITATION_CREDENTIAL_VERSION)}\."
+        r"(?P<invitation_id>[0-9a-fA-F-]{36})\."
+        r"(?P<expires>\d+)\."
+        r"(?P<signature>[A-Za-z0-9_-]+)$"
+    )
+    match = pattern.match(token)
+    if match is None:
+        return None
+    return match.group("invitation_id"), int(match.group("expires"))
+
+
 def _find_invitation_by_token(db: Session, raw_token: str) -> RoomInvitation | None:
     token = raw_token.strip()
     if token.startswith(f"{INVITATION_CREDENTIAL_VERSION}."):
-        parts = token.split(".")
-        if len(parts) != 4:
+        parsed = _parse_invitation_credential(token)
+        if parsed is None:
             return None
-        try:
-            expires_epoch = int(parts[2])
-        except ValueError:
-            return None
+        invitation_id, expires_epoch = parsed
         invitation = db.scalar(
-            select(RoomInvitation).where(RoomInvitation.id == parts[1])
+            select(RoomInvitation).where(RoomInvitation.id == invitation_id)
         )
         if invitation is None:
             return None
         expected = _issue_invitation_token(invitation.id, invitation.expires_at)
+        expected_parsed = _parse_invitation_credential(expected)
         if (
-            int(expected.split(".")[2]) != expires_epoch
+            expected_parsed is None
+            or expected_parsed[1] != expires_epoch
             or not hmac.compare_digest(expected, token)
             or not hmac.compare_digest(
                 invitation.token_hash, _hash_invitation_token(token)
