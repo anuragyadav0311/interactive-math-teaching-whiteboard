@@ -263,3 +263,19 @@ Evidence is recorded in `docs/audits/closure/m8-q4-toolbar-and-pointer.md`:
   `frontend/src/components/Whiteboard/highlightSurface.test.ts`;
 - toolbar island/overflow contract and 18 prior Vitest failure classifications in
   the closure report.
+
+## M8.Q5 — equation editor and modal interaction additions
+
+| ID | Summary | Severity | Status | Batch | Verification |
+| --- | --- | --- | --- | --- | --- |
+| Q5-F01 MathLive virtual keyboard mounted at document body behind the native modal dialog; clicking a key closed the editor while leaving the keyboard visible | High | Fixed | M8.Q5 | `90a8bc165e71b053d196ad9f5194242438362add` |
+| Q5-F02 First virtual key after raw LaTeX focus was dropped, and WebKit coarse-pointer mode kept the focused field chrome non-clickable | High | Fixed | M8.Q5 | `90a8bc165e71b053d196ad9f5194242438362add` |
+| Q5-F03 Dialog exits lacked one dirty-draft contract and reliable keyboard cleanup (Close button missing, Escape/backdrop/Back paths diverging, keyboard cleanup only on some paths) | Medium | Fixed | M8.Q5 | `90a8bc165e71b053d196ad9f5194242438362add` |
+| Q5-F04 Global shortcuts could fire inside equation input/IME and permission loss could leave async equation submit able to commit without write access | Medium | Fixed | M8.Q5 | `90a8bc165e71b053d196ad9f5194242438362add` |
+| Q5-F05 `test_established_socket_closes_when_jwt_expires` minted its short JWT before room setup, causing a full-suite timing failure | Low | Fixed | M8.Q5 | `885edf53f27a00d9250547b250d84c3f731c8990` |
+
+Evidence is recorded in `docs/audits/closure/m8-q5-equation-interactions.md`:
+- Chromium/WebKit dirty-exit, keyboard cleanup, keycap/first-key, touch 390×640
+  and edit/save checks (64/64 checks, 32 per engine) on disposable services;
+- source regression guards in `frontend/src/components/Graph/graphIsolation.test.ts`
+  and the timing-safe websocket expiry test in `backend/tests/test_websocket.py`.
