@@ -105,7 +105,12 @@ export function useInspector(): InspectorApi {
 /** The single docked host every selected object portals its panel into. */
 export function InspectorDock() {
   const { request, suppressed, setHost } = useInspector()
-  const open = Boolean(request) && !suppressed
+  // An app-owned object inspector (a selected graph, equation or annotation)
+  // is a deliberate selection. It wins over a stale native Excalidraw selection
+  // and the wrapper clears that selection in the same commit. The tool
+  // inspector still yields to a selected native shape, whose own properties
+  // panel is the right one to show.
+  const open = Boolean(request) && (!suppressed || request?.kind !== 'tool')
   return (
     <aside
       className="workspace-inspector"

@@ -58,6 +58,16 @@ window.__clickTextContaining = function (text, selector) {
   match.click()
   return true
 }
+window.__openPeoplePanel = function () {
+  const toggle = Array.from(document.querySelectorAll('button[aria-controls]'))
+    .find((node) => (node.textContent || '').includes('People'))
+    || Array.from(document.querySelectorAll('header button'))
+      .find((node) => (node.textContent || '').includes('People'))
+  if (!toggle) return false
+  if (toggle.getAttribute('aria-expanded') === 'true') return true
+  toggle.click()
+  return true
+}
 window.__text = function () { return document.body.innerText || '' }
 window.__openGraphCardMenu = function (index) {
   var cards = document.querySelectorAll('[data-graph3d-card]')

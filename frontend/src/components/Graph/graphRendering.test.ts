@@ -131,12 +131,13 @@ describe('a read-only student sees the graph and no management controls', () => 
     expect(pathCount(markup)).toBe(1)
   })
 
-  it('has no edit, delete, reset or resize controls', () => {
+  it('has no edit, delete or resize controls, but keeps navigation', () => {
     expect(markup).not.toContain('aria-label="Edit graph"')
     expect(markup).not.toContain('aria-label="Delete graph"')
-    expect(markup).not.toContain('aria-label="Fit graph to its curves"')
-    expect(markup).not.toContain('aria-label="Zoom in"')
     expect(markup).not.toContain('graph-resize-handle')
+    // M8.Q6 A-04: read-only participants keep pan/zoom/fit navigation.
+    expect(markup).toContain('aria-label="Fit graph to its curves"')
+    expect(markup).toContain('aria-label="Zoom in"')
   })
 
   it('is marked read-only so it does not intercept board input', () => {

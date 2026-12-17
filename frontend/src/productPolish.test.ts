@@ -49,7 +49,12 @@ describe('session controls', () => {
 
   it('live in the roster footer instead', () => {
     expect(panel).toContain('End session')
-    expect(panel).toContain('Share Invite Link')
+  })
+
+  it('keeps Invite in the compact header, not the roster', () => {
+    expect(header).toContain('onInvite')
+    expect(header).toContain('Invite')
+    expect(panel).not.toContain('Share Invite Link')
   })
 })
 

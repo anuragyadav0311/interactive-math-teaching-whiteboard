@@ -279,3 +279,22 @@ Evidence is recorded in `docs/audits/closure/m8-q5-equation-interactions.md`:
   and edit/save checks (64/64 checks, 32 per engine) on disposable services;
 - source regression guards in `frontend/src/components/Graph/graphIsolation.test.ts`
   and the timing-safe websocket expiry test in `backend/tests/test_websocket.py`.
+
+## M8.Q6 — canvas-first workspace, inspector and board menu
+
+| ID | Summary | Severity | Status | Batch | Verification |
+| --- | --- | --- | --- | --- | --- |
+| Q6-F01 (`A-03`) Stale native Excalidraw selection suppressed a legitimately selected graph/equation/annotation inspector | Medium | Fixed | M8.Q6 | see `docs/audits/closure/m8-q6-workspace-design.md` |
+| Q6-F02 (`A-04`) Admitted read-only participants lost contextual graph/3D inspection and pan/zoom navigation | Medium | Fixed | M8.Q6 | see closure report |
+| Q6-F03 (`B-16`) WebGL 3D plot furniture and 2D plot surface stayed light in dark theme | Medium | Fixed | M8.Q6 | see closure report |
+| Q6-F04 Native Excalidraw menu exposed external links, Save to, Open/Reset and native Export image over custom graph/equation layers; roster carried a duplicate export entry | Medium | Fixed | M8.Q6 | see closure report |
+| Q6-F05 Board clear lacked a single authorized, confirmed lifecycle covering native elements, equations, graphs, annotations, highlights and collaborators | High | Fixed | M8.Q6 | see closure report |
+| Q6-F06 People panel forced itself open on wide viewports and after resize | Low | Fixed | M8.Q6 | see closure report |
+| Q6-F07 Export dialog duplicated requests were possible and the PDF was not labelled non-editable | Low | Fixed | M8.Q6 | see closure report |
+
+Evidence is recorded in `docs/audits/closure/m8-q6-workspace-design.md`:
+- frontend typecheck, lint, 1751/1751 Vitest, production build; backend 1270 passed / 18 skipped;
+  math regressions 23 PASS / 0 FAIL;
+- regression guards in existing test files `graphIsolation.test.ts`,
+  `exportWorkflow.test.ts`, `graphA11y.test.ts`, `graphRendering.test.ts`,
+  `classroomChrome.test.ts` and `productPolish.test.ts`.

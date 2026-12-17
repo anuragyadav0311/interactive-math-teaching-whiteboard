@@ -118,10 +118,9 @@ describe('the graph card', () => {
     expect(markup).not.toMatch(/<button[^>]*class="graph-drag-handle"[^>]*tabindex="-1"/)
   })
 
-  it('lets a viewer focus the plot and read a coordinate off it', () => {
-    // A viewer's card is click-through, so the keyboard is the only route to the
-    // read-out. Pinning is local state, not a write, so `can_write` is the wrong
-    // gate for it — but the label must not promise pan and zoom they cannot use.
+  it('lets a viewer focus the plot, navigate it and read a coordinate off it', () => {
+    // M8.Q6 A-04: an admitted read-only participant keeps contextual inspection
+    // and navigation (pan, zoom, keyboard cursor) without write authority.
     const viewer = cardMarkup(specWith(['2x + 3']), false)
     const plot = viewer.slice(
       viewer.indexOf('class="graph-canvas'),
@@ -129,7 +128,12 @@ describe('the graph card', () => {
     )
     expect(plot).toContain('tabindex="0"')
     expect(plot).toContain('Arrow keys move the inspection cursor, Enter pins, Escape clears')
-    expect(plot).not.toContain('Drag to pan')
+    expect(plot).toContain('Drag to pan, scroll to zoom, click a curve to pin')
+
+    // Navigation is not a write: the viewer still has no editing controls.
+    expect(viewer).not.toContain('aria-label="Edit graph"')
+    expect(viewer).not.toContain('aria-label="Delete graph"')
+    expect(viewer).not.toContain('graph-resize-handle')
 
     // The writer's plot keeps the fuller promise, and stays reachable too.
     expect(markup).toContain('Drag to pan, scroll to zoom, click a curve to pin')

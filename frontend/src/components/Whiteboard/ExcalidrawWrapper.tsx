@@ -3,7 +3,7 @@ import type { BoardStroke } from '../../graph/boardStrokes.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
 import type { SceneConstruction } from '../../graph3d/constructions.ts'
-import { Excalidraw, getSceneVersion } from '@excalidraw/excalidraw'
+import { Excalidraw, MainMenu, getSceneVersion } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
@@ -159,6 +159,13 @@ interface ExcalidrawWrapperProps {
   /** How many native board elements are selected, so the workspace can yield
       the properties panel to Excalidraw's own while that is true. */
   onNativeSelection?: (count: number) => void
+  /** Opens the consolidated Export board dialog from the main menu. */
+  onOpenExport?: () => void
+  /** Only authorized roles see the export entry, preserving the old gate. */
+  canExportBoard?: boolean
+  /** Opens the confirmation dialog for clearing the complete board. */
+  onRequestClearBoard?: () => void
+  canClearBoard?: boolean
 }
 
 export default function ExcalidrawWrapper({
@@ -253,6 +260,10 @@ export default function ExcalidrawWrapper({
   onNativeStyle,
   onNoteTarget,
   onNativeSelection,
+  onOpenExport,
+  canExportBoard = false,
+  onRequestClearBoard,
+  canClearBoard = false,
 }: ExcalidrawWrapperProps) {
   // Discarding local work is destructive and sits next to two safe buttons, so
   // it takes a second, explicitly labelled click. Arming is keyed to the exact
@@ -372,7 +383,13 @@ export default function ExcalidrawWrapper({
     if (Object.keys(selected).length > 0) {
       excalidrawAPI.updateScene({ appState: { selectedElementIds: {} } })
     }
-  }, [inspector.request?.key, excalidrawAPI])
+    // A stale native count must never suppress an inspector the user just
+    // opened for a graph, equation or annotation (A-03).
+    if (selectionRef.current !== 0) {
+      selectionRef.current = 0
+      onNativeSelection?.(0)
+    }
+  }, [inspector.request?.key, excalidrawAPI, onNativeSelection])
 
   if (lastMirroredToolRef.current !== tool) {
     lastMirroredToolRef.current = tool
@@ -527,6 +544,17 @@ export default function ExcalidrawWrapper({
             viewModeEnabled={viewModeEnabled}
             isCollaborating={isCollaborating}
             excalidrawAPI={onExcalidrawAPI}
+            UIOptions={{
+              canvasActions: {
+                changeViewBackgroundColor: false,
+                clearCanvas: false,
+                export: false,
+                loadScene: false,
+                saveToActiveFile: false,
+                toggleTheme: false,
+                saveAsImage: false,
+              },
+            }}
             // The mathematics accessories (highlighter, equations, graphs,
             // attachment switch, graph history) live in Excalidraw's own
             // top-right slot; the drawing tools stay in its floating toolbar.
@@ -535,7 +563,12 @@ export default function ExcalidrawWrapper({
               adoptNativeTool(state.activeTool.type)
               // One properties panel at a time: while a board element is
               // selected the app inspector steps aside for Excalidraw's own.
-              const selectedCount = Object.keys(state.selectedElementIds).length
+              // Only live, non-deleted selected elements count, so a deleted
+              // element id left in the map cannot suppress the app inspector.
+              const liveIds = new Set(
+                elements.filter((element) => !element.isDeleted).map((element) => element.id),
+              )
+              const selectedCount = Object.keys(state.selectedElementIds).filter((id) => liveIds.has(id)).length
               if (selectedCount !== selectionRef.current) {
                 selectionRef.current = selectedCount
                 onNativeSelection?.(selectedCount)
@@ -584,7 +617,26 @@ export default function ExcalidrawWrapper({
             onPointerUpdate={(payload) => {
               onPointerUpdate?.(payload.pointer)
             }}
-          />
+          >
+            {/*
+              A custom main menu replaces Excalidraw's default one, so its
+              GitHub/social/Discord links, Save to, Export image, Open and
+              native Reset never appear. Native scene serialization stays
+              available in the library; only the product UI entries are ours.
+            */}
+            <MainMenu>
+              {canExportBoard && onOpenExport ? (
+                <MainMenu.Item onSelect={() => onOpenExport()}>
+                  Export board…
+                </MainMenu.Item>
+              ) : null}
+              {canClearBoard && onRequestClearBoard ? (
+                <MainMenu.Item onSelect={() => onRequestClearBoard()}>
+                  Clear board…
+                </MainMenu.Item>
+              ) : null}
+            </MainMenu>
+          </Excalidraw>
         </div>
 
         <BoardLaserOverlay

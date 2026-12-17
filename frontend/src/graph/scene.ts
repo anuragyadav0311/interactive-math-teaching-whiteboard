@@ -81,9 +81,24 @@ export interface GraphScene {
 }
 
 const PADDING = { left: 46, right: 14, top: 14, bottom: 32 }
-const AXIS_COLOR = '#4b5563'
-const GRID_COLOR = '#e5e7eb'
-const LABEL_COLOR = '#4b5563'
+export interface PlotPalette {
+  /** Axis lines and tick marks. */
+  axis: string
+  /** Background grid. */
+  grid: string
+  /** Tick labels. */
+  label: string
+}
+
+/**
+ * The PDF export palette. Deliberately fixed: a printed page is always light,
+ * whatever theme the room is in, so export keeps its own rendering config.
+ */
+export const PRINT_PLOT_PALETTE: PlotPalette = {
+  axis: '#4b5563',
+  grid: '#e5e7eb',
+  label: '#4b5563',
+}
 
 /** A 1-2-5 step that lands on round numbers for any span. */
 export function niceStep(span: number, targetCount: number): number {
@@ -140,6 +155,7 @@ export function buildScene(
   spec: GraphSpec,
   sampled: SampledGraph,
   size: { width: number; height: number },
+  palette: PlotPalette = PRINT_PLOT_PALETTE,
 ): GraphScene {
   const plot = plotBoxFor(size)
   const view = spec.view
@@ -163,7 +179,7 @@ export function buildScene(
         y1: plot.y,
         x2: toX(x),
         y2: plot.y + plot.height,
-        stroke: GRID_COLOR,
+        stroke: palette.grid,
         width: 1,
       })
     }
@@ -173,7 +189,7 @@ export function buildScene(
         y1: toY(y),
         x2: plot.x + plot.width,
         y2: toY(y),
-        stroke: GRID_COLOR,
+        stroke: palette.grid,
         width: 1,
       })
     }
@@ -189,7 +205,7 @@ export function buildScene(
       y1: axisY,
       x2: plot.x + plot.width,
       y2: axisY,
-      stroke: AXIS_COLOR,
+      stroke: palette.axis,
       width: 1.2,
     })
     axes.push({
@@ -197,7 +213,7 @@ export function buildScene(
       y1: plot.y,
       x2: axisX,
       y2: plot.y + plot.height,
-      stroke: AXIS_COLOR,
+      stroke: palette.axis,
       width: 1.2,
     })
 
@@ -210,7 +226,7 @@ export function buildScene(
           text: formatTick(x),
           anchor: 'middle',
           size: 10,
-          fill: LABEL_COLOR,
+          fill: palette.label,
         })
       }
       for (let y = Math.ceil(view.yMin / yStep) * yStep; y <= view.yMax; y += yStep) {
@@ -221,7 +237,7 @@ export function buildScene(
           text: formatTick(y),
           anchor: 'end',
           size: 10,
-          fill: LABEL_COLOR,
+          fill: palette.label,
         })
       }
     }

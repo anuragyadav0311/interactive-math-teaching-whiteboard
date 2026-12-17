@@ -2,6 +2,7 @@ import type { GraphParameter } from '../../types/graph.ts'
 
 interface ParameterControlProps {
   parameter: GraphParameter
+  readOnly?: boolean
   onChange: (value: number) => void
   onCommit: (value: number) => void
 }
@@ -13,7 +14,7 @@ interface ParameterControlProps {
  * number input, so a teacher is never handed a made-up domain that would
  * silently clamp their parameter.
  */
-function ParameterControl({ parameter, onChange, onCommit }: ParameterControlProps) {
+function ParameterControl({ parameter, readOnly = false, onChange, onCommit }: ParameterControlProps) {
   const hasRange =
     typeof parameter.min === 'number' &&
     typeof parameter.max === 'number' &&
@@ -30,6 +31,7 @@ function ParameterControl({ parameter, onChange, onCommit }: ParameterControlPro
           className="graph-parameter-number"
           type="number"
           step={step}
+          disabled={readOnly}
           value={Number.isFinite(parameter.value) ? parameter.value : 0}
           onChange={(event) => {
             const value = Number(event.target.value)
@@ -50,6 +52,7 @@ function ParameterControl({ parameter, onChange, onCommit }: ParameterControlPro
         min={parameter.min}
         max={parameter.max}
         step={step}
+        disabled={readOnly}
         value={Math.min(parameter.max!, Math.max(parameter.min!, parameter.value))}
         // `input` gives live feedback while the handle moves. React maps
         // `onChange` for a range input to the native `input` event, so this
@@ -68,6 +71,7 @@ function ParameterControl({ parameter, onChange, onCommit }: ParameterControlPro
 
 export interface GraphParameterControlsProps {
   parameters: readonly GraphParameter[]
+  readOnly?: boolean
   onChange: (parameter: GraphParameter, value: number) => void
   onCommit: (parameter: GraphParameter, value: number) => void
 }
@@ -76,7 +80,12 @@ export interface GraphParameterControlsProps {
  * Parameter controls for the contextual inspector: the graph card shows the
  * mathematics, the docked panel owns the sliders.
  */
-export function GraphParameterControls({ parameters, onChange, onCommit }: GraphParameterControlsProps) {
+export function GraphParameterControls({
+  parameters,
+  readOnly = false,
+  onChange,
+  onCommit,
+}: GraphParameterControlsProps) {
   if (parameters.length === 0) return null
   return (
     <div className="graph-parameters" role="group" aria-label="Graph parameters">
@@ -84,6 +93,7 @@ export function GraphParameterControls({ parameters, onChange, onCommit }: Graph
         <ParameterControl
           key={parameter.name}
           parameter={parameter}
+          readOnly={readOnly}
           onChange={(value) => onChange(parameter, value)}
           onCommit={(value) => onCommit(parameter, value)}
         />

@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
-import { buildScene, type GraphScene } from '../../graph/scene.ts'
+import { buildScene, type GraphScene, type PlotPalette } from '../../graph/scene.ts'
 import { plotStatus } from '../../graph/plotStatus.ts'
 import { sampleGraph } from '../../graph/sampler.ts'
 import { clampView, viewRangeMode } from '../../graph/spec.ts'
@@ -22,6 +22,17 @@ import {
   type CurveHit,
 } from '../../graph/inspect.ts'
 import type { GraphSpec, GraphView } from '../../types/graph.ts'
+
+/**
+ * The live plot furniture follows the app theme through CSS variables, so a
+ * theme switch repaints without resampling. Export uses its own fixed print
+ * palette (`PRINT_PLOT_PALETTE`) and never sees these.
+ */
+const LIVE_PLOT_PALETTE: PlotPalette = {
+  axis: 'var(--plot-axis)',
+  grid: 'var(--plot-grid)',
+  label: 'var(--plot-label)',
+}
 
 /**
  * A pinned coordinate.
@@ -198,7 +209,7 @@ export function GraphCanvas({
   )
 
   const scene = useMemo(
-    () => buildScene(spec, sampled, { width: sceneWidth, height: sceneHeight }),
+    () => buildScene(spec, sampled, { width: sceneWidth, height: sceneHeight }, LIVE_PLOT_PALETTE),
     [spec, sampled, sceneWidth, sceneHeight],
   )
 
@@ -492,7 +503,7 @@ export function GraphCanvas({
         role="img"
         aria-label={describeGraph(spec, empty)}
       >
-        <rect x={0} y={0} width={scene.width} height={scene.height} fill="#ffffff" />
+        <rect x={0} y={0} width={scene.width} height={scene.height} fill="var(--plot-canvas)" />
 
         <defs>
           <clipPath id={`graph-clip-${spec.id}`}>
@@ -575,7 +586,7 @@ export function GraphCanvas({
               cy={dot.cy}
               r={dot.r}
               fill={dot.fill}
-              stroke="#ffffff"
+              stroke="var(--plot-dot-ring)"
               strokeWidth={1.5}
               pointerEvents="none"
             />
@@ -701,7 +712,7 @@ function ProbeMarker({
         y1={plot.y}
         x2={px}
         y2={plot.y + plot.height}
-        stroke="#94a3b8"
+        stroke="var(--plot-preview)"
         strokeWidth={0.75}
         strokeDasharray="3 3"
       />
@@ -709,9 +720,9 @@ function ProbeMarker({
         cx={px}
         cy={py}
         r={muted ? 3.2 : 4}
-        fill={muted ? '#4f46e5' : '#4338ca'}
+        fill={muted ? 'var(--accent)' : 'var(--accent-ink)'}
         fillOpacity={muted ? 0.55 : 1}
-        stroke="#ffffff"
+        stroke="var(--plot-dot-ring)"
         strokeWidth={muted ? 1.2 : 1.6}
       />
       <rect x={badgeX} y={badgeY} width={width} height={18} rx={4} fill="rgba(15, 23, 42, 0.88)" />
@@ -745,7 +756,7 @@ function KeyboardCursor({
         y1={point.py}
         x2={point.px + 6}
         y2={point.py}
-        stroke="#4338ca"
+        stroke="var(--accent)"
         strokeWidth={1}
       />
       <line
@@ -753,7 +764,7 @@ function KeyboardCursor({
         y1={point.py - 6}
         x2={point.px}
         y2={point.py + 6}
-        stroke="#4338ca"
+        stroke="var(--accent)"
         strokeWidth={1}
       />
     </g>

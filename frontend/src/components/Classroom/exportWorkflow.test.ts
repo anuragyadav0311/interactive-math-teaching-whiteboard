@@ -10,19 +10,30 @@ const classroomPage = read('pages/ClassroomPage.tsx')
 const exportService = read('services/exportLesson.ts')
 const contentPlan = read('services/exportContent.ts')
 const raster = read('services/equationRaster.ts')
-const button = read('components/Classroom/ExportLessonButton.tsx')
+const dialog = read('components/Classroom/ExportBoardDialog.tsx')
+const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
 const panel = read('components/Classroom/PermissionPanel.tsx')
 
-describe('export is a teacher-only action', () => {
+describe('export is a teacher-only action in the main board menu', () => {
   it('is only rendered for the room owner', () => {
-    expect(classroomPage).toMatch(/canPersist \? \(?\s*<ExportLessonButton/)
+    // The menu entry exists only behind the owner gate the page passes down.
+    expect(wrapper).toMatch(/canExportBoard && onOpenExport \? \(\s*<MainMenu\.Item/)
+    expect(classroomPage).toContain('canExportBoard={canPersist}')
     // Students keep the live board and nothing else.
-    expect(classroomPage).not.toContain('canViewerWrite ? <ExportLessonButton')
+    expect(classroomPage).not.toContain("canViewerWrite ? <MainMenu.Item")
   })
 
-  it('lives with the other session controls, not in the header', () => {
-    expect(panel).toContain('exportAction')
+  it('moved out of the roster into the board menu', () => {
+    expect(panel).not.toContain('exportAction')
+    expect(panel).not.toContain('ExportLessonButton')
+    expect(wrapper).toContain('Export board…')
     expect(read('components/Classroom/ClassroomHeader.tsx')).not.toContain('Export')
+  })
+
+  it('does not surface Excalidraw’s own save/export affordances', () => {
+    expect(wrapper).toContain('saveToActiveFile: false')
+    expect(wrapper).toContain('saveAsImage: false')
+    expect(wrapper).toContain('export: false')
   })
 })
 
@@ -72,58 +83,67 @@ describe('export stays on this machine', () => {
   })
 })
 
-describe('a board larger than one page can be exported page by page', () => {
-  const button = read('components/Classroom/ExportLessonButton.tsx')
-  const service = read('services/exportLesson.ts')
+describe('the export dialog offers whole board, current view and a page range', () => {
   const layout = read('services/exportLayout.ts')
 
   it('offers a page range next to whole board and current view', () => {
-    expect(button).toContain('Whole board')
-    expect(button).toContain('Current view')
-    expect(button).toContain('Page range')
-    expect(button).toContain("scope === 'pages'")
+    expect(dialog).toContain('Whole board')
+    expect(dialog).toContain('Current view')
+    expect(dialog).toContain('Page range')
+    expect(dialog).toContain("scope === 'pages'")
   })
 
   it('reads the real page count from the live scene instead of guessing', () => {
     expect(classroomPage).toContain('getBoardPageCount')
     expect(classroomPage).toContain('estimateBoardPageCount')
-    expect(service).toContain('resolveExportTarget')
+    expect(exportService).toContain('resolveExportTarget')
+    expect(dialog).toContain('getBoardPageCount')
   })
 
   it('refuses an empty or out-of-range selection', () => {
     expect(layout).toContain('selectPageIndices')
     expect(layout).toContain('if (from < 1 || to < from || to > layout.pageCount) return []')
-    expect(service).toContain("'EMPTY_SELECTION'")
+    expect(exportService).toContain("'EMPTY_SELECTION'")
+    expect(dialog).toMatch(/toNumber <= pageCount/)
   })
 
   it('numbers pages within the file and names the board pages it came from', () => {
-    expect(service).toContain('board page ${meta.boardPage} of ${layout.pageCount}')
-    expect(service).toContain('Page ${meta.position + 1} of ${meta.exportCount}')
+    expect(exportService).toContain('board page ${meta.boardPage} of ${layout.pageCount}')
+    expect(exportService).toContain('Page ${meta.position + 1} of ${meta.exportCount}')
   })
 
   it('does not collide with a whole-board export on disk', () => {
-    expect(service).toContain('pages-${pageRange.from}-${pageRange.to}')
+    expect(exportService).toContain('pages-${pageRange.from}-${pageRange.to}')
   })
 })
 
-describe('export reports what it produced', () => {
-  it('surfaces skipped equations and missing images', () => {
-    expect(button).toContain('equationsSkipped')
-    expect(button).toContain('missingImages')
-    expect(button).toContain('reducedResolution')
+describe('the export dialog reports what it produced', () => {
+  it('surfaces skipped equations, missing images and reduced rasters', () => {
+    expect(dialog).toContain('equationsSkipped')
+    expect(dialog).toContain('missingImages')
+    expect(dialog).toContain('nativeRasterReduced')
   })
 
-  it('has an accessible name, busy state and status region', () => {
-    expect(button).toContain('Download board as PDF')
-    expect(button).toContain('aria-busy={busy}')
-    expect(button).toContain("role={state.status === 'error' ? 'alert' : 'status'}")
-    expect(button).toContain('htmlFor={selectId}')
+  it('never sends a duplicate export request', () => {
+    expect(dialog).toContain('inFlight.current')
+    expect(dialog).toContain('if (inFlight.current || !canSubmit) return')
+  })
+
+  it('does not claim PDF is an editable backup', () => {
+    expect(dialog).toContain('not an editable backup')
+  })
+
+  it('has a labelled dialog, busy state and live status regions', () => {
+    expect(dialog).toContain('aria-labelledby={titleId}')
+    expect(dialog).toContain('Exporting…')
+    expect(dialog).toMatch(/role="status" aria-live="polite"/)
+    expect(dialog).toMatch(/role="alert"/)
   })
 
   it('does not claim success when the export failed', () => {
-    expect(button).toMatch(/catch[\s\S]{0,200}status: 'error'/)
+    expect(dialog).toMatch(/catch \(error\)[\s\S]{0,320}setState\(\{ status: 'error', message \}\)/)
     // The success summary is only rendered for the done state.
-    expect(button).toContain("state.status === 'done' ? summarise(state.result) : null")
+    expect(dialog).toContain("state.status === 'done' ? state.result : null")
   })
 })
 

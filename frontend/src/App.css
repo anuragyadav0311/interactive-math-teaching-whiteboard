@@ -6,38 +6,44 @@
    set on <html> by ThemeProvider. Light values are the original palette.
 --------------------------------------------------------------------------- */
 :root {
-  /* M8.P2 palette: a calm workspace, a white surface and one indigo accent.
-     Every pair below is measured: secondary text 5.76:1 on surface, 5.47:1 on
-     workspace, accent text 6.53:1 on surface and 5.56:1 on the selected
-     surface. */
-  --app-bg: #f8f9fc;
-  --surface: #ffffff;
-  --surface-muted: #f4f6fb;
-  --surface-muted-2: #eef1f8;
-  --border: #e2e5ec;
-  --border-soft: #e9ecf3;
-  --border-strong: #cfd4e0;
-  --text: #171923;
-  --text-strong: #262a36;
-  --text-muted: #4a5162;
-  --text-subtle: #5f6675;
-  --accent: #5146d8;
+  /* M8.Q6 refined palette: page, canvas and panel are three close neutrals and
+     one indigo accent. Measured pairs: text 14.9:1 on canvas, secondary text
+     5.29:1 on canvas, accent text 6.34:1 on canvas. */
+  --app-bg: #f0f1f5;
+  --canvas: #f8f9fb;
+  --surface: #f6f7fa;
+  --surface-muted: #eef0f5;
+  --surface-muted-2: #e5e8ef;
+  --border: #dfe2e9;
+  --border-soft: #e7e9f0;
+  --border-strong: #c8cdd9;
+  --text: #20232d;
+  --text-strong: #2e323f;
+  --text-muted: #4b5160;
+  --text-subtle: #606775;
+  --accent: #5548c8;
   /* Filled accent surfaces carry white text, so they stay dark in both themes. */
-  --accent-solid: #5146d8;
-  --accent-soft: #edebfc;
-  --accent-soft-2: #ded9fa;
-  --accent-ink: #3a32a8;
-  --accent-ink-2: #5146d8;
-  --accent-border: #c9c3f5;
-  /* Accent text is its own token: dark mode's lighter accent only reaches
-     4.17:1 on the selected surface, so text swaps to a deeper ink there. */
-  --accent-text: #4b40c9;
+  --accent-solid: #5548c8;
+  --accent-soft: #eceafb;
+  --accent-soft-2: #dedaf9;
+  --accent-ink: #3f35a6;
+  --accent-ink-2: #5548c8;
+  --accent-border: #c7c1f2;
+  --accent-text: #4a3fbe;
+  /* Live plot furniture follows the theme through these; stored curve colours
+     never do. Export uses its own fixed print palette instead. */
+  --plot-canvas: #f8f9fb;
+  --plot-axis: #606775;
+  --plot-grid: #dfe2e9;
+  --plot-label: #606775;
+  --plot-dot-ring: #f8f9fb;
+  --plot-preview: #9aa1b0;
   /* Backdrop: the CSS gradient under the canvas, and the veil over it. */
-  --backdrop-tint-1: #eaf0ff;
-  --backdrop-tint-2: #dbe6ff;
-  --backdrop-tint-3: #e8eefc;
-  --backdrop-veil: rgba(246, 247, 251, 0.2);
-  --backdrop-veil-strong: rgba(246, 247, 251, 0.8);
+  --backdrop-tint-1: #e8ecf7;
+  --backdrop-tint-2: #dde3f1;
+  --backdrop-tint-3: #e9edf5;
+  --backdrop-veil: rgba(246, 247, 250, 0.2);
+  --backdrop-veil-strong: rgba(246, 247, 250, 0.8);
   --warn-bg: #fffbeb;
   --warn-chip-bg: #fef3c7;
   --warn-ink: #92400e;
@@ -117,31 +123,38 @@
 }
 
 [data-theme='dark'] {
-  --app-bg: #111318;
-  --surface: #1b1e26;
-  --surface-muted: #171a21;
-  --surface-muted-2: #232732;
-  --border: #303540;
-  --border-soft: #282d38;
-  --border-strong: #3c4250;
-  --text: #f1f3f8;
-  --text-strong: #d8dce6;
-  --text-muted: #a3aab9;
-  --text-subtle: #a3aab9;
-  --accent: #8b83f6;
-  --accent-solid: #5146d8;
-  --accent-soft: #302c50;
-  --accent-soft-2: #3b3665;
-  --accent-ink: #c9c5fb;
-  --accent-ink-2: #a9a2f9;
-  --accent-border: #4a4478;
-  /* 8.03:1 on the selected surface; the lighter accent is 4.17:1 there. */
-  --accent-text: #c9c5fb;
-  --backdrop-tint-1: #1b2450;
-  --backdrop-tint-2: #141c3d;
-  --backdrop-tint-3: #0e1428;
-  --backdrop-veil: rgba(11, 17, 32, 0.28);
-  --backdrop-veil-strong: rgba(11, 17, 32, 0.8);
+  --app-bg: #15171c;
+  --canvas: #17191e;
+  --surface: #202229;
+  --surface-muted: #1b1d24;
+  --surface-muted-2: #262933;
+  --border: #353842;
+  --border-soft: #2c2f39;
+  --border-strong: #41454f;
+  --text: #eceef4;
+  --text-strong: #dde0e8;
+  --text-muted: #a6abb8;
+  --text-subtle: #a0a5b2;
+  --accent: #9487ef;
+  --accent-solid: #5548c8;
+  --accent-soft: #2f2b4e;
+  --accent-soft-2: #39345f;
+  --accent-ink: #c6bffa;
+  --accent-ink-2: #a79cf6;
+  --accent-border: #474274;
+  /* 5.27:1 on the panel surface. */
+  --accent-text: #c6bffa;
+  --plot-canvas: #17191e;
+  --plot-axis: #a0a5b2;
+  --plot-grid: #353842;
+  --plot-label: #a0a5b2;
+  --plot-dot-ring: #17191e;
+  --plot-preview: #6b7280;
+  --backdrop-tint-1: #1b2440;
+  --backdrop-tint-2: #141c33;
+  --backdrop-tint-3: #0f1422;
+  --backdrop-veil: rgba(11, 17, 28, 0.28);
+  --backdrop-veil-strong: rgba(11, 17, 28, 0.8);
   --warn-bg: #2a2110;
   --warn-chip-bg: #3a2d12;
   --warn-ink: #fbbf24;
@@ -916,6 +929,31 @@
   color: var(--text);
 }
 
+/* A transient, dismissible admission strip: it only exists while someone is
+   actually waiting or has a raised hand, so the canvas loses no space at rest. */
+.admission-strip {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.admission-strip-text {
+  font-weight: 600;
+}
+
 .classroom-header-left,
 .classroom-header-right {
   display: flex;
@@ -1001,6 +1039,10 @@
   padding: 3px 9px;
   font-size: var(--text-xs);
   line-height: var(--leading-tight);
+}
+
+.header-invite-btn {
+  gap: 6px;
 }
 
 .access-badge-write {
@@ -1328,7 +1370,7 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  background: var(--surface);
+  background: var(--canvas);
   /* Own stacking context: the graph and equation layers use their own z-index
      (7 and 6) and would otherwise paint over the roster, which is a static
      sibling. `isolate` keeps them inside the board. */
@@ -1342,7 +1384,7 @@
   min-block-size: 0;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  background: var(--canvas);
 }
 
 .board-readonly-banner {
@@ -2057,6 +2099,19 @@ body .welcome-screen-decor-hint {
   position: relative;
 }
 
+/* Library stays available in Excalidraw's data model for future mathematics
+   templates, but its trigger is hidden from the normal product UI for now. */
+.whiteboard-canvas-host .excalidraw .sidebar-trigger,
+.whiteboard-canvas-host .excalidraw .default-sidebar-trigger {
+  display: none !important;
+}
+
+/* Keep the native bottom zoom / undo-redo controls compact and quiet. */
+.whiteboard-canvas-host .excalidraw .layer-ui__wrapper__footer {
+  transform: scale(0.92);
+  transform-origin: bottom left;
+}
+
 .whiteboard-canvas-inner {
   position: absolute;
   inset: 0;
@@ -2397,6 +2452,214 @@ body .welcome-screen-decor-hint {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+}
+
+/* M8.Q6 — export board dialog and clear-board confirmation */
+.export-board-dialog,
+.clear-board-dialog {
+  max-block-size: min(88dvh, 720px);
+  overflow-y: auto;
+}
+
+.export-scope-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.export-scope-legend {
+  margin-block-end: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.export-scope-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-block-size: 44px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+
+.export-scope-option input,
+.clear-board-confirm input {
+  margin-block-start: 3px;
+  accent-color: var(--accent);
+}
+
+.export-scope-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.export-scope-option strong {
+  font-size: var(--text-base);
+  color: var(--text);
+}
+
+.export-scope-option small {
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+}
+
+.export-range-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.export-range-row label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.export-range-row input {
+  inline-size: 96px;
+  min-block-size: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.export-range-row input[aria-invalid='true'] {
+  border-color: var(--danger-ink);
+}
+
+.export-page-estimate {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+}
+
+.export-dialog-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+  line-height: 1.45;
+}
+
+.export-dialog-status {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.export-dialog-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  font-size: var(--text-base);
+}
+
+.export-dialog-success {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--ok-border);
+  border-radius: var(--radius-sm);
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  font-size: var(--text-base);
+}
+
+.export-dialog-success p {
+  margin: 0;
+}
+
+.export-dialog-warning {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--warn-ink);
+}
+
+.clear-board-summary {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.clear-board-summary li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.clear-board-summary strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.clear-board-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-block-size: 44px;
+  font-size: var(--text-base);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.clear-board-confirm input {
+  accent-color: var(--danger-ink);
+}
+
+@media (max-width: 480px) {
+  .dialog-surface {
+    padding: var(--space-4);
+  }
+
+  .dialog-actions {
+    flex-wrap: wrap;
+  }
+
+  .dialog-actions .btn {
+    min-block-size: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .export-board-dialog,
+  .clear-board-dialog {
+    animation: none;
+  }
+}
+
+/* The workspace canvas uses its own token; dark mode follows the same rule. */
+[data-theme='dark'] .whiteboard,
+[data-theme='dark'] .classroom-board-column {
+  background: var(--canvas);
 }
 
 .sr-only {

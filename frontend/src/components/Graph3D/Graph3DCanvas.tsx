@@ -18,6 +18,8 @@ import type { PickHit, SceneStats } from '../../graph3d/renderTypes.ts'
 import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
 import type { SceneCamera, SceneDefinition } from '../../graph3d/spec.ts'
 import type { ThreeSceneRenderer } from '../../graph3d/threeScene.ts'
+import { scene3dPaletteFor } from '../../graph3d/plotPalette.ts'
+import { useTheme } from '../../store/useTheme.ts'
 
 /**
  * The 3D viewport.
@@ -115,6 +117,9 @@ export function Graph3DCanvas({
 }: Graph3DCanvasProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const rendererRef = useRef<ThreeSceneRenderer | null>(null)
+  const { theme } = useTheme()
+  const themeRef = useRef(theme)
+  themeRef.current = theme
   const zoomRef = useRef(boardZoom)
   zoomRef.current = boardZoom
   const [annotationViewport, setAnnotationViewport] = useState<AnnotationViewport>()
@@ -170,6 +175,7 @@ export function Graph3DCanvas({
         if (cancelled) return
         const renderer = new module.ThreeSceneRenderer(canvas)
         rendererRef.current = renderer
+        renderer.setPalette(scene3dPaletteFor(themeRef.current))
         if (hasAnnotationOverlay) {
           renderer.onRender = () => {
             setAnnotationViewport({
@@ -200,6 +206,11 @@ export function Graph3DCanvas({
     // Mount once. Camera and scene changes are pushed by the effects below, which is
     // what keeps a drag from tearing down the WebGL context on every frame.
   }, [report, hasAnnotationOverlay])
+
+  // Theme changes repaint the WebGL furniture (B-16) without rebuilding the context.
+  useEffect(() => {
+    rendererRef.current?.setPalette(scene3dPaletteFor(theme))
+  }, [theme])
 
   // --- scene: rebuild whenever the definition or a parameter changes ------
   // In `explore` range mode the sampling window trails the camera: the camera moves

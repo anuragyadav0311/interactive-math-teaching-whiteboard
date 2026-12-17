@@ -17,7 +17,6 @@ interface PermissionPanelProps {
   onRevokeAllWrite: () => void
   onAddDemoStudent: () => void
   onRemoveMember: (userId: string) => void
-  onOpenShare: () => void
   /** Dismiss the panel. Required so the roster is never a dead end on narrow screens. */
   onClose: () => void
   /** Pending hand raises, oldest first. Empty for students. */
@@ -27,8 +26,6 @@ interface PermissionPanelProps {
   onDismissRequest: (userId: string) => void
   /** Educators only: end the live session (the confirmation lives in a dialog). */
   onEndSession: () => void
-  /** Owner-educators only: the PDF export control, rendered by the page. */
-  exportAction?: ReactNode
   /**
    * Host only: the control that opens the join-policy dialog. Rendered by the
    * page so this panel stays a view of state it is given.
@@ -50,14 +47,12 @@ export function PermissionPanel({
   onRevokeAllWrite,
   onAddDemoStudent,
   onRemoveMember,
-  onOpenShare,
   onClose,
   handRequests,
   onGrantWrite,
   onGrantHighlight,
   onDismissRequest,
   onEndSession,
-  exportAction = null,
   joinPolicyAction = null,
 }: PermissionPanelProps) {
   const activeWritersCount = room.members.filter(
@@ -71,7 +66,7 @@ export function PermissionPanel({
     <aside id={id} className="classroom-sidebar" aria-label="Room participants and permissions">
       <div className="sidebar-header">
         <div>
-          <h2>Room Roster</h2>
+          <h2>People</h2>
           <p className="sidebar-subtitle">
             {isHostView
               ? 'Admit people who are waiting and manage board permissions'
@@ -209,17 +204,7 @@ export function PermissionPanel({
           </div>
         ) : null}
 
-        <button
-          type="button"
-          className="btn btn-primary btn-sm full-width-btn"
-          onClick={onOpenShare}
-        >
-          Share Invite Link ({room.roomCode})
-        </button>
-
         {joinPolicyAction}
-
-        {exportAction}
       </div>
     </aside>
   )

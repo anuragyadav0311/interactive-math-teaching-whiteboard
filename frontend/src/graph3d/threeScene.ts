@@ -28,11 +28,9 @@ import { DEFAULT_CAMERA, cameraDistance, fitToRange, namedView, orbit, pan, worl
 import type { NamedView, Projection } from './camera.ts'
 import type { PickHit, RenderObject, RenderScene } from './renderTypes.ts'
 import type { SceneAxes, SceneCamera, SceneRange3 } from './spec.ts'
+import { SCENE3D_LIGHT_PALETTE, type Scene3DPalette } from './plotPalette.ts'
 
-const AXIS_COLOR = 0x334155
-const GRID_COLOR = 0xd7dde5
-const LABEL_COLOR = '#334155'
-const BACKGROUND = 0xffffff
+
 const TICKS_PER_AXIS = 6
 
 export class ThreeSceneRenderer {
@@ -59,6 +57,8 @@ export class ThreeSceneRenderer {
   private disposed = false
   private marker: THREE.Mesh
   private lastRange: SceneRange3 | null = null
+  private palette: Scene3DPalette = { ...SCENE3D_LIGHT_PALETTE }
+  private lastFurniture: { axes: SceneAxes; range: SceneRange3 } | null = null
   /** Frames actually drawn. Exposed on the canvas so a test can prove idleness. */
   private frameCount = 0
 
@@ -72,7 +72,7 @@ export class ThreeSceneRenderer {
       preserveDrawingBuffer: true,
       alpha: false,
     })
-    this.renderer.setClearColor(BACKGROUND, 1)
+    this.renderer.setClearColor(this.palette.background, 1)
     // Clipping is how a surface is cut to the visible box instead of being drawn
     // out to values nobody asked to see.
     this.renderer.localClippingEnabled = true
@@ -230,9 +230,31 @@ export class ThreeSceneRenderer {
 
   setScene(scene: RenderScene): void {
     this.lastRange = scene.range
+    this.lastFurniture = { axes: scene.axes, range: scene.range }
     this.clearContent()
     for (const object of scene.objects) this.addObject(object, scene.range)
     this.buildFurniture(scene.axes, scene.range)
+    this.requestRender()
+  }
+
+  /**
+   * Apply the app theme's plot palette. WebGL cannot read CSS variables (B-16),
+   * so the canvas pushes the resolved theme in; stored curve and surface colours
+   * are preserved untouched.
+   */
+  setPalette(palette: Scene3DPalette): void {
+    const same =
+      this.palette.background === palette.background &&
+      this.palette.axis === palette.axis &&
+      this.palette.grid === palette.grid &&
+      this.palette.label === palette.label &&
+      this.palette.origin === palette.origin
+    if (same) return
+    this.palette = { ...palette }
+    this.renderer.setClearColor(this.palette.background, 1)
+    if (this.lastFurniture) {
+      this.buildFurniture(this.lastFurniture.axes, this.lastFurniture.range)
+    }
     this.requestRender()
   }
 
@@ -365,7 +387,7 @@ export class ThreeSceneRenderer {
       0, 0, range.z.min, 0, 0, range.z.max,
     ]
     axisGeometry.setAttribute('position', new THREE.Float32BufferAttribute(axisPositions, 3))
-    const axisMaterial = new THREE.LineBasicMaterial({ color: AXIS_COLOR })
+    const axisMaterial = new THREE.LineBasicMaterial({ color: this.palette.axis })
     const axisLines = new THREE.LineSegments(axisGeometry, axisMaterial)
     this.remember(axisGeometry, axisMaterial)
     this.furniture.add(axisLines)
@@ -388,7 +410,7 @@ export class ThreeSceneRenderer {
     // Origin indicator: a small dark sphere, so "where is zero" is answerable at a
     // glance even when the axes are nearly edge-on.
     const originGeometry = new THREE.SphereGeometry(extent * 0.008, 12, 10)
-    const originMaterial = new THREE.MeshBasicMaterial({ color: 0x0f172a })
+    const originMaterial = new THREE.MeshBasicMaterial({ color: this.palette.origin })
     const origin = new THREE.Mesh(originGeometry, originMaterial)
     this.remember(originGeometry, originMaterial)
     this.furniture.add(origin)
@@ -410,7 +432,7 @@ export class ThreeSceneRenderer {
 
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-    const material = new THREE.LineBasicMaterial({ color: GRID_COLOR, transparent: true, opacity: 0.9 })
+    const material = new THREE.LineBasicMaterial({ color: this.palette.grid, transparent: true, opacity: 0.9 })
     const grid = new THREE.LineSegments(geometry, material)
     grid.position.z = -1e-4
     this.remember(geometry, material)
@@ -438,7 +460,7 @@ export class ThreeSceneRenderer {
       } else {
         geometry.setAttribute('position', new THREE.Float32BufferAttribute([-size, 0, value, size, 0, value], 3))
       }
-      const material = new THREE.LineBasicMaterial({ color: AXIS_COLOR })
+      const material = new THREE.LineBasicMaterial({ color: this.palette.axis })
       const tick = new THREE.Line(geometry, material)
       this.remember(geometry, material)
       this.furniture.add(tick)
@@ -480,7 +502,7 @@ export class ThreeSceneRenderer {
     const context = canvas.getContext('2d')
     if (context) {
       context.clearRect(0, 0, 128, 64)
-      context.fillStyle = LABEL_COLOR
+      context.fillStyle = this.palette.label
       context.font = '500 40px ui-sans-serif, system-ui, sans-serif'
       context.textAlign = 'center'
       context.textBaseline = 'middle'
@@ -746,7 +768,7 @@ export class ThreeSceneRenderer {
   private onContextRestored = (): void => {
     // The clear colour is lost with the context; without re-applying it the card
     // comes back black. Found the hard way in the M8.2 prototype.
-    this.renderer.setClearColor(BACKGROUND, 1)
+    this.renderer.setClearColor(this.palette.background, 1)
     this.requestRender()
   }
 }

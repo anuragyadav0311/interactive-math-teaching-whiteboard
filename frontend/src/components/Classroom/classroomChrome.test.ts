@@ -11,8 +11,9 @@ describe('sidebar starts where it cannot hide the board', () => {
     expect(initialSidebarOpen(false)).toBe(false)
   })
 
-  it('starts open on wide viewports, where the roster is docked', () => {
-    expect(initialSidebarOpen(true)).toBe(true)
+  it('starts closed on wide viewports too, unless the user opted in', () => {
+    expect(initialSidebarOpen(true)).toBe(false)
+    expect(initialSidebarOpen(true, true)).toBe(true)
   })
 
   it('matches the CSS overlay breakpoint of 900px', () => {

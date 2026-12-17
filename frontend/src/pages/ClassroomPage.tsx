@@ -22,10 +22,13 @@ import { ClassroomHeader } from '../components/Classroom/ClassroomHeader.tsx'
 import {
   initialSidebarOpen,
   isWideViewport,
+  parseStoredSidebarOpen,
+  SIDEBAR_OPEN_STORAGE_KEY,
   SIDEBAR_DOCKED_MIN_WIDTH,
 } from '../components/Classroom/classroomChrome.ts'
 import { EndSessionDialog } from '../components/Classroom/EndSessionDialog.tsx'
-import { ExportLessonButton } from '../components/Classroom/ExportLessonButton.tsx'
+import { ExportBoardDialog } from '../components/Classroom/ExportBoardDialog.tsx'
+import { ClearBoardDialog } from '../components/Classroom/ClearBoardDialog.tsx'
 import { LessonSaveBanner } from '../components/Classroom/LessonSaveBanner.tsx'
 import { PermissionPanel } from '../components/Classroom/PermissionPanel.tsx'
 import { RoomPolicyDialog } from '../components/Classroom/RoomPolicyDialog.tsx'
@@ -334,9 +337,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const normalizedRoomId = normalizeRoomIdentifier(roomId)
   const room = getRoomByCode(normalizedRoomId)
 
-  // Below 900px the roster becomes an overlay, so opening it by default would
-  // hide the board the teacher just created.
-  const [isSidebarOpen, setIsSidebarOpen] = useState(() => initialSidebarOpen(isWideViewport()))
+  // Canvas-first: People starts closed on every width unless the user chose to
+  // keep it open on a wide screen. Below 900px it is an overlay, so a stored
+  // preference does not apply there.
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
+    try {
+      return initialSidebarOpen(
+        isWideViewport(),
+        parseStoredSidebarOpen(window.localStorage.getItem(SIDEBAR_OPEN_STORAGE_KEY)),
+      )
+    } catch {
+      return false
+    }
+  })
   // Crossing the docked breakpoint keeps that promise: a window shrunk below it
   // must not leave the overlay parked over the board. Growing back does not force
   // the roster open — that is the teacher's choice, and springing it open would
@@ -361,6 +374,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // Native board selection yields the properties panel to Excalidraw's own.
   const [nativeSelectionCount, setNativeSelectionCount] = useState(0)
   const [isShareOpen, setIsShareOpen] = useState(false)
+  const [isExportOpen, setIsExportOpen] = useState(false)
+  const [isClearBoardOpen, setIsClearBoardOpen] = useState(false)
   const [isPolicyOpen, setIsPolicyOpen] = useState(false)
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
   const [endedByName, setEndedByName] = useState('')
@@ -671,8 +686,25 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     return () => window.clearInterval(timer)
   }, [])
 
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarOpen((open) => {
+      const next = !open
+      try {
+        window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, String(next))
+      } catch {
+        // Storage is optional; the in-memory state is still correct.
+      }
+      return next
+    })
+  }, [])
+
   const closeSidebar = useCallback(() => {
     setIsSidebarOpen(false)
+    try {
+      window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, 'false')
+    } catch {
+      // Storage is optional; the in-memory state is still correct.
+    }
     // Return focus to the control that opened it, so dismissing the panel never
     // strands a keyboard user.
     sidebarToggleRef.current?.focus()
@@ -3395,6 +3427,113 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * the teacher is looking at. Reading is all it does: the scene is not mutated,
    * so no autosave is triggered and the saved lesson is untouched.
    */
+  const getBoardPageCount = useCallback(() => {
+    const api = excalidrawApiRef.current
+    if (!api) return 1
+    const appState = api.getAppState()
+    const zoom = appState.zoom?.value ?? 1
+    return estimateBoardPageCount({
+      elements: api
+        .getSceneElementsIncludingDeleted()
+        .filter((element) => !element.isDeleted),
+      equations: equationsRef.current,
+      graphs: graphsRef.current,
+      sceneCameras: liveSceneCameras.current,
+      scope: 'board',
+      viewport: {
+        x: -appState.scrollX,
+        y: -appState.scrollY,
+        width: appState.width / zoom,
+        height: appState.height / zoom,
+      },
+    })
+  }, [])
+
+  const handleClearBoard = useCallback(async () => {
+    if (!canViewerWrite) {
+      throw new Error('You do not have permission to clear this board.')
+    }
+    if (connectionStatus !== 'connected') {
+      throw new Error('Reconnect to the room before clearing the board so everyone stays in sync.')
+    }
+    const api = excalidrawApiRef.current
+    if (!api) {
+      throw new Error('The board is still loading. Try again in a moment.')
+    }
+    const nativeElements = api.getSceneElementsIncludingDeleted()
+    const hasLiveNative = nativeElements.some((element) => !element.isDeleted)
+    if (hasLiveNative) {
+      // Bump the version and keep tombstones so the ordinary scene-sync path
+      // replicates the deletion to every collaborator like any other edit.
+      const cleared = nativeElements.map((element) =>
+        element.isDeleted
+          ? element
+          : {
+              ...element,
+              isDeleted: true,
+              version: element.version + 1,
+              versionNonce: Math.floor(Math.random() * 0x7fffffff),
+            },
+      )
+      api.updateScene({
+        elements: cleared,
+        appState: { selectedElementIds: {} },
+      })
+    }
+    api.history.clear()
+
+    // Highlights are a separate durable layer; clear the whole room's marks too.
+    setHighlightMap({})
+    if (isAuthenticated && wsClientRef.current) {
+      wsClientRef.current.sendClearAllHighlights()
+    }
+
+    const currentEquations = equationsRef.current
+    for (const equation of currentEquations) {
+      wsClientRef.current?.sendObjectDeleted(equation.id)
+    }
+    equationsRef.current = []
+    setEquations([])
+
+    const currentGraphs = graphsRef.current
+    for (const graph of currentGraphs) {
+      if (isAuthenticated) {
+        sendTrackedGraphDeleted(graph.id, graphRevisionOf(graph))
+      }
+    }
+    graphsRef.current = []
+    setGraphs([])
+    graphHistoryRef.current = clearHistory()
+    lastCommittedGraphRef.current.clear()
+    syncGraphHistoryView()
+
+    // Deleting graphs cascades annotations on the server; clear the local
+    // mirror and its undo stack immediately so nothing can be restored.
+    adoptAnnotations([])
+    publishAnnotations([])
+    annotationHistory.current = new AnnotationHistory()
+
+    setSelectedGraphId(null)
+    setIsEquationEditorOpen(false)
+    setEditingEquation(null)
+    setIsGraphEditorOpen(false)
+    setEditingGraphId(null)
+    setIsScene3DEditorOpen(false)
+    setEditingScene3DId(null)
+    setLocalViews({})
+    setIsClearBoardOpen(false)
+    notify('Cleared the board for everyone in the room.', 'recovered')
+  }, [
+    canViewerWrite,
+    connectionStatus,
+    isAuthenticated,
+    adoptAnnotations,
+    publishAnnotations,
+    notify,
+    syncGraphHistoryView,
+    sendTrackedGraphDeleted,
+  ])
+
   const handleExportLesson = useCallback(
     async (scope: ExportScope, pageRange?: PageRange) => {
       const api = excalidrawApiRef.current
@@ -3751,6 +3890,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     setTool(next)
     if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
   }
+  const waitingToAdmit = room.members.filter((member) => member.admissionStatus === 'WAITING').length
+  const admissionSummary =
+    waitingToAdmit > 0 && handRequests.length > 0
+      ? `${waitingToAdmit} waiting to join · ${handRequests.length} raised hand${
+          handRequests.length === 1 ? '' : 's'
+        }`
+      : waitingToAdmit > 0
+        ? `${waitingToAdmit} waiting to join`
+        : `${handRequests.length} raised hand${handRequests.length === 1 ? '' : 's'}`
+
   const mathTools = (
     <BoardMathToolbar
       tool={tool}
@@ -3763,7 +3912,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       graphCount={graphs.length}
       isFocusMode={isFocusMode}
       isSidebarOpen={isSidebarOpen}
-      onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
+      onToggleSidebar={toggleSidebar}
       onAddEquation={() => {
         setEditingEquation(null)
         setIsEquationEditorOpen(true)
@@ -3792,7 +3941,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         isSidebarOpen={isSidebarOpen}
         sidebarId={sidebarId}
         sidebarToggleRef={sidebarToggleRef}
-        onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
+        onToggleSidebar={toggleSidebar}
+        onInvite={() => setIsShareOpen(true)}
         onLeaveRoom={() => void handleLeaveRoom()}
         lessonSave={
           canPersist && lessonSync.loadStatus === 'ready'
@@ -3812,6 +3962,36 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` } as React.CSSProperties}
       >
         <main id="main-content" tabIndex={-1} className="classroom-board-column" data-active-tool={tool}>
+          {isHostView &&
+          !isSidebarOpen &&
+          (waitingToAdmit > 0 || handRequests.length > 0) ? (
+            <div className="admission-strip" role="status" aria-live="polite">
+              <span className="admission-strip-text">{admissionSummary}</span>
+              {waitingToAdmit > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-xs"
+                  onClick={() => void admitAllWaiting(room.roomCode)}
+                >
+                  Admit all
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-secondary btn-xs"
+                onClick={() => {
+                  setIsSidebarOpen(true)
+                  try {
+                    window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, 'true')
+                  } catch {
+                    // Storage is optional.
+                  }
+                }}
+              >
+                Review
+              </button>
+            </div>
+          ) : null}
           {/* One docked inspector for every app-owned object. The selected card
               portals its Style, Math and View categories into it, so graph
               controls never sit on top of the mathematics they edit. */}
@@ -3945,6 +4125,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             cursors={cursors}
             onPointerUpdate={handlePointerUpdate}
             theme={theme}
+            onOpenExport={() => setIsExportOpen(true)}
+            canExportBoard={canPersist}
+            onRequestClearBoard={() => {
+              if (canViewerWrite && connectionStatus === 'connected') setIsClearBoardOpen(true)
+            }}
+            canClearBoard={canViewerWrite && connectionStatus === 'connected'}
           />
           <ToolInspector
             tool={tool}
@@ -4036,7 +4222,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               onRemoveMember={(userId) => {
                 void removeRoomMember(room.roomCode, userId)
               }}
-              onOpenShare={() => setIsShareOpen(true)}
               joinPolicyAction={
                 isHostView && room.active ? (
                   <button
@@ -4059,34 +4244,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               onDismissRequest={(userId) => {
                 wsClientRef.current?.sendResolveHand(userId)
               }}
-              exportAction={
-                canPersist ? (
-                  <ExportLessonButton
-                    onExport={handleExportLesson}
-                    getBoardPageCount={() => {
-                      const api = excalidrawApiRef.current
-                      if (!api) return 1
-                      const appState = api.getAppState()
-                      const zoom = appState.zoom?.value ?? 1
-                      return estimateBoardPageCount({
-                        elements: api
-                          .getSceneElementsIncludingDeleted()
-                          .filter((element) => !element.isDeleted),
-                        equations: equationsRef.current,
-                        graphs: graphsRef.current,
-                        sceneCameras: liveSceneCameras.current,
-                        scope: 'board',
-                        viewport: {
-                          x: -appState.scrollX,
-                          y: -appState.scrollY,
-                          width: appState.width / zoom,
-                          height: appState.height / zoom,
-                        },
-                      })
-                    }}
-                  />
-                ) : null
-              }
             />
           </>
         ) : null}
@@ -4096,6 +4253,37 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         room={room}
         open={isShareOpen}
         onClose={() => setIsShareOpen(false)}
+      />
+
+      <ExportBoardDialog
+        open={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+        onExport={handleExportLesson}
+        getBoardPageCount={getBoardPageCount}
+      />
+
+      <ClearBoardDialog
+        open={isClearBoardOpen}
+        counts={{
+          nativeElements:
+            excalidrawApiRef.current
+              ?.getSceneElementsIncludingDeleted()
+              .filter((element) => !element.isDeleted).length ?? 0,
+          equations: equations.length,
+          graphs: graphs.length,
+          annotations: graphAnnotations.length,
+        }}
+        collaboratorCount={Math.max(1, room.members.length)}
+        canConfirm={canViewerWrite && connectionStatus === 'connected'}
+        unavailableReason={
+          connectionStatus !== 'connected'
+            ? 'Reconnect to the room before clearing the board.'
+            : !canViewerWrite
+              ? 'Only participants with write permission can clear the board.'
+              : null
+        }
+        onCancel={() => setIsClearBoardOpen(false)}
+        onConfirm={handleClearBoard}
       />
 
       <RoomPolicyDialog

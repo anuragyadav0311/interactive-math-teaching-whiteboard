@@ -371,6 +371,8 @@ export async function runQ2BoardSyncSuite({ stack, report }) {
     await host.navigate(`${stack.webUrl}/classroom/${roomCode}`)
     await installHelpers(host)
     await host.waitFor(BOARD_READY, { label: 'the host board again' })
+    // M8.Q6 canvas-first: People starts closed, so open it before roster content.
+    await host.waitFor(`window.__openPeoplePanel()`, { label: 'the People panel toggle' })
     await host.waitFor(`window.__text().toUpperCase().includes('WAITING ROOM')`, {
       label: 'the waiting room section of the roster',
     })

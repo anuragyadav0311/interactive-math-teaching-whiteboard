@@ -218,8 +218,11 @@ export function GraphCard({
   const annotationMode = interaction.owner === 'annotation'
   const highlighting = annotationMode && interaction.annotationTool === 'highlight'
   const durableDrawing = canWrite && annotationMode && interaction.annotationTool !== null
+  // View navigation is local to this client (graph view previews are not board
+  // writes), so admitted read-only participants keep pan, zoom and inspect.
+  const navigationCanvas = interaction.owner === 'canvas' && !boardDrawing
     && interaction.annotationTool !== 'highlight' && interaction.annotationTool !== 'laser'
-  const interactiveCanvas = canWrite && interaction.owner === 'canvas' && !boardDrawing
+  const interactiveCanvas = navigationCanvas
   const layerTool = interaction.annotationTool ?? 'select'
   /*
     Selecting a mark opens its inspector once. It does not take focus — the
@@ -227,7 +230,7 @@ export function GraphCard({
     selection instead of leaving a hidden object selected.
   */
   useEffect(() => {
-    if (!markKey || !selectedMark || !canManageSelected) return
+    if (!markKey || !selectedMark) return
     if (inspector.request?.key === markKey) return
     if (!(interaction.owner === 'canvas' && tool === 'select')) return
     inspector.open({
@@ -236,7 +239,7 @@ export function GraphCard({
       title: 'Selected annotation',
       focusOnOpen: false,
     })
-  }, [markKey, selectedMark, canManageSelected, interaction.owner, tool, inspector])
+  }, [markKey, selectedMark, interaction.owner, tool, inspector])
   const annotationColor = sharedColor
   const annotationWidth = sharedWidth
 
@@ -439,8 +442,7 @@ export function GraphCard({
           <span className="graph-card-summary" title={summary}>{summary}</span>
         </button>
 
-        {canWrite ? (
-          <div className="graph-card-actions">
+        <div className="graph-card-actions">
             {/*
               One square target per action, in the order they are reached while
               reading a graph: frame it, share or rejoin the room's window, make
@@ -509,50 +511,53 @@ export function GraphCard({
             >
               <Icon name="function" size={15} />
             </button>
-            <button
-              type="button"
-              className="graph-mini-btn is-icon"
-              title="Edit graph"
-              aria-label="Edit graph"
-              onClick={() => onEdit(spec.id)}
-            >
-              <Icon name="pencil" size={15} />
-            </button>
-            <button
-              type="button"
-              className="graph-mini-btn is-icon is-danger"
-              title="Delete graph"
-              aria-label="Delete graph"
-              onClick={() => onDelete(spec.id)}
-            >
-              <Icon name="trash" size={15} />
-            </button>
-            {/*
-              Edits to the graph object itself (move, resize, definition) keep
-              their own history; the toolbar's Undo covers drawing marks.
-            */}
-            <button
-              type="button"
-              className="graph-mini-btn is-icon"
-              title={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Nothing to undo'}
-              aria-label={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Undo graph edit'}
-              disabled={!canUndo}
-              onClick={onUndo}
-            >
-              <Icon name="undo" size={15} />
-            </button>
-            <button
-              type="button"
-              className="graph-mini-btn is-icon"
-              title={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Nothing to redo'}
-              aria-label={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Redo graph edit'}
-              disabled={!canRedo}
-              onClick={onRedo}
-            >
-              <Icon name="redo" size={15} />
-            </button>
+            {canWrite ? (
+              <>
+                <button
+                  type="button"
+                  className="graph-mini-btn is-icon"
+                  title="Edit graph"
+                  aria-label="Edit graph"
+                  onClick={() => onEdit(spec.id)}
+                >
+                  <Icon name="pencil" size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="graph-mini-btn is-icon is-danger"
+                  title="Delete graph"
+                  aria-label="Delete graph"
+                  onClick={() => onDelete(spec.id)}
+                >
+                  <Icon name="trash" size={15} />
+                </button>
+                {/*
+                  Edits to the graph object itself (move, resize, definition) keep
+                  their own history; the toolbar's Undo covers drawing marks.
+                */}
+                <button
+                  type="button"
+                  className="graph-mini-btn is-icon"
+                  title={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Nothing to undo'}
+                  aria-label={canUndo && undoLabel ? `Undo ${undoLabel}` : 'Undo graph edit'}
+                  disabled={!canUndo}
+                  onClick={onUndo}
+                >
+                  <Icon name="undo" size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="graph-mini-btn is-icon"
+                  title={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Nothing to redo'}
+                  aria-label={canRedo && redoLabel ? `Redo ${redoLabel}` : 'Redo graph edit'}
+                  disabled={!canRedo}
+                  onClick={onRedo}
+                >
+                  <Icon name="redo" size={15} />
+                </button>
+              </>
+            ) : null}
           </div>
-        ) : null}
       </header>
 
       {/*
@@ -579,28 +584,26 @@ export function GraphCard({
       ) : null}
 
       <div className="graph-card-body">
-        {canWrite ? (
-          <div className="graph-zoom" role="group" aria-label="Zoom graph">
-            <button
-              type="button"
-              className="graph-zoom-btn"
-              aria-label="Zoom in"
-              title="Zoom in"
-              onClick={() => zoomBy(0.8)}
-            >
-              <Icon name="plus" size={14} />
-            </button>
-            <button
-              type="button"
-              className="graph-zoom-btn"
-              aria-label="Zoom out"
-              title="Zoom out"
-              onClick={() => zoomBy(1.25)}
-            >
-              <Icon name="minus" size={14} />
-            </button>
-          </div>
-        ) : null}
+        <div className="graph-zoom" role="group" aria-label="Zoom graph">
+          <button
+            type="button"
+            className="graph-zoom-btn"
+            aria-label="Zoom in"
+            title="Zoom in"
+            onClick={() => zoomBy(0.8)}
+          >
+            <Icon name="plus" size={14} />
+          </button>
+          <button
+            type="button"
+            className="graph-zoom-btn"
+            aria-label="Zoom out"
+            title="Zoom out"
+            onClick={() => zoomBy(1.25)}
+          >
+            <Icon name="minus" size={14} />
+          </button>
+        </div>
 
         {/*
           Maths, appearance and window controls live in the workspace inspector,
@@ -608,7 +611,7 @@ export function GraphCard({
           The panel is portalled into the one docked host, so no second
           properties panel can open beside it.
         */}
-        {canWrite && inspectorOpen && inspector.host
+        {inspectorOpen && inspector.host
           ? createPortal(
             <InspectorFrame
               kind="2D graph"
@@ -648,10 +651,12 @@ export function GraphCard({
                   <button
                     type="button"
                     className="workspace-inspector-action"
+                    disabled={!canWrite}
+                    title={canWrite ? undefined : 'Read-only access: ask the host for edit permission'}
                     onClick={() => onEdit(spec.id)}
                   >
                     <Icon name="pencil" size={14} />
-                    Edit curves and colours
+                    {canWrite ? 'Edit curves and colours' : 'Curves are read-only'}
                   </button>
                 </>
               ) : null}
@@ -661,6 +666,7 @@ export function GraphCard({
                     spec={spec}
                     open={mathOpen}
                     docked
+                    readOnly={!canWrite}
                     selectedId={selectedConstructionId}
                     onSelect={setSelectedConstructionId}
                     onPreview={(list) => onPreviewConstructions(spec.id, list)}
@@ -669,6 +675,7 @@ export function GraphCard({
                   />
                   <GraphParameterControls
                     parameters={parameters}
+                    readOnly={!canWrite}
                     onChange={(parameter, value) => onPreviewParameter(spec.id, parameter.name, value)}
                     onCommit={(parameter, value) => onCommitParameter(spec.id, parameter.name, value)}
                   />
@@ -697,7 +704,7 @@ export function GraphCard({
           )
           : null}
 
-        {markInspectorOpen && selectedMark && canManageSelected && inspector.host
+        {markInspectorOpen && selectedMark && inspector.host
           ? createPortal(
             <InspectorFrame
               kind="Annotation"
@@ -711,6 +718,7 @@ export function GraphCard({
                 key={selectedMark.id}
                 mark={selectedMark}
                 pending={annotationEditing.isPending(selectedMark.id)}
+                readOnly={!canManageSelected}
                 onEdit={annotationEditing.edit}
                 onDelete={() => onEraseAnnotation(selectedMark.id)}
               />
@@ -844,10 +852,11 @@ export function GraphCard({
 }
 
 function AnnotationSelectionEditor({
-  mark, pending, onEdit, onDelete,
+  mark, pending, readOnly = false, onEdit, onDelete,
 }: {
   mark: GraphAnnotation
   pending: boolean
+  readOnly?: boolean
   onEdit: AnnotationEditing['edit']
   onDelete: () => void
 }) {
@@ -859,20 +868,27 @@ function AnnotationSelectionEditor({
     <form className="graph-toolstrip graph-annotation-selection" aria-label="Edit selected annotation"
       onSubmit={(event) => {
         event.preventDefault()
-        if (!draft || stale || pending || (mark.kind === 'text' && !text.trim())) return
+        if (readOnly || !draft || stale || pending || (mark.kind === 'text' && !text.trim())) return
         onEdit(draft.base, { id: mark.id, graphId: mark.graphId, kind: mark.kind, points: draft.base.points,
           color, width, text: mark.kind === 'text' ? text.trim() : undefined })
         setDraft(null)
       }}>
-      <label>Colour <input type="color" aria-label="Annotation colour" disabled={pending} value={color}
+      {readOnly ? (
+        <p className="workspace-inspector-note">Read-only mark: you can inspect its style and text but not change it.</p>
+      ) : null}
+      <label>Colour <input type="color" aria-label="Annotation colour" disabled={pending || readOnly} value={color}
         onChange={(event) => setDraft({ ...current, color: event.target.value })} /></label>
-      <label>Width <input type="number" aria-label="Annotation width" disabled={pending} min={0.5} max={40} step={0.5}
+      <label>Width <input type="number" aria-label="Annotation width" disabled={pending || readOnly} min={0.5} max={40} step={0.5}
         value={width} onChange={(event) => setDraft({ ...current, width: event.target.valueAsNumber || 0.5 })} /></label>
-      {mark.kind === 'text' && <label>Text <input aria-label="Edit annotation text" disabled={pending} required maxLength={200}
+      {mark.kind === 'text' && <label>Text <input aria-label="Edit annotation text" disabled={pending || readOnly} required maxLength={200}
         value={text} onChange={(event) => setDraft({ ...current, text: event.target.value })} /></label>}
-      <button type="submit" className="graph-mini-btn" disabled={!draft || stale || pending}>Apply</button>
-      <button type="button" className="graph-mini-btn is-danger" disabled={pending} onClick={onDelete}>Delete mark</button>
-      {stale && (
+      {!readOnly ? (
+        <>
+          <button type="submit" className="graph-mini-btn" disabled={!draft || stale || pending}>Apply</button>
+          <button type="button" className="graph-mini-btn is-danger" disabled={pending} onClick={onDelete}>Delete mark</button>
+        </>
+      ) : null}
+      {stale && !readOnly && (
         <span role="status">This mark changed in the room.{' '}
           <button type="button" className="graph-mini-btn" onClick={() => setDraft(null)}>Use latest values</button>
         </span>

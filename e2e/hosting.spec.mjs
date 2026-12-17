@@ -168,9 +168,12 @@ export async function runHostingSuite({ stack, report }) {
   await host.navigate(`${stack.webUrl}/classroom/${roomCode}`)
   await host.evaluate(PAGE_HELPERS)
   await host.waitFor(BOARD_READY, { label: 'the host board again' })
-  // The roster is open by default at this viewport, so waiting for its content
-  // is enough - clicking the toggle would close it.
+  // M8.Q6 canvas-first: People starts closed on every width, so open it before
+  // waiting for roster content (the helper is a no-op when already open).
   // The roster heading is CSS-uppercased, so innerText reports "WAITING ROOM".
+  await host.waitFor(`window.__openPeoplePanel()`, {
+    label: 'the People panel toggle',
+  })
   await host.waitFor(`window.__text().toUpperCase().includes('WAITING ROOM')`, {
     label: 'the waiting room section of the roster',
   })

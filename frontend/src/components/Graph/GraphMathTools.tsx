@@ -47,6 +47,8 @@ export interface GraphMathToolsProps {
   onClose: () => void
   /** Rendered in the docked inspector, where it flows under the tabs. */
   docked?: boolean
+  /** Admitted read-only participants can read constructions, not edit them. */
+  readOnly?: boolean
 }
 
 function usesBounds(construction: GraphConstruction): construction is GraphConstruction & { from: number; to: number } {
@@ -76,6 +78,7 @@ export function GraphMathTools({
   onCommit,
   onClose,
   docked = false,
+  readOnly = false,
 }: GraphMathToolsProps) {
   const constructions = constructionsOf(spec)
   const readouts = buildConstructionOverlay(spec).readouts
@@ -117,6 +120,13 @@ export function GraphMathTools({
         </header>
       )}
 
+      {readOnly ? (
+        <p className="workspace-inspector-note">
+          View only: these constructions are shown on the graph but cannot be changed.
+        </p>
+      ) : null}
+
+      {!readOnly ? (
       <div className="graph-math-add" role="group" aria-label="Add a construction">
         {ADD_ORDER.map((kind) => {
           const draft = createConstruction(kind, spec)
@@ -144,6 +154,7 @@ export function GraphMathTools({
           )
         })}
       </div>
+      ) : null}
 
       {constructions.length === 0 ? (
         <p className="graph-math-empty">
@@ -173,25 +184,29 @@ export function GraphMathTools({
                   />
                   {CONSTRUCTION_LABELS[construction.kind]}
                 </button>
-                <button
-                  type="button"
-                  className="graph-mini-btn"
-                  aria-label={`${construction.visible ? 'Hide' : 'Show'} ${CONSTRUCTION_LABELS[construction.kind]}`}
-                  onClick={() => commit(patchFor(construction.id, constructions, { visible: !construction.visible }))}
-                >
-                  {construction.visible ? 'Hide' : 'Show'}
-                </button>
-                <button
-                  type="button"
-                  className="graph-mini-btn is-danger"
-                  aria-label={`Delete ${CONSTRUCTION_LABELS[construction.kind]}`}
-                  onClick={() => {
-                    commit(constructions.filter((item) => item.id !== construction.id))
-                    if (construction.id === selectedId) onSelect(null)
-                  }}
-                >
-                  ✕
-                </button>
+                {!readOnly ? (
+                  <>
+                    <button
+                      type="button"
+                      className="graph-mini-btn"
+                      aria-label={`${construction.visible ? 'Hide' : 'Show'} ${CONSTRUCTION_LABELS[construction.kind]}`}
+                      onClick={() => commit(patchFor(construction.id, constructions, { visible: !construction.visible }))}
+                    >
+                      {construction.visible ? 'Hide' : 'Show'}
+                    </button>
+                    <button
+                      type="button"
+                      className="graph-mini-btn is-danger"
+                      aria-label={`Delete ${CONSTRUCTION_LABELS[construction.kind]}`}
+                      onClick={() => {
+                        commit(constructions.filter((item) => item.id !== construction.id))
+                        if (construction.id === selectedId) onSelect(null)
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </>
+                ) : null}
                 {construction.visible && readout ? (
                   <p className={`graph-math-readout is-${readout.tone}`} data-readout={construction.id}>
                     {readout.text}
@@ -204,7 +219,7 @@ export function GraphMathTools({
         </ul>
       )}
 
-      {selected ? (
+      {selected && !readOnly ? (
         <div className="graph-math-editor" aria-label={`Edit ${CONSTRUCTION_LABELS[selected.kind]}`}>
           <label className="graph-math-field">
             <span>{needsSecondCurve ? 'First curve' : 'Curve'}</span>

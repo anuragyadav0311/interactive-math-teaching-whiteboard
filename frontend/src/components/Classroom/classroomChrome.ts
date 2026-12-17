@@ -1,6 +1,6 @@
 /**
  * Policies for the classroom workspace chrome (roadmap M4: "reduce clutter,
- * clarify roles and controls, improve responsive layout").
+ * clarify roles and controls, improve responsive layout", M8.Q6: canvas-first).
  *
  * Kept as pure functions so the rules can be asserted without a DOM: this repo
  * has no component test environment yet, and the rules are what actually matter.
@@ -14,8 +14,19 @@
  */
 export const SIDEBAR_DOCKED_MIN_WIDTH = 901
 
-export function initialSidebarOpen(isWideViewport: boolean): boolean {
-  return isWideViewport
+export const SIDEBAR_OPEN_STORAGE_KEY = 'inkplot:people-panel-open'
+
+export function parseStoredSidebarOpen(raw: string | null): boolean {
+  return raw === 'true'
+}
+
+/**
+ * Canvas-first: People is closed unless a wide-screen user deliberately chose
+ * to keep it open. A narrow viewport always starts closed because the roster
+ * overlays the board there.
+ */
+export function initialSidebarOpen(isWideViewport: boolean, preferredOpen = false): boolean {
+  return isWideViewport && preferredOpen
 }
 
 export function isWideViewport(): boolean {

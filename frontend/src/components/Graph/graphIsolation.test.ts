@@ -436,3 +436,75 @@ describe('Q4 pointer, permission and attachment contracts', () => {
     expect(inspector).toContain('attachmentNotice(tool,')
   })
 })
+
+describe('M8.Q6 workspace inspector, menu, clear and plot theme', () => {
+  const inspectorContext = read('components/Inspector/inspectorContext.tsx')
+  const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
+  const graphCard = read('components/Graph/GraphCard.tsx')
+  const graph3dCard = read('components/Graph3D/Graph3DCard.tsx')
+  const clearDialog = read('components/Classroom/ClearBoardDialog.tsx')
+  const page = read('pages/ClassroomPage.tsx')
+
+  it('A-03: a selected app graph wins over a stale native selection', () => {
+    expect(inspectorContext).toContain("Boolean(request) && (!suppressed || request?.kind !== 'tool')")
+    expect(wrapper).toContain('onNativeSelection?.(0)')
+    expect(wrapper).toContain('if (selectionRef.current !== 0)')
+  })
+
+  it('A-04: read-only participants keep navigation and inspection without write controls', () => {
+    expect(graphCard).toContain('const navigationCanvas = interaction.owner === \'canvas\' && !boardDrawing')
+    expect(graphCard).toContain('const interactiveCanvas = navigationCanvas')
+    expect(graphCard).toContain('readOnly={!canWrite}')
+    expect(graphCard).toContain('readOnly={!canManageSelected}')
+    expect(graphCard).toContain("canWrite ? 'Edit curves and colours' : 'Curves are read-only'")
+    expect(graph3dCard).toContain('disabled={!canWrite}')
+    expect(graph3dCard).toContain('if (!canWrite) return')
+    // Inspection panel itself is not gated on write authority.
+    expect(graphCard).toMatch(/inspectorOpen && inspector\.host/)
+    expect(graph3dCard).toMatch(/inspectorOpen && inspector\.host/)
+  })
+
+  it('replaces Excalidraw’s native menu and hides unsafe native actions', () => {
+    expect(wrapper).toContain('<MainMenu>')
+    expect(wrapper).not.toContain('MainMenu.DefaultItems')
+    for (const hidden of [
+      'changeViewBackgroundColor: false',
+      'clearCanvas: false',
+      'export: false',
+      'loadScene: false',
+      'saveToActiveFile: false',
+      'toggleTheme: false',
+      'saveAsImage: false',
+    ]) {
+      expect(wrapper).toContain(hidden)
+    }
+    expect(wrapper).toContain('Export board…')
+    expect(wrapper).toContain('Clear board…')
+    expect(css).toContain('.excalidraw .sidebar-trigger')
+    expect(css).toContain('.default-sidebar-trigger')
+  })
+
+  it('clear board is authorized, confirmed and covers every board layer', () => {
+    expect(clearDialog).toContain('checked={acknowledged}')
+    expect(clearDialog).toContain('disabled={busy || !canConfirm || !acknowledged}')
+    expect(clearDialog).toContain('Clear board')
+    expect(page).toContain('canClearBoard={canViewerWrite && connectionStatus === \'connected\'}')
+    expect(page).toContain("throw new Error('You do not have permission to clear this board.')")
+    expect(page).toMatch(/api\.updateScene\(\{\s*elements: cleared/)
+    expect(page).toContain('sendObjectDeleted')
+    expect(page).toContain('sendTrackedGraphDeleted')
+    expect(page).toContain('adoptAnnotations([])')
+    expect(page).toContain('publishAnnotations([])')
+  })
+
+  it('B-16: plots follow the app theme while export keeps its print palette', () => {
+    expect(read('components/Graph/GraphCanvas.tsx')).toContain('LIVE_PLOT_PALETTE')
+    expect(read('graph/scene.ts')).toContain('PRINT_PLOT_PALETTE')
+    expect(css).toContain('--plot-canvas')
+    expect(css).toContain('--plot-grid')
+    expect(read('graph3d/plotPalette.ts')).toContain('SCENE3D_DARK_PALETTE')
+    expect(read('graph3d/threeScene.ts')).toContain('setPalette(palette: Scene3DPalette)')
+    expect(read('components/Graph3D/Graph3DCanvas.tsx')).toContain('renderer.setPalette(scene3dPaletteFor(themeRef.current))')
+    expect(read('services/graphRaster.ts')).not.toContain('--plot-')
+  })
+})

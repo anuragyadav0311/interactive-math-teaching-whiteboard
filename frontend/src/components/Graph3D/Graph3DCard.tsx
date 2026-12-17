@@ -452,11 +452,9 @@ export function Graph3DCard({
                     },
                   ]
                 : []),
+              { id: 'math', label: 'Math tools', icon: 'function' as const, checked: mathOpen },
               ...(canWrite
-                ? [
-                    { id: 'math', label: 'Math tools', icon: 'function' as const, checked: mathOpen },
-                    { id: 'edit', label: 'Edit 3D graph', icon: 'pencil' as const },
-                  ]
+                ? [{ id: 'edit', label: 'Edit 3D graph', icon: 'pencil' as const }]
                 : []),
               ...(canWrite
                 ? [
@@ -516,7 +514,7 @@ export function Graph3DCard({
           in the scene and nothing of the section it cuts. Writers read the same
           panel from the inspector's View category.
         */}
-        {!canWrite && slices.length > 0 ? (
+        {!canWrite && !inspectorOpen && slices.length > 0 ? (
           <CrossSectionPanel
             slices={slices}
             labelFor={(curve) => `${curve.axis} = ${Number(curve.value.toFixed(2))}`}
@@ -530,7 +528,7 @@ export function Graph3DCard({
         ) : null}
       </div>
 
-      {canWrite && inspectorOpen && inspector.host
+      {inspectorOpen && inspector.host
         ? createPortal(
           <InspectorFrame
             kind="3D scene"
@@ -571,8 +569,10 @@ export function Graph3DCard({
                             max={maximum}
                             step={step}
                             value={live}
+                            disabled={!canWrite}
                             aria-label={`Parameter ${parameter.name}`}
                             onChange={(event) => {
+                              if (!canWrite) return
                               const value = Number(event.target.value)
                               // Preview only: no revision bump, no network. A drag
                               // would otherwise emit a write per pixel.
@@ -580,6 +580,7 @@ export function Graph3DCard({
                               onPreviewParameter(spec.id, parameter.name, value)
                             }}
                             onPointerUp={(event) => {
+                              if (!canWrite) return
                               setParameterPreview(false)
                               onCommitParameter(
                                 spec.id,
@@ -590,6 +591,7 @@ export function Graph3DCard({
                             onPointerCancel={() => setParameterPreview(false)}
                             onBlur={() => setParameterPreview(false)}
                             onKeyUp={(event) => {
+                              if (!canWrite) return
                               setParameterPreview(false)
                               onCommitParameter(
                                 spec.id,

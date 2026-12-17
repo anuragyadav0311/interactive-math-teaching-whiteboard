@@ -20,6 +20,7 @@ interface ClassroomHeaderProps {
   /** Lets the page return focus here after the roster panel is dismissed. */
   sidebarToggleRef?: RefObject<HTMLButtonElement | null>
   onToggleSidebar: () => void
+  onInvite: () => void
   onLeaveRoom: () => void
   /** Students only: raise or cancel a request for help / board access. */
   canRaiseHand: boolean
@@ -64,6 +65,7 @@ export function ClassroomHeader({
   sidebarId,
   sidebarToggleRef,
   onToggleSidebar,
+  onInvite,
   onLeaveRoom,
   canRaiseHand,
   myRequestPending,
@@ -166,6 +168,16 @@ export function ClassroomHeader({
             <span className="waiting-alert-chip">{waitingCount} waiting</span>
           ) : null}
           <Icon name="chevronDown" size={14} className="roster-toggle-chevron" />
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm header-invite-btn"
+          onClick={onInvite}
+          aria-label={`Invite people to ${room.name}`}
+        >
+          <Icon name="share" size={14} />
+          Invite
         </button>
 
         <ThemeToggle />
