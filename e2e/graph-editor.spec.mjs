@@ -72,14 +72,25 @@ export async function runGraphEditorSuite({ stack, report }) {
     const page = await openBoard(stack, token, room.room_code)
     try {
       const buttons = await page.evaluate(`(() => {
+        const visible = (node) => {
+          const style = getComputedStyle(node)
+          const rect = node.getBoundingClientRect()
+          return (
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            style.visibility !== 'collapse' &&
+            rect.width > 0 &&
+            rect.height > 0
+          )
+        }
         const bar = document.querySelector('.math-toolbar')
-        const labels = Array.from(bar.querySelectorAll('button')).map(
-          (b) => b.getAttribute('aria-label') || (b.textContent || '').trim(),
-        )
+        const labels = Array.from(bar.querySelectorAll('button'))
+          .filter(visible)
+          .map((b) => b.getAttribute('aria-label') || (b.textContent || '').trim())
         // The native toolbar's graph entries, if a future Excalidraw adds one.
         const native = Array.from(
           document.querySelectorAll('.excalidraw .App-toolbar label.ToolIcon'),
-        ).map((node) => node.getAttribute('title') || '')
+        ).filter(visible).map((node) => node.getAttribute('title') || '')
         return labels.concat(native)
       })()`)
       report.check(
