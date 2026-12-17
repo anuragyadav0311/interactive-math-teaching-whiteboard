@@ -1,5 +1,11 @@
 import type { BinaryFileData } from '@excalidraw/excalidraw/types'
-import { API_BASE_URL, apiRequest, getStoredAuthToken } from './api.ts'
+import {
+  API_BASE_URL,
+  LONG_REQUEST_TIMEOUT_MS,
+  apiRequest,
+  getStoredAuthToken,
+} from './api.ts'
+import { getSessionSnapshot, isSessionCurrent } from './session.ts'
 
 /**
  * Lesson image files.
@@ -20,6 +26,7 @@ export async function uploadLessonFile(
   await apiRequest(`/rooms/${encodeURIComponent(roomCode)}/lesson/files`, {
     method: 'POST',
     body: JSON.stringify({ file_id: fileId, data_url: dataUrl }),
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   })
 }
 
@@ -43,16 +50,20 @@ export async function fetchLessonFile(
   roomCode: string,
   fileId: string,
 ): Promise<BinaryFileData | null> {
+  const session = getSessionSnapshot()
   const token = getStoredAuthToken()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), LONG_REQUEST_TIMEOUT_MS)
   try {
     const response = await fetch(
       `${API_BASE_URL}/rooms/${encodeURIComponent(roomCode)}/lesson/files/${encodeURIComponent(
         fileId,
       )}`,
-      { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal },
     )
     if (!response.ok) return null
     const blob = await response.blob()
+    if (!isSessionCurrent(session.generation)) return null
     return {
       id: fileId as BinaryFileData['id'],
       dataURL: (await blobToDataUrl(blob)) as BinaryFileData['dataURL'],
@@ -61,6 +72,8 @@ export async function fetchLessonFile(
     }
   } catch {
     return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 

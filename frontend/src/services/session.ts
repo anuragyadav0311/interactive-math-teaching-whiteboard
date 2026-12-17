@@ -24,24 +24,32 @@ let abortController = new AbortController()
 let channel: BroadcastChannel | null = null
 const listeners = new Set<SessionListener>()
 
-function storageAvailable(): boolean {
-  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
+function storage(): Storage | null {
+  if (typeof window === 'undefined') return null
+  try {
+    // Reading the property itself throws SecurityError in some private modes.
+    return window.localStorage
+  } catch {
+    return null
+  }
 }
 
 function readStoredToken(): string | null {
-  if (!storageAvailable()) return currentToken
+  const store = storage()
+  if (!store) return currentToken
   try {
-    return window.localStorage.getItem(SESSION_STORAGE_KEY)
+    return store.getItem(SESSION_STORAGE_KEY)
   } catch {
     return currentToken
   }
 }
 
 function writeStoredToken(token: string | null): void {
-  if (!storageAvailable()) return
+  const store = storage()
+  if (!store) return
   try {
-    if (token === null) window.localStorage.removeItem(SESSION_STORAGE_KEY)
-    else window.localStorage.setItem(SESSION_STORAGE_KEY, token)
+    if (token === null) store.removeItem(SESSION_STORAGE_KEY)
+    else store.setItem(SESSION_STORAGE_KEY, token)
   } catch {
     // Storage can be unavailable in private modes; the in-memory identity stays.
   }
@@ -76,11 +84,25 @@ function transition(
   notify()
   if (broadcast && channel) {
     try {
-      channel.postMessage({ type: 'session-changed', reason: nextReason })
+      // Include the token so private-storage tabs (where localStorage is
+      // unavailable) still converge on one active account per origin.
+      channel.postMessage({ type: 'session-changed', reason: nextReason, token: nextToken })
     } catch {
       // A closed channel is equivalent to a tab teardown.
     }
   }
+}
+
+function syncFromBroadcast(data: unknown, fallbackReason: SessionChangeReason): void {
+  if (!data || typeof data !== 'object') return
+  const message = data as { token?: unknown }
+  if (typeof message.token === 'string' || message.token === null) {
+    if (message.token !== currentToken) {
+      transition(message.token, fallbackReason, false)
+    }
+    return
+  }
+  syncFromStorage(fallbackReason)
 }
 
 function syncFromStorage(remoteReason?: SessionChangeReason): void {
@@ -108,7 +130,7 @@ function initialize(): void {
         if (event.data?.type !== 'session-changed') return
         const nextReason: SessionChangeReason =
           event.data.reason === 'expired' ? 'expired' : 'remote'
-        syncFromStorage(nextReason)
+        syncFromBroadcast(event.data, nextReason)
       }
     } catch {
       channel = null

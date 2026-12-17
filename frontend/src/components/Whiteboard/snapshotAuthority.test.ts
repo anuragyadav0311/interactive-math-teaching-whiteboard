@@ -28,7 +28,12 @@ import {
   decideSnapshotAction,
   resolveSnapshotDecision,
 } from './snapshotAuthority.ts'
-import { WhiteboardSyncController } from './whiteboardSync.ts'
+import {
+  WhiteboardSyncController,
+  changedElementIdsSince,
+  elementFingerprint,
+  sceneFingerprint,
+} from './whiteboardSync.ts'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 
 const base = {
@@ -400,5 +405,112 @@ describe('WhiteboardSyncController acknowledgement contract', () => {
     })
     expect(outcome.matched).toBe(false)
     expect(controller.getAcceptedRevision()).toBe(-1)
+  })
+
+  it('fingerprints geometry per element instead of summing element versions', () => {
+    const before = boardElement('a', 1, 0)
+    const moved = { ...boardElement('a', 1, 0), x: 75 }
+    expect(elementFingerprint(before)).not.toBe(elementFingerprint(moved))
+    expect(sceneFingerprint([before, boardElement('b', 1, 0)])).not.toBe(
+      sceneFingerprint([moved, boardElement('b', 1, 0)]),
+    )
+    expect(changedElementIdsSince([moved, boardElement('b', 1, 0)], [before, boardElement('b', 1, 0)])).toEqual(['a'])
+  })
+
+  it('broadcasts a geometry move even when the aggregate scene version is unchanged', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emitted: Array<{ elements: any[]; meta: any }> = []
+    const emit = (elements: any, meta: any) => emitted.push({ elements: [...elements], meta })
+    controller.scheduleLocalBroadcast(
+      [boardElement('a', 1, 0), boardElement('b', 1, 0)],
+      true,
+      emit,
+      10,
+    )
+    vi.advanceTimersByTime(20)
+    controller.handleBoardAck(null, {
+      operationId: emitted[0].meta.operationId,
+      boardRevision: 1,
+      applied: true,
+      duplicate: false,
+      mode: 'merge',
+      changedIds: ['a', 'b'],
+      conflictIds: [],
+      elements: [boardElement('a', 1, 0), boardElement('b', 1, 0)],
+    })
+    // Same version sum (1 + 1) as the accepted scene, different geometry.
+    controller.scheduleLocalBroadcast(
+      [boardElement('a', 1, 40), boardElement('b', 1, 0)],
+      true,
+      emit,
+      10,
+    )
+    vi.advanceTimersByTime(20)
+    expect(emitted).toHaveLength(2)
+    expect(emitted[1].meta.changedElementIds).toEqual(['a'])
+    expect(emitted[1].elements.find((element) => element.id === 'a').x).toBe(40)
+  })
+
+  it('keeps an accepted newer element and merges an independent local creation (C-02)', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emitted: Array<{ elements: any[]; meta: any }> = []
+    const emit = (elements: any, meta: any) => emitted.push({ elements: [...elements], meta })
+    controller.scheduleLocalBroadcast([boardElement('a', 1, 0)], true, emit, 10)
+    vi.advanceTimersByTime(20)
+    controller.handleBoardAck(null, {
+      operationId: emitted[0].meta.operationId,
+      boardRevision: 1,
+      applied: true,
+      duplicate: false,
+      mode: 'merge',
+      changedIds: ['a'],
+      conflictIds: [],
+      // Another writer moved A to v2 while this client still holds v1 locally.
+      elements: [boardElement('a', 2, 80)],
+    })
+    controller.scheduleLocalBroadcast(
+      [boardElement('a', 1, 0), boardElement('b', 1, 0)],
+      true,
+      emit,
+      10,
+    )
+    vi.advanceTimersByTime(20)
+    expect(emitted).toHaveLength(2)
+    const sentA = emitted[1].elements.find((element) => element.id === 'a')
+    const sentB = emitted[1].elements.find((element) => element.id === 'b')
+    expect(sentA).toMatchObject({ version: 2, x: 80 })
+    expect(sentB).toMatchObject({ id: 'b' })
+    expect(emitted[1].meta.changedElementIds).toEqual(['b'])
+  })
+
+  it('still promotes a deliberate local undo of a touched element above the accepted version', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const { api } = fakeApi([boardElement('a', 1, 0)])
+    const emitted: Array<{ elements: any[]; meta: any }> = []
+    const emit = (elements: any, meta: any) => emitted.push({ elements: [...elements], meta })
+    controller.scheduleLocalBroadcast([boardElement('a', 1, 0)], true, emit, 10)
+    vi.advanceTimersByTime(20)
+    controller.handleBoardAck(api, {
+      operationId: emitted[0].meta.operationId,
+      boardRevision: 1,
+      applied: true,
+      duplicate: false,
+      mode: 'merge',
+      changedIds: ['a'],
+      conflictIds: [],
+      elements: [boardElement('a', 2, 80)],
+    })
+    vi.advanceTimersByTime(1)
+    // The user undoes back to the older local snapshot (version 1, x 0).
+    controller.scheduleLocalBroadcast([boardElement('a', 1, 0)], true, emit, 10)
+    vi.advanceTimersByTime(20)
+    expect(emitted).toHaveLength(2)
+    const promoted = emitted[1].elements.find((element) => element.id === 'a')
+    expect(promoted.version).toBeGreaterThan(2)
+    expect(promoted.x).toBe(0)
+    expect(emitted[1].meta.changedElementIds).toEqual(['a'])
   })
 })

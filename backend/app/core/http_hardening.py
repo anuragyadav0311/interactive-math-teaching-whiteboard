@@ -75,10 +75,14 @@ _REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
         "[REDACTED_JWT]",
     ),
+    # Invitation credentials in a page or callback path, e.g. /join/<token>.
+    (re.compile(r"(?i)(/(?:join|invite|invitation)/)[^/\s?#\"'<>]+"), r"\1[REDACTED]"),
+    # Versioned invitation credential format, wherever it appears.
+    (re.compile(r"\binvc1\.[A-Za-z0-9._-]+"), "[REDACTED_INVITATION]"),
     # token=..., password=..., secret=..., ticket=... in query strings or logs
     (
         re.compile(
-            r"(?i)\b(token|password|secret|ticket|authorization|api[_-]?key)"
+            r"(?i)\b(token|invitation_token|access_token|refresh_token|password|secret|ticket|authorization|credential|api[_-]?key)"
             r"=([^&\s\"',}]+)"
         ),
         r"\1=[REDACTED]",
@@ -86,7 +90,7 @@ _REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     # JSON bodies that echo a credential field
     (
         re.compile(
-            r'(?i)"(token|password|secret|ticket)"\s*:\s*"[^"]*"'
+            r'(?i)"(token|invitation_token|access_token|refresh_token|password|secret|ticket|credential)"\s*:\s*"[^"]*"'
         ),
         r'"\1":"[REDACTED]"',
     ),

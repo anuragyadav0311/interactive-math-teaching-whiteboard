@@ -265,6 +265,11 @@ INVITATION_TTL_HOURS = _env_int("INVITATION_TTL_HOURS", 24)
 # abandoned join request cannot hold a slot indefinitely.
 WAITING_ROOM_CAPACITY = _env_int("WAITING_ROOM_CAPACITY", 50)
 WAITING_ENTRY_TTL_MINUTES = _env_int("WAITING_ENTRY_TTL_MINUTES", 30)
+# Resource caps for a single room. Existing admitted members are never evicted
+# when these are lowered; the limits gate new admissions/connections only.
+ROOM_MAX_ADMITTED_MEMBERS = _env_int("ROOM_MAX_ADMITTED_MEMBERS", 100)
+ROOM_MAX_SOCKETS_PER_ACCOUNT = _env_int("ROOM_MAX_SOCKETS_PER_ACCOUNT", 4)
+ROOM_MAX_ROOM_SOCKETS = _env_int("ROOM_MAX_ROOM_SOCKETS", 200)
 
 # Bound memory if many distinct keys appear (e.g. spoofed client addresses).
 _MAX_TRACKED_KEYS = 20_000

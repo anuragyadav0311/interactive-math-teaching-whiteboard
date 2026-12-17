@@ -9,9 +9,12 @@ These cover the parts of M5 that only appear with more than one participant:
 * write permission stays authoritative for board mutations across clients.
 """
 
+import uuid
+
 from fastapi.testclient import TestClient
 
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
+from graph_helpers import curve, graph_spec
 from ws_helpers import room_socket, receive_until_type as _receive_until_type
 
 
@@ -103,13 +106,22 @@ def test_version_never_regresses_across_requests(client: TestClient) -> None:
         assert first["payload"]["version"] == 0
 
         for expected in (1, 2):
+            # C-01: whole-board replacement is an explicit host recovery
+            # operation with an operation id and the authoritative base revision.
             owner_ws.send_json(
                 {
                     "type": "BOARD_UPDATE",
                     "roomId": room["room_code"],
-                    "payload": {"elements": [_rectangle(f"v{expected}")]},
+                    "payload": {
+                        "elements": [_rectangle(f"v{expected}")],
+                        "operationId": f"monotonic-{expected}",
+                        "baseRevision": expected - 1,
+                        "mode": "replace",
+                        "kind": "reconnect",
+                    },
                 }
             )
+            _receive_until_type(owner_ws, "BOARD_ACK")
             owner_ws.send_json(
                 {"type": "BOARD_REQUEST", "roomId": room["room_code"], "payload": {}}
             )
@@ -569,3 +581,449 @@ def test_three_participants_collaborate_with_deletion_and_replay(
         assert replay["duplicate"] is True
         assert replay["boardRevision"] == revision
         assert replay["elements"] == snapshot["elements"]
+
+
+# ---------------------------------------------------------------------------
+# M8.S1 — collaboration integrity regressions (C-01, C-02, C-03, C-04)
+# ---------------------------------------------------------------------------
+
+
+def test_legacy_board_update_merges_and_cannot_bypass_replace_contract(
+    client: TestClient,
+) -> None:
+    """C-01: metadata-less updates only merge; whole-board replacement is guarded."""
+    owner, room, students = _setup(client, label="m8s1legacy", student_count=1)
+    code = room["room_code"]
+    writer = students[0]
+    response = client.patch(
+        f"/rooms/{code}/members/{writer['user']['id']}/permissions",
+        json={"can_write": True},
+        headers=auth_headers(owner["access_token"]),
+    )
+    assert response.status_code == 200
+
+    with room_socket(client, code, owner["access_token"]) as owner_ws, \
+            room_socket(client, code, writer["access_token"]) as writer_ws:
+        _receive_until_type(owner_ws, "BOARD_SNAPSHOT")
+        _receive_until_type(writer_ws, "BOARD_SNAPSHOT")
+        _board_update(
+            owner_ws, code, [_versioned("a", 1, 1)], base_revision=0, operation_id="seed-a"
+        )
+        seeded = _receive_until_type(owner_ws, "BOARD_ACK")["payload"]
+        assert seeded["applied"] is True
+        revision = seeded["boardRevision"]
+
+        # A legacy frame without operationId/baseRevision still gets the ACK
+        # contract, and merges instead of replacing the board.
+        writer_ws.send_json(
+            {
+                "type": "BOARD_UPDATE",
+                "payload": {"elements": [_versioned("b", 1, 2)]},
+            }
+        )
+        legacy_ack = _receive_until_type(writer_ws, "BOARD_ACK")["payload"]
+        assert legacy_ack["applied"] is True
+        assert legacy_ack["mode"] == "merge"
+        assert legacy_ack["duplicate"] is False
+        assert {e["id"] for e in legacy_ack["elements"]} == {"a", "b"}
+        revision = legacy_ack["boardRevision"]
+
+        # Asking for replacement without operation metadata is rejected.
+        writer_ws.send_json(
+            {
+                "type": "BOARD_UPDATE",
+                "payload": {
+                    "elements": [_versioned("only", 1, 3)],
+                    "mode": "replace",
+                },
+            }
+        )
+        no_meta = _receive_until_type(writer_ws, "ERROR")["payload"]
+        assert no_meta["code"] == "INVALID_PAYLOAD"
+
+        # A non-host cannot replace even with full metadata.
+        _board_update(
+            writer_ws,
+            code,
+            [_versioned("only", 1, 3)],
+            base_revision=revision,
+            operation_id="writer-replace",
+            mode="replace",
+        )
+        forbidden = _receive_until_type(writer_ws, "ERROR")["payload"]
+        assert forbidden["code"] == "FORBIDDEN_ACTION"
+
+        # The host needs a recovery kind and the exact authoritative base.
+        owner_ws.send_json(
+            {
+                "type": "BOARD_UPDATE",
+                "payload": {
+                    "elements": [_versioned("only", 1, 4)],
+                    "baseRevision": revision,
+                    "operationId": "host-edit-replace",
+                    "mode": "replace",
+                    "kind": "edit",
+                },
+            }
+        )
+        bad_kind = _receive_until_type(owner_ws, "ERROR")["payload"]
+        assert bad_kind["code"] == "FORBIDDEN_ACTION"
+
+        owner_ws.send_json(
+            {
+                "type": "BOARD_UPDATE",
+                "payload": {
+                    "elements": [_versioned("only", 1, 5)],
+                    "baseRevision": 0,
+                    "operationId": "host-stale-replace",
+                    "mode": "replace",
+                    "kind": "restore",
+                },
+            }
+        )
+        stale = _receive_until_type(owner_ws, "ERROR")["payload"]
+        assert stale["code"] == "STALE_BOARD"
+
+        owner_ws.send_json({"type": "BOARD_REQUEST", "payload": {}})
+        snapshot = _receive_until_type(owner_ws, "BOARD_SNAPSHOT")["payload"]
+        assert {e["id"] for e in snapshot["elements"]} == {"a", "b"}
+        assert snapshot["version"] == revision
+
+
+def test_stale_writer_promotes_only_its_locally_changed_elements(
+    client: TestClient,
+) -> None:
+    """C-02: a stale local copy of A never demotes accepted A v2 while adding B."""
+    owner, room, students = _setup(client, label="m8s1c02", student_count=1)
+    code = room["room_code"]
+    writer = students[0]
+    response = client.patch(
+        f"/rooms/{code}/members/{writer['user']['id']}/permissions",
+        json={"can_write": True},
+        headers=auth_headers(owner["access_token"]),
+    )
+    assert response.status_code == 200
+
+    with room_socket(client, code, owner["access_token"]) as owner_ws, \
+            room_socket(client, code, writer["access_token"]) as writer_ws:
+        _receive_until_type(owner_ws, "BOARD_SNAPSHOT")
+        _receive_until_type(writer_ws, "BOARD_SNAPSHOT")
+
+        _board_update(
+            owner_ws,
+            code,
+            [_versioned("a", 1, 1, x=10)],
+            base_revision=0,
+            operation_id="seed-a-v1",
+        )
+        seed_ack = _receive_until_type(owner_ws, "BOARD_ACK")["payload"]
+        assert seed_ack["applied"] is True
+
+        _board_update(
+            owner_ws,
+            code,
+            [_versioned("a", 2, 2, x=80)],
+            base_revision=seed_ack["boardRevision"],
+            operation_id="move-a-v2",
+        )
+        move_ack = _receive_until_type(owner_ws, "BOARD_ACK")["payload"]
+        assert move_ack["applied"] is True
+        assert move_ack["elements"][0]["x"] == 80
+
+        # The writer has not seen the move: it still holds A v1 and creates B.
+        writer_ws.send_json(
+            {
+                "type": "BOARD_UPDATE",
+                "payload": {
+                    "elements": [
+                        _versioned("a", 1, 1, x=10),
+                        _versioned("b", 1, 3),
+                    ],
+                    "baseRevision": 0,
+                    "operationId": "writer-creates-b",
+                    "changedElementIds": ["b"],
+                },
+            }
+        )
+        create_ack = _receive_until_type(writer_ws, "BOARD_ACK")["payload"]
+        assert create_ack["applied"] is True
+        assert create_ack["changedIds"] == ["b"]
+        assert create_ack["conflictIds"] == []
+        by_id = {element["id"]: element for element in create_ack["elements"]}
+        assert by_id["a"]["x"] == 80 and by_id["a"]["version"] == 2
+        assert by_id["b"]["version"] == 1
+
+        # Declaring the untouched stale element is a genuine conflict and keeps A v2.
+        writer_ws.send_json(
+            {
+                "type": "BOARD_UPDATE",
+                "payload": {
+                    "elements": [
+                        _versioned("a", 1, 1, x=10),
+                        _versioned("b", 1, 3),
+                    ],
+                    "baseRevision": 0,
+                    "operationId": "writer-stale-a",
+                    "changedElementIds": ["a"],
+                },
+            }
+        )
+        stale_ack = _receive_until_type(writer_ws, "BOARD_ACK")["payload"]
+        assert stale_ack["applied"] is False
+        assert "a" in stale_ack["conflictIds"]
+        stale_by_id = {element["id"]: element for element in stale_ack["elements"]}
+        assert stale_by_id["a"]["x"] == 80 and stale_by_id["a"]["version"] == 2
+        assert stale_by_id["b"]["version"] == 1
+
+        owner_ws.send_json({"type": "BOARD_REQUEST", "payload": {}})
+        snapshot = _receive_until_type(owner_ws, "BOARD_SNAPSHOT")["payload"]
+        final = {element["id"]: element for element in snapshot["elements"]}
+        assert final["a"]["x"] == 80 and final["a"]["version"] == 2
+        assert final["b"]["version"] == 1
+
+
+def test_same_account_tabs_receive_each_others_events(client: TestClient) -> None:
+    """C-03: socket identity, not user identity, decides echo suppression."""
+    owner, room, students = _setup(client, label="m8s1tabs", student_count=1)
+    code = room["room_code"]
+    writer = students[0]
+    response = client.patch(
+        f"/rooms/{code}/members/{writer['user']['id']}/permissions",
+        json={"can_write": True},
+        headers=auth_headers(owner["access_token"]),
+    )
+    assert response.status_code == 200
+    spec = graph_spec(curves=[curve("x^2")])
+
+    with room_socket(client, code, owner["access_token"]) as owner_tab_a, \
+            room_socket(client, code, owner["access_token"]) as owner_tab_b, \
+            room_socket(client, code, writer["access_token"]) as writer_tab:
+        for ws in (owner_tab_a, owner_tab_b, writer_tab):
+            _receive_until_type(ws, "BOARD_SNAPSHOT")
+
+        _board_update(
+            owner_tab_a, code, [_versioned("a", 1, 1)], base_revision=0, operation_id="tab-a-board"
+        )
+        assert _receive_until_type(owner_tab_a, "BOARD_ACK")["payload"]["applied"] is True
+        other_tab_update = _receive_until_type(owner_tab_b, "BOARD_UPDATE")
+        assert other_tab_update["payload"]["operationId"] == "tab-a-board"
+        assert [e["id"] for e in other_tab_update["payload"]["elements"]] == ["a"]
+
+        owner_tab_a.send_json(
+            {
+                "type": "EQUATION_CREATED",
+                "payload": {
+                    "equation": {"id": "eq-tab", "latex": "x + 1 = 2", "x": 10, "y": 20}
+                },
+            }
+        )
+        equation_event = _receive_until_type(owner_tab_b, "EQUATION_CREATED")
+        assert equation_event["payload"]["equation"]["id"] == "eq-tab"
+
+        owner_tab_a.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+        graph_event = _receive_until_type(owner_tab_b, "GRAPH_CREATED")
+        assert graph_event["payload"]["graph"]["id"] == spec["id"]
+
+        mark_id = f"ann_{uuid.uuid4()}"
+        mark = {
+            "id": mark_id,
+            "graphId": spec["id"],
+            "kind": "pen",
+            "color": "#2563eb",
+            "width": 2,
+            "points": [[0, 0], [1, 1]],
+        }
+        owner_tab_a.send_json(
+            {"type": "GRAPH_ANNOTATION_ADDED", "payload": {"annotation": mark}}
+        )
+        annotation_event = _receive_until_type(owner_tab_b, "GRAPH_ANNOTATION_ADDED")
+        assert annotation_event["payload"]["annotation"]["id"] == mark_id
+
+        owner_tab_a.send_json(
+            {"type": "CURSOR_MOVE", "payload": {"x": 12, "y": 34}}
+        )
+        cursor_event = _receive_until_type(owner_tab_b, "CURSOR_UPDATE")
+        assert cursor_event["payload"]["userId"] == owner["user"]["id"]
+        assert cursor_event["payload"]["x"] == 12
+
+        strokes = [
+            {
+                "id": "hl_tab",
+                "color": "#f59e0b",
+                "width": 14,
+                "points": [{"x": 30, "y": 50}, {"x": 120, "y": 55}],
+            }
+        ]
+        writer_tab.send_json(
+            {"type": "HIGHLIGHT_UPDATE", "payload": {"strokes": strokes}}
+        )
+        for tab in (owner_tab_a, owner_tab_b):
+            highlight_event = _receive_until_type(tab, "HIGHLIGHT_UPDATE")
+            assert highlight_event["payload"]["userId"] == writer["user"]["id"]
+            assert highlight_event["payload"]["strokes"] == strokes
+
+        # A second socket of the writer closing must not mark the writer offline.
+        with room_socket(client, code, writer["access_token"]) as extra_writer_tab:
+            _receive_until_type(extra_writer_tab, "BOARD_SNAPSHOT")
+        owner_tab_a.send_json({"type": "BOARD_REQUEST", "payload": {}})
+        snapshot = _receive_until_type(owner_tab_a, "BOARD_SNAPSHOT")["payload"]
+        assert writer["user"]["id"] in snapshot["onlineUserIds"]
+
+
+def test_host_clear_board_is_authoritative_and_complete(client: TestClient) -> None:
+    """C-04: clear is host-only, revision-bound, acknowledged and clears all layers."""
+    owner, room, students = _setup(client, label="m8s1clear", student_count=2)
+    code = room["room_code"]
+    writer, viewer = students[0], students[1]
+    response = client.patch(
+        f"/rooms/{code}/members/{writer['user']['id']}/permissions",
+        json={"can_write": True},
+        headers=auth_headers(owner["access_token"]),
+    )
+    assert response.status_code == 200
+    other_room = create_room(client, owner["access_token"], name="Untouched")
+    other_code = other_room["room_code"]
+    spec = graph_spec(curves=[curve("x^2")])
+    strokes = [
+        {
+            "id": "hl_clear",
+            "color": "#f59e0b",
+            "width": 14,
+            "points": [{"x": 30, "y": 50}, {"x": 120, "y": 55}],
+        }
+    ]
+
+    with room_socket(client, other_code, owner["access_token"]) as other_ws:
+        _receive_until_type(other_ws, "BOARD_SNAPSHOT")
+        _board_update(
+            other_ws,
+            other_code,
+            [_versioned("other", 1, 1)],
+            base_revision=0,
+            operation_id="other-room-seed",
+        )
+        _receive_until_type(other_ws, "BOARD_ACK")
+
+        with room_socket(client, code, owner["access_token"]) as owner_ws, \
+                room_socket(client, code, writer["access_token"]) as writer_ws, \
+                room_socket(client, code, viewer["access_token"]) as viewer_ws:
+            for ws in (owner_ws, writer_ws, viewer_ws):
+                _receive_until_type(ws, "BOARD_SNAPSHOT")
+
+            _board_update(
+                owner_ws, code, [_versioned("a", 1, 1)], base_revision=0, operation_id="seed-a"
+            )
+            seeded = _receive_until_type(owner_ws, "BOARD_ACK")["payload"]
+            assert seeded["applied"] is True
+            board_revision = seeded["boardRevision"]
+
+            owner_ws.send_json(
+                {
+                    "type": "EQUATION_CREATED",
+                    "payload": {
+                        "equation": {"id": "eq-clear", "latex": "x + 1 = 2", "x": 10, "y": 20}
+                    },
+                }
+            )
+            _receive_until_type(writer_ws, "EQUATION_CREATED")
+            owner_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+            _receive_until_type(writer_ws, "GRAPH_CREATED")
+            mark = {
+                "id": f"ann_{uuid.uuid4()}",
+                "graphId": spec["id"],
+                "kind": "pen",
+                "color": "#2563eb",
+                "width": 2,
+                "points": [[0, 0], [1, 1]],
+            }
+            owner_ws.send_json(
+                {"type": "GRAPH_ANNOTATION_ADDED", "payload": {"annotation": mark}}
+            )
+            _receive_until_type(writer_ws, "GRAPH_ANNOTATION_ADDED")
+            writer_ws.send_json(
+                {"type": "HIGHLIGHT_UPDATE", "payload": {"strokes": strokes}}
+            )
+            _receive_until_type(owner_ws, "HIGHLIGHT_UPDATE")
+
+            # Non-hosts cannot clear.
+            for ws in (writer_ws, viewer_ws):
+                ws.send_json(
+                    {
+                        "type": "BOARD_CLEAR",
+                        "payload": {
+                            "operationId": "unauthorised-clear",
+                            "baseRevision": board_revision,
+                        },
+                    }
+                )
+                error = _receive_until_type(ws, "ERROR")["payload"]
+                assert error["code"] == "FORBIDDEN_ACTION"
+
+            # A stale clear removes nothing.
+            owner_ws.send_json(
+                {
+                    "type": "BOARD_CLEAR",
+                    "payload": {"operationId": "stale-clear", "baseRevision": 0},
+                }
+            )
+            stale_error = _receive_until_type(owner_ws, "ERROR")["payload"]
+            assert stale_error["code"] == "STALE_BOARD"
+
+            owner_ws.send_json(
+                {
+                    "type": "BOARD_CLEAR",
+                    "payload": {"operationId": "clear-1", "baseRevision": board_revision},
+                }
+            )
+            ack = _receive_until_type(owner_ws, "BOARD_ACK")["payload"]
+            assert ack["mode"] == "clear"
+            assert ack["applied"] is True
+            assert ack["duplicate"] is False
+            assert ack["elements"] == []
+            cleared_revision = ack["boardRevision"]
+            assert cleared_revision > board_revision
+            assert ack["graphRevision"] >= 1
+            assert ack["annotationRevision"] >= 1
+
+            for ws in (writer_ws, viewer_ws):
+                cleared = _receive_until_type(ws, "BOARD_CLEARED")["payload"]
+                assert cleared["operationId"] == "clear-1"
+                assert cleared["elements"] == []
+                assert cleared["boardRevision"] == cleared_revision
+
+            # Retransmitting the same operation is idempotent.
+            owner_ws.send_json(
+                {
+                    "type": "BOARD_CLEAR",
+                    "payload": {"operationId": "clear-1", "baseRevision": board_revision},
+                }
+            )
+            replay = _receive_until_type(owner_ws, "BOARD_ACK")["payload"]
+            assert replay["duplicate"] is True
+            assert replay["mode"] == "clear"
+            assert replay["boardRevision"] == cleared_revision
+
+            # Reusing the operation id for a different request is rejected.
+            owner_ws.send_json(
+                {
+                    "type": "BOARD_CLEAR",
+                    "payload": {"operationId": "clear-1", "baseRevision": 0},
+                }
+            )
+            reused = _receive_until_type(owner_ws, "ERROR")["payload"]
+            assert reused["code"] == "OPERATION_REUSED"
+
+            # The authoritative snapshot after the clear is empty on every layer.
+            owner_ws.send_json({"type": "BOARD_REQUEST", "payload": {}})
+            snapshot = _receive_until_type(owner_ws, "BOARD_SNAPSHOT")["payload"]
+            assert snapshot["elements"] == []
+            assert snapshot["equations"] == []
+            assert snapshot["graphs"] == []
+            assert snapshot["graphAnnotations"] == []
+            assert snapshot["highlights"] == {}
+            assert snapshot["version"] == cleared_revision
+
+            # The other room is untouched.
+            other_ws.send_json({"type": "BOARD_REQUEST", "payload": {}})
+            other_snapshot = _receive_until_type(other_ws, "BOARD_SNAPSHOT")["payload"]
+            assert [e["id"] for e in other_snapshot["elements"]] == ["other"]

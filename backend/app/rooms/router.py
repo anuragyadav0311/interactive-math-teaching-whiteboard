@@ -1,5 +1,8 @@
+import base64
 import hashlib
+import hmac
 import secrets
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -8,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth.dependencies import get_current_user
 from app.core import limits
+from app.core.config import settings
 from app.core.logging import audit
 from app.database.models import (
     Room,
@@ -51,6 +55,69 @@ def _hash_invitation_token(token: str) -> str:
     return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
 
 
+INVITATION_CREDENTIAL_VERSION = "invc1"
+
+
+def _invitation_credential_signature(invitation_id: str, expires_epoch: int) -> str:
+    key = hmac.new(
+        settings.jwt_secret_key.encode("utf-8"),
+        b"inkplot-room-invitation-credential-v1",
+        hashlib.sha256,
+    ).digest()
+    payload = f"{INVITATION_CREDENTIAL_VERSION}.{invitation_id}.{expires_epoch}".encode(
+        "utf-8"
+    )
+    digest = hmac.new(key, payload, hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
+def _issue_invitation_token(invitation_id: str, expires_at: datetime) -> str:
+    expires_epoch = int(_as_utc(expires_at).timestamp())
+    signature = _invitation_credential_signature(invitation_id, expires_epoch)
+    return f"{INVITATION_CREDENTIAL_VERSION}.{invitation_id}.{expires_epoch}.{signature}"
+
+
+def _invitation_token_matches(invitation: RoomInvitation) -> str | None:
+    """Reconstruct a live-format token; None for historical random links."""
+    token = _issue_invitation_token(invitation.id, invitation.expires_at)
+    if not hmac.compare_digest(invitation.token_hash, _hash_invitation_token(token)):
+        return None
+    return token
+
+
+def _find_invitation_by_token(db: Session, raw_token: str) -> RoomInvitation | None:
+    token = raw_token.strip()
+    if token.startswith(f"{INVITATION_CREDENTIAL_VERSION}."):
+        parts = token.split(".")
+        if len(parts) != 4:
+            return None
+        try:
+            expires_epoch = int(parts[2])
+        except ValueError:
+            return None
+        invitation = db.scalar(
+            select(RoomInvitation).where(RoomInvitation.id == parts[1])
+        )
+        if invitation is None:
+            return None
+        expected = _issue_invitation_token(invitation.id, invitation.expires_at)
+        if (
+            int(expected.split(".")[2]) != expires_epoch
+            or not hmac.compare_digest(expected, token)
+            or not hmac.compare_digest(
+                invitation.token_hash, _hash_invitation_token(token)
+            )
+        ):
+            return None
+        return invitation
+    # Historical opaque links keep working through the original hash lookup.
+    return db.scalar(
+        select(RoomInvitation).where(
+            RoomInvitation.token_hash == _hash_invitation_token(token)
+        )
+    )
+
+
 def _room_not_found() -> HTTPException:
     """Uniform 404 for both "no such room" and "not allowed to see it".
 
@@ -71,28 +138,64 @@ def _invalid_invitation() -> HTTPException:
     )
 
 
-def _prune_stale_waiting(db: Session, room: Room) -> int:
+def _prune_stale_waiting(db: Session, room: Room) -> list[str]:
     """Drop waiting entries older than the configured TTL.
 
     Without this an abandoned join request would hold a waiting-room slot for the
-    lifetime of the room.
+    lifetime of the room. Returns the removed user ids so their live waiting
+    sockets can be told why they are no longer in the queue.
     """
     cutoff = datetime.now(timezone.utc) - timedelta(
         minutes=limits.WAITING_ENTRY_TTL_MINUTES
     )
-    removed = 0
+    removed: list[str] = []
     for member in list(room.members):
         if member.admission_status == "ADMITTED":
             continue
         if _as_utc(member.joined_at) < cutoff:
+            removed.append(member.user_id)
             db.delete(member)
-            removed += 1
     if removed:
         db.commit()
         # Drop the deleted rows from the loaded relationship so capacity maths
         # and the response reflect the pruned state immediately.
         db.expire(room, ["members"])
     return removed
+
+
+def _admitted_count(room: Room) -> int:
+    return sum(1 for member in room.members if member.admission_status == "ADMITTED")
+
+
+def _room_full_error() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail=(
+            "This room has reached its admitted-participant capacity. "
+            "Remove a participant or raise ROOM_MAX_ADMITTED_MEMBERS."
+        ),
+    )
+
+
+async def _notify_waiting_expired(room_id: str, room_code: str, user_id: str) -> None:
+    await room_manager.send_to_waiting_user(
+        room_id,
+        user_id,
+        {
+            "type": "ADMISSION_DECISION",
+            "roomId": room_code,
+            "senderId": "server",
+            "payload": {
+                "status": "EXPIRED",
+                "code": "WAITING_EXPIRED",
+                "message": (
+                    f"Your waiting-room request expired after "
+                    f"{limits.WAITING_ENTRY_TTL_MINUTES} minutes. Join the room again."
+                ),
+            },
+        },
+        close_after=True,
+    )
 
 
 def _generate_unique_room_code(db: Session) -> str:
@@ -421,11 +524,7 @@ async def join_with_invitation(
         detail="Too many join attempts. Please wait and try again.",
     )
 
-    invitation = db.scalar(
-        select(RoomInvitation).where(
-            RoomInvitation.token_hash == _hash_invitation_token(payload.token)
-        )
-    )
+    invitation = _find_invitation_by_token(db, payload.token)
     now = datetime.now(timezone.utc)
     if invitation is None:
         raise _invalid_invitation()
@@ -462,10 +561,16 @@ async def join_with_invitation(
             detail="Your request to join this room was declined.",
         )
 
-    _prune_stale_waiting(db, room)
+    expired_waiting = _prune_stale_waiting(db, room)
+    for expired_user_id in expired_waiting:
+        await _notify_waiting_expired(room.id, room.room_code, expired_user_id)
 
     existing = get_room_member(db, room.id, current_user.id)
     already_admitted = existing is not None and existing.admission_status == "ADMITTED"
+    if not already_admitted and existing is None and (
+        _admitted_count(room) >= limits.ROOM_MAX_ADMITTED_MEMBERS
+    ):
+        raise _room_full_error()
     if not already_admitted:
         # Checked on the way in, and checked again at admission: the host may
         # tighten the rule while someone is in the waiting room. A participant
@@ -541,13 +646,16 @@ def create_invitation(
     now = datetime.now(timezone.utc)
     _revoke_room_links(db, room.id, now)
 
-    token = secrets.token_urlsafe(32)
+    invitation_id = str(uuid.uuid4())
+    expires_at = now + timedelta(hours=limits.INVITATION_TTL_HOURS)
+    token = _issue_invitation_token(invitation_id, expires_at)
     invitation = RoomInvitation(
+        id=invitation_id,
         room_id=room.id,
         token_hash=_hash_invitation_token(token),
         created_by=current_user.id,
         created_at=now,
-        expires_at=now + timedelta(hours=limits.INVITATION_TTL_HOURS),
+        expires_at=expires_at,
     )
     db.add(invitation)
     db.commit()
@@ -646,14 +754,70 @@ def get_invitation_status(
     latest = _current_invitation(db, room.id)
     expires_at = _as_utc(latest.expires_at) if latest else None
     revoked_at = _as_utc(latest.revoked_at) if latest and latest.revoked_at else None
+    active = (
+        room.active
+        and revoked_at is None
+        and expires_at is not None
+        and expires_at > datetime.now(timezone.utc)
+    )
     return InvitationStatusResponse(
         room_id=room.id,
         room_active=room.active,
-        active=(room.active and revoked_at is None and expires_at is not None
-                and expires_at > datetime.now(timezone.utc)),
+        active=active,
         invitation_id=latest.id if latest else None,
         expires_at=expires_at,
         revoked_at=revoked_at,
+        retrievable=bool(
+            active and latest is not None and _invitation_token_matches(latest)
+        ),
+    )
+
+
+@router.get("/{room_id}/invitations/current", response_model=InvitationResponse)
+def get_current_invitation(
+    room_id: str,
+    response: Response,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> InvitationResponse:
+    """Return the active host invitation so reloads and host tabs reuse it.
+
+    The credential is reconstructed from its random identifier, expiry and an
+    HMAC under the server key; only its hash is stored. Copying or reopening
+    never rotates it. Regeneration/revocation explicitly invalidates it.
+    """
+    room = _find_room(db, room_id)
+    require_room_host(db, room, current_user)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+
+    latest = _current_invitation(db, room.id)
+    now = datetime.now(timezone.utc)
+    active = (
+        room.active
+        and latest is not None
+        and latest.revoked_at is None
+        and _as_utc(latest.expires_at) > now
+    )
+    if not active:
+        raise HTTPException(
+            status_code=409,
+            detail="There is no active invitation link. Create a new link.",
+        )
+    token = _invitation_token_matches(latest)
+    if token is None:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This link was issued by an earlier version and cannot be shown "
+                "again. Replace it to create a reusable link."
+            ),
+        )
+    return InvitationResponse(
+        token=token,
+        invitation_id=latest.id,
+        room_id=room.id,
+        expires_at=_as_utc(latest.expires_at),
     )
 
 
@@ -758,6 +922,16 @@ async def admit_room_member(
 ) -> RoomMemberResponse:
     room = _lock_room(db, room_id)
     require_room_host(db, room, current_user)
+    expired_waiting = _prune_stale_waiting(db, room)
+    for expired_user_id in expired_waiting:
+        await _notify_waiting_expired(room.id, room.room_code, expired_user_id)
+    if user_id in expired_waiting:
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail=(
+                "That waiting-room request has expired. Ask the participant to join again."
+            ),
+        )
 
     target = get_room_member(db, room.id, user_id)
     if target is None:
@@ -767,6 +941,8 @@ async def admit_room_member(
         )
 
     if target.admission_status != "ADMITTED":
+        if _admitted_count(room) >= limits.ROOM_MAX_ADMITTED_MEMBERS:
+            raise _room_full_error()
         # Re-checked here, not only on the way in: the host may have tightened
         # the rule while this person was waiting, and a stale waiting-room row
         # must not become a way around the policy.
@@ -819,9 +995,14 @@ async def admit_all_waiting_members(
 ) -> RoomResponse:
     room = _lock_room(db, room_id)
     require_room_host(db, room, current_user)
+    expired_waiting = _prune_stale_waiting(db, room)
+    for expired_user_id in expired_waiting:
+        await _notify_waiting_expired(room.id, room.room_code, expired_user_id)
 
     admitted_ids: list[str] = []
     skipped: list[str] = []
+    capacity_skipped = 0
+    free_slots = max(0, limits.ROOM_MAX_ADMITTED_MEMBERS - _admitted_count(room))
     for member in room.members:
         if member.admission_status == "ADMITTED":
             continue
@@ -831,7 +1012,11 @@ async def admit_all_waiting_members(
             # sees the refusal on the roster and can decide what to do.
             skipped.append(member.user_id)
             continue
+        if free_slots <= 0:
+            capacity_skipped += 1
+            continue
         member.admission_status = "ADMITTED"
+        free_slots -= 1
         admitted_ids.append(member.user_id)
 
     if admitted_ids:
@@ -842,6 +1027,7 @@ async def admit_all_waiting_members(
             actor_id=current_user.id,
             count=len(admitted_ids),
             skipped_by_policy=len(skipped),
+            skipped_by_capacity=capacity_skipped,
         )
 
     hydrated = _find_room(db, room.id)

@@ -169,6 +169,7 @@ export interface InvitationStatus {
   invitation_id: string | null
   expires_at: string | null
   revoked_at: string | null
+  retrievable: boolean
 }
 
 export interface IssuedInvitation {
@@ -192,15 +193,23 @@ export async function createRoomInvitation(roomId: string, expected: string): Pr
   )
 }
 
+export function fetchCurrentRoomInvitation(roomId: string): Promise<IssuedInvitation> {
+  return apiRequest<IssuedInvitation>(
+    `${invitationPath(roomId)}/current`,
+    { cache: 'no-store', signal: AbortSignal.timeout(15_000) },
+  )
+}
+
 export async function revokeRoomInvitations(roomId: string, expected: string): Promise<void> {
   await apiRequest<void>(invitationPath(roomId, expected), {
     method: 'DELETE',
+    expect: 'void',
     signal: AbortSignal.timeout(15_000),
   })
 }
 
 export async function deleteBackendRoom(roomId: string): Promise<void> {
-  await apiRequest<void>(`/rooms/${encodeURIComponent(roomId)}`, { method: 'DELETE' })
+  await apiRequest<void>(`/rooms/${encodeURIComponent(roomId)}`, { method: 'DELETE', expect: 'void' })
 }
 
 export function isUnsavedWorkError(error: unknown): boolean {
@@ -281,7 +290,7 @@ export async function removeBackendRoomMember(
 ): Promise<void> {
   await apiRequest<void>(
     `/rooms/${encodeURIComponent(roomId)}/members/${encodeURIComponent(userId)}`,
-    { method: 'DELETE' },
+    { method: 'DELETE', expect: 'void' },
   )
 }
 

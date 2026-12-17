@@ -488,13 +488,18 @@ describe('M8.Q6 workspace inspector, menu, clear and plot theme', () => {
     expect(clearDialog).toContain('checked={acknowledged}')
     expect(clearDialog).toContain('disabled={busy || !canConfirm || !acknowledged}')
     expect(clearDialog).toContain('Clear board')
-    expect(page).toContain('canClearBoard={canViewerWrite && connectionStatus === \'connected\'}')
+    expect(page).toContain('canClearBoard={isHostView && connectionStatus === \'connected\'}')
     expect(page).toContain("throw new Error('You do not have permission to clear this board.')")
-    expect(page).toMatch(/api\.updateScene\(\{\s*elements: cleared/)
-    expect(page).toContain('sendObjectDeleted')
-    expect(page).toContain('sendTrackedGraphDeleted')
+    // C-04: one authoritative host operation confirmed by BOARD_ACK, never an
+    // optimistic local clear followed by per-object delete messages.
+    expect(page).toContain('sendBoardClear(operationId, baseRevision)')
+    expect(page).toMatch(/event\.payload\?\.mode === 'clear'/)
+    expect(page).toContain('applyClearedCollaborationState(revision)')
+    expect(page).toContain('applyAuthoritativeReset(api, [], revision)')
+    expect(page).not.toContain('sendObjectDeleted(equation.id)')
+    expect(page).not.toContain('sendTrackedGraphDeleted(graph.id, graphRevisionOf(graph))')
     expect(page).toContain('adoptAnnotations([])')
-    expect(page).toContain('publishAnnotations([])')
+    expect(page).toContain('setHighlightMap({})')
   })
 
   it('B-16: plots follow the app theme while export keeps its print palette', () => {

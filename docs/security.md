@@ -44,17 +44,38 @@ older scripts keep working; it behaves identically.
   anyone else's, and the same account can host one room while participating in
   another. `room_code` is a human-readable label (`MATH-1234`) and is **not** a
   credential.
-- Entry requires an **invitation token**: 32 bytes of entropy
-  (`secrets.token_urlsafe(32)`), stored only as a SHA-256 hash.
-- `POST /rooms/{id}/invitations` issues a new token and revokes the previous one.
-  The plaintext is returned exactly once.
+- Entry requires an **invitation token** (M8.S2): a signed credential in the
+  versioned format `invc1.<invitation-uuid>.<expires-epoch>.<hmac>`, signed with
+  `HMAC-SHA256(settings.jwt_secret_key)` over the identifier and expiry. The
+  server still stores only a SHA-256 hash of the full credential
+  (`room_invitations.token_hash`); no raw secret is stored. Outstanding legacy
+  opaque tokens (`secrets.token_urlsafe(32)`) remain joined by hash lookup, but
+  cannot be re-derived for retrieval — the host regenerates to obtain a
+  reproducible link.
+- `POST /rooms/{id}/invitations` issues a new credential and revokes the previous
+  one (optimistic `expected` guard remains).
+- `GET /rooms/{id}/invitations/current` (host only) returns the current active
+  credential again, derived from the stored invitation row (id + expiry + HMAC),
+  so reopening the Invite dialog, reloading the browser or opening another host
+  tab yields the same link without rotating it. Responses carry
+  `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. Participants get
+  `403`; no active credential returns `409`. Copying never rotates; only
+  regeneration rotates.
 - `DELETE /rooms/{id}/invitations` revokes all active invitations.
 - Invitations expire after `INVITATION_TTL_HOURS` (default 24) and stop working
   when the session ends.
 - A valid invitation only places the person in the **waiting room**. Board
   content requires the host to admit them.
-- Waiting entries are pruned after `WAITING_ENTRY_TTL_MINUTES` (default 30), and
-  the queue is capped at `WAITING_ROOM_CAPACITY` (default 50).
+- Waiting entries are pruned after `WAITING_ENTRY_TTL_MINUTES` (default 30) and
+  notified with `ADMISSION_DECISION` (`EXPIRED`) then socket close `4001`; a
+  stale waiting row is never admissible. The queue is capped at
+  `WAITING_ROOM_CAPACITY` (default 50). Admitted members are capped at
+  `ROOM_MAX_ADMITTED_MEMBERS` (default 100, env-overridable), enforced under the
+  room lock in admit-one (`409`) and admit-all (skips over-capacity entries);
+  existing admitted members are grandfathered. Concurrent sockets are bounded by
+  `ROOM_MAX_SOCKETS_PER_ACCOUNT` (default 4) and `ROOM_MAX_ROOM_SOCKETS`
+  (default 200); new connections above the cap get `ERROR CONNECTION_CAPACITY`
+  and close `1013`.
 - **Denial is persistent.** A denial is written to `room_join_denials` before the
   member row is deleted, and `POST /rooms/join` consults it. Without that record
   the next join with a still-valid invitation re-created a WAITING entry, so the
@@ -391,7 +412,10 @@ the `lessons` table are the integration points for Milestone 6.
   exception tracebacks are removed as well — a filter alone only sees
   `record.getMessage()`, before the traceback is appended.
 - Rules cover `Bearer …` headers, JWT-shaped strings, `token=`/`password=`/
-  `secret=`/`ticket=`/`authorization=` pairs, and JSON credential fields.
+  `secret=`/`ticket=`/`authorization=` pairs, JSON credential fields, and
+  credential-bearing page paths such as `/join/<token>`, `/invite/<token>` and
+  `/invitation/<token>` (M8.S2 C-10: FastAPI-served frontend page routes reach
+  backend access logs; the path segment is replaced with `[REDACTED]`).
 - Request logs contain the **path only**, never the query string.
 
 ## 7. HTTP headers and documentation exposure

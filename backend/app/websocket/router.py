@@ -7,6 +7,7 @@ import time
 import uuid
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple
 
 import anyio
@@ -37,6 +38,7 @@ from app.websocket.board_sync import (
     merge_board_elements,
     parse_strict_json,
     validate_board_elements,
+    validate_changed_element_ids,
 )
 from app.graph3d.schemas import SCENE_3D_KIND
 from app.graphs.schemas import GraphSpec, GraphView, spec_envelope
@@ -108,6 +110,7 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "PING",
         "BOARD_REQUEST",
         "BOARD_UPDATE",
+        "BOARD_CLEAR",
         "HIGHLIGHT_UPDATE",
         "SCENE_POINTER",
         "HIGHLIGHT_REMOVE",
@@ -679,6 +682,50 @@ def _check_member_in_fresh_session(
         return _FreshMember(member=member, room=room)
 
 
+def _waiting_entry_expired(websocket: WebSocket, room_id: str, user_id: str) -> bool:
+    """Drop a stale waiting row and report whether it was expired/missing."""
+    cutoff = datetime.now(timezone.utc) - timedelta(
+        minutes=limits.WAITING_ENTRY_TTL_MINUTES
+    )
+    with _open_db(websocket) as db:
+        member = db.scalar(
+            select(RoomMember).where(
+                RoomMember.room_id == room_id,
+                RoomMember.user_id == user_id,
+                RoomMember.admission_status == "WAITING",
+            )
+        )
+        if member is None:
+            return True
+        joined_at = member.joined_at
+        if joined_at.tzinfo is None:
+            joined_at = joined_at.replace(tzinfo=timezone.utc)
+        if joined_at >= cutoff:
+            return False
+        db.delete(member)
+        db.commit()
+        return True
+
+
+async def _send_waiting_expired(websocket: WebSocket, room_code: str) -> None:
+    await websocket.send_json(
+        {
+            "type": "ADMISSION_DECISION",
+            "roomId": room_code,
+            "senderId": "server",
+            "payload": {
+                "status": "EXPIRED",
+                "code": "WAITING_EXPIRED",
+                "message": (
+                    f"Your waiting-room request expired after "
+                    f"{limits.WAITING_ENTRY_TTL_MINUTES} minutes. Join the room again."
+                ),
+            },
+        }
+    )
+    await websocket.close(code=4001, reason="Waiting request expired.")
+
+
 async def _handle_waiting_socket(
     websocket: WebSocket,
     canonical_room_id: str,
@@ -686,6 +733,21 @@ async def _handle_waiting_socket(
     user_id: str,
 ) -> None:
     grant = websocket.state.session_grant
+    if _waiting_entry_expired(websocket, canonical_room_id, user_id):
+        await _send_waiting_expired(websocket, room_code)
+        return
+    refusal = room_manager.connection_refusal_reason(canonical_room_id, user_id)
+    if refusal:
+        await websocket.send_json(
+            {
+                "type": "ERROR",
+                "roomId": room_code,
+                "senderId": "server",
+                "payload": {"code": "CONNECTION_CAPACITY", "message": refusal},
+            }
+        )
+        await websocket.close(code=1013, reason=refusal[:120])
+        return
     await room_manager.connect_waiting(canonical_room_id, user_id, websocket)
     await websocket.send_json(
         {
@@ -729,6 +791,9 @@ async def _handle_waiting_socket(
                 )
                 continue
             if raw_message.get("type") == "PING":
+                if _waiting_entry_expired(websocket, canonical_room_id, user_id):
+                    await _send_waiting_expired(websocket, room_code)
+                    break
                 await websocket.send_json(
                     {
                         "type": "PONG",
@@ -858,6 +923,19 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
 
     if admission_status != "ADMITTED":
         await _handle_waiting_socket(websocket, canonical_room_id, room_code, user_id)
+        return
+
+    refusal = room_manager.connection_refusal_reason(canonical_room_id, user_id)
+    if refusal:
+        await websocket.send_json(
+            {
+                "type": "ERROR",
+                "roomId": room_code,
+                "senderId": "server",
+                "payload": {"code": "CONNECTION_CAPACITY", "message": refusal},
+            }
+        )
+        await websocket.close(code=1013, reason=refusal[:120])
         return
 
     # The snapshot goes out *before* the socket joins the broadcast set. That
@@ -1148,10 +1226,34 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                legacy_metadata = operation_id is None or base_revision is None
+                if legacy_metadata:
+                    if payload.get("mode") == "replace":
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="INVALID_PAYLOAD",
+                            message=(
+                                "Whole-board replacement requires an operationId "
+                                "and baseRevision."
+                            ),
+                            event="BOARD_UPDATE",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                        )
+                        continue
+                    # C-01: a frame that omits operation metadata is treated
+                    # only as an ordinary merge with a server-assigned
+                    # operation id and the ACK contract. It can never request
+                    # whole-board replacement, and replace mode below still
+                    # requires host authority, a recovery kind and the exact
+                    # authoritative base revision.
+                    operation_id = f"legacy-{uuid.uuid4()}"
+                    base_revision = room_manager.get_board_revision(canonical_room_id)
+
                 raw_mode = payload.get("mode")
                 if raw_mode is None:
-                    legacy = operation_id is None and base_revision is None
-                    mode = "replace" if legacy else "merge"
+                    mode = "merge"
                 else:
                     if not isinstance(raw_mode, str) or raw_mode not in BOARD_MODES:
                         await _reject_event(
@@ -1165,7 +1267,6 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         )
                         continue
                     mode = raw_mode
-                    legacy = False
 
                 raw_kind = payload.get("kind")
                 if raw_kind is not None and (
@@ -1188,6 +1289,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     "baseRevision",
                     "mode",
                     "kind",
+                    "changedElementIds",
                 }
                 if unknown_fields:
                     await _reject_event(
@@ -1206,6 +1308,9 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 # never changes the authoritative board.
                 try:
                     validate_board_elements(elements)
+                    declared_changed_ids = validate_changed_element_ids(
+                        payload.get("changedElementIds"), elements
+                    )
                 except BoardSyncError as error:
                     await _reject_event(
                         websocket,
@@ -1296,23 +1401,39 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         details={"boardRevision": current_revision},
                     )
                     continue
-                if (
-                    mode == "replace"
-                    and base_revision is not None
-                    and base_revision != current_revision
-                ):
-                    await _reject_event(
-                        websocket,
-                        room_code,
-                        code="STALE_BOARD",
-                        message="The board changed since baseRevision; refresh before replacing it.",
-                        event="BOARD_UPDATE",
-                        user_id=user_id,
-                        room_id=canonical_room_id,
-                        operation_id=operation_id,
-                        details={"boardRevision": current_revision},
-                    )
-                    continue
+                if mode == "replace":
+                    # C-01: whole-board replacement is an explicit recovery
+                    # operation: host authority, a recovery identity, an
+                    # operation id and the exact authoritative base revision.
+                    if checked.room.owner_id != user_id or raw_kind not in ("reconnect", "restore"):
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="FORBIDDEN_ACTION",
+                            message=(
+                                "Whole-board replacement requires host authority and a "
+                                "reconnect or restore operation."
+                            ),
+                            event="BOARD_UPDATE",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                            operation_id=operation_id,
+                            details={"boardRevision": current_revision},
+                        )
+                        continue
+                    if base_revision != current_revision:
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="STALE_BOARD",
+                            message="The board changed since baseRevision; refresh before replacing it.",
+                            event="BOARD_UPDATE",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                            operation_id=operation_id,
+                            details={"boardRevision": current_revision},
+                        )
+                        continue
 
                 changed_ids: list[str] = []
                 conflict_ids: list[str] = []
@@ -1320,7 +1441,9 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     current_elements, current_version = room_manager.get_snapshot(
                         canonical_room_id
                     )
-                    outcome = merge_board_elements(current_elements, elements)
+                    outcome = merge_board_elements(
+                        current_elements, elements, declared_changed_ids
+                    )
                     if len(outcome.elements) > limits.BOARD_MAX_ELEMENTS:
                         await _reject_event(
                             websocket,
@@ -1428,7 +1551,119 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         exclude_websocket=websocket,
                     )
 
-                if not legacy:
+                await websocket.send_json(
+                    {
+                        "type": "BOARD_ACK",
+                        "roomId": room_code,
+                        "senderId": "server",
+                        "payload": {
+                            "operationId": operation_id,
+                            "boardRevision": version,
+                            "version": version,
+                            "applied": applied,
+                            "duplicate": False,
+                            "mode": mode,
+                            "changedIds": changed_ids,
+                            "conflictIds": conflict_ids,
+                            "elements": authoritative_elements,
+                        },
+                    }
+                )
+                continue
+
+            if event_type == "BOARD_CLEAR":
+                checked = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if checked is None or checked.room.owner_id != user_id:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="FORBIDDEN_ACTION",
+                        message="Only the host can clear the board.",
+                        event="BOARD_CLEAR",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                raw_operation_id = payload.get("operationId")
+                if not (
+                    isinstance(raw_operation_id, str)
+                    and raw_operation_id.strip()
+                    and len(raw_operation_id) <= limits.BOARD_MAX_ID_CHARS
+                    and not any(ord(char) < 32 for char in raw_operation_id)
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="operationId must be a bounded, non-empty string.",
+                        event="BOARD_CLEAR",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+                operation_id = raw_operation_id
+                raw_base_revision = payload.get("baseRevision")
+                if not (
+                    isinstance(raw_base_revision, int)
+                    and not isinstance(raw_base_revision, bool)
+                    and raw_base_revision >= 0
+                ):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="baseRevision must be a non-negative integer.",
+                        event="BOARD_CLEAR",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        operation_id=operation_id,
+                    )
+                    continue
+                base_revision = raw_base_revision
+                unknown_fields = set(payload) - {"operationId", "baseRevision"}
+                if unknown_fields:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message="BOARD_CLEAR contains an unsupported field.",
+                        event="BOARD_CLEAR",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        operation_id=operation_id,
+                    )
+                    continue
+
+                current_revision = room_manager.get_board_revision(canonical_room_id)
+                digest = board_operation_digest(
+                    [],
+                    mode="clear",
+                    base_revision=base_revision,
+                    kind="clear",
+                )
+                previous = room_manager.get_board_operation(canonical_room_id, operation_id)
+                if previous is not None:
+                    if previous.get("digest") != digest:
+                        await _reject_event(
+                            websocket,
+                            room_code,
+                            code="OPERATION_REUSED",
+                            message="operationId was already used for a different board operation.",
+                            event="BOARD_CLEAR",
+                            user_id=user_id,
+                            room_id=canonical_room_id,
+                            operation_id=operation_id,
+                            details={"boardRevision": current_revision},
+                        )
+                        continue
+                    authoritative_elements, current_version = room_manager.get_snapshot(
+                        canonical_room_id
+                    )
                     await websocket.send_json(
                         {
                             "type": "BOARD_ACK",
@@ -1436,17 +1671,90 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "senderId": "server",
                             "payload": {
                                 "operationId": operation_id,
-                                "boardRevision": version,
-                                "version": version,
-                                "applied": applied,
-                                "duplicate": False,
-                                "mode": mode,
-                                "changedIds": changed_ids,
-                                "conflictIds": conflict_ids,
+                                "boardRevision": current_version,
+                                "version": current_version,
+                                "applied": bool(previous.get("applied", True)),
+                                "duplicate": True,
+                                "mode": "clear",
+                                "changedIds": [],
+                                "conflictIds": [],
                                 "elements": authoritative_elements,
+                                "graphRevision": room_manager.get_graph_revision(
+                                    canonical_room_id
+                                ),
+                                "annotationRevision": room_manager.get_graph_annotation_revision(
+                                    canonical_room_id
+                                ),
                             },
                         }
                     )
+                    continue
+
+                if base_revision != current_revision:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="STALE_BOARD",
+                        message="The board changed since baseRevision; clear again after refreshing.",
+                        event="BOARD_CLEAR",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                        operation_id=operation_id,
+                        details={"boardRevision": current_revision},
+                    )
+                    continue
+
+                cleared = room_manager.clear_collaboration_state(canonical_room_id)
+                version = cleared["boardRevision"]
+                room_manager.remember_board_operation(
+                    canonical_room_id,
+                    operation_id,
+                    {
+                        "digest": digest,
+                        "revision": version,
+                        "applied": True,
+                        "mode": "clear",
+                        "changedIds": [],
+                        "conflictIds": [],
+                    },
+                )
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "BOARD_CLEARED",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {
+                            "operationId": operation_id,
+                            "elements": [],
+                            "version": version,
+                            "boardRevision": version,
+                            "graphRevision": cleared["graphRevision"],
+                            "annotationRevision": cleared["annotationRevision"],
+                        },
+                    },
+                    exclude_websocket=websocket,
+                )
+                await websocket.send_json(
+                    {
+                        "type": "BOARD_ACK",
+                        "roomId": room_code,
+                        "senderId": "server",
+                        "payload": {
+                            "operationId": operation_id,
+                            "boardRevision": version,
+                            "version": version,
+                            "applied": True,
+                            "duplicate": False,
+                            "mode": "clear",
+                            "changedIds": [],
+                            "conflictIds": [],
+                            "elements": [],
+                            "graphRevision": cleared["graphRevision"],
+                            "annotationRevision": cleared["annotationRevision"],
+                        },
+                    }
+                )
                 continue
 
             if event_type == "SCENE_POINTER":

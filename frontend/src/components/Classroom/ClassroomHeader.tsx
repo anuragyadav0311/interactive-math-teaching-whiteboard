@@ -22,6 +22,10 @@ interface ClassroomHeaderProps {
   onToggleSidebar: () => void
   onInvite: () => void
   onLeaveRoom: () => void
+  onReconnect: () => void
+  /** True when the credential was refused; retrying requires a fresh sign-in. */
+  authRequired?: boolean
+  onSignInAgain?: () => void
   /** Students only: raise or cancel a request for help / board access. */
   canRaiseHand: boolean
   myRequestPending: boolean
@@ -67,6 +71,9 @@ export function ClassroomHeader({
   onToggleSidebar,
   onInvite,
   onLeaveRoom,
+  onReconnect,
+  authRequired = false,
+  onSignInAgain,
   canRaiseHand,
   myRequestPending,
   onRaiseHand,
@@ -117,6 +124,25 @@ export function ClassroomHeader({
             <span className={`status-dot ${syncMeta.dotClass}`} aria-hidden="true" />
             {syncMeta.text}
           </span>
+          {isAuthenticated && connectionStatus !== 'connected' ? (
+            authRequired ? (
+              <RouterLink
+                to={ROUTE_PATHS.login}
+                className="btn btn-secondary btn-sm sync-reconnect-btn"
+                onClick={onSignInAgain}
+              >
+                Sign in again
+              </RouterLink>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm sync-reconnect-btn"
+                onClick={onReconnect}
+              >
+                Reconnect
+              </button>
+            )
+          ) : null}
         </div>
 
         <span

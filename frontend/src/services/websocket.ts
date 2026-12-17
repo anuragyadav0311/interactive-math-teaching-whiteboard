@@ -96,10 +96,26 @@ export interface BoardAckEvent {
     version?: number
     applied?: boolean
     duplicate?: boolean
-    mode?: 'merge' | 'replace'
+    mode?: 'merge' | 'replace' | 'clear'
     changedIds?: string[]
     conflictIds?: string[]
     elements?: unknown[]
+    graphRevision?: number
+    annotationRevision?: number
+  }
+}
+
+export interface BoardClearedEvent {
+  type: 'BOARD_CLEARED'
+  roomId: string
+  senderId: string
+  payload: {
+    operationId?: string | null
+    elements?: unknown[]
+    version?: number
+    boardRevision?: number
+    graphRevision?: number
+    annotationRevision?: number
   }
 }
 
@@ -408,6 +424,7 @@ export type ClassroomSocketEvent =
   | BoardSnapshotEvent
   | BoardUpdateEvent
   | BoardAckEvent
+  | BoardClearedEvent
   | UserPresenceEvent
   | JoinLeaveRoomEvent
   | PermissionChangedEvent
@@ -452,6 +469,8 @@ export type ClassroomSocketEvent =
 
 export interface ClassroomSocketHandlers {
   onStatusChange?: (status: SocketConnectionStatus) => void
+  /** Credential rejected (401/403/1008): retrying cannot fix it, sign in again. */
+  onAuthRequired?: () => void
   onEvent: (event: ClassroomSocketEvent) => void
 }
 
@@ -518,6 +537,16 @@ export class ClassroomWebSocketClient {
   private ready = false
   private connectionGeneration = 0
   private ticketController: AbortController | null = null
+  private authRequired = false
+  private recoveryTimer: number | null = null
+  private recoveryBound = false
+  private readonly handleOnline = () => this.queueRecovery(0)
+  private readonly handleVisibility = () => {
+    if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+      this.queueRecovery()
+    }
+  }
+  private readonly handleFocus = () => this.queueRecovery()
 
   constructor(roomCode: string, token: string, handlers: ClassroomSocketHandlers) {
     this.roomCode = roomCode
@@ -527,17 +556,46 @@ export class ClassroomWebSocketClient {
 
   connect(): void {
     this.intentionallyClosed = false
+    this.authRequired = false
+    this.bindRecoveryTriggers()
     this.openSocket(false)
+  }
+
+  /** True when the server rejected the credential and a fresh sign-in is required. */
+  get requiresAuthentication(): boolean {
+    return this.authRequired
+  }
+
+  /**
+   * Explicit user recovery: discard the dead socket and establish a fresh
+   * authorized connection with a new ticket. The client only reports
+   * `connected` again once the server accepts the room state frame.
+   */
+  reconnectNow(): boolean {
+    if (this.authRequired) return false
+    this.intentionallyClosed = false
+    this.reconnectAttempt = 0
+    this.clearRecoveryTimer()
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    this.bindRecoveryTriggers()
+    this.openSocket(true)
+    return true
   }
 
   disconnect(): void {
     this.intentionallyClosed = true
+    this.authRequired = false
+    this.unbindRecoveryTriggers()
     this.connectionGeneration += 1
     this.ready = false
     this.ticketController?.abort()
     this.ticketController = null
     this.stopHeartbeat()
     this.clearReadyTimer()
+    this.clearRecoveryTimer()
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer)
       this.reconnectTimer = null
@@ -557,12 +615,23 @@ export class ClassroomWebSocketClient {
       operationId?: string
       mode?: 'merge' | 'replace'
       kind?: 'edit' | 'reconnect' | 'restore'
+      retransmit?: boolean
+      changedElementIds?: string[]
     },
-  ): void {
-    this.send({
+  ): boolean {
+    return this.send({
       type: 'BOARD_UPDATE',
       roomId: this.roomCode,
       payload: options ? { elements, ...options } : { elements },
+    })
+  }
+
+  /** Host-only authoritative clear; the caller waits for BOARD_ACK. */
+  sendBoardClear(operationId: string, baseRevision: number): void {
+    this.send({
+      type: 'BOARD_CLEAR',
+      roomId: this.roomCode,
+      payload: { operationId, baseRevision },
     })
   }
 
@@ -766,10 +835,12 @@ export class ClassroomWebSocketClient {
     })
   }
 
-  private send(data: Record<string, unknown>): void {
+  private send(data: Record<string, unknown>): boolean {
     if (this.ready && this.socket && this.socket.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify(data))
+      return true
     }
+    return false
   }
 
   private isCurrent(generation: number, ws?: WebSocket): boolean {
@@ -820,7 +891,9 @@ export class ClassroomWebSocketClient {
         error instanceof ApiError &&
         (error.status === 401 || error.status === 403)
       ) {
+        this.authRequired = true
         this.intentionallyClosed = true
+        this.handlers.onAuthRequired?.()
         this.handlers.onStatusChange?.('disconnected')
         return
       }
@@ -861,6 +934,7 @@ export class ClassroomWebSocketClient {
         ) {
           if (parsed.roomId !== this.roomCode) return
           this.ready = true
+          this.authRequired = false
           this.clearReadyTimer()
           this.reconnectAttempt = 0
           this.handlers.onStatusChange?.('connected')
@@ -890,6 +964,10 @@ export class ClassroomWebSocketClient {
         closeEvent.code === 1008 ||
         closeEvent.code === 1000
       ) {
+        if (closeEvent.code === 1008) {
+          this.authRequired = true
+          this.handlers.onAuthRequired?.()
+        }
         this.handlers.onStatusChange?.('disconnected')
         return
       }
@@ -956,8 +1034,63 @@ export class ClassroomWebSocketClient {
     this.scheduleReconnect()
   }
 
+  private bindRecoveryTriggers(): void {
+    if (this.recoveryBound || typeof window === 'undefined') return
+    if (typeof window.addEventListener !== 'function') return
+    this.recoveryBound = true
+    window.addEventListener('online', this.handleOnline)
+    window.addEventListener('focus', this.handleFocus)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibility)
+    }
+  }
+
+  private unbindRecoveryTriggers(): void {
+    if (!this.recoveryBound || typeof window === 'undefined') return
+    this.recoveryBound = false
+    window.removeEventListener?.('online', this.handleOnline)
+    window.removeEventListener?.('focus', this.handleFocus)
+    if (typeof document !== 'undefined') {
+      document.removeEventListener?.('visibilitychange', this.handleVisibility)
+    }
+  }
+
+  private clearRecoveryTimer(): void {
+    if (this.recoveryTimer !== null) {
+      window.clearTimeout(this.recoveryTimer)
+      this.recoveryTimer = null
+    }
+  }
+
+  /**
+   * Debounced recovery for wake/unlock/network-return. It never stacks timers
+   * and does not reset the normal backoff loop while one is already pending.
+   */
+  private queueRecovery(delayMs = 1200): void {
+    if (this.intentionallyClosed || this.authRequired) return
+    if (this.recoveryTimer !== null) return
+    if (this.ready) {
+      if (
+        this.awaitingPongSince !== null &&
+        this.socket &&
+        isHeartbeatStale({ now: Date.now(), awaitingPongSince: this.awaitingPongSince })
+      ) {
+        this.dropDeadSocket(this.socket)
+      }
+      return
+    }
+    if (typeof window === 'undefined' || typeof window.setTimeout !== 'function') return
+    this.recoveryTimer = window.setTimeout(() => {
+      this.recoveryTimer = null
+      if (this.intentionallyClosed || this.authRequired || this.ready) return
+      if (this.reconnectTimer !== null) return
+      this.reconnectAttempt = 0
+      this.openSocket(true)
+    }, Math.max(0, delayMs))
+  }
+
   private scheduleReconnect(): void {
-    if (this.intentionallyClosed) return
+    if (this.intentionallyClosed || this.authRequired) return
     // One pending attempt at a time: a close event arriving after a heartbeat
     // drop must not queue a second timer.
     if (this.reconnectTimer !== null) return

@@ -15,6 +15,9 @@ export const API_BASE_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ||
   (import.meta.env.DEV ? 'http://localhost:8000' : '')
 
+export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
+export const LONG_REQUEST_TIMEOUT_MS = 120_000
+
 export class ApiError extends Error {
   status: number
   /**
@@ -55,6 +58,10 @@ export class SessionChangedError extends Error {
 
 export interface ApiRequestOptions extends RequestInit {
   auth?: boolean
+  /** Request deadline in milliseconds; pass null to disable (unload beacons). */
+  timeoutMs?: number | null
+  /** 'void' accepts an empty success body (204 or empty 200). */
+  expect?: 'json' | 'void'
 }
 
 function extractErrorMessage(body: unknown, fallback: string): string {
@@ -79,11 +86,26 @@ function extractErrorDetail(body: unknown): unknown {
   return (body as { detail?: unknown }).detail ?? null
 }
 
+function looksLikeHtmlPage(body: string, contentType: string): boolean {
+  if (contentType.toLowerCase().includes('text/html')) return true
+  const trimmed = body.trimStart().toLowerCase()
+  return trimmed.startsWith('<!doctype html') || trimmed.startsWith('<html')
+}
+
+const HTML_SHELL_MESSAGE =
+  'The server returned a web page instead of an API response. Check that the frontend points at the InkPlot backend API.'
+
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const { auth = true, signal: callerSignal, ...requestOptions } = options
+  const {
+    auth = true,
+    signal: callerSignal,
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    expect = 'json',
+    ...requestOptions
+  } = options
   const session = getSessionSnapshot()
   const token = auth ? session.token : null
   const headers = new Headers(requestOptions.headers)
@@ -96,31 +118,66 @@ export async function apiRequest<T>(
   }
 
   const requestController = new AbortController()
-  const abortRequest = () => requestController.abort()
+  let timedOut = false
+  let callerAborted = false
+  const abortRequest = () => {
+    callerAborted = true
+    requestController.abort()
+  }
   if (callerSignal) {
-    if (callerSignal.aborted) requestController.abort()
+    if (callerSignal.aborted) abortRequest()
     else callerSignal.addEventListener('abort', abortRequest, { once: true })
   }
   const sessionSignal = getSessionAbortSignal(session.generation)
+  const abortForSession = () => requestController.abort()
   if (sessionSignal.aborted) requestController.abort()
-  else sessionSignal.addEventListener('abort', abortRequest, { once: true })
+  else sessionSignal.addEventListener('abort', abortForSession, { once: true })
+
+  const timer =
+    timeoutMs === null
+      ? null
+      : setTimeout(() => {
+          timedOut = true
+          requestController.abort()
+        }, Math.max(1, timeoutMs))
 
   let response: Response
+  let bodyText = ''
+  let mockParsedBody: unknown = null
+  let hasMockParsedBody = false
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...requestOptions,
       headers,
       signal: requestController.signal,
     })
+    if (response.status !== 204) {
+      if (typeof response.text === 'function') {
+        bodyText = await response.text()
+      } else if (typeof response.json === 'function') {
+        mockParsedBody = await response.json()
+        hasMockParsedBody = true
+      }
+    }
   } catch {
     if (!isSessionCurrent(session.generation)) throw new SessionChangedError()
+    if (timedOut) {
+      throw new ApiError(
+        408,
+        'The server took too long to respond. Check your connection and try again.',
+      )
+    }
+    if (callerAborted) {
+      throw new ApiError(0, 'The request was cancelled.')
+    }
     throw new ApiError(
       0,
       'Could not connect. Check your connection and try again.',
     )
   } finally {
+    if (timer !== null) clearTimeout(timer)
     callerSignal?.removeEventListener('abort', abortRequest)
-    sessionSignal.removeEventListener('abort', abortRequest)
+    sessionSignal.removeEventListener('abort', abortForSession)
   }
 
   if (!isSessionCurrent(session.generation)) throw new SessionChangedError()
@@ -129,11 +186,17 @@ export async function apiRequest<T>(
     return undefined as T
   }
 
-  let parsedBody: unknown = null
-  try {
-    parsedBody = await response.json()
-  } catch {
-    parsedBody = null
+  const contentType = response.headers?.get?.('content-type') ?? ''
+  const htmlShell = bodyText.length > 0 && looksLikeHtmlPage(bodyText, contentType)
+  let parsedBody: unknown = hasMockParsedBody ? mockParsedBody : null
+  let parsed = hasMockParsedBody
+  if (!hasMockParsedBody && !htmlShell && bodyText.trim().length > 0) {
+    try {
+      parsedBody = JSON.parse(bodyText)
+      parsed = true
+    } catch {
+      parsed = false
+    }
   }
 
   if (!isSessionCurrent(session.generation)) throw new SessionChangedError()
@@ -142,12 +205,29 @@ export async function apiRequest<T>(
     if (token && SESSION_REJECTION_STATUSES.has(response.status)) {
       expireStoredAuthToken(session.generation)
     }
+    if (htmlShell) {
+      throw new ApiError(response.status, HTML_SHELL_MESSAGE, null)
+    }
     const message = extractErrorMessage(
-      parsedBody,
+      parsed ? parsedBody : null,
       `Request failed with status ${response.status}`,
     )
-    throw new ApiError(response.status, message, extractErrorDetail(parsedBody))
+    throw new ApiError(response.status, message, extractErrorDetail(parsed ? parsedBody : null))
   }
 
+  if (htmlShell) {
+    throw new ApiError(502, HTML_SHELL_MESSAGE, null)
+  }
+  if (expect === 'void' && bodyText.trim().length === 0) {
+    return undefined as T
+  }
+  if (!parsed) {
+    if (expect === 'void' && bodyText.trim().length === 0) return undefined as T
+    throw new ApiError(
+      502,
+      'The server returned an invalid response. Please try again.',
+      null,
+    )
+  }
   return parsedBody as T
 }

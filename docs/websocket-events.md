@@ -441,6 +441,7 @@ Error codes currently emitted:
 | `BOARD_LIMIT_EXCEEDED` | Board update exceeded the per-update byte or element budget |
 | `ROOM_STATE_LIMIT_EXCEEDED` | Room aggregate state (board + equations + graphs + highlights) is at its ceiling |
 | `WAITING_ADMISSION` | Waiting-room socket attempted anything other than `PING` |
+| `CONNECTION_CAPACITY` | Room or per-account concurrent socket cap reached (M8.S2); followed by close `1013` |
 | `INVALID_GRAPH` | A graph spec or expression failed validation; `errors[]` carries the detail |
 | `STALE_GRAPH` | `baseRevision` did not match; carries `graphId`, `currentRevision`, `graph` |
 | `GRAPH_NOT_FOUND` | Update or delete for a graph id no longer in the room |
@@ -476,6 +477,18 @@ Behaviour:
   `frontend/src/components/Whiteboard/snapshotAuthority.ts`). An older snapshot is
   discarded rather than overwriting newer content.
 - Close codes `1000` (normal) and `1008` (policy/auth) stop retrying immediately.
+- **Explicit Reconnect (M8.S2 C-06).** When the bounded attempts are exhausted the
+  UI offers a real **Reconnect** action: it opens a fresh authorized connection,
+  waits for the server's accepted `BOARD_SNAPSHOT` (room state) and only then
+  reports success and reconciles pending mutations. Retry save and Reconnect are
+  distinct actions. An expired/revoked session shows an authentication recovery
+  action instead of looping reconnects. Debounced `online`, `visibilitychange`
+  and `focus` triggers perform the same fresh reconnect when not already
+  connected or retrying.
+- Waiting rooms: an entry past `WAITING_ENTRY_TTL_MINUTES` receives
+  `ADMISSION_DECISION` with outcome `EXPIRED` and close `4001`; it is never
+  admitted from stale state. Capacity refusal closes with `1013` after an
+  `ERROR CONNECTION_CAPACITY`.
 
 ### Resource limits
 
@@ -492,6 +505,9 @@ budget is checked before the manager is touched.
 | Maximum aggregate room state | 4,000,000 bytes | `ROOM_SNAPSHOT_MAX_BYTES` |
 | Maximum graph event | 16,000 bytes | `GRAPH_EVENT_MAX_BYTES` |
 | Graph updates | 10/s, burst 20 | `GRAPH_UPDATE_RATE_PER_SECOND`, `GRAPH_UPDATE_BURST` |
+| Admitted members per room | 100 | `ROOM_MAX_ADMITTED_MEMBERS` |
+| Concurrent sockets per account | 4 | `ROOM_MAX_SOCKETS_PER_ACCOUNT` |
+| Concurrent sockets per room | 200 | `ROOM_MAX_ROOM_SOCKETS` |
 | Sustained message rate | 30 per second | `WS_MESSAGE_RATE_PER_SECOND` |
 | Burst allowance | 60 messages | `WS_MESSAGE_BURST` |
 

@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { API_BASE_URL } from '../../services/api.ts'
 import {
   createRoomInvitation,
+  fetchCurrentRoomInvitation,
   fetchRoomInvitationStatus,
   revokeRoomInvitations,
   type InvitationStatus,
@@ -89,7 +90,14 @@ function InvitationDialog({
         if (!current()) return
         const next = await fetchRoomInvitationStatus(roomId)
         if (!current()) return
-        if (!isCurrent(next, links.get(roomId))) links.delete(roomId)
+        if (next.active && next.retrievable && !isCurrent(next, links.get(roomId))) {
+          const currentLink = await fetchCurrentRoomInvitation(roomId)
+          if (!current()) return
+          if (isCurrent(next, currentLink)) links.set(roomId, currentLink)
+          else links.delete(roomId)
+        } else if (!isCurrent(next, links.get(roomId))) {
+          links.delete(roomId)
+        }
         setNow(Date.now())
         setStatus(next)
         setError('')
@@ -253,7 +261,9 @@ function InvitationDialog({
               </div>
             </div>
           ) : live ? <p className="muted-copy">
-            The current link still works. Its address is only shown when it’s created.
+            {status?.retrievable === false
+              ? 'This older link still works until it expires, but its address cannot be shown again. Replace it to get a reusable link.'
+              : 'Loading the current link…'}
           </p> : null}
           {originNotice && !ended ? <p className="product-inline-note">{originNotice}</p> : null}
           <p className="muted-copy">

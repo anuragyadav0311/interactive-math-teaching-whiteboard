@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach } from 'vitest'
 import type { EquationObject } from '../types/board.ts'
 import type { GraphAnnotation } from '../types/graph.ts'
+import type { LessonScene } from './useLessonSync.ts'
+import {
+  cleanupRecoveryDrafts,
+  clearRecoveryDraft,
+  loadRecoveryDraft,
+  recoveryDraftKey,
+  saveRecoveryDraft,
+} from './recoveryDrafts.ts'
 import {
   buildLessonPayload,
   canPersistLesson,
@@ -451,6 +459,75 @@ describe('unload-time saves', () => {
       baseRevision: 0,
     })
     expect(canSendKeepalive(huge)).toBe(false)
+  })
+})
+
+describe('recovery drafts are scoped, bounded and expire (C-08/C-09)', () => {
+  const sceneOf = (id: string) => ({
+    elements: [{ id }],
+    equations: [],
+    graphs: [],
+    graphAnnotations: [],
+  })
+
+  let storage: Storage
+  beforeEach(() => {
+    const backing = new Map<string, string>()
+    storage = {
+      get length() {
+        return backing.size
+      },
+      key: (index: number) => Array.from(backing.keys())[index] ?? null,
+      getItem: (key: string) => backing.get(key) ?? null,
+      setItem: (key: string, value: string) => void backing.set(key, value),
+      removeItem: (key: string) => void backing.delete(key),
+      clear: () => backing.clear(),
+    } as Storage
+  })
+
+  it('round-trips a draft only for the owning account and room', () => {
+    expect(saveRecoveryDraft('host-1', 'ROOM-A', sceneOf('e1'), storage)).toBe(true)
+
+    expect(loadRecoveryDraft('host-1', 'ROOM-A', storage)?.scene.elements).toEqual([{ id: 'e1' }])
+    // Another account must never see it.
+    expect(loadRecoveryDraft('host-2', 'ROOM-A', storage)).toBeNull()
+    // Another room of the same account must never see it.
+    expect(loadRecoveryDraft('host-1', 'ROOM-B', storage)).toBeNull()
+  })
+
+  it('drops drafts past the 24 hour retention window', () => {
+    const savedAt = Date.now() - 25 * 60 * 60 * 1000
+    storage.setItem(
+      recoveryDraftKey('host-1', 'ROOM-A'),
+      JSON.stringify({ savedAt, roomCode: 'ROOM-A', scene: sceneOf('e1') }),
+    )
+    expect(loadRecoveryDraft('host-1', 'ROOM-A', storage)).toBeNull()
+    expect(storage.getItem(recoveryDraftKey('host-1', 'ROOM-A'))).toBeNull()
+  })
+
+  it('keeps only the newest drafts per owner during cleanup', () => {
+    const older = Date.now() - 60 * 60 * 1000
+    saveRecoveryDraft('host-1', 'ROOM-0', sceneOf('keep-oldest'), storage, older)
+    for (let index = 1; index <= 5; index += 1) {
+      saveRecoveryDraft('host-1', `ROOM-${index}`, sceneOf(`e${index}`), storage, older + index)
+    }
+    cleanupRecoveryDrafts('host-1', storage)
+    expect(loadRecoveryDraft('host-1', 'ROOM-0', storage)).toBeNull()
+    expect(loadRecoveryDraft('host-1', 'ROOM-5', storage)?.scene.elements).toEqual([{ id: 'e5' }])
+  })
+
+  it('clears on demand and refuses oversized payloads', () => {
+    expect(saveRecoveryDraft('host-1', 'ROOM-A', sceneOf('e1'), storage)).toBe(true)
+    clearRecoveryDraft('host-1', 'ROOM-A', storage)
+    expect(loadRecoveryDraft('host-1', 'ROOM-A', storage)).toBeNull()
+
+    const hugeScene = {
+      elements: [{ id: 'blob', data: 'x'.repeat(400_001) }],
+      equations: [],
+      graphs: [],
+      graphAnnotations: [],
+    } as unknown as LessonScene
+    expect(saveRecoveryDraft('host-1', 'ROOM-A', hugeScene, storage)).toBe(false)
   })
 })
 

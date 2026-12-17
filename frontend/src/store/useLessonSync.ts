@@ -7,7 +7,13 @@ import {
 import type { EquationObject } from '../types/board.ts'
 import type { AnyGraphSpec, AnyGraphAnnotation } from '../types/graph.ts'
 import type { LessonRecord } from '../types/lesson.ts'
+import { SessionChangedError } from '../services/api.ts'
 import { LessonAutosave } from './lessonAutosave.ts'
+import {
+  clearRecoveryDraft,
+  loadRecoveryDraft,
+  saveRecoveryDraft,
+} from './recoveryDrafts.ts'
 import {
   buildLessonPayload,
   canSendKeepalive,
@@ -52,6 +58,8 @@ export type LessonLoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 export interface UseLessonSyncOptions {
   /** Room whose lesson is saved; `null` disables everything. */
   roomCode: string | null
+  /** Owner account id used to scope bounded local recovery drafts. */
+  draftOwnerId?: string | null
   /** Only an authenticated educator who owns the room may persist. */
   enabled: boolean
   getScene: () => LessonScene
@@ -106,7 +114,8 @@ export interface LessonSync {
   loadStatus: LessonLoadStatus
   loadError: string
   retryLoad: () => void
-  saveNow: () => Promise<void>
+  /** Force a save attempt; resolves true only when the server confirmed it. */
+  saveNow: () => Promise<boolean>
   /** Replace the board with the stored copy. Caller must confirm first. */
   reloadSaved: () => Promise<void>
   /** Keep this board and write over the newer stored copy. Caller confirms. */
@@ -120,6 +129,8 @@ export interface LessonSync {
   flush: () => Promise<LessonSaveState>
   /** Best-effort flush during page unload. */
   flushForExit: () => void
+  /** Persist a bounded user+room scoped recovery draft right now. */
+  persistDraftNow: () => boolean
   /** True while a just-restored board has not reached the live server yet. */
   shouldIgnoreEmptySnapshot: () => boolean
   /** Tell the hook a snapshot with content arrived, ending the guard. */
@@ -149,6 +160,7 @@ function describeError(error: unknown): string {
  */
 export function useLessonSync({
   roomCode,
+  draftOwnerId = null,
   enabled,
   getScene,
   signatureOf,
@@ -174,6 +186,8 @@ export function useLessonSync({
   const restoreGuardUntilRef = useRef(0)
   const enabledRef = useRef(enabled)
   const roomCodeRef = useRef(roomCode)
+  const draftOwnerIdRef = useRef(draftOwnerId)
+  const lastSaveConfirmedRef = useRef(false)
   const disposedRef = useRef(false)
   /** Bumped whenever the stored copy changes hands: room switch, reload, unmount. */
   const saveEpochRef = useRef(0)
@@ -205,6 +219,15 @@ export function useLessonSync({
   onMissingFilesRef.current = onMissingFiles
   enabledRef.current = enabled
   roomCodeRef.current = roomCode
+  draftOwnerIdRef.current = draftOwnerId
+
+  const persistDraftFor = useCallback((ownerId: string | null, code: string | null): boolean => {
+    if (!ownerId || !code || !enabledRef.current) return false
+    if (loadStatusRef.current !== 'ready') return false
+    const status = stateRef.current.status
+    if (status === 'saved' || status === 'loaded' || status === 'idle') return false
+    return saveRecoveryDraft(ownerId, code, getSceneRef.current())
+  }, [])
 
   const updateState = useCallback(
     (updater: (previous: LessonSaveState) => LessonSaveState) => {
@@ -312,8 +335,14 @@ export function useLessonSync({
       updateState((previous) =>
         markLessonSaved(previous, saved.revision, saved.updatedAt),
       )
+      const owner = draftOwnerIdRef.current
+      if (owner) clearRecoveryDraft(owner, code)
+      lastSaveConfirmedRef.current = true
     } catch (error) {
       if (disposedRef.current || roomCodeRef.current !== code || saveEpochRef.current !== epoch) return
+      lastSaveConfirmedRef.current = false
+      if (error instanceof SessionChangedError) return
+      persistDraftFor(draftOwnerIdRef.current, code)
       if (isLessonConflict(error)) {
         // Retrying the same payload can only produce another 409. Stop the
         // timer and let the user choose reload or overwrite.
@@ -357,6 +386,40 @@ export function useLessonSync({
           // No saved copy yet: the first change creates one from revision 0.
           baseRevisionRef.current = 0
           const liveScene = getSceneRef.current()
+          const owner = draftOwnerIdRef.current
+          const draft =
+            !hasLiveContentRef.current() && liveScene.graphs.length === 0 && owner
+              ? loadRecoveryDraft(owner, roomCode)
+              : null
+          if (draft) {
+            const recovered: LessonRecord = {
+              id: '',
+              roomId: '',
+              roomCode,
+              title: '',
+              schemaVersion: 1,
+              revision: 0,
+              archived: false,
+              elements: [...draft.scene.elements],
+              equations: [...draft.scene.equations],
+              graphs: [...draft.scene.graphs],
+              graphAnnotations: [...draft.scene.graphAnnotations],
+              notes: '',
+              missingFileIds: [],
+              createdAt: new Date(draft.savedAt).toISOString(),
+              updatedAt: null,
+            }
+            onRestoreRef.current(draft.scene, recovered)
+            updateState(markLessonPending)
+            autosave.schedule({
+              scene: draft.scene,
+              signature: signatureOfRef.current(draft.scene),
+            })
+            onNoticeRef.current?.('Recovered unsaved changes kept in this browser.')
+            loadStatusRef.current = 'ready'
+            setLoadStatus('ready')
+            return
+          }
           if (hasLiveContentRef.current() || liveScene.graphs.length > 0) {
             // The board already has content but nothing was ever saved: a
             // student drew before this page opened, or the first autosave never
@@ -397,6 +460,7 @@ export function useLessonSync({
         })
 
         if (decision === 'restore') {
+          if (draftOwnerIdRef.current) clearRecoveryDraft(draftOwnerIdRef.current, roomCode)
           // Adopt the signature before applying the scene: `onRestore` sets
           // React state, and the resulting render must not queue a save for
           // content the server already has.
@@ -486,6 +550,7 @@ export function useLessonSync({
         setLoadStatus('ready')
       } catch (error) {
         if (!active || disposedRef.current) return
+        if (error instanceof SessionChangedError) return
         loadStatusRef.current = 'error'
         setLoadStatus('error')
         setLoadError(describeError(error))
@@ -522,8 +587,10 @@ export function useLessonSync({
 
   const saveNow = useCallback(async () => {
     const scene = getSceneRef.current()
+    lastSaveConfirmedRef.current = false
     autosave.schedule({ scene, signature: signatureOfRef.current(scene), force: true })
     await autosave.flush()
+    return lastSaveConfirmedRef.current
   }, [autosave])
 
   const reloadSaved = useCallback(async () => {
@@ -531,6 +598,7 @@ export function useLessonSync({
     if (!code) return
     const lesson = await fetchRoomLesson(code)
     if (!lesson) {
+      if (draftOwnerIdRef.current) clearRecoveryDraft(draftOwnerIdRef.current, code)
       updateState(initialLessonSaveState)
       baseRevisionRef.current = 0
       lastSignatureRef.current = signatureOfRef.current(getSceneRef.current())
@@ -542,6 +610,7 @@ export function useLessonSync({
       graphs: lesson.graphs,
       graphAnnotations: lesson.graphAnnotations,
     }
+    if (draftOwnerIdRef.current) clearRecoveryDraft(draftOwnerIdRef.current, code)
     autosave.cancel()
     lastSignatureRef.current = signatureOfRef.current(scene)
     scheduledSignatureRef.current = null
@@ -575,6 +644,8 @@ export function useLessonSync({
     const signature = signatureOfRef.current(scene)
     if (signature === lastSignatureRef.current) return
 
+    // Keep a bounded owner+room draft in case the unload request never lands.
+    persistDraftFor(draftOwnerIdRef.current, code)
     const payload = buildLessonPayload({
       elements: scene.elements,
       equations: scene.equations,
@@ -589,7 +660,7 @@ export function useLessonSync({
     void saveRoomLesson(code, payload, { keepalive: true }).catch(() => {
       // Unload-time saves are best effort by definition.
     })
-  }, [])
+  }, [persistDraftFor])
 
   useEffect(() => {
     if (!enabled) return
@@ -607,21 +678,26 @@ export function useLessonSync({
       const status = stateRef.current.status
       if (status === 'idle' || status === 'loaded' || status === 'saved') return
       if (loadStatusRef.current !== 'ready') return
-      const scene = getSceneRef.current()
-      const payload = buildLessonPayload({
-        elements: scene.elements,
-        equations: scene.equations,
-        graphs: scene.graphs,
-        graphAnnotations: scene.graphAnnotations,
-        baseRevision: baseRevisionRef.current,
-      })
-      if (canSendKeepalive(payload)) return
+      persistDraftFor(draftOwnerIdRef.current, roomCodeRef.current)
+      // Even when a keepalive request is attempted, the browser can cancel it;
+      // ask before leaving while any change is unconfirmed.
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
-  }, [enabled])
+  }, [enabled, persistDraftFor])
+
+  useEffect(() => {
+    if (!enabled || !roomCode || !draftOwnerId) return
+    const code = roomCode
+    const owner = draftOwnerId
+    return () => {
+      // Room switch, sign-out and unmount all pass through here: retain the
+      // local board only under this owner's key until a save is confirmed.
+      persistDraftFor(owner, code)
+    }
+  }, [enabled, roomCode, draftOwnerId, persistDraftFor])
 
   const shouldIgnoreEmptySnapshot = useCallback(
     () =>
@@ -641,6 +717,11 @@ export function useLessonSync({
     setReloadToken((token) => token + 1)
   }, [])
 
+  const persistDraftNow = useCallback(
+    () => persistDraftFor(draftOwnerIdRef.current, roomCodeRef.current),
+    [persistDraftFor],
+  )
+
   return {
     state,
     loadStatus,
@@ -652,6 +733,7 @@ export function useLessonSync({
     notifyChange,
     flush,
     flushForExit,
+    persistDraftNow,
     shouldIgnoreEmptySnapshot,
     noteSnapshotContent,
   }

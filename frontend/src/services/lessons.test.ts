@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from './api.ts'
+import { ApiError, apiRequest } from './api.ts'
 import {
   LessonConflictError,
   fetchMyLessons,
@@ -238,5 +238,76 @@ describe('saveRoomLesson', () => {
     expect(error).toBeInstanceOf(Error)
     expect((error as Error).message).toContain('graph annotations')
     expect(captured).toHaveLength(0)
+  })
+})
+
+describe('apiRequest response reliability (C-11)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('reports a 200 HTML app-shell as a server configuration error, not data', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response('<!doctype html><html><body><div id="root"></div></body></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        }),
+      ),
+    )
+    await expect(apiRequest('/lessons')).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining('web page instead of an API response'),
+    })
+  })
+
+  it('rejects a malformed non-JSON success body instead of returning a partial value', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response('<not json', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      ),
+    )
+    await expect(apiRequest('/lessons')).rejects.toMatchObject({ status: 502 })
+  })
+
+  it('preserves 401, 403, 409, 429 and 5xx statuses on ApiError', async () => {
+    for (const status of [401, 403, 409, 429, 500, 503]) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          new Response(JSON.stringify({ detail: `status ${status}` }), {
+            status,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        ),
+      )
+      const error = await apiRequest('/lessons').catch((cause: unknown) => cause)
+      expect(error).toBeInstanceOf(ApiError)
+      expect((error as ApiError).status).toBe(status)
+      expect((error as ApiError).message).toBe(`status ${status}`)
+    }
+  })
+
+  it('aborts a stalled request at its deadline', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          )
+        })
+      }),
+    )
+    const pending = apiRequest('/lessons', { timeoutMs: 40 })
+    const outcome = pending.catch((cause: unknown) => cause)
+    await vi.advanceTimersByTimeAsync(50)
+    const error = await outcome
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(408)
   })
 })

@@ -314,11 +314,52 @@ def _canonical_element(element: dict[str, Any]) -> str:
     return json.dumps(element, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+def validate_changed_element_ids(
+    value: Any, elements: list[dict[str, Any]]
+) -> list[str] | None:
+    """Validate the optional element-aware change list a client declares.
+
+    `None` means the sender did not declare which elements it deliberately
+    edited (conservative: every differing stale element is a conflict).
+    """
+    if value is None:
+        return None
+    if not isinstance(value, list) or len(value) > limits.BOARD_MAX_ELEMENTS:
+        raise BoardSyncError(
+            "INVALID_PAYLOAD", "changedElementIds must be a bounded list of element ids."
+        )
+    incoming_ids = {element["id"] for element in elements}
+    declared: list[str] = []
+    seen: set[str] = set()
+    for item in value:
+        if not isinstance(item, str) or not item or len(item) > limits.BOARD_MAX_ID_CHARS:
+            raise BoardSyncError(
+                "INVALID_PAYLOAD", "changedElementIds must contain bounded element ids."
+            )
+        if item in seen:
+            continue
+        if item not in incoming_ids:
+            raise BoardSyncError(
+                "INVALID_PAYLOAD", "changedElementIds references an element not in the update."
+            )
+        seen.add(item)
+        declared.append(item)
+    return declared
+
+
 def merge_board_elements(
     current: list[dict[str, Any]],
     incoming: list[dict[str, Any]],
+    changed_ids: list[str] | None = None,
 ) -> BoardMergeOutcome:
-    """Merge incoming elements into the authoritative list without dropping edits."""
+    """Merge incoming elements into the authoritative list without dropping edits.
+
+    An incoming element that is older than the authoritative copy is only a
+    conflict when the sender declares it changed locally. Otherwise it is a
+    stale echo of a board copy the sender never edited (C-02): the authority
+    keeps its newer element and the sender's independent edits still merge.
+    """
+    declared = set(changed_ids) if changed_ids is not None else None
     merged: list[dict[str, Any]] = [dict(element) for element in current]
     by_id: dict[str, int] = {}
     for position, element in enumerate(merged):
@@ -349,14 +390,20 @@ def merge_board_elements(
             else:
                 unchanged_ids.append(element_id)
         elif incoming_key < existing_key:
-            conflict_ids.append(element_id)
+            if declared is None or element_id in declared:
+                conflict_ids.append(element_id)
+            else:
+                unchanged_ids.append(element_id)
         elif _canonical_element(existing) == _canonical_element(element):
             unchanged_ids.append(element_id)
         else:
             # Equal version/versionNonce but different content is an ambiguous
-            # same-element conflict; the authority keeps its copy and asks the
-            # sender to reconcile explicitly.
-            conflict_ids.append(element_id)
+            # same-element conflict only when the sender claims a local edit;
+            # otherwise the authority keeps its copy silently.
+            if declared is None or element_id in declared:
+                conflict_ids.append(element_id)
+            else:
+                unchanged_ids.append(element_id)
 
     if _all_have_index(merged):
         merged.sort(key=lambda item: str(item.get("index", "")))

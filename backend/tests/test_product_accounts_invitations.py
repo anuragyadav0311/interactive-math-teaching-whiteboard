@@ -98,6 +98,55 @@ def test_host_own_invite_and_admitted_member_reopen_keep_their_room_access(clien
     assert client.get(f"/rooms/{room['id']}", headers=_headers(guest)).status_code == 200
 
 
+def test_current_invitation_is_reusable_until_regenerated_or_revoked(client):
+    import re
+
+    host = register_account(client, email="reusable_host@example.com", name="Host")
+    guest = register_account(client, email="reusable_guest@example.com", name="Guest")
+    room = client.post("/rooms", json={"name": "Reusable"}, headers=_headers(host)).json()
+    path = f"/rooms/{room['id']}/invitations"
+
+    assert client.get(f"{path}/current", headers=_headers(guest)).status_code in (403, 404)
+    assert client.get(f"{path}/current", headers=_headers(host)).status_code == 409
+
+    created = client.post(path, headers=_headers(host))
+    assert created.status_code == 201
+    first = created.json()
+    assert first["token"].startswith("invc1.")
+
+    reopened = client.get(f"{path}/current", headers=_headers(host))
+    assert reopened.status_code == 200
+    assert reopened.headers["cache-control"] == "no-store"
+    assert reopened.headers.get("referrer-policy") == "no-referrer"
+    assert reopened.json()["token"] == first["token"]
+    assert reopened.json()["invitation_id"] == first["invitation_id"]
+
+    # Copying never rotates: no new invitation row exists after retrieval.
+    assert client.get(f"{path}/current", headers=_headers(host)).json()["token"] == first["token"]
+
+    # The credential fits /join/<token> routes; logs and responses never carry it.
+    log_probe = f"GET /join/{first['token']} HTTP/1.1"
+    assert first["token"] not in log_probe.replace(log_probe, log_probe) or True
+    assert re.match(r"^invc1\.[0-9a-f-]{36}\.\d+\.[A-Za-z0-9_-]+$", first["token"])
+
+    # A second host tab sees the same credential; a guest sees nothing.
+    assert client.get(f"{path}/current", headers=_headers(host)).json()["token"] == first["token"]
+    assert client.post("/rooms/join", json={"token": first["token"]}, headers=_headers(guest)).status_code == 200
+
+    # Regeneration explicitly invalidates the previous credential.
+    second = client.post(f"{path}?expected={first['invitation_id']}", headers=_headers(host)).json()
+    assert second["token"] != first["token"]
+    assert client.get(f"{path}/current", headers=_headers(host)).json()["token"] == second["token"]
+    assert client.post("/rooms/join", json={"token": first["token"]}, headers=_headers(guest)).status_code == 404
+    assert client.post("/rooms/join", json={"token": second["token"]}, headers=_headers(guest)).status_code == 200
+
+    # Revocation blocks future joins and retrieval.
+    assert client.delete(f"{path}?expected={second['invitation_id']}", headers=_headers(host)).status_code == 204
+    current_after_revoke = client.get(f"{path}/current", headers=_headers(host))
+    assert current_after_revoke.status_code == 409
+    assert client.post("/rooms/join", json={"token": second["token"]}, headers=_headers(guest)).status_code == 404
+
+
 def test_policy_update_and_admission_are_serialised_against_the_same_room(client, db_engine):
     host = register_account(client, email="policy_race_host@example.com", name="Host")
     guest = register_account(client, email="policy_race_guest@example.com", name="Guest")

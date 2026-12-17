@@ -93,3 +93,18 @@ def test_configure_logging_filters_uvicorn_handlers() -> None:
 def test_redaction_is_idempotent() -> None:
     once = redact("token=abc")
     assert redact(once) == once
+
+
+def test_invitation_credentials_are_redacted_from_page_paths_and_logs() -> None:
+    """M8.S2 C-10: /join/<token> reaches FastAPI access logs; the secret must not."""
+    import uuid
+
+    secret = f"invc1.{uuid.uuid4()}.1893456000.sig-{'a1b2c3d4' * 8}"
+    assert secret not in redact(f"GET /join/{secret} HTTP/1.1")
+    assert "invc1." not in redact(f'{{"invitePath": "/join/{secret}?source=email"}}')
+    token = f"invc1.{uuid.uuid4()}.1893456000.legacy-opaque-secret"
+    assert token not in redact(f"Referer: https://inkplot.example/join/{token}")
+
+    logger, stream = _capture("mathclass.test.join-path")
+    logger.info("404 Not Found: /join/%s", secret)
+    assert secret not in stream.getvalue()

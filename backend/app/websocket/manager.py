@@ -10,6 +10,8 @@ from typing import Any
 
 from fastapi import WebSocket, status
 
+from app.core import limits
+
 # How long one socket may take to accept a message before it is treated as a slow
 # consumer. Long enough for a real client on a poor connection, short enough that
 # a stalled one cannot become the room's latency.
@@ -164,6 +166,40 @@ class RoomConnectionManager:
         self._revoked_websockets.discard(websocket)
         self._rooms[room_id][user_id].add(websocket)
         self._abandoned_since.pop(room_id, None)
+
+    # --- Capacity -----------------------------------------------------------
+    #
+    # Resource-based limits (M8.S2 C-14/C-18). They gate new connections only:
+    # nothing here evicts an admitted participant, and lowering a limit leaves
+    # existing sockets alone.
+
+    def room_socket_count(self, room_id: str) -> int:
+        admitted = sum(
+            len(sockets) for sockets in self._rooms.get(room_id, {}).values()
+        )
+        waiting = sum(
+            len(sockets) for sockets in self._waiting.get(room_id, {}).values()
+        )
+        return admitted + waiting
+
+    def account_socket_count(self, room_id: str, user_id: str) -> int:
+        return len(self._rooms.get(room_id, {}).get(user_id, ())) + len(
+            self._waiting.get(room_id, {}).get(user_id, ())
+        )
+
+    def connection_refusal_reason(self, room_id: str, user_id: str) -> str | None:
+        if (
+            limits.ROOM_MAX_SOCKETS_PER_ACCOUNT > 0
+            and self.account_socket_count(room_id, user_id)
+            >= limits.ROOM_MAX_SOCKETS_PER_ACCOUNT
+        ):
+            return "Too many simultaneous connections for this account."
+        if (
+            limits.ROOM_MAX_ROOM_SOCKETS > 0
+            and self.room_socket_count(room_id) >= limits.ROOM_MAX_ROOM_SOCKETS
+        ):
+            return "The classroom is at connection capacity. Try again shortly."
+        return None
 
     async def connect_waiting(
         self, room_id: str, user_id: str, websocket: WebSocket
@@ -793,6 +829,38 @@ class RoomConnectionManager:
             self._graph_annotation_revisions.get(room_id, 0) + 1
         )
         return self._graph_annotation_revisions[room_id]
+
+    def clear_collaboration_state(self, room_id: str) -> dict[str, int]:
+        """Host-authoritative clear of every collaboration layer for one room.
+
+        The board revision advances once so the clear has a well-defined
+        revision boundary; graph and annotation collection revisions advance so
+        clients that reconnect see the cleared collection as newer. The board
+        operation ledger is kept so a retransmitted clear stays idempotent.
+        """
+        self._snapshots[room_id] = []
+        self._versions[room_id] = self._versions.get(room_id, 0) + 1
+        self._equations[room_id] = []
+        self._graphs[room_id] = []
+        self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
+        self._deleted_graph_ids.pop(room_id, None)
+        self._deleted_equation_ids.pop(room_id, None)
+        self._deleted_graph_by.pop(room_id, None)
+        self._deleted_equation_by.pop(room_id, None)
+        self._graph_operations.pop(room_id, None)
+        self._object_operations.pop(room_id, None)
+        self._graph_annotations[room_id] = []
+        self._removed_graph_annotations.pop(room_id, None)
+        self._graph_annotation_revisions[room_id] = (
+            self._graph_annotation_revisions.get(room_id, 0) + 1
+        )
+        self._annotation_operations.pop(room_id, None)
+        self._highlights.pop(room_id, None)
+        return {
+            "boardRevision": self._versions[room_id],
+            "graphRevision": self._graph_revisions[room_id],
+            "annotationRevision": self._graph_annotation_revisions[room_id],
+        }
 
     def clear_room(self, room_id: str) -> None:
         """Drop in-memory state for a room.

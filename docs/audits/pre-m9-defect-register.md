@@ -315,3 +315,14 @@ Pending, kept out of the fixed list:
   remain pending; Safari manual checks remain manual.
 - Final product naming is awaiting teacher approval; InkPlot branding and the existing
   landing-page preview image are unchanged in this batch.
+
+## M8.S2 — recoverable sessions, durable saves, reusable invitations and measured capacity
+
+| ID | Summary | Severity | Status | Batch | Verification |
+| --- | --- | --- | --- | --- | --- |
+| S2-C06 | After ten reconnect attempts a disconnected board offered no working recovery: Retry save re-sent over the dead socket; explicit Reconnect now opens a fresh authorized socket, waits for accepted room state and reconciles pending mutations; online/focus/visibility triggers are debounced and auth expiry routes to sign-in | High | Fixed | M8.S2 | `docs/audits/closure/m8-s2-recovery-invitations-capacity.md` §1 |
+| S2-C11 | API requests had no deadline, accepted HTML app shells or malformed JSON as typed data; `apiRequest` now aborts at 15 s (408), long operations opt in, and 401/403/409/429/5xx keep status on `ApiError` | High | Fixed | M8.S2 | Closure §2; `frontend/src/services/lessons.test.ts` |
+| S2-C07/08/09 | Leave navigated after 2.5 s regardless of save outcome; Upload my board reported success on queued frames; recovery now uses LeaveBoardDialog (stay/save/leave), 10 s BOARD_ACK gate for uploads, room+account generation guards and owner/room-scoped 24 h recovery drafts | High | Fixed | M8.S2 | Closure §3; `frontend/src/store/lessonPersistence.test.ts` |
+| S2-C10 | FastAPI-served `/join/<token>` page routes exposed invitation credentials to logs; host-only `GET /rooms/{id}/invitations/current` returns the same signed `invc1` credential (hash still stored server-side), path segments are redacted and `Referrer-Policy: no-referrer` is set | High | Fixed | M8.S2 | Closure §4–5; `test_product_accounts_invitations.py`, `test_log_redaction.py` |
+| S2-C14/C18 | Waiting entries could age out without notice and no admitted-member or socket cap existed; waiting expiry now sends `ADMISSION_DECISION EXPIRED`/close 4001 and blocks admission (410); `ROOM_MAX_ADMITTED_MEMBERS` (100) enforced atomically on admit-one/admit-all, socket caps (4/account, 200/room) close with `CONNECTION_CAPACITY`/1013; existing members grandfathered | High | Fixed | M8.S2 | Closure §6, §8; `test_waiting_room.py` |
+| S2-CAP | Measured collaboration load at 10/25/50 participants: 0 errors, p50 6.4–7.6 s, convergence gaps 0/175/1264 missing marks from whole-scene last-writer-wins under synthetic load (recorded, not repaired here) | Low | Measured | M8.S2 | Closure §8 |

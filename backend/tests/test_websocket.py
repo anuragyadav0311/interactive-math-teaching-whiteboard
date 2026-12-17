@@ -186,7 +186,9 @@ def test_realtime_board_sync_presence_and_permission_enforcement(
                 }
             )
             edu_update = _receive_until_type(edu_ws, "BOARD_UPDATE")
-            assert edu_update["payload"]["elements"] == student_elements
+            # C-01: an ordinary update merges per element instead of replacing
+            # the board, so the educator's element stays and the student's is added.
+            assert edu_update["payload"]["elements"] == sample_elements + student_elements
 
             # Educator revokes write -> subsequent student BOARD_UPDATE is rejected again
             revoke = client.patch(

@@ -7,7 +7,7 @@ import {
   type PrimaryTool,
 } from '../tools/drawingTools.ts'
 import type { GraphAnnotation } from '../types/graph.ts'
-import { viewportCoordsToSceneCoords, getSceneVersion } from '@excalidraw/excalidraw'
+import { viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import {
   useCallback,
@@ -27,6 +27,7 @@ import {
   SIDEBAR_DOCKED_MIN_WIDTH,
 } from '../components/Classroom/classroomChrome.ts'
 import { EndSessionDialog } from '../components/Classroom/EndSessionDialog.tsx'
+import { LeaveBoardDialog } from '../components/Classroom/LeaveBoardDialog.tsx'
 import { ExportBoardDialog } from '../components/Classroom/ExportBoardDialog.tsx'
 import { ClearBoardDialog } from '../components/Classroom/ClearBoardDialog.tsx'
 import { LessonSaveBanner } from '../components/Classroom/LessonSaveBanner.tsx'
@@ -43,11 +44,13 @@ import { InspectorDock, InspectorProvider } from '../components/Inspector/inspec
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
   WhiteboardSyncController,
+  sceneContentHash,
+  sceneFingerprint,
   type SceneElements,
 } from '../components/Whiteboard/whiteboardSync.ts'
 import { RouterLink } from '../router/Link.tsx'
 import { ROUTE_PATHS, navigateTo } from '../router/routes.ts'
-import { ApiError, SessionChangedError, getStoredAuthToken } from '../services/api.ts'
+import { ApiError, SessionChangedError, clearStoredAuthToken, getStoredAuthToken } from '../services/api.ts'
 import {
   ClassroomWebSocketClient,
   type HandRequest,
@@ -437,6 +440,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [cursors, setCursors] = useState<CursorMap>({})
   const [connectionStatus, setConnectionStatus] =
     useState<SocketConnectionStatus>('disconnected')
+  const [socketAuthRequired, setSocketAuthRequired] = useState(false)
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false)
+  const [leaveBusy, setLeaveBusy] = useState(false)
+  const [leaveError, setLeaveError] = useState('')
 
 
   const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null)
@@ -807,6 +814,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const storedLessonFilesRef = useRef<Set<string>>(new Set())
   const pendingLessonRestoreRef = useRef<LessonScene | null>(null)
+  const pendingClearRef = useRef<{
+    operationId: string
+    resolve: () => void
+    reject: (error: Error) => void
+    timer: number
+  } | null>(null)
+  const pendingBoardUploadRef = useRef<{
+    operationId: string
+    resolve: () => void
+    reject: (error: Error) => void
+    timer: number
+  } | null>(null)
+  const uploadPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map())
+  const roomIdentity = `${currentUser.id}:${activeRoomCode ?? ''}`
+  const roomIdentityRef = useRef(roomIdentity)
+  roomIdentityRef.current = roomIdentity
+  const previousRoomIdentityRef = useRef(roomIdentity)
 
   // Admitted participants can read the room's lesson images (B-08): delivery is
   // room-scoped, not owner-only, so a viewer's restored board renders instead of
@@ -828,6 +852,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       elements: readonly { type?: string; fileId?: unknown }[],
     ) => {
       if (!activeRoomCode || !canFetchLessonImages) return
+      const identity = roomIdentityRef.current
+      const code = activeRoomCode
       const present = api.getFiles()
       const missing = imageFileIds(elements).filter(
         (fileId) => !present[fileId] && !storedLessonFilesRef.current.has(fileId),
@@ -836,23 +862,35 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
       const loaded = []
       for (const fileId of missing) {
-        const file = await fetchLessonFile(activeRoomCode, fileId)
+        const file = await fetchLessonFile(code, fileId)
+        if (roomIdentityRef.current !== identity) return
         if (file) {
           storedLessonFilesRef.current.add(fileId)
           loaded.push(file)
         }
       }
+      if (roomIdentityRef.current !== identity) return
       if (loaded.length > 0) api.addFiles(loaded)
     },
     [activeRoomCode, canFetchLessonImages],
   )
+
+  useEffect(() => {
+    // Room switch or account change: in-flight uploads/downloads from the old
+    // room must never mark files stored or hydrate into the new board.
+    const previous = previousRoomIdentityRef.current
+    previousRoomIdentityRef.current = roomIdentity
+    if (previous === roomIdentity) return
+    storedLessonFilesRef.current = new Set()
+    uploadPromisesRef.current = new Map()
+    pendingBoardUploadRef.current?.reject(new Error('The room changed.'))
+  }, [roomIdentity])
 
   // Staged image bytes (B-07/B-10): bytes are uploaded before/independently of
   // the manifest save, keyed by the immutable Excalidraw file id. In-flight
   // uploads are shared so a retry never duplicates a request, and a failed
   // upload stays out of `storedLessonFilesRef` so it can be retried without
   // another drawing edit.
-  const uploadPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map())
   const uploadLessonImage = useCallback(
     (fileId: string, dataURL?: string): Promise<boolean> => {
       if (!activeRoomCode || !canUploadLessonImages) return Promise.resolve(false)
@@ -862,14 +900,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const url =
         dataURL ?? excalidrawApiRef.current?.getFiles()?.[fileId]?.dataURL
       if (!url) return Promise.resolve(false)
+      const identity = roomIdentityRef.current
       const task = uploadLessonFile(activeRoomCode, fileId, url)
         .then(() => {
+          if (roomIdentityRef.current !== identity) return false
           storedLessonFilesRef.current.add(fileId)
           return true
         })
         .catch(() => false)
         .finally(() => {
-          uploadPromisesRef.current.delete(fileId)
+          if (roomIdentityRef.current === identity) {
+            uploadPromisesRef.current.delete(fileId)
+          }
         })
       uploadPromisesRef.current.set(fileId, task)
       return task
@@ -877,14 +919,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     [activeRoomCode, canUploadLessonImages],
   )
 
-  const uploadSceneImages = useCallback(() => {
-    if (!canUploadLessonImages) return
+  const uploadSceneImages = useCallback((): Promise<boolean> => {
+    if (!canUploadLessonImages) return Promise.resolve(false)
     const files = Object.values(excalidrawApiRef.current?.getFiles() ?? {})
-    for (const file of files) {
-      if (file.dataURL && !storedLessonFilesRef.current.has(file.id)) {
-        void uploadLessonImage(file.id, file.dataURL)
-      }
-    }
+    const tasks = files
+      .filter((file) => Boolean(file.dataURL) && !storedLessonFilesRef.current.has(file.id))
+      .map((file) => uploadLessonImage(file.id, file.dataURL))
+    if (tasks.length === 0) return Promise.resolve(true)
+    return Promise.all(tasks).then((results) => results.every(Boolean))
   }, [canUploadLessonImages, uploadLessonImage])
 
   const handleMissingLessonFiles = useCallback(
@@ -1071,6 +1113,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const lessonSync = useLessonSync({
     roomCode: activeRoomCode,
+    draftOwnerId: currentUser.id || null,
     // Wait for the board to exist as well as the live snapshot: restoring into a
     // page whose Excalidraw has not mounted yet leaves the restore queued, and a
     // save taken before it lands would write an empty board over the lesson.
@@ -1083,7 +1126,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }),
     signatureOf: (scene) =>
       sceneSignature(
-        getSceneVersion(scene.elements as SceneElements),
+        sceneContentHash(scene.elements),
         scene.equations,
         scene.graphs,
         scene.graphAnnotations,
@@ -1121,6 +1164,53 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     lessonSyncRef.current = lessonSync
   }, [lessonSync])
   const { notifyChange: notifyLessonChange, flush: flushLesson } = lessonSync
+
+  /**
+   * Local half of a server-confirmed board clear (C-04). The server has
+   * already cleared every layer and advanced the revision; this resets every
+   * mirror before the scene write so the synchronous onChange saves the
+   * cleared lesson, and drops pending per-layer work so nothing resurrects.
+   */
+  const applyClearedCollaborationState = useCallback(
+    (revision: number) => {
+      const api = excalidrawApiRef.current
+      equationsRef.current = []
+      graphsRef.current = []
+      adoptAnnotations([])
+      publishedAnnotationIdsRef.current = new Set()
+      annotationHistory.current = new AnnotationHistory()
+      refreshAnnotationHistory((value) => value + 1)
+      pendingAnnotationActions.current.clear()
+      for (const pending of pendingGraphAcksRef.current.values()) {
+        window.clearTimeout(pending.timer)
+      }
+      pendingGraphAcksRef.current.clear()
+      graphHistoryRef.current = clearHistory()
+      lastCommittedGraphRef.current.clear()
+      syncGraphHistoryView()
+      syncController.applyAuthoritativeReset(api, [], revision)
+      api?.history.clear()
+      setEquations([])
+      setGraphs([])
+      setHighlightMap({})
+      setSelectedGraphId(null)
+      setIsEquationEditorOpen(false)
+      setEditingEquation(null)
+      setIsGraphEditorOpen(false)
+      setEditingGraphId(null)
+      setIsScene3DEditorOpen(false)
+      setEditingScene3DId(null)
+      setLocalViews({})
+      notifyLessonChange()
+    },
+    [
+      adoptAnnotations,
+      notifyLessonChange,
+      refreshAnnotationHistory,
+      syncController,
+      syncGraphHistoryView,
+    ],
+  )
 
   // End-session contract (B-06): a resolved promise from flush is not proof
   // that the lesson is durable. The room is frozen first (prepare), then the
@@ -1314,7 +1404,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const client = new ClassroomWebSocketClient(roomCode, token, {
       onStatusChange: (nextStatus) => {
         setConnectionStatus(nextStatus)
+        if (nextStatus === 'connected') setSocketAuthRequired(false)
       },
+      onAuthRequired: () => setSocketAuthRequired(true),
       onEvent: (event) => {
         if (event.type === 'WAITING_STATUS') {
           return
@@ -1469,28 +1561,73 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'BOARD_CLEARED') {
+          const revision =
+            typeof event.payload?.boardRevision === 'number'
+              ? event.payload.boardRevision
+              : typeof event.payload?.version === 'number'
+                ? event.payload.version
+                : -1
+          applyClearedCollaborationState(revision)
+          notify('The host cleared the board.', 'recovered')
+          return
+        }
+
         if (event.type === 'BOARD_UPDATE') {
-          if (event.senderId !== currentUser.id) {
-            syncController.applyRemoteElements(
-              excalidrawApiRef.current,
-              event.payload.elements,
-              {
-                live: true,
-                serverVersion: event.payload.boardRevision ?? event.payload.version,
-              },
+          // The server excludes the sending socket, so a frame carrying this
+          // user's id is another tab/window of the same account and must be
+          // applied too (C-03).
+          syncController.applyRemoteElements(
+            excalidrawApiRef.current,
+            event.payload.elements,
+            {
+              live: true,
+              serverVersion: event.payload.boardRevision ?? event.payload.version,
+            },
+          )
+          const liveApi = excalidrawApiRef.current
+          if (liveApi) {
+            void hydrateLessonFiles(
+              liveApi,
+              event.payload.elements as readonly { type?: string; fileId?: unknown }[],
             )
-            const liveApi = excalidrawApiRef.current
-            if (liveApi) {
-              void hydrateLessonFiles(
-                liveApi,
-                event.payload.elements as readonly { type?: string; fileId?: unknown }[],
-              )
-            }
           }
           return
         }
 
         if (event.type === 'BOARD_ACK') {
+          if (event.payload?.mode === 'clear') {
+            const pending = pendingClearRef.current
+            if (pending && pending.operationId === event.payload.operationId) {
+              window.clearTimeout(pending.timer)
+              pendingClearRef.current = null
+              const revision =
+                typeof event.payload.boardRevision === 'number'
+                  ? event.payload.boardRevision
+                  : typeof event.payload.version === 'number'
+                    ? event.payload.version
+                    : -1
+              if (event.payload.applied === false) {
+                pending.reject(
+                  new Error('The room rejected the clear. Nothing was removed.'),
+                )
+              } else {
+                applyClearedCollaborationState(revision)
+                pending.resolve()
+              }
+            }
+            return
+          }
+          const upload = pendingBoardUploadRef.current
+          if (upload && upload.operationId === event.payload.operationId) {
+            window.clearTimeout(upload.timer)
+            pendingBoardUploadRef.current = null
+            if (event.payload.applied === false) {
+              upload.reject(new Error('The room rejected the board upload. Nothing was discarded.'))
+            } else {
+              upload.resolve()
+            }
+          }
           const outcome = syncController.handleBoardAck(
             excalidrawApiRef.current,
             event.payload,
@@ -1874,6 +2011,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             publishedAnnotationIdsRef.current.delete(event.payload.annotationId)
             client.requestSnapshot()
           }
+          if (
+            pendingClearRef.current &&
+            typeof event.payload?.operationId === 'string' &&
+            pendingClearRef.current.operationId === event.payload.operationId
+          ) {
+            const pending = pendingClearRef.current
+            pendingClearRef.current = null
+            window.clearTimeout(pending.timer)
+            pending.reject(
+              new Error(
+                event.payload.message || 'The room rejected the clear. Nothing was removed.',
+              ),
+            )
+            return
+          }
           const boardOperationId =
             typeof event.payload.operationId === 'string' &&
             typeof event.payload.boardRevision === 'number'
@@ -2157,7 +2309,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // of leaving edits on screen that will never be shared or saved.
       if ((!canViewerWrite || endingByName) && !syncController.isApplyingRemoteNow) {
         const accepted = syncController.getAcceptedElements()
-        if (getSceneVersion(elements) !== getSceneVersion(accepted)) {
+        if (sceneFingerprint(elements) !== sceneFingerprint(accepted)) {
           syncController.forceApply(excalidrawApiRef.current, accepted)
           return
         }
@@ -3376,30 +3528,103 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     notify('Reloaded the board from the server.', 'recovered')
   }
 
-  const handleUploadLocalBoard = () => {
+  const handleUploadLocalBoard = useCallback(async () => {
     const api = excalidrawApiRef.current
-    if (!api || !wsClientRef.current || !canViewerWrite) return
-    syncController.requestReplacement(
+    const client = wsClientRef.current
+    if (!api || !client || !canViewerWrite) return
+    if (connectionStatus !== 'connected') {
+      notify('Reconnect to the room before uploading this board.', 'rejected')
+      return
+    }
+    const identity = roomIdentityRef.current
+    const imagesOk = await uploadSceneImages()
+    if (roomIdentityRef.current !== identity) return
+    if (!imagesOk) {
+      notify(
+        'Some board images could not be uploaded. Nothing was discarded; retry when connected.',
+        'rejected',
+      )
+      return
+    }
+    if (!wsClientRef.current || wsClientRef.current !== client) return
+
+    let sent = false
+    const mutation = syncController.requestReplacement(
       api.getSceneElementsIncludingDeleted(),
       desync?.serverVersion ?? Math.max(syncController.getAcceptedRevision(), 0),
       (elementsToSend, meta) => {
-        wsClientRef.current?.sendBoardUpdate([...elementsToSend], meta)
+        if (wsClientRef.current?.sendBoardUpdate([...elementsToSend], meta)) sent = true
       },
       'restore',
     )
-    // The live equation list is process-local too: recovery has to re-publish it
-    // or the room stays equation-less after a restart.
-    for (const equation of equationsRef.current) {
-      wsClientRef.current.sendEquationCreated(equation)
+    if (!sent) {
+      notify('Reconnect to the room before uploading this board.', 'rejected')
+      return
     }
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(() => {
+          if (pendingBoardUploadRef.current?.operationId === mutation.operationId) {
+            pendingBoardUploadRef.current = null
+          }
+          reject(new Error('The room did not confirm the board upload in time.'))
+        }, 10_000)
+        pendingBoardUploadRef.current = {
+          operationId: mutation.operationId,
+          resolve,
+          reject,
+          timer,
+        }
+      })
+    } catch (cause) {
+      if (roomIdentityRef.current !== identity) return
+      notify(
+        cause instanceof Error
+          ? cause.message
+          : 'The room did not confirm the board upload.',
+        'rejected',
+      )
+      return
+    }
+    if (roomIdentityRef.current !== identity) return
+    // Re-publish live content only after the native board replacement is
+    // acknowledged; local state stays intact on any failure.
+    for (const equation of equationsRef.current) {
+      wsClientRef.current?.sendEquationCreated(equation)
+    }
+    publishGraphs(graphsRef.current)
+    publishAnnotations(graphAnnotationsRef.current)
     setDesync(null)
     notify('Uploaded this board to the room.', 'recovered')
-  }
+  }, [
+    canViewerWrite,
+    connectionStatus,
+    desync?.serverVersion,
+    notify,
+    publishAnnotations,
+    publishGraphs,
+    uploadSceneImages,
+  ])
 
   const handleRetrySync = () => {
     wsClientRef.current?.requestSnapshot()
     notify('Requested a fresh snapshot from the server.')
   }
+
+  const handleReconnect = useCallback(() => {
+    const client = wsClientRef.current
+    if (!client) return
+    if (!client.reconnectNow()) {
+      setSocketAuthRequired(true)
+      return
+    }
+    notify('Reconnecting to the room with a fresh session…', 'status')
+  }, [notify])
+
+  const handleSignInAgain = useCallback(() => {
+    wsClientRef.current?.disconnect()
+    clearStoredAuthToken()
+  }, [])
 
   /**
    * Deliberate navigation: give the pending save a bounded chance to land
@@ -3407,12 +3632,48 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * dead server, so the wait is capped.
    */
   const handleLeaveRoom = useCallback(async () => {
-    await Promise.race([
-      flushLesson(),
-      new Promise((resolve) => setTimeout(resolve, 2500)),
+    const settled = await Promise.race([
+      flushLesson().then(() => true),
+      new Promise<false>((resolve) => setTimeout(() => resolve(false), 2500)),
     ])
+    if (!settled || !lessonMatchesSavedCopy(lessonSync.state)) {
+      setLeaveError('')
+      setLeaveDialogOpen(true)
+      return
+    }
     navigateTo(ROUTE_PATHS.dashboard)
-  }, [flushLesson])
+  }, [flushLesson, lessonSync.state])
+
+  const handleSaveAndLeave = useCallback(async () => {
+    setLeaveBusy(true)
+    setLeaveError('')
+    try {
+      const confirmed = await Promise.race([
+        lessonSync.saveNow(),
+        new Promise<false>((resolve) => setTimeout(() => resolve(false), 8000)),
+      ])
+      if (!confirmed) {
+        setLeaveError(
+          'The save did not complete. Your changes are still on this board; retry, stay, or leave without saving to keep a recovery draft.',
+        )
+        return
+      }
+      setLeaveDialogOpen(false)
+      navigateTo(ROUTE_PATHS.dashboard)
+    } catch {
+      setLeaveError(
+        'The save did not complete. Your changes are still on this board; retry, stay, or leave without saving.',
+      )
+    } finally {
+      setLeaveBusy(false)
+    }
+  }, [lessonSync])
+
+  const handleLeaveWithoutSaving = useCallback(() => {
+    lessonSync.persistDraftNow()
+    setLeaveDialogOpen(false)
+    navigateTo(ROUTE_PATHS.dashboard)
+  }, [lessonSync])
 
   // Read at render time and carried into the export callback as a dependency:
   // reading `lessonSync.state` inside the callback without listing it would
@@ -3450,88 +3711,44 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }, [])
 
   const handleClearBoard = useCallback(async () => {
+    if (!isHostView) {
+      throw new Error('Only the host can clear this board.')
+    }
     if (!canViewerWrite) {
       throw new Error('You do not have permission to clear this board.')
     }
-    if (connectionStatus !== 'connected') {
+    if (connectionStatus !== 'connected' || !wsClientRef.current) {
       throw new Error('Reconnect to the room before clearing the board so everyone stays in sync.')
     }
     const api = excalidrawApiRef.current
     if (!api) {
       throw new Error('The board is still loading. Try again in a moment.')
     }
-    const nativeElements = api.getSceneElementsIncludingDeleted()
-    const hasLiveNative = nativeElements.some((element) => !element.isDeleted)
-    if (hasLiveNative) {
-      // Bump the version and keep tombstones so the ordinary scene-sync path
-      // replicates the deletion to every collaborator like any other edit.
-      const cleared = nativeElements.map((element) =>
-        element.isDeleted
-          ? element
-          : {
-              ...element,
-              isDeleted: true,
-              version: element.version + 1,
-              versionNonce: Math.floor(Math.random() * 0x7fffffff),
-            },
-      )
-      api.updateScene({
-        elements: cleared,
-        appState: { selectedElementIds: {} },
-      })
-    }
-    api.history.clear()
-
-    // Highlights are a separate durable layer; clear the whole room's marks too.
-    setHighlightMap({})
-    if (isAuthenticated && wsClientRef.current) {
-      wsClientRef.current.sendClearAllHighlights()
-    }
-
-    const currentEquations = equationsRef.current
-    for (const equation of currentEquations) {
-      wsClientRef.current?.sendObjectDeleted(equation.id)
-    }
-    equationsRef.current = []
-    setEquations([])
-
-    const currentGraphs = graphsRef.current
-    for (const graph of currentGraphs) {
-      if (isAuthenticated) {
-        sendTrackedGraphDeleted(graph.id, graphRevisionOf(graph))
-      }
-    }
-    graphsRef.current = []
-    setGraphs([])
-    graphHistoryRef.current = clearHistory()
-    lastCommittedGraphRef.current.clear()
-    syncGraphHistoryView()
-
-    // Deleting graphs cascades annotations on the server; clear the local
-    // mirror and its undo stack immediately so nothing can be restored.
-    adoptAnnotations([])
-    publishAnnotations([])
-    annotationHistory.current = new AnnotationHistory()
-
-    setSelectedGraphId(null)
-    setIsEquationEditorOpen(false)
-    setEditingEquation(null)
-    setIsGraphEditorOpen(false)
-    setEditingGraphId(null)
-    setIsScene3DEditorOpen(false)
-    setEditingScene3DId(null)
-    setLocalViews({})
+    const operationId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `clear-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+    const baseRevision = Math.max(syncController.getAcceptedRevision(), 0)
+    // One authoritative host operation: the server clears every layer, broadcasts
+    // it, and only then is the local state reset and success announced.
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        if (pendingClearRef.current?.operationId === operationId) {
+          pendingClearRef.current = null
+          reject(new Error('The room did not confirm the clear. Nothing was removed.'))
+        }
+      }, 12_000)
+      pendingClearRef.current = { operationId, resolve, reject, timer }
+      wsClientRef.current?.sendBoardClear(operationId, baseRevision)
+    })
     setIsClearBoardOpen(false)
     notify('Cleared the board for everyone in the room.', 'recovered')
   }, [
     canViewerWrite,
     connectionStatus,
-    isAuthenticated,
-    adoptAnnotations,
-    publishAnnotations,
+    isHostView,
     notify,
-    syncGraphHistoryView,
-    sendTrackedGraphDeleted,
+    syncController,
   ])
 
   const handleExportLesson = useCallback(
@@ -3944,6 +4161,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         onToggleSidebar={toggleSidebar}
         onInvite={() => setIsShareOpen(true)}
         onLeaveRoom={() => void handleLeaveRoom()}
+        onReconnect={handleReconnect}
+        authRequired={socketAuthRequired}
+        onSignInAgain={handleSignInAgain}
         lessonSave={
           canPersist && lessonSync.loadStatus === 'ready'
             ? { state: lessonSync.state, onSaveNow: () => void lessonSync.saveNow() }
@@ -4128,9 +4348,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onOpenExport={() => setIsExportOpen(true)}
             canExportBoard={canPersist}
             onRequestClearBoard={() => {
-              if (canViewerWrite && connectionStatus === 'connected') setIsClearBoardOpen(true)
+              if (isHostView && connectionStatus === 'connected') setIsClearBoardOpen(true)
             }}
-            canClearBoard={canViewerWrite && connectionStatus === 'connected'}
+            canClearBoard={isHostView && connectionStatus === 'connected'}
           />
           <ToolInspector
             tool={tool}
@@ -4249,6 +4469,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         ) : null}
       </div>
 
+      <LeaveBoardDialog
+        open={leaveDialogOpen}
+        busy={leaveBusy}
+        error={leaveError}
+        onStay={() => {
+          setLeaveDialogOpen(false)
+          setLeaveError('')
+        }}
+        onSaveAndLeave={() => void handleSaveAndLeave()}
+        onLeaveWithoutSaving={handleLeaveWithoutSaving}
+      />
+
       <ShareRoomDialog
         room={room}
         open={isShareOpen}
@@ -4274,13 +4506,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           annotations: graphAnnotations.length,
         }}
         collaboratorCount={Math.max(1, room.members.length)}
-        canConfirm={canViewerWrite && connectionStatus === 'connected'}
+        canConfirm={isHostView && canViewerWrite && connectionStatus === 'connected'}
         unavailableReason={
           connectionStatus !== 'connected'
             ? 'Reconnect to the room before clearing the board.'
-            : !canViewerWrite
-              ? 'Only participants with write permission can clear the board.'
-              : null
+            : !isHostView
+              ? 'Only the host can clear the board for the room.'
+              : !canViewerWrite
+                ? 'You do not have permission to clear this board.'
+                : null
         }
         onCancel={() => setIsClearBoardOpen(false)}
         onConfirm={handleClearBoard}

@@ -88,6 +88,9 @@ class InvitationStatusResponse(BaseModel):
     invitation_id: str | None = None
     expires_at: datetime | None = None
     revoked_at: datetime | None = None
+    # New credentials are reproducible by the host for their lifetime. Links
+    # issued before that format remain joinable but cannot be read back.
+    retrievable: bool = False
 
 
 class RoomMemberResponse(BaseModel):

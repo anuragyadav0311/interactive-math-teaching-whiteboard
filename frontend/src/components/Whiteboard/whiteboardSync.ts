@@ -1,6 +1,5 @@
 import {
   CaptureUpdateAction,
-  getSceneVersion,
   reconcileElements,
 } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -40,6 +39,8 @@ export interface BoardMutationMeta {
   mode?: 'merge' | 'replace'
   kind?: 'edit' | 'reconnect' | 'restore'
   retransmit?: boolean
+  /** Element ids this client deliberately changed since its accepted scene. */
+  changedElementIds?: string[]
 }
 
 export interface BoardMutation {
@@ -48,7 +49,8 @@ export interface BoardMutation {
   mode: 'merge' | 'replace'
   kind: 'edit' | 'reconnect' | 'restore'
   elements: SceneElements
-  sceneVersion: number
+  fingerprint: string
+  changedElementIds: string[]
 }
 
 export interface BoardAckPayload {
@@ -114,6 +116,88 @@ function versionNumber(element: unknown): number {
 function elementId(element: unknown): string | null {
   const record = element as { id?: unknown }
   return typeof record?.id === 'string' ? record.id : null
+}
+
+function boundedNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(value * 1000) / 1000
+    : 0
+}
+
+/**
+ * Content- and element-aware identity of one scene element.
+ *
+ * `getSceneVersion` sums element versions, so a move of one element can be
+ * cancelled out by an unrelated version bump elsewhere (or by a remote update
+ * that lands between queueing and flushing) and the change is suppressed.
+ * This fingerprint is computed per element and includes the mutation markers
+ * Excalidraw bumps on every edit plus geometry, so transforms that only move
+ * x/y (and style fields) are always detected.
+ */
+export function elementFingerprint(element: unknown): string {
+  const record = (element ?? {}) as Record<string, unknown>
+  const id = typeof record.id === 'string' ? record.id : ''
+  const version = boundedNumber(record.version)
+  const nonce = boundedNumber(record.versionNonce)
+  const deleted = record.isDeleted ? 1 : 0
+  const geometry = [
+    record.x,
+    record.y,
+    record.width,
+    record.height,
+    record.angle,
+    record.opacity,
+    record.strokeColor,
+    record.backgroundColor,
+    record.fillStyle,
+    record.strokeStyle,
+    record.roughness,
+    record.strokeWidth,
+    record.fontSize,
+    record.points ? (record.points as unknown[]).length : 0,
+    record.text ? String(record.text).length : 0,
+  ]
+    .map((value) =>
+      typeof value === 'string' ? value : boundedNumber(value),
+    )
+    .join(',')
+  return `${id}|${version}|${nonce}|${deleted}|${geometry}|${
+    typeof record.updated === 'number' ? record.updated : ''
+  }`
+}
+
+/** Collision-free fingerprint of the whole scene (order independent). */
+export function sceneFingerprint(elements: readonly unknown[]): string {
+  return elements.map(elementFingerprint).sort().join('\n')
+}
+
+/** Stable content hash (for snapshot equality checks, not ordering). */
+export function sceneContentHash(elements: readonly unknown[]): number {
+  const fingerprint = sceneFingerprint(elements)
+  let hash = 5381
+  for (let index = 0; index < fingerprint.length; index += 1) {
+    hash = ((hash << 5) + hash + fingerprint.charCodeAt(index)) >>> 0
+  }
+  return hash
+}
+
+/** Ids whose element content differs between the local scene and a baseline. */
+export function changedElementIdsSince(
+  elements: readonly unknown[],
+  baseline: readonly unknown[],
+): string[] {
+  const baselineById = new Map<string, string>()
+  for (const element of baseline) {
+    const id = elementId(element)
+    if (id) baselineById.set(id, elementFingerprint(element))
+  }
+  const changed: string[] = []
+  for (const element of elements) {
+    const id = elementId(element)
+    if (!id) continue
+    if (baselineById.get(id) !== elementFingerprint(element)) changed.push(id)
+  }
+  return changed
 }
 
 /**
@@ -211,6 +295,14 @@ export class WhiteboardSyncController {
   private inflight: BoardMutation | null = null
   private conflict: BoardSyncConflict | null = null
   private lastEmit: EmitMutation | null = null
+  /**
+   * Element ids this client deliberately mutated since the accepted scene.
+   * Remote writes never enter this set, so a stale copy that merely differs
+   * from a newer accepted element is never promoted over it (C-02).
+   */
+  private locallyMutatedIds = new Set<string>()
+  /** Last scene frame observed locally, used to detect genuine local edits. */
+  private lastObservedElements: SceneElements = []
 
   /**
    * Apply an authoritative snapshot when it is safe to do so.
@@ -253,9 +345,9 @@ export class WhiteboardSyncController {
       },
       {
         localCount: localElements.length,
-        localSceneVersion: getSceneVersion(localElements),
+        localSceneVersion: sceneContentHash(localElements),
         incomingCount: elements.length,
-        incomingSceneVersion: getSceneVersion(elements),
+        incomingSceneVersion: sceneContentHash(elements),
         serverVersion: options.serverVersion ?? this.lastAcceptedRevision,
         stateLost: Boolean(options.stateLost),
         epoch: options.epoch,
@@ -327,6 +419,7 @@ export class WhiteboardSyncController {
     }
     this.writeScene(api, reconciled)
     this.acceptedElements = remote
+    this.pruneLocallyMutated(reconciled)
     if (serverVersion !== undefined && serverVersion >= 0) {
       this.lastAcceptedRevision = Math.max(this.lastAcceptedRevision, serverVersion)
       this.lastAppliedServerVersion = Math.max(this.lastAppliedServerVersion, serverVersion)
@@ -374,6 +467,7 @@ export class WhiteboardSyncController {
     }
     this.writeScene(api, reconciled)
     this.acceptedElements = remote
+    this.pruneLocallyMutated(reconciled)
     if (serverVersion !== undefined && serverVersion >= 0) {
       this.lastAcceptedRevision = Math.max(this.lastAcceptedRevision, serverVersion)
       this.lastAppliedServerVersion = Math.max(this.lastAppliedServerVersion, serverVersion)
@@ -390,6 +484,10 @@ export class WhiteboardSyncController {
 
   private writeScene(api: ExcalidrawImperativeAPI, elements: SceneElements): void {
     this.isApplyingRemote = true
+    // Excalidraw emits onChange asynchronously after updateScene, possibly
+    // after isApplyingRemote has been cleared. Recording the written frame as
+    // the observed frame keeps that echo from looking like a local mutation.
+    this.lastObservedElements = elements
     try {
       api.updateScene({
         elements,
@@ -399,6 +497,53 @@ export class WhiteboardSyncController {
       window.setTimeout(() => {
         this.isApplyingRemote = false
       }, 0)
+    }
+  }
+
+  private noteLocalFrame(elements: SceneElements): void {
+    const previous = new Map<string, string>()
+    for (const element of this.lastObservedElements) {
+      const id = elementId(element)
+      if (id) previous.set(id, elementFingerprint(element))
+    }
+    for (const element of elements) {
+      const id = elementId(element)
+      if (!id) continue
+      if (previous.get(id) !== elementFingerprint(element)) {
+        this.locallyMutatedIds.add(id)
+      }
+    }
+    this.lastObservedElements = elements
+  }
+
+  private acceptedById(): Map<string, unknown> {
+    const map = new Map<string, unknown>()
+    for (const element of this.acceptedElements) {
+      const id = elementId(element)
+      if (id) map.set(id, element)
+    }
+    return map
+  }
+
+  private pruneLocallyMutated(localElements: readonly unknown[]): void {
+    if (this.locallyMutatedIds.size === 0) return
+    const localById = new Map<string, string>()
+    for (const element of localElements) {
+      const id = elementId(element)
+      if (id) localById.set(id, elementFingerprint(element))
+    }
+    const accepted = this.acceptedById()
+    for (const id of [...this.locallyMutatedIds]) {
+      const acceptedElement = accepted.get(id)
+      const localFingerprint = localById.get(id)
+      if (!acceptedElement && localFingerprint === undefined) {
+        this.locallyMutatedIds.delete(id)
+      } else if (
+        acceptedElement !== undefined &&
+        localFingerprint === elementFingerprint(acceptedElement)
+      ) {
+        this.locallyMutatedIds.delete(id)
+      }
     }
   }
 
@@ -416,6 +561,7 @@ export class WhiteboardSyncController {
     if (!api) return
     const elements = snapshotScene(rawElements)
     this.acceptedElements = elements
+    this.locallyMutatedIds.clear()
     if (serverVersion !== undefined) {
       this.lastAppliedServerVersion = serverVersion
       this.lastAcceptedRevision = Math.max(this.lastAcceptedRevision, serverVersion)
@@ -445,6 +591,33 @@ export class WhiteboardSyncController {
     return this.inflight
   }
 
+  /**
+   * Apply an authoritative whole-board reset (host clear or BOARD_CLEARED).
+   * Drops any queued/inflight local mutation so it cannot resurrect content
+   * that the server just cleared.
+   */
+  applyAuthoritativeReset(
+    api: ExcalidrawImperativeAPI | null,
+    rawElements: readonly unknown[],
+    serverVersion: number,
+  ): void {
+    if (this.pendingTimer !== null) {
+      window.clearTimeout(this.pendingTimer)
+      this.pendingTimer = null
+    }
+    this.pendingElements = null
+    this.pendingEmit = null
+    this.inflight = null
+    this.conflict = null
+    this.locallyMutatedIds.clear()
+    const elements = snapshotScene(rawElements)
+    this.acceptedElements = elements
+    this.lastAcceptedRevision = Math.max(this.lastAcceptedRevision, serverVersion)
+    this.lastAppliedServerVersion = Math.max(this.lastAppliedServerVersion, serverVersion)
+    this.lastSeenSnapshotRevision = Math.max(this.lastSeenSnapshotRevision, serverVersion)
+    if (api) this.writeScene(api, elements)
+  }
+
   getConflict(): BoardSyncConflict | null {
     return this.conflict
   }
@@ -464,19 +637,19 @@ export class WhiteboardSyncController {
     throttleMs = 60,
   ): void {
     if (!canWrite || this.isApplyingRemote) return
-    const version = getSceneVersion(elements)
-    const baseline = getSceneVersion(this.acceptedElements)
-    if (version === baseline && !this.hasPendingLocalWork()) return
-    const sameAsPending =
+    // Record which elements this frame changed locally before any early return.
+    this.noteLocalFrame(elements)
+    const fingerprint = sceneFingerprint(elements)
+    if (fingerprint === sceneFingerprint(this.acceptedElements) && !this.hasPendingLocalWork()) {
+      return
+    }
+    if (
       this.pendingElements !== null &&
-      getSceneVersion(this.pendingElements) === version &&
-      elementJson(this.pendingElements) === elementJson(elements)
-    if (sameAsPending) return
-    const sameAsInflight =
-      this.inflight !== null &&
-      this.inflight.sceneVersion === version &&
-      elementJson(this.inflight.elements) === elementJson(elements)
-    if (sameAsInflight) return
+      sceneFingerprint(this.pendingElements) === fingerprint
+    ) {
+      return
+    }
+    if (this.inflight !== null && this.inflight.fingerprint === fingerprint) return
 
     this.pendingElements = elements
     this.pendingEmit = onEmit
@@ -495,9 +668,8 @@ export class WhiteboardSyncController {
     const emit = this.pendingEmit ?? this.lastEmit
     if (!rawLatest || !emit) return
     this.pendingElements = null
-    const version = getSceneVersion(rawLatest)
-    if (version === getSceneVersion(this.acceptedElements)) return
     const latest = this.rebaseLocalOverAccepted(rawLatest)
+    if (sceneFingerprint(latest) === sceneFingerprint(this.acceptedElements)) return
     this.emitMutation(latest, emit, {
       operationId: newOperationId(),
       baseRevision: Math.max(this.lastAcceptedRevision, 0),
@@ -507,30 +679,36 @@ export class WhiteboardSyncController {
   }
 
   /**
-   * Excalidraw undo restores an element's older snapshot version. A restored
-   * local state that differs from the accepted one is a new user mutation, so
-   * give it a version newer than the accepted element; otherwise the server's
-   * per-element version merge would reject the undo as stale.
+   * Reconcile a local candidate against the accepted scene before sending.
+   *
+   * - An element this client never touched (not in `locallyMutatedIds`) that
+   *   merely differs from a newer accepted version is stale: adopt the accepted
+   *   element instead of promoting old geometry above it (C-02).
+   * - A deliberate local edit or undo of a touched element that restored an
+   *   older Excalidraw version is promoted above the accepted version so the
+   *   server's per-element version merge accepts it.
    */
   private rebaseLocalOverAccepted(elements: SceneElements): SceneElements {
-    const acceptedById = new Map<string, unknown>()
-    for (const element of this.acceptedElements) {
-      const id = elementId(element)
-      if (id) acceptedById.set(id, element)
-    }
+    const acceptedById = this.acceptedById()
     return elements.map((element) => {
       const id = elementId(element)
       if (!id) return element
       const accepted = acceptedById.get(id)
       if (!accepted) return element
-      if (elementJson(accepted) === elementJson(element)) return element
+      if (elementJson(accepted) === elementJson(element)) {
+        this.locallyMutatedIds.delete(id)
+        return element
+      }
+      if (!this.locallyMutatedIds.has(id)) {
+        return accepted as never
+      }
       const acceptedVersion = versionNumber(accepted)
       const localVersion = versionNumber(element)
       if (localVersion > acceptedVersion) return element
       return {
         ...element,
         version: acceptedVersion + 1,
-        versionNonce: Math.floor(Math.random() * 0x7fffffff),
+        versionNonce: randomNonce(),
       } as never
     })
   }
@@ -540,13 +718,15 @@ export class WhiteboardSyncController {
     emit: EmitMutation,
     meta: { operationId: string; baseRevision: number; mode: 'merge' | 'replace'; kind: 'edit' | 'reconnect' | 'restore' },
   ): BoardMutation {
+    const changedElementIds = changedElementIdsSince(elements, this.acceptedElements)
     const mutation: BoardMutation = {
       operationId: meta.operationId,
       baseRevision: meta.baseRevision,
       mode: meta.mode,
       kind: meta.kind,
       elements,
-      sceneVersion: getSceneVersion(elements),
+      fingerprint: sceneFingerprint(elements),
+      changedElementIds,
     }
     this.inflight = mutation
     this.lastEmit = emit
@@ -555,6 +735,7 @@ export class WhiteboardSyncController {
       baseRevision: meta.baseRevision,
       mode: meta.mode,
       kind: meta.kind,
+      changedElementIds,
     })
     return mutation
   }
@@ -575,6 +756,7 @@ export class WhiteboardSyncController {
         mode: mutation.mode,
         kind: mutation.kind === 'edit' ? 'reconnect' : mutation.kind,
         retransmit: true,
+        changedElementIds: mutation.changedElementIds,
       })
       return true
     }
@@ -652,12 +834,21 @@ export class WhiteboardSyncController {
     if (this.conflict && this.conflict.kind === 'conflict') {
       this.conflict = null
     }
+    let localAfterAck: readonly unknown[] = []
     if (api) {
       const local = api.getSceneElementsIncludingDeleted()
       const reconciled = reconcileWithLibrary(api, local, serverElements)
       this.writeScene(api, reconciled)
+      localAfterAck = reconciled
     }
     this.acceptedElements = serverElements
+    this.pruneLocallyMutated(
+      localAfterAck.length > 0
+        ? localAfterAck
+        : api
+          ? api.getSceneElementsIncludingDeleted()
+          : serverElements,
+    )
 
     // Changes made while the ack was outstanding are sent next, with the new
     // base revision and a fresh operation id.
@@ -665,13 +856,21 @@ export class WhiteboardSyncController {
     this.pendingElements = null
     const send = emit ?? this.lastEmit
     if (queued && send && this.conflict === null) {
-      if (getSceneVersion(queued) !== getSceneVersion(this.acceptedElements)) {
-        this.emitMutation(queued, send, {
+      const latest = this.rebaseLocalOverAccepted(queued)
+      if (sceneFingerprint(latest) !== sceneFingerprint(this.acceptedElements)) {
+        this.emitMutation(latest, send, {
           operationId: newOperationId(),
           baseRevision: Math.max(this.lastAcceptedRevision, 0),
           mode: 'merge',
           kind: 'edit',
         })
+      } else if (
+        api &&
+        sceneFingerprint(api.getSceneElementsIncludingDeleted()) !==
+          sceneFingerprint(this.acceptedElements)
+      ) {
+        this.writeScene(api, this.acceptedElements)
+        this.pruneLocallyMutated(this.acceptedElements)
       }
     }
     return { matched: true, applied: true, duplicate, conflict: null }
@@ -727,6 +926,7 @@ export class WhiteboardSyncController {
       if (api) this.forceApply(api, conflict.serverElements, conflict.serverRevision)
       else this.acceptedElements = conflict.serverElements
       this.acceptedElements = conflict.serverElements
+      this.locallyMutatedIds.clear()
       this.conflict = null
       this.pendingElements = null
       return null
@@ -800,6 +1000,7 @@ export class WhiteboardSyncController {
     this.pendingElements = null
     this.inflight = null
     this.conflict = null
+    this.locallyMutatedIds.clear()
   }
 
   dispose(): void {
