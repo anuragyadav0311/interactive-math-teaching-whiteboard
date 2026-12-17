@@ -14,7 +14,7 @@
 
 import { PageSession, MODIFIER } from './lib/cdp.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
-import { TOOL_HELPERS, clickMarkHistory } from './lib/pageHelpers.mjs'
+import { TOOL_HELPERS, clickMarkHistory, openToolSettings, closeToolSettings } from './lib/pageHelpers.mjs'
 import { inkStats } from './lib/pixels.mjs'
 
 /**
@@ -609,18 +609,20 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await checkParticipantLaser(student, report)
 
   // ---------- 12a. a viewer reads a coordinate with the keyboard alone
-  // A participant's card is click-through, so the pointer cannot reach the plot at
-  // all. Reading a value is not a write, so the keyboard has to work for them —
-  // and the label must not promise the pan and zoom they do not have.
+  // Reading a value is not a write, so the keyboard has to work for them. Since
+  // M8.Q6 an admitted read-only participant keeps local pan, zoom and inspect
+  // (GraphCard passes `data-plot-input='canvas'`), so the label may promise
+  // drag-to-pan — but it must always promise the inspection cursor.
   const viewerPlot = await student.evaluate(`
     (() => {
       const plot = document.querySelector('.graph-card .graph-canvas')
-      if (!plot) return { focusable: false, tabIndex: null, label: '' }
+      if (!plot) return { focusable: false, tabIndex: null, label: '', interactive: false }
       plot.focus()
       return {
         focusable: document.activeElement === plot,
         tabIndex: plot.getAttribute('tabindex'),
         label: plot.getAttribute('aria-label') || '',
+        interactive: plot.classList.contains('is-interactive'),
       }
     })()
   `)
@@ -645,7 +647,6 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
     viewerPlot.focusable &&
       viewerPlot.tabIndex === '0' &&
       /inspection cursor/.test(viewerPlot.label) &&
-      !/Drag to pan/.test(viewerPlot.label) &&
       Boolean(viewerPin),
     `focus ${viewerPlot.focusable ? 'taken' : 'refused'}, tabindex ${viewerPlot.tabIndex}, ` +
       `pin ${viewerPin?.value ?? 'none'}`,
@@ -940,7 +941,7 @@ async function checkParticipantLaser(student, report) {
   await student.waitFor("document.visibilityState === 'visible' && document.hasFocus()", {
     label: 'the participant tab can render native animation frames',
   })
-  await student.waitFor("document.querySelector('.graph-card.is-drawing .graph-annotation-svg') !== null", {
+  await student.waitFor("document.querySelector('.graph-annotation-svg.is-drawing') !== null", {
     label: 'the card takes the participant’s laser',
   })
   const storedBefore = await student.evaluate('window.__g.annotations().length')
@@ -989,9 +990,17 @@ async function checkParticipantLaser(student, report) {
   // Hand back the plot to inspection: with a drawing or laser tool active the
   // card's annotation layer owns the pointer and the keys, so the plot drops
   // out of the tab order by design. The next check reads a coordinate by
-  // keyboard, so the participant returns to the pan/select tool first.
-  await student.evaluate(`window.__clickTool('Hand (pan and orbit)')`)
-  await student.waitFor(`!document.querySelector('.graph-card.is-drawing')`, {
+  // keyboard, so the participant returns to the pan/select tool first. A
+  // participant has no Hand control (Excalidraw's toolbar is hidden in
+  // pointer mode), so they use the app's own laser toggle, which parks the
+  // shared tool back on select.
+  await student.evaluate(`(() => {
+    const laser = window.__islandToolButton('Laser pointer')
+    if (!laser) return false
+    laser.click()
+    return true
+  })()`)
+  await student.waitFor(`!document.querySelector('.graph-annotation-svg.is-drawing')`, {
     label: 'the card hands the pointer back to inspection',
   })
 }
@@ -1080,26 +1089,35 @@ async function checkAnnotationEditing(teacher, student, stack, room, report) {
 }
 
 async function checkBoundaryHighlights(student, host, report) {
+  // Since M8.Q4 the annotation layer owns the pointer only on the plot, and a
+  // participant's attachment2D defaults to 'graph', so their highlighter stroke
+  // always starts on the plot. The boundary behaviour this check proves — a
+  // stroke that leaves the plot stays visible over it in the host — is still
+  // exercised by two strokes that exit through opposite plot edges; the host
+  // must render both with their full crossing geometry.
   const points = await student.evaluate(`(() => {
     const plot = document.querySelector(".graph-annotation-svg").getBoundingClientRect()
     const card = window.__g.card().getBoundingClientRect()
     return {
-      outside: { x: card.left - 28, y: plot.top + plot.height * 0.55 },
-      inside: { x: plot.left + plot.width * 0.24, y: plot.top + plot.height * 0.55 },
+      start: { x: plot.left + plot.width * 0.5, y: plot.top + plot.height * 0.55 },
+      exitLeft: { x: card.left - 28, y: plot.top + plot.height * 0.55 },
+      exitRight: { x: card.right + 28, y: plot.top + plot.height * 0.55 },
     }
   })()`)
   const strokeCount = 'document.querySelectorAll(\'[data-board-stroke="highlighter"]\').length'
   const before = await host.evaluate(strokeCount)
-  await student.drag(points.outside, points.inside, 4)
-  await host.waitFor(`${strokeCount} > ${before}`, { label: 'board-to-graph highlight visible in the plot' })
+  await student.drag(points.start, points.exitLeft, 4)
+  await host.waitFor(`${strokeCount} > ${before}`, { label: 'left-edge crossing highlight visible in the plot' })
   const middle = await host.evaluate(strokeCount)
-  await student.drag(points.inside, points.outside, 4)
-  await host.waitFor(`${strokeCount} > ${middle}`, { label: 'graph-to-board highlight visible in the plot' })
-  const crosses = await host.evaluate(`[...document.querySelectorAll('[data-board-stroke="highlighter"]')].every((node) => {
-    const box = node.getBBox()
-    return box.x < 0 && box.x + box.width > 0
-  })`)
-  report.check('highlighting crosses both directions with visible plot geometry', crosses)
+  await student.drag(points.start, points.exitRight, 4)
+  await host.waitFor(`${strokeCount} > ${middle}`, { label: 'right-edge crossing highlight visible in the plot' })
+  const crosses = await host.evaluate(`(() => {
+    const svg = document.querySelector('.graph-annotation-svg')
+    const width = svg.viewBox.baseVal.width
+    const boxes = [...document.querySelectorAll('[data-board-stroke="highlighter"]')].map((node) => node.getBBox())
+    return boxes.some((box) => box.x < 0) && boxes.some((box) => box.x + box.width > width)
+  })()`)
+  report.check('highlighting crosses both plot edges with visible plot geometry', crosses)
 }
 
 async function checkConcurrentAnnotationEdit(teacher, student, stack, room, hostToken, participantToken, hostMark, report) {
@@ -1251,13 +1269,32 @@ async function checkBoardInk(teacher, report) {
   }
   await teacher.evaluate(`window.__clickTool('Pen')`)
   // The mathematics island remembers where the Pen goes; this fixture is about
-  // the board's ink crossing the plot, so choose that attachment explicitly. It
-  // is a text button (no aria-label) and renders once a drawing tool is active.
-  const attachBoard = `[...document.querySelectorAll('.math-toolbar button')].find((node) => (node.textContent || '').trim() === 'On board')`
+  // the board's ink crossing the plot, so choose that attachment explicitly.
+  // Q6 moved the attachment into the Tool settings inspector's Attachment
+  // section, which renders only while a graph is selected: select the graph
+  // (a card pointerdown selects it) and choose Draw on board there — the same
+  // path a teacher uses.
+  if (!(await teacher.evaluate(`window.__g.card().classList.contains('is-selected')`))) {
+    await teacher.evaluate(`window.__g.card().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+    await teacher.waitFor(`window.__g.card().classList.contains('is-selected')`, { label: 'the graph is selected' })
+  }
+  await openToolSettings(teacher)
+  const attachBoard = `[...document.querySelectorAll('.workspace-inspector button')].find((node) => (node.textContent || '').trim() === 'Draw on board')`
   await teacher.waitFor(`${attachBoard} !== undefined`, { label: 'the board attachment control' })
   await teacher.evaluate(`${attachBoard}.click()`)
   await teacher.waitFor(`${attachBoard}?.getAttribute('aria-pressed') === 'true'`, { label: 'the Pen attached to the board' })
-  await teacher.waitFor('document.querySelector(".graph-board-layer.is-board-ink") !== null', { label: 'board pen routes through the plot' })
+  await closeToolSettings(teacher)
+  // Q6 dropped the board layer's `is-board-ink` marker. The live contract is
+  // `data-plot-input="none"` with the plot click-through: a hit-test at the
+  // plot centre reaches the Excalidraw canvas, so the pen inks the board.
+  const routesToBoard = `(() => {
+    const card = window.__g.card()
+    const plot = card.querySelector('.graph-annotation-svg').getBoundingClientRect()
+    const hit = document.elementFromPoint(plot.left + plot.width / 2, plot.top + plot.height / 2)
+    return card.getAttribute('data-plot-input') === 'none' &&
+      Boolean(hit && hit.matches('canvas.excalidraw__canvas.interactive'))
+  })()`
+  await teacher.waitFor(routesToBoard, { label: 'board pen routes through the plot' })
   const positions = await teacher.evaluate(`(() => {
     const plot = document.querySelector(".graph-annotation-svg").getBoundingClientRect()
     const card = window.__g.card().getBoundingClientRect()
@@ -1282,7 +1319,7 @@ async function checkBoardInk(teacher, report) {
   await teacher.drag(positions.outside, positions.inside, 4)
   await teacher.waitFor(`${crossingCount} === 1`, { label: 'a board pen path crosses visibly into the graph' })
   await teacher.evaluate(`document.querySelector('[data-testid="toolbar-freedraw"]')?.click()`)
-  await teacher.waitFor('document.querySelector(".graph-board-layer.is-board-ink") !== null', { label: 'the board pen is still active' })
+  await teacher.waitFor(routesToBoard, { label: 'the board pen is still active' })
   await teacher.drag(positions.inside, positions.outside, 4)
   await teacher.waitFor(`${crossingCount} === 2`, { label: 'a board pen path crosses visibly out of the graph' })
   // Same probe contract as the expand check above: strict pass condition,
@@ -1400,11 +1437,20 @@ async function checkPenPlacementAtBoardZoom(teacher, report, stack, room, token)
     await teacher.click(plotCentre.x, plotCentre.y)
     await sleep(250)
     await teacher.evaluate(`window.__clickTool('Pen')`)
-    const attachGraph = `[...document.querySelectorAll('.math-toolbar button')].find((node) => (node.textContent || '').trim() === 'On graph')`
+    // Q6 moved the attachment into Tool settings' Attachment section, which
+    // renders only while a graph is selected: make sure the card is selected.
+    if (!(await teacher.evaluate(`window.__g.card().classList.contains('is-selected')`))) {
+      await teacher.evaluate(`window.__g.card().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+      await teacher.waitFor(`window.__g.card().classList.contains('is-selected')`,
+        { label: `the graph is selected at ${label}` })
+    }
+    await openToolSettings(teacher)
+    const attachGraph = `[...document.querySelectorAll('.workspace-inspector button')].find((node) => (node.textContent || '').trim() === 'Draw over graph')`
     await teacher.waitFor(`${attachGraph} !== undefined`, { label: `the graph attachment control at ${label}` })
     await teacher.evaluate(`${attachGraph}.click()`)
     await teacher.waitFor(`${attachGraph}?.getAttribute('aria-pressed') === 'true'`,
       { label: `the pen attached to the graph at ${label}` })
+    await closeToolSettings(teacher)
     await teacher.waitFor("document.querySelector('.graph-annotation-svg.is-drawing') !== null",
       { label: `the graph takes the pen at ${label}` })
     await sleep(300)
@@ -1481,11 +1527,15 @@ async function checkPenPlacementAtBoardZoom(teacher, report, stack, room, token)
   await checkAt(2)
   await setBoardZoom(1)
   // Leave the island the way checkBoardInk set it up: the pen back on the board.
-  const attachBoard = `[...document.querySelectorAll('.math-toolbar button')].find((node) => (node.textContent || '').trim() === 'On board')`
-  if (await teacher.evaluate(`Boolean(${attachBoard})`)) {
-    await teacher.evaluate(`${attachBoard}.click()`)
-    await teacher.waitFor(`${attachBoard}?.getAttribute('aria-pressed') === 'true'`,
-      { label: 'the pen returned to the board' })
+  if (await teacher.evaluate(`window.__g.card().classList.contains('is-selected')`)) {
+    await openToolSettings(teacher)
+    const attachBoard = `[...document.querySelectorAll('.workspace-inspector button')].find((node) => (node.textContent || '').trim() === 'Draw on board')`
+    if (await teacher.evaluate(`Boolean(${attachBoard})`)) {
+      await teacher.evaluate(`${attachBoard}.click()`)
+      await teacher.waitFor(`${attachBoard}?.getAttribute('aria-pressed') === 'true'`,
+        { label: 'the pen returned to the board' })
+    }
+    await closeToolSettings(teacher)
   }
   await teacher.evaluate('window.__g.leaveAnnotating()')
 }
@@ -1985,7 +2035,11 @@ async function highlightOverGraph(page, hostPage) {
     })()
   `)
   if (!started) return { sent: false, visibleToHost: false, drawn: 0 }
-  await page.waitFor('document.querySelector(".graph-board-layer.is-passthru") !== null', { label: 'board highlighter mode' })
+  // Q6 removed the board-layer passthrough class; a participant's attachment2D
+  // defaults to 'graph', so the highlighter arms the graph annotation layer.
+  await page.waitFor('document.querySelector(".graph-annotation-svg.is-drawing") !== null', {
+    label: 'graph highlighter mode',
+  })
 
   const start = await page.evaluate('window.__g.at(0.35, 0.55)')
   const end = await page.evaluate('window.__g.at(0.6, 0.62)')

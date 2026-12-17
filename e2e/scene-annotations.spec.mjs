@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
-import { TOOL_HELPERS, clickCardMenu, clickMarkHistory } from './lib/pageHelpers.mjs'
+import { TOOL_HELPERS, clickCardMenu, clickMarkHistory, closeToolSettings, openToolSettings } from './lib/pageHelpers.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
 
 const card = '[data-graph3d-card]'
@@ -149,9 +149,10 @@ async function visibleStrokePoint(page, selector) {
 
 /**
  * The primary toolbar is the only place a tool is chosen (M8.U4): the per-card
- * strip keeps mark history and editing, not tools. The attachment control lives
- * next to the tools and only appears while a drawing tool is current, so the
- * tool has to be picked first — that is the workflow a user actually performs.
+ * strip keeps mark history and editing, not tools. Since M8.Q4 the attachment
+ * choice lives in the Tool settings inspector, opened from the toolbar while a
+ * graph is selected, so the tool has to be picked first — that is the workflow
+ * a user actually performs.
  */
 const PRIMARY = {
   Pen: 'Pen',
@@ -167,11 +168,23 @@ const PRIMARY = {
   Navigate: 'Hand (pan and orbit)',
 }
 
+const inspectorDock = '.workspace-inspector'
+const attachmentLabels = new Set(['Draw over graph', 'Draw on board', 'Attach to surface'])
+
+async function clickAttachment(page, attachment) {
+  await openToolSettings(page)
+  await button(page, attachment, inspectorDock)
+  await closeToolSettings(page)
+}
+
 async function mode(page, attachment, tool) {
   const name = tool ?? attachment
   await pickTool(page, PRIMARY[name] ?? name)
   const drawing = name !== 'Select' && name !== 'Navigate'
-  if (drawing) await button(page, attachment, toolbar)
+  // Only the attachment choice needs a second control after the tool pick:
+  // the read-only viewer's Highlighter is the math-rail toggle itself, and
+  // pressing it twice would switch the tool back off.
+  if (drawing && attachmentLabels.has(attachment)) await clickAttachment(page, attachment)
   if (drawing) await page.waitFor(`${element(layer)}?.classList.contains('is-active')`, { label: 'the annotation tool owns the plot' })
 }
 
@@ -722,13 +735,20 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await viewer.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...from, button: 'left', buttons: 1, clickCount: 1 })
     await viewer.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...to, button: 'left', buttons: 1 })
     await permission(false)
-    // Revocation moves the participant to the pointing tool — the wrapper arms
-    // the read-only laser, and the shared tool follows it (M8.R2.1 keeps the
-    // visual selection and the gesture in agreement). The scene layer therefore
-    // stays live for transient laser/highlight geometry. What must end is the
-    // durable drawing surface: no pen, shape, text or eraser may stay armed, and
-    // the stroke still under the pointer must not persist (asserted below).
-    await viewer.waitFor(`['laser', 'highlight', 'hand', 'select'].includes(document.querySelector('[data-active-tool]')?.getAttribute('data-active-tool'))`, { label: 'write revocation arrives mid-gesture' })
+    // Revocation arrives on the participant's own socket. Since M8.Q4 the
+    // shared toolbar keeps its selection for a pointer-mode participant (the
+    // native board parks on hand/laser behind it), while the durable drawing
+    // surface ends: the card goes read-only and the scene annotation layer
+    // disarms. The layer still opens for transient laser/highlight geometry, so
+    // what must end is the durable surface: no pen, shape, text or eraser may
+    // stay armed, and the stroke still under the pointer must not persist
+    // (asserted below).
+    await viewer.waitFor(`(() => {
+      const cardNode = document.querySelector(${JSON.stringify(card)})
+      const layerNode = document.querySelector(${JSON.stringify(layer)})
+      return cardNode?.classList.contains('is-readonly') === true &&
+        !layerNode?.classList.contains('is-active')
+    })()`, { label: 'write revocation arrives mid-gesture' })
     await viewer.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...to, button: 'left', buttons: 0, clickCount: 1 })
 
     const readLesson = () => apiRequest(stack.apiUrl, 'GET', `/rooms/${room.id}/lesson`, { token: teacherToken })

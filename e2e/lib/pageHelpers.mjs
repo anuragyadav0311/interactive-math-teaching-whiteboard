@@ -110,24 +110,80 @@ export const AUTHENTICATED_HEADER = `document.querySelector('.site-nav a[href="/
 /** True once the page is showing the classroom board (not the waiting room). */
 export const BOARD_READY = 'document.querySelector(".excalidraw .App-toolbar") !== null'
 
-/** Use the rail history control or its equivalent inside the compact menu. */
-export async function clickMarkHistory(page, label) {
+/** Click Undo/Redo mark in Tool settings, restoring the inspector if it was closed. */
+async function toolSettingsOpen(page) {
+  return page.evaluate(
+    `document.querySelector('.math-toolbar button[aria-label="Tool settings"]')?.getAttribute('aria-pressed') === 'true'`,
+  )
+}
+
+export async function openToolSettings(page) {
+  if (await toolSettingsOpen(page)) return false
   await page.waitFor(`(() => {
     const rail = document.querySelector('.math-toolbar')
     if (!rail) return false
-    const label = ${JSON.stringify(label)}
     const action = [...rail.querySelectorAll('button')].find((button) =>
-      button.getAttribute('aria-label') === label || button.textContent.trim() === label)
-    if (action && !action.disabled) {
-      action.click()
-      return true
-    }
-    if (!action && rail.dataset.compact === 'true') {
-      const options = rail.querySelector('button[aria-label="Board options"]')
-      if (options?.getAttribute('aria-expanded') === 'false') options.click()
-    }
-    return false
-  })()`, { label: `the ${label} action in the math rail or Board options` })
+      button.getAttribute('aria-label') === 'Tool settings' || button.textContent.trim() === 'Tool settings')
+    if (!action || action.disabled) return false
+    action.click()
+    return true
+  })()`, { label: 'the Tool settings control in the math rail' })
+  return true
+}
+
+export async function closeToolSettings(page) {
+  if (!(await toolSettingsOpen(page))) return
+  await page.waitFor(`(() => {
+    const action = document.querySelector('.math-toolbar button[aria-label="Tool settings"]')
+    if (!action || action.disabled) return false
+    action.click()
+    return true
+  })()`, { label: 'the Tool settings control in the math rail' })
+  await page.waitFor(
+    `document.querySelector('.math-toolbar button[aria-label="Tool settings"]')?.getAttribute('aria-pressed') === 'false'`,
+    { label: 'the Tool settings inspector to close' },
+  )
+}
+
+export async function clickMarkHistory(page, label) {
+  const opened = await openToolSettings(page)
+  // The failure must say *why* the action is unavailable: no dock content (the
+  // panel never portalled), no Mark history section (no graph selected) or the
+  // chip disabled (nothing to undo/redo) behave identically through a bare
+  // boolean, and the state has to be read at failure time, not once.
+  try {
+    await page.waitFor(`(() => {
+      const dock = document.querySelector('.workspace-inspector')
+      if (!dock) return false
+      const wanted = ${JSON.stringify(label)}
+      const action = [...dock.querySelectorAll('button')].find((button) =>
+        button.getAttribute('aria-label') === wanted || button.textContent.trim() === wanted)
+      return Boolean(action) && !action.disabled
+    })()`, { label: `the ${label} action in the Tool settings inspector` })
+  } catch (error) {
+    const state = await page.evaluate(`(() => {
+      const dock = document.querySelector('.workspace-inspector')
+      if (!dock) return 'no-dock'
+      if (dock.getAttribute('data-open') !== 'true') return 'dock-closed'
+      const sections = [...dock.querySelectorAll('section')].map((section) => section.getAttribute('aria-label'))
+      if (!sections.includes('Mark history')) return 'no-mark-history: ' + JSON.stringify(sections)
+      const wanted = ${JSON.stringify(label)}
+      const action = [...dock.querySelectorAll('button')].find((button) =>
+        button.getAttribute('aria-label') === wanted || button.textContent.trim() === wanted)
+      return action ? (action.disabled ? 'chip-disabled title=' + action.title : 'chip-present-not-clicked')
+                    : 'chip-missing: ' + JSON.stringify(sections)
+    })()`).catch(() => 'probe-failed')
+    throw new Error(`${error.message} (state: ${state})`)
+  }
+  const target = await page.evaluate(`(() => {
+    const wanted = ${JSON.stringify(label)}
+    const action = [...document.querySelector('.workspace-inspector').querySelectorAll('button')].find((button) =>
+      button.getAttribute('aria-label') === wanted || button.textContent.trim() === wanted)
+    action.click()
+    return true
+  })()`)
+  if (opened) await closeToolSettings(page)
+  return target
 }
 
 /**
@@ -162,7 +218,12 @@ window.__islandToolButton = function (label) {
 
 window.__toolButton = function (label) {
   var native = window.__nativeToolButton(label)
-  if (native) return native.querySelector('input') || native
+  // Pointer mode hides Excalidraw's toolbar with CSS but keeps its labels in
+  // the DOM. A hidden native click only moves the parked native tool (Q4 does
+  // not adopt it back), so use the visible app control instead.
+  if (native && (native.getClientRects().length > 0 || native.offsetParent !== null)) {
+    return native.querySelector('input') || native
+  }
   return window.__islandToolButton(label)
 }
 window.__openMoreTools = function () {
@@ -176,6 +237,10 @@ window.__openMoreTools = function () {
   return true
 }
 window.__clickTool = function (label) {
+  // The app island buttons toggle (clicking the active Laser parks it), so a
+  // spec that arms the same tool twice must not toggle it back off. Callers
+  // speak in "arm this tool" terms: an already-pressed tool needs no click.
+  if (window.__toolPressed(label)) return true
   var button = window.__toolButton(label)
   if (button) {
     button.click()
