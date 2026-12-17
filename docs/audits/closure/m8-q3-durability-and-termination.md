@@ -147,3 +147,14 @@ curl -O https://api.example.com/rooms/$ROOM_CODE/lesson/files/img-1 \
 - Full-suite e2e regression was not completed in this turn (partial log
   `/tmp/q3-e2e-full.log`: 131 PASS, 0 FAIL when the turn ended); see §2 for the
   exact-SHA focused result.
+
+## 6. Q3 closure follow-up — invite return and final classroom acceptance
+
+- **Code SHA:** `38603ad` (`docs(q7): record commit SHA in Q7 closure report and defect register`); no application code changed in this follow-up. The working tree also carries pre-existing uncommitted Q7 helper edits in `frontend/src/services/api.ts`, `frontend/src/services/rooms.ts` and `frontend/src/components/Classroom/DeleteRoomDialog.tsx`; they were preserved untouched and the checks below ran on that tree.
+- **Invite return (signed-out invite → sign-in → invite):**
+  - `cd frontend && npx vitest run src/router/authJourney.test.ts src/permissionMenu.test.ts` → 2 files, 23/23 passed (includes the static "returns to the invite after authenticating" test).
+  - `M8_E2E_FRONTEND=preview M8_E2E_ONLY=q7-product-refinement node e2e/run.mjs` → **26/26 PASS**, exit 0, disposable stack (throwaway SQLite backend, built preview frontend, headless Chrome). Two checks were added to `e2e/q7-product-refinement.spec.mjs`: a signed-out visit to an active `/join/<token>` names the invitation in `?next=` before sign-in; signing in with the existing disposable `GUEST` account returns to the invitation with the token preserved, and `Join Room` enters the classroom lobby. The registration path (`after registration the invitation context is restored`) also passed.
+- **Q3 saved image, PDF and safe session-end on the current tree:**
+  - `M8_E2E_ONLY=q3-durability node e2e/run.mjs` (dev stack, its intended mode) → **10/10 PASS**, exit 0. Saved/staged image bytes, admitted viewer delivery, restored board render, PDF export containing the image (`pdftoppm` pixel check), host end-session through prepare → confirm, ended state for host/participant all passed.
+  - The end-session step in `e2e/q3-durability.spec.mjs` was updated to the owner-approved Q7 journey (dashboard room action menu → `End session` → confirm dialog), because Q7 moved that action off the classroom page. Preview-mode note: the Q3 spec imports `/src/services/lessons.ts` directly in the browser, so it is dev-mode-only; this is a spec constraint, not an app failure.
+- **Remaining, reported separately:** hosted CI at this SHA has not run (no push in this follow-up); Safari manual acceptance has not run.

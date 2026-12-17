@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { PageSession } from './lib/cdp.mjs'
-import { AUTHENTICATED_HEADER, BOARD_READY, PAGE_HELPERS } from './lib/pageHelpers.mjs'
+import { AUTHENTICATED_HEADER, BOARD_READY, PAGE_HELPERS, openRoomAction } from './lib/pageHelpers.mjs'
 import { apiRequest } from './lib/stack.mjs'
 
 const HOST = { name: 'Q3 Host', email: 'q3-host@example.com', password: 'Passw0rd!23' }
@@ -362,20 +362,47 @@ export async function runQ3DurabilitySuite({ stack, report }) {
     }
 
     // ------------------------------------------ ending the session through the UI
-    await host.evaluate(`window.__clickText('End session')`)
+    await host.navigate(`${stack.webUrl}/dashboard`)
+    await host.evaluate(PAGE_HELPERS)
+    await host.waitFor('document.querySelector(\'button[aria-label^="Room actions for"]\') !== null', {
+      label: 'the dashboard room actions',
+    })
+    await openRoomAction(host, 'End session', { roomName: ROOM_NAME })
     await host.waitFor('document.querySelector("dialog[open]") !== null', {
       label: 'the end-session dialog',
     })
     await host.evaluate(`(() => {
       const dialog = document.querySelector('dialog[open]')
       const button = Array.from(dialog.querySelectorAll('button')).find(
-        (candidate) => (candidate.textContent || '').trim() === 'End Session',
+        (candidate) => (candidate.textContent || '').trim() === 'End session',
       )
       if (button) button.click()
     })()`)
-    await host.waitFor('window.location.pathname === "/dashboard"', {
+    await host.waitFor(`(() => {
+      const dialog = document.querySelector('dialog[open]')
+      if (!dialog) return true
+      return Array.from(dialog.querySelectorAll('button')).some(
+        (candidate) => (candidate.textContent || '').trim() === 'End and keep last saved board',
+      )
+    })()`, { timeoutMs: 30_000, label: 'the end-session outcome' })
+    await host.evaluate(`(() => {
+      const dialog = document.querySelector('dialog[open]')
+      if (!dialog) return
+      const button = Array.from(dialog.querySelectorAll('button')).find(
+        (candidate) => (candidate.textContent || '').trim() === 'End and keep last saved board',
+      )
+      if (button) button.click()
+    })()`)
+    await host.waitFor('document.querySelector("dialog[open]") === null', {
       timeoutMs: 30_000,
-      label: 'the dashboard after ending the session',
+      label: 'the end-session dialog to close',
+    })
+    await host.waitFor(`window.__text().includes('Session ended')`, {
+      timeoutMs: 30_000,
+      label: 'the ended notice on the dashboard',
+    })
+    await host.waitFor(`window.__text().includes('Ended')`, {
+      label: 'the ended room status',
     })
     const endedRoom = await apiRequest(stack.apiUrl, 'GET', `/rooms/${room.id}`, {
       token: hostAuth.access_token,

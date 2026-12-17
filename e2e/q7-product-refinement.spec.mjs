@@ -248,6 +248,45 @@ export async function runQ7RefinementSuite({ stack, report }) {
       await guest.close()
     }
 
+    // --- 4b. Signed-out invite -> sign in with an existing account -> return to the invite.
+    const returning = await PageSession.create(stack.browser)
+    try {
+      await returning.setViewport(1280, 900)
+      await returning.navigate(`${stack.webUrl}${invitePath}`)
+      await returning.evaluate(PAGE_HELPERS)
+      await returning.waitFor('window.location.pathname === "/login"', { label: 'invite redirect to sign-in' })
+      await returning.waitFor('document.querySelector("#auth-email") !== null', { label: 'sign-in form' })
+      const returningSearch = await returning.evaluate('window.location.search')
+      report.check('a signed-out invite names the invitation before sign-in',
+        decodeURIComponent(returningSearch) === `?next=${invitePath}`,
+        decodeURIComponent(returningSearch))
+      await returning.evaluate(PAGE_HELPERS)
+      await returning.evaluate(`window.__setValue('#auth-email', ${JSON.stringify(GUEST.email)})`)
+      await returning.evaluate(`window.__setValue('#auth-password', ${JSON.stringify(GUEST.password)})`)
+      await returning.evaluate(`window.__clickText('Sign In')`)
+      await returning.waitFor(`window.location.pathname === ${JSON.stringify(invitePath)}`, {
+        label: 'invitation after sign-in',
+      })
+      await returning.evaluate(PAGE_HELPERS)
+      await returning.waitFor('document.querySelector("#join-room-code") !== null || document.querySelector("#join-invite") !== null', {
+        label: 'join form after sign-in',
+      })
+      const returningToken = invitePath.split('/').filter(Boolean).pop()
+      const returningPrefilled = await returning.evaluate(`(() => {
+        const input = document.querySelector('#join-room-code')
+        return Boolean(input && input.value && input.value.includes(${JSON.stringify(returningToken)}))
+      })()`)
+      report.check('sign-in with an existing account returns to the invite with the token preserved',
+        returningPrefilled)
+      await returning.evaluate(`window.__clickText('Join Room')`)
+      await returning.waitFor('window.location.pathname.startsWith("/classroom/")', {
+        label: 'classroom after signing in to the invite',
+      })
+      report.check('joining from the returned invite enters the classroom lobby', true)
+    } finally {
+      await returning.close()
+    }
+
     // --- 5. Ended rooms keep the board and only offer Delete permanently.
     await host.navigate(`${stack.webUrl}/dashboard`)
     await host.evaluate(PAGE_HELPERS)
