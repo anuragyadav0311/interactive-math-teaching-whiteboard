@@ -460,7 +460,8 @@ export interface ClassroomSocketHandlers {
  * first frame, so a JWT never appears in the request line or in access logs.
  */
 export function buildClassroomWebSocketUrl(roomCode: string): string {
-  const base = API_BASE_URL.replace(/^http/i, 'ws')
+  const origin = API_BASE_URL || window.location.origin
+  const base = origin.replace(/^http/i, 'ws')
   return `${base}/ws/rooms/${encodeURIComponent(roomCode)}`
 }
 

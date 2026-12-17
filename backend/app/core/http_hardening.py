@@ -45,6 +45,28 @@ DOCS_CSP = (
 
 _DOC_PATHS = ("/docs", "/redoc", "/openapi.json")
 
+
+def frontend_csp(origin: str = "") -> str:
+    """CSP for the built single-page app served from the API origin.
+
+    Mirrors ``frontend/src/security/csp.ts``: the allowances are the ones the
+    production bundle needs (Excalidraw workers and WASM codec, MathLive fonts),
+    and ``connect-src`` names this origin plus its WebSocket form.
+    """
+    ws_origin = origin.replace("https://", "wss://", 1).replace("http://", "ws://", 1)
+    connect_sources = "'self'" + (f" {origin} {ws_origin}" if origin else "")
+    return (
+        "default-src 'self'; "
+        "script-src 'self' blob: 'wasm-unsafe-eval'; "
+        "worker-src 'self' blob: data:; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; "
+        "font-src 'self' data: https://esm.sh; "
+        f"connect-src {connect_sources}; "
+        "object-src 'none'; base-uri 'none'; form-action 'self'; "
+        "frame-ancestors 'none'"
+    )
+
 _REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     # Authorization: Bearer <jwt>
     (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{8,}"), "Bearer [REDACTED]"),
@@ -124,7 +146,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         try:
             response = await call_next(request)
             status_code = response.status_code
-            self.apply(response, request.url.path)
+            origin = f"{request.url.scheme}://{request.url.netloc}"
+            self.apply(response, request.url.path, origin)
             return response
         finally:
             duration_ms = (time.perf_counter() - started) * 1000
@@ -140,7 +163,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             request_id_var.reset(token)
 
     @staticmethod
-    def apply(response, path: str) -> None:
+    def apply(response, path: str, origin: str = "") -> None:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -153,10 +176,14 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "Permissions-Policy",
             "camera=(), microphone=(), geolocation=(), payment=()",
         )
-        response.headers.setdefault(
-            "Content-Security-Policy",
-            DOCS_CSP if path in _DOC_PATHS else API_CSP,
-        )
+        content_type = (response.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if path in _DOC_PATHS:
+            content_security_policy = DOCS_CSP
+        elif content_type == "text/html":
+            content_security_policy = frontend_csp(origin)
+        else:
+            content_security_policy = API_CSP
+        response.headers.setdefault("Content-Security-Policy", content_security_policy)
         if settings.hsts_enabled:
             response.headers.setdefault(
                 "Strict-Transport-Security",

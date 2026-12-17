@@ -13,7 +13,7 @@ const SESSION_REJECTION_STATUSES: ReadonlySet<number> = new Set([401])
 
 export const API_BASE_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ||
-  'http://localhost:8000'
+  (import.meta.env.DEV ? 'http://localhost:8000' : '')
 
 export class ApiError extends Error {
   status: number

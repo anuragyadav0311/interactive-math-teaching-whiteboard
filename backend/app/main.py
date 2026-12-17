@@ -9,10 +9,15 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.env_file import load_local_env
+
+load_local_env()
+
 from app.auth.router import router as auth_router
 from app.core.config import settings
 from app.core.http_hardening import SecurityHeadersMiddleware
 from app.core.logging import configure_logging
+from app.core.frontend import FRONTEND_DIST, FrontendStaticFiles
 from app.core.validation import sanitized_errors
 from app.database.session import init_db
 from app.equations.router import router as equations_router
@@ -174,3 +179,10 @@ def email_health(
     _email_probe_cache.update({"at": now, "state": outcome["state"], "detail": outcome["detail"]})
     return outcome
 
+
+
+# Registered last so every API route above matches first. Serving the built app
+# from this process lets the managed preview and single-origin deployments open
+# the UI on the same origin as the API.
+if FRONTEND_DIST.is_dir():
+    app.mount("/", FrontendStaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
