@@ -145,6 +145,50 @@ describe('graph editing is a board action, not a second mode', () => {
 })
 
 /**
+ * M8.Q5: MathLive's keyboard lived on document.body, beneath the native modal
+ * dialog's top layer. Clicking a keycap hit the dialog backdrop, closed the
+ * editor and left the keyboard floating.
+ */
+describe('the equation editor keeps the MathLive keyboard inside its modal', () => {
+  const equation = read('components/Equation/EquationEditor.tsx')
+
+  it('hosts the keyboard in the dialog dock and restores the previous container', () => {
+    expect(equation).toContain('keyboard.container = keyboardHost')
+    expect(equation).toContain('previousKeyboardContainer')
+    expect(equation).toContain('currentKeyboard.hide()')
+    expect(equation).toContain('currentKeyboard.container = previousKeyboardContainer')
+    expect(equation).toContain('data-equation-keyboard-dock')
+    expect(ruleOf('.equation-keyboard-dock')).toContain('max-block-size')
+  })
+
+  it('routes backdrop dismissal through the dirty-draft guard and protects unload', () => {
+    expect(equation).toContain("target.closest('.ML__keyboard, #mathlive-suggestion-popover')")
+    expect(equation).toContain("new Event('cancel', { cancelable: true })")
+    expect(equation).toContain('beforeunload')
+    expect(equation).toContain('__inkplotEquationDraftGuard')
+    expect(equation).toContain("window.addEventListener('popstate', onPopState)")
+    expect(page).toContain('open={isEquationEditorOpen && canViewerWrite}')
+    expect(page).toContain('if (!canViewerWrite) return')
+  })
+
+  it('guards the Close button and forwards the first keycap after raw input focus', () => {
+    expect(equation).toContain('aria-label="Close equation editor"')
+    expect(equation).toContain('if (dirty) setConfirmDiscard(true)')
+    expect(equation).toContain("window.addEventListener('message', forward, true)")
+    expect(ruleOf('.equation-editor-dialog math-field:focus::part(container)')).toContain(
+      'pointer-events: auto',
+    )
+  })
+
+  it('isolates toolbar shortcuts from the field, open dialogs and IME composition', () => {
+    expect(toolbar).toContain('event.isComposing')
+    expect(toolbar).toContain('math-field')
+    expect(wrapper).toContain('event.isComposing')
+    expect(wrapper).toContain('math-field')
+  })
+})
+
+/**
  * The annotation layer.
  *
  * These are the invariants that a markup assertion cannot reach: which channel a

@@ -296,9 +296,16 @@ export default function ExcalidrawWrapper({
   // not allow or compete with an active drawing mode.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'k' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
-      const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="dialog"]')) return
+      if (event.key.toLowerCase() !== 'k' || event.repeat || event.isComposing || event.key === 'Process') return
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      const target = event.target instanceof Element ? event.target : null
+      if (
+        target?.closest(
+          'input, textarea, select, math-field, [contenteditable]:not([contenteditable="false"]), [role="textbox"], dialog, [role="dialog"]',
+        )
+      ) {
+        return
+      }
       if (event.defaultPrevented) return
       event.preventDefault()
       event.stopPropagation()

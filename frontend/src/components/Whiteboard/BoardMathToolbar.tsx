@@ -75,11 +75,14 @@ export function BoardMathToolbar({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.shiftKey === false) return
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.key === 'Process') return
+      if (event.shiftKey === false) return
       if (event.altKey || event.ctrlKey || event.metaKey) return
-      const target = event.target instanceof HTMLElement ? event.target : null
+      const target = event.target instanceof Element ? event.target : null
       if (
-        target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [aria-modal="true"]') ||
+        target?.closest(
+          'input, textarea, select, math-field, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="dialog"], [aria-modal="true"]',
+        ) ||
         document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')
       ) {
         return

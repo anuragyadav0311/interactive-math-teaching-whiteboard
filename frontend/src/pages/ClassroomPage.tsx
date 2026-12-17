@@ -4115,7 +4115,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       />
 
       <EquationEditor
-        open={isEquationEditorOpen}
+        open={isEquationEditorOpen && canViewerWrite}
         token={getStoredAuthToken()}
         initialEquation={editingEquation}
         onSubmitEquation={handleSaveEquation}

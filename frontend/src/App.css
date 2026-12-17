@@ -2532,6 +2532,78 @@ body .welcome-screen-decor-hint {
 /* Equation Editor Modal (MathLive + KaTeX) */
 .equation-editor-dialog {
   inline-size: min(94dvw, 640px);
+  max-block-size: 92dvh;
+  overflow: hidden;
+}
+
+.equation-editor-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.equation-editor-header > div {
+  min-inline-size: 0;
+}
+
+.equation-editor-surface {
+  max-block-size: 92dvh;
+  padding: 0;
+  gap: 0;
+}
+
+/* WebKit keeps MathLive's coarse-pointer rule active even after the field takes
+   focus, leaving its toggle and caret unclickable on touch; restore pointer
+   events on the focused part only. */
+.equation-editor-dialog math-field:focus::part(container) {
+  pointer-events: auto !important;
+}
+
+.equation-editor-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 24px 12px;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.equation-editor-actions {
+  flex: 0 0 auto;
+  padding: 12px 24px;
+  border-block-start: 1px solid var(--border-soft);
+}
+
+.equation-keyboard-dock {
+  flex: 0 0 auto;
+  max-block-size: min(42dvh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block-start: 1px solid var(--border-soft);
+  background: var(--surface-muted);
+}
+
+.equation-keyboard-dock:empty {
+  display: none;
+}
+
+.equation-keyboard-dock > .ML__keyboard {
+  height: calc(
+    var(--_keyboard-height) + var(--keyboard-padding-top, 5px) +
+      var(--keyboard-padding-bottom, 0px)
+  );
+}
+
+@media (max-height: 700px) {
+  .equation-keyboard-dock {
+    max-block-size: 36dvh;
+  }
+
+  .equation-keyboard-dock > .ML__keyboard {
+    --keycap-height: 44px;
+  }
 }
 
 .equation-palette {

@@ -1,5 +1,6 @@
 import { MathfieldElement } from 'mathlive'
 import 'mathlive/fonts.css'
+import { Icon } from '../ui/Icon.tsx'
 import {
   useEffect,
   useId,
@@ -52,6 +53,20 @@ const SYMBOL_PRESETS: SymbolPreset[] = [
 
 const DEFAULT_SAMPLE_LATEX = 'y = mx + c'
 
+type VirtualKeyboardWithContainer = {
+  container?: HTMLElement | null
+  visible: boolean
+  hide: (options?: { animate?: boolean }) => void
+}
+
+function getVirtualKeyboard(): VirtualKeyboardWithContainer | null {
+  return (
+    (window.mathVirtualKeyboard as unknown as
+      | VirtualKeyboardWithContainer
+      | undefined) ?? null
+  )
+}
+
 interface EquationEditorFormProps {
   titleId: string
   token: string | null
@@ -70,6 +85,12 @@ function EquationEditorForm({
   const mathHostRef = useRef<HTMLDivElement | null>(null)
   const mathFieldRef = useRef<MathfieldElement | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
+  const keyboardHostRef = useRef<HTMLDivElement | null>(null)
+  const keyboardForwardCleanupRef = useRef<(() => void) | null>(null)
+  const pendingNavigationRef = useRef(false)
+  const allowNavigationRef = useRef(false)
+  const draftGuardUrlRef = useRef('')
+  const historyCleanupTimerRef = useRef<number | null>(null)
 
   const initialLatex = initialEquation ? initialEquation.latex : DEFAULT_SAMPLE_LATEX
   const [latex, setLatex] = useState(initialLatex)
@@ -77,6 +98,14 @@ function EquationEditorForm({
   const [isValidating, setIsValidating] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const keepEditingRef = useRef<HTMLButtonElement>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   // Escape, a backdrop tap and the Cancel button all run through this guard:
   // a typed equation is not thrown away without an explicit choice.
@@ -85,6 +114,72 @@ function EquationEditorForm({
   useEffect(() => {
     if (!dirty) setConfirmDiscard(false)
   }, [dirty])
+
+  useEffect(() => {
+    if (!dirty) {
+      pendingNavigationRef.current = false
+      return
+    }
+    if (historyCleanupTimerRef.current !== null) {
+      window.clearTimeout(historyCleanupTimerRef.current)
+      historyCleanupTimerRef.current = null
+    }
+    const guardState = () => {
+      const current = window.history.state
+      return {
+        ...(current && typeof current === 'object' ? current : {}),
+        __inkplotEquationDraftGuard: true,
+      }
+    }
+    const current = window.history.state
+    if (!(current && typeof current === 'object' && '__inkplotEquationDraftGuard' in current)) {
+      window.history.pushState(guardState(), '', window.location.href)
+    }
+    draftGuardUrlRef.current = window.location.href
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    const onPopState = () => {
+      if (allowNavigationRef.current) {
+        allowNavigationRef.current = false
+        return
+      }
+      pendingNavigationRef.current = true
+      window.history.pushState(guardState(), '', window.location.href)
+      setConfirmDiscard(true)
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    window.addEventListener('popstate', onPopState)
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload)
+      window.removeEventListener('popstate', onPopState)
+      const guardedUrl = draftGuardUrlRef.current
+      historyCleanupTimerRef.current = window.setTimeout(() => {
+        historyCleanupTimerRef.current = null
+        const state = window.history.state
+        if (
+          !allowNavigationRef.current &&
+          window.location.href === guardedUrl &&
+          state &&
+          typeof state === 'object' &&
+          '__inkplotEquationDraftGuard' in state
+        ) {
+          window.history.back()
+        }
+      }, 0)
+    }
+  }, [dirty])
+
+  const discardDraft = () => {
+    const navigateAway = pendingNavigationRef.current
+    pendingNavigationRef.current = false
+    onCancel()
+    if (navigateAway) {
+      allowNavigationRef.current = true
+      window.history.go(-2)
+    }
+  }
 
   useEffect(() => {
     if (confirmDiscard) keepEditingRef.current?.focus()
@@ -109,6 +204,16 @@ function EquationEditorForm({
     MathfieldElement.fontsDirectory = null
     MathfieldElement.soundsDirectory = null
 
+    const keyboard = getVirtualKeyboard()
+    const keyboardHost = keyboardHostRef.current
+    const previousKeyboardContainer = keyboard?.container ?? null
+    // A native modal dialog renders in the top layer, so a body-mounted
+    // keyboard sits behind it. Host the shared keyboard inside this dialog
+    // for this editor only and restore the previous owner on unmount.
+    if (keyboard && keyboardHost) {
+      keyboard.container = keyboardHost
+    }
+
     const mf = new MathfieldElement()
     mf.mathVirtualKeyboardPolicy = 'manual'
     mf.value = initialLatex
@@ -130,13 +235,58 @@ function EquationEditorForm({
 
     return () => {
       window.cancelAnimationFrame(focusTimer)
+      keyboardForwardCleanupRef.current?.()
       mf.removeEventListener('input', handleInput)
       if (mathFieldRef.current === mf) {
         mathFieldRef.current = null
       }
       mf.remove()
+
+      const currentKeyboard = getVirtualKeyboard()
+      if (currentKeyboard && keyboardHost && currentKeyboard.container === keyboardHost) {
+        if (currentKeyboard.visible) currentKeyboard.hide()
+        currentKeyboard.container = previousKeyboardContainer
+      }
     }
   }, [initialLatex])
+
+  const focusMathField = () => {
+    const mf = mathFieldRef.current
+    if (!mf || document.activeElement === mf) return
+    mf.focus()
+    // MathLive re-attaches its keyboard command listener on a 60ms timer after
+    // focus(). A keycap pressed right away would send its command before the
+    // mathfield is listening, so forward that first keyboard command here.
+    keyboardForwardCleanupRef.current?.()
+    const forward = (event: MessageEvent) => {
+      if (event.source !== window) return
+      const data = event.data as
+        | { action?: string; command?: string | string[] }
+        | null
+      if (!data || data.action !== 'execute-command' || !data.command) return
+      const selector = Array.isArray(data.command)
+        ? data.command[0]
+        : data.command
+      if (selector === 'toggleVirtualKeyboard') return
+      event.stopImmediatePropagation()
+      cleanup()
+      mf.executeCommand(
+        data.command as unknown as Parameters<
+          MathfieldElement['executeCommand']
+        >[0],
+      )
+    }
+    const timeout = window.setTimeout(() => cleanup(), 200)
+    const cleanup = () => {
+      window.removeEventListener('message', forward, true)
+      window.clearTimeout(timeout)
+      if (keyboardForwardCleanupRef.current === cleanup) {
+        keyboardForwardCleanupRef.current = null
+      }
+    }
+    keyboardForwardCleanupRef.current = cleanup
+    window.addEventListener('message', forward, true)
+  }
 
   const handleInsertSymbol = (templateLatex: string) => {
     const mf = mathFieldRef.current
@@ -177,33 +327,55 @@ function EquationEditorForm({
         return
       }
       const result = await validateEquation(latex, token)
+      if (!mountedRef.current) return
       if (!result.valid) {
         setErrorMsg(result.error ?? 'Please enter a valid mathematical equation.')
         return
       }
       onSubmitEquation(result.normalized_latex)
     } catch (err) {
+      if (!mountedRef.current) return
       setErrorMsg(
         err instanceof Error
           ? err.message
           : 'Could not validate equation with server.',
       )
     } finally {
-      setIsValidating(false)
+      if (mountedRef.current) setIsValidating(false)
     }
   }
 
   const isEditMode = initialEquation !== null
 
   return (
-    <form className="dialog-surface" ref={formRef} onSubmit={handleSubmit}>
-      <div className="dialog-header">
-        <h2 id={titleId}>
-          {isEditMode ? 'Edit equation' : 'Insert an equation'}
-        </h2>
-        <p className="muted-copy">
-          Type naturally or pick notation symbols, then place it on the board.
-        </p>
+    <form
+      className="dialog-surface equation-editor-surface"
+      ref={formRef}
+      onSubmit={handleSubmit}
+    >
+      <div className="equation-editor-body">
+      <div className="dialog-header equation-editor-header">
+        <div>
+          <h2 id={titleId}>
+            {isEditMode ? 'Edit equation' : 'Insert an equation'}
+          </h2>
+          <p className="muted-copy">
+            Type naturally or pick notation symbols, then place it on the board.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Close equation editor"
+          title="Close equation editor"
+          onClick={() => {
+            if (dirty) setConfirmDiscard(true)
+            else onCancel()
+          }}
+          disabled={isValidating}
+        >
+          <Icon name="close" size={16} />
+        </button>
       </div>
 
       <div className="equation-palette" role="group" aria-label="Math symbols">
@@ -257,21 +429,25 @@ function EquationEditorForm({
       {confirmDiscard ? (
         <div className="editor-inline-confirm" role="status">
           <span>Discard this equation without adding it to the board?</span>
-          <button type="button" className="btn btn-secondary btn-xs" onClick={onCancel}>
+          <button type="button" className="btn btn-secondary btn-xs" onClick={discardDraft}>
             Discard
           </button>
           <button
             type="button"
             className="btn btn-ghost btn-xs"
             ref={keepEditingRef}
-            onClick={() => setConfirmDiscard(false)}
+            onClick={() => {
+              pendingNavigationRef.current = false
+              setConfirmDiscard(false)
+            }}
           >
             Keep editing
           </button>
         </div>
       ) : null}
+      </div>
 
-      <div className="dialog-actions">
+      <div className="dialog-actions equation-editor-actions">
         <button
           type="button"
           className="btn"
@@ -291,6 +467,12 @@ function EquationEditorForm({
               : 'Add to Board'}
         </button>
       </div>
+      <div
+        ref={keyboardHostRef}
+        className="equation-keyboard-dock"
+        data-equation-keyboard-dock
+        onPointerDownCapture={focusMathField}
+      />
     </form>
   )
 }
@@ -315,10 +497,15 @@ export function EquationEditor({
     if (!dialog) return
 
     if (open) {
+      const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
       if (!dialog.open) {
         dialog.showModal()
       }
-    } else if (dialog.open) {
+      return () => {
+        if (trigger?.isConnected) trigger.focus()
+      }
+    }
+    if (dialog.open) {
       dialog.close()
     }
   }, [open])
@@ -336,6 +523,13 @@ export function EquationEditor({
 
     let pressedOutside = false
     const isOutside = (event: PointerEvent) => {
+      const target = event.target
+      if (
+        target instanceof Element &&
+        target.closest('.ML__keyboard, #mathlive-suggestion-popover')
+      ) {
+        return false
+      }
       const rect = dialog.getBoundingClientRect()
       return (
         event.clientX < rect.left ||
@@ -353,18 +547,29 @@ export function EquationEditor({
     const onPointerUp = (event: PointerEvent) => {
       if (supportsClosedBy) return
       if (pressedOutside && isOutside(event)) {
-        dialog.close()
+        const cancel = new Event('cancel', { cancelable: true })
+        if (dialog.dispatchEvent(cancel)) dialog.close()
       }
       pressedOutside = false
     }
 
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || !dialog.open) return
+      event.preventDefault()
+      event.stopPropagation()
+      const cancel = new Event('cancel', { cancelable: true })
+      if (dialog.dispatchEvent(cancel)) dialog.close()
+    }
+
     dialog.addEventListener('pointerdown', onPointerDown)
     dialog.addEventListener('pointerup', onPointerUp)
+    dialog.addEventListener('keydown', onEscape, true)
 
     return () => {
       dialog.removeEventListener('close', handleClose)
       dialog.removeEventListener('pointerdown', onPointerDown)
       dialog.removeEventListener('pointerup', onPointerUp)
+      dialog.removeEventListener('keydown', onEscape, true)
     }
   }, [])
 
