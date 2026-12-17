@@ -371,6 +371,7 @@ def test_established_socket_revalidates_token_version_without_logout(client: Tes
 
 
 def test_established_socket_closes_when_jwt_expires(client: TestClient) -> None:
+    import math
     import time
     from datetime import datetime, timedelta, timezone
 
@@ -378,28 +379,29 @@ def test_established_socket_closes_when_jwt_expires(client: TestClient) -> None:
 
     from app.core.config import settings
 
-    host_id, _ = _register_user(
+    host_id, host_token = _register_user(
         client, name="Expiry Host", email="expiry_host@mathclass.edu", role="EDUCATOR"
     )
+    room = client.post(
+        "/rooms",
+        json={"name": "Expiry Room", "subject": "Geometry"},
+        headers={"Authorization": f"Bearer {host_token}"},
+    ).json()
+    room_code = room["room_code"]
+
     now = datetime.now(timezone.utc)
     short_token = jwt.encode(
         {
             "sub": host_id,
             "ver": 0,
             "iat": int(now.timestamp()),
-            "exp": int((now + timedelta(seconds=1)).timestamp()),
+            "exp": math.ceil((now + timedelta(seconds=2)).timestamp()),
         },
         settings.jwt_secret_key,
         algorithm=settings.jwt_algorithm,
     )
-    room = client.post(
-        "/rooms",
-        json={"name": "Expiry Room", "subject": "Geometry"},
-        headers={"Authorization": f"Bearer {short_token}"},
-    ).json()
-    room_code = room["room_code"]
 
     with room_socket(client, room_code, short_token) as host_ws:
         _receive_until_type(host_ws, "BOARD_SNAPSHOT")
-        time.sleep(1.4)
+        time.sleep(3.2)
         _expect_disconnect(host_ws)
