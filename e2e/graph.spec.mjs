@@ -591,21 +591,48 @@ async function readLesson(stack, token, roomId) {
 
 async function exportPdf(page, downloads, scope) {
   const before = new Set(existsSync(downloads) ? readdirSync(downloads) : [])
-  await page.evaluate(`
+  // Q6 moved export behind the Excalidraw board menu and the Export board
+  // dialog; the old page-level ExportLessonButton is no longer rendered.
+  const expect = async (script, timeoutMs) => {
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+      if (await page.evaluate(script)) return true
+      await sleep(100)
+    }
+    return false
+  }
+  const menuOpened = await expect(`
     (() => {
-      const select = document.querySelector('.export-lesson-scope')
-      if (!select) return false
-      window.__setValue('.export-lesson-scope', ${JSON.stringify(scope)})
+      const trigger = document.querySelector('button[data-testid="main-menu-trigger"]')
+      if (!trigger) return false
+      trigger.click()
       return true
     })()
-  `)
-  await sleep(200)
-  if (scope === 'pages') {
-    // The page-range inputs default to the whole board, so the export is a
-    // range export with a real from/to pair.
-    await page.evaluate('window.__clickText("Download board as PDF")')
-  } else {
-    await page.evaluate('window.__clickText("Download board as PDF")')
+  `, 5_000)
+  if (!menuOpened) return { ok: false, fileName: null, status: 'the board menu trigger is missing' }
+  const itemClicked = await expect('window.__clickText("Export board…")', 5_000)
+  if (!itemClicked) return { ok: false, fileName: null, status: 'the Export board menu item is missing' }
+  const dialogReady = await expect(`
+    (() => {
+      const dialog = document.querySelector('dialog[open]')
+      if (!dialog) return false
+      const radio = dialog.querySelector('input[type="radio"][value=${JSON.stringify(scope)}]')
+      if (!radio) return false
+      if (!radio.checked) radio.click()
+      return true
+    })()
+  `, 5_000)
+  if (!dialogReady) {
+    await page.evaluate('window.__clickText("Cancel")')
+    return { ok: false, fileName: null, status: 'the Export board dialog or scope control is missing' }
+  }
+  await sleep(150)
+  // The page-range inputs default to the whole board, so the export is a
+  // range export with a real from/to pair.
+  const submitted = await expect('window.__clickText("Export PDF")', 5_000)
+  if (!submitted) {
+    await page.evaluate('window.__clickText("Cancel")')
+    return { ok: false, fileName: null, status: 'the Export PDF button is missing' }
   }
 
   const deadline = Date.now() + 45_000
@@ -621,9 +648,22 @@ async function exportPdf(page, downloads, scope) {
     }
     await sleep(200)
   }
-  const status = await page.evaluate(
-    '(document.querySelector(".export-lesson-status")?.textContent || "").trim()',
-  )
+  let status = ''
+  const statusDeadline = Date.now() + 10_000
+  while (Date.now() < statusDeadline) {
+    status = await page.evaluate(`
+      (() => {
+        const node = document.querySelector('.export-dialog-success')
+          || document.querySelector('.export-dialog-error')
+        return node ? (node.textContent || '').replace(/\\s+/g, ' ').trim() : ''
+      })()
+    `)
+    if (status) break
+    await sleep(200)
+  }
+  // Close the dialog so the modal top layer cannot block later steps.
+  await page.evaluate('window.__clickText("Close") || window.__clickText("Cancel")')
+  await sleep(150)
   let ok = false
   if (fileName) {
     const bytes = readFileSync(join(downloads, fileName))

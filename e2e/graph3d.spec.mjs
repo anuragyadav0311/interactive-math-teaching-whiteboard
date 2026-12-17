@@ -1051,7 +1051,32 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   const downloads = join(stack.runDir, 'downloads-3d')
   await page.setDownloads(downloads)
   const before = new Set(existsSync(downloads) ? readdirSync(downloads) : [])
-  await page.evaluate('window.__clickText("Download board as PDF")')
+  // Q6 moved export behind the Excalidraw board menu and the Export board
+  // dialog; the old page-level ExportLessonButton is no longer rendered.
+  const expect = async (script, timeoutMs) => {
+    const end = Date.now() + timeoutMs
+    while (Date.now() < end) {
+      if (await page.evaluate(script)) return true
+      await sleep(100)
+    }
+    return false
+  }
+  await expect(`
+    (() => {
+      const trigger = document.querySelector('button[data-testid="main-menu-trigger"]')
+      if (!trigger) return false
+      trigger.click()
+      return true
+    })()
+  `, 5_000)
+  await expect('window.__clickText("Export board…")', 5_000)
+  await expect(`
+    (() => {
+      const dialog = document.querySelector('dialog[open]')
+      return Boolean(dialog && dialog.querySelector('input[type="radio"][value="board"]'))
+    })()
+  `, 5_000)
+  await expect('window.__clickText("Export PDF")', 5_000)
 
   let pdfName = null
   const deadline = Date.now() + 60_000
@@ -1072,14 +1097,24 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     pdfName ? `${pdfName}, ${pdfBytes} bytes` : 'no PDF was produced',
   )
 
-  // `.export-lesson-status` specifically: a bare `[role="status"]` also matches the
-  // board's own "Saved" indicator, which is how this check first read "Saved".
-  const exportStatus = await page.evaluate(`
-    (() => {
-      const node = document.querySelector('.export-lesson-status')
-      return node ? (node.textContent || '').trim() : ''
-    })()
-  `)
+  // `.export-dialog-success` specifically: a bare `[role="status"]` also matches
+  // the board's own "Saved" indicator, which is how this check first read "Saved".
+  let exportStatus = ''
+  const statusDeadline = Date.now() + 10_000
+  while (Date.now() < statusDeadline) {
+    exportStatus = await page.evaluate(`
+      (() => {
+        const node = document.querySelector('.export-dialog-success')
+          || document.querySelector('.export-dialog-error')
+        return node ? (node.textContent || '').replace(/\\s+/g, ' ').trim() : ''
+      })()
+    `)
+    if (exportStatus) break
+    await sleep(200)
+  }
+  // Close the dialog so the modal top layer cannot block the card menu.
+  await page.evaluate('window.__clickText("Close") || window.__clickText("Cancel")')
+  await sleep(150)
   report.check(
     'the export reports how many graphs it drew',
     /graph/i.test(exportStatus),
