@@ -36,3 +36,20 @@ def test_the_disposable_database_name_is_unique_per_run() -> None:
     """Two concurrent runs must not share a database and call it isolation."""
     names = {f"loadtest_{collaboration.uuid4().hex[:10]}" for _ in range(50)}
     assert len(names) == 50
+
+
+def test_convergence_missing_ids_reports_only_absent_expected_marks() -> None:
+    snapshot = {
+        "type": "BOARD_SNAPSHOT",
+        "payload": {"elements": [{"id": "a"}, {"id": "server-only"}]},
+    }
+    assert collaboration._missing_element_ids({"a", "b", "c"}, snapshot) == ["b", "c"]
+
+
+def test_raw_broadcast_scan_reads_type_and_newest_stamp() -> None:
+    raw = (
+        '{"type":"BOARD_UPDATE","payload":{"elements":['
+        '{"id":"old","sentAt":100.0},{"id":"new","sentAt":125.5}]}}'
+    )
+    assert collaboration._message_kind(raw) == "BOARD_UPDATE"
+    assert collaboration._newest_sent_at_text(raw) == 125.5

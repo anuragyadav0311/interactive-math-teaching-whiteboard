@@ -123,3 +123,39 @@ def test_no_send_locks_are_left_behind() -> None:
         return len(manager._send_locks)
 
     assert asyncio.run(scenario()) == 0
+
+
+class TextFakeSocket(FakeSocket):
+    def __init__(self) -> None:
+        super().__init__()
+        self.texts: list[str] = []
+
+    async def send_text(self, text: str) -> None:
+        self.texts.append(text)
+
+
+def test_broadcast_serializes_one_frame_for_all_text_sockets(monkeypatch) -> None:
+    """Fan-out must encode the scene once, not once per recipient."""
+    from app.websocket import manager as manager_module
+
+    calls: list[int] = []
+    original_dumps = manager_module.json.dumps
+
+    def counting_dumps(value, *args, **kwargs):
+        calls.append(1)
+        return original_dumps(value, *args, **kwargs)
+
+    monkeypatch.setattr(manager_module.json, "dumps", counting_dumps)
+
+    async def scenario() -> tuple[TextFakeSocket, TextFakeSocket]:
+        manager = RoomConnectionManager(send_timeout=0.25)
+        first, second = TextFakeSocket(), TextFakeSocket()
+        await _connect(manager, "room", "first", first)
+        await _connect(manager, "room", "second", second)
+        calls.clear()
+        await manager.broadcast_to_room("room", {"type": "BOARD_UPDATE", "n": 1})
+        return first, second
+
+    first, second = asyncio.run(scenario())
+    assert first.texts == second.texts == ['{"type":"BOARD_UPDATE","n":1}']
+    assert len(calls) == 1

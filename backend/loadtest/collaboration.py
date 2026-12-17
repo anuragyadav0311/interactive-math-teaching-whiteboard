@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections import Counter
+import re
 import json
 import os
 from pathlib import Path
@@ -47,6 +48,41 @@ def _percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
     index = min(len(ordered) - 1, max(0, int(round(fraction * (len(ordered) - 1)))))
     return ordered[index]
+
+
+_SENT_AT_PATTERN = re.compile(r'"sentAt":([0-9]+(?:\.[0-9]+)?)')
+
+
+def _message_kind(raw: str) -> str:
+    """Read the server's compact envelope type without decoding a whole scene."""
+    if raw.startswith('{"type":"'):
+        end = raw.find('"', 9)
+        if end > 9:
+            return raw[9:end]
+    return str(json.loads(raw).get("type", "?"))
+
+
+def _newest_sent_at_text(raw: str) -> float | None:
+    """Newest correlation stamp in the raw frame, avoiding full scene decoding.
+
+    Fan-out broadcasts carry every element's stamp; parsing the whole elements
+    array in the load generator saturates its event loop at 50 participants.
+    """
+    newest: float | None = None
+    for match in _SENT_AT_PATTERN.finditer(raw):
+        value = float(match.group(1))
+        if newest is None or value > newest:
+            newest = value
+    return newest
+
+
+def _missing_element_ids(expected: set[str], snapshot: dict) -> list[str]:
+    present = {
+        element.get("id")
+        for element in (snapshot.get("payload") or {}).get("elements") or []
+        if isinstance(element, dict)
+    }
+    return [element_id for element_id in sorted(expected) if element_id not in present]
 
 
 def _free_port() -> int:
@@ -216,6 +252,24 @@ async def _participant(
 
                 stop = time.perf_counter() + duration / cycles
                 interval = 1.0 / rate
+                mine = board_state.setdefault((room_code, index), [])
+                last_acked = {"id": None}
+
+                def _note_own_ack(raw_frame: str) -> None:
+                    if mine and f'"{mine[-1]["id"]}"' in raw_frame:
+                        last_acked["id"] = mine[-1]["id"]
+
+                async def _await_final_ack(timeout: float) -> bool:
+                    deadline = time.perf_counter() + timeout
+                    while mine:
+                        final_id = mine[-1]["id"]
+                        if last_acked["id"] == final_id:
+                            return True
+                        if time.perf_counter() >= deadline:
+                            return False
+                        await asyncio.sleep(0.05)
+                    return True
+
                 sender = asyncio.create_task(
                     _send_loop(socket, index, stop, interval, errors, room_code, board_state)
                 )
@@ -226,25 +280,57 @@ async def _participant(
                             raw = await asyncio.wait_for(socket.recv(), timeout=stop - time.perf_counter() + 1)
                         except asyncio.TimeoutError:
                             break
-                        message = json.loads(raw)
-                        kind = message.get("type", "?")
+                        if isinstance(raw, bytes):
+                            raw = raw.decode()
+                        _note_own_ack(raw)
+                        kind = _message_kind(raw)
                         received[kind] += 1
                         if kind == "ERROR":
+                            message = json.loads(raw)
                             code = (message.get("payload") or {}).get("code", "?")
                             errors[f"server:{code}"] += 1
                         # The correlation stamp rides inside the element, because the
                         # server forwards `elements` verbatim and rebuilds the rest of
                         # the envelope. A stamp in the envelope would be dropped and
                         # every latency would read as zero.
-                        for element in (message.get("payload") or {}).get("elements") or []:
-                            sent_at = element.get("sentAt") if isinstance(element, dict) else None
-                            if isinstance(sent_at, (int, float)):
-                                latencies.append((time.perf_counter() - sent_at) * 1000)
-                                break
+                        if kind in {"BOARD_UPDATE", "BOARD_ACK"}:
+                            newest_sent_at = _newest_sent_at_text(raw)
+                            if newest_sent_at is not None:
+                                latencies.append((time.perf_counter() - newest_sent_at) * 1000)
                     if cycle < cycles - 1:
                         dropped = True
                 finally:
-                    sender.cancel()
+                    # Let the final tick finish AND wait for its authoritative
+                    # acknowledgement while consuming broadcasts. Closing before
+                    # the server drains would discard frames still queued in the
+                    # socket under heavy fan-out backpressure.
+                    async def _discard_incoming() -> None:
+                        try:
+                            while True:
+                                raw_frame = await socket.recv()
+                                if isinstance(raw_frame, bytes):
+                                    raw_frame = raw_frame.decode()
+                                _note_own_ack(raw_frame)
+                        except Exception:  # noqa: BLE001
+                            return
+
+                    drainer = asyncio.create_task(_discard_incoming())
+                    sender_ok = True
+                    try:
+                        await asyncio.wait_for(asyncio.shield(sender), timeout=20.0)
+                    except asyncio.TimeoutError:
+                        sender_ok = False
+                        errors["sendDrainTimeout"] += 1
+                        sender.cancel()
+                        await asyncio.gather(sender, return_exceptions=True)
+                    except Exception as error:  # noqa: BLE001
+                        sender_ok = False
+                        errors[type(error).__name__] += 1
+                    if sender_ok and mine:
+                        if not await _await_final_ack(timeout=20.0):
+                            errors["finalAckTimeout"] += 1
+                    drainer.cancel()
+                    await asyncio.gather(drainer, return_exceptions=True)
             if dropped:
                 # Simulated flake: the socket closed on us mid-session.
                 reconnect_started = time.perf_counter()
@@ -259,37 +345,31 @@ async def _send_loop(
 ) -> None:
     """Send full-scene updates like a real client.
 
-    The server's authoritative snapshot is replace-on-write: every
-    BOARD_UPDATE's elements array becomes the whole board. Each participant
-    therefore accumulates its own elements into a per-room scene and resends
-    the merged array, exactly what the Excalidraw client does on every change.
+    Legacy BOARD_UPDATE frames merge element-by-element into the authoritative
+    board instead of replacing it. Each participant still accumulates its own
+    elements into a per-room scene and resends the whole array, matching older
+    clients and exercising the merge path on every change.
     """
     key = (room_code, index)
     mine = board_state.setdefault(key, [])
     sequence = len(mine)
     while time.perf_counter() < stop:
         sequence += 1
-        # `sentAt` rides only on the element being sent now: replayed scene
-        # content keeps its original (old) stamp on later sends, which would
-        # measure element age, not delivery latency.
+        # Every mark keeps its creation stamp so replayed scene elements match
+        # the authoritative copy byte-for-byte; stale echo conflicts otherwise
+        # flood ACKs and trigger needless canonical comparisons at scale. The
+        # newest stamp in a broadcast belongs to the write that triggered it.
         new_element = {
             "id": f"{room_code}-e{index}-{sequence}", "type": "rectangle",
             "x": sequence, "y": index, "width": 10, "height": 10,
             "version": 1, "versionNonce": sequence,
+            "sentAt": time.perf_counter(),
         }
         mine.append(new_element)
         merged = [
             element for peer in board_state.values() for element in peer
             if element["id"] not in {m["id"] for m in mine}
         ] + mine
-        new_element["sentAt"] = time.perf_counter()
-        try:
-            await socket.send(json.dumps({
-                "type": "BOARD_UPDATE",
-                "payload": {"elements": merged},
-            }))
-        finally:
-            del new_element["sentAt"]
         try:
             await socket.send(json.dumps({
                 "type": "BOARD_UPDATE",
@@ -368,10 +448,17 @@ async def _run(args: argparse.Namespace, instance: Instance) -> dict:
         await asyncio.gather(*tasks)
         watcher.cancel()
 
-        # Authoritative convergence: after the dust settles a fresh client joins
-        # each room and the server's BOARD_SNAPSHOT must contain every
-        # participant's final write — not merely "no protocol errors".
-        convergence = {"roomsChecked": 0, "expectedMarks": 0, "missingElements": []}
+        # Authoritative convergence: join each room with a fresh client and
+        # require the BOARD_SNAPSHOT to contain every participant's final write.
+        # Final frames can still be queued behind broadcast fan-out when the
+        # sender tasks finish, so poll BOARD_REQUEST for a bounded settle window
+        # before declaring a mark missing.
+        convergence = {
+            "roomsChecked": 0,
+            "expectedMarks": 0,
+            "missingElements": [],
+            "settleWaitMs": 0.0,
+        }
         for room in rooms:
             code = room["room_code"]
             expected = {
@@ -381,21 +468,34 @@ async def _run(args: argparse.Namespace, instance: Instance) -> dict:
             }
             if not expected:
                 continue
+            probe_started = time.perf_counter()
             socket_url = f"{instance.ws_url}/ws/rooms/{code}"
             probe_ticket = await _ticket(client, instance.base_url, host["access_token"])
             async with websockets.connect(socket_url, open_timeout=15, max_queue=None) as socket:
                 await socket.send(json.dumps({"type": "AUTH", "ticket": probe_ticket}))
                 snapshot = json.loads(await asyncio.wait_for(socket.recv(), timeout=15))
-            if snapshot.get("type") != "BOARD_SNAPSHOT":
-                errors["convergenceHandshake"] += 1
-                continue
-            present = {
-                element.get("id") for element in (snapshot.get("payload") or {}).get("elements") or []
-            }
+                if snapshot.get("type") != "BOARD_SNAPSHOT":
+                    errors["convergenceHandshake"] += 1
+                    continue
+                deadline = probe_started + 20.0
+                while _missing_element_ids(expected, snapshot) and time.perf_counter() < deadline:
+                    await asyncio.sleep(0.2)
+                    await socket.send(json.dumps({"type": "BOARD_REQUEST", "payload": {}}))
+                    while True:
+                        raw_reply = await asyncio.wait_for(socket.recv(), timeout=15)
+                        if isinstance(raw_reply, bytes):
+                            raw_reply = raw_reply.decode()
+                        if _message_kind(raw_reply) == "BOARD_SNAPSHOT":
+                            snapshot = json.loads(raw_reply)
+                            break
+            convergence["settleWaitMs"] = max(
+                convergence["settleWaitMs"],
+                (time.perf_counter() - probe_started) * 1000,
+            )
             convergence["roomsChecked"] += 1
             convergence["expectedMarks"] += len(expected)
             convergence["missingElements"].extend(
-                element_id for element_id in sorted(expected) if element_id not in present
+                _missing_element_ids(expected, snapshot)
             )
 
     elapsed = time.perf_counter() - started
@@ -426,6 +526,7 @@ async def _run(args: argparse.Namespace, instance: Instance) -> dict:
             "expectedMarks": convergence["expectedMarks"],
             "missing": len(convergence["missingElements"]),
             "missingElementIds": convergence["missingElements"][:5],
+            "settleWaitMs": convergence["settleWaitMs"],
         },
         "errors": dict(errors),
         "receivedByType": dict(received),

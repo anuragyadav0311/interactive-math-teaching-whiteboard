@@ -1055,6 +1055,8 @@ class RoomConnectionManager:
         websocket: WebSocket,
         message: dict[str, Any],
         on_failure: Callable[[], None],
+        *,
+        serialized: str | None = None,
     ) -> None:
         """Send one message, bounded, and drop the socket if it cannot keep up.
 
@@ -1074,9 +1076,14 @@ class RoomConnectionManager:
                 if websocket in self._revoked_websockets:
                     on_failure()
                     return
-                await asyncio.wait_for(
-                    websocket.send_json(message), timeout=self._send_timeout
-                )
+                if serialized is not None and hasattr(websocket, "send_text"):
+                    await asyncio.wait_for(
+                        websocket.send_text(serialized), timeout=self._send_timeout
+                    )
+                else:
+                    await asyncio.wait_for(
+                        websocket.send_json(message), timeout=self._send_timeout
+                    )
         except Exception:
             on_failure()
             try:
@@ -1107,9 +1114,15 @@ class RoomConnectionManager:
         if not targets:
             return
 
+        serialized = json.dumps(message, separators=(",", ":"))
         await asyncio.gather(
             *(
-                self._deliver(ws, message, lambda uid=uid, ws=ws: self.disconnect(room_id, uid, ws))
+                self._deliver(
+                    ws,
+                    message,
+                    lambda uid=uid, ws=ws: self.disconnect(room_id, uid, ws),
+                    serialized=serialized,
+                )
                 for uid, ws in targets
             )
         )

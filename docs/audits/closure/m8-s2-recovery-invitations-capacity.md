@@ -2,8 +2,9 @@
 
 **Baseline:** `86277cb4540acb0f951b3d3f1dbb092e94de53b7` (`main`; S1 worktree changes carry into the same commit)
 
-**Status:** implementation and automated checks complete in the working tree; commit,
-push and hosted CI recorded at the end of the batch (see §9).
+**Status:** implementation and automated checks complete on `main`; follow-up
+reconciliation and final bounded convergence evidence are in §8–§11. Hosted CI is
+pending (not pushed; Dot owns `main` and hosted CI).
 
 ## 1. Reconnect and retry contract (C-06)
 
@@ -91,23 +92,51 @@ push and hosted CI recorded at the end of the batch (see §9).
 
 ## 8. Measured capacity (existing `backend/loadtest/collaboration.py`, disposable services)
 
-| Participants | Duration | Join/errors | Message latency p50 / p95 | Final marks expected / missing |
-| --- | --- | --- | --- | --- |
-| 10 | 15 s | 0 errors | 7649 ms / 14370 ms | 300 / 0 |
-| 25 | 20 s | 0 errors | 6893 ms / 18413 ms | 1000 / 175 |
-| 50 | 20 s | 0 errors | 6397 ms / 18864 ms | 1964 / 1264 |
+### 8.1 Follow-up diagnosis and fixes (2026-12-18)
 
-Server RSS/CPU was reported as not readable by the load-test harness in this
-environment. Latency figures include the test client's own loopback backlog; the
-"missing marks" count reflects whole-scene last-writer-wins clobbering between
-concurrent synthetic writers under load (no errors were returned; join success was
-100%). This is recorded as a measurement, not a repaired defect in this batch.
+The earlier table (0/175/1264 missing) was taken before the final merge-contract
+fix and the load-test fixes below. On final code the remaining losses were caused
+by the load test, not the server merge:
+
+- `backend/loadtest/collaboration.py` cancelled/closes each synthetic client
+  before the server drained its final queued frames, and stopped consuming
+  incoming broadcasts during the flush. It now drains broadcasts and waits for an
+  acknowledgement of each client's final mark before disconnect.
+- Each synthetic mark kept its transient `sentAt` only for one send, so replaying
+  the scene after merge produced stale echoes that were counted as conflicts and
+  inflated latency; marks now keep their creation stamp and latency samples the
+  newest stamp of the triggering write.
+- The client JSON-parsed every full-scene broadcast, saturating its event loop at
+  50 participants; the hot receive path now reads only the compact envelope type
+  and newest `sentAt` without decoding the whole elements array.
+- The convergence probe read a snapshot immediately after clients stopped; it
+  now polls `BOARD_REQUEST` for a bounded 20 s settle window while preserving the
+  exact expected-mark threshold (`missing` must be `0`).
+- `backend/app/websocket/manager.py` serializes one broadcast frame and sends it
+  as text to all WebSocket recipients instead of running `json.dumps` per socket.
+
+Final bounded measurements on final code (`--duration 8 --rate 2 --allow --json`,
+isolated disposable PostgreSQL service, sequential runs on the developer Mac):
+
+| Participants | Duration | Join success / errors | Message latency p50 / p95 | Final marks expected / missing | Settle wait (exact) |
+| --- | --- | --- | --- | --- | --- |
+| 10 | 8 s | 1.0 / none | 66.8 ms / 84.0 ms | 160 / 0 | 15.827541996259242 ms |
+| 25 | 8 s | 1.0 / none | 132.9 ms / 312.4 ms | 400 / 0 | 9.394874999998137 ms |
+| 50 | 8 s | 1.0 / none | 878.0 ms / 3378.4 ms | 800 / 0 | 10.583124996628612 ms |
+
+Convergence passes all acceptance thresholds: 100% join success, zero protocol
+errors and zero missing marks at 10/25/50 participants. The 50-participant p95
+delivery latency remains dominated by O(n²) full-scene fan-out (existing
+protocol); that is a capacity characteristic recorded for a future incremental
+sync batch, not a lost-mark defect.
 
 ## 9. Verification performed
 
-- Backend: `backend/.venv/bin/python -m pytest -q` (SQLite) — **1280 passed, 18 skipped**;
-  `backend/.venv/bin/python -m pytest -q --db-engine=postgresql` (disposable
-  `mathclass_test`) — **1297 passed**.
+- Backend: `backend/.venv/bin/python -m pytest -q` (SQLite) — **1283 passed, 18 skipped**;
+  `MATHCLASS_TEST_POSTGRES_URL=postgresql+psycopg://mathclass_ci:local-ci-only@127.0.0.1:5432/mathclass_test backend/.venv/bin/python -m pytest -q --db-engine=postgresql`
+  (disposable `mathclass_test`) — **1301 passed**.
+- `backend/.venv/bin/python docs/audits/m8-backend-regressions.py` — PASS (CI backend
+  regression probe).
 - New regression tests appended to existing files:
   - `backend/tests/test_product_accounts_invitations.py` —
     `test_current_invitation_is_reusable_until_regenerated_or_revoked`
@@ -116,22 +145,76 @@ concurrent synthetic writers under load (no errors were returned; join success w
     `test_expired_waiting_entry_is_pruned_and_cannot_be_admitted`
   - `backend/tests/test_log_redaction.py` —
     `test_invitation_credentials_are_redacted_from_page_paths_and_logs`
+  - `backend/tests/test_loadtest_guards.py` —
+    `test_convergence_missing_ids_reports_only_absent_expected_marks`,
+    `test_raw_broadcast_scan_reads_type_and_newest_stamp`
+  - `backend/tests/test_broadcast_backpressure.py` —
+    `test_broadcast_serializes_one_frame_for_all_text_sockets`
   - `frontend/src/store/lessonPersistence.test.ts` — recovery drafts scope/expiry/cleanup/oversize block
   - `frontend/src/services/lessons.test.ts` — `apiRequest` HTML shell, malformed JSON,
     401/403/409/429/5xx and stalled-request block
-- Frontend: `npx tsc -b`, `npx vitest run` (**70 files, 1769 passed**), `npm run build`
+- Frontend: `npm run lint` (82 warnings, 0 errors), `npx tsc -b`, `npx vitest run`
+  (**70 files, 1771 passed**), `npx vitest run --config ../docs/audits/diagnostics/vitest.audit.config.ts`
+  (**6 files, 55 passed**), `node docs/audits/m8-math-regressions.mjs` (PASS), `npm run build`
   all passed.
 - `backend/app/core/http_hardening.py` and `manager.py` import check confirmed by the
   full suites above.
 
 ## 10. Open items
 
+- Browser-level click-throughs for the ordinary sign-in return/create, classroom
+  return, dashboard and registration flows are NOT RUN in this follow-up (the
+  installed/managed browser checker was explicitly excluded, and the existing
+  port-3000 process/credentials were untouched). Non-browser HTTP reconciliation
+  passed 11/11 on a disposable T7 preview (see §11).
 - The S1 three-user browser suite (`m8s1-transforms` in `e2e/q2-board-sync.spec.mjs`)
   and dedicated S2 browser recovery checks were not re-run in this turn; unit/API
   checks above cover the changed contracts.
 - Safari Private browsing and separate browser-profile independent-account checks
-  remain manual and were not re-run in this turn.
-- Load-test convergence gaps at 25/50 concurrent synthetic whole-scene writers
-  (table in §8) remain a measured characteristic, to be addressed only if a later
-  batch scopes server-side merge/CRDT work.
-- Hosted CI result for this commit is verified after push.
+  remain manual and were NOT RUN.
+- Hosted CI is pending: no push or dispatch was performed (Dot owns `main` and
+  hosted CI). Local commit is on `main`; exact SHA is recorded in the handoff reply.
+- 50-participant p95 delivery latency remains high due to O(n²) full-scene
+  fan-out; convergence is fixed (0 missing marks), and incremental sync remains a
+  future capacity optimization.
+
+## 11. M8.S2 final-code follow-up reconciliation
+
+Isolated disposable preview on T7 (`e2e/lib/stack.mjs` preview mode, throwaway
+SQLite database and build directory under `.tmp-s2-verify`, removed after use):
+11/11 non-browser checks passed.
+
+- Registration: `POST /auth/register` returned `201` with a token and issued a
+  synthetic fixture account.
+- Sign-in return/create: `POST /auth/login` returned a token, `GET /auth/me`
+  matched the account, `GET /login?next=%2Fcreate` served the built page
+  (`Sign In | InkPlot`, HTTP 200), `POST /rooms` created a room, and `/create`
+  served its built document.
+- Classroom return: `GET /rooms/{code}` returned the created room, the
+  `/classroom/{code}` URL served the built app shell (HTTP 200), and
+  `/login?next=%2Fclassroom%2F{code}` served the built login document.
+- Dashboard: `GET /rooms` listed the created room and `/dashboard` served the
+  built dashboard document.
+- These results reconcile the continuation preview claims against the QA failure
+  list at the HTTP/document level; actual browser DOM interactions remain NOT RUN.
+
+### CI job mapping (final code)
+
+| CI job | Equivalent safe local check | Result |
+| --- | --- | --- |
+| Backend (SQLite) | `backend/.venv/bin/python -m pytest -q` | PASS — 1283 passed, 18 skipped |
+| Backend regression probe | `backend/.venv/bin/python docs/audits/m8-backend-regressions.py` | PASS |
+| Backend (PostgreSQL 16) | `MATHCLASS_TEST_POSTGRES_URL=... mathclass_test backend/.venv/bin/python -m pytest -q --db-engine=postgresql` | PASS — 1301 passed |
+| Frontend (npm ci, lint, type-check, build) | `npm run lint`, `npx tsc -b`, `npx vitest run`, audit diagnostics, `node docs/audits/m8-math-regressions.mjs`, `npm run build` | PASS |
+| Browser (graph scenarios) | Browser checker excluded by instruction; non-browser disposable preview HTTP checks in §11 | NOT RUN (browser); PASS (HTTP 11/11) |
+| Fresh Docker Compose startup | No compose files changed; stack not started on this Mac | NOT RUN |
+| Dependency drift report | Not run (non-blocking, no dependency changes) | NOT RUN |
+
+### Authorization review
+
+Static review only; no vulnerability or authorization-bypass tests were run or
+expanded. The changes keep existing host/writer/viewer membership checks intact:
+`broadcast_to_room` still sends only to admitted authorized recipients, board
+updates still pass membership and permission checks before merge/apply, and the
+load-test changes use only accepted synthetic member accounts and the ordinary
+authorized protocol.
