@@ -452,6 +452,52 @@ describe('WhiteboardSyncController acknowledgement contract', () => {
     expect(emitted[1].elements.find((element) => element.id === 'a').x).toBe(40)
   })
 
+  it('broadcasts a move that mutates the live Excalidraw element objects in place', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emitted: Array<{ elements: any[]; meta: any }> = []
+    const emit = (elements: any, meta: any) => emitted.push({ elements: [...elements], meta })
+    const { api, scene } = fakeApi()
+    controller.applyRemoteElements(api, [boardElement('a', 1, 0)], { live: true })
+    vi.advanceTimersByTime(1)
+
+    // Excalidraw's drag mutates the scene's element object in place
+    // (`mutateElement`), bumping x/version without replacing the object.
+    const live = scene()[0] as any
+    live.x = 80
+    live.version = 2
+    controller.scheduleLocalBroadcast(scene() as never, true, emit, 10)
+    vi.advanceTimersByTime(20)
+
+    expect(emitted).toHaveLength(1)
+    expect(emitted[0].meta.changedElementIds).toEqual(['a'])
+    expect(emitted[0].elements.find((element) => element.id === 'a').x).toBe(80)
+  })
+
+  it('broadcasts a local finalize frame that lands during the remote-apply gate', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emitted: Array<{ elements: any[]; meta: any }> = []
+    const emit = (elements: any, meta: any) => emitted.push({ elements: [...elements], meta })
+    const { api, scene } = fakeApi()
+    controller.applyRemoteElements(api, [boardElement('a', 1, 0)], { live: true })
+    // The echo of the remote write inside the same tick stays silent.
+    controller.scheduleLocalBroadcast(scene() as never, true, emit, 10)
+    vi.advanceTimersByTime(20)
+    expect(emitted).toHaveLength(0)
+
+    controller.applyRemoteElements(api, [boardElement('a', 1, 0)], { live: true })
+    // A pointerup finalize mutation arrives before the 0 ms gate timer fires.
+    const live = scene()[0] as any
+    live.x = 120
+    live.version = 3
+    controller.scheduleLocalBroadcast(scene() as never, true, emit, 10)
+    vi.advanceTimersByTime(20)
+    expect(emitted).toHaveLength(1)
+    expect(emitted[0].meta.changedElementIds).toEqual(['a'])
+    expect(emitted[0].elements.find((element) => element.id === 'a').x).toBe(120)
+  })
+
   it('keeps an accepted newer element and merges an independent local creation (C-02)', () => {
     vi.useFakeTimers()
     const controller = new WhiteboardSyncController()

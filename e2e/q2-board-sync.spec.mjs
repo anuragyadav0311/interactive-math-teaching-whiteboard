@@ -1152,21 +1152,25 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     // ------------------- 8. bound arrows follow their connected shapes
     mark = await writer.evaluate('window.__frames.length')
     await writer.evaluate(`window.__clickTool('Rectangle')`)
-    await s1Drag(writer, { x: 200, y: 515 }, { x: 300, y: 595 }, 8)
+    await s1Drag(writer, { x: 320, y: 515 }, { x: 420, y: 595 }, 8)
     await s1Sleep(300)
     await writer.evaluate(`document.querySelector('.excalidraw [data-testid="color-top-pick-#a5d8ff"]')?.click()`)
+    await s1Sleep(150)
+    await writer.evaluate(`document.querySelector('.excalidraw [data-testid="fill-solid"]')?.click()`)
     await s1Sleep(200)
     await writer.evaluate(`window.__clickTool('Rectangle')`)
-    await s1Drag(writer, { x: 420, y: 515 }, { x: 520, y: 595 }, 8)
+    await s1Drag(writer, { x: 540, y: 515 }, { x: 640, y: 595 }, 8)
     await s1Sleep(300)
     await writer.evaluate(`document.querySelector('.excalidraw [data-testid="color-top-pick-#a5d8ff"]')?.click()`)
+    await s1Sleep(150)
+    await writer.evaluate(`document.querySelector('.excalidraw [data-testid="fill-solid"]')?.click()`)
     await s1Sleep(200)
     await writer.evaluate(`window.__clickTool('Arrow')`)
-    await s1Drag(writer, { x: 250, y: 555 }, { x: 470, y: 555 }, 12)
+    await s1Drag(writer, { x: 370, y: 555 }, { x: 590, y: 555 }, 12)
     await s1Sleep(800)
     await s1WaitAck(writer, await s1LastSentOperationId(writer, mark), mark, 'writer arrow setup')
     const arrowId = await writer.evaluate(`window.__els().find((el) => el.type === 'arrow' && !el.isDeleted).id`)
-    await s1Drag(writer, { x: 250, y: 580 }, { x: 280, y: 610 }, 10)
+    await s1Drag(writer, { x: 400, y: 580 }, { x: 430, y: 610 }, 10)
     await s1Sleep(800)
     await s1WaitAck(writer, await s1LastSentOperationId(writer, mark), mark, 'writer bound move')
     const bound = await writer.evaluate(`window.__live(${JSON.stringify(arrowId)})`)
@@ -1181,17 +1185,17 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     // ------------------------ 9. group, move as one, then ungroup
     mark = await writer.evaluate('window.__frames.length')
     await writer.evaluate(`window.__clickTool('Selection')`)
-    await s1Drag(writer, { x: 150, y: 495 }, { x: 600, y: 650 }, 10)
+    await s1Drag(writer, { x: 300, y: 495 }, { x: 680, y: 660 }, 10)
     await s1Sleep(300)
     await writer.key('g', { modifiers: MODIFIER.meta })
     await s1Sleep(500)
     await s1WaitAck(writer, await s1LastSentOperationId(writer, mark), mark, 'writer group')
-    const grouped = await writer.evaluate(`window.__els().filter((el) => !el.isDeleted && el.type === 'rectangle').map((el) => (el.groupIds || []).length)`)
+    const grouped = await writer.evaluate(`window.__els().filter((el) => !el.isDeleted && el.type === 'rectangle' && el.y >= 490).map((el) => (el.groupIds || []).length)`)
     report.check('grouping assigns a group id to both rectangles', grouped.length === 2 && grouped.every((count) => count === 1), `groupIds lengths ${JSON.stringify(grouped)}`)
     await s1AssertConverged(report, everyone(), 'grouping converges')
 
     mark = await writer.evaluate('window.__frames.length')
-    await s1Drag(writer, { x: 280, y: 585 }, { x: 360, y: 635 }, 10)
+    await s1Drag(writer, { x: 400, y: 600 }, { x: 480, y: 650 }, 10)
     await s1Sleep(600)
     await s1WaitAck(writer, await s1LastSentOperationId(writer, mark), mark, 'writer group move')
     await s1AssertConverged(report, everyone(), 'group move converges')
@@ -1200,7 +1204,7 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     await writer.key('g', { modifiers: MODIFIER.meta | MODIFIER.shift })
     await s1Sleep(500)
     await s1WaitAck(writer, await s1LastSentOperationId(writer, mark), mark, 'writer ungroup')
-    const ungrouped = await writer.evaluate(`window.__els().filter((el) => !el.isDeleted && el.type === 'rectangle').map((el) => (el.groupIds || []).length)`)
+    const ungrouped = await writer.evaluate(`window.__els().filter((el) => !el.isDeleted && el.type === 'rectangle' && el.y >= 490).map((el) => (el.groupIds || []).length)`)
     report.check('ungroup clears the group ids', ungrouped.length === 2 && ungrouped.every((count) => count === 0), `groupIds lengths ${JSON.stringify(ungrouped)}`)
     await s1AssertConverged(report, everyone(), 'ungroup converges')
 
@@ -1249,8 +1253,8 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     await s1Sleep(300)
     await s1Drag(
       host,
-      { x: movedImage.x + movedImage.width + 6, y: movedImage.y + movedImage.height + 6 },
-      { x: movedImage.x + movedImage.width + 46, y: movedImage.y + movedImage.height + 46 },
+      { x: movedImage.x + movedImage.width, y: movedImage.y + movedImage.height },
+      { x: movedImage.x + movedImage.width + 40, y: movedImage.y + movedImage.height + 40 },
       10,
     )
     await s1Sleep(600)

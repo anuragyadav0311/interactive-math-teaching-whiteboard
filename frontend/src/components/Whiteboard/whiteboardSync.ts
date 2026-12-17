@@ -272,6 +272,20 @@ function snapshotScene(elements: readonly unknown[]): SceneElements {
   return elements as SceneElements
 }
 
+/**
+ * Excalidraw mutates element objects in place while dragging or resizing.
+ * The controller's baselines and pending snapshots must never share object
+ * references with the live scene, or local geometry changes would also mutate
+ * the "accepted" baseline and be mistaken for an unchanged scene.
+ */
+function cloneElement(element: unknown): SceneElement {
+  return JSON.parse(JSON.stringify(element)) as SceneElement
+}
+
+function cloneElements(elements: readonly unknown[]): SceneElements {
+  return elements.map(cloneElement)
+}
+
 function randomNonce(): number {
   return Math.floor(Math.random() * 0x7fffffff)
 }
@@ -418,7 +432,7 @@ export class WhiteboardSyncController {
       })
     }
     this.writeScene(api, reconciled)
-    this.acceptedElements = remote
+    this.acceptedElements = cloneElements(remote)
     this.pruneLocallyMutated(reconciled)
     if (serverVersion !== undefined && serverVersion >= 0) {
       this.lastAcceptedRevision = Math.max(this.lastAcceptedRevision, serverVersion)
@@ -460,13 +474,13 @@ export class WhiteboardSyncController {
           elementJson(localCandidate) !== elementJson(remoteCandidate) &&
           !this.isElementFromAccepted(localCandidate)
         ) {
-          return localCandidate as never
+          return cloneElement(localCandidate) as never
         }
         return element
       })
     }
     this.writeScene(api, reconciled)
-    this.acceptedElements = remote
+    this.acceptedElements = cloneElements(remote)
     this.pruneLocallyMutated(reconciled)
     if (serverVersion !== undefined && serverVersion >= 0) {
       this.lastAcceptedRevision = Math.max(this.lastAcceptedRevision, serverVersion)
@@ -487,7 +501,7 @@ export class WhiteboardSyncController {
     // Excalidraw emits onChange asynchronously after updateScene, possibly
     // after isApplyingRemote has been cleared. Recording the written frame as
     // the observed frame keeps that echo from looking like a local mutation.
-    this.lastObservedElements = elements
+    this.lastObservedElements = cloneElements(elements)
     try {
       api.updateScene({
         elements,
@@ -513,7 +527,7 @@ export class WhiteboardSyncController {
         this.locallyMutatedIds.add(id)
       }
     }
-    this.lastObservedElements = elements
+    this.lastObservedElements = cloneElements(elements)
   }
 
   private acceptedById(): Map<string, unknown> {
@@ -560,7 +574,7 @@ export class WhiteboardSyncController {
   ): void {
     if (!api) return
     const elements = snapshotScene(rawElements)
-    this.acceptedElements = elements
+    this.acceptedElements = cloneElements(elements)
     this.locallyMutatedIds.clear()
     if (serverVersion !== undefined) {
       this.lastAppliedServerVersion = serverVersion
@@ -611,7 +625,7 @@ export class WhiteboardSyncController {
     this.conflict = null
     this.locallyMutatedIds.clear()
     const elements = snapshotScene(rawElements)
-    this.acceptedElements = elements
+    this.acceptedElements = cloneElements(elements)
     this.lastAcceptedRevision = Math.max(this.lastAcceptedRevision, serverVersion)
     this.lastAppliedServerVersion = Math.max(this.lastAppliedServerVersion, serverVersion)
     this.lastSeenSnapshotRevision = Math.max(this.lastSeenSnapshotRevision, serverVersion)
@@ -636,7 +650,17 @@ export class WhiteboardSyncController {
     onEmit: (elementsToSend: SceneElements, meta: BoardMutationMeta) => void,
     throttleMs = 60,
   ): void {
-    if (!canWrite || this.isApplyingRemote) return
+    if (!canWrite) return
+    // Ignore the echo of writeScene's own updateScene, but not a genuine local
+    // frame that arrives before the remote-apply gate closes: Excalidraw can
+    // dispatch the pointerup finalize ahead of the 0 ms timer, and a dropped
+    // finalize frame (a rotation, an arrow binding) is never reported again.
+    if (
+      this.isApplyingRemote &&
+      sceneFingerprint(elements) === sceneFingerprint(this.lastObservedElements)
+    ) {
+      return
+    }
     // Record which elements this frame changed locally before any early return.
     this.noteLocalFrame(elements)
     const fingerprint = sceneFingerprint(elements)
@@ -651,7 +675,7 @@ export class WhiteboardSyncController {
     }
     if (this.inflight !== null && this.inflight.fingerprint === fingerprint) return
 
-    this.pendingElements = elements
+    this.pendingElements = cloneElements(elements)
     this.pendingEmit = onEmit
     this.lastEmit = onEmit
     if (this.pendingTimer !== null) return
@@ -718,19 +742,20 @@ export class WhiteboardSyncController {
     emit: EmitMutation,
     meta: { operationId: string; baseRevision: number; mode: 'merge' | 'replace'; kind: 'edit' | 'reconnect' | 'restore' },
   ): BoardMutation {
-    const changedElementIds = changedElementIdsSince(elements, this.acceptedElements)
+    const snapshot = cloneElements(elements)
+    const changedElementIds = changedElementIdsSince(snapshot, this.acceptedElements)
     const mutation: BoardMutation = {
       operationId: meta.operationId,
       baseRevision: meta.baseRevision,
       mode: meta.mode,
       kind: meta.kind,
-      elements,
-      fingerprint: sceneFingerprint(elements),
+      elements: snapshot,
+      fingerprint: sceneFingerprint(snapshot),
       changedElementIds,
     }
     this.inflight = mutation
     this.lastEmit = emit
-    emit(elements, {
+    emit(snapshot, {
       operationId: meta.operationId,
       baseRevision: meta.baseRevision,
       mode: meta.mode,
@@ -814,7 +839,7 @@ export class WhiteboardSyncController {
         operationId: operation.operationId,
         conflictIds,
         localElements: operation.elements,
-        serverElements,
+        serverElements: cloneElements(serverElements),
         serverRevision: revision ?? this.lastAcceptedRevision,
       }
       this.conflict = conflict
@@ -822,10 +847,10 @@ export class WhiteboardSyncController {
         if (conflictIds.length > 0) {
           this.applyReconciledScene(api, api.getSceneElementsIncludingDeleted(), serverElements, revision)
         } else {
-          this.acceptedElements = serverElements
+          this.acceptedElements = cloneElements(serverElements)
         }
       } else {
-        this.acceptedElements = serverElements
+        this.acceptedElements = cloneElements(serverElements)
       }
       return { matched: true, applied: false, duplicate, conflict }
     }
@@ -841,7 +866,7 @@ export class WhiteboardSyncController {
       this.writeScene(api, reconciled)
       localAfterAck = reconciled
     }
-    this.acceptedElements = serverElements
+    this.acceptedElements = cloneElements(serverElements)
     this.pruneLocallyMutated(
       localAfterAck.length > 0
         ? localAfterAck
@@ -869,7 +894,7 @@ export class WhiteboardSyncController {
         sceneFingerprint(api.getSceneElementsIncludingDeleted()) !==
           sceneFingerprint(this.acceptedElements)
       ) {
-        this.writeScene(api, this.acceptedElements)
+        this.writeScene(api, cloneElements(this.acceptedElements))
         this.pruneLocallyMutated(this.acceptedElements)
       }
     }
@@ -924,8 +949,8 @@ export class WhiteboardSyncController {
     if (!conflict) return null
     if (choice === 'acceptServer') {
       if (api) this.forceApply(api, conflict.serverElements, conflict.serverRevision)
-      else this.acceptedElements = conflict.serverElements
-      this.acceptedElements = conflict.serverElements
+      else this.acceptedElements = cloneElements(conflict.serverElements)
+      this.acceptedElements = cloneElements(conflict.serverElements)
       this.locallyMutatedIds.clear()
       this.conflict = null
       this.pendingElements = null
@@ -955,7 +980,7 @@ export class WhiteboardSyncController {
         versionNonce: randomNonce(),
       } as never
     })
-    this.acceptedElements = conflict.serverElements
+    this.acceptedElements = cloneElements(conflict.serverElements)
     this.conflict = null
     if (api) this.writeScene(api, rebased)
     const send = emit ?? this.lastEmit
