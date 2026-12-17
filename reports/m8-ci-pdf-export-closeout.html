@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>M8 — Hosted CI PDF-export closeout</title>
+<style>
+  :root {
+    --ink: #1b1b1f;
+    --muted: #5b5b66;
+    --line: #d9d9e0;
+    --accent: #2f3e9e;
+    --warn: #9a3412;
+    --ok: #166534;
+    --paper: #ffffff;
+    --tint: #f5f6fa;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #eceef3; color: var(--ink); }
+  body {
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    padding: 24px 16px 64px;
+  }
+  .sheet {
+    max-width: 210mm; margin: 0 auto 24px; background: var(--paper);
+    padding: 18mm 16mm; box-shadow: 0 1px 2px rgba(20,20,40,.08), 0 12px 32px rgba(20,20,40,.10);
+  }
+  h1 { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  h2 {
+    font-size: 15px; text-transform: uppercase; letter-spacing: .08em;
+    margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+  }
+  p { margin: 0 0 10px; max-width: 72ch; }
+  ul { margin: 0 0 12px; padding-left: 18px; }
+  li { margin-bottom: 5px; }
+  .verdict {
+    border-left: 4px solid var(--ok); background: #f2f8f4; padding: 12px 14px; margin: 16px 0 8px;
+  }
+  .verdict strong { color: var(--ok); }
+  code, .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px; background: var(--tint); padding: 1px 5px; border-radius: 4px;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .fail { color: var(--warn); font-weight: 600; }
+  .pass { color: var(--ok); font-weight: 600; }
+  .pending { border-left: 4px solid var(--warn); background: #fdf6f2; padding: 12px 14px; margin: 16px 0 8px; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 28px; border-top: 1px solid var(--line); padding-top: 10px; }
+  @media print {
+    html, body { background: #fff; padding: 0; }
+    .sheet { box-shadow: none; margin: 0; max-width: none; padding: 12mm 0; }
+    h2 { break-after: avoid; }
+    table, .verdict, .pending { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <h1>Hosted CI PDF-export closeout</h1>
+  <p class="sub">
+    GitHub Actions run <span class="mono">49991824938</span> (Browser job, CI source <span class="mono">07f0add</span>)
+    compared with the local fix <span class="mono">06e0ea7</span> and current <span class="mono">main</span> <span class="mono">711f538</span>.
+    Written 2026-12-17 · M8 closeout, pre-M9.
+  </p>
+
+  <div class="verdict">
+    <strong>Verdict: stale test interaction only — no product regression.</strong>
+    The six failing assertions in the hosted Browser job clicked controls that Q6 had
+    removed from the page. The fix <span class="mono">06e0ea7</span> rewrote the two spec
+    helpers to drive the current board-menu → Export-board-dialog path while keeping every
+    assertion intact. No further code change is needed; hosted CI still requires an
+    authorized push.
+  </div>
+
+  <h2>1 · The CI failure lines, classified</h2>
+  <table>
+    <thead>
+      <tr><th>CI assertion (verbatim)</th><th>Result on <span class="mono">07f0add</span></th><th>Why</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>export a PDF containing a graph</td><td class="fail">FAIL</td><td rowspan="5">Helpers clicked <span class="mono">Download board as PDF</span> and read <span class="mono">.export-lesson-status</span> — controls that no longer render (see §2), so no file was produced and no status text appeared.</td></tr>
+      <tr><td>a saved lesson exports without the unsaved-changes caveat</td><td class="fail">FAIL</td></tr>
+      <tr><td>current-view export</td><td class="fail">FAIL</td></tr>
+      <tr><td>page-range export (range control on a one-page board)</td><td class="fail">FAIL</td></tr>
+      <tr><td>a 3D scene is included in the PDF export</td><td class="fail">FAIL</td></tr>
+      <tr><td>the export reports how many graphs it drew</td><td class="fail">FAIL</td><td>Same cause: the status selector targeted the removed page-level control.</td></tr>
+      <tr><td>exporting does not mutate the lesson — revision 2 → 2</td><td class="pass">PASS</td><td rowspan="2">These checks compare lesson/board state and never touch the removed export controls, so they passed even with the stale helper.</td></tr>
+      <tr><td>exporting does not disturb the board — 2 card(s) still present</td><td class="pass">PASS</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2 · Evidence from the CI source <span class="mono">07f0add</span></h2>
+  <ul>
+    <li>
+      <span class="mono">git grep "ExportLessonButton" 07f0add -- frontend/src</span> returns
+      <strong>zero render sites</strong>: the only match outside the component file itself is
+      <span class="mono">exportWorkflow.test.ts:28</span>, which asserts the panel does
+      <em>not</em> contain it. The page-level export button, its
+      <span class="mono">.export-lesson-scope</span> select and
+      <span class="mono">.export-lesson-status</span> node were gone from the page CI tested;
+      export had already moved behind the Excalidraw board menu and
+      <span class="mono">ExportBoardDialog</span> (both present at <span class="mono">07f0add</span>).
+    </li>
+    <li>
+      The fix commit <span class="mono">06e0ea7</span> changed
+      <strong>only</strong> the two specs (<span class="mono">e2e/graph.spec.mjs</span> +70,
+      <span class="mono">e2e/graph3d.spec.mjs</span> +53; nothing else in the tree), rewriting
+      the helpers to: <span class="mono">main-menu-trigger</span> →
+      <span class="mono">Export board…</span> → Export-board-dialog scope radio →
+      <span class="mono">Export PDF</span>, then reading
+      <span class="mono">.export-dialog-success</span> / <span class="mono">.export-dialog-error</span>
+      and closing the dialog.
+    </li>
+  </ul>
+
+  <h2>3 · Assertions preserved in the fixed specs</h2>
+  <table>
+    <thead>
+      <tr><th>Assertion</th><th>Fixed spec location</th><th>Preserved predicate</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>export a PDF containing a graph</td><td class="mono">e2e/graph.spec.mjs:376</td><td>PDF file downloaded <em>and</em> status text contains “graph”</td></tr>
+      <tr><td>a saved lesson exports without the unsaved-changes caveat</td><td class="mono">e2e/graph.spec.mjs:392</td><td><span class="mono">pdftotext</span> of the downloaded PDF must not contain “Live board snapshot”</td></tr>
+      <tr><td>current-view export</td><td class="mono">e2e/graph.spec.mjs:401</td><td>downloaded file matches <span class="mono">-view.pdf</span></td></tr>
+      <tr><td>page-range export (one-page board)</td><td class="mono">e2e/graph.spec.mjs:408</td><td>downloaded file matches <span class="mono">-pages(-n-n)?.pdf</span></td></tr>
+      <tr><td>a 3D scene is included in the PDF export</td><td class="mono">e2e/graph3d.spec.mjs:1095</td><td>PDF produced with more than 5,000 bytes</td></tr>
+      <tr><td>the export reports how many graphs it drew</td><td class="mono">e2e/graph3d.spec.mjs:1119</td><td>status text matches <span class="mono">/graph/i</span></td></tr>
+    </tbody>
+  </table>
+  <p>No assertion was weakened, skipped or deleted; the saved-lesson caveat, real downloaded
+  PDF bytes, whole/view/page scopes and the 3D graph-count status are all still enforced.</p>
+
+  <h2>4 · Currency of the local passing results</h2>
+  <ul>
+    <li>
+      <span class="mono">git diff 06e0ea7 HEAD -- e2e/graph.spec.mjs e2e/graph3d.spec.mjs</span>
+      is empty: the specs are byte-identical at <span class="mono">main</span> <span class="mono">711f538</span>,
+      so the local results at <span class="mono">06e0ea7</span> — graph suite 19/19, 3D suite
+      57/57, 3D PDF 83,057 bytes, status “2 graphs included” — still describe the current specs.
+    </li>
+    <li>
+      The follow-up commit <span class="mono">711f538</span> (backdrop restoration) touched only
+      <span class="mono">frontend/src/App.css</span>, <span class="mono">frontend/src/App.tsx</span>
+      and the two Backdrop files — no product export path and no spec.
+    </li>
+    <li>
+      Worktree clean at <span class="mono">711f538</span>; nothing to commit for the fix itself.
+    </li>
+  </ul>
+
+  <h2>5 · Open items</h2>
+  <div class="pending">
+    <ul>
+      <li>
+        <strong>Hosted CI verification:</strong> <span class="mono">06e0ea7</span> and
+        <span class="mono">711f538</span> are unpushed, so hosted CI still builds
+        <span class="mono">07f0add</span>. The next authorized
+        <span class="mono">git push origin main</span> puts the fixed specs in front of CI.
+      </li>
+      <li><strong>Safari manual acceptance</strong> remains pending.</li>
+      <li>The GitHub Actions run log itself could not be fetched without a token; diagnosis used the failure lines supplied with the job and local git evidence.</li>
+    </ul>
+  </div>
+
+  <footer>
+    InkPlot · M8 hosted-CI PDF-export closeout · CI source 07f0add → local fix 06e0ea7 → main 711f538 ·
+    Evidence: git grep / git diff at the SHAs named above; no tests were rerun for this closeout.
+  </footer>
+</div>
+</body>
+</html>
