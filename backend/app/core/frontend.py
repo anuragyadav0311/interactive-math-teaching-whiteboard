@@ -9,10 +9,45 @@ the client router can resolve dynamic room and invitation links.
 
 from pathlib import Path
 
+from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+def frontend_dist_candidates(module_file: Path = Path(__file__)) -> tuple[Path, ...]:
+    """Built-bundle locations for the supported API layouts.
+
+    Source checkout: ``<repo>/backend/app/core/frontend.py`` serves
+    ``<repo>/frontend/dist``. Container image: ``<app>/app/core/frontend.py``
+    serves ``<app>/frontend/dist``.
+    """
+    parents = module_file.resolve().parents
+    candidates: list[Path] = []
+    if len(parents) > 3:
+        candidates.append(parents[3] / "frontend" / "dist")
+    if len(parents) > 2:
+        candidates.append(parents[2] / "frontend" / "dist")
+    return tuple(dict.fromkeys(candidates))
+
+
+def resolve_frontend_dist(module_file: Path = Path(__file__)) -> Path:
+    candidates = frontend_dist_candidates(module_file)
+    for candidate in candidates:
+        if (candidate / "index.html").is_file():
+            return candidate
+    return candidates[0]
+
+
+FRONTEND_DIST = resolve_frontend_dist()
+
+
+def mount_frontend(application: FastAPI, directory: Path) -> bool:
+    if not directory.is_dir():
+        return False
+    application.mount(
+        "/", FrontendStaticFiles(directory=directory, html=True), name="frontend"
+    )
+    return True
 
 # Paths owned by the API. A miss under one of these stays a JSON 404 instead of
 # rendering the app shell.

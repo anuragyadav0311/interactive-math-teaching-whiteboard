@@ -287,3 +287,61 @@ def test_roster_is_hidden_from_waiting_students(client: TestClient) -> None:
 
     res = client.get(f"/rooms/{code}/members", headers=auth_headers(student["access_token"]))
     assert res.status_code == 403
+
+
+def test_built_frontend_mounts_and_api_routes_keep_precedence(tmp_path) -> None:
+    from pathlib import Path
+
+    from fastapi import FastAPI, HTTPException
+
+    from app.core.frontend import (
+        FRONTEND_DIST,
+        mount_frontend,
+        resolve_frontend_dist,
+    )
+
+    repo_root = Path(__file__).resolve().parents[2]
+    assert FRONTEND_DIST == repo_root / "frontend" / "dist"
+
+    checkout_dist = tmp_path / "checkout" / "frontend" / "dist"
+    checkout_dist.mkdir(parents=True)
+    (checkout_dist / "index.html").write_text("checkout shell", encoding="utf-8")
+    checkout_file = tmp_path / "checkout" / "backend" / "app" / "core" / "frontend.py"
+    checkout_file.parent.mkdir(parents=True)
+    checkout_file.write_text("", encoding="utf-8")
+    assert resolve_frontend_dist(checkout_file) == checkout_dist
+
+    container_dist = tmp_path / "container" / "frontend" / "dist"
+    container_dist.mkdir(parents=True)
+    (container_dist / "index.html").write_text("container shell", encoding="utf-8")
+    container_file = tmp_path / "container" / "app" / "core" / "frontend.py"
+    container_file.parent.mkdir(parents=True)
+    container_file.write_text("", encoding="utf-8")
+    assert resolve_frontend_dist(container_file) == container_dist
+
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><div id=root>InkPlot shell</div>", encoding="utf-8")
+    (dist / "404.html").write_text("<!doctype html><div id=root>InkPlot fallback</div>", encoding="utf-8")
+
+    probe = FastAPI()
+
+    @probe.get("/health")
+    def health() -> dict:
+        return {"status": "ok"}
+
+    @probe.get("/rooms/{code}")
+    def room(code: str) -> dict:
+        raise HTTPException(status_code=404, detail="room not found")
+
+    assert mount_frontend(probe, dist) is True
+    with TestClient(probe) as local_client:
+        shell = local_client.get("/", headers={"Accept": "text/html"})
+        assert shell.status_code == 200
+        assert "InkPlot shell" in shell.text
+        fallback = local_client.get("/join/ABC", headers={"Accept": "text/html"})
+        assert "InkPlot fallback" in fallback.text
+        assert local_client.get("/health").json() == {"status": "ok"}
+        missing = local_client.get("/rooms/ABC", headers={"Accept": "text/html"})
+        assert missing.status_code == 404
+        assert missing.json() == {"detail": "room not found"}
