@@ -1,6 +1,7 @@
 # M8.Q7 — Product-page refinement and safe room management — closure report
 
 Batch: M8.Q7 (final product-page refinement and safe room management), on `main`.
+Commit: `0562124` (feature, tests, specs, report) plus this report-update commit.
 Scope honoured: no redesign, no new features, InkPlot branding and the existing
 landing-page preview image unchanged; stops after Q7.
 

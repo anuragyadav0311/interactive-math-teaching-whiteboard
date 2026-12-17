@@ -221,13 +221,13 @@ Evidence is recorded in `docs/audits/closure/m8-q2-collaboration-integrity.md`:
 
 | ID | Summary | Severity | Status | Batch | Verification |
 | --- | --- | --- | --- | --- | --- |
-| Q3-F01 (`B-05`, `B-06`) End session acknowledged a resolved flush, not a durable save; no freeze, retry or destructive discard | High | Fixed | M8.Q3 | see closure report |
-| Q3-F02 (`B-07`) Board labelled Saved while referenced image bytes were missing; uploads ran after the save | High | Fixed | M8.Q3 | see closure report |
-| Q3-F03 (`B-08`) Lesson files owner-only: admitted participants could not receive image bytes | High | Fixed | M8.Q3 | see closure report |
-| Q3-F04 (`B-09`) Orphan pruning could race a newer save and delete a referenced file | High | Fixed | M8.Q3 | see closure report |
-| Q3-F05 (`B-10`) Duplicate/interrupted uploads and quota races were non-deterministic; decoded dimensions unchecked | Medium | Fixed | M8.Q3 | see closure report |
-| Q3-F06 (`H-09` + related) Large boards could get a false Saved guarantee at pagehide; no unsaved warning for work keepalive cannot carry | Medium | Fixed | M8.Q3 | see closure report |
-| Q3-F07 (`B-11`, `B-12`) Slow sockets could hold room termination open; abandoned in-memory room content never released | Medium | Fixed | M8.Q3 | see closure report |
+| Q3-F01 (`B-05`, `B-06`) End session acknowledged a resolved flush, not a durable save; no freeze, retry or destructive discard | High | Fixed | M8.Q3 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q3-F02 (`B-07`) Board labelled Saved while referenced image bytes were missing; uploads ran after the save | High | Fixed | M8.Q3 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q3-F03 (`B-08`) Lesson files owner-only: admitted participants could not receive image bytes | High | Fixed | M8.Q3 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q3-F04 (`B-09`) Orphan pruning could race a newer save and delete a referenced file | High | Fixed | M8.Q3 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q3-F05 (`B-10`) Duplicate/interrupted uploads and quota races were non-deterministic; decoded dimensions unchecked | Medium | Fixed | M8.Q3 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q3-F06 (`H-09` + related) Large boards could get a false Saved guarantee at pagehide; no unsaved warning for work keepalive cannot carry | Medium | Fixed | M8.Q3 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q3-F07 (`B-11`, `B-12`) Slow sockets could hold room termination open; abandoned in-memory room content never released | Medium | Fixed | M8.Q3 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
 
 Evidence is recorded in `docs/audits/closure/m8-q3-durability-and-termination.md`:
 - end-session lifecycle (prepare/confirm/cancel, freeze, retry, discard) in
@@ -285,12 +285,12 @@ Evidence is recorded in `docs/audits/closure/m8-q5-equation-interactions.md`:
 | ID | Summary | Severity | Status | Batch | Verification |
 | --- | --- | --- | --- | --- | --- |
 | Q6-F01 (`A-03`) Stale native Excalidraw selection suppressed a legitimately selected graph/equation/annotation inspector | Medium | Fixed | M8.Q6 | see `docs/audits/closure/m8-q6-workspace-design.md` |
-| Q6-F02 (`A-04`) Admitted read-only participants lost contextual graph/3D inspection and pan/zoom navigation | Medium | Fixed | M8.Q6 | see closure report |
-| Q6-F03 (`B-16`) WebGL 3D plot furniture and 2D plot surface stayed light in dark theme | Medium | Fixed | M8.Q6 | see closure report |
-| Q6-F04 Native Excalidraw menu exposed external links, Save to, Open/Reset and native Export image over custom graph/equation layers; roster carried a duplicate export entry | Medium | Fixed | M8.Q6 | see closure report |
-| Q6-F05 Board clear lacked a single authorized, confirmed lifecycle covering native elements, equations, graphs, annotations, highlights and collaborators | High | Fixed | M8.Q6 | see closure report |
-| Q6-F06 People panel forced itself open on wide viewports and after resize | Low | Fixed | M8.Q6 | see closure report |
-| Q6-F07 Export dialog duplicated requests were possible and the PDF was not labelled non-editable | Low | Fixed | M8.Q6 | see closure report |
+| Q6-F02 (`A-04`) Admitted read-only participants lost contextual graph/3D inspection and pan/zoom navigation | Medium | Fixed | M8.Q6 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q6-F03 (`B-16`) WebGL 3D plot furniture and 2D plot surface stayed light in dark theme | Medium | Fixed | M8.Q6 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q6-F04 Native Excalidraw menu exposed external links, Save to, Open/Reset and native Export image over custom graph/equation layers; roster carried a duplicate export entry | Medium | Fixed | M8.Q6 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q6-F05 Board clear lacked a single authorized, confirmed lifecycle covering native elements, equations, graphs, annotations, highlights and collaborators | High | Fixed | M8.Q6 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q6-F06 People panel forced itself open on wide viewports and after resize | Low | Fixed | M8.Q6 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q6-F07 Export dialog duplicated requests were possible and the PDF was not labelled non-editable | Low | Fixed | M8.Q6 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
 
 Evidence is recorded in `docs/audits/closure/m8-q6-workspace-design.md`:
 - frontend typecheck, lint, 1751/1751 Vitest, production build; backend 1270 passed / 18 skipped;
@@ -303,12 +303,12 @@ Evidence is recorded in `docs/audits/closure/m8-q6-workspace-design.md`:
 
 | ID | Summary | Severity | Status | Batch | Verification |
 | --- | --- | --- | --- | --- | --- |
-| Q7-F01 Signed-out `/create` rendered a duplicated ProductHero login form instead of routing to the central sign-in/register page, with no safe continuation back to the intended workflow (same for invitation joins) | High | Fixed | M8.Q7 | see `docs/audits/closure/m8-q7-product-refinement.md` |
-| Q7-F02 Dashboard room rows had no per-room owner actions (open, share invitation, room access, end session, delete permanently); deletion did not state the B-17 consequence that the room, its saved lesson and stored image files are removed, and active rooms could not be ended safely first | High | Fixed | M8.Q7 | see closure report |
-| Q7-F03 Synchronous history updates from `navigateTo` lost mount-time redirects (a fresh signed-out `/create` stayed on the room form); the popstate dispatch is now deferred to a task | Medium | Fixed | M8.Q7 | see closure report |
-| Q7-F04 The Login already-authenticated effect could override a just-completed continuation navigation, replacing the target URL with `/dashboard` | Medium | Fixed | M8.Q7 | see closure report |
-| Q7-F05 Working-page mathematical backdrop was too intense; home hero, dashboard header/rows, account settings, destructive dialogs and copy carried developer-facing or inconsistent labels ("local development console", "invite students") | Medium | Fixed | M8.Q7 | see closure report |
-| Q7-F06 Stale e2e selectors (row "Share link" clicks, classroom "Share Invite Link" button, old verification copy) encoded the pre-Q7 journey | Low | Fixed | M8.Q7 | see closure report |
+| Q7-F01 Signed-out `/create` rendered a duplicated ProductHero login form instead of routing to the central sign-in/register page, with no safe continuation back to the intended workflow (same for invitation joins) | High | Fixed | M8.Q7 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q7-F02 Dashboard room rows had no per-room owner actions (open, share invitation, room access, end session, delete permanently); deletion did not state the B-17 consequence that the room, its saved lesson and stored image files are removed, and active rooms could not be ended safely first | High | Fixed | M8.Q7 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q7-F03 Synchronous history updates from `navigateTo` lost mount-time redirects (a fresh signed-out `/create` stayed on the room form); the popstate dispatch is now deferred to a task | Medium | Fixed | M8.Q7 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q7-F04 The Login already-authenticated effect could override a just-completed continuation navigation, replacing the target URL with `/dashboard` | Medium | Fixed | M8.Q7 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q7-F05 Working-page mathematical backdrop was too intense; home hero, dashboard header/rows, account settings, destructive dialogs and copy carried developer-facing or inconsistent labels ("local development console", "invite students") | Medium | Fixed | M8.Q7 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q7-F06 Stale e2e selectors (row "Share link" clicks, classroom "Share Invite Link" button, old verification copy) encoded the pre-Q7 journey | Low | Fixed | M8.Q7 | `0562124`; see `docs/audits/closure/m8-q7-product-refinement.md` |
 
 Pending, kept out of the fixed list:
 - Hosted CI (GitHub Actions) results are not verified from this workspace (no token) and
