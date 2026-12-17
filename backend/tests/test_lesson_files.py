@@ -224,3 +224,49 @@ def test_replacing_a_file_does_not_double_count_the_quota(client: TestClient, mo
     assert _upload(client, code, token, "file-1").status_code == 201
     # Same id again: replaced, not added.
     assert _upload(client, code, token, "file-1").status_code == 201
+
+
+def test_deleting_a_room_removes_lesson_files_and_preserves_other_data(client: TestClient) -> None:
+    owner = register_account(client, name="Owner", email="room_delete_owner@mathclass.edu")
+    other = register_account(client, name="Other", email="room_delete_other@mathclass.edu")
+    owner_token = owner["access_token"]
+    other_token = other["access_token"]
+
+    room_a = create_room(client, owner_token, name="Room A")
+    room_b = create_room(client, owner_token, name="Room B")
+    room_o = create_room(client, other_token, name="Other room")
+    code_a, code_b, code_o = room_a["room_code"], room_b["room_code"], room_o["room_code"]
+    for code, token in ((code_a, owner_token), (code_b, owner_token), (code_o, other_token)):
+        assert _save(client, code, token, [_image_element("file-1")]).status_code == 200
+        assert _upload(client, code, token).status_code == 201
+
+    # Active and ending rooms refuse deletion: the Q3 staged end is the only way out.
+    assert client.delete(f"/rooms/{code_a}", headers=auth_headers(owner_token)).status_code == 409
+    assert client.post(f"/rooms/{code_a}/end/prepare", headers=auth_headers(owner_token)).status_code == 200
+    assert client.delete(f"/rooms/{code_a}", headers=auth_headers(owner_token)).status_code == 409
+    assert client.post(f"/rooms/{code_a}/end/cancel", headers=auth_headers(owner_token)).status_code == 200
+
+    # Only the owner can delete.
+    assert client.delete(f"/rooms/{code_a}", headers=auth_headers(other_token)).status_code in (403, 404)
+    assert client.get(f"/rooms/{code_a}/lesson/files/file-1", headers=auth_headers(owner_token)).status_code == 200
+
+    # Ending a session keeps the saved board and its files.
+    ended = client.post(f"/rooms/{code_a}/end/confirm", json={
+        "final_lesson": {"elements": [_image_element("file-1")], "equations": [], "notes": "", "base_revision": 1},
+    }, headers=auth_headers(owner_token))
+    assert ended.status_code == 200, ended.text
+    assert client.get(f"/rooms/{code_a}/lesson/files/file-1", headers=auth_headers(owner_token)).status_code == 200
+
+    # Permanent deletion removes the room, its lesson and its stored image bytes.
+    assert client.delete(f"/rooms/{code_a}", headers=auth_headers(owner_token)).status_code == 204
+    assert client.get(f"/rooms/{code_a}/lesson", headers=auth_headers(owner_token)).status_code == 404
+    assert client.get(f"/rooms/{code_a}/lesson/files/file-1", headers=auth_headers(owner_token)).status_code == 404
+    repeated = client.delete(f"/rooms/{code_a}", headers=auth_headers(owner_token))
+    assert repeated.status_code == 404
+
+    # Unrelated rooms and other accounts' data are untouched.
+    for code, token in ((code_b, owner_token), (code_o, other_token)):
+        lesson = client.get(f"/rooms/{code}/lesson", headers=auth_headers(token))
+        assert lesson.status_code == 200
+        assert lesson.json()["elements"][0]["fileId"] == "file-1"
+        assert client.get(f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(token)).status_code == 200

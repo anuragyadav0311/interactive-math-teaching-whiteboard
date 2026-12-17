@@ -18,8 +18,7 @@ import { useClassroom } from './store/useClassroom.ts'
 import './App.css'
 import './ProductPages.css'
 
-function AppRoutes() {
-  const route = useRouter()
+function AppRoutes({ route }: { route: ReturnType<typeof useRouter> }) {
   const { getRoomByCode } = useClassroom()
 
   const activeClassroomTitle =
@@ -101,13 +100,22 @@ function AppRoutes() {
   )
 }
 
+function AppShell() {
+  const route = useRouter()
+  return (
+    <>
+      {/* One backdrop for every page. Mounting it per page would mean several
+          WebGL contexts and several animation loops, and the pages would drift. */}
+      <PageBackdrop soft={route.name !== 'home'} />
+      <AppRoutes route={route} />
+    </>
+  )
+}
+
 export default function App() {
   return (
     <ThemeProvider>
-      {/* One backdrop for every page. Mounting it per page would mean several
-          WebGL contexts and several animation loops, and the pages would drift. */}
-      <PageBackdrop />
-      <AppRoutes />
+      <AppShell />
     </ThemeProvider>
   )
 }

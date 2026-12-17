@@ -298,3 +298,20 @@ Evidence is recorded in `docs/audits/closure/m8-q6-workspace-design.md`:
 - regression guards in existing test files `graphIsolation.test.ts`,
   `exportWorkflow.test.ts`, `graphA11y.test.ts`, `graphRendering.test.ts`,
   `classroomChrome.test.ts` and `productPolish.test.ts`.
+
+## M8.Q7 — product-page refinement and safe room management additions
+
+| ID | Summary | Severity | Status | Batch | Verification |
+| --- | --- | --- | --- | --- | --- |
+| Q7-F01 Signed-out `/create` rendered a duplicated ProductHero login form instead of routing to the central sign-in/register page, with no safe continuation back to the intended workflow (same for invitation joins) | High | Fixed | M8.Q7 | see `docs/audits/closure/m8-q7-product-refinement.md` |
+| Q7-F02 Dashboard room rows had no per-room owner actions (open, share invitation, room access, end session, delete permanently); deletion did not state the B-17 consequence that the room, its saved lesson and stored image files are removed, and active rooms could not be ended safely first | High | Fixed | M8.Q7 | see closure report |
+| Q7-F03 Synchronous history updates from `navigateTo` lost mount-time redirects (a fresh signed-out `/create` stayed on the room form); the popstate dispatch is now deferred to a task | Medium | Fixed | M8.Q7 | see closure report |
+| Q7-F04 The Login already-authenticated effect could override a just-completed continuation navigation, replacing the target URL with `/dashboard` | Medium | Fixed | M8.Q7 | see closure report |
+| Q7-F05 Working-page mathematical backdrop was too intense; home hero, dashboard header/rows, account settings, destructive dialogs and copy carried developer-facing or inconsistent labels ("local development console", "invite students") | Medium | Fixed | M8.Q7 | see closure report |
+| Q7-F06 Stale e2e selectors (row "Share link" clicks, classroom "Share Invite Link" button, old verification copy) encoded the pre-Q7 journey | Low | Fixed | M8.Q7 | see closure report |
+
+Pending, kept out of the fixed list:
+- Hosted CI (GitHub Actions) results are not verified from this workspace (no token) and
+  remain pending; Safari manual checks remain manual.
+- Final product naming is awaiting teacher approval; InkPlot branding and the existing
+  landing-page preview image are unchanged in this batch.

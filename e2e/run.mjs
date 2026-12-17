@@ -28,6 +28,7 @@ import { runProductPagesSuite } from './product-pages.spec.mjs'
 import { runPolicySuite } from './policy.spec.mjs'
 import { runQ1ErrorPathsSuite } from './q1-error-paths.spec.mjs'
 import { runQ2BoardSyncSuite } from './q2-board-sync.spec.mjs'
+import { runQ7RefinementSuite } from './q7-product-refinement.spec.mjs'
 import { runQ3DurabilitySuite } from './q3-durability.spec.mjs'
 import { runResponsiveSuite } from './responsive.spec.mjs'
 import { runSyncRecoverySuite } from './sync-recovery.spec.mjs'
@@ -239,6 +240,8 @@ async function main() {
     // the viewport from the point it starts.
     await run('q1-error-paths', () => runQ1ErrorPathsSuite({ stack, report }))
     await run('q2-board-sync', () => runQ2BoardSyncSuite({ stack, report }))
+    // M8.Q7: central auth journey, owner room management and deletion copy.
+    await run('q7-product-refinement', () => runQ7RefinementSuite({ stack, report }))
     // M8.Q3: image durability/delivery after restore, PDF image presence and
     // the end-session dialog, with its own accounts and room.
     await run('q3-durability', () => runQ3DurabilitySuite({ stack, report }))

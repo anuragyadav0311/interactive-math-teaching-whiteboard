@@ -222,3 +222,23 @@ true
 
 /** True once the waiting room is showing. */
 export const WAITING_ROOM_VISIBLE = `document.body.innerText.includes('waiting room')`
+
+/**
+ * Open an owned dashboard room's three-dot menu and pick one action.
+ * Closed menus are not mounted, so the action is only reachable after the trigger.
+ */
+export async function openRoomAction(page, label, { roomName } = {}) {
+  const opened = await page.evaluate(`(() => {
+    const triggers = Array.from(document.querySelectorAll('button[aria-label^="Room actions for"]'))
+    const trigger = ${roomName === undefined
+      ? 'triggers[0]'
+      : `triggers.find((button) => button.getAttribute('aria-label') === ${JSON.stringify(`Room actions for ${roomName}`)})`}
+    if (!trigger) return false
+    trigger.click()
+    return true
+  })()`)
+  if (!opened) throw new Error(`no room action menu${roomName ? ` for ${roomName}` : ''}`)
+  const selector = `.menu-popover [role="menuitem"][aria-label=${JSON.stringify(label)}]`
+  await page.waitFor(`document.querySelector(${JSON.stringify(selector)}) !== null`, { label })
+  await page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`)
+}

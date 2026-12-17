@@ -18,6 +18,7 @@ import {
   PAGE_HELPERS,
   WAITING_ROOM_VISIBLE,
   AUTHENTICATED_HEADER,
+  openRoomAction,
 } from './lib/pageHelpers.mjs'
 
 const HOST = { name: 'Hana Host', email: 'hana@example.com', password: 'Passw0rd!23' }
@@ -45,7 +46,7 @@ async function registerInBrowser(page, account, webUrl) {
 
 /** Read the invite URL the share dialog issued. */
 async function readInviteUrl(page) {
-  await page.evaluate(`window.__clickText('Share link')`)
+  await openRoomAction(page, 'Share invitation')
   await page.waitFor(`document.querySelector('.invite-dialog .invite-status strong')?.textContent !== 'Checking link…'`,
     { label: 'invitation status to load' })
   if (await page.evaluate(`window.__text().includes('No link yet')`)) {

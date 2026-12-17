@@ -33,6 +33,23 @@
   inset: 0;
 }
 
+.page-backdrop.is-soft > .gradient-ascii-container {
+  opacity: 0.72;
+}
+
+.page-backdrop.is-soft::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--backdrop-veil-soft) 0%,
+    var(--backdrop-veil-soft) 54%,
+    var(--app-bg) 80%,
+    var(--app-bg) 100%
+  );
+}
+
 /* Sits above the canvas and does two jobs: dims the field enough for body copy to
  * keep its contrast, and settles into the page colour at the bottom so the last
  * ~quarter of the screen is a clean strip rather than a bright wash. */

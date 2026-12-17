@@ -4,7 +4,7 @@ import type {
   RoomMember,
 } from '../types/classroom.ts'
 import type { AdmissionStatus } from '../types/permissions.ts'
-import { apiRequest } from './api.ts'
+import { ApiError, apiRequest } from './api.ts'
 
 interface BackendRoomMember {
   id: string
@@ -201,6 +201,50 @@ export async function revokeRoomInvitations(roomId: string, expected: string): P
 
 export async function deleteBackendRoom(roomId: string): Promise<void> {
   await apiRequest<void>(`/rooms/${encodeURIComponent(roomId)}`, { method: 'DELETE' })
+}
+
+export function isUnsavedWorkError(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 409) return false
+  const detail = error.detail
+  return typeof detail === 'object' && detail !== null &&
+    (detail as { code?: unknown }).code === 'UNSAVED_WORK'
+}
+
+export type SafeEndOutcome =
+  | { outcome: 'ended'; room: ClassroomRoom }
+  | { outcome: 'unsaved' }
+
+/**
+ * Drive the server's staged end (Q3): freeze the room, then confirm. When the
+ * server reports unsaved work the room is restored to active and the caller
+ * must ask the owner before retrying with `discardUnsaved: true`.
+ */
+export async function endRoomSafely(
+  roomId: string,
+  options: { discardUnsaved?: boolean } = {},
+): Promise<SafeEndOutcome> {
+  if (!options.discardUnsaved) {
+    await prepareEndBackendRoom(roomId)
+    try {
+      const room = await confirmEndBackendRoom(roomId)
+      return { outcome: 'ended', room }
+    } catch (error) {
+      if (isUnsavedWorkError(error)) {
+        await cancelEndBackendRoom(roomId).catch(() => {})
+        return { outcome: 'unsaved' }
+      }
+      await cancelEndBackendRoom(roomId).catch(() => {})
+      throw error
+    }
+  }
+  await prepareEndBackendRoom(roomId)
+  try {
+    const room = await confirmEndBackendRoom(roomId, { discardUnsaved: true })
+    return { outcome: 'ended', room }
+  } catch (error) {
+    await cancelEndBackendRoom(roomId).catch(() => {})
+    throw error
+  }
 }
 
 export async function updateBackendMemberPermissions(

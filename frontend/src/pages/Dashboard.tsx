@@ -1,22 +1,35 @@
 import { useEffect, useState } from 'react'
+import { DeleteRoomDialog } from '../components/Classroom/DeleteRoomDialog.tsx'
+import { EndRoomDialog } from '../components/Classroom/EndRoomDialog.tsx'
 import { RoomCard } from '../components/Classroom/RoomCard.tsx'
+import { RoomPolicyDialog } from '../components/Classroom/RoomPolicyDialog.tsx'
 import { SavedLessonsPanel } from '../components/Classroom/SavedLessonsPanel.tsx'
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
+import { navigateTo } from '../router/routes.ts'
 import { useClassroom } from '../store/useClassroom.ts'
+import type { ClassroomRoom } from '../types/classroom.ts'
 
 export function DashboardPage() {
-  const { rooms, currentUser, authReady, isAuthenticated, refreshRooms, deleteRoom } = useClassroom()
+  const { rooms, currentUser, authReady, isAuthenticated, refreshRooms } = useClassroom()
   const [section, setSection] = useState<'rooms' | 'boards'>('rooms')
   const [shareRoomCode, setShareRoomCode] = useState<string | null>(null)
+  const [accessRoomCode, setAccessRoomCode] = useState<string | null>(null)
+  const [endRoomCode, setEndRoomCode] = useState<string | null>(null)
+  const [deleteRoomCode, setDeleteRoomCode] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [roomFilter, setRoomFilter] = useState('all')
-  const [armedDelete, setArmedDelete] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState('')
+  const [notice, setNotice] = useState('')
   const [roomsStatus, setRoomsStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [reload, setReload] = useState(0)
+
+  const reloadRooms = () => {
+    void refreshRooms().then(
+      () => { setRoomsStatus('ready') },
+      () => { setRoomsStatus('error') },
+    )
+  }
 
   useEffect(() => {
     if (!authReady || !isAuthenticated) return
@@ -33,24 +46,26 @@ export function DashboardPage() {
     (roomFilter === 'all' || room.active === (roomFilter === 'active')) &&
     [room.name, room.roomCode, room.subject, room.ownerName].some((value) => value.toLowerCase().includes(query)),
   )
-  const selectedShareRoom = rooms.find((room) => room.roomCode === shareRoomCode && room.ownerId === currentUser.id) ?? null
+  const ownedRoom = (roomCode: string | null) =>
+    rooms.find((room) => room.roomCode === roomCode && room.ownerId === currentUser.id) ?? null
+  const selectedShareRoom = ownedRoom(shareRoomCode)
+  const selectedAccessRoom = ownedRoom(accessRoomCode)
+  const selectedEndRoom = ownedRoom(endRoomCode)
+  const selectedDeleteRoom = ownedRoom(deleteRoomCode)
 
-  const handleDelete = async (roomCode: string) => {
-    if (deleting) return
-    if (armedDelete !== roomCode) {
-      setArmedDelete(roomCode)
-      setDeleteError('')
-      return
-    }
-    setDeleting(roomCode)
-    try {
-      await deleteRoom(roomCode)
-      setArmedDelete(null)
-    } catch {
-      setDeleteError('Could not delete that room. Try again.')
-    } finally {
-      setDeleting(null)
-    }
+  const onEnded = (room: ClassroomRoom) => {
+    setEndRoomCode(null)
+    setDeleteRoomCode(null)
+    setNotice(`Session ended. The saved board for ${room.name} is kept in Saved boards.`)
+    reloadRooms()
+  }
+
+  const onDeleted = (room: ClassroomRoom, alreadyGone = false) => {
+    setDeleteRoomCode(null)
+    setNotice(alreadyGone
+      ? `${room.name} was already deleted.`
+      : `${room.name} and its saved board were deleted permanently.`)
+    reloadRooms()
   }
 
   return (
@@ -60,7 +75,7 @@ export function DashboardPage() {
         <div className="dashboard-header-row">
           <div>
             <h1>Dashboard</h1>
-            <p className="muted-copy">Pick up where you left off or start a new room.</p>
+            <p className="muted-copy">Open a room, invite participants or return to a saved board.</p>
           </div>
           <div className="product-actions">
             <RouterLink to="/create" className="btn btn-primary">Create room</RouterLink>
@@ -77,6 +92,7 @@ export function DashboardPage() {
                 Some rooms require a verified email. <RouterLink to="/account" className="text-link">Verify your email</RouterLink>
               </aside>
             ) : null}
+            {notice ? <p className="success-banner" role="status">{notice}</p> : null}
             <section className="card dashboard-work" aria-label="Your work">
               <div className="dashboard-toolbar">
                 <div className="product-switcher" aria-label="Show work" role="group">
@@ -99,9 +115,8 @@ export function DashboardPage() {
                 </div>
               </div>
               {section === 'boards' ? <SavedLessonsPanel query={query}
-                onDuplicate={() => refreshRooms().catch(() => setRoomsStatus('error'))} />
+                onDuplicate={() => reloadRooms()} />
                 : <section aria-label="Recent rooms">
-                  {deleteError ? <p className="error-banner" role="alert">{deleteError}</p> : null}
                   {roomsStatus === 'loading' ? <p className="product-state" role="status">Loading rooms…</p>
                     : roomsStatus === 'error' ? <div className="product-state">
                       <p role="alert">Could not load your rooms.</p>
@@ -115,15 +130,26 @@ export function DashboardPage() {
                           onClick={() => { setSearchQuery(''); setRoomFilter('all') }}>Clear filters</button>}
                     </div> : <ul className="product-list">
                       {filteredRooms.map((room) => <RoomCard key={room.roomCode} room={room}
-                        owned={room.ownerId === currentUser.id} onShare={() => setShareRoomCode(room.roomCode)}
-                        onDelete={() => void handleDelete(room.roomCode)} onCancelDelete={() => setArmedDelete(null)}
-                        deleteArmed={armedDelete === room.roomCode} deleting={deleting === room.roomCode} />)}
+                        owned={room.ownerId === currentUser.id}
+                        onOpen={() => navigateTo(`/classroom/${encodeURIComponent(room.roomCode)}`)}
+                        onShare={() => { setNotice(''); setShareRoomCode(room.roomCode) }}
+                        onAccess={() => { setNotice(''); setAccessRoomCode(room.roomCode) }}
+                        onEnd={() => { setNotice(''); setEndRoomCode(room.roomCode) }}
+                        onDelete={() => { setNotice(''); setDeleteRoomCode(room.roomCode) }} />)}
                     </ul>}
                 </section>}
             </section>
           </>}
       </main>
-      <ShareRoomDialog room={selectedShareRoom} open={selectedShareRoom !== null} onClose={() => setShareRoomCode(null)} />
+      <ShareRoomDialog room={selectedShareRoom} open={selectedShareRoom !== null}
+        onClose={() => setShareRoomCode(null)} />
+      <RoomPolicyDialog room={selectedAccessRoom} open={selectedAccessRoom !== null}
+        onClose={() => setAccessRoomCode(null)}
+        onSaved={() => { setNotice('Room access updated.'); reloadRooms() }} />
+      <EndRoomDialog room={selectedEndRoom} open={selectedEndRoom !== null}
+        onClose={() => setEndRoomCode(null)} onEnded={onEnded} />
+      <DeleteRoomDialog room={selectedDeleteRoom} open={selectedDeleteRoom !== null}
+        onClose={() => setDeleteRoomCode(null)} onDeleted={onDeleted} onRefresh={reloadRooms} />
     </div>
   )
 }

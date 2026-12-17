@@ -62,14 +62,32 @@ describe('classroom lifecycle', () => {
   const dashboard = read('pages/Dashboard.tsx')
   const card = read('components/Classroom/RoomCard.tsx')
 
-  it('offers deletion only for an ended room the viewer owns', () => {
+  it('offers the owner action menu only for rooms the viewer owns', () => {
     expect(dashboard).toContain('owned={room.ownerId === currentUser.id}')
-    expect(card).toMatch(/room.active \?[\s\S]*?: owned \?[\s\S]*?onClick=\{onDelete\}/)
+    expect(card).toMatch(/owned \? \(\s*<IconMenu/)
+    expect(card).toContain('Open room')
+    expect(card).toContain('Share invitation')
+    expect(card).toContain('Room access')
+    expect(card).toContain('End session')
+    expect(card).toContain('Delete permanently')
   })
 
-  it('arms deletion before acting, because it cannot be undone', () => {
-    expect(dashboard).toContain('armedDelete')
-    expect(dashboard).toMatch(/if \(armedDelete !== roomCode\) \{[\s\S]*?setArmedDelete\(roomCode\)/)
+  it('confirms permanent deletion explicitly and states B-17 consequences', () => {
+    const dialog = read('components/Classroom/DeleteRoomDialog.tsx')
+    expect(dialog).toContain('saved lesson')
+    expect(dialog).toContain('stored image files')
+    expect(dialog).toContain('cannot be undone')
+    expect(dialog).toContain('type="checkbox"')
+    expect(dialog).toContain('disabled={busy || !understood}')
+    expect(dialog).toContain("endRoomSafely(room.id")
+  })
+
+  it('ends an active room through the Q3 staged lifecycle', () => {
+    const service = read('services/rooms.ts')
+    expect(service).toContain('prepareEndBackendRoom(roomId)')
+    expect(service).toContain('confirmEndBackendRoom(roomId)')
+    expect(service).toContain("detail as { code?: unknown }).code === 'UNSAVED_WORK'")
+    expect(service).toContain("outcome: 'unsaved'")
   })
 
   it('explains the first run instead of showing an empty grid', () => {

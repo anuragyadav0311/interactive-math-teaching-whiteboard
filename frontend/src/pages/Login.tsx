@@ -1,22 +1,26 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { useAccessibleForm } from '../hooks/useAccessibleForm.ts'
+import { ROUTE_PATHS } from '../router/routePaths.ts'
+import { safeContinuation } from '../router/authJourney.ts'
 import { navigateTo } from '../router/routes.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 import { Icon } from '../components/ui/Icon.tsx'
 
-function returnPath(fallback: string): string {
+export function returnPath(fallback: string, origin = window.location.origin): string {
   const next = new URLSearchParams(window.location.search).get('next')
-  if (!next || !next.startsWith('/') || next.startsWith('//')) return fallback
-  const url = new URL(next, window.location.origin)
-  return url.origin === window.location.origin && !url.pathname.startsWith('//') &&
-    url.pathname !== '/login' ? url.pathname + url.search + url.hash : fallback
+  return safeContinuation(next, fallback, origin)
 }
 
 /** True when ?next= came from the join page, so the sign-in is part of an invitation. */
-function isJoinInvitation(): boolean {
+export function isJoinInvitation(): boolean {
   const next = returnPath('')
   return next === '/join' || next.startsWith('/join/') || next.startsWith('/join?')
+}
+
+/** True when ?next= came from Create room. */
+export function isCreateRoom(): boolean {
+  return returnPath('') === ROUTE_PATHS.create
 }
 
 type AuthMode = 'login' | 'register'
@@ -42,8 +46,10 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const completedSubmitRef = useRef(false)
   const [apiError, setApiError] = useState('')
   const invitation = isJoinInvitation()
+  const creatingRoom = isCreateRoom()
 
   const { validateFormOnSubmit, getFieldProps, resetValidation } = useAccessibleForm()
 
@@ -88,6 +94,9 @@ export function LoginPage() {
         await loginAccount({ email, password })
       }
       // Honour a pending invite (or any other deep link) captured by ?next=.
+      // Mark the submission done first so the already-authenticated effect
+      // below cannot replace this destination with the dashboard fallback.
+      completedSubmitRef.current = true
       navigateTo(returnPath('/dashboard'), true)
     } catch (err) {
       setApiError(
@@ -99,7 +108,9 @@ export function LoginPage() {
   }
 
   useEffect(() => {
-    if (authReady && isAuthenticated && !isSubmitting) navigateTo(returnPath('/account'), true)
+    if (authReady && isAuthenticated && !isSubmitting && !completedSubmitRef.current) {
+      navigateTo(returnPath('/dashboard'), true)
+    }
   }, [authReady, isAuthenticated, isSubmitting])
 
   return (
@@ -110,13 +121,16 @@ export function LoginPage() {
         {!authReady || isAuthenticated ? <p role="status">Loading your account…</p> : (
           <section className="card surface-card product-form-card">
             <div className="card-header">
-              {invitation ? <p className="eyebrow">Request to Join Classroom</p> : null}
+              {invitation ? <p className="eyebrow">Invitation to a classroom</p> : null}
+              {creatingRoom ? <p className="eyebrow">Create a room</p> : null}
               <h1>{mode === 'login' ? 'Sign in' : 'Create an account'}</h1>
               <p className="muted-copy">{invitation
                 ? 'Sign in or register and we’ll take you back to the invitation. The host admits you when you arrive.'
-                : mode === 'login'
-                  ? 'Open your rooms and saved boards.'
-                  : 'Create rooms and join shared boards with one account.'}</p>
+                : creatingRoom
+                  ? 'Sign in or register and we’ll take you straight to the room setup.'
+                  : mode === 'login'
+                    ? 'Open your rooms and saved boards.'
+                    : 'Create rooms and join shared boards with one account.'}</p>
             </div>
 
             <div className="auth-mode-tabs" role="tablist" aria-label="Authentication mode"

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { PageSession } from './lib/cdp.mjs'
-import { BOARD_READY, PAGE_HELPERS, TOOL_HELPERS } from './lib/pageHelpers.mjs'
+import { BOARD_READY, PAGE_HELPERS, TOOL_HELPERS, openRoomAction } from './lib/pageHelpers.mjs'
 
 const EMAIL = 'product-pages@example.com'
 const PASSWORD = 'Passw0rd!23'
@@ -152,7 +152,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     const roomRow = `(() => [...document.querySelectorAll('${originalRow}')].find((row) =>
       row.querySelector('h3')?.textContent === ${JSON.stringify(ROOM)}))()`
     await host.waitFor(`Boolean(${roomRow})`)
-    await host.evaluate(`${roomRow}.querySelector('button').click()`)
+    await openRoomAction(host, 'Share invitation', { roomName: ROOM })
     await inviteStatus(host, 'No link yet')
     report.check('opening an empty invitation dialog performs no write',
       await host.evaluate('window.invitationWrites === 0'))
@@ -163,7 +163,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     })()`)
     await host.waitFor('typeof window.releaseInvitationResponse === "function"')
     await click(host, 'Done', dialog + ' button')
-    await host.evaluate(`${roomRow}.querySelector('button').click()`)
+    await openRoomAction(host, 'Share invitation', { roomName: ROOM })
     await host.waitFor(`document.querySelector('${dialog} .invite-status strong')?.textContent === 'Checking link…'`)
     await host.evaluate('window.releaseInvitationResponse()')
     await inviteStatus(host, 'Active')
@@ -183,15 +183,15 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await host.evaluate(`delete navigator.clipboard`)
     report.check('Copy link offers a selectable fallback when the clipboard is unavailable', true)
     await click(host, 'Done', dialog + ' button')
-    await host.evaluate(`${roomRow}.querySelector('button').click()`)
+    await openRoomAction(host, 'Share invitation', { roomName: ROOM })
     await inviteStatus(host, 'Active')
     report.check('reopening validates and retains a known active link', await link(host) === original)
 
     await host.navigate(stack.webUrl + classroomPath)
     await host.waitFor(BOARD_READY, { label: 'original classroom following a reload' })
     await host.evaluate(PAGE_HELPERS)
-    await host.waitFor(`window.__text().includes('Share Invite Link')`)
-    await host.evaluate(`window.__clickTextContaining('Share Invite Link')`)
+    await host.waitFor(`document.querySelector('button[aria-label^="Invite people to"]') !== null`)
+    await host.evaluate(`document.querySelector('button[aria-label^="Invite people to"]').click()`)
     await inviteStatus(host, 'Active')
     report.check('classroom navigation reports a still-active but unrecoverable link',
       await host.evaluate(`document.querySelector('${dialog}').textContent.includes('still works') &&
@@ -204,8 +204,9 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await click(host, 'Done', dialog + ' button')
 
     await second.navigate(original)
-    await pageIdentity(second, new URL(original).pathname, 'Join a room')
-    await click(second, 'Continue to sign in')
+    await second.waitFor(`location.pathname === '/login'`, { label: 'signed-out invite redirects to sign-in' })
+    const inviteNext = new URL(original).pathname
+    await second.waitFor(`new URLSearchParams(location.search).get('next') === ${JSON.stringify(inviteNext)}`, { label: 'invite continuation preserved' })
     await pageIdentity(second, '/login', 'Sign in')
     await fill(second, { '#auth-email': EMAIL, '#auth-password': PASSWORD })
     await click(second, 'Sign In', 'main button[type="submit"]')
@@ -217,12 +218,12 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await second.navigate(stack.webUrl + '/dashboard')
     await pageIdentity(second, '/dashboard', 'Dashboard')
     await second.waitFor(`Boolean(${roomRow})`)
-    await second.evaluate(`${roomRow}.querySelector('button').click()`)
+    await openRoomAction(second, 'Share invitation', { roomName: ROOM })
     await inviteStatus(second, 'Active')
     await click(second, 'Revoke link', dialog + ' button')
     await click(second, 'Confirm revoke', dialog + ' button')
     await inviteStatus(second, 'Revoked')
-    await host.evaluate(`window.__clickTextContaining('Share Invite Link')`)
+    await host.evaluate(`document.querySelector('button[aria-label^="Invite people to"]').click()`)
     await inviteStatus(host, 'Revoked')
     report.check('revoking from another host context hides Copy and reports Revoked',
       await host.evaluate(`!document.querySelector('${dialog} textarea')`))
@@ -237,7 +238,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await host.navigate(stack.webUrl + '/dashboard')
     await pageIdentity(host, '/dashboard', 'Dashboard')
     await host.waitFor(`Boolean(${roomRow})`)
-    await host.evaluate(`${roomRow}.querySelector('button').click()`)
+    await openRoomAction(host, 'Share invitation', { roomName: ROOM })
     await inviteStatus(host, 'Revoked')
     await click(host, 'Create link', dialog + ' button')
     const expiring = await link(host)
@@ -250,7 +251,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
       db.close()
     }
     await click(host, 'Done', dialog + ' button')
-    await host.evaluate(`${roomRow}.querySelector('button').click()`)
+    await openRoomAction(host, 'Share invitation', { roomName: ROOM })
     await inviteStatus(host, 'Expired')
     await second.navigate(expiring)
     await click(second, 'Join Room', 'main button')
@@ -281,7 +282,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
             if (name === 'create') await host.waitFor(`document.querySelector('#room-title') !== null`)
             if (name === 'join') await host.waitFor(`document.querySelector('#join-room-code') !== null`)
             if (name === 'invite') {
-              await host.evaluate(`${roomRow}.querySelector('button').click()`)
+              await openRoomAction(host, 'Share invitation', { roomName: ROOM })
               const state = await host.waitFor(`(() => {
                 const message = document.querySelector('${dialog} .invite-status strong')?.textContent
                 return message && message !== 'Checking link…' && message

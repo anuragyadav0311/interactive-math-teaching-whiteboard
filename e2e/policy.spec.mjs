@@ -20,6 +20,7 @@ import {
   PAGE_HELPERS,
   WAITING_ROOM_VISIBLE,
   AUTHENTICATED_HEADER,
+  openRoomAction,
 } from './lib/pageHelpers.mjs'
 
 const ALLOWED_DOMAIN = 'insider.edu'
@@ -56,7 +57,7 @@ async function verifyInBrowser(page, stack, account) {
   await page.waitFor(`document.querySelector('#profile-name') !== null`, { label: 'account settings' })
   await page.evaluate(`window.__clickText('Send verification link')`)
   await page.waitFor(
-    `window.__text().includes('local development console') || window.__text().includes('Check your inbox')`,
+    `window.__text().includes('local preview') || window.__text().includes('Check your inbox')`,
     { label: 'the sent confirmation' },
   )
   const link = await stack.waitForVerificationLink(account.email)
@@ -151,7 +152,10 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
     `room ${restrictedRoomCode} is hosted by an account at ${HOST.email}`,
   )
 
-  // The host can read the rule back from the roster panel.
+  // The host can read the rule back from the roster panel (People is closed by default).
+  if (!(await host.evaluate(`document.querySelector('button[aria-controls][aria-expanded="true"]') !== null`))) {
+    await host.evaluate(`document.querySelector('button[aria-controls]')?.click()`)
+  }
   await host.waitFor(`window.__text().includes('Who can join')`, {
     label: 'the join-policy control in the roster',
   })
@@ -189,7 +193,7 @@ export async function runPolicySuite({ stack, report, openRoomInviteUrl }) {
   await host.waitFor(`window.__text().includes('Insider-only seminar')`, {
     label: 'the restricted room on the dashboard',
   })
-  await host.evaluate(`window.__clickText('Share link')`)
+  await openRoomAction(host, 'Share invitation', { roomName: 'Insider-only seminar' })
   await host.waitFor(`window.__text().includes('No link yet')`, { label: 'empty invitation status' })
   await host.evaluate(`window.__clickText('Create link')`)
   await host.waitFor(

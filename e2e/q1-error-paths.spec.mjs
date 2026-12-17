@@ -17,7 +17,7 @@
 
 import { randomBytes } from 'node:crypto'
 import { PageSession } from './lib/cdp.mjs'
-import { AUTHENTICATED_HEADER, PAGE_HELPERS } from './lib/pageHelpers.mjs'
+import { AUTHENTICATED_HEADER, PAGE_HELPERS, openRoomAction } from './lib/pageHelpers.mjs'
 import { apiRequest } from './lib/stack.mjs'
 
 const HOST = {
@@ -93,7 +93,7 @@ async function registerInBrowser(page, account, webUrl) {
 }
 
 async function openInviteDialog(page) {
-  await page.evaluate(`window.__clickText('Share link')`)
+  await openRoomAction(page, 'Share invitation')
   await page.waitFor(
     `(() => {
       const status = document.querySelector('.invite-dialog[open] .invite-status strong')?.textContent

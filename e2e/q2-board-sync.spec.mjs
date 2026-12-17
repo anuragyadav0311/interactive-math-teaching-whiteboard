@@ -31,6 +31,7 @@ import {
   PAGE_HELPERS,
   TOOL_HELPERS,
   WAITING_ROOM_VISIBLE,
+  openRoomAction,
 } from './lib/pageHelpers.mjs'
 import { inkStats } from './lib/pixels.mjs'
 
@@ -187,7 +188,7 @@ async function registerInBrowser(page, account, webUrl) {
 }
 
 async function readInviteUrl(page) {
-  await page.evaluate(`window.__clickText('Share link')`)
+  await openRoomAction(page, 'Share invitation')
   await page.waitFor(`document.querySelector('.invite-dialog .invite-status strong')?.textContent !== 'Checking link…'`,
     { label: 'invitation status to load' })
   if (await page.evaluate(`window.__text().includes('No link yet')`)) {

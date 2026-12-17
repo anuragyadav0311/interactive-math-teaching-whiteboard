@@ -135,11 +135,13 @@ describe('invite links survive sign-in', () => {
   const login = read('pages/Login.tsx')
 
   it('sends a signed-out visitor to sign in with the invite preserved', () => {
-    // Before this, an invited visitor fell through to the local demo stub and
-    // never joined the real classroom.
+    // The central sign-in page carries the invitation; /join no longer hosts a
+    // second login form of its own.
     expect(entry).toContain('if (!isAuthenticated)')
-    expect(entry).toContain('${ROUTE_PATHS.login}?next=')
+    expect(entry).toContain('loginPath(next)')
     expect(entry).toContain('extractInviteToken')
+    expect(entry).toContain('loginPath(invitationTarget)')
+    expect(entry).not.toContain('signInFirst')
   })
 
   it('returns to the invite after authenticating', () => {
@@ -148,7 +150,10 @@ describe('invite links survive sign-in', () => {
   })
 
   it('only follows same-origin paths from ?next=', () => {
-    expect(login).toContain('url.origin === window.location.origin')
-    expect(login).toContain("!url.pathname.startsWith('//')")
+    const journey = read('router/authJourney.ts')
+    expect(journey).toContain('url.origin !== origin')
+    expect(journey).toContain("url.pathname.startsWith('//')")
+    expect(journey).toContain("raw.includes('\\\\')")
+    expect(journey).toContain('url.pathname === ROUTE_PATHS.login')
   })
 })

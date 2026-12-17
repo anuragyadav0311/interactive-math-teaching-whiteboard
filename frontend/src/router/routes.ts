@@ -67,5 +67,8 @@ export function navigateTo(path: string, replace = false): void {
   } else {
     window.history.pushState(null, '', path)
   }
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  // A redirect started from a mount effect (for example a signed-out /create
+  // visit) runs before the router's own listener is attached. Dispatch on the
+  // next task so the route update is never lost.
+  window.setTimeout(() => window.dispatchEvent(new PopStateEvent('popstate')), 0)
 }

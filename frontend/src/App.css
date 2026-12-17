@@ -43,6 +43,7 @@
   --backdrop-tint-2: #dde3f1;
   --backdrop-tint-3: #e9edf5;
   --backdrop-veil: rgba(246, 247, 250, 0.2);
+  --backdrop-veil-soft: rgba(246, 247, 250, 0.42);
   --backdrop-veil-strong: rgba(246, 247, 250, 0.8);
   --warn-bg: #fffbeb;
   --warn-chip-bg: #fef3c7;
@@ -154,6 +155,7 @@
   --backdrop-tint-2: #141c33;
   --backdrop-tint-3: #0f1422;
   --backdrop-veil: rgba(11, 17, 28, 0.28);
+  --backdrop-veil-soft: rgba(11, 17, 28, 0.5);
   --backdrop-veil-strong: rgba(11, 17, 28, 0.8);
   --warn-bg: #2a2110;
   --warn-chip-bg: #3a2d12;

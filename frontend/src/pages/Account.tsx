@@ -79,7 +79,7 @@ function AccountSettings({ user }: { user: UserSession }) {
         if (result.status === 'sent') {
           setSent(true)
           setVerificationNotice(result.delivery === 'console'
-            ? 'Verification link is available in the local development console.'
+            ? 'Verification link created. In this local preview the link appears on the computer running InkPlot instead of an inbox.'
             : 'Check your inbox for a verification link.')
           return
         }
