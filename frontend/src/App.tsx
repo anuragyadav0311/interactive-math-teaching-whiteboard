@@ -106,7 +106,7 @@ function AppShell() {
     <>
       {/* One backdrop for every page. Mounting it per page would mean several
           WebGL contexts and several animation loops, and the pages would drift. */}
-      <PageBackdrop soft={route.name !== 'home'} />
+      <PageBackdrop />
       <AppRoutes route={route} />
     </>
   )

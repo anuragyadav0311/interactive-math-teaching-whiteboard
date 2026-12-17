@@ -21,17 +21,12 @@ const DARK_COLORS = ['#0b1120', '#1e1b4b', '#3730a3', '#818cf8']
 // reads as a soft blue-lilac wash behind a white card.
 const LIGHT_COLORS = ['#798efe', '#e8f0ff', '#b4b5ff', '#7c9bfb']
 
-export function PageBackdrop({ soft = false }: { soft?: boolean }) {
+export function PageBackdrop() {
   const { theme } = useTheme()
   const dark = theme === 'dark'
-  // Working pages keep the same horizon field but at a lower intensity so the
-  // board, rows and dialogs lead the eye.
-  const glyphOpacity = dark ? (soft ? 0.32 : 0.48) : (soft ? 0.2 : 0.34)
-  const ink = dark ? (soft ? 0.55 : 0.72) : (soft ? 0.34 : 0.46)
-  const glow = dark ? (soft ? 0.14 : 0.24) : (soft ? 0.06 : 0.12)
 
   return (
-    <div className={soft ? 'page-backdrop is-soft' : 'page-backdrop'} aria-hidden="true">
+    <div className="page-backdrop" aria-hidden="true">
       <GradientASCII
         colors={dark ? DARK_COLORS : LIGHT_COLORS}
         // `lightMode` flips the glyph inking: dark ink on a pale page, light ink
@@ -40,11 +35,13 @@ export function PageBackdrop({ soft = false }: { soft?: boolean }) {
         shape="horizon"
         characters=" =+xX0S8#@"
         cellSize={20}
-        density={dark ? 0.62 : 0.68}
-        glyphOpacity={glyphOpacity}
-        ink={ink}
-        glow={glow}
-        gradientOpacity={soft ? (dark ? 0.82 : 0.72) : 0.92}
+        density={dark ? 0.62 : 0.7}
+        glyphOpacity={dark ? 0.62 : 0.5}
+        // Light mode only: the ink is derived from a pale field colour, so the
+        // characters need a lower multiplier to read against the wash.
+        ink={dark ? 0.8 : 0.58}
+        glow={dark ? 0.3 : 0.18}
+        gradientOpacity={dark ? 1 : 1}
         softness={0.55}
         // Enough fill to carry the gradient down the page, but not so much that
         // the horizon flattens into a plain wash: the arch is the shape that
