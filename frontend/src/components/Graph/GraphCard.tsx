@@ -232,6 +232,10 @@ export function GraphCard({
   useEffect(() => {
     if (!markKey || !selectedMark) return
     if (inspector.request?.key === markKey) return
+    // Tool settings is a deliberate panel: while it is open the mark's panel
+    // waits (its Mark history chips act on this very selection), and returns
+    // when the dock frees.
+    if (inspector.request?.kind === 'tool') return
     if (!(interaction.owner === 'canvas' && tool === 'select')) return
     inspector.open({
       key: markKey,
