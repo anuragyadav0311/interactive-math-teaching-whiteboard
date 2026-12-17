@@ -34,6 +34,14 @@ export class ApiError extends Error {
   }
 }
 
+export function isNotFoundError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
+export function isConflictError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409
+}
+
 /**
  * The account changed while this request was in flight. Callers must ignore its
  * result instead of writing it into the newly authenticated session.

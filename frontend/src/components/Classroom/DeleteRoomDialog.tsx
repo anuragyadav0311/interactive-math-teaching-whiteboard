@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { ApiError } from '../../services/api.ts'
+import { ApiError, isNotFoundError } from '../../services/api.ts'
 import { deleteBackendRoom, endRoomSafely } from '../../services/rooms.ts'
 import type { ClassroomRoom } from '../../types/classroom.ts'
 
@@ -55,7 +55,7 @@ function DeleteRoomDialogBody({ room, onClose, onDeleted, onRefresh }: {
       await deleteBackendRoom(room.id)
       onDeleted(room)
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 404) {
+      if (isNotFoundError(cause)) {
         onDeleted(room, true)
         return
       }

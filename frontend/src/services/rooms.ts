@@ -4,7 +4,7 @@ import type {
   RoomMember,
 } from '../types/classroom.ts'
 import type { AdmissionStatus } from '../types/permissions.ts'
-import { ApiError, apiRequest } from './api.ts'
+import { ApiError, apiRequest, isConflictError } from './api.ts'
 
 interface BackendRoomMember {
   id: string
@@ -204,8 +204,8 @@ export async function deleteBackendRoom(roomId: string): Promise<void> {
 }
 
 export function isUnsavedWorkError(error: unknown): boolean {
-  if (!(error instanceof ApiError) || error.status !== 409) return false
-  const detail = error.detail
+  if (!isConflictError(error)) return false
+  const detail = error instanceof ApiError ? error.detail : null
   return typeof detail === 'object' && detail !== null &&
     (detail as { code?: unknown }).code === 'UNSAVED_WORK'
 }
