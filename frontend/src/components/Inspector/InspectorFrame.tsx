@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 
 export interface InspectorTab {
@@ -34,6 +34,7 @@ export function InspectorFrame({
   focusOnOpen = false,
   children,
 }: InspectorFrameProps) {
+  const frameId = useId()
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const activeIndex = Math.max(0, tabs.findIndex((tab) => tab.id === active))
 
@@ -56,7 +57,7 @@ export function InspectorFrame({
       <header className="workspace-inspector-head">
         <div className="workspace-inspector-identity">
           <p className="workspace-inspector-kind">{kind}</p>
-          <h2 className="workspace-inspector-title" id="workspace-inspector-title">
+          <h2 className="workspace-inspector-title" id={`${frameId}-title`}>
             {title}
           </h2>
         </div>
@@ -81,9 +82,9 @@ export function InspectorFrame({
                 ref={(node) => { tabRefs.current[index] = node }}
                 type="button"
                 role="tab"
-                id={`inspector-tab-${tab.id}`}
+                id={`${frameId}-tab-${tab.id}`}
                 aria-selected={selected}
-                aria-controls={`inspector-panel-${tab.id}`}
+                aria-controls={`${frameId}-panel-${tab.id}`}
                 tabIndex={selected ? 0 : -1}
                 className="workspace-inspector-tab"
                 onClick={() => onTab(tab.id)}
@@ -104,8 +105,8 @@ export function InspectorFrame({
       <div
         className="workspace-inspector-panel"
         role="tabpanel"
-        id={`inspector-panel-${active}`}
-        aria-labelledby={tabs.length > 1 ? `inspector-tab-${active}` : undefined}
+        id={`${frameId}-panel-${active}`}
+        aria-labelledby={tabs.length > 1 ? `${frameId}-tab-${active}` : undefined}
       >
         {children}
       </div>

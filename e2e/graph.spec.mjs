@@ -400,14 +400,14 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
   report.check(
     'current-view export',
     viewPdf.ok && /-view\.pdf$/.test(viewPdf.fileName ?? ''),
-    viewPdf.fileName ?? 'no file',
+    `${viewPdf.fileName ?? 'no file'}; ${viewPdf.status}`,
   )
 
   const pagesPdf = await exportPdf(teacher, downloads, 'pages')
   report.check(
     'page-range export (range control on a one-page board)',
     pagesPdf.ok && /-pages(-\d+-\d+)?\.pdf$/.test(pagesPdf.fileName ?? ''),
-    pagesPdf.fileName ?? 'no file',
+    `${pagesPdf.fileName ?? 'no file'}; ${pagesPdf.status}`,
   )
 
   const lessonAfter = await readLesson(stack, teacherToken, room.id)
@@ -623,15 +623,15 @@ async function exportPdf(page, downloads, scope) {
     })()
   `, 5_000)
   if (!dialogReady) {
-    await page.evaluate('window.__clickText("Cancel")')
+    await page.evaluate('window.__clickText("Cancel", ".export-board-dialog[open] button")')
     return { ok: false, fileName: null, status: 'the Export board dialog or scope control is missing' }
   }
   await sleep(150)
   // The page-range inputs default to the whole board, so the export is a
   // range export with a real from/to pair.
-  const submitted = await expect('window.__clickText("Export PDF")', 5_000)
+  const submitted = await expect('window.__clickText("Export PDF", ".export-board-dialog[open] button")', 5_000)
   if (!submitted) {
-    await page.evaluate('window.__clickText("Cancel")')
+    await page.evaluate('window.__clickText("Cancel", ".export-board-dialog[open] button")')
     return { ok: false, fileName: null, status: 'the Export PDF button is missing' }
   }
 
@@ -662,8 +662,8 @@ async function exportPdf(page, downloads, scope) {
     await sleep(200)
   }
   // Close the dialog so the modal top layer cannot block later steps.
-  await page.evaluate('window.__clickText("Close") || window.__clickText("Cancel")')
-  await sleep(150)
+  await page.evaluate('window.__clickText("Close", ".export-board-dialog[open] button") || window.__clickText("Cancel", ".export-board-dialog[open] button")')
+  await page.waitFor('document.querySelector(".export-board-dialog[open]") === null', { label: 'the completed export dialog closes' })
   let ok = false
   if (fileName) {
     const bytes = readFileSync(join(downloads, fileName))
@@ -730,7 +730,7 @@ async function produceStaleConflict(stack, teacherPage, roomCode, graphId, teach
   await openEditor(teacherPage)
   await teacherPage.evaluate(`window.__setValue('dialog input[id^="graph-expression-"]', 'cos(x)')`)
   await teacherPage.evaluate('window.__clickText("Save changes")')
-  await sleep(800)
+  await stale.waitFor(`window.__frames.some(frame => frame.includes('"type":"GRAPH_UPDATED"') && frame.includes(${JSON.stringify(graphId)}))`, { label: 'the first graph update reached the deaf tab transport' })
 
   // Now the deaf tab saves on top of the revision it still believes in.
   await openEditor(stale)

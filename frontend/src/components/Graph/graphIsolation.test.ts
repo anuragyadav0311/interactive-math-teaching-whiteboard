@@ -116,9 +116,8 @@ describe('permissions gate the UI', () => {
     expect(page).toContain('canEditGraphs({ canWrite: canViewerWrite })')
   })
 
-  it('the island disables the graph button without write access', () => {
-    const graphButton = toolbar.slice(toolbar.indexOf('aria-label="Add graph"'))
-    expect(graphButton.slice(0, 500)).toContain('disabled={!canWriteGraphs}')
+  it('the island hides the graph button without write access', () => {
+    expect(toolbar).toContain('const graph = canWriteGraphs ? (')
   })
 
   it('a student never receives the editor handlers as enabled', () => {
@@ -446,9 +445,10 @@ describe('M8.Q6 workspace inspector, menu, clear and plot theme', () => {
   const page = read('pages/ClassroomPage.tsx')
 
   it('A-03: a selected app graph wins over a stale native selection', () => {
-    expect(inspectorContext).toContain("Boolean(request) && (!suppressed || request?.kind !== 'tool')")
-    expect(wrapper).toContain('onNativeSelection?.(0)')
-    expect(wrapper).toContain('if (selectionRef.current !== 0)')
+    expect(inspectorContext).toContain('workspace-object-properties')
+    expect(inspectorContext).toContain('workspace-drawing-properties')
+    expect(wrapper).toContain('selectedElementIds: {}')
+    expect(wrapper).toContain('inspector.request?.key')
   })
 
   it('A-04: read-only participants keep navigation and inspection without write controls', () => {

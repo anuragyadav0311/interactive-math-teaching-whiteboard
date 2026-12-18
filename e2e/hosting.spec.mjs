@@ -213,7 +213,7 @@ export async function runHostingSuite({ stack, report }) {
   )
   report.check(
     'admission grants the laser but not writing',
-    guestBadgeAfterAdmit.includes('View only'),
+    guestBadgeAfterAdmit.includes('Can highlight'),
     `participant badge reads "${guestBadgeAfterAdmit.trim()}"`,
   )
 
@@ -247,7 +247,7 @@ export async function runHostingSuite({ stack, report }) {
   report.check(
     'the participant receives the grant live',
     true,
-    'their badge switched to "Participant · Can edit" without a reload',
+    'their badge switched to "Can edit" without a reload',
   )
 
   // A participant must not see the host's controls.

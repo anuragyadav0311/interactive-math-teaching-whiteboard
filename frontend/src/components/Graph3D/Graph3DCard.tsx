@@ -170,7 +170,7 @@ export function Graph3DCard({
     const value = typeof next === 'function' ? next(mathOpen) : next
     if (value) {
       setInspectorTab('math')
-      inspector.open({ key: sceneKey, kind: 'graph-3d', title: summary, focusOnOpen: false })
+      inspector.open({ key: sceneKey, kind: 'graph-3d', title: summary, reveal: true })
     } else if (inspectorOpen) {
       inspector.close()
     }
@@ -189,6 +189,14 @@ export function Graph3DCard({
   const [detached, setDetached] = useState(false)
 
   const summary = summariseScene(spec)
+  const previousSelection = useRef(false)
+  useEffect(() => {
+    if (selected && !previousSelection.current) {
+      setInspectorTab('view')
+      inspector.open({ key: sceneKey, kind: 'graph-3d', title: summary })
+    }
+    previousSelection.current = selected
+  }, [selected, sceneKey, summary, inspector.open])
 
   /**
    * A description of the mathematics, for anyone who cannot see the canvas.
@@ -339,34 +347,6 @@ export function Graph3DCard({
           >
             <Icon name="viewIso" size={15} />
           </button>
-          <button
-            type="button"
-            className="graph-mini-btn is-icon"
-            aria-label={
-              projection === 'perspective' ? 'Switch to orthographic' : 'Switch to perspective'
-            }
-            aria-pressed={projection === 'orthographic'}
-            // The difference is not obvious from a picture, so it is stated where the
-            // control is rather than left to a manual.
-            title={
-              projection === 'perspective'
-                ? 'Perspective: nearer things look larger, as the eye sees them. Switch to orthographic to compare and measure.'
-                : 'Orthographic: parallel lines stay parallel, so equal lengths look equal. Use it to compare and measure; use perspective for depth.'
-            }
-            aria-description={
-              projection === 'perspective'
-                ? 'Perspective projection: distance affects size.'
-                : 'Orthographic projection: distance does not affect size, so measurements compare.'
-            }
-            onClick={() =>
-              controls.current?.setProjection(projection === 'perspective' ? 'orthographic' : 'perspective')
-            }
-          >
-            <Icon name="projection" size={15} />
-            {/* The mode name stays in the accessible text: the icon alone cannot
-                say which projection is on, and it is the state the room reads. */}
-            <span className="sr-only">{projection === 'perspective' ? 'Persp' : 'Ortho'}</span>
-          </button>
           {/*
             Visible zoom. The wheel, the keyboard and a pinch all reach the same
             renderer method, but a control you can see is how someone discovers
@@ -409,38 +389,15 @@ export function Graph3DCard({
           >
             <Icon name="reset" size={15} />
           </button>
-          {canShareView && onShareView && (
-            <button
-              type="button"
-              className="graph-mini-btn is-icon"
-              aria-label="Share 3D camera"
-              title="Share this camera with the room"
-              onClick={() => onShareView(spec.id, camera)}
-            >
-              <Icon name="share" size={15} />
-            </button>
-          )}
-          {detached && remoteCamera && (
-            <button
-              type="button"
-              className="graph-mini-btn is-icon"
-              aria-label="Follow the shared camera"
-              title="Follow the shared camera"
-              onClick={() => setDetached(false)}
-            >
-              <Icon name="follow" size={15} />
-            </button>
-          )}
           <IconMenu
             triggerLabel="More 3D graph actions"
             onSelect={(id) => {
               if (id === 'expand') setExpanded((open) => !open)
               else if (id === 'annotate') setAnnotationsOpen((open) => !open)
               else if (id === 'math') setMathOpen((open) => !open)
+              else if (id === 'view') { setInspectorTab('view'); inspector.open({ key: sceneKey, kind: 'graph-3d', title: summary, reveal: true }) }
               else if (id === 'edit') onEdit(spec.id)
               else if (id === 'delete') onDelete(spec.id)
-              else if (id === 'share' && onShareView) onShareView(spec.id, camera)
-              else if (id === 'follow') setDetached(false)
             }}
             items={[
               {
@@ -460,6 +417,7 @@ export function Graph3DCard({
                   ]
                 : []),
               { id: 'math', label: 'Math tools', icon: 'function' as const, checked: mathOpen },
+              { id: 'view', label: 'View properties', icon: 'projection' as const, checked: inspectorOpen && inspectorTab === 'view' },
               ...(canWrite
                 ? [{ id: 'edit', label: 'Edit 3D graph', icon: 'pencil' as const }]
                 : []),
@@ -618,7 +576,38 @@ export function Graph3DCard({
               </>
             ) : null}
             {inspectorTab === 'view' ? (
-              slices.length > 0 ? (
+              <>
+          <button
+            type="button"
+            className="workspace-inspector-action"
+            aria-label={
+              projection === 'perspective' ? 'Switch to orthographic' : 'Switch to perspective'
+            }
+            aria-pressed={projection === 'orthographic'}
+            // The difference is not obvious from a picture, so it is stated where the
+            // control is rather than left to a manual.
+            title={
+              projection === 'perspective'
+                ? 'Perspective: nearer things look larger, as the eye sees them. Switch to orthographic to compare and measure.'
+                : 'Orthographic: parallel lines stay parallel, so equal lengths look equal. Use it to compare and measure; use perspective for depth.'
+            }
+            aria-description={
+              projection === 'perspective'
+                ? 'Perspective projection: distance affects size.'
+                : 'Orthographic projection: distance does not affect size, so measurements compare.'
+            }
+            onClick={() =>
+              controls.current?.setProjection(projection === 'perspective' ? 'orthographic' : 'perspective')
+            }
+          >
+            <Icon name="projection" size={15} />
+            {/* The mode name stays in the accessible text: the icon alone cannot
+                say which projection is on, and it is the state the room reads. */}
+            <span>{projection === 'perspective' ? 'Perspective projection' : 'Orthographic projection'}</span>
+          </button>
+              {canShareView && onShareView ? <button type="button" className="workspace-inspector-action" onClick={() => onShareView(spec.id, camera)}><Icon name="share" size={14} />Sync view with everyone</button> : null}
+              {detached && remoteCamera ? <button type="button" className="workspace-inspector-action" onClick={() => setDetached(false)}><Icon name="follow" size={14} />Follow shared view</button> : null}
+              {slices.length > 0 ? (
                 <CrossSectionPanel
                   slices={slices}
                   // The plane equation is the whole caption: a reader needs to know which
@@ -642,7 +631,8 @@ export function Graph3DCard({
                   No cross-sections yet. Add one under Math · Volume and tangent plane; it appears
                   here with its plane equation.
                 </p>
-              )
+              )}
+              </>
             ) : null}
           </InspectorFrame>,
           inspector.host,

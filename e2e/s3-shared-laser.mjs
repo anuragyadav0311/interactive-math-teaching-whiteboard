@@ -7,7 +7,7 @@ import { Stack, apiRequest, FRONTEND_DIR, REPO_ROOT } from './lib/stack.mjs'
 
 process.env.PLAYWRIGHT_BROWSERS_PATH = join(FRONTEND_DIR, '.pw-browsers')
 const { chromium, webkit } = createRequire(join(FRONTEND_DIR, 'package.json'))('playwright')
-const evidence = join(REPO_ROOT, 'docs/evidence/m8-s3')
+const evidence = process.env.S3_EVIDENCE_DIR || join(REPO_ROOT, 'docs/evidence/m8-s3')
 const stack = new Stack()
 
 async function account(name) {
@@ -102,7 +102,7 @@ async function checkHighlights(engine, viewer, host) {
   await choose(page, 'Highlighter', 'highlighter')
   const overlay = page.locator('.highlight-overlay-svg')
   const bounds = await overlay.boundingBox()
-  const start = { x: bounds.x + 180, y: bounds.y + 320 }
+  const start = { x: bounds.x + bounds.width * 0.40, y: bounds.y + 320 }
   const end = { x: start.x + 130, y: start.y + 35 }
   await drag(page, start, end)
   await drag(page, { ...start, y: start.y + 80 }, { ...end, y: end.y + 80 })
@@ -123,7 +123,7 @@ async function checkHighlights(engine, viewer, host) {
   const length = await strokes.nth(2).evaluate((path) => path.getTotalLength())
   assert.ok(length > 500 * 100, `long highlighter length ${length}`)
   // Inspector close and tool changes must preserve earlier annotations.
-  await page.getByRole('button', { name: 'Tool settings', exact: true }).filter({ visible: true }).click()
+  await page.locator('.workspace-drawing-properties .workspace-inspector-frame').waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.whiteboard').getAttribute('data-active-tool'), 'highlighter')
   await choose(page, 'Eraser', 'eraser')
@@ -155,9 +155,10 @@ async function checkStacking(engine, host, writer, oldInk) {
   assert.equal(await plot.locator('[data-board-stroke="ink"]').count(), 0)
   await page.screenshot({ path: join(evidence, `${engine}-old-ink-behind-graph.png`) })
   await page.locator('label.ToolIcon:has([data-testid="toolbar-freedraw"])').click()
-  await page.getByRole('button', { name: 'Tool settings', exact: true }).filter({ visible: true }).click()
+  await page.locator('.workspace-drawing-properties .workspace-inspector-frame').waitFor()
   await page.getByRole('button', { name: 'Draw on board', exact: true }).click()
-  await page.getByRole('button', { name: 'Close inspector' }).click()
+  await page.locator('.math-toolbar').getByRole('button', { name: 'Hide properties' }).click()
+  assert.equal(await page.locator('.whiteboard').getAttribute('data-active-tool'), 'pen')
   const rect = await plot.boundingBox()
   await drag(page, { x: rect.x + rect.width * 0.2, y: rect.y + rect.height * 0.3 },
     { x: rect.x + rect.width * 0.8, y: rect.y + rect.height * 0.6 })
@@ -240,13 +241,14 @@ async function checkInterruptedAndTouch(engine, browser, room, auth) {
   try {
     await page.addInitScript((token) => localStorage.setItem('math-classroom-auth-token-v1', token), auth.access_token)
     await page.goto(`${stack.webUrl}/classroom/${room.room_code}`)
-    await page.getByText('Live Sync', { exact: true }).waitFor()
+    await page.getByText('Live', { exact: true }).waitFor()
     await choose(page, 'Highlighter', 'highlighter')
+    await page.locator('.workspace-drawing-properties .workspace-inspector-frame').waitFor()
     const overlay = page.locator('.highlight-overlay-svg')
     const point = await overlay.evaluate((node) => {
       const rect = node.getBoundingClientRect()
       for (let y = rect.top + 150; y < rect.bottom - 70; y += 45) {
-        for (let x = rect.left + 100; x < rect.right - 100; x += 55) {
+        for (let x = rect.left + rect.width * 0.40; x < rect.right - 100; x += 55) {
           if (document.elementFromPoint(x, y) === node) return { x, y }
         }
       }
@@ -322,7 +324,7 @@ try {
         await page.addInitScript((token) => localStorage.setItem('math-classroom-auth-token-v1', token), auth.access_token)
         await page.goto(`${stack.webUrl}/classroom/${room.room_code}`)
         await page.locator('.math-toolbar button[aria-label="Laser pointer"]:visible').waitFor()
-        await page.getByText('Live Sync', { exact: true }).waitFor({ timeout: 10000 })
+        await page.getByText('Live', { exact: true }).waitFor({ timeout: 10000 })
         return { page, name: auth.user.name }
       }))
       for (const sender of participants) {

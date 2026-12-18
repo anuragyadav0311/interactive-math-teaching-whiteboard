@@ -19,6 +19,7 @@ interface HighlightOverlayProps {
   canHighlight: boolean
   showClassHighlights: boolean
   activeColor: string
+  activeWidth?: number
   highlightMap: HighlightLayerMap
   onUpdateMyStrokes: (nextStrokes: HighlightStroke[]) => void
   /** Operation-based commit of one finished stroke (M8.S3, race-safe). */
@@ -79,6 +80,7 @@ export function HighlightOverlay({
   canHighlight,
   showClassHighlights,
   activeColor,
+  activeWidth = 14,
   highlightMap,
   onUpdateMyStrokes,
   onAddMyStroke,
@@ -306,7 +308,7 @@ export function HighlightOverlay({
     const next: HighlightStroke = {
       id: `hl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       color: activeColor,
-      width: 14,
+      width: activeWidth,
       points: [scenePt],
       createdAt: Date.now(),
       aboveGraphs: graphPlacements,

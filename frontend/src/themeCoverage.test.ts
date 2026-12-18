@@ -17,7 +17,7 @@ const read = (p: string) => readFileSync(join(SRC, p), 'utf8')
 
 const css = read('App.css')
 const page = read('pages/ClassroomPage.tsx')
-const toolbar = read('components/Whiteboard/BoardMathToolbar.tsx')
+const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
 
 describe('theme tokens cover the whole site', () => {
   it('defines a light and a dark token set', () => {
@@ -100,9 +100,9 @@ describe('focus (full screen) mode', () => {
   })
 
   it('offers the options menu with full screen, exit, and the roster toggle', () => {
-    expect(toolbar).toContain('aria-label="Board options"')
-    expect(toolbar).toContain('Exit full screen')
-    expect(toolbar).toMatch(/isSidebarOpen \? 'Hide roster' : 'Show roster'/)
+    expect(wrapper).toContain('Board menu')
+    expect(wrapper).toContain('Exit fullscreen')
+    expect(wrapper).toMatch(/isSidebarOpen \? 'Hide people' : 'Show people'/)
   })
 
   it('keeps Excalidraw\'s own tools visible by owning no full-width bar', () => {

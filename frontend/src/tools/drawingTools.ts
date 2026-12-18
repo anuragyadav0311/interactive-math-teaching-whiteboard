@@ -27,6 +27,10 @@ export type PrimaryTool =
   | 'ellipse'
   | 'text'
   | 'eraser'
+  | 'image'
+  | 'frame'
+  | 'magicframe'
+  | 'embeddable'
 
 /** The 2D annotation layer's stored tool vocabulary. */
 export type GraphAnnotationTool =
@@ -57,6 +61,10 @@ export type BoardTool =
   | 'ellipse'
   | 'text'
   | 'eraser'
+  | 'image'
+  | 'frame'
+  | 'magicframe'
+  | 'embeddable'
 
 /**
  * Where a gesture that starts on a 2D graph should land.
@@ -110,6 +118,10 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
   { id: 'ellipse', label: 'Ellipse', glyph: '◯', board: 'ellipse', graph: 'ellipse', view3d: true, surface3d: false, durable: true },
   { id: 'text', label: 'Text', glyph: 'T', board: 'text', graph: 'text', view3d: true, surface3d: true, durable: true },
   { id: 'eraser', label: 'Eraser', glyph: '🧽', board: 'eraser', graph: 'eraser', view3d: true, surface3d: true, durable: false },
+  { id: 'image', label: 'Image', glyph: '▧', board: 'image', graph: null, view3d: false, surface3d: false, durable: true },
+  { id: 'frame', label: 'Frame', glyph: '▣', board: 'frame', graph: null, view3d: false, surface3d: false, durable: true },
+  { id: 'magicframe', label: 'Magic frame', glyph: '▣', board: 'magicframe', graph: null, view3d: false, surface3d: false, durable: true },
+  { id: 'embeddable', label: 'Embed', glyph: '▣', board: 'embeddable', graph: null, view3d: false, surface3d: false, durable: true },
 ]
 
 const BY_ID = new Map(TOOL_DEFINITIONS.map((definition) => [definition.id, definition]))
@@ -220,11 +232,15 @@ const FROM_BOARD: Partial<Record<BoardTool, PrimaryTool>> = {
   ellipse: 'ellipse',
   text: 'text',
   eraser: 'eraser',
+  image: 'image',
+  frame: 'frame',
+  magicframe: 'magicframe',
+  embeddable: 'embeddable',
 }
 
 /**
- * The shared tool a native Excalidraw tool stands for, or null for tools the
- * board owns alone (image, frame, embed, custom).
+ * The shared mode for a native tool. The pinned editor’s built-in tools,
+ * including those limited to board-space gestures, all have a mode.
  */
 export function primaryToolForBoardTool(native: string): PrimaryTool | null {
   return FROM_BOARD[native as BoardTool] ?? null
@@ -308,6 +324,7 @@ export function graph2DInteraction({
       ? { owner: 'annotation', annotationTool: matching, effectiveAttachment: attachment2D }
       : { owner: 'none', annotationTool: null, effectiveAttachment: attachment2D }
   }
+  if (isDrawingTool(tool)) return { owner: 'none', annotationTool: null, effectiveAttachment: attachment2D }
   return { owner: 'canvas', annotationTool: null, effectiveAttachment: attachment2D }
 }
 
@@ -349,6 +366,7 @@ export function graph3DInteraction({
     if (!canWrite) return { owner: 'none', annotationTool: null, effectiveAttachment }
     return { owner: 'annotation', annotationTool: matching, effectiveAttachment }
   }
+  if (isDrawingTool(tool)) return { owner: 'none', annotationTool: null, effectiveAttachment }
   return { owner: 'canvas', annotationTool: null, effectiveAttachment }
 }
 

@@ -1,6 +1,8 @@
 import { useContext, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import { useInspector } from './Inspector/inspectorContext.tsx'
+import { Icon } from './ui/Icon.tsx'
 import { BoardLaserOverlay } from './Whiteboard/BoardLaserOverlay.tsx'
 import { DrawingToolsContext } from '../tools/useDrawingTools.ts'
 import { toolDefinition, type PrimaryTool } from '../tools/drawingTools.ts'
@@ -31,6 +33,7 @@ export function ExpandedView({
   const panelRef = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const drawing = useContext(DrawingToolsContext)
+  const inspector = useInspector()
   const tools: PrimaryTool[] = ['select', 'hand']
   if (canWrite) tools.push('pen', 'line', 'arrow', 'rectangle', 'ellipse', 'text')
   if (laser?.enabled) tools.push('laser', 'highlighter')
@@ -102,6 +105,9 @@ export function ExpandedView({
             {tools.map((tool) => <button key={tool} type="button" className="graph-mini-btn"
               aria-pressed={drawing.tool === tool} onClick={() => drawing.setTool(tool)}>{toolDefinition(tool).label}</button>)}
           </div>}
+          <button type="button" className="graph-mini-btn is-icon" aria-expanded={inspector.propertiesVisible}
+            aria-label={inspector.propertiesVisible ? 'Hide properties' : 'Show properties'}
+            onClick={inspector.toggleProperties}><Icon name="palette" size={15} /></button>
           <button
             type="button"
             className="graph-mini-btn"
@@ -113,6 +119,7 @@ export function ExpandedView({
           </button>
         </div>
         <div className="expanded-view-body">
+          <div className="expanded-properties-anchor" ref={inspector.setExpandedDockAnchor} />
           {children}
           {laser ? <BoardLaserOverlay dialog enabled={laser.enabled} active={laser.active} /> : null}
         </div>

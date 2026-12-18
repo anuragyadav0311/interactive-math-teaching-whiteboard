@@ -216,7 +216,7 @@ export function GraphAnnotationLayer({
       graphId,
       kind,
       color,
-      width: kind === 'highlight' ? Math.max(strokeWidth, 12) : strokeWidth,
+      width: strokeWidth,
       points,
       view,
       size,
@@ -368,7 +368,7 @@ export function GraphAnnotationLayer({
         ? samples.map(({ x, y }) => boardProjection.toScene(rect.left + x * scale, rect.top + y * scale))
         : samples.map((point) => toData(point, view, size))
       const stroke: HighlightStroke = {
-        id: newAnnotationId(), color, width: 14, points: dataPoints, createdAt: Date.now(),
+        id: newAnnotationId(), color, width: strokeWidth, points: dataPoints, createdAt: Date.now(),
         ...(crosses ? { aboveGraphs: intersectedGraphPlacements(dataPoints, gesture.placements) } : { graphId }),
       }
       if (onAddMyStroke) {
@@ -521,7 +521,7 @@ export function GraphAnnotationLayer({
             d={draftPath(draft, view, size)}
             fill="none"
             stroke={color}
-            strokeWidth={draft.kind === 'highlight' ? Math.max(strokeWidth, 12) : strokeWidth}
+            strokeWidth={strokeWidth}
             strokeOpacity={draft.kind === 'highlight' ? 0.4 : 0.85}
             strokeLinecap="round"
             strokeLinejoin="round"

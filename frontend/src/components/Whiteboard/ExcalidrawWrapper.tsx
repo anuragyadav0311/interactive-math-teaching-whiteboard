@@ -13,7 +13,9 @@ import type {
   HighlightStroke,
 } from '../../types/board.ts'
 import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
+import { BoardWorkspaceDialog } from './BoardWorkspaceDialog.tsx'
 import { useInspector } from '../Inspector/inspectorContext.tsx'
+import { Icon } from '../ui/Icon.tsx'
 import { GraphBoardLayer } from '../Graph/GraphBoardLayer.tsx'
 import type { Notice } from '../../store/notifications.ts'
 import { boardToolFor, mirroredTool } from '../../tools/drawingTools.ts'
@@ -72,6 +74,7 @@ interface ExcalidrawWrapperProps {
   onErasePeerStroke?: (ownerId: string, strokeId: string) => void
   showClassHighlights: boolean
   activeHighlightColor: string
+  activeHighlightWidth?: number
   highlightMap: HighlightLayerMap
   equations: EquationObject[]
   graphs: readonly AnyGraphSpec[]
@@ -162,9 +165,6 @@ interface ExcalidrawWrapperProps {
   onNativeStyle: (color: string, width: number) => void
   /** The surface a gesture last touched, so the toolbar's Undo targets it. */
   onNoteTarget: (target: DrawingTarget) => void
-  /** How many native board elements are selected, so the workspace can yield
-      the properties panel to Excalidraw's own while that is true. */
-  onNativeSelection?: (count: number) => void
   /** Opens the consolidated Export board dialog from the main menu. */
   onOpenExport?: () => void
   /** Only authorized roles see the export entry, preserving the old gate. */
@@ -172,6 +172,10 @@ interface ExcalidrawWrapperProps {
   /** Opens the confirmation dialog for clearing the complete board. */
   onRequestClearBoard?: () => void
   canClearBoard?: boolean
+  isFocusMode?: boolean
+  onToggleFocusMode?: () => void
+  isSidebarOpen?: boolean
+  onToggleSidebar?: () => void
 }
 
 export default function ExcalidrawWrapper({
@@ -196,6 +200,7 @@ export default function ExcalidrawWrapper({
   onErasePeerStroke,
   showClassHighlights,
   activeHighlightColor,
+  activeHighlightWidth = 14,
   highlightMap,
   equations,
   graphs,
@@ -268,11 +273,14 @@ export default function ExcalidrawWrapper({
   annotationWidth,
   onNativeStyle,
   onNoteTarget,
-  onNativeSelection,
   onOpenExport,
   canExportBoard = false,
   onRequestClearBoard,
   canClearBoard = false,
+  isFocusMode = false,
+  onToggleFocusMode,
+  isSidebarOpen = false,
+  onToggleSidebar,
 }: ExcalidrawWrapperProps) {
   // Discarding local work is destructive and sits next to two safe buttons, so
   // it takes a second, explicitly labelled click. Arming is keyed to the exact
@@ -281,6 +289,18 @@ export default function ExcalidrawWrapper({
   const confirmReload = desync !== null && armedFor === desync
   // Drives the first-run hint; it disappears for good once anything is on the board.
   const [hasContent, setHasContent] = useState(false)
+  const [workspaceDialog, setWorkspaceDialog] = useState<'find' | 'shortcuts' | 'settings' | null>(null)
+  const [gridEnabled, setGridEnabled] = useState(() => {
+    try { return window.localStorage.getItem('inkplot-board-grid-v1') === 'true' }
+    catch { return false }
+  })
+  useEffect(() => {
+    try { window.localStorage.setItem('inkplot-board-grid-v1', String(gridEnabled)) }
+    catch { /* The local preference is optional. */ }
+  }, [gridEnabled])
+  const [mobileEditor, setMobileEditor] = useState(false)
+  const [nativeSelected, setNativeSelected] = useState(false)
+  const nativeSelectedRef = useRef(false)
 
   /**
    * Read-only participants get the laser *if the teacher left it on*.
@@ -359,17 +379,17 @@ export default function ExcalidrawWrapper({
    */
   const boardHostRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
-    const host = boardHostRef.current
-    if (!host) return
-    const label = () => {
-      host.querySelectorAll<HTMLButtonElement>('.excalidraw .main-menu-trigger').forEach((trigger) => {
-        if (!trigger.getAttribute('aria-label')) trigger.setAttribute('aria-label', 'Canvas menu')
-      })
+    const find = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'f' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('input, textarea, math-field, [contenteditable="true"]') || document.querySelector('dialog[open], [aria-modal="true"]')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      setWorkspaceDialog('find')
     }
-    label()
-    const timer = window.setTimeout(label, 400)
-    return () => window.clearTimeout(timer)
-  }, [excalidrawAPI, viewModeEnabled])
+    window.addEventListener('keydown', find, true)
+    return () => window.removeEventListener('keydown', find, true)
+  }, [])
 
   /** A push from the mirror effect that has not landed yet; reports of the
    * tool before it lands are stale echoes, not a new native selection. */
@@ -380,8 +400,39 @@ export default function ExcalidrawWrapper({
   /** Last style the properties panel reported, so a render without a style
    * change does not churn the shared provider. */
   const nativeStyleRef = useRef({ color: annotationColor, width: annotationWidth })
-  const selectionRef = useRef(0)
   const inspector = useInspector()
+  const { setDockAnchor, setNativePropertiesPresent } = inspector
+  // The pinned release has no public native-properties extension slot. Keep
+  // the React-owned native panel intact and append our portal to its layout
+  // parent; the alternate mobile editor owns a bottom-sheet layout parent.
+  useEffect(() => {
+    const host = boardHostRef.current
+    if (!host) return
+    const sync = () => {
+      const mobile = Boolean(host.querySelector('.excalidraw--mobile'))
+      setMobileEditor(mobile)
+      setNativePropertiesPresent(Boolean(host.querySelector(mobile ? '.App-mobile-menu' : '.selected-shape-actions')))
+      setDockAnchor(host.querySelector<HTMLElement>(mobile ? '.App-bottom-bar > .Island' : '.App-menu_top__left'))
+      host.querySelectorAll<HTMLButtonElement>('.main-menu-trigger').forEach((trigger) => {
+        trigger.setAttribute('aria-label', 'Board menu')
+      })
+    }
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })
+    return () => { observer.disconnect(); setDockAnchor(null); setNativePropertiesPresent(false) }
+  }, [setDockAnchor, setNativePropertiesPresent])
+
+  useEffect(() => {
+    if (!excalidrawAPI || !mobileEditor || !canEdit || !inspector.propertiesVisible) return
+    const nativeDrawing = !['select', 'hand', 'highlighter', 'laser', 'eraser'].includes(tool)
+    if ((nativeDrawing || nativeSelected) && excalidrawAPI.getAppState().openMenu !== 'shape') {
+      excalidrawAPI.updateScene({ appState: { openMenu: 'shape' } })
+    }
+    else if (!nativeDrawing && !nativeSelected && excalidrawAPI.getAppState().openMenu === 'shape') {
+      excalidrawAPI.updateScene({ appState: { openMenu: null } })
+    }
+  }, [excalidrawAPI, mobileEditor, canEdit, tool, nativeSelected, inspector.propertiesVisible])
 
   // An explicit app selection (Math tools, an equation card) wins over a native
   // one: clear the board selection so Excalidraw's own panel yields and the two
@@ -392,28 +443,7 @@ export default function ExcalidrawWrapper({
     if (Object.keys(selected).length > 0) {
       excalidrawAPI.updateScene({ appState: { selectedElementIds: {} } })
     }
-    // A stale native count must never suppress an inspector the user just
-    // opened for a graph, equation or annotation (A-03).
-    if (selectionRef.current !== 0) {
-      selectionRef.current = 0
-      onNativeSelection?.(0)
-    }
-  }, [inspector.request?.key, excalidrawAPI, onNativeSelection])
-
-  // Closing an open inspector/palette with Escape must not also reach
-  // Excalidraw's Escape handler, which resets the native tool to Selection and
-  // would silently change the participant's selected tool (M8.S3).
-  useEffect(() => {
-    if (!inspector.request) return
-    const guard = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      inspector.close()
-    }
-    window.addEventListener('keydown', guard, true)
-    return () => window.removeEventListener('keydown', guard, true)
-  }, [inspector.request, inspector.close])
+  }, [inspector.request?.key, excalidrawAPI])
 
   if (lastMirroredToolRef.current !== tool) {
     lastMirroredToolRef.current = tool
@@ -522,14 +552,17 @@ export default function ExcalidrawWrapper({
         'whiteboard',
         pointerMode ? 'is-pointer-mode' : '',
         canEdit && tool === 'highlighter' ? 'native-tool-echo' : '',
+        !canEdit ? 'is-viewer-workspace' : '',
+        !inspector.propertiesVisible ? 'properties-hidden' : '',
+        !inspector.drawingExpanded ? 'drawing-properties-collapsed' : '',
       ]
         .filter(Boolean)
         .join(' ')}
       data-active-tool={tool}
       onPointerDown={() => onNoteTarget({ kind: 'board' })}>
-      {!canEdit && !isHighlightActive ? (
+      {!canEdit ? (
         <div className="board-readonly-banner" role="status">
-          View only — ask the host for write access, or use the highlighter.
+          {canHighlight ? 'Can highlight and point. Ask the host to edit the board.' : 'View only. Ask the host for drawing access.'}
         </div>
       ) : null}
       {desync ? (
@@ -603,6 +636,7 @@ export default function ExcalidrawWrapper({
           <Excalidraw
             key={roomCode ?? 'default'}
             theme={theme}
+            gridModeEnabled={gridEnabled}
             viewModeEnabled={viewModeEnabled}
             isCollaborating={isCollaborating}
             excalidrawAPI={onExcalidrawAPI}
@@ -620,9 +654,14 @@ export default function ExcalidrawWrapper({
             // The mathematics accessories (highlighter, equations, graphs,
             // attachment switch, graph history) live in Excalidraw's own
             // top-right slot; the drawing tools stay in its floating toolbar.
-            renderTopRightUI={(): ReactElement | null => (mathTools ?? null) as ReactElement | null}
+            renderTopRightUI={(): ReactElement | null => (viewModeEnabled && mobileEditor ? null : mathTools ?? null) as ReactElement | null}
             onChange={(elements, state) => {
               adoptNativeTool(state.activeTool.type)
+              const nextSelected = elements.some((element) => !element.isDeleted && state.selectedElementIds[element.id])
+              if (nativeSelectedRef.current !== nextSelected) {
+                nativeSelectedRef.current = nextSelected
+                setNativeSelected(nextSelected)
+              }
               // Assign placement intent only when a native stroke is being
               // created locally. Existing/restored/received elements never
               // acquire it merely because a graph happens to overlap them.
@@ -631,18 +670,6 @@ export default function ExcalidrawWrapper({
                 mutateElement(state.newElement, { customData: {
                   ...state.newElement.customData, boardGraphPlacements: graphPlacements(graphs),
                 } })
-              }
-              // One properties panel at a time: while a board element is
-              // selected the app inspector steps aside for Excalidraw's own.
-              // Only live, non-deleted selected elements count, so a deleted
-              // element id left in the map cannot suppress the app inspector.
-              const liveIds = new Set(
-                elements.filter((element) => !element.isDeleted).map((element) => element.id),
-              )
-              const selectedCount = Object.keys(state.selectedElementIds).filter((id) => liveIds.has(id)).length
-              if (selectedCount !== selectionRef.current) {
-                selectionRef.current = selectedCount
-                onNativeSelection?.(selectedCount)
               }
               // The native properties panel is the pen: its colour and width
               // become the defaults for a graph mark and a scene mark too, so
@@ -681,17 +708,26 @@ export default function ExcalidrawWrapper({
             */}
             <MainMenu>
               {canExportBoard && onOpenExport ? (
-                <MainMenu.Item onSelect={() => onOpenExport()}>
+                <MainMenu.Item icon={<Icon name="save" size={16} />} onSelect={() => onOpenExport()}>
                   Export board…
                 </MainMenu.Item>
               ) : null}
+              <MainMenu.Item icon={<Icon name="zoomIn" size={16} />} onSelect={() => setWorkspaceDialog('find')}>Find on canvas…</MainMenu.Item>
+              {onToggleFocusMode ? <MainMenu.Item icon={<Icon name={isFocusMode ? 'collapse' : 'expand'} size={16} />} onSelect={onToggleFocusMode}>{isFocusMode ? 'Exit fullscreen' : 'Enter fullscreen'}</MainMenu.Item> : null}
+              {isFocusMode && onToggleSidebar ? <MainMenu.Item icon={<Icon name="people" size={16} />} onSelect={onToggleSidebar}>{isSidebarOpen ? 'Hide people' : 'Show people'}</MainMenu.Item> : null}
+              <MainMenu.Item icon={<Icon name="info" size={16} />} onSelect={() => setWorkspaceDialog('shortcuts')}>Keyboard shortcuts</MainMenu.Item>
+              <MainMenu.Item icon={<Icon name="palette" size={16} />} onSelect={() => setWorkspaceDialog('settings')}>Board settings</MainMenu.Item>
               {canClearBoard && onRequestClearBoard ? (
-                <MainMenu.Item onSelect={() => onRequestClearBoard()}>
+                <MainMenu.Item icon={<Icon name="trash" size={16} />} onSelect={() => onRequestClearBoard()}>
                   Clear board…
                 </MainMenu.Item>
               ) : null}
             </MainMenu>
           </Excalidraw>
+          {viewModeEnabled && mobileEditor ? <div className="viewer-mobile-tools">{mathTools}</div> : null}
+          <BoardWorkspaceDialog mode={workspaceDialog} onClose={() => setWorkspaceDialog(null)}
+            api={excalidrawAPI} equations={equations} graphs={graphs} canEdit={canEdit} canHighlight={canHighlight}
+            gridEnabled={gridEnabled} onGridChange={setGridEnabled} />
         </div>
 
         <BoardLaserOverlay
@@ -736,6 +772,7 @@ export default function ExcalidrawWrapper({
           canHighlight={canHighlight}
           showClassHighlights={showClassHighlights}
           activeColor={activeHighlightColor}
+          activeWidth={activeHighlightWidth}
           highlightMap={highlightMap}
           onUpdateMyStrokes={onUpdateMyHighlights}
           onAddMyStroke={onAddMyHighlightStroke}
@@ -770,8 +807,8 @@ export default function ExcalidrawWrapper({
           tool={tool}
           attachment2D={attachment2D}
           attachment3D={attachment3D}
-          annotationColor={annotationColor}
-          annotationWidth={annotationWidth}
+          annotationColor={tool === 'highlighter' ? activeHighlightColor : annotationColor}
+          annotationWidth={tool === 'highlighter' ? activeHighlightWidth : annotationWidth}
           onNoteTarget={onNoteTarget}
           scenePointers={scenePointers}
           onScenePointer={onScenePointer}

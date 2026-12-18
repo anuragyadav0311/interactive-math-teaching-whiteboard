@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import type { PrimaryTool } from '../../tools/drawingTools.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { useInspector } from '../Inspector/inspectorContext.tsx'
@@ -12,23 +12,6 @@ export interface BoardMathToolbarProps {
   canWriteGraphs: boolean
   onAddEquation: () => void
   onAddGraph: () => void
-  equationCount: number
-  graphCount: number
-  isFocusMode: boolean
-  isSidebarOpen: boolean
-  onToggleFocusMode: () => void
-  onToggleSidebar: () => void
-}
-
-function closeDetails(event: React.MouseEvent<HTMLElement>) {
-  const details = event.currentTarget.closest('details')
-  if (details) details.removeAttribute('open')
-}
-
-function closeOpenPopovers() {
-  document
-    .querySelectorAll('.math-toolbar details[open]')
-    .forEach((details) => details.removeAttribute('open'))
 }
 
 export function BoardMathToolbar({
@@ -40,38 +23,8 @@ export function BoardMathToolbar({
   canWriteGraphs,
   onAddEquation,
   onAddGraph,
-  equationCount,
-  graphCount,
-  isFocusMode,
-  isSidebarOpen,
-  onToggleFocusMode,
-  onToggleSidebar,
 }: BoardMathToolbarProps) {
   const inspector = useInspector()
-  const rootRef = useRef<HTMLDivElement | null>(null)
-  const toolPanelOpen = inspector.request?.kind === 'tool'
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeOpenPopovers()
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const root = rootRef.current
-      const target = event.target instanceof Node ? event.target : null
-      if (!root || (target && root.contains(target))) return
-      closeOpenPopovers()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    document.addEventListener('pointerdown', onPointerDown, true)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      document.removeEventListener('pointerdown', onPointerDown, true)
-    }
-  }, [])
-
-  useEffect(() => {
-    closeOpenPopovers()
-  }, [tool, toolPanelOpen])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -90,28 +43,17 @@ export function BoardMathToolbar({
       const key = event.key.toLowerCase()
       if (key === 'e' && canWrite) {
         event.preventDefault()
+        event.stopImmediatePropagation()
         onAddEquation()
       } else if (key === 'g' && canWriteGraphs) {
         event.preventDefault()
+        event.stopImmediatePropagation()
         onAddGraph()
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [canWrite, canWriteGraphs, onAddEquation, onAddGraph])
-
-  const toggleToolPanel = () => {
-    if (toolPanelOpen) {
-      inspector.close()
-      return
-    }
-    inspector.open({
-      key: 'tool',
-      kind: 'tool',
-      title: 'Tool settings',
-      focusOnOpen: true,
-    })
-  }
 
   const laser = canUseLaser ? (
     <button
@@ -121,8 +63,7 @@ export function BoardMathToolbar({
       aria-pressed={tool === 'laser'}
       aria-keyshortcuts="K"
       title="Laser pointer (K)"
-      onClick={(event) => {
-        closeDetails(event)
+      onClick={() => {
         onSelectTool(tool === 'laser' ? 'select' : 'laser')
       }}
     >
@@ -134,11 +75,11 @@ export function BoardMathToolbar({
   const navigation = !canWrite ? (
     <>
       <button type="button" className="math-toolbar-btn" aria-label="Select" aria-pressed={tool === 'select'}
-        onClick={(event) => { closeDetails(event); onSelectTool('select') }}>
+        onClick={() => onSelectTool('select')}>
         <Icon name="cursor" /><span className="math-toolbar-btn-label">Select</span>
       </button>
       <button type="button" className="math-toolbar-btn" aria-label="Hand" aria-pressed={tool === 'hand'}
-        onClick={(event) => { closeDetails(event); onSelectTool('hand') }}>
+        onClick={() => onSelectTool('hand')}>
         <Icon name="hand" /><span className="math-toolbar-btn-label">Hand</span>
       </button>
     </>
@@ -152,8 +93,7 @@ export function BoardMathToolbar({
           aria-label="Eraser"
         aria-pressed={tool === 'eraser'}
         title="Erase your highlights"
-        onClick={(event) => {
-          closeDetails(event)
+        onClick={() => {
           onSelectTool(tool === 'eraser' ? 'select' : 'eraser')
         }}
       >
@@ -169,8 +109,7 @@ export function BoardMathToolbar({
       aria-label="Highlighter"
       aria-pressed={tool === 'highlighter'}
       title="Highlighter"
-      onClick={(event) => {
-        closeDetails(event)
+      onClick={() => {
         onSelectTool(tool === 'highlighter' ? 'select' : 'highlighter')
       }}
     >
@@ -179,132 +118,56 @@ export function BoardMathToolbar({
     </button>
   ) : null
 
-  const equation = (
+  const equation = canWrite ? (
     <button
       type="button"
       className="math-toolbar-btn"
       aria-label="Insert equation"
       aria-keyshortcuts="Shift+E"
-      title={canWrite ? 'Insert an equation (Shift+E)' : 'Adding an equation needs board write access'}
-      disabled={!canWrite}
-      onClick={(event) => {
-        closeDetails(event)
+      title="Insert an equation (Shift+E)"
+      onClick={() => {
         onAddEquation()
       }}
     >
       <Icon name="sigma" />
       <span className="math-toolbar-btn-label">Insert equation</span>
-      {equationCount > 0 ? <span className="math-toolbar-count" aria-hidden="true">{equationCount}</span> : null}
     </button>
-  )
+  ) : null
 
-  const graph = (
+  const graph = canWriteGraphs ? (
     <button
       type="button"
       className="math-toolbar-btn"
       aria-label="Add graph"
       aria-keyshortcuts="Shift+G"
-      title={canWriteGraphs ? 'Add a 2D graph or a 3D scene (Shift+G)' : 'Graph editing needs board write access'}
-      disabled={!canWriteGraphs}
-      onClick={(event) => {
-        closeDetails(event)
+      title="Add a 2D graph or a 3D scene (Shift+G)"
+      onClick={() => {
         onAddGraph()
       }}
     >
       <Icon name="graph" />
       <span className="math-toolbar-btn-label">Add graph</span>
-      {graphCount > 0 ? <span className="math-toolbar-count" aria-hidden="true">{graphCount}</span> : null}
     </button>
-  )
-
-  const toolPanel = (
-    <button
-      type="button"
-      className="math-toolbar-btn"
-      aria-label="Tool settings"
-      aria-pressed={toolPanelOpen}
-      title="Tool settings, highlight controls and mark history"
-      onClick={(event) => {
-        closeDetails(event)
-        toggleToolPanel()
-      }}
-    >
-      <Icon name="palette" />
-      <span className="math-toolbar-btn-label">Tool settings</span>
-    </button>
-  )
-
-  const viewOptions = (
-    <>
-      <button
-        type="button"
-          onClick={(event) => {
-          closeDetails(event)
-          onToggleFocusMode()
-        }}
-      >
-        {isFocusMode ? 'Exit full screen' : 'Enter full screen'}
-      </button>
-      {isFocusMode ? (
-        <button
-          type="button"
-              onClick={(event) => {
-            closeDetails(event)
-            onToggleSidebar()
-          }}
-        >
-          {isSidebarOpen ? 'Hide roster' : 'Show roster'}
-        </button>
-      ) : null}
-    </>
-  )
+  ) : null
 
   return (
-    <div
-      ref={rootRef}
-      className="math-toolbar"
-      role="toolbar"
-      aria-label="Mathematics tools"
-      data-toolbar="math"
-    >
+    <div className="math-toolbar" role="toolbar" aria-label={canWrite ? 'Mathematics tools' : 'Board navigation and pointer tools'} data-toolbar="math">
       <div className="math-toolbar-inline">
         {navigation}
         {laser}
         {highlighter}
         {eraser}
-        <span className="math-toolbar-divider" aria-hidden="true" />
+        {(canWrite || canWriteGraphs) && (canUseLaser || canHighlight) ? <span className="math-toolbar-divider" aria-hidden="true" /> : null}
         {equation}
         {graph}
-        <span className="math-toolbar-divider" aria-hidden="true" />
-        {toolPanel}
-        <details className="math-toolbar-options">
-          <summary className="math-toolbar-btn" aria-label="Board options" title="Board options">
-            <Icon name="more" />
-          </summary>
-          <div className="math-toolbar-popover" role="group" aria-label="Board options">
-            {viewOptions}
-          </div>
-        </details>
+        <button type="button" className="math-toolbar-btn workspace-properties-toggle"
+          aria-label={inspector.propertiesVisible ? 'Hide properties' : 'Show properties'}
+          aria-expanded={inspector.propertiesVisible}
+          title={inspector.propertiesVisible ? 'Hide properties' : 'Show properties'}
+          onClick={inspector.toggleProperties}>
+          <Icon name="palette" />
+        </button>
       </div>
-
-      <details className="math-toolbar-overflow">
-        <summary className="math-toolbar-btn" aria-label="More mathematics tools" title="Mathematics tools">
-          <Icon name="more" />
-        </summary>
-        <div className="math-toolbar-popover" role="group" aria-label="Mathematics tools">
-          <span className="math-toolbar-popover-label">Drawing</span>
-          {navigation}
-          {laser}
-          {highlighter}
-          {eraser}
-          <span className="math-toolbar-popover-label">Mathematics</span>
-          {equation}
-          {graph}
-          {toolPanel}
-          <span className="math-toolbar-popover-label">Board</span>
-          {viewOptions}
-        </div>
-      </details>
     </div>
   )
 }

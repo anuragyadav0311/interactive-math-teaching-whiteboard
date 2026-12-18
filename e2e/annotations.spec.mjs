@@ -14,7 +14,7 @@
 
 import { PageSession, MODIFIER } from './lib/cdp.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
-import { TOOL_HELPERS, clickMarkHistory, openToolSettings, closeToolSettings } from './lib/pageHelpers.mjs'
+import { waitForConfirmedLesson, TOOL_HELPERS, clickMarkHistory, openToolSettings, closeToolSettings } from './lib/pageHelpers.mjs'
 import { inkStats } from './lib/pixels.mjs'
 
 /**
@@ -670,6 +670,7 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await checkGraphEquationOverlap(teacher, report)
 
   // ------------------------------- 14. reload restores the saved annotations
+  await waitForConfirmedLesson(teacher, 'the graph and equation overlap is durably saved before reload')
   await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await teacher.evaluate(HELPERS)
   const restored = await teacher

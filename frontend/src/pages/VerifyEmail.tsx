@@ -33,18 +33,20 @@ function confirmOnce(token: string): Promise<VerificationConfirmResult> {
 }
 
 export function VerifyEmailPage({ token }: { token: string }) {
-  const { isAuthenticated, refreshAccount } = useClassroom()
+  const { authReady, isAuthenticated, refreshAccount } = useClassroom()
   const [result, setResult] = useState<VerificationOutcome | null>(null)
   const [attempt, setAttempt] = useState(0)
   const refreshedRef = useRef(false)
 
   useEffect(() => {
-    if (!token) return
+    // A verification link can be the first page after a full navigation.
+    // Complete account hydration before redemption so a pre-verification
+    // /auth/me result cannot overwrite the confirmed identity.
+    if (!token || !authReady) return
     let active = true
     confirmOnce(token)
       .then(async (outcome) => {
         if (!active) return
-        setResult(outcome.status)
         const succeeded =
           outcome.status === 'verified' || outcome.status === 'already_verified'
         if (succeeded && !refreshedRef.current && isAuthenticated) {
@@ -52,6 +54,7 @@ export function VerifyEmailPage({ token }: { token: string }) {
           refreshedRef.current = true
           await refreshAccount().catch(() => {})
         }
+        if (active) setResult(outcome.status)
       })
       .catch(() => {
         if (active) setResult('unavailable')
@@ -59,7 +62,7 @@ export function VerifyEmailPage({ token }: { token: string }) {
     return () => {
       active = false
     }
-  }, [token, isAuthenticated, refreshAccount, attempt])
+  }, [token, authReady, isAuthenticated, refreshAccount, attempt])
 
   // Derived during render rather than assigned in an effect: a link with no
   // token is unusable before anything is requested, so there is nothing to wait

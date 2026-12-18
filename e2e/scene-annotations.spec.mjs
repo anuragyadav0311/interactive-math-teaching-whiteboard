@@ -513,7 +513,8 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     report.check('confirmed 3D screen marks synchronize to a second browser', true)
 
     await button(host, 'Top view', card)
-    await button(host, 'Switch to orthographic', card)
+    await clickCardMenu(host, 'View properties')
+    await button(host, 'Switch to orthographic', '.workspace-object-properties')
     await host.waitFor(`${element(card)}?.dataset.graph3dProjection === 'orthographic'`, { label: 'orthographic surface picking' })
     await mode(host, 'Attach to surface', 'Pen')
     await drag(host, 0.48, 0.58, 0.56, 0.62)
@@ -635,7 +636,8 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await viewer.waitFor(temporaryHighlight, { label: 'rendered session highlight geometry' })
     report.check('view-space highlights do not appear at another camera angle',
       !await host.evaluate(temporaryHighlight))
-    await button(host, 'Share 3D camera', card)
+    await clickCardMenu(host, 'View properties')
+    await button(host, 'Sync view with everyone', '.workspace-object-properties')
     await viewer.waitFor(`${element(card)}?.dataset.graph3dView === 'top' &&
       ${element(card)}?.dataset.graph3dProjection === 'orthographic'`, { label: 'a shared camera aligns participant annotations' })
     // Recorded before the gesture: the trail is transient, so a poll started

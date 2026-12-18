@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { RouterLink } from '../../router/Link.tsx'
 import { ROUTE_PATHS } from '../../router/routePaths.ts'
 import type { SocketConnectionStatus } from '../../services/websocket.ts'
@@ -13,6 +13,7 @@ interface ClassroomHeaderProps {
   room: ClassroomRoom
   isHostViewer: boolean
   canViewerWrite: boolean
+  canViewerHighlight: boolean
   isAuthenticated: boolean
   connectionStatus: SocketConnectionStatus
   isSidebarOpen: boolean
@@ -48,7 +49,7 @@ function getSyncLabel(
     return { text: 'Not signed in', dotClass: 'sync-dot-off' }
   }
   if (status === 'connected') {
-    return { text: 'Live Sync', dotClass: 'sync-dot-live' }
+    return { text: 'Live', dotClass: 'sync-dot-live' }
   }
   if (status === 'reconnecting' || status === 'connecting') {
     return {
@@ -63,6 +64,7 @@ export function ClassroomHeader({
   room,
   isHostViewer,
   canViewerWrite,
+  canViewerHighlight,
   isAuthenticated,
   connectionStatus,
   isSidebarOpen,
@@ -91,6 +93,15 @@ export function ClassroomHeader({
   // same one the regression tests assert on.
   const onlineCount = countOnlineAdmittedMembers(room)
   const syncMeta = getSyncLabel(isAuthenticated, connectionStatus)
+  const optionsRef = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const dismiss = (event: PointerEvent) => {
+      const options = optionsRef.current
+      if (options?.open && !options.contains(event.target as Node)) options.open = false
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [])
 
   return (
     <header className="classroom-header">
@@ -151,10 +162,10 @@ export function ClassroomHeader({
           }
         >
           {isHostViewer
-            ? 'Host · Full board'
+            ? 'Host'
             : canViewerWrite
-              ? 'Participant · Can edit'
-              : 'Participant · View only'}
+              ? 'Can edit'
+              : canViewerHighlight ? 'Can highlight' : 'View only'}
         </span>
 
         {canRaiseHand ? (
@@ -169,7 +180,7 @@ export function ClassroomHeader({
             onClick={myRequestPending ? onLowerHand : onRaiseHand}
           >
             <Icon name="hand" size={14} />
-            {myRequestPending ? 'Hand raised · Cancel' : 'Raise hand'}
+            <span className="compact-action-label">{myRequestPending ? 'Hand raised · Cancel' : 'Raise hand'}</span>
           </button>
         ) : null}
 
@@ -196,21 +207,25 @@ export function ClassroomHeader({
           <Icon name="chevronDown" size={14} className="roster-toggle-chevron" />
         </button>
 
-        <button
+        {isHostViewer ? <button
           type="button"
           className="btn btn-secondary btn-sm header-invite-btn"
           onClick={onInvite}
           aria-label={`Invite people to ${room.name}`}
         >
           <Icon name="share" size={14} />
-          Invite
-        </button>
+          <span className="compact-action-label">Invite</span>
+        </button> : null}
 
-        <ThemeToggle />
-
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onLeaveRoom}>
-          Leave
-        </button>
+        <details ref={optionsRef} className="classroom-header-menu" onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus() } }}>
+          <summary role="button" className="btn btn-secondary btn-sm" aria-label="Classroom options" title="Classroom options"><Icon name="more" size={16} /></summary>
+          <div className="classroom-header-menu-content">
+            <ThemeToggle />
+            <button type="button" className="btn btn-ghost btn-sm compact-header-leave" onClick={onLeaveRoom}>Leave</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { if (!isSidebarOpen) onToggleSidebar(); event.currentTarget.closest('details')?.removeAttribute('open') }}>Room access and people</button>
+          </div>
+        </details>
+        <button type="button" className="btn btn-ghost btn-sm header-leave" onClick={onLeaveRoom}>Leave</button>
       </div>
     </header>
   )

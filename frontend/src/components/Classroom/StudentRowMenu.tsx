@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useId, useRef, useState } from 'react'
 
 /**
@@ -37,6 +38,7 @@ export function StudentRowMenu({
   const [anchor, setAnchor] = useState<{ top?: number; bottom?: number; right: number } | null>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export function StudentRowMenu({
     }
 
     const onPointerDown = (event: PointerEvent) => {
-      if (wrapperRef.current?.contains(event.target as Node)) return
+      if (wrapperRef.current?.contains(event.target as Node) || menuRef.current?.contains(event.target as Node)) return
       close(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -125,8 +127,9 @@ export function StudentRowMenu({
         </svg>
       </button>
 
-      {isOpen ? (
+      {isOpen ? createPortal(
         <div
+          ref={menuRef}
           id={menuId}
           className="row-menu-panel"
           role="group"
@@ -178,7 +181,7 @@ export function StudentRowMenu({
           >
             <span>{armedRemove ? 'Confirm remove' : 'Remove from session'}</span>
           </button>
-        </div>
+        </div>, document.body,
       ) : null}
     </div>
   )

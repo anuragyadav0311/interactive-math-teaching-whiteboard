@@ -3,6 +3,7 @@ import type { StrokeGraphPlacement } from '../../types/board.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import {
   useEffect,
+  useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
@@ -206,11 +207,19 @@ export function GraphCard({
   const graphKey = `graph:${spec.id}`
   const inspectorOpen = inspector.request?.key === graphKey
   const mathOpen = inspectorOpen && inspectorTab === 'math'
+  const previousSelection = useRef(false)
+  useEffect(() => {
+    if (selected && !previousSelection.current) {
+      setInspectorTab('style')
+      inspector.open({ key: graphKey, kind: 'graph-2d', title: summary })
+    }
+    previousSelection.current = selected
+  }, [selected, graphKey, summary, inspector.open])
   const setMathOpen = (next: boolean | ((open: boolean) => boolean)) => {
     const value = typeof next === 'function' ? next(mathOpen) : next
     if (value) {
       setInspectorTab('math')
-      inspector.open({ key: graphKey, kind: 'graph-2d', title: summary, focusOnOpen: false })
+      inspector.open({ key: graphKey, kind: 'graph-2d', title: summary, reveal: true })
     } else if (inspectorOpen) {
       inspector.close()
     }
@@ -236,21 +245,13 @@ export function GraphCard({
     teacher's finger is on the mark — and dismissing the panel clears the
     selection instead of leaving a hidden object selected.
   */
+  const previousMark = useRef<string | null>(null)
   useEffect(() => {
-    if (!markKey || !selectedMark) return
-    if (inspector.request?.key === markKey) return
-    // Tool settings is a deliberate panel: while it is open the mark's panel
-    // waits (its Mark history chips act on this very selection), and returns
-    // when the dock frees.
-    if (inspector.request?.kind === 'tool') return
-    if (!(interaction.owner === 'canvas' && tool === 'select')) return
-    inspector.open({
-      key: markKey,
-      kind: 'annotation',
-      title: 'Selected annotation',
-      focusOnOpen: false,
-    })
-  }, [markKey, selectedMark, interaction.owner, tool, inspector])
+    if (!markKey || !selectedMark) { previousMark.current = null; return }
+    if (previousMark.current === markKey || !(interaction.owner === 'canvas' && tool === 'select')) return
+    previousMark.current = markKey
+    inspector.open({ key: markKey, kind: 'annotation', title: 'Selected annotation' })
+  }, [markKey, selectedMark, interaction.owner, tool, inspector.open])
   const annotationColor = sharedColor
   const annotationWidth = sharedWidth
 
@@ -475,33 +476,6 @@ export function GraphCard({
             >
               <Icon name="fit" size={15} />
             </button>
-            {/*
-              Panning and Fit are local, so the room only sees a window when the
-              host says so. Sharing is the one action that turns a private view
-              into the class's view, and it is deliberately explicit.
-            */}
-            {canShareView && onShareView ? (
-              <button
-                type="button"
-                className="graph-mini-btn is-icon"
-                title="Show this window to everyone in the room"
-                aria-label="Share graph view with the room"
-                onClick={() => onShareView(spec.id)}
-              >
-                <Icon name="share" size={15} />
-              </button>
-            ) : null}
-            {detachedFromSharedView && onFollowView ? (
-              <button
-                type="button"
-                className="graph-mini-btn is-icon"
-                title="Return to the window the host shared"
-                aria-label="Follow the shared graph view"
-                onClick={() => onFollowView(spec.id)}
-              >
-                <Icon name="follow" size={15} />
-              </button>
-            ) : null}
             <button
               type="button"
               className="graph-mini-btn is-icon"
@@ -706,8 +680,10 @@ export function GraphCard({
                     onClick={fitToCurves}
                   >
                     <Icon name="fit" size={14} />
-                    Fit to curves
+                    Fit graph
                   </button>
+                  {canShareView && onShareView ? <button type="button" className="workspace-inspector-action" onClick={() => onShareView(spec.id)}><Icon name="share" size={14} />Sync view with everyone</button> : null}
+                  {detachedFromSharedView && onFollowView ? <button type="button" className="workspace-inspector-action" onClick={() => onFollowView(spec.id)}><Icon name="follow" size={14} />Follow shared view</button> : null}
                 </div>
               ) : null}
             </InspectorFrame>,

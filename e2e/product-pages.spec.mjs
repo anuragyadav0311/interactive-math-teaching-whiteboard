@@ -135,7 +135,18 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await host.evaluate(TOOL_HELPERS)
     await host.waitFor(`window.__toolButton('Rectangle') !== null`, { label: 'rectangle tool' })
     await host.evaluate(`window.__clickTool('Rectangle')`)
-    await host.drag({x: 230, y: 300}, {x: 470, y: 460})
+    await host.waitFor(`document.querySelector('.whiteboard')?.dataset.activeTool === 'rectangle'`, { label: 'the rectangle mode' })
+    // Native drawing properties now open automatically on the left. Draw in
+    // actual exposed canvas space and verify that the pointer reaches it.
+    const points = await host.evaluate(`(() => {
+      const canvas = document.querySelector('canvas.excalidraw__canvas.interactive')
+      const r = canvas.getBoundingClientRect()
+      const from = { x: r.left + r.width * 0.52, y: r.top + r.height * 0.35 }
+      const to = { x: r.left + r.width * 0.72, y: r.top + r.height * 0.55 }
+      return [from, to].every(p => document.elementFromPoint(p.x, p.y) === canvas) ? { from, to } : null
+    })()`)
+    if (!points) throw new Error('No exposed canvas at the rectangle fixture gesture')
+    await host.drag(points.from, points.to)
     await host.waitFor(`document.querySelector('.lesson-save-label')?.textContent === 'Saved'`,
       { label: 'board autosave' })
     await click(host, 'Leave')

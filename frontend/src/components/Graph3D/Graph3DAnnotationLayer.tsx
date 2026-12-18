@@ -278,7 +278,7 @@ export function Graph3DAnnotationLayer({
     if (!stroke || stroke.id !== id) return
     if (active && stroke.tool === tool && stroke.viewKey === viewKey && stroke.points.length > 1) {
       if (stroke.tool === 'highlight') onAddHighlight?.({ id: stroke.markId, graphId: sceneId, viewKey: stroke.viewKey,
-        color, width: 14, points: stroke.points.map(([px, py]) => ({ x: px, y: py })) })
+        color, width, points: stroke.points.map(([px, py]) => ({ x: px, y: py })) })
       else if (temporary) relay(stroke, true)
       else if (stroke.move) {
         const translated = translate(stroke)
@@ -374,7 +374,7 @@ export function Graph3DAnnotationLayer({
           return <path key={index} data-scene-pointer={pointer.kind}
             d={laser ? laserShape(points) : localAnnotationPath('pen', points)}
             stroke={pointer.color || LASER_TRAIL_COLOR} fill={laser ? pointer.color || LASER_TRAIL_COLOR : 'none'}
-            strokeWidth={laser ? 1 : 13}
+            strokeWidth={laser ? 1 : pointer === localHighlight ? width : 13}
             opacity={laser ? 1 : 0.52} />
         })}
         {active && keyboardPoint && <circle cx={keyboardPoint[0] * viewport.width}

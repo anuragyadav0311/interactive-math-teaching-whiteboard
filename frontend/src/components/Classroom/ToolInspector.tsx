@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { HighlightColorOption } from '../../types/board.ts'
 import {
   attachmentNotice,
+  annotationToolFor,
   canAttachToSurface,
   effectiveAttachment3D,
   supportsSurface,
@@ -21,6 +23,8 @@ export interface ToolInspectorProps {
   canHighlight: boolean
   canUseLaser: boolean
   highlightColor: string
+  highlightWidth: number
+  onSelectHighlightWidth: (width: number) => void
   highlightColors: readonly HighlightColorOption[]
   myStrokeCount: number
   totalHighlightCount: number
@@ -43,6 +47,9 @@ export interface ToolInspectorProps {
   onSelectAttachment3D: (attachment: Attachment3D) => void
   onUndo: () => void
   onRedo: () => void
+  annotationColor: string
+  annotationWidth: number
+  onAnnotationStyle: (color: string, width: number) => void
 }
 
 export function ToolInspector({
@@ -51,6 +58,8 @@ export function ToolInspector({
   canHighlight,
   canUseLaser,
   highlightColor,
+  highlightWidth,
+  onSelectHighlightWidth,
   highlightColors,
   myStrokeCount,
   totalHighlightCount,
@@ -73,10 +82,27 @@ export function ToolInspector({
   onSelectAttachment3D,
   onUndo,
   onRedo,
+  annotationColor,
+  annotationWidth,
+  onAnnotationStyle,
 }: ToolInspectorProps) {
   const inspector = useInspector()
-  const open = inspector.request?.kind === 'tool'
-  if (!open || !inspector.host) return null
+  const { setDrawingRelevant, setDrawingExpanded, expandedDockAnchor } = inspector
+  const drawing = tool !== 'select' && tool !== 'hand'
+  const graphDrawing = drawing && annotationToolFor(tool) !== null
+  const showHighlights = tool === 'highlighter' || tool === 'eraser' || totalHighlightCount > 0
+  const relevant = tool === 'laser' || showHighlights || Boolean(selectedGraph && (graphDrawing || (canWrite && tool === 'select')))
+  useEffect(() => { setDrawingRelevant(relevant) }, [relevant, setDrawingRelevant])
+  useEffect(() => {
+    if (drawing) setDrawingExpanded(true)
+  }, [tool, drawing, setDrawingExpanded])
+  if (!relevant || !inspector.drawingHost) return null
+  if (!inspector.drawingExpanded && inspector.nativePropertiesPresent && !expandedDockAnchor) return null
+  if (!inspector.drawingExpanded) return createPortal(
+    <button className="workspace-properties-reopen" type="button" onClick={() => inspector.setDrawingExpanded(true)}>
+      Drawing properties
+    </button>, inspector.drawingHost,
+  )
 
   const surfaceNotice =
     selectedGraph?.kind === '3d'
@@ -91,35 +117,32 @@ export function ToolInspector({
 
   return createPortal(
     <InspectorFrame
-      kind="Tool"
-      title="Tool settings"
+      kind="Drawing"
+      title={`${toolDefinition(tool).label} properties`}
       tabs={[{ id: 'tool', label: 'Tool' }]}
       active="tool"
       onTab={() => undefined}
-      onClose={() => inspector.close()}
-      focusOnOpen={inspector.request?.focusOnOpen}
+      onClose={() => inspector.setDrawingExpanded(false)}
     >
-      <section className="tool-inspector-section" aria-label="Active tool">
-        <h3>Active tool</h3>
-        <p className="tool-inspector-status">
-          {toolDefinition(tool).label}
-          {tool === 'laser' && !canUseLaser
-            ? ' — laser needs highlight permission'
-            : tool === 'highlighter' && !canHighlight
-              ? ' — highlighter needs highlight permission'
-              : ''}
-        </p>
-        {tool === 'laser' ? (
-          <p className="tool-inspector-note">
-            Laser trails fade on their own and never enter saved content, undo history or exported
-            PDFs.
-          </p>
-        ) : null}
-      </section>
+      {tool === 'laser' && canUseLaser ? (
+        <p className="tool-inspector-note">Laser trails fade and stay out of saved boards and PDFs.</p>
+      ) : null}
 
-      {selectedGraph ? (
+      {expandedDockAnchor && canWrite && graphDrawing && tool !== 'laser' && tool !== 'highlighter' && tool !== 'eraser' ? (
+        <section className="tool-inspector-section" aria-label="Stroke style">
+          <h3>Stroke</h3>
+          <div className="expanded-stroke-style">
+            <label>Colour <input type="color" aria-label="Stroke colour" value={annotationColor} onChange={(event) => onAnnotationStyle(event.target.value, annotationWidth)} /></label>
+            <label>Width <select aria-label="Stroke width" value={annotationWidth} onChange={(event) => onAnnotationStyle(annotationColor, Number(event.target.value))}>
+              {[1, 2, 3, 4, 6, 8].map((width) => <option key={width} value={width}>{width} px</option>)}
+              {![1, 2, 3, 4, 6, 8].includes(annotationWidth) ? <option value={annotationWidth}>{annotationWidth} px</option> : null}
+            </select></label>
+          </div>
+        </section>
+      ) : null}
+      {selectedGraph && graphDrawing ? (
         <section className="tool-inspector-section" aria-label="Attachment">
-          <h3>Attachment</h3>
+          <h3>Draw on</h3>
           {selectedGraph.kind === '2d' ? (
             <div className="tool-inspector-actions" role="group" aria-label="2D mark attachment">
               <button
@@ -182,9 +205,10 @@ export function ToolInspector({
         </section>
       ) : null}
 
-      <section className="tool-inspector-section" aria-label="Highlights">
+      {showHighlights ? <section className="tool-inspector-section" aria-label="Highlights">
         <h3>Highlights</h3>
         {tool === 'highlighter' && canHighlight ? (
+          <>
           <div className="tool-inspector-swatches" role="group" aria-label="Highlight color">
             {highlightColors.map((swatch) => (
               <button
@@ -199,13 +223,18 @@ export function ToolInspector({
               </button>
             ))}
           </div>
+          <div className="tool-inspector-actions" role="group" aria-label="Highlight width">
+            {[8, 14, 22].map((width) => <button type="button" key={width} aria-pressed={highlightWidth === width}
+              onClick={() => onSelectHighlightWidth(width)}>{width} px</button>)}
+          </div>
+          </>
         ) : null}
         <div className="tool-inspector-actions">
-          <button type="button" disabled={myStrokeCount === 0} onClick={onUndoHighlight}>
+          <button type="button" disabled={!canHighlight || myStrokeCount === 0} onClick={onUndoHighlight}>
             Undo highlight
           </button>
-          <button type="button" disabled={myStrokeCount === 0} onClick={onClearMyHighlights}>
-            Clear mine ({myStrokeCount})
+          <button type="button" disabled={!canHighlight || myStrokeCount === 0} onClick={onClearMyHighlights}>
+            Clear my highlights ({myStrokeCount})
           </button>
           <button type="button" aria-pressed={showClassHighlights} onClick={onToggleClassHighlights}>
             {showClassHighlights ? 'Hide class highlights' : 'Show class highlights'}
@@ -216,9 +245,9 @@ export function ToolInspector({
             </button>
           ) : null}
         </div>
-      </section>
+      </section> : null}
 
-      {selectedGraph ? (
+      {selectedGraph && canWrite && tool !== 'hand' && tool !== 'highlighter' && tool !== 'laser' ? (
         <section className="tool-inspector-section" aria-label="Mark history">
           <h3>Mark history</h3>
           <div className="tool-inspector-actions">
@@ -232,6 +261,6 @@ export function ToolInspector({
         </section>
       ) : null}
     </InspectorFrame>,
-    inspector.host,
+    inspector.drawingHost,
   )
 }

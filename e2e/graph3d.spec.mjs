@@ -17,7 +17,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
-import { clickCardMenu } from './lib/pageHelpers.mjs'
+import { waitForConfirmedLesson, clickCardMenu } from './lib/pageHelpers.mjs'
 import { sleep } from './lib/stack.mjs'
 
 const SETUP = `
@@ -478,6 +478,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     `${afterPresets - beforeOrbit} frames for four preset changes`,
   )
 
+  await clickCardMenu(page, 'View properties')
   await page.evaluate('window.__clickAria("Switch to orthographic")')
   await page.waitFor('window.__cards()[0].projection === "orthographic"', {
     label: 'orthographic projection',
@@ -1183,6 +1184,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   )
 
   // A participant without write permission gets no editor and no edit control.
+  await clickCardMenu(participant, 'View properties')
   const participantControls = await participant.evaluate(`
     (async () => {
       const opened = await window.__openCardMenu(0)
@@ -1192,7 +1194,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
         opened,
         edit: labels.includes('Edit 3D graph'),
         remove: labels.includes('Delete 3D graph'),
-        share: card.querySelector('[aria-label="Share 3D camera"]') !== null,
+        share: [...document.querySelectorAll('.workspace-object-properties button')].some((button) => button.textContent.trim() === 'Sync view with everyone'),
       }
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       return controls
@@ -1228,7 +1230,9 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   // ------------------------------------------------- a shared camera arrives
   await page.evaluate('window.__clickAria("Top view")')
   await page.waitFor('window.__cards()[0].view === "top"', { label: 'the host top view' })
-  await page.evaluate('window.__clickAria("Share 3D camera")')
+  await clickCardMenu(page, 'View properties')
+  await page.waitFor(`document.querySelector('.workspace-object-properties')?.textContent.includes('Sync view with everyone')`, { label: '3D view properties' })
+  await page.evaluate('window.__clickText("Sync view with everyone")')
   await participant.waitFor('window.__cards()[0].view === "top"', {
     label: "the participant's camera to follow",
     timeoutMs: 15_000,
@@ -1239,6 +1243,10 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     "the participant's card reports the top view",
   )
 
+  // The S2 durability guard prompts on an unconfirmed lesson. Wait for a
+  // real save acknowledgement before navigating, so Page.navigate cannot be
+  // stalled by the browser's unsaved-work confirmation (hosted run 50295852678).
+  await waitForConfirmedLesson(page, 'the scene lesson is confirmed saved before reload')
   // ------------------------------------------------------ survives a reload
   await page.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await page.evaluate(SETUP)
@@ -1349,6 +1357,7 @@ async function checkMathematicalPicks(page, participant, stack, room, report) {
   const priorFrame = await page.evaluate('window.__frames()')
   await page.evaluate('window.__clickAria("Reset 3D camera")')
   await page.evaluate('window.__clickAria("Top view")')
+  await clickCardMenu(page, 'View properties')
   await page.evaluate('window.__clickAria("Switch to orthographic")')
   await page.waitFor('window.__cards()[0].projection === "orthographic"', { label: 'the orthographic top view' })
   await framesAdvance(page, priorFrame + 1)

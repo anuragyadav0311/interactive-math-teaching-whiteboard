@@ -157,8 +157,8 @@ export function StudentList({
                       <span className="member-subtext">
                         {student.status === 'online' ? 'Online' : 'Away'} ·{' '}
                         {student.permissions.canWrite
-                          ? 'Can write on board'
-                          : 'View only'}
+                          ? 'Can edit'
+                          : student.permissions.canHighlight ? 'Can highlight' : 'View only'}
                       </span>
                     </div>
                   </div>

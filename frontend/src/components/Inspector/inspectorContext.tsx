@@ -1,15 +1,17 @@
+import { createPortal } from 'react-dom'
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react'
 
-export type InspectorKind = 'graph-2d' | 'graph-3d' | 'equation' | 'annotation' | 'tool'
+export type InspectorKind = 'graph-2d' | 'graph-3d' | 'equation' | 'annotation'
 
 export interface InspectorRequest {
   /** Identifies the object, so only its owner renders the panel. */
@@ -18,11 +20,26 @@ export interface InspectorRequest {
   title: string
   /** True when the teacher opened it; auto-opened panels never steal focus. */
   focusOnOpen?: boolean
+  /** An explicit properties command may reveal a previously hidden dock. */
+  reveal?: boolean
 }
 
 interface InspectorApi {
   request: InspectorRequest | null
-  suppressed: boolean
+  drawingHost: HTMLElement | null
+  drawingExpanded: boolean
+  drawingRelevant: boolean
+  nativePropertiesPresent: boolean
+  setNativePropertiesPresent: (present: boolean) => void
+  setDrawingRelevant: (relevant: boolean) => void
+  propertiesVisible: boolean
+  setDrawingExpanded: (expanded: boolean) => void
+  toggleProperties: () => void
+  setDockAnchor: (node: HTMLElement | null) => void
+  dockAnchor: HTMLElement | null
+  expandedDockAnchor: HTMLElement | null
+  setExpandedDockAnchor: (node: HTMLElement | null) => void
+  setDrawingHost: (node: HTMLElement | null) => void
   host: HTMLElement | null
   setHost: (node: HTMLElement | null) => void
   open: (request: InspectorRequest) => void
@@ -31,32 +48,27 @@ interface InspectorApi {
 
 const InspectorContext = createContext<InspectorApi | null>(null)
 
-/**
- * One contextual inspector for the workspace (M8.P2).
- *
- * The selected object owns its panel content and portals it into one docked
- * host, so there is never a second properties panel competing with the first —
- * and no panel at all while a native board shape is selected, which is exactly
- * what Excalidraw's own element editing expects.
- *
- * Escape closes it and focus returns to the control that opened it. A panel that
- * opened itself (an annotation being selected) leaves focus where the teacher
- * put it.
+/** One properties dock contains independent drawing and selected-object sections.
+ * The editor supplies a layout anchor. Expanded graph views temporarily supply
+ * their own anchor so the same controls remain usable inside the dialog.
  */
-export function InspectorProvider({
-  children,
-  suppressed = false,
-}: {
-  children: ReactNode
-  suppressed?: boolean
-}) {
+export function InspectorProvider({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<InspectorRequest | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
+  const [drawingHost, setDrawingHost] = useState<HTMLElement | null>(null)
+  const [drawingExpanded, setDrawingExpanded] = useState(true)
+  const [drawingRelevant, setDrawingRelevant] = useState(false)
+  const [nativePropertiesPresent, setNativePropertiesPresent] = useState(false)
+  const [propertiesVisible, setPropertiesVisible] = useState(true)
+  const [dockAnchor, setDockAnchor] = useState<HTMLElement | null>(null)
+  const [expandedDockAnchor, setExpandedDockAnchor] = useState<HTMLElement | null>(null)
+  const toggleProperties = useCallback(() => setPropertiesVisible((visible) => !visible), [])
   const triggerRef = useRef<HTMLElement | null>(null)
 
   const open = useCallback((next: InspectorRequest) => {
     const active = document.activeElement
-    triggerRef.current = active instanceof HTMLElement && active !== document.body ? active : null
+    triggerRef.current = next.reveal && active instanceof HTMLElement && active !== document.body ? active : null
+    if (next.reveal) setPropertiesVisible(true)
     setRequest(next)
   }, [])
 
@@ -70,19 +82,31 @@ export function InspectorProvider({
   }, [])
 
   useEffect(() => {
-    if (!request) return
+    if (nativePropertiesPresent) setDrawingExpanded(true)
+  }, [nativePropertiesPresent])
+
+  useEffect(() => {
+    const hasDrawing = drawingExpanded && (drawingRelevant || nativePropertiesPresent)
+    if (!propertiesVisible || (!request && !hasDrawing)) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      event.stopPropagation()
-      close()
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('input, textarea, select, math-field, [contenteditable="true"]')) return
+      if (document.querySelector('dialog[open], .row-menu-panel, .menu-popover, .dropdown-menu-container')) return
+      if (expandedDockAnchor && !expandedDockAnchor.contains(event.target as Node)) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (request) close()
+      else setDrawingExpanded(false)
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [request, close])
+  }, [request, close, drawingExpanded, drawingRelevant, nativePropertiesPresent, propertiesVisible, expandedDockAnchor])
 
   const value = useMemo<InspectorApi>(
-    () => ({ request, suppressed, host, setHost, open, close }),
-    [request, suppressed, host, open, close],
+    () => ({ request, host, setHost, open, close, drawingHost, drawingExpanded, drawingRelevant, setDrawingRelevant, nativePropertiesPresent, setNativePropertiesPresent,
+      propertiesVisible, setDrawingExpanded, toggleProperties, setDockAnchor, dockAnchor, setDrawingHost, expandedDockAnchor, setExpandedDockAnchor }),
+    [request, host, open, close, drawingHost, drawingExpanded, drawingRelevant, nativePropertiesPresent, propertiesVisible, toggleProperties, dockAnchor, expandedDockAnchor],
   )
 
   return <InspectorContext.Provider value={value}>{children}</InspectorContext.Provider>
@@ -91,7 +115,20 @@ export function InspectorProvider({
 /** The fallback keeps a card renderable on its own (tests, expanded view). */
 const STANDALONE: InspectorApi = {
   request: null,
-  suppressed: false,
+  drawingHost: null,
+  drawingExpanded: true,
+  drawingRelevant: false,
+  nativePropertiesPresent: false,
+  setNativePropertiesPresent: () => undefined,
+  setDrawingRelevant: () => undefined,
+  propertiesVisible: true,
+  setDrawingExpanded: () => undefined,
+  toggleProperties: () => undefined,
+  setDockAnchor: () => undefined,
+  dockAnchor: null,
+  expandedDockAnchor: null,
+  setExpandedDockAnchor: () => undefined,
+  setDrawingHost: () => undefined,
   host: null,
   setHost: () => undefined,
   open: () => undefined,
@@ -102,22 +139,36 @@ export function useInspector(): InspectorApi {
   return useContext(InspectorContext) ?? STANDALONE
 }
 
-/** The single docked host every selected object portals its panel into. */
+/** The pinned native editor supplies the dock anchor on desktop and mobile. */
 export function InspectorDock() {
-  const { request, suppressed, setHost } = useInspector()
-  // An app-owned object inspector (a selected graph, equation or annotation)
-  // is a deliberate selection. It wins over a stale native Excalidraw selection
-  // and the wrapper clears that selection in the same commit. The tool
-  // inspector still yields to a selected native shape, whose own properties
-  // panel is the right one to show.
-  const open = Boolean(request) && (!suppressed || request?.kind !== 'tool')
-  return (
-    <aside
-      className="workspace-inspector"
-      aria-label="Inspector"
-      data-open={open ? 'true' : 'false'}
-      aria-hidden={open ? undefined : true}
-      ref={setHost}
-    />
+  const { propertiesVisible, setHost, setDrawingHost, dockAnchor, expandedDockAnchor, drawingRelevant, request, nativePropertiesPresent, drawingExpanded, setDrawingExpanded } = useInspector()
+  const hasNative = nativePropertiesPresent && !expandedDockAnchor
+  // Keep the portal target and both section hosts stable while Excalidraw
+  // swaps its desktop and mobile layout trees or the graph expands.
+  const [mount] = useState(() => {
+    const element = document.createElement('div')
+    element.className = 'workspace-inspector-mount'
+    return element
+  })
+  const fallback = useRef<HTMLDivElement>(null)
+  const anchor = expandedDockAnchor ?? dockAnchor
+  useLayoutEffect(() => {
+    const parent = anchor ?? fallback.current
+    if (!parent) return
+    parent.appendChild(mount)
+    return () => { if (mount.parentElement === parent) mount.remove() }
+  }, [anchor, mount])
+  const dock = (
+    <>
+      {hasNative && propertiesVisible ? (
+        <button className="workspace-native-properties-toggle" type="button" aria-expanded={drawingExpanded}
+          onClick={() => setDrawingExpanded(!drawingExpanded)}>Drawing properties <span aria-hidden="true">{drawingExpanded ? '−' : '+'}</span></button>
+      ) : null}
+      <aside className="workspace-inspector" aria-label="Properties" data-open={propertiesVisible && (drawingRelevant || request || hasNative) ? 'true' : 'false'} hidden={!propertiesVisible}>
+        <div className="workspace-drawing-properties" ref={setDrawingHost} />
+        <div className="workspace-object-properties" ref={setHost} />
+      </aside>
+    </>
   )
+  return <><div className="workspace-inspector-fallback" ref={fallback} />{createPortal(dock, mount)}</>
 }

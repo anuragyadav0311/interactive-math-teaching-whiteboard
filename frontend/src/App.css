@@ -1533,18 +1533,16 @@ body .welcome-screen-decor-hint {
   content: '';
   position: absolute;
   inset: 0;
+  pointer-events: none;
 }
 
 .whiteboard-canvas-host .excalidraw .main-menu-trigger {
+  position: relative;
   color: var(--ink);
 }
 
-/* M8.Q4 — the mathematics rail lives in Excalidraw's supported top-right UI
- * slot inside its own top bar, not in a measured standalone position. One
- * fixed-height row is the whole geometry contract: the rail never changes
- * height when a tool, panel or notice changes. Contextual properties live in
- * the inspector.
- */
+/* M8.S4 — mathematics controls share the native tool group's layout through
+ * renderTopRightUI. The buttons keep a stable size across selection changes. */
 .math-toolbar {
   --island-bg-color: var(--rail-bg);
   --island-border: var(--rail-border);
@@ -1569,17 +1567,6 @@ body .welcome-screen-decor-hint {
   display: flex;
   align-items: center;
   gap: var(--rail-gap);
-}
-
-.math-toolbar-overflow {
-  display: none;
-  position: relative;
-}
-
-.math-toolbar-options {
-  position: relative;
-  display: flex;
-  align-items: center;
 }
 
 .math-toolbar-btn-label {
@@ -1629,175 +1616,11 @@ body .welcome-screen-decor-hint {
   color: var(--accent-text);
 }
 
-.math-toolbar-count {
-  position: absolute;
-  inset-block-start: -2px;
-  inset-inline-end: -2px;
-  min-inline-size: 15px;
-  border-radius: 8px;
-  border: 1px solid var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font: 600 9px/13px var(--font-stack);
-  text-align: center;
-  padding-inline: 3px;
-}
-
 .math-toolbar-divider {
   inline-size: 1px;
   block-size: 20px;
   margin-inline: 2px;
   background: var(--border);
-}
-
-.math-toolbar-chip {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-muted);
-  font: 500 var(--text-2xs) / 1 var(--font-stack);
-  padding: 6px 8px;
-  cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-
-.math-toolbar-chip:hover:not(:disabled) {
-  background: var(--surface-muted-2);
-  color: var(--text);
-}
-
-.math-toolbar-chip:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-
-.math-toolbar-chip:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-}
-
-.math-toolbar-chip[aria-pressed='true'] {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent-text);
-}
-
-.math-toolbar-caption {
-  font: 500 var(--text-2xs) / 1 var(--font-stack);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-subtle);
-}
-
-.math-toolbar-notice {
-  margin: 2px 0 0;
-  max-inline-size: 300px;
-  border-radius: 6px;
-  background: var(--surface-muted);
-  border: 1px solid var(--border-soft);
-  color: var(--text-muted);
-  font: 500 var(--text-2xs) / 1.45 var(--font-stack);
-  padding: 6px 8px;
-}
-
-.math-toolbar-menu {
-  position: relative;
-}
-
-/* Narrow layouts keep one predictable overflow trigger in the rail. Every
-   authorized action is in that disclosure with a visible text label. */
-@media (max-width: 1150px) {
-  .math-toolbar-inline {
-    display: none;
-  }
-
-  .math-toolbar-overflow {
-    display: block;
-  }
-}
-
-.math-toolbar-popover {
-  display: none;
-  position: absolute;
-  inset-block-start: calc(100% + 6px);
-  inset-inline-end: 0;
-  min-inline-size: 200px;
-  max-inline-size: min(300px, calc(100vw - 24px));
-  max-block-size: min(70vh, 420px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-panel);
-  padding: 4px;
-  z-index: 12;
-}
-
-.math-toolbar-popover-label {
-  display: block;
-  padding: 6px 10px 2px;
-  color: var(--text-subtle);
-  font: 600 var(--text-2xs) / 1 var(--font-stack);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.math-toolbar-popover button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  inline-size: 100%;
-  min-block-size: 36px;
-  text-align: start;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: 500 var(--text-sm) / 1.4 var(--font-stack);
-  padding: 8px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.math-toolbar-popover .math-toolbar-btn-label {
-  position: static;
-  inline-size: auto;
-  block-size: auto;
-  overflow: visible;
-  clip-path: none;
-  white-space: normal;
-}
-
-.math-toolbar-popover button:hover:not(:disabled) {
-  background: var(--surface-muted-2);
-}
-
-.math-toolbar-popover button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-
-.math-toolbar-popover button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.math-toolbar-popover button.is-danger {
-  color: var(--danger-ink);
-}
-
-.math-toolbar details > summary {
-  list-style: none;
-}
-
-.math-toolbar details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.math-toolbar details[open] > .math-toolbar-popover {
-  display: block;
 }
 
 /* Screen-reader announcement of the active tool; visually hidden everywhere. */
@@ -3734,12 +3557,6 @@ body .welcome-screen-decor-hint {
   display: grid;
 }
 
-/* The mathematics island floats in the board column, clear of Excalidraw's own
-   chrome: the top-right cluster (zoom, undo/redo, library) and the bottom-left
-   row (zoom, undo) are both occupied, so it sits above the bottom-left row at
-   every width. It is accessories only — the native floating toolbar remains the
-   one drawing toolbar — and it stays reachable in pointer mode, where the
-   vendor chrome is hidden. */
 /* Excalidraw 0.18.1 offers no public toolbar-item API. Its overflow item for
    laser is hidden here so the mathematics rail owns the one visible laser
    action; the native tool itself stays usable through the shared contract. */
@@ -3862,9 +3679,7 @@ body .welcome-screen-decor-hint {
 
 .graph-card.is-selected {
   border-color: var(--accent);
-  box-shadow:
-    0 0 0 2px var(--accent-soft),
-    0 8px 22px rgba(79, 70, 229, 0.18);
+  box-shadow: 0 0 0 1px var(--accent-soft), var(--shadow-card);
 }
 
 .graph-card.is-opaque {
@@ -6584,5 +6399,527 @@ body .welcome-screen-decor-hint {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* M8.S4 — the pinned Excalidraw desktop top bar is a three-slot grid. The
+   middle native controls and supported extension slot form one centered row. */
+.whiteboard-canvas-host {
+  container-type: inline-size;
+}
+.whiteboard .excalidraw:not(.excalidraw--mobile) .App-menu_top {
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  gap: 0;
+  position: relative;
+  min-height: 48px;
+}
+.whiteboard .excalidraw:not(.excalidraw--mobile) .App-menu_top__left {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  max-width: min(var(--inspector-width), 42cqw);
+  max-height: calc(100cqh - 100px);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.whiteboard .App-menu_top__left > * {
+  pointer-events: auto;
+}
+.whiteboard .excalidraw:not(.excalidraw--mobile) .shapes-section {
+  grid-column: 2;
+}
+.whiteboard .excalidraw:not(.excalidraw--mobile) .layer-ui__wrapper__top-right {
+  grid-column: 3;
+  width: auto;
+  justify-self: start;
+  gap: 0;
+}
+.whiteboard .excalidraw:not(.excalidraw--mobile) .shapes-section .App-toolbar {
+  border: 1px solid var(--rail-border);
+  border-right: 0;
+  border-radius: var(--rail-radius) 0 0 var(--rail-radius);
+  background: var(--rail-bg);
+  box-shadow: var(--rail-shadow);
+  min-height: calc(var(--rail-btn) + 2 * var(--rail-pad) + 2px);
+}
+.whiteboard .math-toolbar {
+  box-shadow: none;
+}
+.whiteboard:not(.is-viewer-workspace) .excalidraw:not(.excalidraw--mobile) .math-toolbar {
+  border-inline-start: 1px solid var(--border);
+  border-radius: 0 var(--rail-radius) var(--rail-radius) 0;
+  box-shadow: var(--rail-shadow);
+}
+.whiteboard .excalidraw:not(.excalidraw--mobile) .App-toolbar-container > .Island:not(.App-toolbar):has(.ToolIcon__LaserPointer) {
+  display: none;
+}
+.whiteboard.is-viewer-workspace .excalidraw:not(.excalidraw--mobile) .App-menu_top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+.whiteboard.is-viewer-workspace .excalidraw:not(.excalidraw--mobile) .shapes-section {
+  display: none;
+}
+.whiteboard.is-viewer-workspace .excalidraw:not(.excalidraw--mobile) .layer-ui__wrapper__top-right {
+  grid-column: 2;
+  justify-self: center;
+}
+.whiteboard.is-pointer-mode .App-menu_top__left {
+  display: flex;
+}
+.whiteboard.is-pointer-mode .excalidraw--mobile .App-toolbar-container {
+  display: flex;
+}
+.whiteboard.is-pointer-mode .excalidraw--mobile .App-toolbar--mobile,
+.whiteboard.is-pointer-mode .excalidraw--mobile .mobile-misc-tools-container,
+.whiteboard.is-pointer-mode .excalidraw--mobile .App-toolbar-content > :not(:has(.main-menu-trigger)):not(.main-menu-trigger) {
+  display: none;
+}
+.viewer-mobile-tools {
+  position: absolute;
+  inset: 8px auto auto 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+}
+
+/* Native properties and app-owned sections share the same native layout
+   parent via the inspector portal. Each section can collapse independently. */
+.whiteboard .App-menu_top__left .selected-shape-actions,
+.whiteboard .App-menu_top__left .workspace-inspector {
+  width: min(var(--inspector-width), 42cqw);
+}
+.whiteboard .App-menu_top__left .App-menu__left {
+  position: static;
+  width: 100%;
+  box-sizing: border-box;
+  max-height: min(36vh, 320px) !important;
+}
+.whiteboard .App-menu_top__left .workspace-inspector,
+.whiteboard .App-bottom-bar .workspace-inspector {
+  position: static;
+  inset: auto;
+  overflow-y: auto;
+  max-height: min(76vh, 700px);
+  z-index: auto;
+  border-radius: 0;
+  animation: none;
+  padding: 0;
+  pointer-events: auto;
+  color: var(--text);
+}
+.workspace-inspector:has(.workspace-drawing-properties:empty):has(.workspace-object-properties:empty),
+.workspace-inspector[hidden],
+.whiteboard.properties-hidden .selected-shape-actions,
+.whiteboard.properties-hidden .App-mobile-menu {
+  display: none;
+}
+.workspace-drawing-properties:not(:empty) + .workspace-object-properties:not(:empty) {
+  margin-top: 6px;
+}
+.workspace-inspector-frame {
+  gap: 8px;
+  padding: 10px;
+}
+.workspace-properties-reopen {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  text-align: start;
+}
+.workspace-properties-toggle {
+  margin-inline-start: 2px;
+  border-inline-start: 1px solid var(--border);
+}
+.whiteboard .workspace-properties-toggle[aria-expanded='true'] {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: transparent;
+  border-inline-start-color: var(--border);
+}
+.whiteboard .workspace-properties-toggle:hover {
+  background: var(--surface-muted-2);
+}
+.whiteboard .App-bottom-bar .workspace-inspector {
+  order: -1;
+  width: 100%;
+  max-height: 34vh;
+}
+.whiteboard .App-bottom-bar .App-mobile-menu {
+  max-height: 28vh;
+}
+.whiteboard .App-bottom-bar .workspace-inspector-frame {
+  border-radius: 8px;
+}
+
+@container (max-width: 890px) {
+  .whiteboard:not(.is-viewer-workspace) .excalidraw:not(.excalidraw--mobile) .App-menu_top {
+  grid-template-columns: 1fr auto 1fr;
+  row-gap: 4px;
+}
+  .whiteboard:not(.is-viewer-workspace) .excalidraw:not(.excalidraw--mobile) .shapes-section {
+  grid-column: 2;
+  grid-row: 1;
+}
+  .whiteboard:not(.is-viewer-workspace) .excalidraw:not(.excalidraw--mobile) .layer-ui__wrapper__top-right {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: center;
+}
+  .whiteboard .excalidraw:not(.excalidraw--mobile) .shapes-section .App-toolbar {
+  border-right: 1px solid var(--rail-border);
+  border-radius: var(--rail-radius);
+}
+  .whiteboard:not(.is-viewer-workspace) .excalidraw:not(.excalidraw--mobile) .math-toolbar {
+  border-radius: var(--rail-radius);
+}
+  .whiteboard:not(.is-viewer-workspace) .App-menu_top__left .workspace-native-properties-toggle,
+  .whiteboard:not(.is-viewer-workspace) .App-menu_top__left .workspace-inspector-mount:not(:has(.workspace-native-properties-toggle)) .workspace-inspector {
+  margin-top: 46px;
+}
+}
+.whiteboard .excalidraw--mobile .App-toolbar-container {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100cqw - 16px);
+  gap: 4px;
+}
+.whiteboard .excalidraw--mobile .App-toolbar--mobile {
+  max-width: 100%;
+}
+.whiteboard .excalidraw--mobile .math-toolbar {
+  flex: 0 0 auto;
+}
+.whiteboard .excalidraw--mobile .mobile-misc-tools-container {
+  position: static;
+  flex: 0 0 auto;
+  flex-direction: row;
+  border: 1px solid var(--rail-border);
+  border-radius: var(--rail-radius);
+  background: var(--rail-bg);
+}
+.whiteboard .excalidraw--mobile .App-toolbar-container {
+  padding: 3px;
+  background: var(--rail-bg);
+  border: 1px solid var(--rail-border);
+  border-radius: var(--rail-radius);
+  box-shadow: var(--rail-shadow);
+}
+.whiteboard .excalidraw--mobile .App-toolbar--mobile,
+.whiteboard .excalidraw--mobile .math-toolbar,
+.whiteboard .excalidraw--mobile .mobile-misc-tools-container {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.compact-header-leave {
+  display: none;
+}
+@media (max-width: 600px) {
+  .classroom-header .access-badge {
+    display: inline-flex;
+    font-size: 10px;
+  }
+  .classroom-header .header-leave {
+    display: none;
+  }
+  .classroom-header .compact-header-leave {
+    display: inline-flex;
+  }
+  .classroom-header-right {
+    gap: 4px;
+  }
+  .classroom-header-right .btn-sm {
+    padding-inline: 6px;
+    min-height: 30px;
+  }
+  .classroom-header-right .roster-toggle-chevron {
+    display: none;
+  }
+  .classroom-header-right .compact-action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .classroom-header-right .btn-sm {
+    font-size: 11px;
+  }
+}
+
+/* Classroom secondary controls keep the board header compact and preserve the
+   room title when the status changes. The separator has a finite hit target. */
+.classroom-header-menu {
+  position: relative;
+}
+.classroom-header-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.classroom-header-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.classroom-header-menu-content {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto auto;
+  z-index: 70;
+  width: max-content;
+  min-width: 170px;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
+}
+.classroom-header-menu-content > * {
+  justify-content: flex-start;
+}
+.classroom-header .room-code-chip {
+  display: none;
+}
+.sidebar-resizer {
+  inset-block: 0;
+  width: 8px;
+  margin-inline-end: -4px;
+}
+.sidebar-resizer::after {
+  inset-inline-start: 3px;
+  inset-block: 42% 42%;
+  background: var(--border-strong);
+}
+.workspace-find-label {
+  display: grid;
+  gap: 6px;
+}
+.workspace-find-label input {
+  min-height: 36px;
+  background: var(--surface-muted);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+}
+.workspace-find-results {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  max-height: 45vh;
+  overflow: auto;
+}
+.workspace-find-results button {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.workspace-find-results small {
+  color: var(--text-muted);
+}
+.workspace-shortcuts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+}
+.workspace-shortcuts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.workspace-setting-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+[data-theme='dark'] .classroom-app .btn-danger {
+  background: var(--danger-bg-strong);
+  border-color: var(--danger-border);
+  color: var(--danger-ink);
+}
+[data-theme='dark'] .classroom-app .btn-danger:hover:not(:disabled) {
+  background: var(--danger-border);
+  color: var(--text);
+}
+[data-theme='dark'] .classroom-app .btn-danger:focus-visible {
+  outline-color: var(--danger-ink);
+}
+[data-theme='dark'] .classroom-app .btn-danger:disabled {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.whiteboard .App-menu_top__left > div:has(.main-menu-trigger) {
+  position: relative;
+  align-self: flex-start;
+  width: max-content;
+  z-index: 60;
+}
+.whiteboard .App-menu_top__left:has(.selected-shape-actions) .workspace-inspector {
+  max-height: min(42vh, 350px);
+}
+.whiteboard .App-menu_top__left .selected-shape-actions {
+  order: 2;
+}
+.whiteboard .App-menu_top__left .workspace-inspector {
+  order: 3;
+}
+.whiteboard .tool-inspector-section {
+  gap: 5px;
+  padding-block-end: 6px;
+}
+.whiteboard .tool-inspector-actions button {
+  border-radius: 6px;
+  min-block-size: 30px;
+  padding-inline: 8px;
+}
+.whiteboard .workspace-inspector-frame {
+  font-family: var(--font-stack);
+  box-shadow: var(--shadow-card);
+}
+.whiteboard .workspace-inspector-title {
+  font-weight: 600;
+}
+.whiteboard .App-menu_top__left .App-menu__left {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.row-menu-panel {
+  z-index: 80;
+}
+
+.workspace-native-properties-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(var(--inspector-width), 42cqw);
+  padding: 8px 10px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: 600 var(--text-sm) / 1.4 var(--font-stack);
+  cursor: pointer;
+  order: 1;
+}
+.whiteboard .App-bottom-bar .workspace-native-properties-toggle {
+  width: 100%;
+  order: -2;
+}
+.whiteboard.drawing-properties-collapsed .selected-shape-actions,
+.whiteboard.drawing-properties-collapsed .App-mobile-menu {
+  display: none;
+}
+
+.member-row:not(.member-row-educator):has(.row-menu) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 8px;
+  align-items: center;
+}
+.member-row:not(.member-row-educator) .member-identity {
+  grid-column: 1;
+  grid-row: 1;
+}
+.member-row:not(.member-row-educator) .member-perms-row {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.member-row:not(.member-row-educator) .row-menu {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.expanded-view-body:has(.expanded-properties-anchor .workspace-inspector[data-open='true']:not([hidden])) {
+  display: grid;
+  grid-template-columns: min(28%, 300px) minmax(0, 1fr);
+}
+.expanded-properties-anchor {
+  min-width: 0;
+  overflow: auto;
+  background: var(--surface-muted);
+}
+.expanded-properties-anchor:not(:has(.workspace-inspector[data-open='true']:not([hidden]))) {
+  display: none;
+}
+.expanded-properties-anchor .workspace-inspector {
+  position: static;
+  width: auto;
+  max-height: 100%;
+  padding: 6px;
+  border-radius: 0;
+}
+.expanded-stroke-style {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.expanded-stroke-style label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.expanded-stroke-style select {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 3px;
+}
+@media (max-width: 760px) {
+  .expanded-view-body:has(.expanded-properties-anchor .workspace-inspector[data-open='true']:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) min(38vh, 280px);
+  }
+  .expanded-properties-anchor {
+    grid-row: 2;
+  }
+  .expanded-view-body .graph-card {
+    grid-row: 1;
+  }
+}
+
+.workspace-inspector-mount,
+.workspace-inspector-fallback {
+  display: contents;
+}
+/* Excalidraw hides all aside elements in its mobile editor. Our portalled
+   properties sheet is the intentional exception, alongside its native menu. */
+.whiteboard .excalidraw--mobile.excalidraw .App-bottom-bar .workspace-inspector[data-open='true']:not([hidden]) {
+  display: block;
+}
+
+.workspace-settings {
+  display: grid;
+  gap: 14px;
+}
+/* Mobile LayerUI is not inside the desktop layer-ui__wrapper. Keep both
+   real mobile control surfaces above graphs and equations, including the
+   portalled bottom sheet, while their empty canvas area stays click-through. */
+.whiteboard .excalidraw--mobile .App-top-bar,
+.whiteboard .excalidraw--mobile .App-bottom-bar {
+  z-index: 8;
+}
+@media (max-width: 720px) {
+  .graph-card .graph-card-summary {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .graph3d-card .graph-drag-handle {
+    flex: 0 0 auto;
+    max-width: 36px;
+  }
+  .graph3d-card .graph-card-summary {
+    flex: 1 1 0;
   }
 }

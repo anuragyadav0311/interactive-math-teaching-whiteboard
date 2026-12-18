@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { BoardMathToolbar } from './BoardMathToolbar.tsx'
 import {
-  TOOL_DEFINITIONS,
   attachmentNotice,
   boardToolFor,
   annotationToolFor,
@@ -105,8 +104,7 @@ describe('mathematics island inventory', () => {
       'Highlighter',
       'Add graph',
       'Insert equation',
-      'Board options',
-      'Tool settings',
+      'Hide properties',
     ]) {
       expect(html, `island is missing "${label}"`).toContain(`aria-label="${label}"`)
     }
@@ -120,7 +118,7 @@ describe('mathematics island inventory', () => {
       'aria-label="Redo mark"',
       'aria-label="Highlight color"',
       'Undo highlight',
-      'Clear mine',
+      'Clear my highlights',
       'Clear all highlights',
       'aria-label="Attachment"',
     ]) {
@@ -135,9 +133,9 @@ describe('mathematics island inventory', () => {
   })
 
   it('offers the full-screen and roster controls in its options menu', () => {
-    expect(toolbar).toContain("isFocusMode ? 'Exit full screen' : 'Enter full screen'")
-    expect(toolbar).toContain("isSidebarOpen ? 'Hide roster' : 'Show roster'")
-    expect(render()).toContain('aria-label="Board options"')
+    expect(wrapper).toContain("isFocusMode ? 'Exit fullscreen' : 'Enter fullscreen'")
+    expect(wrapper).toContain("isSidebarOpen ? 'Hide people' : 'Show people'")
+    expect(wrapper).toContain('Board menu')
   })
 
   it('preserves role-based availability', () => {
@@ -146,8 +144,8 @@ describe('mathematics island inventory', () => {
     // or laser action at all, rather than an enabled-looking disabled button.
     expect(viewer).not.toContain('aria-label="Highlighter"')
     expect(viewer).not.toContain('aria-label="Laser pointer"')
-    expect(viewer).toMatch(/aria-label="Insert equation"[^>]*disabled/)
-    expect(viewer).toMatch(/aria-label="Add graph"[^>]*disabled/)
+    expect(viewer).not.toContain('aria-label="Insert equation"')
+    expect(viewer).not.toContain('aria-label="Add graph"')
 
     // M8.Q4: one visible laser action for every permitted participant, and the
     // highlight-only participant gets only the highlight-only eraser.
@@ -211,7 +209,7 @@ describe('one primary toolbar', () => {
   it('styles the island with the vendor theme variables, not one-off colours', () => {
     const rule = css.slice(css.indexOf('.math-toolbar {'))
     expect(rule.slice(0, 400)).toContain('--island-bg-color')
-    expect(css).toContain('.math-toolbar-popover')
+    expect(css).toContain('.workspace-properties-toggle')
   })
 })
 
@@ -238,11 +236,13 @@ describe('one selected tool, reported both ways', () => {
     expect(mirroredTool('highlighter', 'hand')).toBeNull()
   })
 
-  it('ignores tools that belong to the board alone', () => {
-    expect(primaryToolForBoardTool('image')).toBeNull()
-    expect(primaryToolForBoardTool('frame')).toBeNull()
-    expect(primaryToolForBoardTool('embeddable')).toBeNull()
-    expect(mirroredTool('pen', 'image')).toBeNull()
+  it('adopts native-only modes without giving them graph semantics', () => {
+    expect(primaryToolForBoardTool('image')).toBe('image')
+    expect(primaryToolForBoardTool('frame')).toBe('frame')
+    expect(primaryToolForBoardTool('embeddable')).toBe('embeddable')
+    expect(mirroredTool('highlighter', 'image')).toBe('image')
+    expect(annotationToolFor('image')).toBeNull()
+    expect(sceneToolFor('frame', 'view')).toBeNull()
   })
 
   it('keeps the wrapper writing native choices back into the shared state', () => {
@@ -290,34 +290,29 @@ describe('one tool across board, graph and scene', () => {
     expect(isDrawingTool('highlighter')).toBe(true)
   })
 
-  it('offers every authorized action once per layout group, keeping equation access narrow', () => {
-    const html = render({ canWrite: false, canHighlight: true, canUseLaser: true })
-    for (const definition of TOOL_DEFINITIONS) {
-      if (['select', 'hand', 'pen', 'line', 'arrow', 'rectangle', 'diamond', 'ellipse', 'text'].includes(definition.id)) {
-        // Native drawing tools are Excalidraw's; the island adds none of them.
-        for (const marker of [`aria-label="${definition.label}"`, `aria-label="${definition.label} "`]) {
-          expect(html, `"${definition.label}" should not be duplicated in app chrome`).not.toContain(marker)
-        }
-      }
+  it('renders permitted actions exactly once at every width', () => {
+    const viewer = render({ canWrite: false, canHighlight: true, canUseLaser: true, canWriteGraphs: false })
+    for (const label of ['Select', 'Hand', 'Laser pointer', 'Highlighter', 'Eraser']) {
+      expect(viewer.split(`aria-label="${label}"`).length - 1).toBe(1)
     }
-    // M8.Q4: one inline row and one predictable overflow disclosure; CSS shows
-    // exactly one group at a time (the overflow holds every essential action,
-    // including Insert equation, at narrow widths).
-    for (const label of ['Laser pointer', 'Highlighter', 'Eraser', 'Insert equation']) {
-      const occurrences = html.split(`aria-label="${label}"`).length - 1
-      expect(occurrences, `"${label}" should appear once inline and once in the overflow`).toBe(2)
+    for (const label of ['Pen', 'Line', 'Insert equation', 'Add graph']) {
+      expect(viewer).not.toContain(`aria-label="${label}"`)
     }
-    expect(css).toMatch(/@media \(max-width: 1150px\)[\s\S]*\.math-toolbar-inline\s*\{[^}]*display:\s*none/)
-    expect(css).toMatch(/\.math-toolbar-overflow\s*\{\s*display:\s*none/)
+    const writer = render()
+    for (const label of ['Laser pointer', 'Highlighter', 'Insert equation', 'Add graph']) {
+      expect(writer.split(`aria-label="${label}"`).length - 1).toBe(1)
+    }
+    expect(toolbar).not.toContain('math-toolbar-overflow')
+    expect(css).toContain('grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr)')
     expect(toolbar).toContain("if (key === 'e' && canWrite)")
-    expect(toolbar).toContain("aria-keyshortcuts=\"Shift+E\"")
+    expect(toolbar).toContain('aria-keyshortcuts="Shift+E"')
   })
 
   it('shows the attachment choice only while a graph is selected, in the inspector', () => {
     // M8.Q4 moved attachment controls out of the rail; they live in the docked
     // inspector and appear only while the selected graph is the active target.
     expect(inspector).toContain('aria-label="Attachment"')
-    expect(inspector).toContain('{selectedGraph ? (')
+    expect(inspector).toContain('{selectedGraph && graphDrawing ? (')
     expect(inspector).toContain('Draw over graph')
     expect(inspector).toContain('Draw on board')
     expect(inspector).toContain('Attach to surface')
@@ -346,7 +341,7 @@ describe('one tool across board, graph and scene', () => {
     expect(inspector).toContain('aria-label={`Highlight color ${swatch.name}`}')
     expect(html).not.toContain('aria-label="Highlight color Yellow"')
     expect(inspector).toContain('Undo highlight')
-    expect(inspector).toContain('Clear mine ({myStrokeCount})')
+    expect(inspector).toContain('Clear my highlights ({myStrokeCount})')
     expect(inspector).toContain('Show class highlights')
   })
 })

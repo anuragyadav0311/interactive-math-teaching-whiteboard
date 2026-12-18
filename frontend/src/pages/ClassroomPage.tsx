@@ -375,7 +375,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // Distraction-free board: the header is hidden and the toolbar floats.
   const [isFocusMode, setIsFocusMode] = useState(false)
   // Native board selection yields the properties panel to Excalidraw's own.
-  const [nativeSelectionCount, setNativeSelectionCount] = useState(0)
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
   const [isClearBoardOpen, setIsClearBoardOpen] = useState(false)
@@ -469,6 +468,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // The highlighter is now one of the shared tools; the overlay reads it as before.
 
   const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_COLORS[0].hex)
+  const [highlightWidth, setHighlightWidth] = useState(14)
   const [showClassHighlights, setShowClassHighlights] = useState(true)
   const [highlightMap, setHighlightMap] = useState<HighlightLayerMap>({})
   // Remote laser trails in board-scene coordinates (owner issue 21). Kept
@@ -3152,14 +3152,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const viewWidth = (appState?.width ?? 0) / zoom
     const viewHeight = (appState?.height ?? 0) / zoom
     if (!(viewWidth > 0) || !(viewHeight > 0)) return undefined
-    const width = Math.min(maxWidth, Math.max(240, viewWidth - 48))
-    const height = Math.min(maxHeight, Math.max(200, viewHeight - 120))
-    const columns = viewWidth >= width * 2 + 24 ? 2 : 1
+    // The desktop properties dock consumes the leading part of the visible
+    // workspace. Place a new card in the remaining canvas, regardless of
+    // whether properties happen to be collapsed at the instant of creation.
+    // On phones the contextual properties sheet opens at the bottom instead.
+    const dockWidth = appState!.width >= 760 ? Math.min(304, appState!.width * 0.42) / zoom : 0
+    const availableWidth = viewWidth - dockWidth
+    const width = Math.min(maxWidth, Math.max(240, availableWidth - 48 / zoom))
+    const height = Math.min(maxHeight, Math.max(200, viewHeight - 140 / zoom))
+    const columns = availableWidth >= width * 2 + 48 / zoom ? 2 : 1
+    const topInset = appState!.width < 890 ? 122 : 88
     return {
       // Clear of Excalidraw's own floating islands, which sit over the top of the
       // canvas and would otherwise take the clicks meant for the card's tools.
-      x: -appState!.scrollX + 24 / zoom + (index % columns) * (width + 24),
-      y: -appState!.scrollY + 88 / zoom + Math.floor(index / columns) * (height + 16),
+      x: -appState!.scrollX + dockWidth + 24 / zoom + (index % columns) * (width + 24 / zoom),
+      y: -appState!.scrollY + topInset / zoom + Math.floor(index / columns) * (height + 16 / zoom),
       width,
       height,
     }
@@ -3290,11 +3297,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         ...spec,
         placement: {
           ...spec.placement,
-          // Clear of the board's floating toolbar island, which reaches about
-          // 200 px into the canvas: the anchor is the card's true position, so
-          // an 80 px inset would hide the card's left edge under the chrome.
-          x: 232 + (graphs.length % 6) * 28,
-          y: 96 + (graphs.length % 6) * 28,
+          // The editor receives the viewport-aware new-card placement.
+          // Keep that position when persisting the created scene.
           zIndex: 10 + graphs.length,
         },
       }
@@ -4220,20 +4224,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       canHighlight={canViewerHighlight}
       canWrite={canViewerWrite}
       canWriteGraphs={canEditGraphObjects && canViewerWrite}
-      equationCount={equations.length}
-      graphCount={graphs.length}
-      isFocusMode={isFocusMode}
-      isSidebarOpen={isSidebarOpen}
-      onToggleSidebar={toggleSidebar}
       onAddEquation={() => {
         setEditingEquation(null)
         setIsEquationEditorOpen(true)
       }}
       onAddGraph={() => setIsAddGraphOpen(true)}
-      onToggleFocusMode={() => {
-        if (isFocusMode) exitFocusMode()
-        else enterFocusMode()
-      }}
     />
   )
 
@@ -4248,6 +4243,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         room={room}
         isHostViewer={isHostView}
         canViewerWrite={canViewerWrite}
+        canViewerHighlight={canViewerHighlight}
         isAuthenticated={isAuthenticated}
         connectionStatus={connectionStatus}
         isSidebarOpen={isSidebarOpen}
@@ -4310,7 +4306,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           {/* One docked inspector for every app-owned object. The selected card
               portals its Style, Math and View categories into it, so graph
               controls never sit on top of the mathematics they edit. */}
-          <InspectorProvider suppressed={nativeSelectionCount > 0}>
+          <InspectorProvider>
             <InspectorDock />
           {/* The native Excalidraw toolbar shows the selection visually; this
               announces it to screen readers. */}
@@ -4371,10 +4367,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               setAnnotationColor(nextColor)
               setAnnotationWidth(nextWidth)
             }}
-            onNativeSelection={setNativeSelectionCount}
             onNoteTarget={noteTarget}
             showClassHighlights={showClassHighlights}
             activeHighlightColor={highlightColor}
+            activeHighlightWidth={highlightWidth}
             highlightMap={highlightMap}
             equations={equations}
             onUpdateMyHighlights={updateMyHighlights}
@@ -4452,13 +4448,26 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               if (isHostView && connectionStatus === 'connected') setIsClearBoardOpen(true)
             }}
             canClearBoard={isHostView && connectionStatus === 'connected'}
+            isFocusMode={isFocusMode}
+            onToggleFocusMode={isFocusMode ? exitFocusMode : enterFocusMode}
+            isSidebarOpen={isSidebarOpen}
+            onToggleSidebar={toggleSidebar}
           />
           <ToolInspector
+            annotationColor={annotationColor}
+            annotationWidth={annotationWidth}
+            onAnnotationStyle={(color, width) => {
+              setAnnotationColor(color)
+              setAnnotationWidth(width)
+              excalidrawAPI?.updateScene({ appState: { currentItemStrokeColor: color, currentItemStrokeWidth: width } })
+            }}
             tool={tool}
             canWrite={canViewerWrite}
             canHighlight={canViewerHighlight}
             canUseLaser={canViewerHighlight}
             highlightColor={highlightColor}
+            highlightWidth={highlightWidth}
+            onSelectHighlightWidth={setHighlightWidth}
             highlightColors={HIGHLIGHT_COLORS}
             myStrokeCount={myStrokes.length}
             totalHighlightCount={totalHighlightCount}

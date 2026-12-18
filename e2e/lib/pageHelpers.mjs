@@ -95,6 +95,14 @@ window.__cardMenuItems = function () {
 true
 `
 
+/** Confirm the host's durable lesson before a fixture deliberately reloads.
+ * This exercises the real save status and leaves the unsaved-work prompt intact.
+ */
+export async function waitForConfirmedLesson(page, label = 'the lesson is confirmed saved') {
+  await page.evaluate(`document.querySelector('.lesson-save-now:not(:disabled)')?.click()`)
+  await page.waitFor(`document.querySelector('.lesson-save-dot.dot-saved, .lesson-save-dot.dot-loaded') !== null`, { label, timeoutMs: 20000 })
+}
+
 /** A selector for the roster toggle in the classroom header. */
 export const ROSTER_TOGGLE = 'button[aria-controls]'
 
@@ -112,37 +120,33 @@ export const BOARD_READY = 'document.querySelector(".excalidraw .App-toolbar") !
 
 /** Click Undo/Redo mark in Tool settings, restoring the inspector if it was closed. */
 async function toolSettingsOpen(page) {
-  return page.evaluate(
-    `document.querySelector('.math-toolbar button[aria-label="Tool settings"]')?.getAttribute('aria-pressed') === 'true'`,
-  )
+  return page.evaluate(`document.querySelector('.math-toolbar button.workspace-properties-toggle')?.getAttribute('aria-expanded') === 'true'`)
 }
 
 export async function openToolSettings(page) {
-  if (await toolSettingsOpen(page)) return false
-  await page.waitFor(`(() => {
-    const rail = document.querySelector('.math-toolbar')
-    if (!rail) return false
-    const action = [...rail.querySelectorAll('button')].find((button) =>
-      button.getAttribute('aria-label') === 'Tool settings' || button.textContent.trim() === 'Tool settings')
-    if (!action || action.disabled) return false
-    action.click()
+  const wasVisible = await toolSettingsOpen(page)
+  if (!wasVisible) {
+    await page.waitFor(`(() => {
+      const action = document.querySelector('.math-toolbar button.workspace-properties-toggle')
+      if (!action) return false
+      action.click()
+      return true
+    })()`, { label: 'show properties control' })
+  }
+  await page.waitFor(`document.querySelector('.workspace-inspector[data-open="true"]') !== null`, { label: 'properties dock' })
+  const expanded = await page.evaluate(`(() => {
+    const closed = document.querySelector('.workspace-native-properties-toggle[aria-expanded="false"], .workspace-properties-reopen')
+    if (!closed) return false
+    closed.click()
     return true
-  })()`, { label: 'the Tool settings control in the math rail' })
-  return true
+  })()`)
+  return !wasVisible || expanded
 }
 
 export async function closeToolSettings(page) {
   if (!(await toolSettingsOpen(page))) return
-  await page.waitFor(`(() => {
-    const action = document.querySelector('.math-toolbar button[aria-label="Tool settings"]')
-    if (!action || action.disabled) return false
-    action.click()
-    return true
-  })()`, { label: 'the Tool settings control in the math rail' })
-  await page.waitFor(
-    `document.querySelector('.math-toolbar button[aria-label="Tool settings"]')?.getAttribute('aria-pressed') === 'false'`,
-    { label: 'the Tool settings inspector to close' },
-  )
+  await page.evaluate(`document.querySelector('.math-toolbar button.workspace-properties-toggle')?.click()`)
+  await page.waitFor(`document.querySelector('.math-toolbar button.workspace-properties-toggle')?.getAttribute('aria-expanded') === 'false'`, { label: 'properties dock closed' })
 }
 
 export async function clickMarkHistory(page, label) {

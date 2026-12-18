@@ -219,8 +219,7 @@ const ICONS: Record<IconName, ReactNode> = {
   sigma: <path d="M18 5.4H7.4l5.8 6.6-5.8 6.6H18" />,
   laser: (
     <>
-      <path d="M4.6 3.6 17.8 10l-5.7 1.5-2.4 5.5z" />
-      <circle cx="17.6" cy="17.6" r="2" fill="currentColor" stroke="none" />
+      <path d="m5 20 11-11 3 3L8 23zM14 11l3 3M18 2v4M16 4h4M8 4v4M6 6h4M20 17v4M18 19h4" />
     </>
   ),
   graph: (

@@ -1,39 +1,33 @@
 # Classroom workspace UI
 
-Behaviour contract for the classroom chrome introduced in M4 Batch 02. Scope is
-deliberately narrow: **how the workspace is organised and dismissed**, not how the
-board works. Board sync, permissions, and the WebSocket protocol are unchanged.
+Workspace behaviour contract, revised in M8.S4. The classroom is a canvas-first spatial editor. Collaboration, admission, graph mathematics, durable saves and PDF export retain their existing contracts.
 
-Roadmap basis: M4 — "reduce clutter, clarify roles and controls, improve
-responsive layout, keyboard navigation, focus, labels, and contrast", plus the
-progressive-disclosure rule in the simplification strategy ("place session/access
-controls … in clearly labeled secondary panels or menus; make teacher-only
-controls visibly distinct").
+## Workspace tool group and properties
+
+- The pinned Excalidraw 0.18.1 editor owns the native tools and renders its supported `renderTopRightUI` extension. The desktop layout places the native drawing tools and app mathematics actions adjacent in a centered row with a divider. Narrow editors use intentional wrapped groups. The extra native tools remain available through their native controls; InkPlot's laser replaces the duplicate native laser action.
+- Write permission presents the native creation tools, equations and graphs. Highlight permission independently presents Laser and Highlighter. A participant without write permission gets direct Select and Hand, plus their own highlight eraser when highlighting is permitted. A fully read-only participant retains navigation and graph inspection. Live permission changes alter the controls in the current session.
+- There is one drawing mode in `DrawingToolsProvider`. Native-only tools (Image, Frame, Magic frame and Embed) have board-only modes and no graph annotation representation. Selecting a supported native-only mode leaves the Highlighter or Laser mode. The Highlighter's native Hand parking is an implementation detail.
+- Properties share one leading dock. Native style and shape property controls remain Excalidraw-owned; the custom Drawing and selected-object sections use a layout adapter into the same dock. Drawing properties and the selected graph, equation or annotation can open and collapse independently. The properties toggle hides the entire dock. Selection of an appropriate drawing mode automatically expands its applicable section. Graph attachment and history are relevant to graph marks; Hand does not show ordinary drawing style settings. Highlight colour and width apply consistently to board, 2D and 3D view strokes; transient highlight opacity remains the established session rendering value. Native opacity, fill and element styles remain editable through the native properties controls. The dock scrolls, and becomes a bottom sheet in the mobile editor. Expanded views bring the same properties into the expanded dialog.
+- A graph's card keeps movement, essential navigation and graph actions. Its detailed mathematical, appearance and view controls live in the contextual inspector. View contains **Sync view with everyone** for the host and **Follow shared view** when a participant has a private window/camera. Projection belongs in the 3D View section. New cards are placed clear of desktop properties; existing placement and graph coordinate systems remain stored at their original positions.
+
+## Board menu
+
+The native `MainMenu` composition contains working actions with one product menu.
+
+| Action | Audience and behaviour |
+| --- | --- |
+| Export board | Authorized lesson owner. Opens the existing whole board, current view and page range PDF dialog. |
+| Find on canvas | All admitted users. Finds native text and app equation LaTeX and rendered graph labels. Selecting a result navigates the local viewport. |
+| Enter/Exit fullscreen | All admitted users. Toggles the application's board focus mode; People remains accessible from its menu in focus mode. |
+| Keyboard shortcuts | Shows the implemented navigation, permitted native tools and mathematics shortcuts. |
+| Board settings | Local grid, contextual properties visibility and theme preferences. |
+| Clear board | Connected host only, through the existing explicit destructive confirmation. |
+
+The social links, native Save to, duplicate export and Library UI remain suppressed. Native tools, editor data, and licensing are preserved.
 
 ## Header control model
 
-The header keeps three primary controls and discloses the rest.
-
-| Control | Audience | Notes |
-| --- | --- | --- |
-| Students (online/admitted) | everyone | Toggles the roster; carries the "N waiting" chip for the host. Online count comes from `store/presence.ts`, never from the HTTP roster. |
-| Session ▾ | host only | Labelled disclosure holding the host-only session actions. Not rendered at all for participants. |
-| Leave | everyone | Direct navigation back to `/dashboard`. Participants have no Session menu, so this must stay primary. |
-
-Inside **Session**:
-
-- `Share invite link` — opens the share dialog (issues/rotates the invite URL).
-- `End session` — opens the end-session confirmation. Only present while the room
-  is still active.
-
-The rule lives in `buildSessionActions()` (`components/Classroom/classroomChrome.ts`)
-so it is asserted without a DOM: an educator on an active room gets both actions,
-an educator on an ended room gets only sharing, and a student gets none.
-
-**Why this replaced peer buttons:** Share Link and End Session previously sat in
-the header next to Students and Leave, so the educator saw four peer buttons plus
-the sync pill and role badge. They now sit behind one labelled disclosure, which
-is what the roadmap asks for.
+The compact header contains room title, save and connection status, permission indication, People, a host-only Invite control, secondary classroom options and Leave. On a narrow screen the secondary menu contains Leave and compact actions use their accessible labels. The secondary menu also opens room access/People and theme selection. Session-management and room-access controls remain in People for the authorized host.
 
 ## Roster panel
 
@@ -42,12 +36,10 @@ permission logic. Only its framing changed.
 
 | Viewport | Behaviour |
 | --- | --- |
-| ≥ 901 px | Docked column beside the board, **open on first load**. |
+| ≥ 901 px | Docked column beside the board, **closed by default**. |
 | ≤ 900 px | Absolute overlay over the board (`App.css` media query), **closed on first load**, with a backdrop. |
 
-The 901 px boundary mirrors the existing CSS breakpoint; `SIDEBAR_DOCKED_MIN_WIDTH`
-in `classroomChrome.ts` documents the coupling. Opening the panel by default on a
-narrow screen used to hide the board the host had just created.
+The panel remembers a deliberate user choice. Narrow viewports start without covering the board. The resize separator is bounded to the leading edge; participant action menus are portalled above it and own pointer hit tests.
 
 Dismissal paths (all three exist so the panel is never a dead end):
 
@@ -58,7 +50,7 @@ Dismissal paths (all three exist so the panel is never a dead end):
    left to Excalidraw, which uses it to cancel the current draw. Escape is also
    ignored while a modal dialog is open, so the dialog keeps ownership.
 
-Every dismissal returns focus to the Students toggle, so keyboard users are never
+Every dismissal returns focus to the People toggle, so keyboard users are never
 stranded on a removed element.
 
 ## Join policy and email verification
@@ -90,10 +82,14 @@ without it.
 | --- | --- | --- |
 | `Tab` (first press) | any page | Reveals the **Skip to main content** link, which moves focus to `#main-content`. |
 | `Tab` / `Shift+Tab` | everywhere | Standard order; the disclosure panel follows its toggle in DOM order. |
-| `Enter` / `Space` | Session button | Opens/closes the session actions. |
-| `Escape` | Session menu open | Closes the menu, returns focus to the Session button. |
-| `Escape` | Roster overlay open (≤900 px) | Closes the panel, returns focus to the Students toggle. |
-| `Escape` | Any modal dialog | Closes the dialog (native `<dialog>` behaviour, unchanged). |
+| `Enter` / `Space` | Classroom options button | Opens/closes the session actions. |
+| `Escape` | Classroom options menu open | Closes the menu, returns focus to the Classroom options button. |
+| `Escape` | Roster overlay open (≤900 px) | Closes the panel, returns focus to the People toggle. |
+| `Escape` | Any modal dialog | Closes the dialog through its own handler. |
+| `Escape` | Visible drawing or object properties | Collapses the relevant contextual section while retaining the active drawing mode. |
+| `Ctrl/Cmd+F` | Board | Opens Find on canvas. |
+| `Shift+E`, `Shift+G` | Writer | Opens the equation editor or Add graph picker. |
+| `K` | Highlight-authorized user | Selects or exits the shared laser. |
 | `←` `→` `↑` `↓` | Graph move handle (focused) | Nudges the card 8 px; `Shift` makes it 24 px. |
 | `←` `→` `↑` `↓` | Graph resize handle (focused) | Resizes by 8 px; `Shift` 24 px, clamped to the minimum size. |
 | `Cmd/Ctrl+Z` | Focus inside a graph card | Undoes that graph's last change **only**. The event is swallowed before Excalidraw's document-level handler sees it, so a graph undo never reverts a stroke and a board undo never reverts a graph. |
@@ -116,7 +112,7 @@ asserted by `src/a11y.test.ts`.
 
 ## Contrast
 
-Measured on the rendered pages, not inferred from source: `/`, `/login`, and
+The historical M4 measurement on rendered pages found: `/`, `/login`, and
 `/dashboard` have **zero** WCAG AA failures; the classroom has zero failures in
 app-owned UI. The 10 remaining failures are Excalidraw's own keybinding hints and
 canvas hint text (1.98:1), which are third-party styles inside the board engine —
@@ -125,10 +121,7 @@ rather than changed.
 
 ## Known limitations
 
-These are open, and none of them is a regression from a documented behaviour:
-
-- **Excalidraw's `main-menu-trigger`** has no accessible name; that is upstream
-  markup. Every app-owned control on the classroom page does have one.
+The pinned Excalidraw `main-menu-trigger` receives the accessible name **Board menu** from the layout adapter. The following historical limitations are retained where applicable:
 - **Excalidraw's own keybinding hints and canvas hint text** fail WCAG AA at
   1.98:1. They are third-party styles inside the board engine, so they are
   measured and documented rather than restyled.
@@ -137,6 +130,8 @@ These are open, and none of them is a regression from a documented behaviour:
   rendered component tests.
 - **The "voice and video happen in your own meeting app" note** is product copy
   pending a decision, not a defect.
+
+The mathematical PageBackdrop parameters outside the classroom remain the restored product values. Foreground workspace controls and the dark destructive button use the existing theme token sets.
 
 ## Empty, loading, and error states
 
