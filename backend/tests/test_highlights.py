@@ -1,6 +1,12 @@
 from fastapi.testclient import TestClient
+from pytest import MonkeyPatch
+
+from app.websocket import highlight_validation
+from app.websocket.manager import room_manager
 
 from api_helpers import join_with_invite, register_account
+from graph_helpers import graph_spec
+from test_scene3d_events import scene_spec
 from ws_helpers import room_socket, receive_until_type as _receive_until_type
 
 
@@ -209,8 +215,9 @@ def test_host_removes_another_participants_highlight(client: TestClient) -> None
             assert added["payload"]["userId"] == stu_id
             assert added["payload"]["strokes"] == strokes
 
-            # A student cannot use the host moderation channel, not even on their
-            # own highlights.
+            # M8.S3: a participant may erase a stroke from their own layer
+            # (self-service erase), but the author identity comes from the
+            # authenticated socket, so spoofing another user is still refused.
             stu_ws.send_json(
                 {
                     "type": "HIGHLIGHT_REMOVE",
@@ -219,25 +226,32 @@ def test_host_removes_another_participants_highlight(client: TestClient) -> None
                     "payload": {"userId": stu_id, "strokeId": "hl_rm_1"},
                 }
             )
-            forbidden = _receive_until_type(stu_ws, "ERROR")
-            assert forbidden["payload"]["code"] == "FORBIDDEN_ACTION"
+            self_removed = _receive_until_type(stu_ws, "HIGHLIGHT_REMOVE")
+            assert self_removed["payload"] == {
+                "userId": stu_id,
+                "userName": "Meera Rao",
+                "strokeId": "hl_rm_1",
+                "strokes": [strokes[1]],
+            }
+            assert _receive_until_type(edu_ws, "HIGHLIGHT_REMOVE") == self_removed
 
-            # The educator removes one stroke; the layer keeps the other stroke.
+            # The educator removes the remaining stroke.
             edu_ws.send_json(
                 {
                     "type": "HIGHLIGHT_REMOVE",
                     "roomId": room_code,
                     "senderId": _edu_id,
-                    "payload": {"userId": stu_id, "strokeId": "hl_rm_1"},
+                    "payload": {"userId": stu_id, "strokeId": "hl_rm_2"},
                 }
             )
             removed = _receive_until_type(stu_ws, "HIGHLIGHT_REMOVE")
             assert removed["payload"] == {
                 "userId": stu_id,
                 "userName": "Meera Rao",
-                "strokeId": "hl_rm_1",
-                "strokes": [strokes[1]],
+                "strokeId": "hl_rm_2",
+                "strokes": [],
             }
+            assert _receive_until_type(edu_ws, "HIGHLIGHT_REMOVE") == removed
 
             # The snapshot reflects the removal, not just the broadcast.
             edu_ws.send_json(
@@ -249,9 +263,19 @@ def test_host_removes_another_participants_highlight(client: TestClient) -> None
                 }
             )
             snapshot = _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
-            assert snapshot["payload"]["highlights"][stu_id]["strokes"] == [strokes[1]]
+            assert stu_id not in snapshot["payload"]["highlights"]
 
-            # Removing the final stroke drops the empty layer from the snapshot.
+            # Re-add one stroke to verify a host can remove the final stroke.
+            stu_ws.send_json(
+                {
+                    "type": "HIGHLIGHT_UPDATE",
+                    "roomId": room_code,
+                    "senderId": stu_id,
+                    "payload": {"strokes": [strokes[1]]},
+                }
+            )
+            readded = _receive_until_type(edu_ws, "HIGHLIGHT_UPDATE")
+            assert readded["payload"]["strokes"] == [strokes[1]]
             edu_ws.send_json(
                 {
                     "type": "HIGHLIGHT_REMOVE",
@@ -284,3 +308,330 @@ def test_host_removes_another_participants_highlight(client: TestClient) -> None
             )
             invalid = _receive_until_type(edu_ws, "ERROR")
             assert invalid["payload"]["code"] == "FORBIDDEN_ACTION"
+
+
+def _highlight_room(client: TestClient, prefix: str) -> tuple[str, str, str, str, str]:
+    edu_id, edu_token = _register_user(
+        client, name="Dr. S3", email=f"{prefix}_edu@mathclass.edu", role="EDUCATOR"
+    )
+    stu_id, stu_token = _register_user(
+        client, name="S3 Student", email=f"{prefix}_stu@mathclass.edu", role="STUDENT"
+    )
+    room = client.post(
+        "/rooms",
+        json={"name": f"S3 {prefix}", "subject": "Algebra"},
+        headers={"Authorization": f"Bearer {edu_token}"},
+    ).json()
+    room_code = room["room_code"]
+    assert join_with_invite(client, room_code, edu_token, stu_token).status_code == 200
+    assert (
+        client.post(
+            f"/rooms/{room_code}/members/{stu_id}/admit",
+            headers={"Authorization": f"Bearer {edu_token}"},
+        ).status_code
+        == 200
+    )
+    return edu_id, edu_token, stu_id, stu_token, room_code
+
+
+def test_highlight_payload_validation_rejects_atomically(client: TestClient) -> None:
+    edu_id, edu_token, stu_id, stu_token, room_code = _highlight_room(client, "hl_val")
+
+    with room_socket(client, room_code, edu_token) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        _receive_until_type(edu_ws, "USER_PRESENCE")
+        with room_socket(client, room_code, stu_token) as stu_ws:
+            _receive_until_type(stu_ws, "BOARD_SNAPSHOT")
+            _receive_until_type(stu_ws, "USER_PRESENCE")
+
+            # Duplicate ids: the whole mutation must be rejected, not trimmed.
+            stu_ws.send_json(
+                {
+                    "type": "HIGHLIGHT_UPDATE",
+                    "roomId": room_code,
+                    "senderId": stu_id,
+                    "payload": {
+                        "strokes": [
+                            {"id": "dup", "color": "#f59e0b", "width": 14,
+                             "points": [{"x": 1, "y": 2}]},
+                            {"id": "dup", "color": "#f59e0b", "width": 14,
+                             "points": [{"x": 3, "y": 4}]},
+                        ]
+                    },
+                }
+            )
+            err = _receive_until_type(stu_ws, "ERROR")
+            assert err["payload"]["code"] == "INVALID_PAYLOAD"
+
+            # Unknown graph identity is refused.
+            stu_ws.send_json(
+                {
+                    "type": "HIGHLIGHT_STROKE_ADD",
+                    "roomId": room_code,
+                    "senderId": stu_id,
+                    "payload": {
+                        "stroke": {"id": "ghost", "color": "#f59e0b", "width": 14,
+                                   "points": [{"x": 1, "y": 2}], "graphId": "does_not_exist"}
+                    },
+                }
+            )
+            err = _receive_until_type(stu_ws, "ERROR")
+            assert err["payload"]["code"] == "INVALID_PAYLOAD"
+
+            # Out-of-range coordinates and bad colour are refused.
+            stu_ws.send_json(
+                {
+                    "type": "HIGHLIGHT_STROKE_ADD",
+                    "roomId": room_code,
+                    "senderId": stu_id,
+                    "payload": {
+                        "stroke": {"id": "bad", "color": "red", "width": 14,
+                                   "points": [{"x": 1e9, "y": 2}]}
+                    },
+                }
+            )
+            err = _receive_until_type(stu_ws, "ERROR")
+            assert err["payload"]["code"] == "INVALID_PAYLOAD"
+
+            # A participant cannot address another participant's layer.
+            stu_ws.send_json(
+                {
+                    "type": "HIGHLIGHT_REMOVE",
+                    "roomId": room_code,
+                    "senderId": stu_id,
+                    "payload": {"userId": edu_id, "strokeId": "any"},
+                }
+            )
+            err = _receive_until_type(stu_ws, "ERROR")
+            assert err["payload"]["code"] == "FORBIDDEN_ACTION"
+
+            # The rejected mutations left the room layer untouched.
+            edu_ws.send_json(
+                {"type": "BOARD_REQUEST", "roomId": room_code, "senderId": edu_id, "payload": {}}
+            )
+            snap = _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+            assert stu_id not in snap["payload"]["highlights"]
+
+
+def test_highlight_stroke_add_is_operation_based(
+    client: TestClient, monkeypatch: MonkeyPatch
+) -> None:
+    _edu_id, edu_token, stu_id, stu_token, room_code = _highlight_room(client, "hl_op")
+
+    first = {
+        "id": "op_1",
+        "color": "#10b981",
+        "width": 14,
+        "points": [{"x": 5, "y": 6}, {"x": 70, "y": 80}],
+        "createdAt": 1_700_000_000_000,
+    }
+    second = {
+        "id": "op_2",
+        "color": "#10b981",
+        "width": 14,
+        "points": [{"x": 90, "y": 91}, {"x": 150, "y": 160}],
+    }
+
+    with room_socket(client, room_code, edu_token) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        _receive_until_type(edu_ws, "USER_PRESENCE")
+        with room_socket(client, room_code, stu_token) as stu_ws:
+            _receive_until_type(stu_ws, "BOARD_SNAPSHOT")
+            _receive_until_type(stu_ws, "USER_PRESENCE")
+
+            for stroke in (first, second):
+                stu_ws.send_json(
+                    {
+                        "type": "HIGHLIGHT_STROKE_ADD",
+                        "roomId": room_code,
+                        "senderId": stu_id,
+                        "payload": {"stroke": stroke},
+                    }
+                )
+                added = _receive_until_type(edu_ws, "HIGHLIGHT_STROKE_ADD")
+                assert added["payload"]["userId"] == stu_id
+                assert added["payload"]["stroke"]["id"] == stroke["id"]
+
+            # Rapid consecutive strokes all survive; none replaced the earlier one.
+            edu_ws.send_json(
+                {"type": "BOARD_REQUEST", "roomId": room_code, "senderId": _edu_id, "payload": {}}
+            )
+            snap = _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+            ids = [s["id"] for s in snap["payload"]["highlights"][stu_id]["strokes"]]
+            assert ids == ["op_1", "op_2"]
+            assert snap["payload"]["highlights"][stu_id]["strokes"][0]["createdAt"] == first["createdAt"]
+
+            # An add or replacement must also honor the aggregate point budget.
+            for budget in ("MAX_TOTAL_POINTS_PER_USER", "MAX_ROOM_POINTS"):
+                with monkeypatch.context() as patch:
+                    patch.setattr(highlight_validation, budget, 4)
+                    for stroke in (
+                        {**second, "id": "op_3"},
+                        {**second, "points": [*second["points"], {"x": 5, "y": 6}]},
+                    ):
+                        stu_ws.send_json(
+                            {"type": "HIGHLIGHT_STROKE_ADD", "roomId": room_code,
+                             "senderId": stu_id, "payload": {"stroke": stroke}}
+                        )
+                        error = _receive_until_type(stu_ws, "ERROR")
+                        assert error["payload"]["code"] == "ROOM_STATE_LIMIT_EXCEEDED"
+
+            edu_ws.send_json(
+                {"type": "BOARD_REQUEST", "roomId": room_code, "senderId": _edu_id, "payload": {}}
+            )
+            unchanged = _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+            assert unchanged["payload"]["highlights"][stu_id]["strokes"] == [first, second]
+
+
+def test_laser_points_are_relayed_validated_and_rate_limited(
+    client: TestClient, monkeypatch: MonkeyPatch
+) -> None:
+    edu_id, edu_token, stu_id, stu_token, room_code = _highlight_room(client, "laser")
+    allow_batch = room_manager.allow_laser_batch
+
+    # Keep the real batch limit, with a window long enough for slower CI workers.
+    def allow_in_test_window(room_id: str, user_id: str) -> bool:
+        return allow_batch(room_id, user_id, window_seconds=60)
+
+    monkeypatch.setattr(room_manager, "allow_laser_batch", allow_in_test_window)
+
+    with room_socket(client, room_code, edu_token) as edu_ws:
+        _receive_until_type(edu_ws, "BOARD_SNAPSHOT")
+        _receive_until_type(edu_ws, "USER_PRESENCE")
+        with room_socket(client, room_code, stu_token) as stu_ws:
+            _receive_until_type(stu_ws, "BOARD_SNAPSHOT")
+            _receive_until_type(stu_ws, "USER_PRESENCE")
+
+            # Author is server-derived: the socket identity wins even if the
+            # frame's senderId tries to name someone else.
+            stu_ws.send_json(
+                {
+                    "type": "LASER_POINTS",
+                    "roomId": room_code,
+                    "senderId": edu_id,
+                    "payload": {
+                        "space": "board",
+                        "gestureId": "gesture_1",
+                        "points": [[10, 20], [30, 40]],
+                        "ended": False,
+                    },
+                }
+            )
+            relayed = _receive_until_type(edu_ws, "LASER_POINTS")
+            assert relayed["senderId"] == stu_id
+            assert relayed["payload"]["gestureId"] == "gesture_1"
+            assert relayed["payload"]["points"] == [[10.0, 20.0], [30.0, 40.0]]
+            assert relayed["payload"]["ended"] is False
+
+            # Identity fields are not accepted from the client at all.
+            stu_ws.send_json(
+                {
+                    "type": "LASER_POINTS",
+                    "roomId": room_code,
+                    "senderId": stu_id,
+                    "payload": {
+                        "gestureId": "g_spoof",
+                        "points": [[1, 2]],
+                        "userId": edu_id,
+                    },
+                }
+            )
+            err = _receive_until_type(stu_ws, "ERROR")
+            assert err["payload"]["code"] == "INVALID_PAYLOAD"
+
+            # Batch bounds: more than 64 points is refused.
+            stu_ws.send_json(
+                {
+                    "type": "LASER_POINTS",
+                    "roomId": room_code,
+                    "senderId": stu_id,
+                    "payload": {
+                        "gestureId": "g_big",
+                        "points": [[i, i] for i in range(65)],
+                    },
+                }
+            )
+            err = _receive_until_type(stu_ws, "ERROR")
+            assert err["payload"]["code"] == "INVALID_PAYLOAD"
+
+            # Rate limit: flooding batches yields RATE_LIMITED, never storage.
+            # Three batches have been counted, including the two invalid ones.
+            # Send exactly 37 accepted batches followed by one rejected batch so
+            # no unread rate-limit errors can mask the permission response.
+            for index in range(38):
+                stu_ws.send_json(
+                    {
+                        "type": "LASER_POINTS",
+                        "roomId": room_code,
+                        "senderId": stu_id,
+                        "payload": {
+                            "gestureId": f"flood_{index}",
+                            "points": [[index, index]],
+                            "ended": True,
+                        },
+                    }
+                )
+            limited = _receive_until_type(stu_ws, "ERROR")
+            assert limited["payload"]["code"] == "RATE_LIMITED"
+
+            # Revoking highlight permission stops further transmission.
+            assert (
+                client.patch(
+                    f"/rooms/{room_code}/members/{stu_id}/permissions",
+                    json={"can_highlight": False},
+                    headers={"Authorization": f"Bearer {edu_token}"},
+                ).status_code
+                == 200
+            )
+            stu_ws.send_json(
+                {
+                    "type": "LASER_POINTS",
+                    "roomId": room_code,
+                    "senderId": stu_id,
+                    "payload": {"gestureId": "after_revoke", "points": [[1, 1]]},
+                }
+            )
+            revoked = _receive_until_type(stu_ws, "ERROR")
+            assert revoked["payload"]["code"] == "FORBIDDEN_HIGHLIGHT"
+
+
+def test_graph_local_laser_and_session_highlight_spaces(client: TestClient) -> None:
+    edu_id, edu_token, stu_id, stu_token, room_code = _highlight_room(client, "hl_spaces")
+    graph = graph_spec()
+    scene = scene_spec()
+    with room_socket(client, room_code, edu_token) as host:
+        _receive_until_type(host, "BOARD_SNAPSHOT")
+        with room_socket(client, room_code, stu_token) as student:
+            _receive_until_type(student, "BOARD_SNAPSHOT")
+            for spec in (graph, scene):
+                host.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
+                assert _receive_until_type(student, "GRAPH_CREATED")["payload"]["graph"]["id"] == spec["id"]
+            for index, (space, graph_id, points) in enumerate((
+                ("graph-data", graph["id"], [[-4, 2], [5, -2]]),
+                ("scene-view", scene["id"], [[0.1, 0.2], [0.8, 0.6]]),
+            )):
+                payload = {"space": space, "graphId": graph_id, "gestureId": f"valid_{index}", "points": points}
+                student.send_json({"type": "LASER_POINTS", "payload": payload})
+                received = _receive_until_type(host, "LASER_POINTS")
+                assert received["senderId"] == stu_id
+                assert received["payload"] == {**payload, "ended": False}
+            for payload in (
+                {"space": "graph-data", "graphId": scene["id"], "points": [[1, 2]]},
+                {"space": "scene-view", "graphId": graph["id"], "points": [[0.1, 0.2]]},
+                {"space": "scene-view", "graphId": scene["id"], "points": [[1.1, 0.2]]},
+                {"space": "board", "graphId": graph["id"], "points": [[1, 2]]},
+            ):
+                student.send_json({"type": "LASER_POINTS", "payload": {**payload, "gestureId": "bad"}})
+                assert _receive_until_type(student, "ERROR")["payload"]["code"] == "INVALID_PAYLOAD"
+
+            stroke = {"id": "view_hl", "graphId": scene["id"], "color": "#f59e0b", "width": 14,
+                      "viewKey": "perspective" + ",1.0000" * 11, "points": [{"x": 0.1, "y": 0.2}]}
+            student.send_json({"type": "HIGHLIGHT_STROKE_ADD", "payload": {"stroke": stroke}})
+            assert _receive_until_type(host, "HIGHLIGHT_STROKE_ADD")["payload"]["stroke"] == stroke
+            student.send_json({"type": "HIGHLIGHT_STROKE_ADD", "payload": {"stroke": {**stroke, "graphId": graph["id"]}}})
+            assert _receive_until_type(student, "ERROR")["payload"]["code"] == "INVALID_PAYLOAD"
+            host.send_json({"type": "BOARD_REQUEST", "payload": {}})
+            snapshot = _receive_until_type(host, "BOARD_SNAPSHOT")["payload"]
+            assert snapshot["highlights"][stu_id]["strokes"] == [stroke]
+            student.send_json({"type": "HIGHLIGHT_REMOVE", "payload": {"userId": stu_id, "strokeId": "view_hl"}})
+            assert _receive_until_type(host, "HIGHLIGHT_REMOVE")["payload"]["strokes"] == []

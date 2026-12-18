@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import math
+import re
 import time
 import uuid
 from collections.abc import Generator
@@ -41,7 +42,7 @@ from app.websocket.board_sync import (
     validate_changed_element_ids,
 )
 from app.graph3d.schemas import SCENE_3D_KIND
-from app.graphs.schemas import GraphSpec, GraphView, spec_envelope
+from app.graphs.schemas import CARTESIAN_2D_KIND, GraphSpec, GraphView, spec_envelope
 from app.graphs.validate import (
     build_meta,
     canonical_spec,
@@ -60,11 +61,22 @@ from app.permissions.service import (
 )
 from app.rooms import policy as room_policy
 from app.websocket.annotation_commands import AnnotationConflict, apply_annotation_command
+from app.websocket.highlight_validation import (
+    HighlightValidationError,
+    validate_highlight_budget,
+    validate_highlight_list,
+    validate_highlight_stroke,
+    validate_laser_payload,
+)
 from app.websocket.manager import room_manager
 
 router = APIRouter(tags=["websocket"])
 
 _protocol_logger = logging.getLogger("mathclass.protocol")
+
+# Stroke and gesture ids are client-generated but must stay short, printable
+# and collision-safe inside in-memory dictionaries.
+_HIGHLIGHT_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 
 # Identifies this server process. A client that sees the epoch change knows the
 # server restarted and that any in-memory board state is gone.
@@ -115,6 +127,8 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "SCENE_POINTER",
         "HIGHLIGHT_REMOVE",
         "HIGHLIGHT_CLEAR_ALL",
+        "HIGHLIGHT_STROKE_ADD",
+        "LASER_POINTS",
         "EQUATION_CREATED",
         "OBJECT_MOVED",
         "OBJECT_DELETED",
@@ -137,6 +151,7 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
 # and never included in a snapshot. This floor stops one client from turning the
 # room socket into a broadcast amplifier; the client throttles well above it.
 CURSOR_MIN_INTERVAL_SECONDS = 0.04
+_cursor_monotonic = time.monotonic
 
 # Scene coordinates are unbounded, so a hostile value could produce absurd SVG
 # geometry on every other client. Anything beyond this is rejected outright.
@@ -1771,6 +1786,9 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 if target is None or target.get("kind") != "scene-3d":
                     await _send_protocol_error(websocket, room_code, "GRAPH_NOT_FOUND", "The pointer target is not a scene in this room.")
                     continue
+                if not room_manager.allow_laser_batch(canonical_room_id, user_id):
+                    await _send_protocol_error(websocket, room_code, "RATE_LIMITED", "Scene pointer updates are arriving too quickly.")
+                    continue
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
                     {"type": "SCENE_POINTER", "roomId": room_code, "senderId": user_id,
@@ -1800,12 +1818,39 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     continue
 
                 strokes = payload.get("strokes")
-                if not isinstance(strokes, list):
+                if set(payload) != {"strokes"} or not isinstance(strokes, list):
                     await _reject_event(
                         websocket,
                         room_code,
                         code="INVALID_PAYLOAD",
                         message="HIGHLIGHT_UPDATE requires a strokes list.",
+                        event="HIGHLIGHT_UPDATE",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                # C-05: validate the whole payload before anything is stored.
+                # A malformed stroke must reject the entire mutation, never a
+                # silent partial accept.
+                def _graph_kind(graph_id: str) -> str | None:
+                    graph = room_manager.find_graph(canonical_room_id, graph_id)
+                    return graph.get("kind") if graph else None
+
+                try:
+                    strokes = validate_highlight_list(
+                        strokes,
+                        user_id=user_id,
+                        existing_layers=room_manager.get_highlights(canonical_room_id),
+                        now_ms=int(time.time() * 1000),
+                        graph_kind=_graph_kind,
+                    )
+                except HighlightValidationError as exc:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message=f"Invalid highlight payload: {exc}",
                         event="HIGHLIGHT_UPDATE",
                         user_id=user_id,
                         room_id=canonical_room_id,
@@ -1862,12 +1907,25 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 )
                 target_user = payload.get("userId")
                 stroke_id = payload.get("strokeId")
+                # Host moderation may remove any peer highlight; a participant
+                # may remove a stroke from their own layer only. Highlight-only
+                # participants therefore stay away from native ink, which is
+                # never addressable through this channel at all.
+                self_erase = (
+                    isinstance(target_user, str)
+                    and target_user == user_id
+                    and can_member_highlight(checked.room, checked.member)
+                    if checked is not None
+                    else False
+                )
                 if (
                     checked is None
                     or checked.member.admission_status != "ADMITTED"
-                    or not is_host
+                    or (not is_host and not self_erase)
                     or not isinstance(target_user, str)
                     or not isinstance(stroke_id, str)
+                    or not _HIGHLIGHT_ID_PATTERN.fullmatch(stroke_id)
+                    or set(payload) != {"userId", "strokeId"}
                 ):
                     await websocket.send_json(
                         {
@@ -1908,6 +1966,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     checked is None
                     or checked.member.admission_status != "ADMITTED"
                     or not is_host
+                    or payload
                 ):
                     await websocket.send_json(
                         {
@@ -1931,6 +1990,143 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         "senderId": user_id,
                         "payload": {},
                     },
+                )
+                continue
+
+            if event_type == "HIGHLIGHT_STROKE_ADD":
+                # Operation-based highlight contract: one stroke upserted by
+                # id. Concurrent quick strokes never overwrite each other the
+                # way whole-list replacement did, and the server still derives
+                # the author from the authenticated socket.
+                checked = _check_member_in_fresh_session(
+                    websocket,
+                    canonical_room_id,
+                    user_id,
+                )
+                if checked is None or not can_member_highlight(checked.room, checked.member):
+                    await websocket.send_json(
+                        {
+                            "type": "ERROR",
+                            "roomId": room_code,
+                            "senderId": "server",
+                            "payload": {
+                                "code": "FORBIDDEN_HIGHLIGHT",
+                                "message": "Highlight permission is disabled for your account.",
+                            },
+                        }
+                    )
+                    continue
+
+                stroke_payload = payload.get("stroke")
+                try:
+                    if set(payload) != {"stroke"}:
+                        raise HighlightValidationError("Highlight add requires only a stroke.")
+                    stroke = validate_highlight_stroke(
+                        stroke_payload,
+                        now_ms=int(time.time() * 1000),
+                        graph_kind=lambda graph_id: (room_manager.find_graph(canonical_room_id, graph_id) or {}).get("kind"),
+                    )
+                except HighlightValidationError as exc:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message=f"Invalid highlight payload: {exc}",
+                        event="HIGHLIGHT_STROKE_ADD",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+
+                existing_layers = room_manager.get_highlights(canonical_room_id)
+                existing_layer = existing_layers.get(user_id, {})
+                by_id = {item["id"]: item for item in existing_layer.get("strokes", [])}
+                by_id[stroke["id"]] = stroke
+                strokes = list(by_id.values())
+                prospective_layer = {"userId": user_id, "userName": user_name, "strokes": strokes}
+                try:
+                    validate_highlight_budget(strokes, user_id=user_id, existing_layers=existing_layers)
+                    if room_manager.projected_state_bytes(
+                        canonical_room_id, highlight_for=(user_id, prospective_layer)
+                    ) > limits.ROOM_SNAPSHOT_MAX_BYTES:
+                        raise HighlightValidationError("Room snapshot byte budget reached.")
+                except HighlightValidationError:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="ROOM_STATE_LIMIT_EXCEEDED",
+                        message="Room state limit reached. Clear some highlights to continue.",
+                        event="HIGHLIGHT_STROKE_ADD",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+                room_manager.set_user_highlights(canonical_room_id, user_id, user_name, strokes)
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "HIGHLIGHT_STROKE_ADD",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": {
+                            "userId": user_id,
+                            "userName": user_name,
+                            "stroke": stroke,
+                        },
+                    },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "LASER_POINTS":
+                # Owner issue 21: a shared transient laser. Batches are small,
+                # rate-limited per participant, validated, never stored, and
+                # the author is always the authenticated socket's identity.
+                checked = _check_member_in_fresh_session(websocket, canonical_room_id, user_id)
+                if checked is None or not can_member_highlight(checked.room, checked.member):
+                    await _send_protocol_error(websocket, room_code, "FORBIDDEN_HIGHLIGHT", "Highlight permission is disabled for your account.")
+                    continue
+                if not room_manager.allow_laser_batch(canonical_room_id, user_id):
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="RATE_LIMITED",
+                        message="Laser updates are arriving too quickly.",
+                        event="LASER_POINTS",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+                try:
+                    def graph_matches(graph_id: str, space: str) -> bool:
+                        graph = room_manager.find_graph(canonical_room_id, graph_id)
+                        expected = "scene-3d" if space == "scene-view" else CARTESIAN_2D_KIND
+                        return graph is not None and graph.get("kind") == expected
+
+                    laser = validate_laser_payload(
+                        payload,
+                        graph_matches=graph_matches,
+                    )
+                except HighlightValidationError as exc:
+                    await _reject_event(
+                        websocket,
+                        room_code,
+                        code="INVALID_PAYLOAD",
+                        message=f"Invalid laser payload: {exc}",
+                        event="LASER_POINTS",
+                        user_id=user_id,
+                        room_id=canonical_room_id,
+                    )
+                    continue
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {
+                        "type": "LASER_POINTS",
+                        "roomId": room_code,
+                        "senderId": user_id,
+                        "payload": laser,
+                    },
+                    exclude_websocket=websocket,
                 )
                 continue
 
@@ -2067,7 +2263,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     continue
 
                 # Drop frames that arrive faster than a human pointer can move.
-                now_monotonic = time.monotonic()
+                now_monotonic = _cursor_monotonic()
                 if now_monotonic - last_cursor_at < CURSOR_MIN_INTERVAL_SECONDS:
                     continue
                 last_cursor_at = now_monotonic

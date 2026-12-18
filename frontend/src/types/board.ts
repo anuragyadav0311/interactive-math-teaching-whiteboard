@@ -17,6 +17,13 @@ export interface HighlightPoint {
   y: number
 }
 
+/** Graph placements that a board-space stroke was deliberately drawn across. */
+export interface StrokeGraphPlacement {
+  graphId: string
+  /** x, y, width, height, z-index in board scene coordinates. */
+  placement: [number, number, number, number, number]
+}
+
 export interface HighlightStroke {
   id: string
   color: string
@@ -25,10 +32,11 @@ export interface HighlightStroke {
   /**
    * Set when the stroke was drawn **over a graph**.
    *
-   * Such a stroke's points are in that graph's *data* coordinates, and it is
+   * For a 2D graph the points are in its *data* coordinates, and the stroke is
    * rendered by the graph card rather than by the board overlay — which is what
    * makes a participant's highlight stay on the curve it was drawn on when the
-   * graph is panned or zoomed. Absent means scene coordinates, as before.
+   * graph is panned or zoomed. A 3D view stroke also carries a viewKey.
+   * Absent graphId means board-scene coordinates.
    *
    * The highlight channel is the right home for this: it is already permissioned
    * by `can_highlight`, already per-user, already broadcast, and already
@@ -36,6 +44,14 @@ export interface HighlightStroke {
    * quietly turn `can_highlight` into a write permission.
    */
   graphId?: string
+  aboveGraphs?: StrokeGraphPlacement[]
+  /** A normalized screen/view stroke attached to a 3D scene. */
+  viewKey?: string
+  /**
+   * Optional creation time retained for session payload compatibility.
+   * Layering uses aboveGraphs rather than timestamps.
+   */
+  createdAt?: number
 }
 
 export interface UserHighlightLayer {

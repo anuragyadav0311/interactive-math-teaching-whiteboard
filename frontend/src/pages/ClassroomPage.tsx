@@ -471,6 +471,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [highlightColor, setHighlightColor] = useState(HIGHLIGHT_COLORS[0].hex)
   const [showClassHighlights, setShowClassHighlights] = useState(true)
   const [highlightMap, setHighlightMap] = useState<HighlightLayerMap>({})
+  // Remote laser trails in board-scene coordinates (owner issue 21). Kept
+  // separate from highlight visibility: hiding others' highlights (C-16) never
+  // hides the shared pointer, which is a transient live signal.
+  const [remoteLaserTrails, setRemoteLaserTrails] = useState<import('../components/Whiteboard/laserCoordinates.ts').RemoteLaserTrail[]>([])
+  const hasRemoteLaser = remoteLaserTrails.length > 0
+  useEffect(() => {
+    if (!hasRemoteLaser) return
+    const timer = window.setInterval(() => {
+      setRemoteLaserTrails((current) => {
+        const live = current.filter((trail) => trail.points.some((point) => Date.now() - point.at < 1000))
+        return live.length === current.length ? current : live
+      })
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [hasRemoteLaser])
   const [equations, setEquations] = useState<EquationObject[]>([])
   const [isEquationEditorOpen, setIsEquationEditorOpen] = useState(false)
   const [editingEquation, setEditingEquation] = useState<EquationObject | null>(null)
@@ -749,6 +764,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const currentMember = room?.members.find((member) => member.userId === currentUser.id)
   const activeRoomCode = room?.roomCode ?? null
+  useEffect(() => { setRemoteLaserTrails([]) }, [activeRoomCode])
+  useEffect(() => {
+    if (connectionStatus !== 'connected') setRemoteLaserTrails([])
+  }, [connectionStatus])
   const isRoomActive = room?.active ?? false
   const myAdmissionStatus = currentMember?.admissionStatus ?? null
 
@@ -756,6 +775,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const canViewerWrite = isHostView || Boolean(currentMember?.permissions.canWrite)
   const canViewerHighlight =
     isHostView || (currentMember ? currentMember.permissions.canHighlight : true)
+  useEffect(() => {
+    if ((tool === 'laser' || tool === 'highlighter') && !canViewerHighlight ||
+        tool === 'eraser' && !canViewerHighlight && !canViewerWrite ||
+        !['select', 'hand', 'laser', 'highlighter', 'eraser'].includes(tool) && !canViewerWrite) setTool('select')
+  }, [tool, canViewerWrite, canViewerHighlight, setTool])
 
   // Durable lessons are host-only (`docs/lessons.md`). A participant never
   // enters this path: the gate is the same fact the server checks, so no control
@@ -1717,6 +1741,45 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'HIGHLIGHT_STROKE_ADD') {
+          const { userId, userName, stroke } = event.payload
+          setHighlightMap((prev) => {
+            const existing = prev[userId]?.strokes ?? []
+            const strokes = existing.some((item) => item.id === stroke.id)
+              ? existing.map((item) => (item.id === stroke.id ? stroke : item))
+              : [...existing, stroke]
+            return {
+              ...prev,
+              [userId]: {
+                userId,
+                userName: prev[userId]?.userName || userName,
+                strokes,
+              },
+            }
+          })
+          return
+        }
+
+        if (event.type === 'LASER_POINTS') {
+          // Transient, never persisted, never gated by showClassHighlights.
+          const { gestureId, points } = event.payload
+          const location = event.payload.space === 'board'
+            ? { space: 'board' as const }
+            : { space: event.payload.space, graphId: event.payload.graphId }
+          const key = `${event.senderId}:${gestureId}`
+          const now = Date.now()
+          setRemoteLaserTrails((prev) => {
+            const existing = prev.find((trail) => trail.key === key && trail.space === location.space &&
+              (trail.space === 'board' || (location.space !== 'board' && trail.graphId === location.graphId)))
+            const fresh = points.map(([x, y]) => ({ x, y, at: now }))
+            const merged = [...(existing?.points ?? []), ...fresh].slice(-240)
+            const next = prev.filter((trail) => trail.key !== key && trail.points.some((point) => now - point.at < 1000))
+            next.push({ ...location, key, points: merged })
+            return next.slice(-64)
+          })
+          return
+        }
+
         if (event.type === 'HIGHLIGHT_CLEAR_ALL') {
           setHighlightMap({})
           setScenePointers({})
@@ -1768,6 +1831,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'GRAPH_DELETED') {
           const { graphId, acknowledged, operationId } = event.payload
+          setHighlightMap((current) => Object.fromEntries(Object.entries(current).flatMap(([ownerId, layer]) => {
+            const strokes = layer.strokes.filter((stroke) => stroke.graphId !== graphId).map((stroke) =>
+              stroke.aboveGraphs ? { ...stroke, aboveGraphs: stroke.aboveGraphs.filter((entry) => entry.graphId !== graphId) } : stroke)
+            return strokes.length ? [[ownerId, { ...layer, strokes }]] : []
+          })))
+          setRemoteLaserTrails((current) => current.filter((trail) => trail.space === 'board' || trail.graphId !== graphId))
           // Nothing about a deleted graph may be sent again.
           deletedGraphIdsRef.current.add(graphId)
           lastServerGraphRef.current.delete(graphId)
@@ -1966,14 +2035,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (event.payload.userId && event.payload.canHighlight === false) {
             const prefix = event.payload.userId + ':'
             setScenePointers((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(prefix))))
+            setRemoteLaserTrails((current) => current.filter((trail) => !trail.key.startsWith(prefix)))
           }
           applyPermissionEvent(roomCode, event.payload)
           if (event.payload.revokeAll && !isHostView) {
             notify('The host turned off board editing for everyone else.')
           } else if (event.payload.userId === currentUser.id) {
-            if (event.payload.canHighlight === false) {
-              setTool('select')
-            }
             notify(
               event.payload.canWrite
                 ? 'The host granted you board write permission.'
@@ -2340,12 +2407,39 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
 
   const updateMyHighlights = (nextStrokes: HighlightStroke[]) => {
+    // Whole-list replacement is kept for erase/clear/undo paths that already
+    // resolved against the latest layer snapshot. New strokes use the
+    // operation-based addMyHighlightStroke below so concurrent quick strokes
+    // never overwrite each other (M8.S3 highlighter lifecycle).
+    const resolved = nextStrokes
     setHighlightMap((prev) => {
-      if (nextStrokes.length === 0) {
+      if (resolved.length === 0) {
         const next = { ...prev }
         delete next[currentUser.id]
         return next
       }
+      return {
+        ...prev,
+        [currentUser.id]: {
+          userId: currentUser.id,
+          userName: currentUser.name,
+          strokes: resolved,
+        },
+      }
+    })
+    if (isAuthenticated && wsClientRef.current) {
+      wsClientRef.current.sendHighlightUpdate(resolved)
+    }
+  }
+
+  /** Operation-based highlighter commit: upsert one stroke by id. */
+  const addMyHighlightStroke = (stroke: HighlightStroke) => {
+    setHighlightMap((prev) => {
+      const layer = prev[currentUser.id]
+      const existing = layer?.strokes ?? []
+      const nextStrokes = existing.some((item) => item.id === stroke.id)
+        ? existing.map((item) => (item.id === stroke.id ? stroke : item))
+        : [...existing, stroke]
       return {
         ...prev,
         [currentUser.id]: {
@@ -2356,12 +2450,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       }
     })
     if (isAuthenticated && wsClientRef.current) {
-      wsClientRef.current.sendHighlightUpdate(nextStrokes)
+      wsClientRef.current.sendHighlightStrokeAdd(stroke)
     }
   }
 
   const handleErasePeerStroke = (ownerId: string, strokeId: string) => {
-    if (!isHostView) return
+    if (!isHostView && (ownerId !== currentUser.id || !canViewerHighlight)) return
     setHighlightMap((prev) => {
       const layer = prev[ownerId]
       if (!layer) return prev
@@ -4104,6 +4198,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     } else if (next === 'eraser' && !canViewerWrite && !canViewerHighlight) {
       return
     }
+    if (!canViewerWrite && !['select', 'hand', 'laser', 'highlighter', 'eraser'].includes(next)) return
     setTool(next)
     if (next === 'select' || next === 'hand') noteTarget({ kind: 'board' })
   }
@@ -4260,7 +4355,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onRetrySync={handleRetrySync}
             excalidrawAPI={excalidrawAPI}
             currentUserId={currentUser.id}
-            isHighlightActive={tool === 'highlighter' && canViewerHighlight && attachment2D === 'board'}
+            isHighlightActive={tool === 'highlighter' && canViewerHighlight}
             eraseActive={tool === 'eraser' && (canViewerWrite || canViewerHighlight)}
             canEraseOthers={isHostView}
             onErasePeerStroke={handleErasePeerStroke}
@@ -4283,6 +4378,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             highlightMap={highlightMap}
             equations={equations}
             onUpdateMyHighlights={updateMyHighlights}
+            onAddMyHighlightStroke={addMyHighlightStroke}
+            onLaserGesture={(gesture) => {
+              if (!canViewerHighlight || tool !== 'laser') return
+              wsClientRef.current?.sendLaserPoints(gesture)
+            }}
+            remoteLaserTrails={remoteLaserTrails}
             onPreviewEquationMove={handlePreviewEquationMove}
             onCommitEquationUpdate={handleCommitEquationUpdate}
             onEditEquation={(eq) => {
@@ -4292,7 +4393,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onDeleteEquation={handleDeleteEquation}
             graphs={graphs}
             graphAnnotations={graphAnnotations}
-            scenePointers={showClassHighlights ? Object.values(scenePointers) : []}
+            scenePointers={Object.values(scenePointers)}
             onScenePointer={(pointer) => { if (canViewerHighlight) wsClientRef.current?.sendScenePointer(pointer) }}
             onAddGraphAnnotation={handleAddGraphAnnotation}
             onEraseGraphAnnotation={handleEraseGraphAnnotation}

@@ -6,6 +6,7 @@ import type { SceneCamera } from '../graph3d/spec.ts'
 import { isGraphDataAnnotation, isScene3DSpec, type AnyGraphAnnotation, type AnyGraphSpec } from '../types/graph.ts'
 import { compositeEquations } from './equationRaster.ts'
 import { compositeGraphs, unsupportedGraphs } from './graphRaster.ts'
+import { boardStrokeFromElement } from '../graph/boardStrokes.ts'
 import { intersect, nativeBounds, planExportContent, type SceneRect } from './exportContent.ts'
 import { compositeScenes3D } from './scene3dRaster.ts'
 import {
@@ -344,6 +345,7 @@ export async function exportLessonToPdf(
 
   const annotations = input.graphAnnotations ?? []
   const flat = annotations.filter(isGraphDataAnnotation)
+  const boardStrokes = nativeElements.map(boardStrokeFromElement).filter((stroke) => stroke !== null)
   const spatial = annotations.filter((mark) => !isGraphDataAnnotation(mark))
   let graphsIncluded = 0
   let graphsSkipped = 0
@@ -362,7 +364,7 @@ export async function exportLessonToPdf(
       graphsSkipped += result.failed.length
       annotationsUnavailable += result.unavailableMarks
     } else {
-      const result = await compositeGraphs(sceneCanvas, [graph], toRaster, rasterScale, flat)
+      const result = await compositeGraphs(sceneCanvas, [graph], toRaster, rasterScale, flat, boardStrokes)
       graphsIncluded += result.drawn.length
       graphsSkipped += result.failed.length
     }

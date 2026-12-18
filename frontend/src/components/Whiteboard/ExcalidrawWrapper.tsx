@@ -1,9 +1,9 @@
 import type { ScenePointer } from '../../graph3d/annotations3d.ts'
-import type { BoardStroke } from '../../graph/boardStrokes.ts'
+import { boardStrokeFromElement, graphPlacements, type BoardStroke } from '../../graph/boardStrokes.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
 import type { SceneConstruction } from '../../graph3d/constructions.ts'
-import { Excalidraw, MainMenu, getSceneVersion } from '@excalidraw/excalidraw'
+import { Excalidraw, MainMenu, getSceneVersion, mutateElement, sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
@@ -28,7 +28,7 @@ import type {
 } from '../../types/graph.ts'
 import { CursorLayer } from './CursorLayer.tsx'
 import type { CursorMap } from '../../store/cursors.ts'
-import { BoardLaserOverlay } from './BoardLaserOverlay.tsx'
+import { BoardLaserOverlay, LaserCollaborationContext, type LaserGestureBatch, type RemoteLaserTrail } from './BoardLaserOverlay.tsx'
 import { HighlightOverlay } from './HighlightOverlay.tsx'
 import type { SceneElements } from './whiteboardSync.ts'
 
@@ -127,6 +127,12 @@ interface ExcalidrawWrapperProps {
   onResolveGraphConflict: (id: string) => void
   onDismissGraphConflict: (id: string) => void
   onUpdateMyHighlights: (nextStrokes: HighlightStroke[]) => void
+  /** Operation-based highlighter commit (M8.S3, race-safe). */
+  onAddMyHighlightStroke?: (stroke: HighlightStroke) => void
+  /** Shared transient laser batch in board-scene coordinates (owner issue 21). */
+  onLaserGesture?: (gesture: LaserGestureBatch) => void
+  /** Remote laser trails, in board-scene coordinates with arrival times. */
+  remoteLaserTrails?: RemoteLaserTrail[]
   onPreviewEquationMove: (id: string, x: number, y: number) => void
   onCommitEquationUpdate: (
     id: string,
@@ -241,6 +247,9 @@ export default function ExcalidrawWrapper({
   onResolveGraphConflict,
   onDismissGraphConflict,
   onUpdateMyHighlights,
+  onAddMyHighlightStroke,
+  onLaserGesture,
+  remoteLaserTrails,
   onPreviewEquationMove,
   onCommitEquationUpdate,
   onEditEquation,
@@ -391,6 +400,21 @@ export default function ExcalidrawWrapper({
     }
   }, [inspector.request?.key, excalidrawAPI, onNativeSelection])
 
+  // Closing an open inspector/palette with Escape must not also reach
+  // Excalidraw's Escape handler, which resets the native tool to Selection and
+  // would silently change the participant's selected tool (M8.S3).
+  useEffect(() => {
+    if (!inspector.request) return
+    const guard = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      inspector.close()
+    }
+    window.addEventListener('keydown', guard, true)
+    return () => window.removeEventListener('keydown', guard, true)
+  }, [inspector.request, inspector.close])
+
   if (lastMirroredToolRef.current !== tool) {
     lastMirroredToolRef.current = tool
     // Excalidraw reports `activeTool` during the very commit that renders the
@@ -457,13 +481,51 @@ export default function ExcalidrawWrapper({
 
   const showEmptyHint = !hasContent && equations.length === 0 && graphs.length === 0 && !desync
 
+  // While the Highlighter is active Excalidraw is parked on Hand; the native
+  // radio therefore produces no change report. An explicit click on that Hand
+  // button is still a real user selection and must leave the Highlighter
+  // instead of being swallowed as an echo (M8.S3: one authoritative mode).
+  useEffect(() => {
+    const host = boardHostRef.current
+    if (!canEdit || tool !== 'highlighter' || !host) return
+    const onClick = (event: MouseEvent) => {
+      const target = event.target instanceof Element ? event.target : null
+      if (!target?.closest('.ToolIcon_type_hand, [data-testid="toolbar-hand"], label:has([data-testid="toolbar-hand"])')) return
+      excalidrawAPI?.setActiveTool({ type: 'hand' })
+      onSelectTool('hand')
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'h' || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('input, textarea, select, math-field, [contenteditable="true"], [role="textbox"], [role="dialog"]')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      onSelectTool('hand')
+    }
+    host.addEventListener('click', onClick, true)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      host.removeEventListener('click', onClick, true)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [canEdit, tool, excalidrawAPI, onSelectTool])
+
   const [inkFrame, setInkFrame] = useState<{ version: number; drawing: boolean; strokes: BoardStroke[] }>({
     version: -1, drawing: false, strokes: [],
   })
   const pointerMode = !canEdit && !viewModeEnabled
 
   return (
-    <div className={pointerMode ? 'whiteboard is-pointer-mode' : 'whiteboard'}
+    <LaserCollaborationContext.Provider value={{ remoteTrails: remoteLaserTrails, onGesturePoints: onLaserGesture }}>
+    <div
+      className={[
+        'whiteboard',
+        pointerMode ? 'is-pointer-mode' : '',
+        canEdit && tool === 'highlighter' ? 'native-tool-echo' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      data-active-tool={tool}
       onPointerDown={() => onNoteTarget({ kind: 'board' })}>
       {!canEdit && !isHighlightActive ? (
         <div className="board-readonly-banner" role="status">
@@ -561,6 +623,15 @@ export default function ExcalidrawWrapper({
             renderTopRightUI={(): ReactElement | null => (mathTools ?? null) as ReactElement | null}
             onChange={(elements, state) => {
               adoptNativeTool(state.activeTool.type)
+              // Assign placement intent only when a native stroke is being
+              // created locally. Existing/restored/received elements never
+              // acquire it merely because a graph happens to overlap them.
+              if (canEdit && state.newElement?.type === 'freedraw' &&
+                  !Array.isArray(state.newElement.customData?.boardGraphPlacements)) {
+                mutateElement(state.newElement, { customData: {
+                  ...state.newElement.customData, boardGraphPlacements: graphPlacements(graphs),
+                } })
+              }
               // One properties panel at a time: while a board element is
               // selected the app inspector steps aside for Excalidraw's own.
               // Only live, non-deleted selected elements count, so a deleted
@@ -591,23 +662,7 @@ export default function ExcalidrawWrapper({
               setInkFrame((previous) => previous.version === version && previous.drawing === drawing ? previous : {
                 version,
                 drawing,
-                strokes: elements.flatMap((element): BoardStroke[] => {
-                  if (element.type !== 'freedraw' || element.isDeleted || element.points.length === 0) return []
-                  const centreX = element.x + element.width / 2
-                  const centreY = element.y + element.height / 2
-                  const cos = Math.cos(element.angle)
-                  const sin = Math.sin(element.angle)
-                  return [{
-                    id: element.id,
-                    source: 'ink',
-                    points: element.points.map(([px, py]) => {
-                      const dx = element.x + px - centreX
-                      const dy = element.y + py - centreY
-                      return { x: centreX + dx * cos - dy * sin, y: centreY + dx * sin + dy * cos }
-                    }),
-                    color: element.strokeColor, width: element.strokeWidth, opacity: element.opacity / 100,
-                  }]
-                }),
+                strokes: elements.map(boardStrokeFromElement).filter((stroke) => stroke !== null),
               })
               if (elements.length > 0) setHasContent(true)
               // Include deleted elements: a deletion is a versioned tombstone
@@ -642,6 +697,37 @@ export default function ExcalidrawWrapper({
         <BoardLaserOverlay
           enabled={canUseLaser && !viewModeEnabled}
           active={canUseLaser && tool === 'laser'}
+          toScene={(clientX, clientY) => {
+            if (!excalidrawAPI) return null
+            const appState = excalidrawAPI.getAppState()
+            return viewportCoordsToSceneCoords(
+              { clientX, clientY },
+              {
+                zoom: appState.zoom,
+                offsetLeft: appState.offsetLeft,
+                offsetTop: appState.offsetTop,
+                scrollX: appState.scrollX,
+                scrollY: appState.scrollY,
+              },
+            )
+          }}
+          toViewport={(sceneX, sceneY) => {
+            if (!excalidrawAPI) return null
+            const appState = excalidrawAPI.getAppState()
+            const vp = sceneCoordsToViewportCoords(
+              { sceneX, sceneY },
+              {
+                zoom: appState.zoom,
+                offsetLeft: appState.offsetLeft,
+                offsetTop: appState.offsetTop,
+                scrollX: appState.scrollX,
+                scrollY: appState.scrollY,
+              },
+            )
+            return { x: vp.x - appState.offsetLeft, y: vp.y - appState.offsetTop }
+          }}
+          onGesturePoints={(gesture) => onLaserGesture?.(gesture)}
+          remoteTrails={remoteLaserTrails ?? []}
         />
         <HighlightOverlay
           excalidrawAPI={excalidrawAPI}
@@ -652,6 +738,8 @@ export default function ExcalidrawWrapper({
           activeColor={activeHighlightColor}
           highlightMap={highlightMap}
           onUpdateMyStrokes={onUpdateMyHighlights}
+          onAddMyStroke={onAddMyHighlightStroke}
+          graphPlacements={graphPlacements(graphs)}
           eraseActive={eraseActive}
           canEdit={canEdit}
           canEraseOthers={canEraseOthers}
@@ -697,6 +785,7 @@ export default function ExcalidrawWrapper({
           onEraseAnnotation={onEraseGraphAnnotation}
           annotationEditing={annotationEditing}
           onUpdateMyStrokes={onUpdateMyHighlights}
+          onAddMyStroke={onAddMyHighlightStroke}
           onSelect={onSelectGraph}
           onEdit={onEditGraph}
           onDelete={onDeleteGraph}
@@ -750,5 +839,6 @@ export default function ExcalidrawWrapper({
         />
       </div>
     </div>
+    </LaserCollaborationContext.Provider>
   )
 }

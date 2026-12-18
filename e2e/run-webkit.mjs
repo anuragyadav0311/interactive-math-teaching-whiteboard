@@ -179,15 +179,15 @@ async function main() {
       `${signature(before)} → ${signature(after)} after ${Math.min(attempts + 1, 3)} stroke(s)`,
     )
 
-    // Excalidraw's own island carries the writer's laser, and the mathematics
-    // rail deliberately adds none — a writer with two laser buttons is the
-    // duplicate affordance M8.P2 removed. (The rail's laser is for read-only
-    // pointer mode, where there is no native island.)
-    const railLaser = await page.locator('.math-toolbar button[aria-label="Laser pointer"]').count()
+    // The shared tool contract exposes the laser on the mathematics rail for
+    // writers and pointer-only participants. Its responsive overflow copy
+    // is hidden at this viewport, as is Excalidraw's native control.
+    const railLaser = await page.locator('.math-toolbar button[aria-label="Laser pointer"]:visible').count()
+    const nativeLaser = await page.locator('.excalidraw .ToolIcon__LaserPointer:visible, .excalidraw .dropdown-menu [data-testid="toolbar-laser"]:visible').count()
     report.check(
-      "the rail does not duplicate the writer's native laser",
-      railLaser === 0,
-      `${railLaser} rail laser control(s) for a writer`,
+      "the writer has one visible laser control",
+      railLaser === 1 && nativeLaser === 0,
+      `${railLaser} rail and ${nativeLaser} native visible laser controls`,
     )
 
     // --------------------------------------------------------- wheel / trackpad

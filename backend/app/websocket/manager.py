@@ -156,6 +156,10 @@ class RoomConnectionManager:
         # a record. Nothing here survives a process restart, and nothing is
         # written to the database.
         self._hands: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+        # Laser rate limiter: room_id -> user_id -> (window start, count). The
+        # laser is never stored, only relayed; this only bounds how fast one
+        # participant may relay batches.
+        self._laser_buckets: dict[str, dict[str, tuple[float, int]]] = defaultdict(dict)
 
     async def connect(self, room_id: str, user_id: str, websocket: WebSocket) -> None:
         """Register an already-accepted socket.
@@ -210,7 +214,10 @@ class RoomConnectionManager:
 
     def disconnect(self, room_id: str, user_id: str, websocket: WebSocket) -> bool:
         """Remove an admitted socket; return True if user has zero admitted sockets left."""
-        return self._remove_socket(self._rooms, room_id, user_id, websocket)
+        offline = self._remove_socket(self._rooms, room_id, user_id, websocket)
+        if offline:
+            self.forget_laser_bucket(room_id, user_id)
+        return offline
 
     def disconnect_waiting(
         self, room_id: str, user_id: str, websocket: WebSocket
@@ -405,6 +412,31 @@ class RoomConnectionManager:
         self._highlights[room_id][user_id] = entry
         return entry
 
+    def allow_laser_batch(
+        self,
+        room_id: str,
+        user_id: str,
+        *,
+        max_events: int = 40,
+        window_seconds: float = 1.0,
+    ) -> bool:
+        """True when this participant may relay another laser batch now."""
+        now = time.monotonic()
+        bucket = self._laser_buckets[room_id].get(user_id)
+        if bucket is None or now - bucket[0] >= window_seconds:
+            self._laser_buckets[room_id][user_id] = (now, 1)
+            return True
+        _start, count = bucket
+        if count >= max_events:
+            return False
+        self._laser_buckets[room_id][user_id] = (bucket[0], count + 1)
+        return True
+
+    def forget_laser_bucket(self, room_id: str, user_id: str) -> None:
+        self._laser_buckets.get(room_id, {}).pop(user_id, None)
+        if room_id in self._laser_buckets and not self._laser_buckets[room_id]:
+            self._laser_buckets.pop(room_id, None)
+
     def clear_all_highlights(self, room_id: str) -> None:
         self._highlights.pop(room_id, None)
 
@@ -574,6 +606,17 @@ class RoomConnectionManager:
         if len(next_items) == len(items):
             return self._graph_revisions.get(room_id, 0)
         self._graphs[room_id] = next_items
+        # Graph-attached highlights end with their target. Board-space ink
+        # retains its geometry but no longer references a removed placement.
+        for owner_id, layer in self.get_highlights(room_id).items():
+            strokes = []
+            for stroke in layer["strokes"]:
+                if stroke.get("graphId") == graph_id:
+                    continue
+                if "aboveGraphs" in stroke:
+                    stroke = {**stroke, "aboveGraphs": [entry for entry in stroke["aboveGraphs"] if entry["graphId"] != graph_id]}
+                strokes.append(stroke)
+            self.set_user_highlights(room_id, owner_id, layer["userName"], strokes)
         self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
         self._remember_deletion(self._deleted_graph_ids, room_id, graph_id)
         if actor_id is not None:
@@ -856,6 +899,7 @@ class RoomConnectionManager:
         )
         self._annotation_operations.pop(room_id, None)
         self._highlights.pop(room_id, None)
+        self._laser_buckets.pop(room_id, None)
         return {
             "boardRevision": self._versions[room_id],
             "graphRevision": self._graph_revisions[room_id],
@@ -890,6 +934,7 @@ class RoomConnectionManager:
         self._removed_graph_annotations.pop(room_id, None)
         self._graph_annotation_revisions.pop(room_id, None)
         self._highlights.pop(room_id, None)
+        self._laser_buckets.pop(room_id, None)
         self._waiting.pop(room_id, None)
         self._hands.pop(room_id, None)
         # Mirrors a restart exactly, including the lifecycle memory and the

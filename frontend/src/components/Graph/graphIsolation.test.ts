@@ -324,7 +324,7 @@ describe('graph annotations', () => {
 
   it('drops the marks of a graph the room deleted', () => {
     const deleted = page.slice(page.indexOf("event.type === 'GRAPH_DELETED'"))
-    expect(deleted.slice(0, 700)).toContain('removeAnnotationsForGraph')
+    expect(deleted.slice(0, deleted.indexOf("if (event.type ===", 1))).toContain('removeAnnotationsForGraph')
   })
 
   it('takes back a mark the room refused', () => {
@@ -342,7 +342,7 @@ describe('Q4 pointer, permission and attachment contracts', () => {
   const sceneCard = read('components/Graph3D/Graph3DCard.tsx')
   const inspector = read('components/Classroom/ToolInspector.tsx')
 
-  it('gives highlight-only participants the eraser on 2D graphs and viewers none', () => {
+  it('gives highlight-only participants the eraser on 2D and 3D graphs and viewers none', () => {
     expect(
       graph2DInteraction({
         tool: 'eraser',
@@ -359,7 +359,7 @@ describe('Q4 pointer, permission and attachment contracts', () => {
         canHighlight: false,
       }).owner,
     ).toBe('none')
-    // 3D has only durable marks, so its eraser stays with writers.
+    // 3D view highlights are session strokes, and only durable erase needs write permission.
     expect(
       graph3DInteraction({
         tool: 'eraser',
@@ -368,7 +368,7 @@ describe('Q4 pointer, permission and attachment contracts', () => {
         canHighlight: true,
         hasVisibleSurface: true,
       }).owner,
-    ).toBe('none')
+    ).toBe('annotation')
     expect(
       graph3DInteraction({
         tool: 'eraser',

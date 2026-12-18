@@ -14,6 +14,7 @@ import { buildScene } from '../graph/scene.ts'
 import { buildConstructionOverlay, constructionsOf, describeConstruction } from '../graph/constructions.ts'
 import { annotationSvg } from './annotationRaster.ts'
 import { toLocal } from '../graph/annotations.ts'
+import { strokeAboveGraph, type BoardStroke } from '../graph/boardStrokes.ts'
 import { plotStatus } from '../graph/plotStatus.ts'
 import { sampleGraph } from '../graph/sampler.ts'
 import { validateExpression } from '../graph/spec.ts'
@@ -57,7 +58,7 @@ function formatParameter(value: number): string {
  * Pure: no DOM, no canvas. `scale` is applied by the caller's transform, so the
  * geometry is identical at every export resolution — only the rasteriser changes.
  */
-export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: readonly GraphAnnotation[] = []): string {
+export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: readonly GraphAnnotation[] = [], boardStrokes: readonly BoardStroke[] = []): string {
   const legend = spec.view.showLegend
     ? spec.definition.curves.filter((curve) => curve.visible)
     : []
@@ -149,6 +150,11 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
         `font-size="${label.size}" fill="${label.fill}" ` +
         `font-family="Helvetica, Arial, sans-serif">${escapeText(label.text)}</text>`,
     )
+  }
+  for (const stroke of boardStrokes) {
+    if (!strokeAboveGraph(stroke, spec)) continue
+    const d = stroke.points.map((point, index) => `${index ? 'L' : 'M'} ${point.x - spec.placement.x} ${point.y - spec.placement.y}`).join(' ')
+    parts.push(`<path d="${d}" fill="none" stroke="${escapeText(stroke.color)}" stroke-width="${stroke.width}" stroke-opacity="${stroke.opacity}" stroke-linecap="round" stroke-linejoin="round"/>`)
   }
   for (const mark of annotations) {
     if (mark.graphId !== spec.id) continue
@@ -334,6 +340,7 @@ export async function compositeGraphs(
   toRaster: (sceneX: number, sceneY: number) => { x: number; y: number },
   rasterScale: number,
   annotations: readonly GraphAnnotation[] = [],
+  boardStrokes: readonly BoardStroke[] = [],
 ): Promise<{ drawn: string[]; failed: string[] }> {
   const drawable = graphs.filter(isGraphSpec)
   if (drawable.length === 0) return { drawn: [], failed: [] }
@@ -353,7 +360,7 @@ export async function compositeGraphs(
       const w = Math.max(1, Math.ceil(width * scale))
       const h = Math.max(1, Math.ceil(height * scale))
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">` +
-        buildGraphGroup(spec, 'export-plot-clip', annotations) + '</svg>'
+        buildGraphGroup(spec, 'export-plot-clip', annotations, boardStrokes) + '</svg>'
       const image = await loadSvgImage(svg, w, h)
       context.save()
       try {

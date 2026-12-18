@@ -1,6 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { BoardLaserOverlay } from './Whiteboard/BoardLaserOverlay.tsx'
+import { DrawingToolsContext } from '../tools/useDrawingTools.ts'
+import { toolDefinition, type PrimaryTool } from '../tools/drawingTools.ts'
 
 /**
  * A full-viewport reading of one card.
@@ -15,16 +18,23 @@ export function ExpandedView({
   label,
   onClose,
   laser,
+  canWrite = false,
   children,
 }: {
   label: string
   onClose: () => void
   /** The laser trail lives above the lifted card, where the board one cannot reach. */
   laser?: { active: boolean; enabled: boolean }
+  canWrite?: boolean
   children: ReactNode
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
+  const drawing = useContext(DrawingToolsContext)
+  const tools: PrimaryTool[] = ['select', 'hand']
+  if (canWrite) tools.push('pen', 'line', 'arrow', 'rectangle', 'ellipse', 'text')
+  if (laser?.enabled) tools.push('laser', 'highlighter')
+  if (canWrite || laser?.enabled) tools.push('eraser')
 
   useEffect(() => {
     const previous = document.activeElement
@@ -47,6 +57,17 @@ export function ExpandedView({
     ).filter((element) => element.offsetParent !== null || element === document.activeElement)
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (drawing && !event.ctrlKey && !event.metaKey && !event.altKey &&
+        !(event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]'))) {
+      const shortcut: Record<string, PrimaryTool> = { k: 'laser', h: 'hand', v: 'select', p: 'pen', e: 'eraser' }
+      const next = shortcut[event.key.toLowerCase()]
+      if (next && tools.includes(next)) {
+        event.preventDefault()
+        event.stopPropagation()
+        drawing.setTool(next)
+        return
+      }
+    }
     if (event.key === 'Escape') {
       // The canvas clears a pinned inspection first and stops propagation while it
       // has one, so Escape here means "nothing pinned: close the view".
@@ -72,11 +93,15 @@ export function ExpandedView({
     }
   }
 
-  return (
-    <div className="expanded-view" role="dialog" aria-modal="true" aria-label={label}>
+  return createPortal(
+    <div className="expanded-view" role="dialog" aria-modal="true" aria-label={label} onPointerDown={(event) => event.stopPropagation()}>
       <div className="expanded-view-panel" ref={panelRef} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="expanded-view-bar">
           <h2>{label}</h2>
+          {drawing && <div className="expanded-view-tools" role="toolbar" aria-label="Expanded drawing tools">
+            {tools.map((tool) => <button key={tool} type="button" className="graph-mini-btn"
+              aria-pressed={drawing.tool === tool} onClick={() => drawing.setTool(tool)}>{toolDefinition(tool).label}</button>)}
+          </div>}
           <button
             type="button"
             className="graph-mini-btn"
@@ -92,6 +117,6 @@ export function ExpandedView({
           {laser ? <BoardLaserOverlay dialog enabled={laser.enabled} active={laser.active} /> : null}
         </div>
       </div>
-    </div>
+    </div>, document.body,
   )
 }

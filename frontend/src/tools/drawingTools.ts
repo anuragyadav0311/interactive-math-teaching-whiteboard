@@ -335,7 +335,7 @@ export function graph3DInteraction({
       : { owner: 'none', annotationTool: null, effectiveAttachment }
   }
   if (tool === 'eraser') {
-    return canWrite
+    return canWrite || canHighlight
       ? { owner: 'annotation', annotationTool: 'eraser', effectiveAttachment }
       : { owner: 'none', annotationTool: null, effectiveAttachment }
   }

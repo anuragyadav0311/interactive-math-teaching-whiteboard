@@ -11,9 +11,8 @@ Contract under test:
 * frames arriving faster than the pacing floor are dropped.
 """
 
-import time
-
 from fastapi.testclient import TestClient
+from pytest import MonkeyPatch
 
 from api_helpers import auth_headers, create_room, join_with_invite, register_account
 from ws_helpers import room_socket, receive_until_type as _receive_until_type, receive_json_within
@@ -107,8 +106,12 @@ def test_invalid_coordinates_are_rejected(client: TestClient) -> None:
             assert error["payload"]["code"] == "INVALID_PAYLOAD"
 
 
-def test_frames_faster_than_the_pacing_floor_are_dropped(client: TestClient) -> None:
+def test_frames_faster_than_the_pacing_floor_are_dropped(client: TestClient, monkeypatch: MonkeyPatch) -> None:
     owner, room, student = _setup_room(client, label="throttle")
+    # Exercise the real pacing comparison without assuming the database and
+    # TestClient can process two frames inside a 40 ms wall-clock window.
+    samples = iter([100.0, 100.01, 100.06])
+    monkeypatch.setattr("app.websocket.router._cursor_monotonic", lambda: next(samples))
 
     with room_socket(client, room["room_code"], owner["access_token"]) as owner_ws:
         _receive_until_type(owner_ws, "BOARD_SNAPSHOT")
@@ -123,7 +126,6 @@ def test_frames_faster_than_the_pacing_floor_are_dropped(client: TestClient) -> 
             student_ws.send_json(
                 {"type": "CURSOR_MOVE", "roomId": room["room_code"], "payload": {"x": 2, "y": 2}}
             )
-            time.sleep(0.06)
             student_ws.send_json(
                 {"type": "CURSOR_MOVE", "roomId": room["room_code"], "payload": {"x": 3, "y": 3}}
             )

@@ -24,6 +24,7 @@ import { IconMenu } from '../ui/IconMenu.tsx'
 import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
 import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import type { Attachment3D, PlotInputOwner, SceneAnnotationTool } from '../../tools/drawingTools.ts'
+import type { HighlightStroke } from '../../types/board.ts'
 
 /**
  * A 3D scene as a board object.
@@ -54,6 +55,11 @@ interface Graph3DCardProps {
   canHighlight: boolean
   annotations: readonly SceneAnnotation[]
   scenePointers: readonly ScenePointer[]
+  highlights: readonly { ownerId: string; stroke: HighlightStroke }[]
+  currentUserId: string
+  canEraseOthers: boolean
+  onAddHighlight?: (stroke: HighlightStroke) => void
+  onEraseHighlight?: (ownerId: string, strokeId: string) => void
   annotationEditing: AnnotationEditing
   onAddAnnotation: (draft: SceneAnnotationDraft) => void
   onEraseAnnotation: (id: string) => void
@@ -99,6 +105,7 @@ export function Graph3DCard({
   spec,
   selected,
   canWrite, canHighlight, annotations, scenePointers, annotationEditing,
+  highlights, currentUserId, canEraseOthers, onAddHighlight, onEraseHighlight,
   onAddAnnotation, onEraseAnnotation, onScenePointer,
   zoom,
   onSelect,
@@ -483,6 +490,8 @@ export function Graph3DCard({
               tool={tool} mode={attachment3D === 'surface' ? 'surface' : 'view'}
               color={annotationColor} width={annotationWidth}
               canWrite={canWrite} canHighlight={canHighlight} marks={annotations} pointers={scenePointers}
+              highlights={highlights} currentUserId={currentUserId} canEraseOthers={canEraseOthers}
+              onAddHighlight={onAddHighlight} onEraseHighlight={onEraseHighlight}
               editing={annotationEditing}
               onAdd={(draft) => { onNoteTarget?.(); onAddAnnotation(draft) }}
               onErase={onEraseAnnotation}
@@ -663,6 +672,7 @@ export function Graph3DCard({
       label="Expanded 3D graph"
       onClose={() => setExpanded(false)}
       laser={{ active: tool === 'laser', enabled: canHighlight }}
+      canWrite={canWrite}
     >
       {card}
     </ExpandedView>

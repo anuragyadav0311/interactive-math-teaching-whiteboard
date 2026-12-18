@@ -631,10 +631,10 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
         return exposed.length === 0 && highlight?.getAttribute('aria-pressed') === 'true'
       })()`))
     await drag(viewer, 0.64, 0.66, 0.81, 0.75)
-    const temporary = (kind) => `${element(`[data-scene-pointer="${kind}"]`)}?.getTotalLength() > 10`
-    await viewer.waitFor(temporary('highlight'), { label: 'rendered temporary highlight geometry' })
+    const temporaryHighlight = `${element('[data-view-highlight]')}?.getTotalLength() > 10`
+    await viewer.waitFor(temporaryHighlight, { label: 'rendered session highlight geometry' })
     report.check('view-space highlights do not appear at another camera angle',
-      !await host.evaluate(temporary('highlight')))
+      !await host.evaluate(temporaryHighlight))
     await button(host, 'Share 3D camera', card)
     await viewer.waitFor(`${element(card)}?.dataset.graph3dView === 'top' &&
       ${element(card)}?.dataset.graph3dProjection === 'orthographic'`, { label: 'a shared camera aligns participant annotations' })
@@ -653,13 +653,24 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
         subtree: true, childList: true, attributes: true, attributeFilter: ['d'],
       })
     })()`)
+    await host.evaluate(`(() => {
+      window.__remoteLaserSeen = false
+      window.__remoteLaserObserver?.disconnect?.()
+      window.__remoteLaserObserver = new MutationObserver(() => {
+        const line = document.querySelector('.board-laser-overlay [data-remote-laser]')
+        if (line?.getTotalLength() > 10) window.__remoteLaserSeen = true
+      })
+      window.__remoteLaserObserver.observe(document.body, {
+        subtree: true, childList: true, attributes: true, attributeFilter: ['d'],
+      })
+    })()`)
     await button(viewer, 'Laser pointer', toolbar)
     await drag(viewer, 0.63, 0.69, 0.82, 0.81)
     // The sender paints its own trail in the one view-space overlay; the peer
     // receives the normalised pointer through the socket and draws it in the
     // scene. Both are transient and neither is stored.
     await viewer.waitFor('window.__laserSeen === true', { label: 'the laser trail over the 3D viewport' })
-    await host.waitFor(temporary('laser'), { label: 'the same camera receives the live laser' })
+    await host.waitFor('window.__remoteLaserSeen === true', { label: 'the same camera receives the rendered live laser' })
     await viewer.waitFor(`(() => {
       const line = document.querySelector('.board-laser-overlay [data-laser-trail]')
       return !line || (line.getAttribute('d') || '').length === 0
@@ -677,6 +688,16 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     // and the layer live before the touch begins.
     await viewer.waitFor(`document.querySelector('[data-active-tool]')?.getAttribute('data-active-tool') === 'pen'`,
       { label: 'the pen stays armed after the grant' })
+    const grip = await viewer.waitFor(`(() => {
+      const node = document.querySelector('${card} .graph-drag-handle')
+      if (!node || node.disabled) return false
+      const rect = node.getBoundingClientRect()
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2
+      return document.elementFromPoint(x, y)?.closest('.graph-drag-handle') === node ? { x, y } : false
+    })()`, { label: 'the granted writer can select the 3D card handle' })
+    await viewer.click(grip.x, grip.y)
+    await viewer.waitFor(`${element(card)}?.classList.contains('is-selected')`, { label: 'the 3D graph is selected for attachment settings' })
+    await clickAttachment(viewer, 'Draw over graph')
     await viewer.waitFor(`${element(layer)}?.classList.contains('is-active')`,
       { label: 'the participant can draw on the 3D plot' })
     // Touch emulation flips `(pointer: coarse)`, which re-lays the classroom out
@@ -695,6 +716,25 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
       return Boolean(node) && node.classList.contains('is-active') &&
         node.getBoundingClientRect().height > 0
     })()`, { label: 'the layer is live in the touch layout' })
+    // A live layer can still be between its coarse-pointer layout and the
+    // viewport resize observer. The view key includes the viewport aspect,
+    // so a resize during a gesture correctly cancels it. Wait for both layout
+    // and SVG geometry to settle before measuring the trusted touch drag.
+    await viewer.evaluate(`(async () => {
+      let previous = '', stable = 0
+      const deadline = performance.now() + 5000
+      while (performance.now() < deadline) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        const node = ${element(layer)}
+        if (!node?.classList.contains('is-active')) { stable = 0; continue }
+        const rect = node.getBoundingClientRect()
+        const key = JSON.stringify([rect.x, rect.y, rect.width, rect.height, node.getAttribute('viewBox')])
+        stable = key === previous ? stable + 1 : 0
+        if (stable >= 5) return true
+        previous = key
+      }
+      throw new Error('The touch annotation viewport did not settle')
+    })()`)
     const touchFrom = await point(viewer, 0.55, 0.75)
     const touchTo = await point(viewer, 0.68, 0.84)
     await viewer.evaluate(`(() => {
@@ -704,14 +744,20 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
         type: event.type,
         pointerType: event.pointerType,
         onLayer: Boolean(event.target instanceof Element && event.target.closest('.scene-annotation-layer')),
-        trusted: event.isTrusted,
+        trusted: event.isTrusted, x: event.clientX, y: event.clientY,
+        viewBox: node.getAttribute('viewBox'),
       })
       for (const type of ['pointerdown', 'pointermove', 'pointerup']) node.addEventListener(type, record, true)
       return true
     })()`)
     await viewer.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchFrom] })
-    await viewer.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [touchTo] })
-    await viewer.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [touchTo] })
+    for (let step = 1; step <= 5; step += 1) {
+      await viewer.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
+        x: touchFrom.x + (touchTo.x - touchFrom.x) * step / 5,
+        y: touchFrom.y + (touchTo.y - touchFrom.y) * step / 5,
+      }] })
+    }
+    await viewer.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     // A dropped gesture and a lost mutation are different defects; the hosted runs
     // only ever showed one opaque timeout, so name the delivered events first.
     await viewer.waitFor(`(() => {
@@ -720,7 +766,12 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
         seen.some((event) => event.type === 'pointerup' && event.pointerType === 'touch')
     })()`, { label: 'the touch reaches the 3D layer as real touch pointer events' })
     await viewer.waitFor(`document.querySelectorAll(${JSON.stringify(screen)}).length === 2`,
-      { label: 'the participant’s own stroke exists before emulation drops' })
+      { label: 'the participant’s own stroke exists before emulation drops' }).catch(async (error) => {
+      const evidence = await viewer.evaluate(`JSON.stringify({ events: window.__sceneTouch,
+        tool: document.querySelector('[data-active-tool]')?.dataset.activeTool,
+        marks: [...document.querySelectorAll('[data-scene-annotation]')].map((node) => node.dataset.coordinateSpace) })`)
+      throw new Error(`${error.message}; ${evidence}`)
+    })
     await viewer.send('Emulation.setTouchEmulationEnabled', { enabled: false, maxTouchPoints: 1 })
     // Creation and publication are separate claims. A host-side count on its own
     // cannot tell a dropped touch gesture from a lost graph mutation; the hosted

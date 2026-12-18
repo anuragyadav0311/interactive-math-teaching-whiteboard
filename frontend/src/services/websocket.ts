@@ -1,4 +1,5 @@
 import type { ScenePointer } from '../graph3d/annotations3d.ts'
+import type { LaserGestureBatch } from '../components/Whiteboard/laserCoordinates.ts'
 import type { Scene3DSpec, SceneCamera } from '../graph3d/spec.ts'
 import type {
   EquationObject,
@@ -162,6 +163,17 @@ export interface HighlightUpdateEvent {
   }
 }
 
+export interface HighlightStrokeAddEvent {
+  type: 'HIGHLIGHT_STROKE_ADD'
+  roomId: string
+  senderId: string
+  payload: {
+    userId: string
+    userName: string
+    stroke: HighlightStroke
+  }
+}
+
 export interface HighlightRemoveEvent {
   type: 'HIGHLIGHT_REMOVE'
   roomId: string
@@ -208,6 +220,17 @@ export interface CursorUpdateEvent {
     x: number
     y: number
   }
+}
+
+/**
+ * Shared transient laser (owner issue 21). Points are board-scene coordinates;
+ * the author is always the server-verified senderId, never payload fields.
+ */
+export interface LaserPointsEvent {
+  type: 'LASER_POINTS'
+  roomId: string
+  senderId: string
+  payload: LaserGestureBatch
 }
 
 export interface MeetingEndedEvent {
@@ -430,8 +453,10 @@ export type ClassroomSocketEvent =
   | PermissionChangedEvent
   | { type: 'SCENE_POINTER'; roomId: string; senderId: string; payload: ScenePointer }
   | HighlightUpdateEvent
+  | HighlightStrokeAddEvent
   | HighlightRemoveEvent
   | HighlightClearAllEvent
+  | LaserPointsEvent
   | HandStateEvent
   | CursorUpdateEvent
   | MeetingEndedEvent
@@ -640,6 +665,25 @@ export class ClassroomWebSocketClient {
       type: 'HIGHLIGHT_UPDATE',
       roomId: this.roomCode,
       payload: { strokes },
+    })
+  }
+
+  /** Operation-based add/upsert of one stroke (M8.S3, race-safe). */
+  sendHighlightStrokeAdd(stroke: HighlightStroke): void {
+    this.send({
+      type: 'HIGHLIGHT_STROKE_ADD',
+      roomId: this.roomCode,
+      payload: { stroke },
+    })
+  }
+
+  /** Bounded transient laser batch in board-scene coordinates. */
+  sendLaserPoints(gesture: LaserGestureBatch): void {
+    if (!this.ready || this.socket?.readyState !== WebSocket.OPEN) return
+    this.send({
+      type: 'LASER_POINTS',
+      roomId: this.roomCode,
+      payload: gesture,
     })
   }
 

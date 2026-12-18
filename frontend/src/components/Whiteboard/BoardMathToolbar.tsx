@@ -131,6 +131,19 @@ export function BoardMathToolbar({
     </button>
   ) : null
 
+  const navigation = !canWrite ? (
+    <>
+      <button type="button" className="math-toolbar-btn" aria-label="Select" aria-pressed={tool === 'select'}
+        onClick={(event) => { closeDetails(event); onSelectTool('select') }}>
+        <Icon name="cursor" /><span className="math-toolbar-btn-label">Select</span>
+      </button>
+      <button type="button" className="math-toolbar-btn" aria-label="Hand" aria-pressed={tool === 'hand'}
+        onClick={(event) => { closeDetails(event); onSelectTool('hand') }}>
+        <Icon name="hand" /><span className="math-toolbar-btn-label">Hand</span>
+      </button>
+    </>
+  ) : null
+
   const eraser =
     !canWrite && canHighlight ? (
       <button
@@ -255,6 +268,7 @@ export function BoardMathToolbar({
       data-toolbar="math"
     >
       <div className="math-toolbar-inline">
+        {navigation}
         {laser}
         {highlighter}
         {eraser}
@@ -279,6 +293,7 @@ export function BoardMathToolbar({
         </summary>
         <div className="math-toolbar-popover" role="group" aria-label="Mathematics tools">
           <span className="math-toolbar-popover-label">Drawing</span>
+          {navigation}
           {laser}
           {highlighter}
           {eraser}

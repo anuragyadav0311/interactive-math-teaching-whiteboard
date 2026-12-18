@@ -8,6 +8,7 @@ import {
   unsupportedGraphs,
 } from './graphRaster.ts'
 import { createCurve, createGraphSpec } from '../graph/spec.ts'
+import { graphPlacements, type BoardStroke } from '../graph/boardStrokes.ts'
 import type { AnyGraphSpec, GraphConstruction, GraphSpec } from '../types/graph.ts'
 
 // `exportLesson.ts` pulls in the board renderer for its bounds helper; the graph
@@ -18,6 +19,19 @@ vi.mock('@excalidraw/excalidraw', () => ({
 }))
 
 const { resolveExportTarget } = await import('./exportLesson.ts')
+
+it('prints only native strokes deliberately drawn over the matching graph placement', () => {
+  const graph = createGraphSpec({ placement: { x: 100, y: 100, width: 400, height: 320 } })
+  const stroke: BoardStroke = { id: 'board-ink', source: 'ink', color: '#ba1234', width: 3, opacity: 1,
+    points: [{ x: 90, y: 200 }, { x: 450, y: 200 }], aboveGraphs: graphPlacements([graph]) }
+  const mark = { id: 'graph-mark', graphId: graph.id, schemaVersion: 1 as const, authorId: 'host', authorName: 'Host', createdAt: '2026-01-01T00:00:00Z', kind: 'pen' as const, color: '#ba4321', width: 3,
+    points: [[0, 0], [1, 1]] as [number, number][] }
+  const group = buildGraphGroup(graph, 'board-clip', [mark], [stroke])
+  expect(group).toContain('stroke="#ba1234"')
+  expect(group.indexOf('stroke="#ba1234"')).toBeLessThan(group.indexOf('stroke="#ba4321"'))
+  expect(buildGraphGroup({ ...graph, placement: { ...graph.placement, x: 150 } }, 'board-clip', [], [stroke])).not.toContain('#ba1234')
+  expect(buildGraphGroup(graph, 'board-clip', [], [{ ...stroke, aboveGraphs: undefined }])).not.toContain('#ba1234')
+})
 
 /**
  * Graph content in the PDF.

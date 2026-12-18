@@ -1,4 +1,5 @@
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
+import { appendHighlightPoint, intersectedGraphPlacements, MAX_HIGHLIGHT_POINTS } from '../../graph/boardStrokes.ts'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ANNOTATION_LIMITS,
@@ -14,7 +15,7 @@ import {
   type LocalPoint,
 } from '../../graph/annotations.ts'
 import type { AnnotationDraft, AnnotationKind, GraphAnnotation, GraphView } from '../../types/graph.ts'
-import type { HighlightStroke } from '../../types/board.ts'
+import type { HighlightStroke, StrokeGraphPlacement } from '../../types/board.ts'
 
 /**
  * Every tool a teacher can hold over a graph.
@@ -58,6 +59,7 @@ interface GraphAnnotationLayerProps {
   isHighlightActive: boolean
   canEraseOthers?: boolean
   onErasePeerStroke?: (ownerId: string, strokeId: string) => void
+  currentUserId?: string
   tool: AnnotationTool
   color: string
   strokeWidth: number
@@ -70,7 +72,10 @@ interface GraphAnnotationLayerProps {
   onEditMark: (before: GraphAnnotation, draft: AnnotationDraft) => void
   canManage: (mark: GraphAnnotation) => boolean
   onUpdateMyStrokes: (strokes: HighlightStroke[]) => void
+  /** Operation-based highlighter commit (M8.S3, race-safe). */
+  onAddMyStroke?: (stroke: HighlightStroke) => void
   boardStrokes: readonly BoardStroke[]
+  graphPlacements?: StrokeGraphPlacement[]
   boardProjection?: BoardProjection
 }
 
@@ -109,6 +114,7 @@ export function GraphAnnotationLayer({
   isHighlightActive,
   canEraseOthers = false,
   onErasePeerStroke,
+  currentUserId,
   tool,
   color,
   strokeWidth,
@@ -120,7 +126,9 @@ export function GraphAnnotationLayer({
   onEditMark,
   canManage,
   onUpdateMyStrokes,
+  onAddMyStroke,
   boardStrokes,
+  graphPlacements = [],
   boardProjection,
 }: GraphAnnotationLayerProps) {
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -132,6 +140,7 @@ export function GraphAnnotationLayer({
     erased: Set<string>
     erasedOwn: Set<string>
     erasedPeers: Set<string>
+    placements: StrokeGraphPlacement[]
     move?: { mark: GraphAnnotation; start: LocalPoint }
   } | null>(null)
   const [pendingText, setPendingText] = useState<{ at: LocalPoint; value: string } | null>(null)
@@ -158,16 +167,20 @@ export function GraphAnnotationLayer({
   const drawing = (canAnnotate || highlighting || laserCapture || erasing) && (!ephemeral || canHighlight)
 
   useEffect(() => {
-    const pointerId = active.current?.id
-    active.current = null
-    draftRef.current = null
-    setDraft(null)
-    setGestureDraft(null)
-    setMoved(null)
-    setPendingText(null)
-    if (pointerId !== undefined && svgRef.current?.hasPointerCapture(pointerId)) {
-      svgRef.current.releasePointerCapture(pointerId)
+    const cancel = () => {
+      const pointerId = active.current?.id
+      active.current = null
+      draftRef.current = null
+      setDraft(null)
+      setMoved(null)
+      setPendingText(null)
+      if (pointerId !== undefined && svgRef.current?.hasPointerCapture(pointerId)) {
+        svgRef.current.releasePointerCapture(pointerId)
+      }
     }
+    cancel()
+    window.addEventListener('blur', cancel)
+    return () => window.removeEventListener('blur', cancel)
   }, [drawing, effectiveTool, canAnnotate, canHighlight])
   const size = { width, height }
   const projectable = canProject(view)
@@ -241,7 +254,8 @@ export function GraphAnnotationLayer({
     )
     if (ownHits.length > 0) {
       ownHits.forEach((stroke) => gesture.erasedOwn.add(stroke.id))
-      onUpdateMyStrokes(myStrokes.filter((stroke) => !gesture.erasedOwn.has(stroke.id)))
+      if (onErasePeerStroke && currentUserId) ownHits.forEach((stroke) => onErasePeerStroke(currentUserId, stroke.id))
+      else onUpdateMyStrokes(myStrokes.filter((stroke) => !gesture.erasedOwn.has(stroke.id)))
     }
     if (canEraseOthers && onErasePeerStroke) {
       for (const peer of peerStrokes) {
@@ -277,6 +291,7 @@ export function GraphAnnotationLayer({
       erased: new Set(),
       erasedOwn: new Set(),
       erasedPeers: new Set(),
+      placements: graphPlacements,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
 
@@ -315,9 +330,8 @@ export function GraphAnnotationLayer({
     if (pending.kind === 'pen' || pending.kind === 'highlight') {
       const last = pending.points[pending.points.length - 1]
       if (last && Math.hypot(point.x - last.x, point.y - last.y) < 1.5) return
-      const keep = pending.points.length < ANNOTATION_LIMITS.maxPointsPerStroke
-        ? pending.points : pending.points.slice(0, -1)
-      setGestureDraft({ ...pending, points: [...keep, point] })
+      const appended = appendHighlightPoint(pending.points, point, 1.5, MAX_HIGHLIGHT_POINTS)
+      if (appended !== pending.points) setGestureDraft({ ...pending, points: appended })
     } else {
       setGestureDraft({ ...pending, points: [pending.points[0], point] })
     }
@@ -343,9 +357,9 @@ export function GraphAnnotationLayer({
     if (!pending) return
     const { kind } = pending
     const points = kind === 'pen' || kind === 'highlight'
-      ? [...pending.points, end] : [pending.points[0], end]
+      ? appendHighlightPoint(pending.points, end, 0.5, MAX_HIGHLIGHT_POINTS) : [pending.points[0], end]
     if (kind === 'highlight') {
-      const samples = points.slice(0, ANNOTATION_LIMITS.maxPointsPerStroke)
+      const samples = points.slice(0, MAX_HIGHLIGHT_POINTS)
       const rect = svgRef.current?.getBoundingClientRect()
       // Crossing strokes use board coordinates from end to end. Fully contained
       // strokes stay attached to the plot's mathematical data.
@@ -353,9 +367,18 @@ export function GraphAnnotationLayer({
       const dataPoints = crosses
         ? samples.map(({ x, y }) => boardProjection.toScene(rect.left + x * scale, rect.top + y * scale))
         : samples.map((point) => toData(point, view, size))
-      onUpdateMyStrokes([...myStrokes, {
-        id: newAnnotationId(), color, width: 14, points: dataPoints, ...(crosses ? {} : { graphId }),
-      }])
+      const stroke: HighlightStroke = {
+        id: newAnnotationId(), color, width: 14, points: dataPoints, createdAt: Date.now(),
+        ...(crosses ? { aboveGraphs: intersectedGraphPlacements(dataPoints, gesture.placements) } : { graphId }),
+      }
+      if (onAddMyStroke) {
+        onAddMyStroke(stroke)
+        return
+      }
+      const replaced = myStrokes.some((item) => item.id === stroke.id)
+      onUpdateMyStrokes(replaced
+        ? myStrokes.map((item) => (item.id === stroke.id ? stroke : item))
+        : [...myStrokes, stroke])
       return
     }
     if (canAnnotate) commit(points, kind)
@@ -377,6 +400,9 @@ export function GraphAnnotationLayer({
     <>
       <svg
         ref={svgRef}
+        data-laser-space="graph-data"
+        data-laser-graph-id={graphId}
+        data-laser-view={[view.xMin, view.xMax, view.yMin, view.yMax].join(',')}
         className={`graph-annotation-svg${drawing ? ' is-drawing' : ''}${selecting && !drawing ? ' is-selecting' : ''}`}
         viewBox={`0 0 ${Math.max(1, width)} ${Math.max(1, height)}`}
         preserveAspectRatio="none"
@@ -460,9 +486,10 @@ export function GraphAnnotationLayer({
           )
         })}
 
-        {peerStrokes.map(({ userName, stroke }) => (
+        {peerStrokes.map(({ userId, userName, stroke }) => (
           <path
-            key={stroke.id}
+            key={`${userId}:${stroke.id}`}
+            data-highlight-stroke-id={stroke.id}
             d={strokePath(stroke, view, size)}
             fill="none"
             stroke={stroke.color}
@@ -477,6 +504,7 @@ export function GraphAnnotationLayer({
         {myStrokes.map((stroke) => (
           <path
             key={stroke.id}
+            data-highlight-stroke-id={stroke.id}
             d={strokePath(stroke, view, size)}
             fill="none"
             stroke={stroke.color}

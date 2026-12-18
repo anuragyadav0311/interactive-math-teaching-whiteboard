@@ -101,7 +101,7 @@ describe('the laser rides on the laser/highlighting permission', () => {
     )
     expect(page).toContain('canEdit={canViewerWrite}')
     expect(wrapper).toContain("const pointerMode = !canEdit && !viewModeEnabled")
-    expect(wrapper).toContain("'whiteboard is-pointer-mode'")
+    expect(wrapper).toContain("pointerMode ? 'is-pointer-mode' : ''")
     expect(read('App.css')).toMatch(/\.whiteboard\.is-pointer-mode \.App-toolbar-container/)
   })
 

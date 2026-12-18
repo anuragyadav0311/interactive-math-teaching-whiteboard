@@ -3,6 +3,8 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { laserGestureTarget } from './laserTrail.ts'
+import { appendHighlightPoint, graphPlacements, strokeAboveGraph, MAX_HIGHLIGHT_POINTS } from '../../graph/boardStrokes.ts'
+import { createGraphSpec } from '../../graph/spec.ts'
 
 /**
  * Regression guards for the M5 highlight-surface fix.
@@ -200,5 +202,87 @@ describe('the laser never starts on a control', () => {
   it('never starts outside the host it paints on', () => {
     expect(laserGestureTarget(stubTarget('.graph-canvas-svg'), { contains: () => false })).toBe(false)
     expect(laserGestureTarget(null, host)).toBe(false)
+  })
+})
+
+describe('M8.S3 highlighter geometry', () => {
+  it('preserves start, bends and live head when a long stroke hits the point cap', () => {
+    let points: { x: number; y: number }[] = [{ x: 0, y: 0 }]
+    for (let index = 1; index <= 160; index += 1) {
+      points = appendHighlightPoint(
+        points,
+        { x: index, y: Math.round(Math.sin(index / 5) * 10) },
+        0.5,
+        100,
+      )
+    }
+    expect(points.length).toBeLessThanOrEqual(100)
+    expect(points[0]).toEqual({ x: 0, y: 0 })
+    // The tail is the real, latest point — not a repeatedly overwritten one.
+    expect(points[points.length - 1].x).toBe(160)
+    expect(points[80].x).toBeGreaterThan(0)
+  })
+
+  it('drops duplicate pointer samples closer than the minimum distance', () => {
+    const first = [{ x: 0, y: 0 }]
+    const same = appendHighlightPoint(first, { x: 0.5, y: 0 }, 2)
+    expect(same).toBe(first)
+  })
+
+  it('never exceeds the server point cap for a stroke', () => {
+    let points: { x: number; y: number }[] = [{ x: 0, y: 0 }]
+    for (let index = 1; index <= MAX_HIGHLIGHT_POINTS + 300; index += 1) {
+      points = appendHighlightPoint(points, { x: index * 3, y: index % 7 }, 1)
+    }
+    expect(points.length).toBe(MAX_HIGHLIGHT_POINTS)
+    expect(points[0]).toEqual({ x: 0, y: 0 })
+    expect(points.at(-1)?.x).toBe((MAX_HIGHLIGHT_POINTS + 300) * 3)
+  })
+})
+
+describe('M8.S3 tool-state, laser and layering wiring', () => {
+  it('keeps the blank-board highlighter independent of graph attachment', () => {
+    const classroom = read('pages/ClassroomPage.tsx')
+    expect(classroom).toContain("isHighlightActive={tool === 'highlighter' && canViewerHighlight}")
+    expect(classroom).not.toContain("isHighlightActive={tool === 'highlighter' && canViewerHighlight && attachment2D")
+  })
+
+  it('marks the parked native Hand echo instead of showing a second selected tool', () => {
+    const wrapper = read('components/Whiteboard/ExcalidrawWrapper.tsx')
+    expect(wrapper).toContain("canEdit && tool === 'highlighter' ? 'native-tool-echo' : ''")
+    expect(wrapper).toContain('data-active-tool={tool}')
+    const css = read('App.css')
+    expect(css).toContain('.whiteboard.native-tool-echo .excalidraw .ToolIcon .ToolIcon_type_radio:checked')
+  })
+
+  it('commits highlighter strokes by operation instead of a stale whole list', () => {
+    const overlay = read('components/Whiteboard/HighlightOverlay.tsx')
+    expect(overlay).not.toContain('slice(0, 499)')
+    expect(overlay).toContain('onAddMyStroke')
+    const classroom = read('pages/ClassroomPage.tsx')
+    expect(classroom).toContain('sendHighlightStrokeAdd(stroke)')
+  })
+
+  it('relays and renders remote laser trails independently of hide-others', () => {
+    const classroom = read('pages/ClassroomPage.tsx')
+    expect(classroom).toContain("event.type === 'LASER_POINTS'")
+    expect(classroom).toContain('remoteLaserTrails={remoteLaserTrails}')
+    expect(classroom).not.toContain('scenePointers={showClassHighlights ?')
+    const laser = read('components/Whiteboard/BoardLaserOverlay.tsx')
+    expect(laser).toContain('data-remote-laser')
+    expect(laser).toContain('onGesturePoints')
+    expect(laser).toContain('MAX_BATCH_POINTS')
+  })
+
+  it('projects only stroke geometry deliberately drawn at the current graph placement', () => {
+    const graph = createGraphSpec({ placement: { x: 100, y: 100, width: 360, height: 280, zIndex: 1 } })
+    const points = [{ x: 90, y: 200 }, { x: 500, y: 210 }]
+    const stroke = { points, aboveGraphs: graphPlacements([graph]) }
+    expect(strokeAboveGraph({ points }, graph)).toBe(false)
+    expect(strokeAboveGraph(stroke, graph)).toBe(true)
+    expect(strokeAboveGraph(stroke, { ...graph, placement: { ...graph.placement, x: 101 } })).toBe(false)
+    expect(strokeAboveGraph(stroke, { ...graph, view: { ...graph.view, xMin: -50 } })).toBe(true)
+    expect(strokeAboveGraph(stroke, { ...graph, id: 'unrelated' })).toBe(false)
+    expect(strokeAboveGraph({ ...stroke, points: [{ x: 0, y: 0 }] }, graph)).toBe(false)
   })
 })

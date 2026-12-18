@@ -3713,6 +3713,21 @@ body .welcome-screen-decor-hint {
   display: none;
 }
 
+/* M8.S3: the custom Highlighter is implemented by parking Excalidraw's active
+   tool on Hand. That programmatic echo is internal and must not read as a
+   second selected tool in the native toolbar: strip the checked styling from
+   the parked Hand button while the Highlighter owns the gesture. */
+.whiteboard.native-tool-echo .excalidraw .ToolIcon .ToolIcon_type_radio:checked + .ToolIcon__icon,
+.whiteboard.native-tool-echo .excalidraw .ToolIcon.fillable .ToolIcon_type_radio:checked + .ToolIcon__icon {
+  background: transparent;
+  --icon-fill-color: unset;
+}
+
+.whiteboard.native-tool-echo .excalidraw .ToolIcon .ToolIcon_type_radio:checked + .ToolIcon__icon svg,
+.whiteboard.native-tool-echo .excalidraw .ToolIcon.fillable .ToolIcon_type_radio:checked + .ToolIcon__icon svg {
+  color: unset;
+}
+
 /* The rail lives in Excalidraw's top-right UI slot, which must still be
    reachable for highlight-only participants. */
 .whiteboard.is-pointer-mode .App-menu_top {
@@ -6183,6 +6198,7 @@ body .welcome-screen-decor-hint {
   position: fixed;
   inset: 0;
   z-index: var(--z-overlay, 2000);
+  pointer-events: auto;
   background: rgba(15, 23, 42, 0.62);
   display: grid;
   place-items: center;
@@ -6213,6 +6229,18 @@ body .welcome-screen-decor-hint {
 .expanded-view-bar h2 {
   margin: 0;
   font-size: 1rem;
+}
+
+.expanded-view-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+
+.expanded-view-tools button[aria-pressed="true"] {
+  background: var(--surface-selected, #dbeafe);
+  color: var(--text-strong);
 }
 
 .expanded-view-body {

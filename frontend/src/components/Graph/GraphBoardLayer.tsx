@@ -1,5 +1,5 @@
 import type { ScenePointer } from '../../graph3d/annotations3d.ts'
-import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
+import { graphPlacements, strokeAboveGraph, type BoardProjection, type BoardStroke } from '../../graph/boardStrokes.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { GraphConstruction } from '../../types/graph.ts'
 import { sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
@@ -57,6 +57,7 @@ interface GraphBoardLayerProps {
   onEraseAnnotation: (annotationId: string) => void
   annotationEditing: AnnotationEditing
   onUpdateMyStrokes: (strokes: HighlightStroke[]) => void
+  onAddMyStroke?: (stroke: HighlightStroke) => void
   canEraseOthers?: boolean
   onErasePeerStroke?: (ownerId: string, strokeId: string) => void
   onSelect: (id: string | null) => void
@@ -141,6 +142,7 @@ export function GraphBoardLayer({
   onEraseAnnotation,
   annotationEditing,
   onUpdateMyStrokes,
+  onAddMyStroke,
   canEraseOthers = false,
   onErasePeerStroke,
   onSelect,
@@ -214,11 +216,16 @@ export function GraphBoardLayer({
   const appState = excalidrawAPI ? excalidrawAPI.getAppState() : null
   const zoom = appState?.zoom?.value ?? 1
   const readableHighlights = Object.values(highlightMap).filter((layer) => layer.userId === currentUserId || showClassHighlights)
-  const boardStrokes: BoardStroke[] = [
+  const allBoardStrokes: BoardStroke[] = [
     ...boardInk,
     ...readableHighlights.flatMap((layer) => layer.strokes.filter((stroke) => !stroke.graphId)
       .map((stroke): BoardStroke => ({ ...stroke, opacity: 0.48, source: 'highlighter' }))),
   ]
+
+  const placements = graphPlacements(graphs)
+  const strokesAbove = (graph: GraphSpec): BoardStroke[] =>
+    allBoardStrokes.filter((stroke) => strokeAboveGraph(stroke, graph))
+
   const boardProjection: BoardProjection | undefined = appState ? {
     zoom, toScene: (clientX, clientY) => viewportCoordsToSceneCoords({ clientX, clientY }, appState),
   } : undefined
@@ -274,7 +281,12 @@ export function GraphBoardLayer({
             >
               <Graph3DCard
                 annotations={graphAnnotations.filter((mark) => !isGraphDataAnnotation(mark)).filter((mark) => mark.graphId === graph.id)}
-                scenePointers={scenePointers.filter((pointer) => pointer.sceneId === graph.id)}
+                scenePointers={scenePointers.filter((pointer) => pointer.sceneId === graph.id && (pointer.kind === 'laser' || showClassHighlights))}
+                highlights={readableHighlights.flatMap((layer) => layer.strokes.filter((stroke) => stroke.graphId === graph.id && stroke.viewKey).map((stroke) => ({ ownerId: layer.userId, stroke })))}
+                currentUserId={currentUserId}
+                canEraseOthers={canEraseOthers}
+                onAddHighlight={onAddMyStroke}
+                onEraseHighlight={onErasePeerStroke}
                 annotationEditing={annotationEditing}
                 tool={graph3DInteraction({
                   tool: tool ?? 'select',
@@ -402,13 +414,16 @@ export function GraphBoardLayer({
               canHighlight={canHighlight}
               canEraseOthers={canEraseOthers}
               onErasePeerStroke={onErasePeerStroke}
-              boardStrokes={boardStrokes}
+              currentUserId={currentUserId}
+              boardStrokes={strokesAbove(graph)}
+              graphPlacements={placements}
               boardProjection={boardProjection}
               boardDrawing={boardDrawing}
               onAddAnnotation={onAddAnnotation}
               onEraseAnnotation={onEraseAnnotation}
               annotationEditing={annotationEditing}
               onUpdateMyStrokes={(strokes) => updateStrokesFor(graph.id, strokes)}
+              onAddMyStroke={onAddMyStroke}
               onSelect={onSelect}
               onEdit={onEdit}
               onDelete={onDelete}

@@ -54,9 +54,11 @@ export type IconName =
   | 'palette'
   | 'people'
   | 'hand'
+  | 'cursor'
   | 'save'
 
 const ICONS: Record<IconName, ReactNode> = {
+  cursor: <path d="M5 3l13 10-6 1-3 6z" />,
   grip: (
     <>
       <circle cx="9" cy="6" r="1.1" fill="currentColor" stroke="none" />

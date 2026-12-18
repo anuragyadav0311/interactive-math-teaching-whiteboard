@@ -1,4 +1,5 @@
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
+import type { StrokeGraphPlacement } from '../../types/board.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import {
   useEffect,
@@ -63,13 +64,16 @@ interface GraphCardProps {
   canHighlight: boolean
   canEraseOthers?: boolean
   onErasePeerStroke?: (ownerId: string, strokeId: string) => void
+  currentUserId?: string
   boardStrokes?: readonly BoardStroke[]
+  graphPlacements?: StrokeGraphPlacement[]
   boardProjection?: BoardProjection
   boardDrawing?: boolean
   onAddAnnotation: (draft: AnnotationDraft) => void
   onEraseAnnotation: (annotationId: string) => void
   annotationEditing?: AnnotationEditing
   onUpdateMyStrokes: (strokes: HighlightStroke[]) => void
+  onAddMyStroke?: (stroke: HighlightStroke) => void
   onSelect: (id: string) => void
   onEdit: (id: string) => void
   onDelete: (id: string) => void
@@ -133,13 +137,16 @@ export function GraphCard({
   canHighlight,
   canEraseOthers = false,
   onErasePeerStroke,
+  currentUserId,
   boardStrokes = [],
+  graphPlacements = [],
   boardProjection,
   boardDrawing,
   onAddAnnotation,
   onEraseAnnotation,
   annotationEditing = NO_ANNOTATION_EDITING,
   onUpdateMyStrokes,
+  onAddMyStroke,
   onSelect,
   onEdit,
   onDelete,
@@ -759,6 +766,7 @@ export function GraphCard({
               canHighlight={canHighlight}
               canEraseOthers={canEraseOthers}
               onErasePeerStroke={onErasePeerStroke}
+              currentUserId={currentUserId}
               isHighlightActive={highlighting}
               tool={layerTool}
               color={annotationColor}
@@ -785,8 +793,10 @@ export function GraphCard({
               }}
               canManage={annotationEditing.canManage}
               onUpdateMyStrokes={onUpdateMyStrokes}
-              boardStrokes={boardStrokes}
-              boardProjection={boardProjection}
+              onAddMyStroke={onAddMyStroke}
+              boardStrokes={expanded ? [] : boardStrokes}
+              graphPlacements={graphPlacements}
+              boardProjection={expanded ? undefined : boardProjection}
             />
             <GraphBoundsHandles
               spec={spec}
@@ -849,6 +859,7 @@ export function GraphCard({
       label="Expanded graph"
       onClose={() => setExpanded(false)}
       laser={{ active: tool === 'laser', enabled: canHighlight }}
+      canWrite={canWrite}
     >
       {card}
     </ExpandedView>
