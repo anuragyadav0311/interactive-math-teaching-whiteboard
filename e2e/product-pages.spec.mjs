@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -42,8 +43,31 @@ async function inviteStatus(page, label) {
   await page.waitFor(`document.querySelector('${dialog} .invite-status strong')?.textContent === ${JSON.stringify(label)}`, { label })
 }
 
-async function link(page) {
-  return page.waitFor(`document.querySelector('${dialog} textarea')?.value`, { label: 'available invitation URL' })
+async function link(page, previous = null) {
+  return page.waitFor(`(() => {
+    const modal = document.querySelector('${dialog}')
+    const copy = [...(modal?.querySelectorAll('button') ?? [])]
+      .find((button) => button.textContent.trim() === 'Copy link')
+    const value = modal?.querySelector('textarea')?.value
+    return modal?.querySelector('.invite-status strong')?.textContent === 'Active' &&
+      copy && !copy.disabled && value && value !== ${JSON.stringify(previous)} ? value : false
+  })()`, { label: previous === null ? 'active, copyable invitation URL' : 'active, copyable replacement invitation URL' })
+}
+
+async function observeInvitationWrites(page, holdFirst = false) {
+  await page.evaluate(`(() => {
+    const fetchOriginal = window.fetch
+    window.invitationWrites = 0
+    window.fetch = async (...args) => {
+      const invitationWrite = String(args[0]).includes('/invitations') && ['POST','DELETE'].includes(args[1]?.method)
+      if (invitationWrite) window.invitationWrites += 1
+      const response = await fetchOriginal(...args)
+      if (${holdFirst} && invitationWrite && window.invitationWrites === 1) {
+        await new Promise((release) => { window.releaseInvitationResponse = release })
+      }
+      return response
+    }
+  })()`)
 }
 
 async function capture(page, directory, filename) {
@@ -134,21 +158,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     report.check('room creation, board save, duplication, reopening and dashboard filtering work', true)
 
     const originalRow = '.product-list-row:not(.saved-board-row)'
-    await host.evaluate(`(() => {
-      const fetchOriginal = window.fetch
-      window.invitationWrites = 0
-      window.fetch = async (...args) => {
-        const invitationWrite = String(args[0]).includes('/invitations') && ['POST','DELETE'].includes(args[1]?.method)
-        if (invitationWrite) {
-          window.invitationWrites += 1
-        }
-        const response = await fetchOriginal(...args)
-        if (invitationWrite && window.invitationWrites === 1) {
-          await new Promise((release) => { window.releaseInvitationResponse = release })
-        }
-        return response
-      }
-    })()`)
+    await observeInvitationWrites(host, true)
     const roomRow = `(() => [...document.querySelectorAll('${originalRow}')].find((row) =>
       row.querySelector('h3')?.textContent === ${JSON.stringify(ROOM)}))()`
     await host.waitFor(`Boolean(${roomRow})`)
@@ -189,18 +199,24 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
 
     await host.navigate(stack.webUrl + classroomPath)
     await host.waitFor(BOARD_READY, { label: 'original classroom following a reload' })
+    await observeInvitationWrites(host)
     await host.evaluate(PAGE_HELPERS)
     await host.waitFor(`document.querySelector('button[aria-label^="Invite people to"]') !== null`)
     await host.evaluate(`document.querySelector('button[aria-label^="Invite people to"]').click()`)
     await inviteStatus(host, 'Active')
-    report.check('classroom navigation reports a still-active but unrecoverable link',
-      await host.evaluate(`document.querySelector('${dialog}').textContent.includes('still works') &&
-        !document.querySelector('${dialog} textarea')`))
+    const recovered = await link(host)
+    report.check('classroom navigation recovers the same active, copyable invitation without rotating it',
+      recovered === original && await host.evaluate('window.invitationWrites === 0'))
     await click(host, 'Regenerate link', dialog + ' button')
     await host.waitFor(`document.querySelector('${dialog}').textContent.includes('Older invitation links will stop working')`)
+    report.check('regeneration waits for explicit confirmation and keeps the current link until confirmed',
+      await link(host) === recovered && await host.evaluate('window.invitationWrites === 0'))
     await click(host, 'Confirm regeneration', dialog + ' button')
-    const replacement = await link(host)
-    report.check('regeneration requires confirmation and issues a different link', replacement !== original)
+    // The old textarea remains mounted while the request is in flight. Wait
+    // for the confirmed status and enabled Copy control with the new URL.
+    const replacement = await link(host, recovered)
+    report.check('regeneration issues one different active link after confirmation',
+      replacement !== original && await host.evaluate('window.invitationWrites === 1'))
     await click(host, 'Done', dialog + ' button')
 
     await second.navigate(original)
@@ -215,11 +231,19 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await second.waitFor(`document.querySelector('main [role="alert"]')?.textContent.includes('invalid or has expired')`)
     report.check('sign-in returns to the invitation and the replaced link is rejected', true)
 
+    await second.navigate(replacement)
+    await pageIdentity(second, new URL(replacement).pathname, 'Join a room')
+    await click(second, 'Join Room', 'main button')
+    await second.waitFor(`location.pathname === ${JSON.stringify(classroomPath)} && (${BOARD_READY})`,
+      { label: 'the regenerated invitation opens the original classroom' })
+    report.check('the regenerated link is accepted through the join page', true)
+
     await second.navigate(stack.webUrl + '/dashboard')
     await pageIdentity(second, '/dashboard', 'Dashboard')
     await second.waitFor(`Boolean(${roomRow})`)
     await openRoomAction(second, 'Share invitation', { roomName: ROOM })
     await inviteStatus(second, 'Active')
+    report.check('a second authorized host context recovers the regenerated link', await link(second) === replacement)
     await click(second, 'Revoke link', dialog + ' button')
     await click(second, 'Confirm revoke', dialog + ' button')
     await inviteStatus(second, 'Revoked')
@@ -246,7 +270,8 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     const hash = createHash('sha256').update(new URL(expiring).pathname.split('/').at(-1)).digest('hex')
     const db = new DatabaseSync(join(stack.runDir, 'e2e.db'))
     try {
-      db.prepare("UPDATE room_invitations SET expires_at = datetime('now', '-1 minute') WHERE token_hash = ?").run(hash)
+      const result = db.prepare("UPDATE room_invitations SET expires_at = datetime('now', '-1 minute') WHERE token_hash = ?").run(hash)
+      assert.equal(Number(result.changes), 1, 'expiry fixture must update exactly the issued invitation')
     } finally {
       db.close()
     }
@@ -254,6 +279,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await openRoomAction(host, 'Share invitation', { roomName: ROOM })
     await inviteStatus(host, 'Expired')
     await second.navigate(expiring)
+    await pageIdentity(second, new URL(expiring).pathname, 'Join a room')
     await click(second, 'Join Room', 'main button')
     await second.waitFor(`document.querySelector('main [role="alert"]')?.textContent.includes('invalid or has expired')`)
     report.check('expired links lose Copy and are refused at room entry',
@@ -287,10 +313,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
                 const message = document.querySelector('${dialog} .invite-status strong')?.textContent
                 return message && message !== 'Checking link…' && message
               })()`)
-              if (state === 'Active') {
-                await click(host, 'Regenerate link', dialog + ' button')
-                await click(host, 'Confirm regeneration', dialog + ' button')
-              } else {
+              if (state !== 'Active') {
                 await click(host, 'Create link', dialog + ' button')
               }
               await link(host)

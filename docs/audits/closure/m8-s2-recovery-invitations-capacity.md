@@ -218,3 +218,63 @@ expanded. The changes keep existing host/writer/viewer membership checks intact:
 updates still pass membership and permission checks before merge/apply, and the
 load-test changes use only accepted synthetic member accounts and the ordinary
 authorized protocol.
+
+## 12. M8.S1–S3 hosted CI invitation follow-up
+
+**Status: Pending CI.** The handoff reported GitHub run `50286381519` for
+`fe529c7bd434e08f1db279ef4be0d90c08e67caf` passed five of six jobs, including
+PostgreSQL and fresh Docker startup. Browser job `155105282291` failed its
+product-page invitation checks. The run was not retrieved or dispatched in
+this follow-up.
+
+Three causes were found by comparing the UI, fixture and server contract:
+
+- The browser fixture expected the old active-but-unrecoverable link status after
+  classroom navigation. S2 requires the authorized host to recover the same
+  active URL without rotating it. `ShareRoomDialog` already retrieves it from
+  the host-only current-invitation endpoint. The fixture now asserts the same
+  copyable URL and zero invitation writes after navigation.
+- Immediately after confirmation the fixture returned the previous textarea's
+  value while regeneration was still pending. It now asserts that confirmation
+  precedes any write, waits for a different URL with Active status and an enabled
+  Copy control, and requires exactly one regeneration write. It also checks that
+  the replacement opens the original classroom and that the second authorized
+  host context retrieves that same replacement before revoking it.
+- The join page retained the legacy undotted token validation and the pasted-URL
+  extractor stopped at the first period. Both blocked the issued `invc1` format
+  before the server could return its expired/revoked-link response. The shared
+  `extractInviteToken` and `isInvitationToken` functions now preserve the complete
+  case-sensitive URL segment and accept the two supported formats. The form and
+  authenticated store use the same format check. Tests cover raw/pasted links,
+  legacy tokens, ordinary invalid input and the sign-in continuation. The
+  expiration fixture also requires exactly one expired invitation row and waits
+  for the join page before submitting. The rejection assertions are retained.
+
+The backend was unchanged. Static review confirms that host authorization,
+expected invitation versions, signature and hash matching, revocation,
+expiration, admission and email-domain checks remain server-side. Existing
+ordinary invitation, waiting-room and domain-policy functional tests were run.
+
+### Final local checks
+
+All temporary and cache paths were on the T7 checkout. Commands below use
+`rtk env TMPDIR="$scratch/tmp" XDG_CACHE_HOME="$scratch/cache" NPM_CONFIG_CACHE="$scratch/npm-cache"`
+as their common prefix, where `scratch` is
+`/Volumes/T7 Shield/interactive-math-teaching-whiteboard/docs/evidence/m8-s3/invitation-ci-followup`.
+The frontend commands ran in `frontend/`; the other commands ran at the repository root.
+
+| Command after common prefix | Result |
+| --- | --- |
+| `npm test` | PASS — 70 files, 1785 tests |
+| `npm run lint` | PASS — exit 0; existing warnings |
+| `npm run build` | PASS — TypeScript and production bundle; existing bundle-size warning |
+| `npx --no-install vitest run --config ../docs/audits/diagnostics/vitest.audit.config.ts` | PASS — 6 files, 55 tests |
+| `node docs/audits/m8-math-regressions.mjs` | PASS — 23 probes |
+| `PYTHONDONTWRITEBYTECODE=1 backend/.venv/bin/python -m pytest -q --db-engine=sqlite backend/tests/test_product_accounts_invitations.py backend/tests/test_room_domain_policy.py backend/tests/test_waiting_room.py --basetemp="$scratch/pytest" -o cache_dir="$scratch/pytest-cache"` | PASS — 29 tests |
+| `node --check e2e/product-pages.spec.mjs` | PASS — changed Browser fixture syntax |
+| `node e2e/run.mjs` | NOT RUN — this handoff excluded browser launch and managed browser checks |
+| Full backend SQLite/PostgreSQL, fresh Docker, `npm ci`, dependency drift | NOT RUN for this frontend-only follow-up; no credential access, installs or infrastructure changes |
+
+`rtk git diff --check` passed. Pending CI includes the actual rendered Browser
+job and the other hosted gates on the new commit. No push or workflow dispatch
+was performed; the existing review/CI workflow owns those actions.

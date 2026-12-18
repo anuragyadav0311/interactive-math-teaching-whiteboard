@@ -49,6 +49,7 @@ import {
   createUserId,
   extractInviteToken,
   generateRoomCode,
+  isInvitationToken,
   loadStoreState,
   normalizeRoomCode,
   normalizeRoomIdentifier,
@@ -389,7 +390,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
       // works on a local pseudo-code.
       if (isAuthenticated) {
         const token = extractInviteToken(input.roomCodeOrLink)
-        if (!token) {
+        if (!isInvitationToken(token)) {
           throw new ApiError(
             400,
             'Room codes and room addresses are not invitations. Open the host’s invitation link instead.',

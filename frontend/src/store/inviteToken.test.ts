@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
+import { loginPath, safeContinuation } from '../router/authJourney.ts'
+import { parseRoute } from '../router/routes.ts'
 import {
   buildInviteUrl,
   extractInviteToken,
+  isInvitationToken,
   inviteOriginNotice,
   normalizeRoomCode,
   normalizeRoomIdentifier,
   resolveInviteOrigin,
 } from './classroomStore.ts'
+
+// A syntactic fixture only; no signature is generated or used to join a room.
+const reusableFormat = 'invc1.26bfd8ec-4e5f-46b1-b6a2-08b07684e20c.1797609600.AbC123_xYz9-QabcdefghijklmnopqrstuvwxyZ123'
 
 /**
  * Invitation tokens are case-sensitive bearer credentials. The room code is a
@@ -34,6 +40,14 @@ describe('extractInviteToken', () => {
     expect(extractInviteToken('  /join/AbC123  ')).toBe('AbC123')
   })
 
+  it('preserves the complete reusable token from direct and pasted invitation links', () => {
+    for (const input of [reusableFormat, `/join/${reusableFormat}`, `https://classroom.example.edu/join/${reusableFormat}`]) {
+      const token = extractInviteToken(input)
+      expect(token).toBe(reusableFormat)
+      expect(isInvitationToken(token)).toBe(true)
+    }
+  })
+
   it('refuses room codes, UUIDs and classroom URLs as invitation credentials', () => {
     expect(extractInviteToken('MATH-401')).toBe('')
     expect(extractInviteToken('/classroom/MATH-401')).toBe('')
@@ -46,6 +60,33 @@ describe('invite links round-trip', () => {
   it('returns the same token that was placed in the link', () => {
     const token = 'AbC-123_xYz'
     expect(extractInviteToken(buildInviteUrl(token))).toBe(token)
+  })
+
+  it('round-trips a signed-format reusable invitation without losing any segments', () => {
+    expect(extractInviteToken(buildInviteUrl(reusableFormat))).toBe(reusableFormat)
+  })
+
+  it('preserves the reusable invitation through the signed-out continuation and join route', () => {
+    const origin = 'https://classroom.example.edu'
+    const path = `/join/${reusableFormat}`
+    const login = new URL(loginPath(path), origin)
+    const continuation = safeContinuation(login.searchParams.get('next'), '/dashboard', origin)
+    const route = parseRoute(continuation)
+    expect(route).toEqual({ name: 'join', roomId: reusableFormat })
+    expect(route.name === 'join' && isInvitationToken(extractInviteToken(route.roomId ?? ''))).toBe(true)
+  })
+})
+
+describe('invitation form token validation', () => {
+  it('accepts both issued formats without checking the signature locally', () => {
+    expect(isInvitationToken('AbC-123_xYz-9Q')).toBe(true)
+    expect(isInvitationToken(reusableFormat)).toBe(true)
+  })
+
+  it('rejects incomplete invitations and room references', () => {
+    for (const input of ['invc1', 'invc1.26bfd8ec-4e5f-46b1-b6a2-08b07684e20c', 'MATH-401', '/classroom/MATH-401', '/join/MATH-401', 'AbC123']) {
+      expect(isInvitationToken(extractInviteToken(input)), input).toBe(false)
+    }
   })
 })
 

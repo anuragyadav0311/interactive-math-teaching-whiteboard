@@ -140,6 +140,7 @@ describe('invite links survive sign-in', () => {
     expect(entry).toContain('if (!isAuthenticated)')
     expect(entry).toContain('loginPath(next)')
     expect(entry).toContain('extractInviteToken')
+    expect(entry).toContain('!isInvitationToken(token)')
     expect(entry).toContain('loginPath(invitationTarget)')
     expect(entry).not.toContain('signInFirst')
   })

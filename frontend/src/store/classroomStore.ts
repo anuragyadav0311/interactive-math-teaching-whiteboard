@@ -31,6 +31,8 @@ export function generateRoomCode(): string {
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const LEGACY_INVITATION_PATTERN = /^[A-Za-z0-9_-]{8,200}$/
+const REUSABLE_INVITATION_PATTERN = /^invc1\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.\d+\.[A-Za-z0-9_-]+$/
 
 export function normalizeRoomCode(input: string): string {
   const trimmed = input.trim()
@@ -74,8 +76,23 @@ export function isRoomReferenceNotInvitation(input: string): boolean {
 export function extractInviteToken(input: string): string {
   const trimmed = input.trim()
   if (!trimmed || isRoomReferenceNotInvitation(trimmed)) return ''
-  const urlMatch = trimmed.match(/\/join\/([A-Za-z0-9_-]+)/i)
-  return (urlMatch?.[1] ?? trimmed).trim()
+  if (!trimmed.startsWith('/') && !/^https?:\/\//i.test(trimmed)) return trimmed
+
+  try {
+    const url = new URL(trimmed, 'https://invitation.invalid')
+    const match = url.pathname.match(/^\/join\/([^/]+)\/?$/i)
+    if (!match) return ''
+    const token = decodeURIComponent(match[1])
+    return isRoomReferenceNotInvitation(token) ? '' : token
+  } catch {
+    return ''
+  }
+}
+
+/** Accept the two invitation formats issued by the backend. The backend checks validity. */
+export function isInvitationToken(token: string): boolean {
+  return token.length <= 200 && !isRoomReferenceNotInvitation(token) &&
+    (REUSABLE_INVITATION_PATTERN.test(token) || LEGACY_INVITATION_PATTERN.test(token))
 }
 
 export function resolveInviteOrigin(current: string, configured?: string): string {

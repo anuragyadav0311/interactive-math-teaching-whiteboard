@@ -5,7 +5,7 @@ import { loginPath } from '../router/authJourney.ts'
 import { navigateTo } from '../router/routes.ts'
 import { ROUTE_PATHS } from '../router/routePaths.ts'
 import { ApiError } from '../services/api.ts'
-import { extractInviteToken, isRoomReferenceNotInvitation } from '../store/classroomStore.ts'
+import { extractInviteToken, isInvitationToken, isRoomReferenceNotInvitation } from '../store/classroomStore.ts'
 import { parseDomainList } from '../store/joinPolicy.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 
@@ -55,7 +55,7 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
       return
     }
     const token = creating ? '' : extractInviteToken(cleaned)
-    if (!creating && !/^[A-Za-z0-9_-]{8,200}$/.test(token)) {
+    if (!creating && !isInvitationToken(token)) {
       setError('Paste the invitation link shared by the host.')
       setErrorKind('invitation')
       return
