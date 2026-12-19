@@ -19,6 +19,7 @@
 
 import { PageSession } from './lib/cdp.mjs'
 import { inkStats } from './lib/pixels.mjs'
+import { clickCardMenu, waitForConfirmedLesson } from './lib/pageHelpers.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
 
 async function newRoom(stack, token, name) {
@@ -99,18 +100,15 @@ async function add3DSurface(page) {
   await sleep(2_200)
 }
 
-const projectionLabel = (page) => page.evaluate(`(() => {
-  const b = Array.from(document.querySelectorAll('[data-graph3d-card] button'))
-    .find((x) => /^(Persp|Ortho)$/.test((x.textContent || '').trim()))
-  return b ? b.textContent.trim() : 'none'
-})()`)
+const projectionLabel = (page) => page.evaluate(`document.querySelector('[data-graph3d-card]')?.dataset.graph3dProjection || 'none'`)
 
-const toggleProjection = (page) => page.evaluate(`(() => {
-  const b = Array.from(document.querySelectorAll('[data-graph3d-card] button'))
-    .find((x) => /^(Persp|Ortho)$/.test((x.textContent || '').trim()))
-  if (b) b.click()
-  return Boolean(b)
-})()`)
+async function toggleProjection(page) {
+  await clickCardMenu(page, 'View properties')
+  const selector = '.workspace-object-properties button[aria-label="Switch to orthographic"]'
+  await page.waitFor(`document.querySelector(${JSON.stringify(selector)}) !== null`, { label: 'the 3D View projection control' })
+  await page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`)
+  await page.waitFor(`document.querySelector('[data-graph3d-card]')?.dataset.graph3dProjection === 'orthographic'`, { label: 'the actual rendered camera projection' })
+}
 
 export async function runNavigationSuite({ stack, report }) {
   const stamp = Date.now()
@@ -159,8 +157,8 @@ export async function runNavigationSuite({ stack, report }) {
       const orthoAfter = await inkStats(page, clip)
       report.check(
         'the card is actually in orthographic projection',
-        orthoLabel === 'Ortho',
-        `projection control reads "${orthoLabel}"`,
+        orthoLabel === 'orthographic',
+        `rendered camera projection is "${orthoLabel}"`,
       )
       report.check(
         'orthographic zoom changes the projected size',
@@ -425,6 +423,7 @@ export async function runNavigationSuite({ stack, report }) {
         const three = document.querySelector(${JSON.stringify(threeSelector)}).getBoundingClientRect()
         return { x: two.x - three.x, y: two.y - three.y }
       })()`)
+      await waitForConfirmedLesson(page, 'the moved graph placement is confirmed saved before reload')
       await page.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
       await page.waitFor('document.querySelector("[data-graph-id]") !== null', { label: 'the 2D card after reload' })
       await page.waitFor('document.querySelector("[data-graph3d-card]") !== null', { label: 'the 3D card after reload' })

@@ -174,6 +174,20 @@ try {
       for (const theme of ['light', 'dark']) {
         await setTheme(page, theme)
         await capture(page, engine, 'host', '2d-stacked', theme, 1440)
+        const contrast = await page.locator('.graph-math-empty').evaluate((element) => {
+          const luminance = (color) => {
+            const channels = color.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(Number).map((value) => {
+              const c = value / 255
+              return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+            })
+            return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
+          }
+          const fg = luminance(getComputedStyle(element).color)
+          const bg = luminance(getComputedStyle(element.closest('.workspace-inspector-frame')).backgroundColor)
+          return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)
+        })
+        assert.ok(contrast >= 4.5, `math inspector explanation contrast ${contrast}:1 in ${theme}`)
+        console.log(`PASS ${engine}/${theme} math inspector contrast ${contrast.toFixed(2)}:1`)
       }
       await createGraph(page, '3D scene')
       await page.locator('[data-laser-space="scene-view"]').waitFor()

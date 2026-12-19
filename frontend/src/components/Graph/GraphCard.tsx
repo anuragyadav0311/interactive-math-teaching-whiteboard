@@ -209,12 +209,12 @@ export function GraphCard({
   const mathOpen = inspectorOpen && inspectorTab === 'math'
   const previousSelection = useRef(false)
   useEffect(() => {
-    if (selected && !previousSelection.current) {
+    if (selected && !previousSelection.current && inspector.request?.key !== graphKey) {
       setInspectorTab('style')
       inspector.open({ key: graphKey, kind: 'graph-2d', title: summary })
     }
     previousSelection.current = selected
-  }, [selected, graphKey, summary, inspector.open])
+  }, [selected, graphKey, summary, inspector.open, inspector.request?.key])
   const setMathOpen = (next: boolean | ((open: boolean) => boolean)) => {
     const value = typeof next === 'function' ? next(mathOpen) : next
     if (value) {

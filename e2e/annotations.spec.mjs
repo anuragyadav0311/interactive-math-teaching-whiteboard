@@ -706,6 +706,8 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   await student.waitFor(`window.__g.annotations().some((mark) => mark.id === ${JSON.stringify(editedId)} &&
     mark.path === 'Edited and saved')`, { label: 'stored annotations after backend restart', timeoutMs: 25_000 })
   report.check('a participant sees the edited mark after a backend restart', true)
+  await teacher.waitFor(`document.querySelector('.sync-status-pill')?.textContent?.trim() === 'Live'`, { label: 'the host reconnects after backend restart' })
+  await waitForConfirmedLesson(teacher, 'the host lesson is confirmed before the second reload')
   await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await teacher.evaluate(HELPERS)
   await teacher.waitFor('window.__g.annotations().length > 0', { label: 'the host receives the stored graph and marks' })

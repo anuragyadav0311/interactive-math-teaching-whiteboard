@@ -1538,7 +1538,7 @@ body .welcome-screen-decor-hint {
 
 .whiteboard-canvas-host .excalidraw .main-menu-trigger {
   position: relative;
-  color: var(--ink);
+  color: var(--text);
 }
 
 /* M8.S4 — mathematics controls share the native tool group's layout through
@@ -5592,10 +5592,10 @@ body .welcome-screen-decor-hint {
   width: 100%;
   min-width: 0;
   padding: 3px 6px;
-  border: 1px solid var(--line-strong, #d4d8e1);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
-  background: #fff;
-  color: var(--ink, #1f2937);
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
   font-size: 11px;
 }
@@ -5746,12 +5746,12 @@ body .welcome-screen-decor-hint {
      why `.graph-card-body` does not clip its children. */
   max-height: none;
   padding: 10px 12px 12px;
-  border: 1px solid var(--line-strong, #d4d8e1);
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
   background: var(--surface, #ffffff);
   box-shadow: 0 12px 32px rgb(15 23 42 / 18%);
   font-size: 12px;
-  color: var(--ink, #1f2937);
+  color: var(--text);
 }
 
 /* Dock in the workspace inspector: the same controls, in flow under the tabs.
@@ -5784,7 +5784,7 @@ body .welcome-screen-decor-hint {
   font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--muted, #566074);
+  color: var(--text-muted);
 }
 
 .graph-math-add {
@@ -5796,7 +5796,7 @@ body .welcome-screen-decor-hint {
 
 .graph-math-empty {
   margin: 0 0 8px;
-  color: var(--muted, #566074);
+  color: var(--text-muted);
   line-height: 1.45;
 }
 
@@ -5814,7 +5814,7 @@ body .welcome-screen-decor-hint {
   align-items: center;
   gap: 4px;
   padding: 4px 0;
-  border-top: 1px solid var(--line, #e7eaf0);
+  border-top: 1px solid var(--border);
 }
 
 .graph-math-item.is-selected {
@@ -5853,17 +5853,17 @@ body .welcome-screen-decor-hint {
 }
 
 .graph-math-readout.is-warn {
-  color: #92400e;
+  color: var(--warn-ink);
 }
 
 .graph-math-readout.is-error {
-  color: #b91c1c;
+  color: var(--danger-ink);
 }
 
 .graph-math-detail {
   display: block;
   margin-top: 2px;
-  color: var(--muted, #566074);
+  color: var(--text-muted);
   font-size: 11px;
   overflow-wrap: anywhere;
 }
@@ -5872,14 +5872,14 @@ body .welcome-screen-decor-hint {
   display: grid;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--line, #e7eaf0);
+  border-top: 1px solid var(--border);
 }
 
 .graph-math-field {
   display: grid;
   gap: 3px;
   font-size: 11px;
-  color: var(--muted, #566074);
+  color: var(--text-muted);
 }
 
 .graph-math-field.is-inline {
@@ -5891,10 +5891,10 @@ body .welcome-screen-decor-hint {
 .graph-math-field select,
 .graph-math-field input[type='number'] {
   padding: 4px 6px;
-  border: 1px solid var(--line-strong, #d4d8e1);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
-  background: #fff;
-  color: var(--ink, #1f2937);
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
 }
 
@@ -5906,7 +5906,7 @@ body .welcome-screen-decor-hint {
 
 .graph-math-hint {
   grid-column: 1 / -1;
-  color: var(--muted, #566074);
+  color: var(--text-muted);
   font-size: 11px;
 }
 
@@ -5917,16 +5917,16 @@ body .welcome-screen-decor-hint {
   padding: 4px 10px 6px;
   list-style: none;
   font-size: 11px;
-  color: var(--muted, #566074);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .graph-construction-readouts .is-warn {
-  color: #92400e;
+  color: var(--warn-ink);
 }
 
 .graph-construction-readouts .is-error {
-  color: #b91c1c;
+  color: var(--danger-ink);
 }
 
 .graph-bounds-overlay {

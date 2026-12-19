@@ -17,7 +17,7 @@
  */
 
 import { PageSession } from './lib/cdp.mjs'
-import { PAGE_HELPERS } from './lib/pageHelpers.mjs'
+import { PAGE_HELPERS, waitForConfirmedLesson } from './lib/pageHelpers.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
 
 /**
@@ -119,6 +119,24 @@ async function waitForLessonWithout(stack, token, roomId, timeoutMs) {
   return false
 }
 
+// This one navigation intentionally takes the "leave anyway" path while the
+// stale tab holds a previous graph. Accept only a real beforeunload prompt,
+// just as the user would; do not wait for the deletion to become durable.
+async function navigateStaleTab(page, url) {
+  let confirm = Promise.resolve()
+  const unsubscribe = page.connection.on((message) => {
+    if (message.sessionId === page.sessionId && message.method === 'Page.javascriptDialogOpening' && message.params.type === 'beforeunload') {
+      confirm = page.send('Page.handleJavaScriptDialog', { accept: true })
+    }
+  })
+  try {
+    await page.navigate(url)
+    await confirm
+  } finally {
+    unsubscribe()
+  }
+}
+
 async function openTab(stack, token, roomCode) {  const page = await PageSession.create(stack.browser)
   await page.setViewport(1440, 900)
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RECORDER })
@@ -192,20 +210,20 @@ async function setParameter(page, target) {
   // M8.P2: the slider lives in the docked inspector's Math category, not on the
   // card, so open it from the card's Math tools button the first time.
   await page.evaluate(`(() => {
-    if (document.querySelector('.workspace-inspector input[type=range]')) return true
+    if (document.querySelector('.workspace-object-properties .graph-parameter-slider')) return true
     const button = document.querySelector('[data-graph-id] button[aria-label="Math tools"]')
     if (button) button.click()
     return true
   })()`)
   await page.waitFor(
-    'document.querySelector(".workspace-inspector input[type=range]") !== null',
+    'document.querySelector(".workspace-object-properties .graph-parameter-slider") !== null',
     { label: 'the parameter slider in the inspector' },
   )
-  // The dock slides in; measure the slider only once it has settled, or the
-  // press lands where the thumb was a frame ago.
-  await sleep(400)
+  await page.evaluate(`document.querySelector('.workspace-object-properties .graph-parameter-slider').scrollIntoView({ block: 'nearest' })`)
+  const writesBefore = await page.evaluate('window.__graphWrites()')
+  const valueBefore = await shownParameter(page)
   const slider = await page.evaluate(`(() => {
-    const node = document.querySelector('.workspace-inspector input[type=range]')
+    const node = document.querySelector('.workspace-object-properties .graph-parameter-slider')
     if (!node) return null
     const box = node.getBoundingClientRect()
     return {
@@ -213,15 +231,19 @@ async function setParameter(page, target) {
       min: Number(node.min), max: Number(node.max), value: Number(node.value),
     }
   })()`)
-  if (!slider) return 'no slider'
+  if (!slider || slider.w < 10 || slider.h < 1) throw new Error('The graph parameter slider has no usable geometry')
   const span = slider.max - slider.min || 1
   const from = slider.x + (slider.w * ((slider.value - slider.min) / span))
   const ratio = Math.min(1, Math.max(0, (target - slider.min) / span))
   const to = slider.x + slider.w * ratio
   const y = Math.round(slider.y + slider.h / 2)
+  const reachedSlider = await page.evaluate(`document.elementFromPoint(${Math.round(from)}, ${y})?.classList.contains('graph-parameter-slider')`)
+  if (!reachedSlider) throw new Error('The parameter slider is obscured at its actual pointer target')
   await page.drag({ x: Math.round(from), y }, { x: Math.round(to), y }, 12)
-  await sleep(500)
-  return shownParameter(page)
+  await page.waitFor(`window.__graphWrites() > ${writesBefore}`, { label: 'the real slider drag sends a graph mutation' })
+  const shown = await shownParameter(page)
+  if (!Number.isFinite(Number(shown)) || shown === valueBefore) throw new Error(`Parameter drag did not change a numeric value (${valueBefore} → ${shown})`)
+  return shown
 }
 
 const shownParameter = (page) =>
@@ -393,7 +415,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
       )
       report.check(
         'the rebase keeps the parameter edit',
-        (await shownParameter(tabB)) === rebasedValue && rebasedValue !== '1',
+        (await shownParameter(tabB)) === rebasedValue && Number.isFinite(Number(rebasedValue)) && rebasedValue !== '1',
         `second tab shows ${await shownParameter(tabB)} (edited to ${rebasedValue})`,
       )
       report.check(
@@ -435,7 +457,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
       )
       report.check(
         'the server copy is shown while the question is open',
-        (await shownParameter(tabB)) === serverValue,
+        Number.isFinite(Number(serverValue)) && (await shownParameter(tabB)) === serverValue,
         `board shows ${await shownParameter(tabB)} (server: ${serverValue})`,
       )
 
@@ -450,7 +472,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
 
       report.check(
         '"Use my version" applies the refused edit',
-        (await shownParameter(tabB)) === myValue,
+        Number.isFinite(Number(myValue)) && (await shownParameter(tabB)) === myValue,
         `board shows ${await shownParameter(tabB)} (mine was ${myValue})`,
       )
       report.check(
@@ -504,7 +526,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
 
       report.check(
         '"Keep theirs" keeps the server copy and clears the question',
-        (await shownParameter(tabB)) === keptValue && (await conflictBanners(tabB)).length === 0,
+        Number.isFinite(Number(keptValue)) && (await shownParameter(tabB)) === keptValue && (await conflictBanners(tabB)).length === 0,
         `board shows ${await shownParameter(tabB)} with ${(await conflictBanners(tabB)).length} strip(s)`,
       )
       report.check(
@@ -551,7 +573,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
       // room's tombstone is what must refuse it, so no card survives. Waiting
       // for the save instead would only test the save.
       await tabB.evaluate('window.__wsLog.length = 0')
-      await tabB.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
+      await navigateStaleTab(tabB, `${stack.webUrl}/classroom/${room.room_code}`)
       await tabB.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
         label: 'the reconnected board',
       })
@@ -587,6 +609,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
         durable,
         durable ? 'the stored lesson no longer lists the graph' : 'the saved lesson still lists it',
       )
+      await waitForConfirmedLesson(tabB, 'the ordinary post-deletion reload has a confirmed lesson')
       await tabB.evaluate('window.__wsLog.length = 0')
       await tabB.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
       await tabB.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
@@ -649,13 +672,16 @@ export async function runSyncRecoverySuite({ stack, report }) {
           .map((n) => n.textContent)
         return text.join(',')
       })()`)
-      const shared = await host.evaluate(`(() => {
-        const button = Array.from(document.querySelectorAll('[data-graph-id] button'))
-          .find((b) => /^Share (graph view|3D camera)/i.test(b.getAttribute('aria-label') || ''))
-        if (button) button.click()
-        return Boolean(button)
+      await host.evaluate(`(() => {
+        if (!document.querySelector('.workspace-object-properties [role="tablist"]')) {
+          document.querySelector('[data-graph-id] button[aria-label="Math tools"]')?.click()
+        }
       })()`)
-      await sleep(2_000)
+      await host.waitFor(`document.querySelector('.workspace-object-properties [role="tablist"]') !== null`, { label: 'graph properties categories' })
+      await host.evaluate(`window.__clickText('View', '.workspace-object-properties [role="tab"]')`)
+      await host.waitFor(`Array.from(document.querySelectorAll('.workspace-object-properties button')).some(b => b.textContent.trim() === 'Sync view with everyone')`, { label: 'the host View inspector exposes sync' })
+      const shared = await host.evaluate(`window.__clickText('Sync view with everyone', '.workspace-object-properties button')`)
+      await guest.waitFor(`Array.from(document.querySelectorAll('[data-graph-id] text')).map(n => n.textContent).join(',') === ${JSON.stringify(hostView)}`, { label: 'participant axes follow the shared graph view' })
       const guestView = await guest.evaluate(`(() => {
         const text = Array.from(document.querySelectorAll('[data-graph-id] text'))
           .map((n) => n.textContent)
@@ -665,7 +691,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
       report.check(
         'the host can share a graph window',
         shared === true,
-        shared ? 'Share view was offered and clicked' : 'no Share view control',
+        shared ? 'Sync view with everyone was offered and clicked in View' : 'no Sync view with everyone control',
       )
       report.check(
         'a shared window reaches the participant',

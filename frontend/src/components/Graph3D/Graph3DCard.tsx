@@ -191,12 +191,12 @@ export function Graph3DCard({
   const summary = summariseScene(spec)
   const previousSelection = useRef(false)
   useEffect(() => {
-    if (selected && !previousSelection.current) {
+    if (selected && !previousSelection.current && inspector.request?.key !== sceneKey) {
       setInspectorTab('view')
       inspector.open({ key: sceneKey, kind: 'graph-3d', title: summary })
     }
     previousSelection.current = selected
-  }, [selected, sceneKey, summary, inspector.open])
+  }, [selected, sceneKey, summary, inspector.open, inspector.request?.key])
 
   /**
    * A description of the mathematics, for anyone who cannot see the canvas.

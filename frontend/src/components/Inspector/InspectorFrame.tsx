@@ -53,7 +53,7 @@ export function InspectorFrame({
   }
 
   return (
-    <div className="workspace-inspector-frame">
+    <div className="workspace-inspector-frame" onPointerDown={(event) => event.stopPropagation()}>
       <header className="workspace-inspector-head">
         <div className="workspace-inspector-identity">
           <p className="workspace-inspector-kind">{kind}</p>
