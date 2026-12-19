@@ -13,6 +13,7 @@
  * defined against it.
  */
 
+import { cameraFovValid, cameraGeometryIssue, cameraVector } from './cameraGeometry.ts'
 import type { SceneCamera, SceneRange3 } from './spec.ts'
 import type { Vec3 } from './evaluate.ts'
 
@@ -54,6 +55,22 @@ function cross(a: Vec3, b: Vec3): Vec3 {
 
 export function cameraDistance(camera: SceneCamera): number {
   return length(subtract(camera.position, camera.target))
+}
+
+/** Keep local and historical camera poses renderable without changing saved data. */
+export function renderableCamera(candidate: SceneCamera, fallback = DEFAULT_CAMERA): SceneCamera {
+  if (!cameraVector(candidate.position) || !cameraVector(candidate.target)) return fallback
+  const up: SceneCamera['up'] = cameraVector(candidate.up) ? candidate.up : [0, 0, 0]
+  const problem = cameraGeometryIssue(candidate.position, candidate.target, up)
+  if (problem === 'distance') return fallback
+  const [dx, dy, dz] = candidate.position.map((item, axis) => Math.abs(item - candidate.target[axis]))
+  const repairedUp: SceneCamera['up'] = dx <= dy && dx <= dz ? [1, 0, 0] : dy <= dz ? [0, 1, 0] : [0, 0, 1]
+  return {
+    ...candidate,
+    up: problem ? repairedUp : up,
+    projection: candidate.projection === 'orthographic' ? 'orthographic' : 'perspective',
+    fov: cameraFovValid(candidate.fov) ? candidate.fov : fallback.fov,
+  }
 }
 
 /** Spherical coordinates of the camera around its target, with z as the pole. */

@@ -278,6 +278,7 @@ export function integrateSmoothly(
   b: number,
   tolerance: number,
   budget: Budget,
+  maxDepth = 40,
 ): number | null {
   if (!(b > a)) return 0
   const evaluateF = (x: number): number => {
@@ -313,9 +314,9 @@ export function integrateSmoothly(
     const left = simpson(x0, middle, y0, ylm, ym)
     const right = simpson(middle, x1, ym, yrm, y1)
     const refined = left + right
-    if (depth <= 0) return refined
     if (!Number.isFinite(refined)) return null
     if (Math.abs(refined - estimate) <= 15 * epsilon) return refined + (refined - estimate) / 15
+    if (depth <= 0 || middle <= x0 || middle >= x1) return null
     const leftValue = recurse(x0, middle, y0, ylm, ym, left, epsilon / 2, depth - 1)
     if (leftValue === null) return null
     const rightValue = recurse(middle, x1, ym, yrm, y1, right, epsilon / 2, depth - 1)
@@ -323,7 +324,9 @@ export function integrateSmoothly(
     return leftValue + rightValue
   }
 
-  const value = recurse(a, b, f0, fm, f1, whole, tolerance * (b - a), 24)
+  // Extra endpoint resolution accommodates sqrt-like finite derivatives. The
+  // independent evaluation cap still bounds total work.
+  const value = recurse(a, b, f0, fm, f1, whole, tolerance * (b - a), Math.max(0, Math.min(40, maxDepth)))
   if (value === null || !Number.isFinite(value)) return null
   return value
 }
@@ -380,17 +383,27 @@ export function integrate(fn: MathFunction, a: number, b: number): IntegralResul
   let signed = 0
   let geometric = 0
   for (const cell of plan.cells) {
-    const signedPart = integrateSmoothly(
-      (x) => evaluateMathFunction(fn, x), cell.a, cell.b, tolerance, budget,
-    )
-    const geometricPart = integrateSmoothly(
-      (x) => Math.abs(evaluateMathFunction(fn, x)), cell.a, cell.b, tolerance, budget,
-    )
+    const resolved = (f: (x: number) => number): number | null => {
+      const direct = integrateSmoothly(f, cell.a, cell.b, tolerance, budget)
+      if (direct !== null || budget.exhausted) return direct
+      if (!budget.spend() || !budget.spend() || ![f(cell.a), f(cell.b)].every(Number.isFinite)) return null
+      // A finite endpoint can still have an infinite derivative (sqrt is
+      // ordinary). A cosine change of variable has zero slope at both ends
+      // and smooths it without guessing a value for an undefined endpoint.
+      const width = cell.b - cell.a
+      return integrateSmoothly((t) => {
+        if (t === 0 || t === 1) return 0
+        return f(cell.a + width * Math.sin(Math.PI * t / 2) ** 2) *
+          (width * Math.PI / 2) * Math.sin(Math.PI * t)
+      }, 0, 1, tolerance * width, budget)
+    }
+    const signedPart = resolved(x => evaluateMathFunction(fn, x))
+    const geometricPart = resolved(x => Math.abs(evaluateMathFunction(fn, x)))
     if (signedPart === null || geometricPart === null || budget.exhausted) {
       return {
         status: 'unresolved', signed: null, geometric: null, tolerance,
         evaluations: budget.used, singularities, cancelled: false,
-        note: 'The integral was not resolved within the evaluation budget.',
+        note: 'The integral did not meet tolerance within the work and refinement limits.',
       }
     }
     signed += signedPart

@@ -148,3 +148,13 @@ and join screens keep their existing explicit copy. The roster keeps its empty s
 Admit/Decline. Participants never see the roster, the board, or host controls
 before admission — that gate is enforced server-side and was not touched.
 
+
+
+## S8 current controls
+
+The [feature inventory](current-feature-inventory.md) maps visible actions and
+keyboard families to their current permission and persistence behavior. Older
+milestone reports mentioning native Open/Reset or the former separate export
+footer are historical; the shipped board menu owns the current export and
+clear actions. Retrying a 3D view is a local renderer action, not a change to
+the collaborative graph.

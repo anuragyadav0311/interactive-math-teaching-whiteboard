@@ -186,6 +186,33 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
         run: node e2e/run.mjs
 
+  production-browser:
+    name: Production browser (FastAPI-served bundle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked backend dependencies
+        working-directory: backend
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --require-hashes -r requirements.lock
+      - name: Install locked frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Verify the built application with the production response CSP
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node e2e/s8-production.mjs
+
   dependency-drift:
     name: Dependency drift report (non-blocking)
     runs-on: ubuntu-latest

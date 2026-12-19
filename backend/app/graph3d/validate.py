@@ -21,6 +21,7 @@ from app.core import limits
 from app.graph3d import geometry
 from app.graph3d.evaluate import evaluate
 from app.graph3d.validation_math import is_affine_plane, proved_undefined
+from app.graph3d.camera import camera_geometry_issue
 from app.graph3d.schemas import (
     SCENE3D_SCHEMA_VERSION,
     SUPPORTED_SCENE_KINDS,
@@ -675,22 +676,26 @@ def validate_scene_spec(
                 path=_path(prefix, ("definition", "camera")),
             )
         )
-    elif camera.position == camera.target:
-        errors.append(
-            GraphError(
+    elif any(abs(n) > limits.GRAPH3D_MAX_ABS_COORDINATE for n in (*camera.position, *camera.target, *camera.up)):
+        errors.append(GraphError(
+            code="OUT_OF_RANGE",
+            message="Camera vectors exceed the supported coordinate range.",
+            path=_path(prefix, ("definition", "camera")),
+        ))
+    else:
+        issue = camera_geometry_issue(camera.position, camera.target, camera.up)
+        if issue == "distance":
+            errors.append(GraphError(
                 code="INVALID_CAMERA",
-                message="Camera position and target must differ.",
+                message="Camera position is too close to its target.",
                 path=_path(prefix, ("definition", "camera")),
-            )
-        )
-    elif camera.up == (0.0, 0.0, 0.0):
-        errors.append(
-            GraphError(
+            ))
+        elif issue == "up":
+            errors.append(GraphError(
                 code="INVALID_CAMERA",
-                message="Camera up vector cannot be zero.",
+                message="Camera up vector must be nonzero and not parallel to the view.",
                 path=_path(prefix, ("definition", "camera", "up")),
-            )
-        )
+            ))
 
     return errors
 

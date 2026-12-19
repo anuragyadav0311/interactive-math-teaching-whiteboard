@@ -14,6 +14,7 @@
  * missing every valid point cannot establish an empty mathematical domain.
  */
 
+import { cameraCoordinateOutOfRange, cameraFovValid, cameraGeometryIssue, cameraVector } from './cameraGeometry.ts'
 import { evaluateIn } from '../graph/expr.ts'
 import { ExpressionError } from '../graph/errors.ts'
 import { isAffinePlane, provedUndefined } from './validationMath.ts'
@@ -535,12 +536,17 @@ export function validateScene(raw: unknown): SceneValidationError[] {
 
   // --- camera -----------------------------------------------------------
   const camera = definition.camera
-  if (!camera || ![...camera.position, ...camera.target, ...camera.up].every(isFiniteNumber)) {
-    errors.push(problem('NOT_FINITE', 'Camera vectors must be finite.', `${base}.camera`))
-  } else if (camera.position.every((value, axis) => value === camera.target[axis])) {
-    errors.push(problem('INVALID_CAMERA', 'Camera position and target must differ.', `${base}.camera`))
-  } else if (camera.up.every((value) => value === 0)) {
-    errors.push(problem('INVALID_CAMERA', 'Camera up vector cannot be zero.', `${base}.camera.up`))
+  if (!camera || !cameraVector(camera.position) || !cameraVector(camera.target) || !cameraVector(camera.up)) {
+    errors.push(problem('NOT_FINITE', 'Camera vectors must be finite triples.', `${base}.camera`))
+  } else if ([camera.position, camera.target, camera.up].some(cameraCoordinateOutOfRange)) {
+    errors.push(problem('OUT_OF_RANGE', 'Camera vectors exceed the supported coordinate range.', `${base}.camera`))
+  } else {
+    const geometry = cameraGeometryIssue(camera.position, camera.target, camera.up)
+    if (geometry === 'distance') errors.push(problem('INVALID_CAMERA', 'Camera position is too close to its target.', `${base}.camera`))
+    if (geometry === 'up') errors.push(problem('INVALID_CAMERA', 'Camera up vector must be nonzero and not parallel to the view.', `${base}.camera.up`))
+    if (!cameraFovValid(camera.fov) || !['perspective', 'orthographic'].includes(camera.projection)) {
+      errors.push(problem('INVALID_CAMERA', 'Camera projection or field of view is outside the supported range (1° to 120°).', `${base}.camera`))
+    }
   }
 
   return errors

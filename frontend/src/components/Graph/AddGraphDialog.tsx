@@ -20,7 +20,7 @@ export function AddGraphDialog({ open, onChoose, onClose }: AddGraphDialogProps)
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const titleId = useId()
   const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
+  useEffect(() => { onCloseRef.current = onClose }, [onClose])
   // `showModal()` moves focus into the dialog, and closing it leaves focus on
   // `<body>`: a keyboard teacher who pressed Escape lost their place in the
   // rail. The trigger is captured before the dialog takes focus and restored

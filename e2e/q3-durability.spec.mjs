@@ -354,6 +354,9 @@ export async function runQ3DurabilitySuite({ stack, report }) {
       writeFileSync(pdfPath, Buffer.from(pdf.base64, 'base64'))
       execFileSync('pdftoppm', ['-r', '72', pdfPath, join(workDir, 'page')], { timeout: 30_000 })
       const magenta = countMagentaInPpm(join(workDir, 'page-1.ppm'))
+      if (process.env.INKPLOT_S8_EVIDENCE) {
+        writeFileSync(join(process.env.INKPLOT_S8_EVIDENCE, 'restored-image.pdf'), Buffer.from(pdf.base64, 'base64'))
+      }
       report.check(
         'PDF export of the restored lesson includes the image',
         pdf.fileLoaded && pdf.missingImages === 0 && magenta > 2000,

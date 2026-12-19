@@ -150,7 +150,7 @@ function count(page, filter, top = 0, bottom = page.height) {
   return result
 }
 
-export async function runPdfFidelitySuite({ stack, report, output = join(stack.runDir, 'pdf-fidelity') }) {
+export async function runPdfFidelitySuite({ stack, report, output = join(process.env.INKPLOT_S8_EVIDENCE || stack.runDir, 'pdf-fidelity') }) {
   mkdirSync(output, { recursive: true })
   const page = await PageSession.create(stack.browser)
   let result

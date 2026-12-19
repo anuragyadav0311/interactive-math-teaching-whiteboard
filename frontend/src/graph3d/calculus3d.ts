@@ -11,9 +11,8 @@
  *
  * Supported numerical scope (documented in `docs/audits/closure/m8-u5-2-calculus-3d.md`):
  *
- * - Double integrals use the midpoint rule on a rectangle with successive
- *   refinement; the reported value is the finest pass and its convergence is
- *   measured against the previous one.
+ * - Double integrals use independent composite Gauss grids and bounded
+ *   refinement. Agreement is numerical evidence, not proof for arbitrary callbacks.
  * - Volumes of revolution use the disk/trapezoid rule in x for the x-axis and the
  *   shell rule for the y-axis, refined the same way. Only curves in the z = 0
  *   plane whose x coordinate is monotone over the interval are accepted; anything
@@ -33,9 +32,10 @@ export type Calculus3DStatus =
   | 'divergent'
   | 'unresolved'
   | 'unsupported'
+  | 'range-exceeded'
 
-/** Values beyond this are treated as a divergent integrand, not a number to show. */
-const DIVERGENT_MAGNITUDE = 1e9
+const QUADRATURE_NODE_OFFSET = Math.sqrt(1 / 3) / 2
+const INTEGRAL_MAX_GRID = 130
 
 /**
  * Volume of revolution tolerance. The trapezoid rule in x converges like 1/n², so
@@ -74,10 +74,12 @@ function isFinitePositiveRect(rect: Rectangle3): boolean {
 }
 
 /**
- * The signed and geometric double integral of `field` over `rect`, by successive
- * midpoint refinement. Cells where the field is undefined are skipped and counted:
- * the result is then marked `partial` (some cells missing) or `undefined` (none
- * defined), so no readout silently treats a hole as zero.
+ * Composite two-point Gauss rules in each dimension. The independently sized
+ * grid (n + 2) cannot share all the period aliases of the doubling grid. Both
+ * sizes stay even, so common symmetric axis crossings are exact cell edges.
+ * Compare signed AND absolute volumes, both grids, and the previous independent
+ * grid. A fixed cap bounds the money spent; finite samples cannot prove that
+ * every arbitrarily narrow, unsampled feature was found.
  */
 export function doubleIntegral(
   field: (x: number, y: number) => number,
@@ -85,123 +87,112 @@ export function doubleIntegral(
   budget: EvaluationBudget,
   options: { start?: number; passes?: number } = {},
 ): DoubleIntegralResult {
-  const start = Math.max(4, options.start ?? GRAPH3D_LIMITS.constructionIntegralStart)
-  const passes = Math.max(1, options.passes ?? GRAPH3D_LIMITS.constructionIntegralPasses)
-  const empty: DoubleIntegralResult = {
-    signed: 0,
-    geometric: 0,
-    status: 'undefined',
-    undefinedFraction: 1,
-    cells: 0,
-    evaluations: 0,
-    converged: false,
-  }
-  if (!isFinitePositiveRect(rect)) return empty
-
-  let previous: { signed: number; geometric: number; undefined: number; cells: number } | null = null
-  const passValues: number[] = []
+  const defaultStart = GRAPH3D_LIMITS.constructionIntegralStart
+  const requested = options.start ?? defaultStart
+  const start = Number.isFinite(requested) ? Math.min(48, Math.max(4, 2 * Math.round(requested / 2))) : defaultStart
+  const requestedPasses = options.passes ?? GRAPH3D_LIMITS.constructionIntegralPasses
+  const passes = Number.isFinite(requestedPasses) ? Math.min(5, Math.max(1, Math.floor(requestedPasses))) : GRAPH3D_LIMITS.constructionIntegralPasses
   let evaluations = 0
-  let divergent = false
-  let exhausted = false
-  let result: DoubleIntegralResult = empty
-
-  for (let pass = 0; pass <= passes; pass += 1) {
-    const n = start * 2 ** pass
-    const dx = (rect.x.max - rect.x.min) / n
-    const dy = (rect.y.max - rect.y.min) / n
+  const incomplete = (status: DoubleIntegralResult['status'], cells = 0, undefinedFraction = 0): DoubleIntegralResult => ({
+    signed: NaN, geometric: NaN, status, undefinedFraction, cells, evaluations, converged: false,
+  })
+  if (!isFinitePositiveRect(rect)) return incomplete('undefined', 0, 1)
+  const width = rect.x.max - rect.x.min
+  const height = rect.y.max - rect.y.min
+  if (!Number.isFinite(width * height) || width * height === 0) return incomplete('range-exceeded')
+  type Pass = { signed: number; geometric: number; undefinedFraction: number; cells: number }
+  const grid = (n: number): Pass | null => {
+    const dx = width / n
+    const dy = height / n
+    const count = 4 * n * n
+    const weight = (dx * dy) / 4
     let signed = 0
     let geometric = 0
-    let undefinedCells = 0
-    for (let i = 0; i < n && !exhausted && !divergent; i += 1) {
-      const x = rect.x.min + (i + 0.5) * dx
-      for (let j = 0; j < n; j += 1) {
-        if (!budget.spend()) {
-          exhausted = true
-          break
-        }
+    let missing = 0
+    for (let i = 0; i < n; i += 1) for (const ox of [-QUADRATURE_NODE_OFFSET, QUADRATURE_NODE_OFFSET]) {
+      const x = rect.x.min + (i + 0.5 + ox) * dx
+      for (let j = 0; j < n; j += 1) for (const oy of [-QUADRATURE_NODE_OFFSET, QUADRATURE_NODE_OFFSET]) {
+        if (!budget.spend()) return null
         evaluations += 1
-        const value = field(x, rect.y.min + (j + 0.5) * dy)
-        if (!Number.isFinite(value)) {
-          undefinedCells += 1
-          continue
-        }
-        if (Math.abs(value) > DIVERGENT_MAGNITUDE) {
-          divergent = true
-          break
-        }
-        signed += value
-        geometric += Math.abs(value)
+        const value = field(x, rect.y.min + (j + 0.5 + oy) * dy)
+        if (!Number.isFinite(value)) { missing += 1; continue }
+        // Weight each value before adding it: intermediate unweighted totals
+        // must not overflow merely because a finite field is large.
+        const term = value * weight
+        signed += term
+        geometric += Math.abs(term)
       }
     }
-    if (exhausted || divergent) break
-
-    const cells = n * n
-    const current = {
-      signed: signed * dx * dy,
-      geometric: geometric * dx * dy,
-      undefined: undefinedCells,
-      cells,
-    }
-    const undefinedFraction = undefinedCells / cells
-    const converged =
-      previous !== null &&
-      previous.undefined === current.undefined &&
-      Math.abs(current.signed - previous.signed) <=
-        GRAPH3D_LIMITS.constructionTolerance * Math.max(1, Math.abs(current.signed)) &&
-      Math.abs(current.geometric - previous.geometric) <=
-        GRAPH3D_LIMITS.constructionTolerance * Math.max(1, Math.abs(current.geometric))
-
-    let status: DoubleIntegralResult['status']
-    if (undefinedCells === cells) status = 'undefined'
-    else if (undefinedCells > 0) status = 'partial'
-    else if (converged) status = 'ordinary'
-    else status = pass === passes ? 'unresolved' : 'ordinary'
-
-    result = {
-      signed: current.signed,
-      geometric: current.geometric,
-      status,
-      undefinedFraction,
-      cells,
-      evaluations,
-      converged,
-    }
-    passValues.push(current.signed)
-    previous = current
-    if (converged) break
+    return { signed, geometric, cells: n * n, undefinedFraction: missing / count }
   }
+  const stable = (a: Pass, b: Pass): boolean => {
+    // Absolute tolerance at magnitude 1 hides tiny sampled tails of narrow
+    // peaks. Scale to the geometric integral, also for near-cancelling signs.
+    const tolerance = GRAPH3D_LIMITS.constructionTolerance * Math.max(Number.MIN_VALUE, a.geometric, b.geometric)
+    return (
+    a.undefinedFraction === 0 && b.undefinedFraction === 0 &&
+      Math.abs(a.signed - b.signed) <= tolerance && Math.abs(a.geometric - b.geometric) <= tolerance
+    )
+  }
+  let earlier: Pass | null = null
+  const growth: number[] = []
+  for (let pass = 0; pass <= passes; pass += 1) {
+    const n = Math.min(INTEGRAL_MAX_GRID - 2, start * 2 ** pass)
+    const coarse = grid(n)
+    const independent = coarse && grid(n + 2)
+    if (!coarse || !independent) return incomplete('unresolved', earlier?.cells, earlier?.undefinedFraction)
+    if (![coarse.signed, coarse.geometric, independent.signed, independent.geometric].every(Number.isFinite)) {
+      return incomplete('range-exceeded', independent.cells, independent.undefinedFraction)
+    }
+    if (coarse.undefinedFraction === 1 && independent.undefinedFraction === 1) {
+      return incomplete('undefined', independent.cells, 1)
+    }
+    if (earlier && stable(independent, coarse) && stable(independent, earlier)) {
+      return { ...independent, status: 'ordinary', evaluations, converged: true }
+    }
+    growth.push(independent.geometric)
+    earlier = independent
+    if (n === INTEGRAL_MAX_GRID - 2) break
+  }
+  if (!earlier) return incomplete('unresolved')
+  if (earlier.undefinedFraction > 0) return { ...earlier, status: 'partial', evaluations, converged: false }
+  // Repeated scale growth alone cannot distinguish a pole from an unresolved
+  // peak. Require supporting local evidence of a nonintegrable boundary
+  // singularity, not just a big finite value or disagreement of two estimates.
+  if (growth.length >= 4 && growth.slice(-3).every((v, i) => v >= 1.5 * growth[growth.length - 4 + i]) &&
+      boundaryPole(field, rect, budget, () => { evaluations += 1 })) {
+    return incomplete('divergent', earlier.cells)
+  }
+  return incomplete('unresolved', earlier.cells)
+}
 
-  if (exhausted) {
-    return {
-      ...(previous ? result : empty),
-      status: previous && previous.undefined === previous.cells ? 'undefined' : 'unresolved',
-      evaluations,
-      converged: false,
+function boundaryPole(field: (x: number, y: number) => number, rect: Rectangle3, budget: EvaluationBudget, counted: () => void): boolean {
+  for (const alongX of [true, false]) for (const far of [false, true]) {
+    const axis = alongX ? rect.x : rect.y
+    const other = alongX ? rect.y : rect.x
+    // A line singularity must appear on separate cross-sections and at the
+    // boundary itself. Interior or unconfirmed growth remains unresolved.
+    let sections = 0
+    for (const location of [0.29, 0.71]) {
+      const orthogonal = other.min + (other.max - other.min) * location
+      const at = (dist: number) => {
+        if (!budget.spend()) return NaN
+        counted()
+        const value = far ? axis.max - dist : axis.min + dist
+        return Math.abs(alongX ? field(value, orthogonal) : field(orthogonal, value))
+      }
+      const endpoint = at(0)
+      if (budget.exceeded || Number.isFinite(endpoint)) continue
+      const width = axis.max - axis.min
+      const samples = [20, 40, 80, 160].map(divisor => at(width / divisor))
+      // For a 1/d or stronger pole the values double as d halves; weaker
+      // integrable endpoint singularities typically grow more slowly.
+      if (samples[0] > 0 && samples.every(Number.isFinite) &&
+          samples.slice(1).every((value, index) => value >= 1.99 * samples[index])) sections += 1
     }
+    if (sections === 2) return true
   }
-  if (divergent) {
-    return {
-      signed: NaN,
-      geometric: NaN,
-      status: 'divergent',
-      undefinedFraction: 0,
-      cells: previous?.cells ?? 0,
-      evaluations,
-      converged: false,
-    }
-  }
-  // A singular integrand can stay finite at every midpoint yet grow without bound
-  // as the grid closes in on the singularity. A value that at least doubles on
-  // every refinement is diverging, not converging slowly, so it is reported as
-  // such instead of printed as a number.
-  if (!result.converged && passValues.length >= 2) {
-    const last = passValues[passValues.length - 1]
-    const prior = passValues[passValues.length - 2]
-    if (prior !== 0 && Math.abs(last) / Math.abs(prior) >= 2) {
-      return { ...result, status: 'divergent', signed: NaN, geometric: NaN, converged: false }
-    }
-  }
-  return result
+  return false
 }
 
 export interface RevolutionResult {
@@ -240,8 +231,10 @@ export function revolutionVolume(
   budget: EvaluationBudget,
   options: { samples?: number; passes?: number } = {},
 ): RevolutionResult {
-  const baseSamples = Math.max(16, options.samples ?? GRAPH3D_LIMITS.constructionRevolutionSamples)
-  const passes = Math.max(1, options.passes ?? 3)
+  const requestedSamples = options.samples ?? GRAPH3D_LIMITS.constructionRevolutionSamples
+  const baseSamples = Number.isFinite(requestedSamples) ? Math.min(512, Math.max(16, Math.floor(requestedSamples))) : GRAPH3D_LIMITS.constructionRevolutionSamples
+  const requestedPasses = options.passes ?? 3
+  const passes = Number.isFinite(requestedPasses) ? Math.min(4, Math.max(1, Math.floor(requestedPasses))) : 3
   const refused = (reason: string, status: Calculus3DStatus = 'unsupported'): RevolutionResult => ({
     volume: NaN,
     signed: NaN,
@@ -251,8 +244,12 @@ export function revolutionVolume(
     evaluations: 0,
     converged: false,
   })
-  if (!Number.isFinite(from) || !Number.isFinite(to) || !(from < to)) {
-    return refused('The revolution interval needs two increasing finite values.')
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) {
+    return refused('The revolution interval needs two distinct finite values.')
+  }
+  if (from > to) {
+    const flipped = revolutionVolume(profile, to, from, axis, budget, options)
+    return { ...flipped, signed: -flipped.signed }
   }
 
   const sample = (n: number): { x: Float64Array; y: Float64Array; z: Float64Array; evaluations: number; exhausted: boolean } | null => {
@@ -275,41 +272,36 @@ export function revolutionVolume(
   const first = sample(baseSamples)
   if (!first) return refused('The scene’s work budget ran out before the profile was sampled.', 'unresolved')
 
-  // Planarity: the swept profile must be a curve in a coordinate plane, which for
-  // both supported axes is the z = 0 plane.
-  let span = 0
-  for (let index = 0; index <= baseSamples; index += 1) {
-    span = Math.max(span, Math.abs(first.x[index]), Math.abs(first.y[index]))
-  }
-  for (let index = 0; index <= baseSamples; index += 1) {
-    if (!Number.isFinite(first.z[index])) continue
-    if (Math.abs(first.z[index]) > 1e-9 * Math.max(1, span)) {
-      return refused('The profile leaves the z = 0 plane; only planar profiles are supported.')
+  // Check each mesh resolution: a fold or a non-planar probe between
+  // the base points makes the assumed disk/shell formula unsupported.
+  const validateShape = ({ x, y, z }: typeof first): string | null => {
+    let span = 1
+    for (let i = 0; i < x.length; i += 1) {
+      if (Number.isFinite(x[i]) && Number.isFinite(y[i])) span = Math.max(span, Math.abs(x[i]), Math.abs(y[i]))
     }
-  }
-
-  // Monotonicity of x, on every defined pair.
-  let sign = 0
-  let definedSamples = 0
-  for (let index = 0; index <= baseSamples; index += 1) {
-    if (!Number.isFinite(first.x[index]) || !Number.isFinite(first.y[index])) continue
-    definedSamples += 1
-    if (index === 0) continue
-    const dx = first.x[index] - first.x[index - 1]
-    if (!Number.isFinite(dx) || dx === 0) continue
-    const next = Math.sign(dx)
-    if (sign !== 0 && next !== sign) {
-      return refused('The profile folds back along the x-axis; the solid would overlap itself.')
+    let sign = 0
+    let defined = false
+    let previousX: number | null = null
+    for (let i = 0; i < x.length; i += 1) {
+      if (![x[i], y[i], z[i]].every(Number.isFinite)) continue
+      defined = true
+      if (Math.abs(z[i]) > 1e-9 * span) return 'The profile leaves the z = 0 plane; only planar profiles are supported.'
+      const step = previousX === null ? 0 : Math.sign(x[i] - previousX)
+      if (step && sign && step !== sign) return 'The profile folds back along the x-axis; the solid would overlap itself.'
+      if (step) sign = step
+      previousX = x[i]
     }
-    sign = next
+    return defined ? null : ''
   }
-  if (definedSamples === 0) {
-    return refused('The profile is undefined over this interval.')
-  }
+  const initialIssue = validateShape(first)
+  if (initialIssue !== null) return initialIssue
+    ? refused(initialIssue)
+    : refused('The profile is undefined over this interval.', 'undefined')
 
   const integrate = (samples: {
     x: Float64Array
     y: Float64Array
+    z: Float64Array
   }): { signed: number; geometric: number; undefinedPairs: number; pairs: number } => {
     let signed = 0
     let geometric = 0
@@ -319,7 +311,7 @@ export function revolutionVolume(
       const x1 = samples.x[index]
       const y0 = samples.y[index - 1]
       const y1 = samples.y[index]
-      if (!Number.isFinite(x0) || !Number.isFinite(x1) || !Number.isFinite(y0) || !Number.isFinite(y1)) {
+      if (![x0, x1, y0, y1, samples.z[index - 1], samples.z[index]].every(Number.isFinite)) {
         undefinedPairs += 1
         continue
       }
@@ -340,11 +332,14 @@ export function revolutionVolume(
   let signedValue = previous.signed
   let undefinedPairs = previous.undefinedPairs
   let pairs = previous.pairs
+  const growth = [volume]
 
   for (let pass = 1; pass <= passes; pass += 1) {
     const finer = sample(baseSamples * 2 ** pass)
     if (!finer) break
     evaluations += finer.evaluations
+    const issue = validateShape(finer)
+    if (issue) return { ...refused(issue), evaluations }
     const current = integrate(finer)
     converged =
       current.undefinedPairs === previous.undefinedPairs &&
@@ -354,15 +349,51 @@ export function revolutionVolume(
         REVOLUTION_TOLERANCE * Math.max(1, Math.abs(current.signed))
     previous = current
     volume = current.geometric
+    growth.push(volume)
     signedValue = current.signed
     undefinedPairs = current.undefinedPairs
     pairs = current.pairs
     if (converged) break
   }
 
+  // A nonfinite radius at an endpoint does not by itself prove divergence:
+  // the weighted disk/shell element (including parameterisation speed) must
+  // show at least sustained 1/d growth. Otherwise preserve partial/unresolved.
+  const endpointPole = (nearEnd: boolean): boolean => {
+    const endpoint = nearEnd ? to : from
+    const approach = nearEnd ? -1 : 1
+    const get = (t: number) => {
+      if (!budget.spend()) return null
+      evaluations += 1
+      return profile(t)
+    }
+    const edge = get(endpoint)
+    if (!edge || !Number.isFinite(edge.x) || Number.isFinite(edge.y)) return false
+    const shellWeights = [24, 48, 96, 192].map(divisor => {
+      const d = (to - from) / divisor
+      const middle = get(endpoint + approach * d)
+      const next = get(endpoint + approach * (d * 1.1))
+      if (!middle || !next || ![middle.x, middle.y, middle.z, next.x].every(Number.isFinite)) return NaN
+      const xSpeed = Math.abs(next.x - middle.x) / (0.1 * d)
+      const radiusFactor = axis === 'x' ? middle.y ** 2 : Math.abs(middle.x * middle.y)
+      return radiusFactor * xSpeed
+    })
+    return shellWeights[0] > 0 && shellWeights.every(Number.isFinite) &&
+      shellWeights.slice(1).every((weight, i) => weight >= 1.99 * shellWeights[i])
+  }
+  const approachesPole = growth.length >= 3 && growth.slice(-2).every((value, index) =>
+    Number.isFinite(value) && value >= 1.3 * growth[growth.length - 3 + index],
+  ) && (endpointPole(false) || endpointPole(true))
+
   let status: Calculus3DStatus = 'ordinary'
   let reason: string | null = null
-  if (undefinedPairs === pairs) {
+  if (!Number.isFinite(volume) || !Number.isFinite(signedValue)) {
+    status = 'range-exceeded'
+    reason = 'The swept volume exceeds the supported numerical range.'
+  } else if (approachesPole) {
+    status = 'divergent'
+    reason = 'Independent endpoint checks suggest a divergent swept volume.'
+  } else if (undefinedPairs === pairs) {
     status = 'undefined'
     reason = 'The profile is undefined over this interval.'
   } else if (undefinedPairs > 0) {
@@ -371,12 +402,11 @@ export function revolutionVolume(
   } else if (!converged) {
     status = 'unresolved'
     reason = 'The volume did not settle under refinement.'
-  } else if (!(Math.abs(volume) < DIVERGENT_MAGNITUDE)) {
-    status = 'divergent'
-    reason = 'The swept volume is not finite.'
   }
 
-  return { volume, signed: signedValue, status, reason, samples: pairs + 1, evaluations, converged }
+  const reportValue = status === 'ordinary' || status === 'partial'
+  return { volume: reportValue ? volume : NaN, signed: reportValue ? signedValue : NaN,
+    status, reason, samples: pairs + 1, evaluations, converged: status === 'ordinary' }
 }
 
 export interface TangentPlaneResult {

@@ -10,6 +10,7 @@
 
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
+import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -53,6 +54,7 @@ function spawnLogged(command, args, options) {
   const child = spawn(command, args, {
     ...options,
     stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
     env: { ...process.env, ...options.env },
   })
   const log = []
@@ -60,18 +62,19 @@ function spawnLogged(command, args, options) {
     log.push(chunk.toString())
     if (log.length > 400) log.shift()
   }
+  child.on('error', (error) => collect(String(error)))
   child.stdout.on('data', collect)
   child.stderr.on('data', collect)
   child.tail = () => log.join('')
   return child
 }
 
-async function waitForHttp(url, { timeoutMs = 60_000, label = url } = {}) {
+async function waitForHttp(url, { timeoutMs = 60_000, label = url, signal } = {}) {
   const deadline = Date.now() + timeoutMs
   let lastError = ''
-  while (Date.now() < deadline) {
+  while (Date.now() < deadline && !signal?.aborted) {
     try {
-      const response = await fetch(url)
+      const response = await fetch(url, { signal })
       if (response.ok) return
       lastError = `HTTP ${response.status}`
     } catch (error) {
@@ -91,12 +94,46 @@ export class Stack {
     this.webUrl = null
     this.teacher = null
     this.student = null
+    this.stopping = null
+    this.closing = false
+    this.closeController = new AbortController()
   }
 
-  async start({ frontendMode = 'dev' } = {}) {
+  async start(options = {}) {
+    try {
+      return await this.startServices(options)
+    } catch (error) {
+      await this.stop()
+      throw error
+    }
+  }
+
+  launch(name, command, args, options) {
+    if (this.closing) throw new Error('The test stack is closing.')
+    const child = spawnLogged(command, args, options)
+    this.children.push({ name, child })
+    return child
+  }
+
+  backendEnv() {
+    return {
+      DATABASE_URL: this.databaseUrl,
+      JWT_SECRET_KEY: this.jwtSecret,
+      CORS_ORIGINS: this.webUrl,
+      APP_ENV: this.distDir ? 'production' : 'development',
+      INKPLOT_SKIP_LOCAL_ENV: '1',
+      INKPLOT_FRONTEND_DIST: this.distDir ?? '',
+      EMAIL_DELIVERY_MODE: this.distDir ? 'disabled' : 'console',
+      APP_PUBLIC_BASE_URL: this.distDir ? 'https://inkplot-test.invalid' : this.webUrl,
+      ...(this.distDir ? { DB_AUTO_MIGRATE: '1', ENABLE_API_DOCS: '0' } : {}),
+    }
+  }
+
+  async startServices({ frontendMode = 'dev' } = {}) {
     this.runDir = createRunDirectory()
     const apiPort = await freePort()
-    const webPort = await freePort()
+    const webPort = frontendMode === 'fastapi' ? apiPort : await freePort()
+    const viteBin = join(FRONTEND_DIR, 'node_modules', 'vite', 'bin', 'vite.js')
     this.apiUrl = `http://127.0.0.1:${apiPort}`
     this.webUrl = `http://127.0.0.1:${webPort}`
     this.databaseUrl = `sqlite:///${join(this.runDir, 'e2e.db')}`
@@ -104,31 +141,26 @@ export class Stack {
     // tokens the browser contexts already hold.
     this.jwtSecret = randomSecret()
 
-    const python = this.#python()
-    const backend = spawnLogged(
-      python,
+    if (frontendMode === 'fastapi') {
+      this.distDir = join(this.runDir, 'dist')
+      const build = this.launch('production build', process.execPath,
+        [viteBin, 'build', '--outDir', this.distDir],
+        { cwd: FRONTEND_DIR, env: { VITE_API_URL: '', VITE_CSP: '0' } })
+      await waitForSuccess(build)
+    }
+    this.launch('backend', this.#python(),
       ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(apiPort), '--log-level', 'warning'],
-      {
-        cwd: BACKEND_DIR,
-        env: {
-          DATABASE_URL: this.databaseUrl,
-          JWT_SECRET_KEY: this.jwtSecret,
-          CORS_ORIGINS: `${this.webUrl},http://localhost:${webPort}`,
-          APP_ENV: 'development',
-          // The links the console mailer prints must point at this run's dev
-          // server, not at whatever port a developer usually uses.
-          APP_PUBLIC_BASE_URL: this.webUrl,
-        },
-      },
-    )
-    this.children.push({ name: 'backend', child: backend })
-    await waitForHttp(`${this.apiUrl}/health`, { label: 'backend' })
+      { cwd: BACKEND_DIR, env: this.backendEnv() })
+    await waitForHttp(`${this.apiUrl}/health`, { label: 'backend', signal: this.closeController.signal })
+    if (frontendMode === 'fastapi') {
+      await waitForHttp(this.webUrl, { label: 'FastAPI-served bundle', signal: this.closeController.signal })
+      return this
+    }
 
     // Vite is launched through Node directly, not `npm exec`. npm would sit
     // between the harness and the server: killing npm leaves vite orphaned, and
     // an orphan holding the inherited stdio pipe keeps this process alive after
     // the suite has finished — which looks exactly like a hang.
-    const viteBin = join(FRONTEND_DIR, 'node_modules', 'vite', 'bin', 'vite.js')
     const viteArgs = ['--host', '127.0.0.1', '--port', String(webPort), '--strictPort']
     let serveLabel = 'frontend dev server'
     if (frontendMode === 'preview') {
@@ -136,18 +168,12 @@ export class Stack {
       // React's development build and unbundled modules. Rebuild here with this
       // run's API URL baked in (M8.U6: reproducible rendering benchmarks).
       const distDir = join(this.runDir, 'dist')
-      const build = spawnLogged(
-        process.execPath,
+      const build = this.launch(
+        'preview build', process.execPath,
         [viteBin, 'build', '--outDir', distDir],
         { cwd: FRONTEND_DIR, env: { VITE_API_URL: this.apiUrl } },
       )
-      await new Promise((resolveBuild, rejectBuild) => {
-        build.on('exit', (code) =>
-          code === 0
-            ? resolveBuild()
-            : rejectBuild(new Error(`frontend build failed: ${build.tail()}`)),
-        )
-      })
+      await waitForSuccess(build)
       viteArgs.unshift('preview', '--outDir', distDir)
       // The command lock also applies to `preview` while the user's own dev
       // server runs; same isolation argument as the dev path below.
@@ -162,16 +188,15 @@ export class Stack {
       // developer's own preview is running. (M8.U6)
       viteArgs.push('--bypass-lock')
     }
-    const frontend = spawnLogged(
-      process.execPath,
+    this.launch(
+      'frontend', process.execPath,
       [viteBin, ...viteArgs],
       {
         cwd: FRONTEND_DIR,
         env: { VITE_API_URL: this.apiUrl },
       },
     )
-    this.children.push({ name: 'frontend', child: frontend })
-    await waitForHttp(this.webUrl, { label: serveLabel })
+    await waitForHttp(this.webUrl, { label: serveLabel, signal: this.closeController.signal })
 
     return this
   }
@@ -183,8 +208,9 @@ export class Stack {
 
   async launchBrowser() {
     const profileDir = join(this.runDir, 'chrome')
-    const chrome = spawnLogged(
-      chromeBinary(),
+    let chrome
+    try { chrome = this.launch(
+      'chrome', chromeBinary(),
       [
         '--headless=new',
         '--remote-debugging-port=0',
@@ -210,13 +236,15 @@ export class Stack {
         'about:blank',
       ],
       { cwd: REPO_ROOT },
-    )
-    this.children.push({ name: 'chrome', child: chrome })
+    ) } catch (error) {
+      await this.stop()
+      throw error
+    }
 
     const portFile = join(profileDir, 'DevToolsActivePort')
     const deadline = Date.now() + 30_000
     let debugPort = null
-    while (Date.now() < deadline) {
+    while (Date.now() < deadline && !this.closing && chrome.pid && chrome.exitCode === null && !chrome.signalCode) {
       try {
         const [first] = readFileSync(portFile, 'utf8').split('\n')
         if (first && /^\d+$/.test(first.trim())) {
@@ -228,40 +256,36 @@ export class Stack {
       }
       await sleep(100)
     }
-    if (!debugPort) throw new Error('Chrome did not report a DevTools port.')
+    if (!debugPort) {
+      await this.stop()
+      throw new Error('Chrome did not report a DevTools port.')
+    }
 
-    this.browser = await connectBrowser(debugPort)
-    this.debugPort = debugPort
-    await this.browser.send('Browser.setDownloadBehavior', {
-      behavior: 'allow',
-      downloadPath: join(this.runDir, 'downloads'),
-      eventsEnabled: true,
-    })
+    try {
+      this.browser = await connectBrowser(debugPort)
+      this.debugPort = debugPort
+      await this.browser.send('Browser.setDownloadBehavior', {
+        behavior: 'allow',
+        downloadPath: join(this.runDir, 'downloads'),
+        eventsEnabled: true,
+      })
+    } catch (error) {
+      await this.stop()
+      throw error
+    }
     return this.browser
   }
 
   /** Restart only the backend, against the same database file. */
   async restartBackend() {
-    const entry = this.children.find((item) => item.name === 'backend')
+    const entry = this.children.findLast((item) => item.name === 'backend')
     if (!entry) throw new Error('backend is not running')
     await stopChild(entry.child)
     const apiPort = new URL(this.apiUrl).port
-    const backend = spawnLogged(
-      this.#python(),
+    this.launch('backend', this.#python(),
       ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', apiPort, '--log-level', 'warning'],
-      {
-        cwd: BACKEND_DIR,
-        env: {
-          DATABASE_URL: this.databaseUrl,
-          JWT_SECRET_KEY: this.jwtSecret ?? randomSecret(),
-          CORS_ORIGINS: this.webUrl,
-          APP_ENV: 'development',
-          APP_PUBLIC_BASE_URL: this.webUrl,
-        },
-      },
-    )
-    entry.child = backend
-    await waitForHttp(`${this.apiUrl}/health`, { label: 'restarted backend' })
+      { cwd: BACKEND_DIR, env: this.backendEnv() })
+    await waitForHttp(`${this.apiUrl}/health`, { label: 'restarted backend', signal: this.closeController.signal })
   }
 
   /**
@@ -273,7 +297,7 @@ export class Stack {
    * it) without an API that could hand tokens to anyone who asks.
    */
   async waitForVerificationLink(email, { timeoutMs = 15_000 } = {}) {
-    const entry = this.children.find((item) => item.name === 'backend')
+    const entry = this.children.findLast((item) => item.name === 'backend')
     if (!entry) throw new Error('backend is not running')
     const deadline = Date.now() + timeoutMs
     while (Date.now() < deadline) {
@@ -289,25 +313,48 @@ export class Stack {
     throw new Error(`no verification link was printed for ${email}`)
   }
 
-  async stop() {
-    if (this.browser) await this.browser.close().catch(() => {})
-    for (const entry of [...this.children].reverse()) {
-      await stopChild(entry.child)
-    }
-    if (this.runDir) removeRunDirectory(this.runDir)
+  stop() {
+    if (this.stopping) return this.stopping
+    this.closing = true
+    this.closeController.abort()
+    this.stopping = (async () => {
+      await Promise.all([...this.children].reverse().map(entry => stopChild(entry.child)))
+      if (this.browser) await this.browser.close().catch(() => {})
+      if (this.runDir) removeRunDirectory(this.runDir)
+    })()
+    return this.stopping
   }
 }
 
+async function waitForSuccess(child) {
+  const [code] = await new Promise((resolveExit, reject) => {
+    child.once('error', reject)
+    child.once('close', (...result) => resolveExit(result))
+  })
+  if (code !== 0) throw new Error('Frontend build failed.')
+}
+
 async function stopChild(child) {
-  if (!child || child.killed || child.exitCode !== null) return
-  child.kill('SIGTERM')
-  const exited = new Promise((resolveExit) => child.once('exit', resolveExit))
-  const timeout = sleep(5_000).then(() => 'timeout')
-  if ((await Promise.race([exited, timeout])) === 'timeout') child.kill('SIGKILL')
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return
+  const exited = new Promise(resolveExit => child.once('exit', resolveExit))
+  const signal = (kind) => {
+    try {
+      // Negative PID only for the new POSIX process group created by launch().
+      if (process.platform === 'win32') child.kill(kind)
+      else process.kill(-child.pid, kind)
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error
+    }
+  }
+  signal('SIGTERM')
+  if ((await Promise.race([exited, sleep(3_000, 'timeout', { ref: false })])) === 'timeout') {
+    signal('SIGKILL')
+    await Promise.race([exited, sleep(1_000, undefined, { ref: false })])
+  }
 }
 
 function randomSecret() {
-  return Array.from({ length: 6 }, () => Math.random().toString(36).slice(2)).join('')
+  return randomBytes(48).toString('hex')
 }
 
 function chromeBinary() {
@@ -346,7 +393,8 @@ export async function apiRequest(baseUrl, method, path, { token, body } = {}) {
     json = null
   }
   if (!response.ok) {
-    throw new Error(`${method} ${path} → ${response.status}: ${text.slice(0, 300)}`)
+    // Keep credentials in fixture bodies, URLs or validation replies out of CI.
+    throw new Error(`Fixture API ${method} request returned HTTP ${response.status}.`)
   }
   return json
 }

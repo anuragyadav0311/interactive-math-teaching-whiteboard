@@ -20,6 +20,7 @@ let initialized = false
 let currentToken: string | null = null
 let generation = 0
 let reason: SessionChangeReason = 'initial'
+let storageWritable = true
 let abortController = new AbortController()
 let channel: BroadcastChannel | null = null
 const listeners = new Set<SessionListener>()
@@ -34,24 +35,31 @@ function storage(): Storage | null {
   }
 }
 
-function readStoredToken(): string | null {
+function readStorageState(): { ok: true; token: string | null } | { ok: false } {
   const store = storage()
-  if (!store) return currentToken
+  if (!store) return { ok: false }
   try {
-    return store.getItem(SESSION_STORAGE_KEY)
+    return { ok: true, token: store.getItem(SESSION_STORAGE_KEY) }
   } catch {
-    return currentToken
+    return { ok: false }
   }
 }
 
-function writeStoredToken(token: string | null): void {
+function readStoredToken(): string | null {
+  const snapshot = readStorageState()
+  return snapshot.ok ? snapshot.token : currentToken
+}
+
+function writeStoredToken(token: string | null): boolean {
   const store = storage()
-  if (!store) return
+  if (!store) return false
   try {
     if (token === null) store.removeItem(SESSION_STORAGE_KEY)
     else store.setItem(SESSION_STORAGE_KEY, token)
+    return true
   } catch {
-    // Storage can be unavailable in private modes; the in-memory identity stays.
+    // A quota or security failure can leave reads working but stale.
+    return false
   }
 }
 
@@ -86,7 +94,7 @@ function transition(
     try {
       // Include the token so private-storage tabs (where localStorage is
       // unavailable) still converge on one active account per origin.
-      channel.postMessage({ type: 'session-changed', reason: nextReason, token: nextToken })
+      channel.postMessage({ type: 'session-changed', reason: nextReason, token: nextToken, stored: storageWritable })
     } catch {
       // A closed channel is equivalent to a tab teardown.
     }
@@ -95,7 +103,18 @@ function transition(
 
 function syncFromBroadcast(data: unknown, fallbackReason: SessionChangeReason): void {
   if (!data || typeof data !== 'object') return
-  const message = data as { token?: unknown }
+  const message = data as { token?: unknown; stored?: boolean }
+  if (message.stored === false) storageWritable = false
+  if (message.stored === true) {
+    // A delayed channel event must not restore an older persisted account over
+    // a newer storage event. Read the current generation from storage instead.
+    const latest = readStorageState()
+    if (latest.ok) {
+      storageWritable = true
+      transition(latest.token, fallbackReason, false)
+      return
+    }
+  }
   if (typeof message.token === 'string' || message.token === null) {
     if (message.token !== currentToken) {
       transition(message.token, fallbackReason, false)
@@ -106,6 +125,7 @@ function syncFromBroadcast(data: unknown, fallbackReason: SessionChangeReason): 
 }
 
 function syncFromStorage(remoteReason?: SessionChangeReason): void {
+  if (!storageWritable) return
   const stored = readStoredToken()
   if (stored !== currentToken) {
     transition(stored, remoteReason ?? 'remote', false)
@@ -119,6 +139,8 @@ function initialize(): void {
   if (typeof window !== 'undefined') {
     window.addEventListener('storage', (event) => {
       if (event.key === SESSION_STORAGE_KEY || event.key === null) {
+        if (event.storageArea !== storage() || !readStorageState().ok) return
+        storageWritable = true
         syncFromStorage('remote')
       }
     })
@@ -173,14 +195,14 @@ export function getSessionAbortSignal(sessionGeneration?: number): AbortSignal {
 export function setStoredAuthToken(token: string): void {
   initialize()
   if (token === currentToken) return
-  writeStoredToken(token)
+  storageWritable = writeStoredToken(token)
   transition(token, 'login', true)
 }
 
 export function clearStoredAuthToken(nextReason: 'logout' | 'expired' = 'logout'): void {
   initialize()
   const hadToken = currentToken !== null || readStoredToken() !== null
-  writeStoredToken(null)
+  storageWritable = writeStoredToken(null)
   if (hadToken) transition(null, nextReason, true)
 }
 

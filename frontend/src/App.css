@@ -3545,55 +3545,6 @@ body .welcome-screen-decor-hint {
 }
 
 /* ---------------------------------------------------------------------------
-   PDF export control (M6.6)
-   ---------------------------------------------------------------------------
-   A secondary teacher action in the roster footer, next to the other session
-   controls. The status line is part of the control: an export that skipped
-   content says so rather than looking complete.
---------------------------------------------------------------------------- */
-.export-lesson {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-block-start: 8px;
-  border-block-start: 1px dashed var(--border);
-}
-
-.export-lesson-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-subtle);
-}
-
-.export-lesson-scope {
-  inline-size: 100%;
-  min-block-size: 32px;
-  padding-block: 4px;
-  font-size: 0.8125rem;
-}
-
-.export-lesson-status {
-  margin: 0;
-  min-block-size: 1em;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--text-muted);
-}
-
-.export-lesson-status.is-error {
-  color: var(--danger-ink);
-  font-weight: 600;
-}
-
-.export-lesson-warning {
-  display: block;
-  margin-block-start: 2px;
-  color: var(--warn-ink);
-}
-
-/* ---------------------------------------------------------------------------
    Pointer mode (read-only student with the laser)
    ---------------------------------------------------------------------------
    Excalidraw pans on every drag in `viewModeEnabled`, so the laser tool can be
@@ -3636,39 +3587,6 @@ body .welcome-screen-decor-hint {
 }
 
 /* Page-range picker inside the export control (M6.6 selection scope). */
-.export-lesson-range {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.export-lesson-range-fields {
-  display: flex;
-  gap: 8px;
-}
-
-.export-lesson-range-fields label {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-subtle);
-}
-
-.export-lesson-range-fields .field-input {
-  min-block-size: 30px;
-  padding-block: 2px;
-  font-size: 0.8125rem;
-}
-
-.export-lesson-range-hint {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--text-subtle);
-}
-
 /* --- Graphs (M7) ------------------------------------------------------------
    A graph card is a paper surface like an equation card, but it holds a plot
    rather than a formula. The layer is click-through; only the cards are
@@ -5443,6 +5361,13 @@ body .welcome-screen-decor-hint {
   /* The 3D scene paints its own background through the renderer, so this is
      only the letterbox behind the canvas and must follow the theme. */
   background: var(--surface-muted);
+}
+
+.graph3d-render-slot {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .graph3d-viewport {

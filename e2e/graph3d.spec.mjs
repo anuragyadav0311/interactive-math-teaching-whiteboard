@@ -516,7 +516,38 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   const beforePick = await page.evaluate('window.__frames()')
   await page.evaluate('window.__clickAria("Reset 3D camera")')
   await framesAdvance(page, beforePick + 1)
-  await click(page, centre)
+  // Use visible blue surface pixels, not a nominal rectangle midpoint
+  // that may land on background after the properties dock reflows the plot.
+  const pickAt = await page.evaluate(`(() => {
+    const canvas = window.__canvas()
+    const r = canvas.getBoundingClientRect()
+    const gl = canvas.getContext('webgl2')
+    const w = canvas.width, h = canvas.height
+    if (!gl || !w || !h) return null
+    const pixels = new Uint8Array(w * h * 4)
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+    const surfaceAt = (i, j) => {
+      const at = 4 * (j * w + i)
+      return pixels[at+2] - pixels[at] > 100 && pixels[at+2] > 150
+    }
+    let best = null, bestDistance = Infinity
+    for(let j=6;j<h-6;j+=5) for(let i=6;i<w-6;i+=5) {
+      if (!surfaceAt(i,j) || !surfaceAt(i-2,j) || !surfaceAt(i+2,j) ||
+          !surfaceAt(i,j-2) || !surfaceAt(i,j+2)) continue
+      const u = (i+.5)/w, v = 1-(j+.5)/h
+      const x=r.left+u*r.width, y=r.top+v*r.height
+      const d=(u-.5)**2+(v-.5)**2
+      if (d < bestDistance && document.elementFromPoint(x,y) === canvas) {
+        best={x,y}
+        bestDistance=d
+      }
+    }
+    return best
+  })()`)
+  if (pickAt) await click(page, pickAt)
+  await page.waitFor('Boolean(window.__cards()[0]?.readout)', {
+    label: 'pinned surface coordinate readout after trusted pointer input', timeoutMs: 2500,
+  }).catch(() => {})
   const picked = await page.evaluate('window.__cards()[0].readout')
   const coordinates = (picked || '').match(/\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)/)
   const [px, py, pz] = coordinates ? coordinates.slice(1).map(Number) : [NaN, NaN, NaN]

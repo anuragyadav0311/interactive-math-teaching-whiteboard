@@ -8,6 +8,8 @@ It is not only a classroom tool. A room is a workspace for anyone working on mat
 
 ## Features
 
+[Current feature and keyboard inventory](docs/current-feature-inventory.md).
+
 ### Collaborative Whiteboard & Accounts
 - **Embedded 2D Excalidraw Board** (`frontend/src/components/Whiteboard/ExcalidrawWrapper.tsx`): Freehand drawing, shapes, arrows, text, pan/zoom, undo/redo, and automatic view-only locking when write permission is disabled.
 - **Role-Neutral JWT Authentication** (`/login`, `backend/app/auth/`): an account is just an account - there is no teacher or student role. Registration asks for a name, an email and a password; authority comes from your membership of a room. JWT bearer tokens (`/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me`), plus an offline Demo Mode when unauthenticated.

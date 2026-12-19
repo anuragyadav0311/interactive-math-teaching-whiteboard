@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { EvaluationBudget } from './evaluate.ts'
+import { compileExpression, EvaluationBudget } from './evaluate.ts'
+import { evaluateIn } from '../graph/expr.ts'
 import {
   doubleIntegral,
   revolutionVolume,
@@ -7,7 +8,7 @@ import {
   type ProfilePoint,
 } from './calculus3d.ts'
 
-const budget = (evaluations = 200_000) => new EvaluationBudget(evaluations)
+const budget = (evaluations = 260_000) => new EvaluationBudget(evaluations)
 
 describe('doubleIntegral', () => {
   it('measures the unit box: volume under z=1 over the unit square is 1', () => {
@@ -63,7 +64,7 @@ describe('doubleIntegral', () => {
 
   it('refuses an unbounded integrand instead of reporting a huge number', () => {
     const result = doubleIntegral(
-      (x) => 1 / Math.max(x, 1e-12) ** 3,
+      (x) => 1 / x ** 3,
       { x: { min: 0, max: 1 }, y: { min: 0, max: 1 } },
       budget(),
     )
@@ -80,6 +81,29 @@ describe('doubleIntegral', () => {
     )
     expect(result.evaluations).toBeLessThanOrEqual(40)
     if (result.evaluations === 40) expect(result.converged).toBe(false)
+  })
+
+  it('checks real scene expressions on independent grids instead of trusting midpoint aliases', () => {
+    const rect = { x: { min: 0, max: 1 }, y: { min: 0, max: 1 } }
+    const run = (expression: string) => {
+      const { ast } = compileExpression(expression, 'surface')
+      return doubleIntegral((x, y) => evaluateIn(ast, { x, y }, {}), rect, budget())
+    }
+    for (const expression of ['sin(48*pi*x)^2', 'sin(73*pi*y)^2']) {
+      const result = run(expression)
+      expect(result.status).toBe('ordinary')
+      expect(result.signed).toBeCloseTo(.5, 8)
+    }
+    const hardOscillation = run('sin(96*pi*x)^2')
+    if (hardOscillation.status === 'ordinary') expect(hardOscillation.signed).toBeCloseTo(.5, 7)
+    else expect(hardOscillation.status).toBe('unresolved')
+    expect(run('1/(x-.376)^2').status).toBe('unresolved')
+    const peak = run('exp(-2400*(x-.431)^2)')
+    expect(peak.status).toBe('ordinary')
+    expect(peak.signed).toBeCloseTo(Math.sqrt(Math.PI / 2400), 7)
+    expect(run('exp(-800000*(x-.321)^2)').status).toBe('unresolved')
+    expect(run('1e12').signed / 1e12).toBeCloseTo(1, 8)
+    expect(doubleIntegral(() => 1e308, { ...rect, x: { min: 0, max: 10 } }, budget()).status).toBe('range-exceeded')
   })
 
   it('rejects a degenerate rectangle', () => {
@@ -135,9 +159,25 @@ describe('revolutionVolume', () => {
     expect(Number.isFinite(result.volume)).toBe(true)
   })
 
-  it('rejects a non-increasing interval', () => {
+  it('negates oriented volume for reversed bounds without changing the geometric volume', () => {
     const result = revolutionVolume(lineProfile, 1, 0, 'x', budget())
-    expect(result.status).toBe('unsupported')
+    expect(result.status).toBe('ordinary')
+    expect(result.volume).toBeCloseTo(Math.PI / 3, 5)
+    expect(result.signed).toBeCloseTo(-Math.PI / 3, 5)
+  })
+
+  it('recognizes a boundary pole by sustained growth rather than absolute size', () => {
+    const swept = revolutionVolume(x => ({ x, y: 1/x, z: 0 }), 0, 1, 'x', budget())
+    expect(swept.status).toBe('divergent')
+    expect(swept.volume).toBeNaN()
+  })
+
+  it('allows a large finite cylinder and distinguishes numerical overflow', () => {
+    const cylinder = (r: number) => (x: number) => ({ x, y: r, z: 0 })
+    const large = revolutionVolume(cylinder(1e6), 0, 1, 'x', budget())
+    expect(large.status).toBe('ordinary')
+    expect(large.volume / (Math.PI * 1e12)).toBeCloseTo(1, 8)
+    expect(revolutionVolume(cylinder(1e160), 0, 1, 'x', budget()).status).toBe('range-exceeded')
   })
 })
 

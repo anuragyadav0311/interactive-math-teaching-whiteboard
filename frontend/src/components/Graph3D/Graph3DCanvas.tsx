@@ -17,6 +17,7 @@ import type { Projector } from '../../graph3d/annotations3d.ts'
 import type { PickHit, SceneStats } from '../../graph3d/renderTypes.ts'
 import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
 import type { SceneCamera, SceneDefinition } from '../../graph3d/spec.ts'
+import { sceneContextSlots } from '../../graph3d/contextSlots.ts'
 import type { ThreeSceneRenderer } from '../../graph3d/threeScene.ts'
 import { scene3dPaletteFor } from '../../graph3d/plotPalette.ts'
 import { useTheme } from '../../store/useTheme.ts'
@@ -57,6 +58,8 @@ export interface AnnotationViewport extends Projector {
 }
 
 interface Graph3DCanvasProps {
+  /** Reserve rendering capacity for the equation editor and expanded cards. */
+  priority?: boolean
   renderAnnotations?: (viewport: AnnotationViewport) => ReactNode
   definition: SceneDefinition
   /** Use a lower geometry resolution while a parameter slider is moving. */
@@ -100,7 +103,38 @@ function definitionVersion(definition: SceneDefinition): string {
   return JSON.stringify(definition)
 }
 
-export function Graph3DCanvas({
+export function Graph3DCanvas(props: Graph3DCanvasProps) {
+  const slotRef = useRef<HTMLDivElement | null>(null)
+  const [visible, setVisible] = useState(false)
+  const [leased, setLeased] = useState(false)
+  const priority = Boolean(props.priority)
+  useEffect(() => {
+    const node = slotRef.current
+    if (!node) return
+    if (priority || typeof IntersectionObserver === 'undefined') { setVisible(true); return }
+    let hiding: ReturnType<typeof setTimeout> | undefined
+    const observer = new IntersectionObserver(([entry]) => {
+      clearTimeout(hiding)
+      if (entry.isIntersecting) setVisible(true)
+      else hiding = setTimeout(() => setVisible(false), 400)
+    })
+    observer.observe(node)
+    return () => { clearTimeout(hiding); observer.disconnect() }
+  }, [priority])
+  useEffect(() => {
+    if (!visible) { setLeased(false); return }
+    return sceneContextSlots.request(priority, () => setLeased(true))
+  }, [priority, visible])
+  return <div ref={slotRef} className="graph3d-render-slot">
+    {visible && leased
+      ? <Graph3DViewport {...props} />
+      : <div className="graph3d-viewport" data-graph3d-status={visible ? 'queued' : 'offscreen'}>
+          {visible ? <div className="graph3d-placeholder">3D view paused while other graphs are visible. Pan the board or expand this graph to render it.</div> : null}
+        </div>}
+  </div>
+}
+
+function Graph3DViewport({
   definition,
   interactive = false,
   camera,
@@ -119,11 +153,13 @@ export function Graph3DCanvas({
   const rendererRef = useRef<ThreeSceneRenderer | null>(null)
   const { theme } = useTheme()
   const themeRef = useRef(theme)
-  themeRef.current = theme
+  useEffect(() => { themeRef.current = theme }, [theme])
   const zoomRef = useRef(boardZoom)
-  zoomRef.current = boardZoom
+  useEffect(() => { zoomRef.current = boardZoom }, [boardZoom])
   const [annotationViewport, setAnnotationViewport] = useState<AnnotationViewport>()
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [rendererEpoch, setRendererEpoch] = useState(0)
+  const recoveryUsed = useRef(false)
   const [readout, setReadout] = useState<{
     text: string
     x: number
@@ -157,6 +193,7 @@ export function Graph3DCanvas({
   // --- mount: create the renderer once, lazily ---------------------------
   useEffect(() => {
     let cancelled = false
+    let restoreWatchdog: ReturnType<typeof setTimeout> | undefined
     const host = hostRef.current
     if (!host) return undefined
 
@@ -175,6 +212,24 @@ export function Graph3DCanvas({
         if (cancelled) return
         const renderer = new module.ThreeSceneRenderer(canvas)
         rendererRef.current = renderer
+        renderer.onContextState = state => {
+          clearTimeout(restoreWatchdog)
+          if (cancelled) return
+          if (state === 'restored') {
+            recoveryUsed.current = false
+            report('ready')
+            return
+          }
+          report('loading')
+          restoreWatchdog = setTimeout(() => {
+            if (cancelled) return
+            if (recoveryUsed.current) report('error')
+            else {
+              recoveryUsed.current = true
+              setRendererEpoch(value => value + 1)
+            }
+          }, 2500)
+        }
         renderer.setPalette(scene3dPaletteFor(themeRef.current))
         if (hasAnnotationOverlay) {
           renderer.onRender = () => {
@@ -199,13 +254,14 @@ export function Graph3DCanvas({
 
     return () => {
       cancelled = true
+      clearTimeout(restoreWatchdog)
       rendererRef.current?.dispose()
       rendererRef.current = null
       canvas.remove()
     }
     // Mount once. Camera and scene changes are pushed by the effects below, which is
     // what keeps a drag from tearing down the WebGL context on every frame.
-  }, [report, hasAnnotationOverlay])
+  }, [report, hasAnnotationOverlay, rendererEpoch])
 
   // Theme changes repaint the WebGL furniture (B-16) without rebuilding the context.
   useEffect(() => {
@@ -292,14 +348,14 @@ export function Graph3DCanvas({
    * pinch, keys, buttons, reset — goes through here, so that guarantee cannot be
    * forgotten in one of them.
    */
-  const commitCamera = (renderer: ThreeSceneRenderer) => {
+  const commitCamera = useCallback((renderer: ThreeSceneRenderer) => {
     const current = renderer.getCamera()
     const next = definition.rangeMode === 'fixed'
       ? clampCameraToRange(current, built.scene.range, aspectRef.current)
       : current
     if (next !== current) renderer.setCamera(next)
     onCameraChange(next)
-  }
+  }, [definition.rangeMode, built.scene.range, onCameraChange])
 
   // Callbacks are read through a ref so a parent that re-creates them on each render
   // cannot re-run the scene effect — that loop would reset the scene and the marker
@@ -331,12 +387,12 @@ export function Graph3DCanvas({
         callbacks.onCameraChange(fitted)
       }
     }
-  }, [built, status, definition])
+  }, [built, status, definition, rendererEpoch])
 
   // --- camera -------------------------------------------------------------
   useEffect(() => {
     rendererRef.current?.setCamera(camera)
-  }, [camera, status])
+  }, [camera, status, rendererEpoch])
 
   // --- resize -------------------------------------------------------------
   useEffect(() => {
@@ -603,7 +659,7 @@ export function Graph3DCanvas({
     }
     host.addEventListener('wheel', handle, { passive: false })
     return () => host.removeEventListener('wheel', handle)
-  }, [onCameraChange])
+  }, [commitCamera])
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const renderer = rendererRef.current
@@ -718,7 +774,7 @@ export function Graph3DCanvas({
       capture: (scale) => rendererRef.current?.capture(scale) ?? null,
       camera: () => cameraRef.current,
     }),
-    [onCameraChange],
+    [commitCamera],
   )
 
   const activeView = classifyView(camera)
@@ -745,7 +801,11 @@ export function Graph3DCanvas({
       {status === 'loading' && <div className="graph3d-placeholder">Preparing 3D view…</div>}
       {status === 'error' && (
         <div className="graph3d-placeholder graph3d-error">
-          3D view unavailable on this device.
+          <span>3D view unavailable on this device.</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
+            recoveryUsed.current = false
+            setRendererEpoch(value => value + 1)
+          }}>Retry 3D view</button>
         </div>
       )}
       {readout?.scene === built && (

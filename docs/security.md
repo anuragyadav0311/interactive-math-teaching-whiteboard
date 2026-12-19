@@ -545,3 +545,20 @@ curl -s -o /dev/null -w '%{http_code}\n' localhost:8000/openapi.json  # expect 4
 Expected: `pytest` reports 117 passed, `vitest` reports 44 passed, `/docs` and
 `/openapi.json` return 404 under `APP_ENV=production` unless
 `ENABLE_API_DOCS=true` is set explicitly.
+
+
+## S8 production mount and local configuration
+
+`backend/.env.local` is a development convenience only. FastAPI does not read it
+when `APP_ENV` selects production, test or another nondevelopment mode. The file
+cannot set `APP_ENV` or the `INKPLOT_SKIP_LOCAL_ENV` harness flag; exported
+values win. An operator can optionally select a built frontend using
+`INKPLOT_FRONTEND_DIST`. Only the actual frontend’s dynamic Join and Classroom
+document routes use the HTML fallback. Unknown assets and API paths return
+HTTP/JSON 404 rather than a successful HTML page.
+
+The FastAPI production-browser gate asserts the header CSP on real app
+responses and exercises trusted browser controls; no WASM/font/worker allowance
+was added for that check. Test-only email is disabled in production-browser
+mode. Place production behind configured HTTPS and use a real reachable public
+origin; a successful local browser run is not a deployment TLS test.

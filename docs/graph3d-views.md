@@ -149,3 +149,20 @@ model still cannot do is convert a screen mark into a surface mark, by design.
 | Flat cross-section plot | `frontend/src/components/Graph3D/CrossSectionPanel.tsx` |
 | Slice controls | `frontend/src/components/Graph3D/Graph3DEditor.tsx` |
 | Slice persistence | `backend/app/graph3d/schemas.py`, `validate.py` |
+
+
+### S8 renderer limits and recovery
+
+Live board views allocate WebGL only near the visible canvas, and release it
+after a short offscreen delay. Up to six normal views render together, with two
+further live slots reserved for the editor and expanded view. When a slot is
+unavailable a card can be panned into view after other cards leave, or expanded.
+Each renderer keeps at most 64 tick/axis label textures and only evicts inactive
+labels. A lost driver context attempts to restore without losing the stored
+camera or graph; if necessary the viewport makes a fresh renderer and offers
+Retry. PDF export uses a single temporary renderer at a time.
+
+Camera state uses a finite position, target, and independent up vector, with
+1°–120° field of view. Exactly vertical older shared views receive a stable
+up vector; unusable distances and out-of-range positions are rejected. A camera
+change is not a graph revision.

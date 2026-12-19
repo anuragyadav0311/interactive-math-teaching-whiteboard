@@ -1,3 +1,4 @@
+import { cameraGeometryIssue, cameraFovValid } from './cameraGeometry.ts'
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_CAMERA,
@@ -347,4 +348,13 @@ describe('orbitRadiansPerPixel', () => {
     expect(orbitRadiansPerPixel(480)).toBeLessThan(0.01)
     expect(orbitRadiansPerPixel(480) * 100).toBeCloseTo((Math.PI * 1.2 * 100) / 480, 10)
   })
+})
+
+
+it('keeps top presets and rejects a tiny distance or nearly singular camera basis', () => {
+  expect(cameraGeometryIssue([0,0,8],[0,0,0],[1,0,0])).toBeNull()
+  expect(cameraGeometryIssue([0,0,8],[0,0,0],[1e-7,0,1])).toBe('up')
+  expect(cameraGeometryIssue([0,0,1e-8],[0,0,0],[1,0,0])).toBe('distance')
+  expect(cameraGeometryIssue([999999,0,999999],[999997,0,999998],[0,1,0])).toBeNull()
+  expect([0,.999,1,120,120.01,NaN].map(cameraFovValid)).toEqual([false,false,true,true,false,false])
 })

@@ -439,6 +439,7 @@ export function Graph3DCard({
 
       <div className={`graph3d-body${!canWrite && slices.length > 0 ? ' has-cross' : ''}`} data-graph3d-body>
         <Graph3DCanvas
+          priority={expanded}
           ref={controls}
           boardZoom={zoom}
           definition={spec.definition}

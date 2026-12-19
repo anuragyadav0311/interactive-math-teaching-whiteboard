@@ -2294,6 +2294,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       },
     })
 
+    const pendingGraphAcks = pendingGraphAcksRef.current
     wsClientRef.current = client
     client.connect()
 
@@ -2302,10 +2303,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       wsClientRef.current = null
       syncController.dispose()
       // The socket is gone, so no ack can arrive for anything still waiting.
-      for (const entry of pendingGraphAcksRef.current.values()) {
+      for (const entry of pendingGraphAcks.values()) {
         window.clearTimeout(entry.timer)
       }
-      pendingGraphAcksRef.current.clear()
+      pendingGraphAcks.clear()
     }
   }, [
     authReady,
@@ -2375,8 +2376,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // still mutate the local scene. Put the authoritative scene back instead
       // of leaving edits on screen that will never be shared or saved.
       if ((!canViewerWrite || endingByName) && !syncController.isApplyingRemoteNow) {
-        const accepted = syncController.getAcceptedElements()
-        if (sceneFingerprint(elements) !== sceneFingerprint(accepted)) {
+        if (sceneFingerprint(elements) !== syncController.getAcceptedFingerprint()) {
+          const accepted = syncController.getAcceptedElements()
           syncController.forceApply(excalidrawApiRef.current, accepted)
           return
         }

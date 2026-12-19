@@ -440,6 +440,7 @@ class TestCameraSync:
 
         assert event["payload"]["graphId"] == spec["id"]
         assert event["payload"]["camera"]["projection"] == "orthographic"
+        assert event["payload"]["camera"]["up"] == [1.0, 0.0, 0.0]
         assert event["payload"]["camera"]["position"] == [0, 0, 0, 12] or event["payload"][
             "camera"
         ]["position"] == [0.0, 0.0, 12.0]

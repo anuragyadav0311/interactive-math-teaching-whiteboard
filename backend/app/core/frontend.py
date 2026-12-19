@@ -7,6 +7,7 @@ unknown page navigations fall back to the build's 404 page (the app shell) so
 the client router can resolve dynamic room and invitation links.
 """
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -38,11 +39,14 @@ def resolve_frontend_dist(module_file: Path = Path(__file__)) -> Path:
     return candidates[0]
 
 
-FRONTEND_DIST = resolve_frontend_dist()
+# Operators and disposable production-browser tests may serve an explicit build
+# without replacing the user's checkout/preview. The path is process-owned.
+_configured_dist = os.environ.get("INKPLOT_FRONTEND_DIST", "")
+FRONTEND_DIST = Path(_configured_dist).resolve() if _configured_dist else resolve_frontend_dist()
 
 
 def mount_frontend(application: FastAPI, directory: Path) -> bool:
-    if not directory.is_dir():
+    if not (directory / "index.html").is_file():
         return False
     application.mount(
         "/", FrontendStaticFiles(directory=directory, html=True), name="frontend"
@@ -68,11 +72,19 @@ _API_PREFIXES = (
 class FrontendStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):
         try:
-            return await super().get_response(path, scope)
-        except StarletteHTTPException:
-            if not _is_page_navigation(path, scope):
+            response = await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code != 404 or not _is_page_navigation(path, scope):
                 raise
             return await super().get_response("404.html", scope)
+        if response.status_code != 404:
+            return response
+        # Starlette returns its '404.html' directly in HTML mode, including for
+        # a missing API or JS path. Those must stay JSON 404s; real SPA document
+        # requests get the app shell as a successful document navigation.
+        if _is_page_navigation(path, scope):
+            return await super().get_response("404.html", scope)
+        raise StarletteHTTPException(status_code=404)
 
 
 def _is_page_navigation(path: str, scope) -> bool:
@@ -86,4 +98,7 @@ def _is_page_navigation(path: str, scope) -> bool:
         return False
     headers = dict(scope.get("headers") or ())
     accept = headers.get(b"accept", b"").decode("latin-1")
-    return "text/html" in accept
+    # Missing assets and an incompatible route must not quietly succeed as the
+    # app shell. Browser document navigations to real SPA route shapes do.
+    sections = request_path.strip("/").split("/")
+    return "text/html" in accept and len(sections) == 2 and sections[0] in {"join", "classroom"} and bool(sections[1])

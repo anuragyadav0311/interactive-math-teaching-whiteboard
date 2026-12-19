@@ -41,6 +41,7 @@ from app.websocket.board_sync import (
     validate_board_elements,
     validate_changed_element_ids,
 )
+from app.graph3d.camera import camera_geometry_issue
 from app.graph3d.schemas import SCENE_3D_KIND
 from app.graphs.schemas import CARTESIAN_2D_KIND, GraphSpec, GraphView, spec_envelope
 from app.graphs.validate import (
@@ -656,15 +657,20 @@ def _validated_camera(raw: Any) -> dict[str, Any] | None:
     up_tuple = triple(up)
     if position_tuple is None or target_tuple is None or up_tuple is None:
         return None
-    if position_tuple == target_tuple:
-        return None
-    if up_tuple == (0.0, 0.0, 0.0):
+    issue = camera_geometry_issue(position_tuple, target_tuple, up_tuple)
+    if issue == "up":
+        # Live top views may use an older exact z-axis pose. Normalize the
+        # basis to the least parallel axis, matching the local renderer.
+        axis = min(range(3), key=lambda i: abs(position_tuple[i] - target_tuple[i]))
+        up_tuple = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))[axis]
+        issue = camera_geometry_issue(position_tuple, target_tuple, up_tuple)
+    if issue:
         return None
     if projection not in ("perspective", "orthographic"):
         return None
     if not isinstance(fov, (int, float)) or isinstance(fov, bool):
         return None
-    if not math.isfinite(float(fov)) or not 0 < float(fov) <= 120:
+    if not math.isfinite(float(fov)) or not 1 <= float(fov) <= 120:
         return None
     return {
         "position": list(position_tuple),

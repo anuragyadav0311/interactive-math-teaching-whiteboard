@@ -149,7 +149,7 @@ describe('bounded inspection geometry', () => {
 // M8.U5.1 — numerical calculus on the same safe AST
 // ---------------------------------------------------------------------------
 
-import { areaBetween, CALCULUS_LIMITS, derivativeAt, formatNumber, integrate, intersections, makeFunction, riemannSum } from './calculus.ts'
+import { Budget, integrateSmoothly, areaBetween, CALCULUS_LIMITS, derivativeAt, formatNumber, integrate, intersections, makeFunction, riemannSum } from './calculus.ts'
 
 function fn(expression: string, parameters: Record<string, number> = {}) {
   const compiled = makeFunction(expression, parameters)
@@ -418,4 +418,10 @@ describe('M8.P5.2 §3 analytic references and edge cases', () => {
     expect(result.evaluations).toBeGreaterThan(0)
     if (result.status === 'ordinary') expect(Math.abs((result.signed ?? NaN) - (2 * Math.atan(1e4)))).toBeLessThan(1e-4)
   })
+})
+
+
+it('returns unresolved at the Simpson depth limit unless it actually satisfies tolerance', () => {
+  expect(integrateSmoothly(x => x ** 4, 0, 1, 1e-12, new Budget(), 0)).toBeNull()
+  expect(integrateSmoothly(x => x ** 2, 0, 1, 1e-12, new Budget(), 0)).toBeCloseTo(1 / 3, 12)
 })

@@ -862,6 +862,7 @@ function Graph3DEditorForm({
             ) : null}
             {previewValid || hasValidPreview.current || draft.definition.objects.length > 0 ? (
               <Graph3DCanvas
+                priority
                 ref={canvasRef}
                 definition={{ ...shownDefinition, camera }}
                 camera={camera}

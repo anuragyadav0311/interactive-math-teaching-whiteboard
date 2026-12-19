@@ -1,5 +1,6 @@
 """Operational hardening tests (Batch 2.7): headers, docs gating, redaction."""
 
+import os
 import importlib
 import logging
 
@@ -341,7 +342,34 @@ def test_built_frontend_mounts_and_api_routes_keep_precedence(tmp_path) -> None:
         assert "InkPlot shell" in shell.text
         fallback = local_client.get("/join/ABC", headers={"Accept": "text/html"})
         assert "InkPlot fallback" in fallback.text
+        missing_asset = local_client.get("/assets/missing-workspace.js", headers={"Accept": "*/*"})
+        assert missing_asset.status_code == 404
+        assert missing_asset.json()["detail"] == "Not Found"
+        direct = local_client.get("/classroom/ABCD", headers={"Accept": "text/html"})
+        assert direct.status_code == 200
+        assert "InkPlot fallback" in direct.text
         assert local_client.get("/health").json() == {"status": "ok"}
         missing = local_client.get("/rooms/ABC", headers={"Accept": "text/html"})
         assert missing.status_code == 404
         assert missing.json() == {"detail": "room not found"}
+
+
+def test_local_environment_cannot_change_process_mode(tmp_path, monkeypatch) -> None:
+    from app.core.env_file import load_local_env
+
+    local = tmp_path / "fixture.env"
+    local.write_text("APP_ENV=development\nINKPLOT_ENV_TEST_MARKER=loaded\n")
+    monkeypatch.delenv("INKPLOT_ENV_TEST_MARKER", raising=False)
+    for mode in ("production", "test"):
+        monkeypatch.setenv("APP_ENV", mode)
+        load_local_env(local)
+        assert os.environ["APP_ENV"] == mode
+        assert "INKPLOT_ENV_TEST_MARKER" not in os.environ
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("INKPLOT_SKIP_LOCAL_ENV", "1")
+    load_local_env(local)
+    assert "INKPLOT_ENV_TEST_MARKER" not in os.environ
+    monkeypatch.delenv("INKPLOT_SKIP_LOCAL_ENV")
+    monkeypatch.setenv("INKPLOT_ENV_TEST_MARKER", "operator override")
+    load_local_env(local)
+    assert os.environ["INKPLOT_ENV_TEST_MARKER"] == "operator override"

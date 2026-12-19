@@ -3,7 +3,7 @@ import {
   viewportCoordsToSceneCoords,
 } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { appendHighlightPoint, intersectedGraphPlacements } from '../../graph/boardStrokes.ts'
 import type {
   HighlightLayerMap,
@@ -363,10 +363,10 @@ export function HighlightOverlay({
     erasedPeers.current = new Set()
     if (!interactive || !draft) return
     const end = toScenePoint(event.clientX, event.clientY)
-    const finalStroke: HighlightStroke = end
-      ? { ...draft, points: appendHighlightPoint(draft.points, end, 0.5) }
-      : draft
-    finalStroke.aboveGraphs = intersectedGraphPlacements(finalStroke.points, finalStroke.aboveGraphs ?? [])
+    const points = end ? appendHighlightPoint(draft.points, end, 0.5) : draft.points
+    const finalStroke: HighlightStroke = {
+      ...draft, points, aboveGraphs: intersectedGraphPlacements(points, draft.aboveGraphs ?? []),
+    }
     const current = latest.current
     if (current.onAddMyStroke) {
       // Operation-based: one stroke upserted by id. Concurrent quick strokes
@@ -391,7 +391,7 @@ export function HighlightOverlay({
    * its points are data units, not scene units — and would put it *under* the card
    * (this overlay is at z-index 2, the graph layer at 7).
    */
-  const layersToRender = Object.values(highlightMap)
+  const layersToRender = useMemo(() => Object.values(highlightMap)
     .filter((layer) => {
       if (layer.userId === currentUserId) return true
       return showClassHighlights
@@ -400,7 +400,7 @@ export function HighlightOverlay({
       ...layer,
       strokes: layer.strokes.filter((stroke) => !stroke.graphId),
     }))
-    .filter((layer) => layer.strokes.length > 0)
+    .filter((layer) => layer.strokes.length > 0), [highlightMap, currentUserId, showClassHighlights])
 
   return (
     <svg

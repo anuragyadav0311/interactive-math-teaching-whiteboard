@@ -130,7 +130,7 @@ class SceneCamera(_Strict):
     target: tuple[float, float, float]
     up: tuple[float, float, float] = (0.0, 0.0, 1.0)
     projection: Literal["perspective", "orthographic"] = "perspective"
-    fov: float = Field(default=45.0, gt=0, le=120)
+    fov: float = Field(default=45.0, ge=1, le=120)
 
 
 class SceneAxes(_Strict):

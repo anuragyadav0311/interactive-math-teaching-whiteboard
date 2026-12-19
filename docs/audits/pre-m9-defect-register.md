@@ -379,3 +379,16 @@ Pending, kept out of the fixed list:
 | S7-DELETE | Permanent deletion was visually ambiguous in dark mode; preserve consent, unsaved-board handling, busy state and light appearance. | High | Implemented; directed dark-state and room-management checks | [S7 closure](closure/m8-s7-product-pages.md), room actions |
 | S7-INVITE | Show the existing copyable link, distinguish replacement/revocation, and explain loopback addresses. | High | Implemented using S2's read-only active-link retrieval | [S7 closure](closure/m8-s7-product-pages.md), invitations and journeys |
 | S7-NAV | Unify top-level navigation and clarify browser-session sign-out and recovery language without changing access rights. | Medium | Implemented; evidence captured | [S7 closure](closure/m8-s7-product-pages.md), invitations and journeys |
+
+
+## M8.S8 — technical hardening
+
+| Alias | Current disposition | Evidence |
+| --- | --- | --- |
+| B-14 / B-15 | Renderer capacity, offscreen disposal, texture eviction and recovery implemented. A hardware GPU memory slope is not measured. | [S8 report](closure/m8-s8-technical-hardening.md), §2 |
+| B-19 / B-20 / C-13 | Measured cold product-page payload, cached immutable accepted fingerprint and grouped stable highlights; owned process cleanup verified. Multi-user browser suites remain the behavior gate rather than the synthetic profile. | S8 report §3 |
+| B-22 / B-23 | Independent quadrature, explicit unresolved/partial/divergent/range states, actual tolerance at Simpson depth limits. Arbitrary hidden structure cannot be mathematically certified by finite sampling. | S8 report §1 |
+| B-24 | Finite camera limits and consistent basis calculations. Older exact top views are repaired in use without weakening stored result validation. | S8 report §2 |
+| C-10 / C-11 / C-12 / C-15 | Production mount and configuration reviewed; test/production do not import development-only settings; normal storage/revocation/cancellation/HTTP coverage retained. Defensive review only. | S8 report §4 |
+| C-19 | Separate required production-bundle browser test now covers the real FastAPI-served app, with exact hosted verification in delivery. | S8 report §4 and §6 |
+| S8-INVENTORY | Visible actions, handler ownership, permission and test mapping consolidated; two unused production modules and dedicated legacy CSS removed. Original audit claims not silently rewritten. | [Current inventory](../current-feature-inventory.md) |

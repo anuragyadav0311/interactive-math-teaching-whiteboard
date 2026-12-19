@@ -79,15 +79,22 @@ async function main() {
   // unchanged, and raising it only delays the "hung runner" verdict — it never
   // skips a check.
   const budgetMinutes = Number(process.env.M8_E2E_BUDGET_MIN ?? 20)
-  const watchdog = setTimeout(() => {
-    console.error('')
-    console.error('Suite exceeded its time budget; dumping what each process said.')
-    for (const entry of stack.children ?? []) {
-      console.error(`--- ${entry.name} ---`)
-      console.error((entry.child.tail?.() ?? '').slice(-3000))
-    }
-    process.exit(1)
-  }, (Number.isFinite(budgetMinutes) && budgetMinutes > 0 ? budgetMinutes : 20) * 60 * 1000)
+  let exiting = false
+  const interrupt = async (message, exitCode) => {
+    if (exiting) return
+    exiting = true
+    console.error(message)
+    try { await stack.stop() } finally { process.exit(exitCode) }
+  }
+  const signals = {
+    SIGINT: () => void interrupt('Browser suite interrupted.', 130),
+    SIGTERM: () => void interrupt('Browser suite terminated.', 143),
+  }
+  for (const [signal, handler] of Object.entries(signals)) process.on(signal, handler)
+  const watchdog = setTimeout(() => void interrupt(
+    'Suite exceeded its time budget; stopped its private browser stack.',
+    1,
+  ), (Number.isFinite(budgetMinutes) && budgetMinutes > 0 ? budgetMinutes : 20) * 60 * 1000)
   watchdog.unref?.()
 
   try {
@@ -258,14 +265,11 @@ async function main() {
   } catch (error) {
     console.error('')
     console.error(`Suite aborted: ${error.message}`)
-    for (const entry of stack.children ?? []) {
-      console.error(`--- ${entry.name} ---`)
-      console.error((entry.child.tail?.() ?? '').slice(-2000))
-    }
     ok = false
   } finally {
     clearTimeout(watchdog)
     await stack.stop()
+    for (const [signal, handler] of Object.entries(signals)) process.off(signal, handler)
   }
 
   // Exit explicitly rather than waiting for the event loop to drain: a stray

@@ -58,12 +58,12 @@ export const GRAPH3D_LIMITS = {
   //
   // Every construction is a small numerical claim (a double integral, a solid of
   // revolution, a plane fit), so the caps are on the *work* as well as the count:
-  // the midpoint grid and the refinement pass count bound the evaluations one
+  // the integration grids and the refinement pass count bound the evaluations one
   // construction may spend, and the revolution sample count bounds the mesh.
   maxConstructionsPerScene: 6,
   constructionGrid: 36,
   constructionIntegralStart: 12,
-  constructionIntegralPasses: 2,
+  constructionIntegralPasses: 4,
   constructionTolerance: 1e-6,
   constructionRevolutionSamples: 96,
   constructionRevolutionTheta: 48,

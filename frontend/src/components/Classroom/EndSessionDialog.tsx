@@ -47,7 +47,7 @@ export function EndSessionDialog({
   const keepOpenRef = useRef(onKeepOpen)
   const preparedRef = useRef(false)
 
-  keepOpenRef.current = onKeepOpen
+  useEffect(() => { keepOpenRef.current = onKeepOpen }, [onKeepOpen])
 
   useEffect(() => {
     const dialog = dialogRef.current

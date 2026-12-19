@@ -302,7 +302,17 @@ export class WhiteboardSyncController {
    * explicit recovery it applied. A non-writer is compared against it so a stray
    * local edit can be undone instead of being left on screen unsent.
    */
-  private acceptedElements: SceneElements = []
+  private accepted: SceneElements = []
+  private acceptedFingerprintCache: string | null = null
+  private get acceptedElements(): SceneElements { return this.accepted }
+  private set acceptedElements(next: SceneElements) {
+    this.accepted = next
+    this.acceptedFingerprintCache = null
+  }
+  /** Accepted arrays are cloned before assignment; live vendor arrays may mutate in place. */
+  getAcceptedFingerprint(): string {
+    return this.acceptedFingerprintCache ??= sceneFingerprint(this.accepted)
+  }
   private pendingTimer: number | null = null
   private pendingElements: SceneElements | null = null
   private pendingEmit: EmitMutation | null = null
@@ -664,7 +674,7 @@ export class WhiteboardSyncController {
     // Record which elements this frame changed locally before any early return.
     this.noteLocalFrame(elements)
     const fingerprint = sceneFingerprint(elements)
-    if (fingerprint === sceneFingerprint(this.acceptedElements) && !this.hasPendingLocalWork()) {
+    if (fingerprint === this.getAcceptedFingerprint() && !this.hasPendingLocalWork()) {
       return
     }
     if (
@@ -693,7 +703,7 @@ export class WhiteboardSyncController {
     if (!rawLatest || !emit) return
     this.pendingElements = null
     const latest = this.rebaseLocalOverAccepted(rawLatest)
-    if (sceneFingerprint(latest) === sceneFingerprint(this.acceptedElements)) return
+    if (sceneFingerprint(latest) === this.getAcceptedFingerprint()) return
     this.emitMutation(latest, emit, {
       operationId: newOperationId(),
       baseRevision: Math.max(this.lastAcceptedRevision, 0),
@@ -882,7 +892,7 @@ export class WhiteboardSyncController {
     const send = emit ?? this.lastEmit
     if (queued && send && this.conflict === null) {
       const latest = this.rebaseLocalOverAccepted(queued)
-      if (sceneFingerprint(latest) !== sceneFingerprint(this.acceptedElements)) {
+      if (sceneFingerprint(latest) !== this.getAcceptedFingerprint()) {
         this.emitMutation(latest, send, {
           operationId: newOperationId(),
           baseRevision: Math.max(this.lastAcceptedRevision, 0),
@@ -892,7 +902,7 @@ export class WhiteboardSyncController {
       } else if (
         api &&
         sceneFingerprint(api.getSceneElementsIncludingDeleted()) !==
-          sceneFingerprint(this.acceptedElements)
+          this.getAcceptedFingerprint()
       ) {
         this.writeScene(api, cloneElements(this.acceptedElements))
         this.pruneLocallyMutated(this.acceptedElements)

@@ -24,13 +24,14 @@
 
 import * as THREE from 'three'
 import { formatTick, niceStep } from '../graph/scene.ts'
-import { DEFAULT_CAMERA, cameraDistance, fitToRange, namedView, orbit, pan, worldPerPixel, zoom } from './camera.ts'
+import { DEFAULT_CAMERA, cameraDistance, fitToRange, namedView, orbit, pan, renderableCamera, worldPerPixel, zoom } from './camera.ts'
 import type { NamedView, Projection } from './camera.ts'
 import type { PickHit, RenderObject, RenderScene } from './renderTypes.ts'
 import type { SceneAxes, SceneCamera, SceneRange3 } from './spec.ts'
 import { SCENE3D_LIGHT_PALETTE, type Scene3DPalette } from './plotPalette.ts'
 
 
+export const SCENE_LABEL_CACHE_CAP = 64
 const TICKS_PER_AXIS = 6
 
 export class ThreeSceneRenderer {
@@ -45,8 +46,8 @@ export class ThreeSceneRenderer {
   /** Everything built from the last `setScene`, so it can all be released. */
   private content = new THREE.Group()
   private furniture = new THREE.Group()
-  private disposables: Array<{ dispose: () => void }> = []
   private labelCache = new Map<string, THREE.Texture>()
+  private usedLabels = new Set<string>()
   private pickables: THREE.Object3D[] = []
   private objectIdOf = new WeakMap<THREE.Object3D, { id: string; kind: RenderObject['kind'] }>()
 
@@ -60,6 +61,8 @@ export class ThreeSceneRenderer {
   private palette: Scene3DPalette = { ...SCENE3D_LIGHT_PALETTE }
   private lastFurniture: { axes: SceneAxes; range: SceneRange3 } | null = null
   /** Frames actually drawn. Exposed on the canvas so a test can prove idleness. */
+  private contextLost = false
+  onContextState?: (state: 'lost' | 'restored') => void
   private frameCount = 0
 
   constructor(canvas: HTMLCanvasElement) {
@@ -150,8 +153,10 @@ export class ThreeSceneRenderer {
     camera.updateMatrixWorld()
   }
 
-  setCamera(state: SceneCamera): void {
+  setCamera(candidate: SceneCamera): void {
+    const state = renderableCamera(candidate, this.cameraState)
     const projectionChanged = state.projection !== this.cameraState.projection
+    const fovChanged = state.fov !== this.cameraState.fov
     this.cameraState = { ...state }
     if (projectionChanged) {
       this.camera = this.makeCamera(state)
@@ -163,6 +168,9 @@ export class ThreeSceneRenderer {
       // fov and aspect are unchanged and distance alone does the work.
       if (this.camera instanceof THREE.OrthographicCamera) {
         this.applyOrthoFrustum(this.camera, state)
+      } else if (fovChanged) {
+        this.camera.fov = state.fov
+        this.camera.updateProjectionMatrix()
       }
     }
     this.requestRender()
@@ -280,7 +288,6 @@ export class ThreeSceneRenderer {
       })
       const mesh = new THREE.Mesh(geometry, material)
       mesh.name = object.id
-      this.remember(geometry, material)
       this.pickables.push(mesh)
       this.objectIdOf.set(mesh, { id: object.id, kind: 'surface' })
       this.content.add(mesh)
@@ -303,7 +310,6 @@ export class ThreeSceneRenderer {
       })
       const mesh = new THREE.Mesh(geometry, material)
       mesh.name = object.id
-      this.remember(geometry, material)
       this.pickables.push(mesh)
       this.objectIdOf.set(mesh, { id: object.id, kind: 'plane' })
       this.content.add(mesh)
@@ -323,7 +329,6 @@ export class ThreeSceneRenderer {
         })
         const line = new THREE.Line(geometry, material)
         line.name = object.id
-        this.remember(geometry, material)
         this.pickables.push(line)
         this.objectIdOf.set(line, { id: object.id, kind: 'curve' })
         this.content.add(line)
@@ -345,7 +350,6 @@ export class ThreeSceneRenderer {
     })
     const points = new THREE.Points(geometry, material)
     points.name = object.id
-    this.remember(geometry, material)
     this.pickables.push(points)
     this.objectIdOf.set(points, { id: object.id, kind: 'point' })
     this.content.add(points)
@@ -373,7 +377,8 @@ export class ThreeSceneRenderer {
 
   private buildFurniture(axes: SceneAxes, range: SceneRange3): void {
     this.disposeGroup(this.furniture)
-    if (!axes.show) return
+    this.usedLabels.clear()
+    if (!axes.show) { this.trimLabelCache(); return }
 
     const span = (interval: { min: number; max: number }) => interval.max - interval.min
     const extent = Math.max(span(range.x), span(range.y), span(range.z), 1)
@@ -389,7 +394,6 @@ export class ThreeSceneRenderer {
     axisGeometry.setAttribute('position', new THREE.Float32BufferAttribute(axisPositions, 3))
     const axisMaterial = new THREE.LineBasicMaterial({ color: this.palette.axis })
     const axisLines = new THREE.LineSegments(axisGeometry, axisMaterial)
-    this.remember(axisGeometry, axisMaterial)
     this.furniture.add(axisLines)
 
     if (axes.grid) this.buildGrid(range, extent)
@@ -412,8 +416,8 @@ export class ThreeSceneRenderer {
     const originGeometry = new THREE.SphereGeometry(extent * 0.008, 12, 10)
     const originMaterial = new THREE.MeshBasicMaterial({ color: this.palette.origin })
     const origin = new THREE.Mesh(originGeometry, originMaterial)
-    this.remember(originGeometry, originMaterial)
     this.furniture.add(origin)
+    this.trimLabelCache()
   }
 
   private buildGrid(range: SceneRange3, extent: number): void {
@@ -435,7 +439,6 @@ export class ThreeSceneRenderer {
     const material = new THREE.LineBasicMaterial({ color: this.palette.grid, transparent: true, opacity: 0.9 })
     const grid = new THREE.LineSegments(geometry, material)
     grid.position.z = -1e-4
-    this.remember(geometry, material)
     this.furniture.add(grid)
     void extent
   }
@@ -462,7 +465,6 @@ export class ThreeSceneRenderer {
       }
       const material = new THREE.LineBasicMaterial({ color: this.palette.axis })
       const tick = new THREE.Line(geometry, material)
-      this.remember(geometry, material)
       this.furniture.add(tick)
 
       if (axis !== 'z') {
@@ -481,7 +483,6 @@ export class ThreeSceneRenderer {
     const size = extent * 0.045 * scale
     sprite.scale.set(size * 2, size, 1)
     sprite.position.set(...position)
-    this.remember(material)
     this.furniture.add(sprite)
   }
 
@@ -493,8 +494,14 @@ export class ThreeSceneRenderer {
    * slider.
    */
   private labelTexture(text: string): THREE.Texture {
-    const cached = this.labelCache.get(text)
-    if (cached) return cached
+    const key = this.palette.label + ':' + text
+    this.usedLabels.add(key)
+    const cached = this.labelCache.get(key)
+    if (cached) {
+      this.labelCache.delete(key)
+      this.labelCache.set(key, cached)
+      return cached
+    }
 
     const canvas = document.createElement('canvas')
     canvas.width = 128
@@ -510,8 +517,19 @@ export class ThreeSceneRenderer {
     }
     const texture = new THREE.CanvasTexture(canvas)
     texture.needsUpdate = true
-    this.labelCache.set(text, texture)
+    this.labelCache.set(key, texture)
     return texture
+  }
+
+  /** Called after furniture replacement, never evict a texture used by a live sprite. */
+  private trimLabelCache(): void {
+    for (const [key, texture] of this.labelCache) {
+      if (this.labelCache.size <= SCENE_LABEL_CACHE_CAP) break
+      if (this.usedLabels.has(key)) continue
+      this.labelCache.delete(key)
+      texture.dispose()
+    }
+    this.canvas.dataset.graph3dLabels = String(this.labelCache.size)
   }
 
   // --- marker and picking ------------------------------------------------
@@ -641,7 +659,7 @@ export class ThreeSceneRenderer {
 
   /** Mark the scene dirty and schedule exactly one frame. */
   requestRender(): void {
-    if (this.disposed) return
+    if (this.disposed || this.contextLost) return
     this.dirty = true
     if (this.frame !== null) return
     this.frame = requestAnimationFrame(() => {
@@ -665,7 +683,7 @@ export class ThreeSceneRenderer {
    * case; the interactive path keeps using `requestRender`.
    */
   renderNow(): void {
-    if (this.disposed) return
+    if (this.disposed || this.contextLost) return
     this.dirty = false
     this.renderer.render(this.scene, this.camera)
     this.frameCount += 1
@@ -698,20 +716,18 @@ export class ThreeSceneRenderer {
     const height = Math.max(1, Math.round(this.height * scale))
     const previousPixelRatio = this.renderer.getPixelRatio()
 
-    this.renderer.setPixelRatio(1)
-    this.renderer.setSize(width, height, false)
-    if (this.camera instanceof THREE.PerspectiveCamera) {
-      this.camera.aspect = width / height
-      this.camera.updateProjectionMatrix()
+    try {
+      this.renderer.setPixelRatio(1)
+      this.renderer.setSize(width, height, false)
+      if (this.camera instanceof THREE.PerspectiveCamera) {
+        this.camera.aspect = width / height
+        this.camera.updateProjectionMatrix()
+      }
+      this.renderNow()
+      return { dataUrl: this.canvas.toDataURL('image/png'), width, height }
+    } finally {
+      this.resize(this.width, this.height, previousPixelRatio)
     }
-    this.renderer.render(this.scene, this.camera)
-    this.frameCount += 1
-    this.canvas.dataset.graph3dFrames = String(this.frameCount)
-    const dataUrl = this.canvas.toDataURL('image/png')
-
-    this.renderer.setPixelRatio(previousPixelRatio)
-    this.resize(this.width, this.height)
-    return { dataUrl, width, height }
   }
 
   dispose(): void {
@@ -738,16 +754,10 @@ export class ThreeSceneRenderer {
 
   // --- internals ---------------------------------------------------------
 
-  private remember(...items: Array<{ dispose: () => void }>): void {
-    this.disposables.push(...items)
-  }
-
   private clearContent(): void {
     this.disposeGroup(this.content)
     this.pickables = []
     this.objectIdOf = new WeakMap()
-    for (const item of this.disposables) item.dispose()
-    this.disposables = []
   }
 
   private disposeGroup(group: THREE.Object3D): void {
@@ -763,12 +773,18 @@ export class ThreeSceneRenderer {
 
   private onContextLost = (event: Event): void => {
     event.preventDefault()
+    this.contextLost = true
+    if (this.frame !== null) cancelAnimationFrame(this.frame)
+    this.frame = null
+    this.onContextState?.('lost')
   }
 
   private onContextRestored = (): void => {
     // The clear colour is lost with the context; without re-applying it the card
     // comes back black. Found the hard way in the M8.2 prototype.
+    this.contextLost = false
     this.renderer.setClearColor(this.palette.background, 1)
+    this.onContextState?.('restored')
     this.requestRender()
   }
 }

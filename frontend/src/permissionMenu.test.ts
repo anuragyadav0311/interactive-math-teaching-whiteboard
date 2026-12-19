@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { ROUTE_PATHS } from './router/routePaths.ts'
 
 /**
  * Guards for the per-student actions menu and the invite-link sign-in detour.

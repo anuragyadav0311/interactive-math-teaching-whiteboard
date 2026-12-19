@@ -63,24 +63,27 @@ function integralTone(status: string): ConstructionReadout['tone'] {
       return 'ok'
     case 'partial':
     case 'unresolved':
+    case 'range-exceeded':
       return 'warn'
     default:
       return 'error'
   }
 }
 
-function integralDetail(status: string, cells: number, converged: boolean): string {
+function integralDetail(status: string, cells: number): string {
   switch (status) {
     case 'ordinary':
-      return `Midpoint rule on ${cells} cells, refined until it settled within ${formatNumber(GRAPH3D_LIMITS.constructionTolerance)}.`
+      return `Independent integration grids (up to ${cells} cells) agree within ${formatNumber(GRAPH3D_LIMITS.constructionTolerance)}.`
     case 'partial':
       return 'Part of the rectangle is undefined; the value covers the defined cells only and the mesh leaves the holes empty.'
     case 'undefined':
       return 'The field is undefined everywhere on this rectangle.'
     case 'divergent':
-      return 'The integrand grows without bound on this rectangle, so no finite value is reported.'
+      return 'Independent samples suggest a divergent boundary pole, so no finite value is reported.'
+    case 'range-exceeded':
+      return 'The calculation exceeds the supported numerical range; no value is shown.'
     default:
-      return `The value did not settle by ${cells} cells${converged ? '' : ''}; treat it as approximate.`
+      return `The grids did not establish a reliable value (up to ${cells} cells). Narrow the interval or simplify the expression.`
   }
 }
 
@@ -317,7 +320,7 @@ export function buildConstructionGeometry(
               id: construction.id,
               kind: construction.kind,
               text: `∫∫(f − ${formatNumber(construction.reference)}) dA ≈ ${formatNumber(integral.signed)} · geometric volume ≈ ${formatNumber(integral.geometric)}`,
-              detail: `${integralDetail(integral.status, integral.cells, integral.converged)} The signed value cancels where the surface crosses the plane; the geometric volume is the nonnegative one.`,
+              detail: `${integralDetail(integral.status, integral.cells)} The signed value cancels where the surface crosses the plane; the geometric volume is the nonnegative one.`,
               tone: 'ok',
             })
           } else {
@@ -325,7 +328,7 @@ export function buildConstructionGeometry(
               id: construction.id,
               kind: construction.kind,
               text: `∫∫(f − ${formatNumber(construction.reference)}) dA ≈ ${formatNumber(integral.signed)} · geometric volume ≈ ${formatNumber(integral.geometric)}`,
-              detail: integralDetail(integral.status, integral.cells, integral.converged),
+              detail: integralDetail(integral.status, integral.cells),
               tone: integralTone(integral.status),
             })
           }
@@ -459,8 +462,8 @@ export function buildConstructionGeometry(
         kind: construction.kind,
         text: `∫∫ |f₁ − f₂| dA ≈ ${formatNumber(integral.geometric)}${crossings ? ` · signed ∫∫(f₁ − f₂) dA ≈ ${formatNumber(integral.signed)}` : ''}`,
         detail: crossings
-          ? `${integralDetail(integral.status, integral.cells, integral.converged)} The surfaces exchange order on this rectangle, so the signed value cancels and the geometric volume is the valid size.`
-          : integralDetail(integral.status, integral.cells, integral.converged),
+          ? `${integralDetail(integral.status, integral.cells)} The surfaces exchange order on this rectangle, so the signed value cancels and the geometric volume is the valid size.`
+          : integralDetail(integral.status, integral.cells),
         tone: integralTone(integral.status),
       })
       continue
