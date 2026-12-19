@@ -369,3 +369,13 @@ Pending, kept out of the fixed list:
 | S6-MODEL | The 2D model assumed x as the independent variable. Per-curve orientation now governs validation, sampling, restrictions, framing, coordinate probing and equation labels while retaining existing schema-version-1 data. | High | Implemented — verification tracked in closure | M8.S6 | `docs/audits/closure/m8-s6-cartesian-orientations.md` §1–2 |
 | S6-MATH | Calculus and intersection controls assumed vertical measurements and x bounds. The numerical kernels and construction geometry now support horizontal measurements and mixed-orientation crossings; incompatible between-curve regions are explicitly disabled. | High | Implemented — verification tracked in closure | M8.S6 | Closure §2–3 |
 | S6-PERSIST | Sideways geometry and variable identity must survive graph edits, shared revisions, lesson copying, restart and PDF export. The shared fixtures, event regression and two-browser acceptance exercise those paths. | High | Implemented — verification tracked in closure | M8.S6 | Closure §4–5 |
+
+## M8.S7 — product pages and room management
+
+| ID | Defect or requirement | Severity | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| S7-HOME | Replace the stale workspace illustration and large hero shell, without dimming the accepted mathematical backdrop or shipping a classroom on initial load. | High | Implemented; final owner visual sign-off pending | [S7 closure](closure/m8-s7-product-pages.md), Home and initial load |
+| S7-ROOM | Open must be directly visible on eligible active rooms; management stays host-only; saved boards and waiting/ended states remain distinguishable. | High | Implemented; disposable browser fixtures | [S7 closure](closure/m8-s7-product-pages.md), room actions |
+| S7-DELETE | Permanent deletion was visually ambiguous in dark mode; preserve consent, unsaved-board handling, busy state and light appearance. | High | Implemented; directed dark-state and room-management checks | [S7 closure](closure/m8-s7-product-pages.md), room actions |
+| S7-INVITE | Show the existing copyable link, distinguish replacement/revocation, and explain loopback addresses. | High | Implemented using S2's read-only active-link retrieval | [S7 closure](closure/m8-s7-product-pages.md), invitations and journeys |
+| S7-NAV | Unify top-level navigation and clarify browser-session sign-out and recovery language without changing access rights. | Medium | Implemented; evidence captured | [S7 closure](closure/m8-s7-product-pages.md), invitations and journeys |

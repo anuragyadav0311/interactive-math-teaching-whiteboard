@@ -119,6 +119,13 @@ export async function runQ7RefinementSuite({ stack, report }) {
     await host.navigate(`${stack.webUrl}/dashboard`)
     await host.evaluate(PAGE_HELPERS)
     await host.waitFor('window.__text().includes("Q7 reflection room")', { label: 'dashboard room' })
+    const hasVisibleOpenRoom = await host.evaluate(`(() => {
+      const row = [...document.querySelectorAll('.product-list-row')].find((el) =>
+        el.querySelector('h3')?.textContent === 'Q7 reflection room')
+      const openLink = row && [...row.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Open room')
+      return Boolean(openLink && openLink.getBoundingClientRect().width > 0)
+    })()`)
+    report.check('an owned active room shows a directly visible Open room action', hasVisibleOpenRoom)
     const hasOwnerMenu = await host.evaluate(
       `document.querySelector('button[aria-label="Room actions for Q7 reflection room"]') !== null`,
     )
@@ -128,9 +135,9 @@ export async function runQ7RefinementSuite({ stack, report }) {
     )
     await host.waitFor(`document.querySelector('.menu-popover [role="menuitem"]') !== null`, { label: 'menu' })
     const actions = await menuLabels(host)
-    report.check('the owner menu lists Open, Share, Room access, End session and Delete permanently',
+    report.check('the owner menu lists secondary actions: Share, Room access, End session and Delete permanently',
       JSON.stringify(actions) === JSON.stringify(
-        ['Open room', 'Share invitation', 'Room access', 'End session', 'Delete permanently']),
+        ['Share invitation', 'Room access', 'End session', 'Delete permanently']),
       JSON.stringify(actions))
     await host.key('Escape')
     await host.waitFor(`document.querySelector('.menu-popover [role="menuitem"]') === null`, { label: 'menu closed' })
@@ -173,6 +180,18 @@ export async function runQ7RefinementSuite({ stack, report }) {
         .find((b) => b.textContent.trim() === 'Delete permanently')
       return button && !button.disabled
     })()`, { label: 'delete enabled' })
+    const prevTheme = await host.evaluate(`document.documentElement.dataset.theme || 'light'`)
+    await host.evaluate(`document.documentElement.dataset.theme = 'dark'`)
+    const darkDangerColors = await host.evaluate(`(() => {
+      const button = [...document.querySelectorAll('dialog[open] button')]
+        .find((b) => b.textContent.trim() === 'Delete permanently')
+      const style = getComputedStyle(button)
+      return { bg: style.backgroundColor, color: style.color }
+    })()`)
+    await host.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(prevTheme)}`)
+    report.check('dark-theme Delete permanently uses a solid destructive background with white text',
+      darkDangerColors.bg === 'rgb(185, 28, 28)' && darkDangerColors.color === 'rgb(255, 255, 255)',
+      JSON.stringify(darkDangerColors))
     await host.evaluate(`(() => {
       const button = [...document.querySelectorAll('dialog[open] button')]
         .find((b) => b.textContent.trim() === 'Delete permanently')
@@ -307,6 +326,18 @@ export async function runQ7RefinementSuite({ stack, report }) {
         .find((b) => b.textContent.trim() === 'Delete permanently')
       return button && !button.disabled
     })()`, { label: 'delete enabled' })
+    const endedPrevTheme = await host.evaluate(`document.documentElement.dataset.theme || 'light'`)
+    await host.evaluate(`document.documentElement.dataset.theme = 'dark'`)
+    const endedDarkDangerColors = await host.evaluate(`(() => {
+      const button = [...document.querySelectorAll('dialog[open] button')]
+        .find((b) => b.textContent.trim() === 'Delete permanently')
+      const style = getComputedStyle(button)
+      return { bg: style.backgroundColor, color: style.color }
+    })()`)
+    await host.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(endedPrevTheme)}`)
+    report.check('dark-theme ended-room Delete permanently uses a solid destructive background with white text',
+      endedDarkDangerColors.bg === 'rgb(185, 28, 28)' && endedDarkDangerColors.color === 'rgb(255, 255, 255)',
+      JSON.stringify(endedDarkDangerColors))
     await host.evaluate(`[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Delete permanently').click()`)
     await host.waitFor('document.querySelector("dialog[open]") === null', { label: 'delete closed' })
     await host.waitFor(`!document.querySelector('section[aria-label="Recent rooms"]').textContent.includes('Q7 invitation room')`, { label: 'invitation row gone' })

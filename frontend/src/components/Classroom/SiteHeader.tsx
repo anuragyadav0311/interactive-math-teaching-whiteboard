@@ -13,21 +13,48 @@ export function SiteHeader({ currentPage }: SiteHeaderProps) {
   return (
     <header className="site-header product-header">
       <div className="site-header-inner">
-        <RouterLink className="brand-link" to={ROUTE_PATHS.home} aria-current={currentPage === 'home' ? 'page' : undefined}>
+        <RouterLink
+          className="brand-link"
+          to={ROUTE_PATHS.home}
+          aria-current={currentPage === 'home' ? 'page' : undefined}
+        >
           <span className="brand-mark" aria-hidden="true">∑</span>
           <span className="brand-text">InkPlot</span>
         </RouterLink>
 
         <nav className="site-nav" aria-label="Primary">
           <ul className="site-nav-list">
-            {isAuthenticated ? <li><RouterLink to={ROUTE_PATHS.dashboard} className="nav-link"
-              aria-current={currentPage === 'dashboard' ? 'page' : undefined}>Dashboard</RouterLink></li> : null}
-            <li><RouterLink to={ROUTE_PATHS.join} className="nav-link"
-              aria-current={currentPage === 'join' ? 'page' : undefined}>Join a room</RouterLink></li>
-            {authReady ? <li><RouterLink to={isAuthenticated ? ROUTE_PATHS.account : ROUTE_PATHS.login} className="nav-link"
-              aria-current={currentPage === (isAuthenticated ? 'account' : 'login') ? 'page' : undefined}>
-              {isAuthenticated ? 'Account' : 'Sign in'}
-            </RouterLink></li> : null}
+            {isAuthenticated ? (
+              <li>
+                <RouterLink
+                  to={ROUTE_PATHS.dashboard}
+                  className="nav-link"
+                  aria-current={currentPage === 'dashboard' ? 'page' : undefined}
+                >
+                  Dashboard
+                </RouterLink>
+              </li>
+            ) : null}
+            <li>
+              <RouterLink
+                to={ROUTE_PATHS.join}
+                className="nav-link"
+                aria-current={currentPage === 'join' ? 'page' : undefined}
+              >
+                Join
+              </RouterLink>
+            </li>
+            {authReady ? (
+              <li>
+                <RouterLink
+                  to={isAuthenticated ? ROUTE_PATHS.account : ROUTE_PATHS.login}
+                  className="nav-link"
+                  aria-current={currentPage === (isAuthenticated ? 'account' : 'login') ? 'page' : undefined}
+                >
+                  {isAuthenticated ? 'Account' : 'Sign in'}
+                </RouterLink>
+              </li>
+            ) : null}
           </ul>
         </nav>
 

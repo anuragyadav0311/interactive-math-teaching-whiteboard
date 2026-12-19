@@ -26,33 +26,33 @@ export const PAGE_META: Record<StaticRouteName, PageMeta> = {
   home: {
     title: 'Home | InkPlot',
     description:
-      'InkPlot is a shared whiteboard for teaching mathematics: draw, insert equations and plot 2D and 3D graphs together, live.',
-    heading: 'Work through math together.',
+      'InkPlot is a shared whiteboard for mathematics: draw, insert equations and plot 2D and 3D graphs together, live.',
+    heading: 'A shared space for mathematics.',
     blurb:
-      'Draw on a shared board, insert equations, plot 2D and 3D graphs, and let every student follow along.',
+      'Write equations. Explore graphs. Solve problems together.',
   },
   login: {
     title: 'Sign In | InkPlot',
     description:
-      'Sign in to InkPlot to host a live mathematics room or join a class with an invitation link.',
+      'Sign in to InkPlot to host a live mathematics room or join with an invitation link.',
     heading: 'Sign in',
     blurb:
-      'Sign in or create an account to host a room, join a class and keep your saved lessons.',
+      'Sign in or create an account to host a room, join a session and return to your saved boards.',
   },
   dashboard: {
     title: 'Dashboard | InkPlot',
     description:
-      'Your InkPlot rooms, saved boards and recent lessons, with the account state that unlocks verified rooms.',
+      'Your InkPlot rooms, waiting requests and saved boards.',
     heading: 'Dashboard',
-    blurb: 'Open a room you host, pick up a saved board, or start a new room.',
+    blurb: 'Open a room you host or joined, manage invitations, or return to a saved board.',
   },
   account: {
     title: 'Account | InkPlot',
     description:
-      'InkPlot account settings: display name, email verification and how you sign in.',
+      'InkPlot account settings: display name, email verification, appearance and sign-out.',
     heading: 'Account settings',
     blurb:
-      'Verify your email address, set the name your students see and review how you sign in.',
+      'Update the name shown in rooms, verify your email address, choose a theme, or sign out.',
   },
   create: {
     title: 'Create room | InkPlot',
@@ -60,15 +60,15 @@ export const PAGE_META: Record<StaticRouteName, PageMeta> = {
       'Create an InkPlot room and open a shared mathematics whiteboard with equations and graphs.',
     heading: 'Create a room',
     blurb:
-      'Name the room, open the shared board, and invite students when you are ready.',
+      'Name the room, open the shared board, and invite participants when you are ready.',
   },
   join: {
     title: 'Join | InkPlot',
     description:
-      'Join an InkPlot room with the invitation link or room code your teacher shared.',
+      'Join an InkPlot room using the invitation link shared by the host.',
     heading: 'Join a room',
     blurb:
-      'Enter the room code from your teacher, or open the invitation link they shared.',
+      'Paste the invitation link from the host. They will admit you when you arrive.',
   },
   verifyEmail: {
     title: 'Verify email | InkPlot',

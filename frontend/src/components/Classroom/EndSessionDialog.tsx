@@ -179,8 +179,9 @@ export function EndSessionDialog({
         <div className="dialog-header">
           <h1 id={titleId}>End this session?</h1>
           <p className="muted-copy">
-            Ending <strong>{room?.name ?? 'this classroom'}</strong> closes the live
-            session for all participants and prevents new students from joining.
+            Ending <strong>{room?.name ?? 'this room'}</strong> closes the live
+            session for all participants and prevents new people from joining.
+            Your saved board stays in Saved boards.
           </p>
         </div>
 

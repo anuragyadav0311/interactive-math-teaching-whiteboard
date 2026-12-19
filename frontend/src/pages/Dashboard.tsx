@@ -7,7 +7,6 @@ import { SavedLessonsPanel } from '../components/Classroom/SavedLessonsPanel.tsx
 import { ShareRoomDialog } from '../components/Classroom/ShareRoomDialog.tsx'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
-import { navigateTo } from '../router/routes.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 import type { ClassroomRoom } from '../types/classroom.ts'
 
@@ -42,6 +41,14 @@ export function DashboardPage() {
   }, [authReady, isAuthenticated, refreshRooms, reload])
 
   const query = searchQuery.trim().toLowerCase()
+  const activeCount = rooms.filter((room) => room.active).length
+  const waitingTotal = rooms.reduce(
+    (sum, room) =>
+      sum + (room.ownerId === currentUser.id && room.active
+        ? room.members.filter((member) => member.admissionStatus === 'WAITING').length
+        : 0),
+    0,
+  )
   const filteredRooms = rooms.filter((room) =>
     (roomFilter === 'all' || room.active === (roomFilter === 'active')) &&
     [room.name, room.roomCode, room.subject, room.ownerName].some((value) => value.toLowerCase().includes(query)),
@@ -75,11 +82,15 @@ export function DashboardPage() {
         <div className="dashboard-header-row">
           <div>
             <h1>Dashboard</h1>
-            <p className="muted-copy">Open a room, invite participants or return to a saved board.</p>
+            <p className="muted-copy">
+              {isAuthenticated && roomsStatus === 'ready' && rooms.length > 0
+                ? `${activeCount} active ${activeCount === 1 ? 'room' : 'rooms'}${waitingTotal > 0 ? ` · ${waitingTotal} waiting to join` : ''}. Open a room, manage invites, or return to a saved board.`
+                : 'Open a room, invite participants, or return to a saved board.'}
+            </p>
           </div>
           <div className="product-actions">
-            <RouterLink to="/create" className="btn btn-primary">Create room</RouterLink>
-            <RouterLink to="/join" className="btn btn-secondary">Join room</RouterLink>
+            <RouterLink to="/create" className="btn btn-primary">Create a room</RouterLink>
+            <RouterLink to="/join" className="btn btn-secondary">Join a room</RouterLink>
           </div>
         </div>
         {!authReady ? <p className="product-state card" role="status">Loading your account…</p>
@@ -130,8 +141,7 @@ export function DashboardPage() {
                           onClick={() => { setSearchQuery(''); setRoomFilter('all') }}>Clear filters</button>}
                     </div> : <ul className="product-list">
                       {filteredRooms.map((room) => <RoomCard key={room.roomCode} room={room}
-                        owned={room.ownerId === currentUser.id}
-                        onOpen={() => navigateTo(`/classroom/${encodeURIComponent(room.roomCode)}`)}
+                        viewerId={currentUser.id}
                         onShare={() => { setNotice(''); setShareRoomCode(room.roomCode) }}
                         onAccess={() => { setNotice(''); setAccessRoomCode(room.roomCode) }}
                         onEnd={() => { setNotice(''); setEndRoomCode(room.roomCode) }}

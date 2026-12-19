@@ -1,8 +1,6 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { PageBackdrop } from './components/Backdrop/PageBackdrop.tsx'
 import { SkipLink } from './components/SkipLink.tsx'
-import { ClassroomPage } from './pages/ClassroomPage.tsx'
-import { DrawingToolsProvider } from './tools/DrawingToolsProvider.tsx'
 import { DashboardPage } from './pages/Dashboard.tsx'
 import { HomePage } from './pages/Home.tsx'
 import { LoginPage } from './pages/Login.tsx'
@@ -17,6 +15,22 @@ import { ThemeProvider } from './store/ThemeProvider.tsx'
 import { useClassroom } from './store/useClassroom.ts'
 import './App.css'
 import './ProductPages.css'
+
+const LazyClassroom = lazy(async () => {
+  const [{ ClassroomPage }, { DrawingToolsProvider }] = await Promise.all([
+    import('./pages/ClassroomPage.tsx'),
+    import('./tools/DrawingToolsProvider.tsx'),
+  ])
+  return {
+    default: function ClassroomRoute({ roomId }: { roomId: string }) {
+      return (
+        <DrawingToolsProvider>
+          <ClassroomPage roomId={roomId} />
+        </DrawingToolsProvider>
+      )
+    },
+  }
+})
 
 function AppRoutes({ route }: { route: ReturnType<typeof useRouter> }) {
   const { getRoomByCode } = useClassroom()
@@ -76,9 +90,19 @@ function AppRoutes({ route }: { route: ReturnType<typeof useRouter> }) {
     return (
       <>
         <SkipLink />
-        <DrawingToolsProvider>
-          <ClassroomPage roomId={route.roomId} />
-        </DrawingToolsProvider>
+        <Suspense
+          fallback={
+            <div className="page-shell">
+              <main id="main-content" tabIndex={-1} className="page-main product-form-main">
+                <section className="card product-state" role="status" aria-live="polite">
+                  <p className="muted-copy">Opening room…</p>
+                </section>
+              </main>
+            </div>
+          }
+        >
+          <LazyClassroom roomId={route.roomId} />
+        </Suspense>
       </>
     )
   }

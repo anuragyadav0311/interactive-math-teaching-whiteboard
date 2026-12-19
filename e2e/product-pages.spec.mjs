@@ -95,8 +95,16 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     await host.setViewport(1280, 900)
     await second.setViewport(390, 900)
     await host.navigate(stack.webUrl)
-    await pageIdentity(host, '/', 'Work through math together.')
-    await host.waitFor('document.querySelector(".product-preview img")?.naturalWidth > 0', { label: 'authentic board preview' })
+    await pageIdentity(host, '/', 'A shared space for mathematics.')
+    await host.waitFor('document.querySelector(".hero-math-svg") !== null', { label: 'interactive parabola hero' })
+    await host.waitFor('document.querySelector(".hero-math-readout")?.textContent.includes("1.125")', { label: 'default parabola integral' })
+    await host.evaluate(`(() => {
+      const slider = document.querySelector('#hero-integral-bound')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, '2.1')
+      slider.dispatchEvent(new Event('input', { bubbles: true }))
+      slider.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await host.waitFor('document.querySelector(".hero-math-readout")?.textContent.includes("3.087")', { label: 'updated parabola integral' })
     await click(host, 'Create an account', 'main a')
     await pageIdentity(host, '/login', 'Create an account')
     await fill(host, { '#auth-name': 'Taylor Q', '#auth-email': EMAIL, '#auth-password': PASSWORD })
@@ -125,7 +133,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     report.check('account name and verified email survive navigation and reload', true)
 
     await click(host, 'Dashboard', 'nav a')
-    await click(host, 'Create room', 'main a')
+    await click(host, 'Create a room', 'main a')
     await pageIdentity(host, '/create', 'Create a room')
     await fill(host, { '#room-title': ROOM })
     await click(host, 'Create & Enter Room')
@@ -218,11 +226,11 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
     const recovered = await link(host)
     report.check('classroom navigation recovers the same active, copyable invitation without rotating it',
       recovered === original && await host.evaluate('window.invitationWrites === 0'))
-    await click(host, 'Regenerate link', dialog + ' button')
-    await host.waitFor(`document.querySelector('${dialog}').textContent.includes('Older invitation links will stop working')`)
+    await click(host, 'Create a new link', dialog + ' button')
+    await host.waitFor(`document.querySelector('${dialog}').textContent.includes('The previous invitation link will stop working')`)
     report.check('regeneration waits for explicit confirmation and keeps the current link until confirmed',
       await link(host) === recovered && await host.evaluate('window.invitationWrites === 0'))
-    await click(host, 'Confirm regeneration', dialog + ' button')
+    await click(host, 'Replace link', dialog + ' button')
     // The old textarea remains mounted while the request is in flight. Wait
     // for the confirmed status and enabled Copy control with the new URL.
     const replacement = await link(host, recovered)
@@ -304,7 +312,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
           await host.evaluate(`localStorage.setItem('math-classroom-theme', '${theme}')`)
           let fits = true
           for (const [name, path, heading] of [
-            ['home', '/', 'Work through math together.'],
+            ['home', '/', 'A shared space for mathematics.'],
             ['dashboard', '/dashboard', 'Dashboard'],
             ['account', '/account', 'Account settings'],
             ['create', '/create', 'Create a room'],
@@ -315,7 +323,7 @@ export async function runProductPagesSuite({ stack, report, screenshots = proces
             await pageIdentity(host, path, heading)
             if (name === 'dashboard' || name === 'invite') await host.waitFor(`Boolean(${roomRow})`)
             if (name === 'account') await host.waitFor(`document.querySelector('#profile-name') !== null`)
-            if (name === 'home') await host.waitFor(`document.querySelector('.product-preview img')?.naturalWidth > 0`)
+            if (name === 'home') await host.waitFor(`document.querySelector('.hero-math-svg') !== null`)
             if (name === 'create') await host.waitFor(`document.querySelector('#room-title') !== null`)
             if (name === 'join') await host.waitFor(`document.querySelector('#join-room-code') !== null`)
             if (name === 'invite') {

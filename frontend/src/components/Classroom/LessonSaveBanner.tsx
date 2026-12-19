@@ -102,9 +102,7 @@ export function LessonSaveBanner({
       <div className="lesson-save-banner tone-danger" role="alert">
         <strong>A newer saved copy exists</strong>
         <p>
-          Revision {state.conflictRevision} was saved elsewhere, so this board can
-          no longer be written over it silently. Your board is still here. Choose
-          which copy to keep.
+          A newer version was saved elsewhere. Your work is still here. Choose which copy to keep.
         </p>
         <div className="board-desync-actions">
           <button

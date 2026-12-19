@@ -2,7 +2,8 @@ import { RouterLink } from '../router/Link.tsx'
 import { ROUTE_PATHS } from '../router/routePaths.ts'
 import { loginPath } from '../router/authJourney.ts'
 import { useClassroom } from '../store/useClassroom.ts'
-import { useTheme } from '../store/useTheme.ts'
+import { Icon } from './ui/Icon.tsx'
+import { InteractiveParabolaHero } from './InteractiveParabolaHero.tsx'
 
 interface ProductHeroProps {
   /** Heading level: the landing page owns the h1, a page that already has one uses h2. */
@@ -11,36 +12,74 @@ interface ProductHeroProps {
   joinPath?: string
 }
 
+const FEATURES = [
+  {
+    icon: 'pen' as const,
+    title: 'Draw freely',
+    description: 'Sketch a diagram, underline a step, or work out an idea by hand.',
+  },
+  {
+    icon: 'graph' as const,
+    title: 'Explore mathematics',
+    description: 'Typeset equations, plot curves and explore how a changing bound affects an integral.',
+  },
+  {
+    icon: 'people' as const,
+    title: 'Work together',
+    description: 'Invite people to your board, choose who can edit, and return to saved work.',
+  },
+] as const
+
 /**
- * The product's opening statement. It is shared so that a page reached without
- * an account — the landing page, and the create page a guest lands on — still
- * says what InkPlot is instead of dead-ending on a form.
+ * The product's opening statement and lightweight interactive illustration.
  */
 export function ProductHero({ headingLevel = 1, headingId, joinPath = '/join' }: ProductHeroProps) {
   const { isAuthenticated } = useClassroom()
-  const { theme } = useTheme()
-  const title = 'Work through math together.'
+  const title = 'A shared space for mathematics.'
+  const id = headingId ?? 'product-hero-title'
+
   return (
-    <section className="product-hero" aria-labelledby={headingId ?? 'product-hero-title'}>
-      <div className="product-hero-copy">
-        {headingLevel === 1
-          ? <h1 id={headingId ?? 'product-hero-title'}>{title}</h1>
-          : <h2 id={headingId ?? 'product-hero-title'}>{title}</h2>}
-        <p>Draw, graph, and explore equations on a shared whiteboard. Create a room for your class. Join a room with an invitation code and pick up from your saved board anytime.</p>
-        <div className="product-actions">
-          <RouterLink className="btn btn-primary"
-            to={isAuthenticated ? ROUTE_PATHS.create : loginPath(ROUTE_PATHS.create)}>Create room</RouterLink>
-          <RouterLink className="btn btn-secondary" to={joinPath}>Join a room</RouterLink>
+    <div className="home-stack">
+      <section className="product-hero" aria-labelledby={id}>
+        <div className="product-hero-copy">
+          <p className="home-eyebrow">The collaborative math workspace</p>
+          {headingLevel === 1
+            ? <h1 id={id}>{title}</h1>
+            : <h2 id={id}>{title}</h2>}
+          <p>
+            Write equations. Explore graphs. Solve problems together.
+          </p>
+          <div className="product-actions">
+            <RouterLink
+              className="btn btn-primary"
+              to={isAuthenticated ? ROUTE_PATHS.create : loginPath(ROUTE_PATHS.create)}
+            >
+              Create a room
+            </RouterLink>
+            <RouterLink className="btn btn-secondary" to={joinPath}>
+              Join a room
+            </RouterLink>
+          </div>
+          {!isAuthenticated && headingLevel === 1 ? (
+            <RouterLink className="text-link home-register-link" to={`${ROUTE_PATHS.login}?mode=register`}>
+              Create an account
+            </RouterLink>
+          ) : null}
         </div>
-        {!isAuthenticated && headingLevel === 1
-          ? <RouterLink className="text-link" to={`${ROUTE_PATHS.login}?mode=register`}>Create an account</RouterLink>
-          : null}
-      </div>
-      <figure className="product-preview">
-        <img src={theme === 'dark' ? '/workspace-preview-dark.webp' : '/workspace-preview.webp'}
-          alt="An InkPlot board with a plotted parabola and a math equation" width="1100" height="625" />
-        <figcaption>A shared board in InkPlot</figcaption>
-      </figure>
-    </section>
+        <InteractiveParabolaHero />
+      </section>
+
+      <section className="home-features" aria-label="Core capabilities">
+        {FEATURES.map((feature) => (
+          <div key={feature.title} className="home-feature-item">
+            <span className="home-feature-icon" aria-hidden="true">
+              <Icon name={feature.icon} size={18} />
+            </span>
+            <h2>{feature.title}</h2>
+            <p>{feature.description}</p>
+          </div>
+        ))}
+      </section>
+    </div>
   )
 }

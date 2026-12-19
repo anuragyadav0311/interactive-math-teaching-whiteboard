@@ -3706,7 +3706,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const handleRetrySync = () => {
     wsClientRef.current?.requestSnapshot()
-    notify('Requested a fresh snapshot from the server.')
+    notify('Requested the latest board from the server.')
   }
 
   const handleReconnect = useCallback(() => {

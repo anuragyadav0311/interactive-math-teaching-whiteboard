@@ -106,8 +106,8 @@ function DeleteRoomDialogBody({ room, onClose, onDeleted, onRefresh }: {
             <div className="dialog-notice dialog-notice-warning" role="alert">
               <p><strong>Unsaved board changes may be lost.</strong></p>
               <p className="muted-copy">
-                The room has a saved board. Continuing keeps that last saved board for a moment
-                before everything is deleted; changes made after the last save are discarded.
+                Keep the room to return and save your work. Deleting removes the saved board
+                and discards changes made since the last save.
               </p>
             </div>
           ) : null}
@@ -128,7 +128,7 @@ function DeleteRoomDialogBody({ room, onClose, onDeleted, onRefresh }: {
         <div className="dialog-footer">
           {unsaved ? (
             <>
-              <button type="button" className="btn btn-danger" disabled={busy}
+              <button type="button" className="btn btn-danger" aria-busy={busy} disabled={busy}
                 onClick={() => void remove(true)}>
                 {busy ? 'Deleting…' : 'Discard unsaved changes and delete'}
               </button>
@@ -139,7 +139,7 @@ function DeleteRoomDialogBody({ room, onClose, onDeleted, onRefresh }: {
           ) : (
             <>
               <button type="button" className="btn btn-danger"
-                disabled={busy || !understood} onClick={() => void remove(false)}>
+                aria-busy={busy} disabled={busy || !understood} onClick={() => void remove(false)}>
                 {busy ? 'Deleting…' : 'Delete permanently'}
               </button>
               <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>

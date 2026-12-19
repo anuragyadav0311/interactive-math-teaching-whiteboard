@@ -62,10 +62,14 @@ describe('classroom lifecycle', () => {
   const dashboard = read('pages/Dashboard.tsx')
   const card = read('components/Classroom/RoomCard.tsx')
 
-  it('offers the owner action menu only for rooms the viewer owns', () => {
-    expect(dashboard).toContain('owned={room.ownerId === currentUser.id}')
-    expect(card).toMatch(/owned \? \(\s*<IconMenu/)
+  it('offers a visible Open room action and an owner menu only for rooms the viewer owns', () => {
+    expect(dashboard).toContain('viewerId={currentUser.id}')
+    expect(card).toContain('const owned = room.ownerId === viewerId')
+    expect(card).toContain("member.userId === viewerId && member.admissionStatus === 'WAITING'")
+    // The actual waiting → admitted transition and owner-only menu are exercised
+    // in a disposable Chromium and WebKit session in e2e/s7-product-pages.mjs.
     expect(card).toContain('Open room')
+    expect(card).toMatch(/\{owned \? \(\s*<IconMenu/)
     expect(card).toContain('Share invitation')
     expect(card).toContain('Room access')
     expect(card).toContain('End session')

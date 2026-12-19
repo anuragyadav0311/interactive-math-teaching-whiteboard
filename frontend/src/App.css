@@ -51,6 +51,9 @@
   --danger-bg-strong: #fee2e2;
   --danger-ink: #b91c1c;
   --danger-border: #fecaca;
+  --danger-solid: #b91c1c;
+  --danger-solid-hover: #991b1b;
+  --danger-solid-active: #7f1d1d;
   --ok-bg: #ecfdf5;
   --ok-chip-bg: #d1fae5;
   --ok-ink: #065f46;
@@ -162,6 +165,9 @@
   --danger-bg-strong: #3a1a1d;
   --danger-ink: #fca5a5;
   --danger-border: #7f1d1d;
+  --danger-solid: #b91c1c;
+  --danger-solid-hover: #991b1b;
+  --danger-solid-active: #7f1d1d;
   --ok-bg: #0f2419;
   --ok-chip-bg: #14301f;
   --ok-ink: #6ee7b7;

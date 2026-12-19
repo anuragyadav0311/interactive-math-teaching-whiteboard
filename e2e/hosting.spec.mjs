@@ -79,7 +79,7 @@ export async function runHostingSuite({ stack, report }) {
   await host.navigate(`${stack.webUrl}/`)
   await host.evaluate(PAGE_HELPERS)
   await host.waitFor(AUTHENTICATED_HEADER, { label: 'the host session to rehydrate' })
-  await host.evaluate(`window.__clickText('Create room', 'main a')`)
+  await host.evaluate(`window.__clickText('Create a room', 'main a')`)
   await host.waitFor('document.querySelector("#room-title") !== null', {
     label: 'the create-room form',
   })

@@ -267,7 +267,7 @@ function InvitationDialog({
           </p> : null}
           {originNotice && !ended ? <p className="product-inline-note">{originNotice}</p> : null}
           <p className="muted-copy">
-            Participants wait for the host to let them in. The room’s email restrictions still apply.
+            People wait for the host to admit them. Room email rules still apply.
           </p>
           {error ? <p className="error-banner" role="alert">{error}</p> : null}
           {notice ? <p className="muted-copy" role="status">{notice}</p> : null}
@@ -275,11 +275,11 @@ function InvitationDialog({
             <div className="invite-confirmation" role="group" aria-label="Confirm link change">
               <p>{currentConfirmation.action === 'revoke'
                 ? 'Revoke this link? People who already joined keep their access.'
-                : 'Regenerate the link? Older invitation links will stop working.'}</p>
+                : 'Create a new link? The previous invitation link will stop working.'}</p>
               <div className="form-actions">
                 <button type="button" className="btn btn-danger-soft" disabled={busy}
                   onClick={() => void manage(currentConfirmation.action)}>
-                  {currentConfirmation.action === 'revoke' ? 'Confirm revoke' : 'Confirm regeneration'}
+                  {currentConfirmation.action === 'revoke' ? 'Confirm revoke' : 'Replace link'}
                 </button>
                 <button type="button" className="btn btn-secondary"
                   onClick={() => setConfirmation(null)}>Cancel</button>
@@ -291,7 +291,7 @@ function InvitationDialog({
           {status && !ended && !currentConfirmation ? <>
             <button type="button" className={live ? 'btn btn-secondary' : 'btn btn-primary'}
               disabled={busy} onClick={() => void manage(managementAction)}>
-              {live ? 'Regenerate link' : 'Create link'}
+              {live ? 'Create a new link' : 'Create link'}
             </button>
             {live ? <button type="button" className="btn btn-ghost" disabled={busy}
               onClick={() => void manage('revoke')}>Revoke link</button> : null}

@@ -168,7 +168,7 @@ function AccountSettings({ user }: { user: UserSession }) {
       <section className="account-section" aria-labelledby="sign-out-heading">
         <div>
           <h2 id="sign-out-heading">Sign out</h2>
-          <p className="muted-copy">Signs this account out on all devices.</p>
+          <p className="muted-copy">Clears this browser session and signs your account out on all devices.</p>
         </div>
         <div className="product-actions">
           <button type="button" className="btn btn-secondary" disabled={saving || signingOut}
