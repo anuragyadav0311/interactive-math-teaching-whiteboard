@@ -321,6 +321,16 @@ export class PageSession {
       clickCount: 1,
     })
     for (let index = 1; index <= steps; index += 1) {
+      if (index === steps) {
+        // Excalidraw 0.18.1 wraps pointermove in throttleRAF() without
+        // trailing: true: the scheduled rAF closes over the first queued
+        // event's args and clears lastArgs when it fires, dropping any later
+        // move that arrived in the same frame. Draining pending frames before
+        // the final move guarantees the target coordinates are delivered.
+        await this.evaluate(
+          'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+        )
+      }
       const x = from.x + ((to.x - from.x) * index) / steps
       const y = from.y + ((to.y - from.y) * index) / steps
       await this.send('Input.dispatchMouseEvent', {
