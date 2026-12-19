@@ -130,3 +130,12 @@ def test_validation_is_rate_limited(client: TestClient) -> None:
     ]
     assert 429 in statuses
     assert statuses.count(200) >= 55
+
+
+def test_expression_query_accepts_the_selected_independent_variable(client: TestClient) -> None:
+    owner = _teacher(client)
+    headers = auth_headers(owner['access_token'])
+    for expression, variable, valid in [('2y+3', 'y', True), ('x^2', 'y', False), ('y^2', 'x', False), ('3', 'y', True)]:
+        response = client.post('/graphs/validate', json={'expression': expression, 'independentVariable': variable}, headers=headers)
+        assert response.status_code == 200
+        assert response.json()['valid'] is valid

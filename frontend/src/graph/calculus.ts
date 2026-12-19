@@ -14,9 +14,10 @@
  * stand behind.
  */
 
-import { evaluate, parseExpression, type Node } from './expr.ts'
+import { evaluate, type Node } from './expr.ts'
+import { parseScalarCurve } from './orientation.ts'
 import { inspectInterval } from './interval.ts'
-import type { GraphInterval } from '../types/graph.ts'
+import type { GraphInterval, IndependentVariable } from '../types/graph.ts'
 
 /** Documented budgets. A construction is refused rather than left running. */
 export const CALCULUS_LIMITS = {
@@ -49,11 +50,12 @@ export function makeFunction(
   expression: string,
   parameters: Readonly<Record<string, number>> = {},
   restriction: GraphInterval | null = null,
+  variable: IndependentVariable = 'x',
 ): { fn: MathFunction; error: string | null } {
   try {
-    const parsed = parseExpression(expression, Object.keys(parameters))
+    const ast = parseScalarCurve(expression, Object.keys(parameters), variable)
     return {
-      fn: { ast: parsed.ast, bindings: parameters, restriction },
+      fn: { ast, bindings: parameters, restriction },
       error: null,
     }
   } catch {
@@ -432,11 +434,14 @@ export interface RootResult {
  * cell, and the UI says so.
  */
 export function findRoots(fn: MathFunction, a: number, b: number): RootResult {
-  const budget = new Budget()
+  return findRootsOf(x => evaluateMathFunction(fn, x), a, b)
+}
+
+function findRootsOf(evaluateAt: (value: number) => number, a: number, b: number, budget = new Budget()): RootResult {
   const roots: Root[] = []
   const value = (x: number): number => {
-    if (!budget.spend()) return NaN
-    return evaluateMathFunction(fn, x)
+    if (budget.exhausted || !budget.spend()) return NaN
+    return evaluateAt(x)
   }
   const accept = (x: number, residual: number, kind: Root['kind']) => {
     if (!Number.isFinite(x) || !Number.isFinite(residual)) return
@@ -556,8 +561,8 @@ export function intersections(
   b: number,
 ): IntersectionResult {
   const difference = differenceOf(first, second)
-  const start = Math.max(a, difference.restriction?.min ?? a)
-  const end = Math.min(b, difference.restriction?.max ?? b)
+  const start = Math.max(a, first.restriction?.min ?? a, second.restriction?.min ?? a)
+  const end = Math.min(b, first.restriction?.max ?? b, second.restriction?.max ?? b)
   if (!(end > start)) return { points: [], completeness: 'unproven', evaluations: 0 }
   const found = findRoots(difference, start, end)
   return {
@@ -566,6 +571,42 @@ export function intersections(
       .map((root) => ({ x: root.x, y: evaluateMathFunction(first, root.x) })),
     completeness: 'unproven',
     evaluations: found.evaluations,
+  }
+}
+
+/** Solve the composition residual for opposite function orientations. The
+ * first curve's independent coordinate is the search variable; evaluate both
+ * restrictions and never invert either expression. Returned points are in the
+ * first curve's independent/dependent coordinates. */
+export function mixedIntersections(first: MathFunction, second: MathFunction, a: number, b: number): IntersectionResult {
+  const start = Math.max(a, first.restriction?.min ?? a)
+  const end = Math.min(b, first.restriction?.max ?? b)
+  const residual = (t: number) => {
+    const value = evaluateMathFunction(first, t)
+    return Number.isFinite(value) ? evaluateMathFunction(second, value) - t : NaN
+  }
+  if (!(end > start)) return { points: [], completeness: 'unproven', evaluations: 0 }
+  // Coincident or unresolved continuous overlap is not a finite set of crossings.
+  const budget = new Budget()
+  const probes = Array.from({ length: 17 }, (_, index) => {
+    budget.spend()
+    // Stagger the probes to avoid the obvious uniform-grid alias of a periodic residual.
+    const fraction = index === 16 ? 1 : (index + (index % 2 ? 0.381966 : 0)) / 16
+    return residual(start + (end - start) * fraction)
+  })
+  if (probes.every(value => Number.isFinite(value) && Math.abs(value) < 1e-10)) {
+    return { points: [], completeness: 'unproven', evaluations: budget.used }
+  }
+  const found = findRootsOf(residual, start, end, budget)
+  return {
+    points: found.roots.flatMap(({ x }) => {
+      if (budget.exhausted || !budget.spend()) return []
+      const y = evaluateMathFunction(first, x)
+      return Number.isFinite(y) && Math.abs(evaluateMathFunction(second, y) - x) <= CALCULUS_LIMITS.rootResidual
+        ? [{ x, y }] : []
+    }),
+    completeness: 'unproven',
+    evaluations: budget.used,
   }
 }
 

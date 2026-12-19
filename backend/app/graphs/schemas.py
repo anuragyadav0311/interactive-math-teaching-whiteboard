@@ -57,6 +57,7 @@ class GraphCurveStyle(_Strict):
 
 class GraphCurve(_Strict):
     id: str = Field(pattern=CURVE_ID_PATTERN)
+    independentVariable: Literal["x", "y"] = "x"
     expression: str = Field(min_length=1, max_length=512)
     label: str | None = Field(default=None, max_length=80)
     restriction: GraphRestriction | None = None
@@ -215,6 +216,8 @@ def dump_spec(spec: GraphSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
         # so dropping the key keeps legacy payloads byte-identical on the wire.
         del payload["view"]["rangeMode"]
     for curve in payload["definition"]["curves"]:
+        if curve["independentVariable"] == "x":
+            del curve["independentVariable"]
         if curve["restriction"] is None:
             del curve["restriction"]
     constructions = payload["definition"].get("constructions")

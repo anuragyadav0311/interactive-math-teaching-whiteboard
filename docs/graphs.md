@@ -9,8 +9,7 @@ Design: `docs/m7-1-graph-contract-design.md`. Renderer decision:
 `docs/adr/007-graph-renderer.md`. Evidence for that decision:
 `docs/m7-2-graph-renderer-evaluation.md`.
 
-**Scope:** Cartesian 2D functions, `y = f(x)`. 3D is reserved by the schema but not
-implemented.
+**Scope:** Cartesian 2D functions, `y = f(x)` and `x = f(y)`, on shared axes. The separate 3D scene contract is documented in [graph3d-expressions.md](graph3d-expressions.md).
 
 ---
 
@@ -33,6 +32,14 @@ implemented.
         "label": "y = a x² + 3",
         "visible": true,
         "style": { "color": "#2563eb", "width": 2, "dash": "solid" }
+      },
+      {
+        "id": "cur_b2",
+        "independentVariable": "y",
+        "expression": "y^2",
+        "visible": true,
+        "restriction": { "min": -2, "max": 2 },
+        "style": { "color": "#dc2626", "width": 2, "dash": "solid" }
       }
     ]
   },
@@ -69,14 +76,20 @@ Rules that the validator enforces:
 - `meta` is server-authored. A client may send it; it is ignored and replaced.
 - No derived data is stored: no AST, no samples, no SVG, no screenshot.
 
+### Function orientation (M8.S6)
+
+Each curve optionally declares `independentVariable: "x" | "y"`. Omission and explicit `"x"` mean `y = f(x)`; `"y"` means `x = f(y)`. The definition-level `independentVariable: "x"` is retained as a legacy schema constant. The server omits the curve-level default in canonical payloads and preserves explicit `"y"`. Existing schema-version-1 lessons load without rewriting ids, placement, curves, annotations or revisions. No database migration is required. Clients editing new orientations need an S6-capable version.
+
+The editor preserves the typed expression on orientation changes, points out invalid variable use, and offers orientation-specific examples as an explicit replacement action. A graph can contain up to six curves of either orientation. The shared parser accepts only the curve's independent variable plus declared parameters, constants and permitted functions. For backward compatibility, a legacy all-x graph may still declare `y` as a parameter. Any graph containing a y-independent curve reserves `y` for that variable.
+
 ### Authoring interval, viewport and mathematical restriction
 
-- `definition.domain` sets the initial horizontal range and the range that
+- `definition.domain` sets the initial independent-variable range and the range that
   **Fit** examines. Older graphs keep their unrestricted navigation.
-- `view` is the display window. Sampling follows the visible x range even when
+- `view` is the display window. Sampling follows the visible independent axis (x or y) even when
   the viewport is far from the authoring interval.
 - A curve may set `restriction: { "min": -2, "max": 4 }` to draw only on
-  that closed x interval. Its bounds must be finite and ordered, using the same
+  that closed independent-variable interval. Its bounds must be finite and ordered, using the same
   limits as the authoring interval. Omission leaves a curve unrestricted.
   Every curve still obeys the expression's own domain inside those bounds.
 - The numerical envelope bounds viewport coordinates and computational work.
@@ -103,7 +116,7 @@ nearest drawn curve and reports approximate coordinates `(x, y)`.
   target feels the same size at 25 % and at 400 %.
 - A click on blank paper produces **no point**, and a click outside the tolerance
   produces no point either. There is no coordinate where no curve is drawn.
-- A pin is stored as `(curveId, x)` and its `y` is re-read from the current
+- A pin stores the curve id, independent variable and independent coordinate; its dependent coordinate is re-read from the current
   geometry every render, so it follows its curve through a pan, a zoom, a resize
   and a parameter drag. It is marked unavailable while its current position is
   outside the viewport or on an omitted part of the curve.
@@ -125,7 +138,7 @@ nearest drawn curve and reports approximate coordinates `(x, y)`.
 
 ## 2. Expression grammar
 
-One variable (`x`), declared parameters, one-argument functions. There is **no
+One independent variable (`x` or `y`), declared parameters, one-argument functions. There is **no
 evaluator on the server** and no path from a string to executable code: no `eval`,
 `exec`, `compile`, `import`, attribute access, or generated source.
 
@@ -198,7 +211,7 @@ so reopening a lesson never rewrites what the host wrote.
 | `UNEXPECTED_CHARACTER` | A character outside the grammar |
 | `UNEXPECTED_TOKEN` | A token where none may appear |
 | `UNBALANCED_PARENTHESIS` | Missing or extra `)` |
-| `UNKNOWN_IDENTIFIER` | A name that is not `x`, a constant, a parameter or a function |
+| `UNKNOWN_IDENTIFIER` | A name that is not the independent variable, a constant, a parameter or a function |
 | `UNKNOWN_FUNCTION` | A call to a name that is not whitelisted |
 | `WRONG_ARITY` | A function without exactly one parenthesised argument |
 | `AMBIGUOUS_IMPLICIT_MULTIPLICATION` | Two names in a row |
@@ -256,7 +269,7 @@ scrolls to an absurd coordinate has not made the graph wrong. A degenerate windo
 
 | Path | What is checked |
 | --- | --- |
-| `POST /graphs/validate` | One expression + declared parameters (editor feedback) |
+| `POST /graphs/validate` | One expression + declared parameters and optional `independentVariable` (editor feedback) |
 | `GRAPH_CREATED` / `GRAPH_UPDATED` | The whole spec, before any mutation |
 | `PUT /rooms/{id}/lesson` | Every graph in the collection, before the row is touched |
 
@@ -286,6 +299,8 @@ Authenticated, rate-limited, and a *query*: a bad expression answers `200` with
   "errors": []
 }
 ```
+
+To validate a sideways curve, send `{"expression":"a*y^2 + b","parameters":["a","b"],"independentVariable":"y"}`. Omitting the field validates the legacy x-independent form.
 
 `normalized` is a canonical S-expression. It is for display and for the
 cross-language contract tests; it is never persisted.
@@ -619,3 +634,9 @@ Two things worth knowing from here:
 - Annotations cannot be moved or recoloured after they are drawn. Erase and redraw
   is the only edit, which is also why `annotationSignature` can be O(marks) instead
   of O(points).
+
+### Orientation-aware mathematical constructions
+
+For `x=f(y)`, the integral and Riemann sum are horizontal signed measurements relative to the y-axis, with bounds in y and `dy` in labels. Tangents and secants use `dx/dy` and `Δx/Δy`. A constant `x=3` has a vertical tangent with `dx/dy=0`. The derivative curve uses the same independent axis. Undefined or unresolved derivatives display their existing numerical diagnostic. Above/below inequalities become `x ≥ f(y)` or `x ≤ f(y)`; draggable interval handles are horizontal.
+
+Intersection searches between opposite orientations evaluate the composition residual using the first curve's independent coordinate, then report actual Cartesian `(x,y)` points. Both curve restrictions are applied. The finite numerical search cannot establish completeness or enumerate coincident curves. Area between curves and between-curve inequality bands require matching orientations; incompatible pairs are disabled in the selector and retained old constructions show a warning without drawing misleading regions. Annotations remain in actual Cartesian coordinates regardless of orientation. The PDF uses the same sampled curves and construction geometry.

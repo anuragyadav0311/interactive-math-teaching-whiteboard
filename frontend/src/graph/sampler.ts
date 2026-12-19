@@ -1,8 +1,9 @@
 /** Bounded, viewport-driven sampling. Rendering and Fit share the same data-space runs. */
-import { evaluate, parseExpression, type Node } from './expr.ts'
+import { evaluate, type Node } from './expr.ts'
+import { independentVariable, parseScalarCurve, transposeView } from './orientation.ts'
 import { harmonicSpan, inspectInterval } from './interval.ts'
 import { GRAPH_LIMITS, SAMPLING } from './limits.ts'
-import type { GraphCurve, GraphDefinition, GraphInterval, GraphView } from '../types/graph.ts'
+import type { GraphCurve, GraphDefinition, GraphInterval, GraphView, IndependentVariable } from '../types/graph.ts'
 
 export interface Point {
   x: number
@@ -18,13 +19,14 @@ export type SamplingIssue = 'undefined' | 'resolution' | 'numeric'
 
 export interface SampledCurve {
   curveId: string
+  independentVariable?: IndependentVariable
   runs: SampleRun[]
   /** Actual point evaluations, including offscreen and non-finite samples. */
   samples: number
   /** Intervals and invalid samples omitted before clipping. */
   dropped: number
   issues?: SamplingIssue[]
-  /** The explicit x restriction excludes the entire window. */
+  /** The explicit independent-variable restriction excludes the entire window. */
   outside?: boolean
   error?: string
 }
@@ -44,7 +46,7 @@ function baseSamples(width: number): number {
   return Math.min(1500, Math.max(SAMPLING.minSamples, Math.round(width * SAMPLING.samplesPerUnit)))
 }
 
-export function sampleCurve(
+function sampleScalarCurve(
   curve: GraphCurve,
   ast: Node,
   bindings: Readonly<Record<string, number>>,
@@ -224,14 +226,26 @@ export function sampleCurve(
   return result()
 }
 
+/** Reuse the scalar sampler in independent/dependent axes, then emit actual Cartesian points. */
+export function sampleCurve(
+  curve: GraphCurve, ast: Node, bindings: Readonly<Record<string, number>>,
+  domain: GraphInterval, view: GraphView, target: number,
+  budget: number = SAMPLING.maxSamples, height = 350,
+  widthUnits = target / SAMPLING.samplesPerUnit,
+): SampledCurve {
+  if (independentVariable(curve) === 'x') return sampleScalarCurve(curve, ast, bindings, domain, view, target, budget, height, widthUnits)
+  const result = sampleScalarCurve(curve, ast, bindings, domain, transposeView(view), target, budget, widthUnits, height)
+  return { ...result, independentVariable: 'y', runs: result.runs.map(run => ({ points: run.points.map(point => ({ x: point.y, y: point.x })) })) }
+}
+
 const FALLBACK_INTERVAL: GraphInterval = { min: -10, max: 10 }
 
 /** Sample the visible x range. The authoring interval is a fallback and the Fit range. */
 export function samplingInterval(
   declared: GraphInterval,
   view: Pick<GraphView, 'xMin' | 'xMax'>,
+  limit: number = GRAPH_LIMITS.maxAbsDomain,
 ): GraphInterval {
-  const limit = GRAPH_LIMITS.maxAbsDomain
   const bound = (value: number) => Math.max(-limit, Math.min(limit, value))
 
   const min = bound(view.xMin)
@@ -254,14 +268,13 @@ export function sampleGraph(
 ): SampledGraph {
   const started = performance.now()
   const bindings = Object.fromEntries(spec.definition.parameters.map(({ name, value }) => [name, value]))
-  const interval = samplingInterval(spec.definition.domain, spec.view)
   const visible = spec.definition.curves.filter((curve) => curve.visible)
   const share = Math.min(SAMPLING.maxSamples, Math.floor(SAMPLING.maxTotalSamples / visible.length))
   const parameterNames = Object.keys(bindings)
   const curves = visible.map((curve): SampledCurve => {
     let ast: Node
     try {
-      ast = parseExpression(curve.expression, parameterNames).ast
+      ast = parseScalarCurve(curve.expression, parameterNames, independentVariable(curve))
     } catch (error) {
       return {
         curveId: curve.id,
@@ -271,7 +284,9 @@ export function sampleGraph(
         error: error instanceof Error ? error.message : 'Invalid expression.',
       }
     }
-    return sampleCurve(curve, ast, bindings, interval, spec.view, baseSamples(width), share, height, width)
+    const vertical = independentVariable(curve) === 'y'
+    const interval = samplingInterval(spec.definition.domain, vertical ? transposeView(spec.view) : spec.view, vertical ? GRAPH_LIMITS.maxAbsYView : GRAPH_LIMITS.maxAbsDomain)
+    return sampleCurve(curve, ast, bindings, interval, spec.view, baseSamples(vertical ? height ?? 350 : width), share, height, width)
   })
 
   return {

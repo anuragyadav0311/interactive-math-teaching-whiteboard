@@ -481,7 +481,9 @@ def validate_graph_spec(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
     seen_parameters: set[str] = set()
     for index, parameter in enumerate(definition.parameters):
         parameter_path = _path(definition_path, ("parameters", index))
-        if parameter.name in RESERVED_NAMES:
+        if parameter.name in RESERVED_NAMES or (
+            parameter.name == "y" and any(curve.independentVariable == "y" for curve in definition.curves)
+        ):
             errors.append(
                 GraphError(
                     code="RESERVED_IDENTIFIER",
@@ -549,7 +551,7 @@ def validate_graph_spec(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
                 max_width=limits.GRAPH_MAX_DOMAIN_WIDTH,
             ))
         try:
-            parse_expression(curve.expression, seen_parameters)
+            parse_expression(curve.expression, seen_parameters, variables=(curve.independentVariable,))
         except ExpressionError as error:
             errors.append(
                 GraphError(

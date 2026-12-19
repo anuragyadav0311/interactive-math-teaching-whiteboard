@@ -10,7 +10,7 @@
 
 import type { GraphSpec } from '../types/graph.ts'
 import { visibleRuns } from './clip.ts'
-import { fitViewToContent } from './fit.ts'
+import { fitViewToContent, fitViewToSpec } from './fit.ts'
 import { GRAPH_LIMITS } from './limits.ts'
 import { sampleGraph } from './sampler.ts'
 import { plotBoxFor } from './scene.ts'
@@ -21,6 +21,10 @@ const FRAME_PADDING = 0.08
 
 export function frameNewGraph(spec: GraphSpec): GraphSpec {
   if (viewRangeMode(spec.view) !== 'auto') return spec
+  if (spec.definition.curves.some(curve => curve.independentVariable === 'y')) {
+    const view = fitViewToSpec(spec, plotBoxFor(spec.placement))
+    return view ? { ...spec, view } : spec
+  }
   const domain = spec.definition.domain
   const sampled = sampleGraph(
     { ...spec, view: { ...spec.view, xMin: domain.min, xMax: domain.max } },

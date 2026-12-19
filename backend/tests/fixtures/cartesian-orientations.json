@@ -1,0 +1,10 @@
+[
+  {"expression":"3","variable":"y","parameters":{},"points":[[3,-2],[3,0],[3,2]]},
+  {"expression":"y","variable":"y","parameters":{},"points":[[-2,-2],[0,0],[2,2]]},
+  {"expression":"2y+3","variable":"y","parameters":{},"points":[[-1,-2],[3,0],[7,2]]},
+  {"expression":"y^2","variable":"y","parameters":{},"points":[[4,-2],[0,0],[4,2]]},
+  {"expression":"sin(y)","variable":"y","parameters":{},"points":[[-1,-1.5707963267948966],[0,0],[1,1.5707963267948966]]},
+  {"expression":"1/y","variable":"y","parameters":{},"points":[[-0.5,-2],[0.5,2]],"undefinedAt":0},
+  {"expression":"a*y+b","variable":"y","parameters":{"a":2,"b":3},"points":[[-1,-2],[3,0],[7,2]]},
+  {"expression":"x^2","variable":"x","parameters":{},"points":[[-2,4],[0,0],[2,4]]}
+]

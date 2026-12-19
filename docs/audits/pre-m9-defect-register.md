@@ -361,3 +361,11 @@ Pending, kept out of the fixed list:
 | S5-2D | Function rows repeated lengthy syntax hints and separated the expression from its primary controls. A compact expression row, shared help, explicit empty-expression error, contextual operations and appearance disclosures preserve the six-curve limit. | Medium | Implemented — local and hosted verification tracked in closure | M8.S5 | Closure §4 |
 | S5-3D | Inline action and colour controls crowded the object header. The editor shares the modal-aware controls, type-specific fields, confirmed type replacement and bounded object/surface operations. | Medium | Implemented — local and hosted verification tracked in closure | M8.S5 | Closure §4 |
 | S5-PERM | A still-open graph editor could present an apparently enabled Save after loss of write permission. It now disables submission with an explanation, retains the graph draft for regrant, and preserves the existing equation dismissal and underlying permission checks. | High | Implemented — local and hosted verification tracked in closure | M8.S5 | Closure §5 |
+
+## M8.S6 — native Cartesian function orientations
+
+| ID | Defect or requirement | Severity | Status | Batch | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| S6-MODEL | The 2D model assumed x as the independent variable. Per-curve orientation now governs validation, sampling, restrictions, framing, coordinate probing and equation labels while retaining existing schema-version-1 data. | High | Implemented — verification tracked in closure | M8.S6 | `docs/audits/closure/m8-s6-cartesian-orientations.md` §1–2 |
+| S6-MATH | Calculus and intersection controls assumed vertical measurements and x bounds. The numerical kernels and construction geometry now support horizontal measurements and mixed-orientation crossings; incompatible between-curve regions are explicitly disabled. | High | Implemented — verification tracked in closure | M8.S6 | Closure §2–3 |
+| S6-PERSIST | Sideways geometry and variable identity must survive graph edits, shared revisions, lesson copying, restart and PDF export. The shared fixtures, event regression and two-browser acceptance exercise those paths. | High | Implemented — verification tracked in closure | M8.S6 | Closure §4–5 |

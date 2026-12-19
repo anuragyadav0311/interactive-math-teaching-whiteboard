@@ -19,6 +19,7 @@
  *   user is pointing at, at any zoom, for the same tolerance in screen pixels.
  */
 
+import { curveEquation } from './orientation.ts'
 import { clipSegment } from './clip.ts'
 import type { SampledGraph } from './sampler.ts'
 import type { GraphCurve, GraphSpec } from '../types/graph.ts'
@@ -85,7 +86,7 @@ function insidePlot(plot: PlotBox, px: number, py: number, slack = 0): boolean {
 
 function labelFor(curve: GraphCurve): string {
   const label = curve.label?.trim()
-  return label && label.length > 0 ? label : `y = ${curve.expression}`
+  return label && label.length > 0 ? label : curveEquation(curve)
 }
 
 /**
@@ -181,23 +182,26 @@ export function findNearestCurve(input: HitTestInput): CurveHit | null {
 export function pointOnCurveAt(
   sampled: SampledGraph,
   curveId: string,
-  x: number,
+  independent: number,
 ): { x: number; y: number } | null {
-  if (!Number.isFinite(x)) return null
+  if (!Number.isFinite(independent)) return null
   const series = sampled.curves.find((curve) => curve.curveId === curveId)
   if (!series || series.error) return null
 
+  const variable = series.independentVariable ?? 'x'
+  const dependent = variable === 'x' ? 'y' : 'x'
   for (const run of series.runs) {
     for (let index = 0; index < run.points.length - 1; index += 1) {
       const a = run.points[index]
       const b = run.points[index + 1]
-      const low = Math.min(a.x, b.x)
-      const high = Math.max(a.x, b.x)
-      if (x < low || x > high) continue
-      const span = b.x - a.x
+      const low = Math.min(a[variable], b[variable])
+      const high = Math.max(a[variable], b[variable])
+      if (independent < low || independent > high) continue
+      const span = b[variable] - a[variable]
       if (span === 0) return { x: a.x, y: a.y }
-      const t = (x - a.x) / span
-      return { x, y: a.y * (1 - t) + t * b.y }
+      const t = (independent - a[variable]) / span
+      const value = a[dependent] * (1 - t) + t * b[dependent]
+      return variable === 'x' ? { x: independent, y: value } : { x: value, y: independent }
     }
   }
   return null

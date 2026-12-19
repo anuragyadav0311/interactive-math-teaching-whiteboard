@@ -1,3 +1,4 @@
+import { independentVariable, curveDisplayName } from '../../graph/orientation.ts'
 import {
   useCallback,
   useEffect,
@@ -37,13 +38,14 @@ const LIVE_PLOT_PALETTE: PlotPalette = {
 /**
  * A pinned coordinate.
  *
- * Stored as a curve id plus an `x`, never as a pixel or a frozen `(x, y)` pair:
+ * Stored as a curve id plus its independent coordinate, never as a pixel or a frozen `(x, y)` pair:
  * that is what makes the dot follow its curve through a pan, a zoom, a resize and
- * a parameter drag. `y` is re-read from the current geometry on every render.
+ * a parameter drag. The dependent coordinate is re-read from the geometry every render.
  */
 export interface PinnedPoint {
   curveId: string
-  x: number
+  independent: number
+  variable: 'x' | 'y'
   /** Captured at pin time so the read-out can name the curve after a rename. */
   label: string
 }
@@ -154,6 +156,11 @@ export function GraphCanvas({
   const canInspect = inspectable ?? interactive
   const [hover, setHover] = useState<CurveHit | null>(null)
   const [pin, setPin] = useState<PinnedPoint | null>(null)
+  const pinFor = (hit: CurveHit): PinnedPoint => {
+    const curve = spec.definition.curves.find(curve => curve.id === hit.curveId)
+    const variable = curve ? independentVariable(curve) : 'x'
+    return { curveId: hit.curveId, independent: hit[variable], variable, label: hit.label }
+  }
   const [keyboardCursor, setKeyboardCursor] = useState<{ x: number; y: number } | null>(null)
 
   /**
@@ -204,8 +211,8 @@ export function GraphCanvas({
   // Only the current render can publish these results. Server acknowledgments
   // or board movement do not resample when the definition and view are reused.
   const sampled = useMemo(
-    () => sampleGraph({ definition, view }, sceneWidth),
-    [definition, view, sceneWidth],
+    () => sampleGraph({ definition, view }, sceneWidth, sceneHeight),
+    [definition, view, sceneWidth, sceneHeight],
   )
 
   const scene = useMemo(
@@ -406,7 +413,7 @@ export function GraphCanvas({
     if (!point) return
     const hit = hitAt(point.px, point.py)
     setHover(null)
-    setPin(hit ? { curveId: hit.curveId, x: hit.x, label: hit.label } : null)
+    setPin(hit ? pinFor(hit) : null)
   }
 
   /**
@@ -440,7 +447,7 @@ export function GraphCanvas({
     else if (event.key === 'Enter' || event.key === ' ') {
       if (!hover) return
       event.preventDefault()
-      setPin({ curveId: hover.curveId, x: hover.x, label: hover.label })
+      setPin(pinFor(hover))
       return
     } else {
       return
@@ -457,8 +464,9 @@ export function GraphCanvas({
 
   // The pin is resolved against the *current* geometry, so it moves with its
   // curve instead of staying where it was dropped.
-  const candidate = pin && !empty ? pointOnCurveAt(sampled, pin.curveId, pin.x) : null
-  const pinned = candidate && candidate.y >= spec.view.yMin && candidate.y <= spec.view.yMax
+  const pinnedCurve = pin && spec.definition.curves.find(curve => curve.id === pin.curveId)
+  const candidate = pin && pinnedCurve && independentVariable(pinnedCurve) === pin.variable && !empty ? pointOnCurveAt(sampled, pin.curveId, pin.independent) : null
+  const pinned = candidate && candidate.x >= spec.view.xMin && candidate.x <= spec.view.xMax && candidate.y >= spec.view.yMin && candidate.y <= spec.view.yMax
     ? candidate
     : null
   const pinnedPixels = pinned ? toScenePixels(pinned.x, pinned.y) : null
@@ -626,11 +634,11 @@ export function GraphCanvas({
           />
         ) : null}
 
-        {pinnedPixels && pin ? (
+        {pinnedPixels && pinned ? (
           <ProbeMarker
             px={pinnedPixels.px}
             py={pinnedPixels.py}
-            label={formatHit(pinned ?? { x: pin.x, y: 0 })}
+            label={formatHit(pinned)}
             plot={scene.plot}
           />
         ) : null}
@@ -773,8 +781,8 @@ function KeyboardCursor({
 
 function describeGraph(spec: GraphSpec, empty: boolean): string {
   const curves = spec.definition.curves.filter((curve) => curve.visible)
-  const names = curves.map((curve) => curve.label?.trim() || `y = ${curve.expression}`)
-  const window = `x from ${spec.view.xMin} to ${spec.view.xMax}`
+  const names = curves.map((curve) => curveDisplayName(curve))
+  const window = `x from ${spec.view.xMin} to ${spec.view.xMax}${curves.some(curve => independentVariable(curve) === 'y') ? `, y from ${spec.view.yMin} to ${spec.view.yMax}` : ''}`
   if (empty) return `Graph with no visible points, ${window}.`
   if (names.length === 0) return `Graph with no visible functions, ${window}.`
   return `Graph of ${names.join(', ')}, ${window}.`

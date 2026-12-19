@@ -367,3 +367,22 @@ describe('mathematical constructions in the printed PDF', () => {
     expect(group).not.toContain('Tangent to')
   })
 })
+
+it('prints a restricted x=f(y) vertical line and horizontal integral', () => {
+  const spec = specWith(['3'])
+  const curve = spec.definition.curves[0]
+  curve.independentVariable = 'y'
+  curve.restriction = { min: -2, max: 2 }
+  spec.definition.constructions = [{ id: 'con_horizontal', kind: 'integral', curveId: curve.id,
+    visible: true, from: 0, to: 2, showValue: true }]
+  expect(graphHasInvalidExpression(spec)).toBe(false)
+  const group = buildGraphGroup(spec, 'sideways')
+  expect(group).toContain('x = 3')
+  expect(group).toContain('with respect to y')
+  expect(group).toContain('dy')
+  const path = [...group.matchAll(/<path d="([^"]+)"[^>]*stroke="#2563eb"/g)][0]?.[1]
+  expect(path).toBeDefined()
+  const points = path!.split(/[ML]/).filter(Boolean).map(pair => pair.split(',').map(Number))
+  expect(new Set(points.map(point => point[0])).size).toBe(1)
+  expect(Math.max(...points.map(point => point[1])) - Math.min(...points.map(point => point[1]))).toBeGreaterThan(0)
+})

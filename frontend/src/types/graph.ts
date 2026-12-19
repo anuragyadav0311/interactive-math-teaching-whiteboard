@@ -42,12 +42,16 @@ export interface GraphCurveStyle {
   dash: CurveDash
 }
 
+export type IndependentVariable = 'x' | 'y'
+
 export interface GraphCurve {
   id: string
+  /** Absent on legacy curves: x means y=f(x), y means x=f(y). */
+  independentVariable?: IndependentVariable
   /** Source text exactly as typed. Never rewritten by the app. */
   expression: string
   label?: string
-  /** Optional closed x interval for this curve. */
+  /** Optional closed independent-variable interval for this curve. */
   restriction?: GraphInterval | null
   visible: boolean
   style: GraphCurveStyle

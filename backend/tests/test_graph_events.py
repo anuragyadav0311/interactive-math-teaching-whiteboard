@@ -1070,3 +1070,29 @@ def test_a_refused_equation_restore_leaves_the_tombstone_in_place(
             _receive_until_type(edu_ws, "ERROR")["payload"]["code"]
             == "EQUATION_WAS_DELETED"
         )
+
+
+def test_concurrent_orientation_edits_keep_the_winning_curve(client: TestClient) -> None:
+    educator, room, student = _setup(client)
+    _grant_write(client, room['room_code'], educator['access_token'], student['user']['id'])
+    code = room['room_code']
+    original = graph_spec(curves=[curve('x^2'), curve('y', curve_id='cur_b', independentVariable='y')])
+    with room_socket(client, code, educator['access_token']) as host:
+        _receive_until_type(host, 'BOARD_SNAPSHOT')
+        with room_socket(client, code, student['access_token']) as writer:
+            _receive_until_type(writer, 'BOARD_SNAPSHOT')
+            host.send_json({'type': 'GRAPH_CREATED', 'payload': {'graph': original}})
+            created = _receive_until_type(writer, 'GRAPH_CREATED')['payload']['graph']
+            revision = created['meta']['revision']
+            winning = graph_spec(identifier=original['id'], curves=[curve('x^2'), curve('y^2', curve_id='cur_b', independentVariable='y')])
+            losing = graph_spec(identifier=original['id'], curves=[curve('x^2'), curve('sin(y)', curve_id='cur_b', independentVariable='y')])
+            host.send_json({'type': 'GRAPH_UPDATED', 'payload': {'graph': winning, 'baseRevision': revision}})
+            updated = _receive_until_type(writer, 'GRAPH_UPDATED')['payload']['graph']
+            writer.send_json({'type': 'GRAPH_UPDATED', 'payload': {'graph': losing, 'baseRevision': revision}})
+            stale = _receive_until_type(writer, 'ERROR')['payload']
+            assert stale['code'] == 'STALE_GRAPH'
+            assert stale['graph']['definition'] == updated['definition']
+            stored = _snapshot(host)['graphs'][0]
+            assert stored['meta']['revision'] == revision + 1
+            assert stored['definition']['curves'][1]['independentVariable'] == 'y'
+            assert stored['definition']['curves'][1]['expression'] == 'y^2'

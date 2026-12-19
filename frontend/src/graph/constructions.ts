@@ -40,10 +40,12 @@ import {
   formatNumber,
   integrate,
   intersections,
+  mixedIntersections,
   makeFunction,
   riemannSum,
   type MathFunction,
 } from './calculus.ts'
+import { independentVariable, dependentVariable, curveDisplayName, transposeView } from './orientation.ts'
 import type { GraphError } from './errors.ts'
 import { GRAPH_LIMITS } from './limits.ts'
 
@@ -91,13 +93,19 @@ export function createConstruction(kind: GraphConstructionKind, spec: GraphSpec)
   const definition = spec.definition
   const visible = definition.curves.filter((curve) => curve.visible)
   const pool = visible.length > 0 ? visible : definition.curves
-  const first = pool[0]
+  const first = kind === 'area-between'
+    ? pool.find(curve => pool.some(other => other.id !== curve.id && independentVariable(other) === independentVariable(curve)))
+    : pool[0]
   if (!first) return null
-  const second = pool.find((_curve, index) => index > 0) ?? pool[1]
-
-  const span = spec.view.xMax - spec.view.xMin
-  const from = spec.view.xMin + span * 0.25
-  const to = spec.view.xMin + span * 0.75
+  const second = pool.find(curve => curve.id !== first.id && (kind !== 'area-between' || independentVariable(curve) === independentVariable(first)))
+  const view = independentVariable(first) === 'y' ? transposeView(spec.view) : spec.view
+  const limit = GRAPH_LIMITS.maxAbsDomain
+  const min = Math.max(-limit, view.xMin)
+  const max = Math.min(limit, view.xMax)
+  const interval = max - min >= 2 * GRAPH_LIMITS.minDomainWidth ? { min, max } : definition.domain
+  const span = interval.max - interval.min
+  const from = span < 2 * GRAPH_LIMITS.minDomainWidth ? interval.min : interval.min + span * 0.25
+  const to = span < 2 * GRAPH_LIMITS.minDomainWidth ? interval.max : interval.min + span * 0.75
   const base = { id: newConstructionId(), visible: true }
 
   switch (kind) {
@@ -441,7 +449,7 @@ function functionFor(
   parameters: Readonly<Record<string, number>>,
 ): MathFunction | null {
   if (!curve) return null
-  const compiled = makeFunction(curve.expression, parameters, curve.restriction ?? null)
+  const compiled = makeFunction(curve.expression, parameters, curve.restriction ?? null, independentVariable(curve))
   return compiled.fn
 }
 
@@ -543,9 +551,10 @@ function percentage(value: number | null, status: string, suffix = ''): string {
 function statusText(
   status: ReturnType<typeof integrate>['status'],
   singularities: { x: number }[],
+  variable: 'x' | 'y' = 'x',
 ): string {
   const first = singularities[0]
-  const at = first ? ` at x ≈ ${formatNumber(first.x)}` : ''
+  const at = first ? ` at ${variable} ≈ ${formatNumber(first.x)}` : ''
   switch (status) {
     case 'ordinary': return 'Numerical estimate'
     case 'divergent': return `Diverges (pole${at})`
@@ -557,14 +566,14 @@ function statusText(
 
 function curveName(curve: GraphCurve | null): string {
   if (!curve) return 'missing curve'
-  return curve.label?.trim() || `y = ${curve.expression}`
+  return curveDisplayName(curve)
 }
 
 /** The right-hand side alone, so `y ≤ …` / `y ≥ …` do not read `y ≤ y = …`. */
 function expressionName(curve: GraphCurve | null): string {
   if (!curve) return 'missing curve'
   const name = curve.label?.trim() || curve.expression
-  return name.replace(/^\s*y\s*=\s*/, '')
+  return name.replace(/^\s*[xy]\s*=\s*/, '')
 }
 
 function integralOverlay(
@@ -614,7 +623,7 @@ function integralOverlay(
       ? result.cancelled
         ? `signed ≈ ${formatNumber(result.signed ?? 0)} · area ≈ ${formatNumber(result.geometric ?? 0)}`
         : `≈ ${formatNumber(result.signed ?? 0)}`
-      : statusText(result.status, result.singularities)
+      : statusText(result.status, result.singularities, curve ? independentVariable(curve) : 'x')
 
   const span = construction.from + (construction.to - construction.from) / 2
   const midValue = evaluateMathFunction(fn, span)
@@ -623,7 +632,7 @@ function integralOverlay(
       id: construction.id,
       x: span,
       y: viewLabelY(Number.isFinite(midValue) ? midValue / 2 : axisBaseline(), spec),
-      text: `∫ ${label}`,
+      text: `∫ ${label}${curve?.independentVariable === 'y' ? ' dy' : ''}`,
       fill: color,
     })
   }
@@ -640,7 +649,7 @@ function integralOverlay(
       id: construction.id,
       kind: construction.kind,
       tone,
-      text: `Signed ${percentage(result.signed, statusText(result.status, result.singularities))} of ${curveName(curve)}${boundsLabel}`,
+      text: `Signed ${percentage(result.signed, statusText(result.status, result.singularities, curve ? independentVariable(curve) : 'x'))} of ${curveName(curve)}${boundsLabel}${curve?.independentVariable === 'y' ? ' with respect to y' : ''}`,
       detail: result.status === 'ordinary'
         ? `Geometric area ≈ ${formatNumber(result.geometric ?? 0)} · ${result.evaluations} evaluations · tolerance ${result.tolerance}`
         : result.note,
@@ -745,8 +754,8 @@ function inequalityOverlay(
   const text = relation === 'between'
     ? `Band between ${curveName(first)} and ${curveName(secondCurve)}`
     : relation === 'above'
-      ? `y ≥ ${expressionName(first)}`
-      : `y ≤ ${expressionName(first)}`
+      ? `${first ? dependentVariable(first) : 'y'} ≥ ${expressionName(first)}`
+      : `${first ? dependentVariable(first) : 'y'} ≤ ${expressionName(first)}`
   return {
     overlay,
     readout: {
@@ -800,14 +809,14 @@ function tangentOverlay(
       id: construction.id,
       x: construction.at + (at2 - construction.at) / 2,
       y: viewLabelY((firstY + secondY) / 2, spec),
-      text: `slope ≈ ${formatNumber(slope)}`,
+      text: `${curve?.independentVariable === 'y' ? 'Δx/Δy' : 'Δy/Δx'} ≈ ${formatNumber(slope)}`,
       fill: color,
     })
     return {
       overlay,
       readout: {
         id: construction.id, kind: construction.kind, tone: 'ok',
-        text: `Secant slope ≈ ${formatNumber(slope)} over [${formatNumber(construction.at)}, ${formatNumber(at2)}]`,
+        text: `Secant ${curve?.independentVariable === 'y' ? 'Δx/Δy' : 'Δy/Δx'} ≈ ${formatNumber(slope)} over [${formatNumber(construction.at)}, ${formatNumber(at2)}]`,
         detail: 'Average rate of change between two points of the curve.',
       },
     }
@@ -831,9 +840,9 @@ function tangentOverlay(
       readout: {
         id: construction.id, kind: construction.kind, tone: 'warn',
         text: derivative.status === 'none'
-          ? `No ordinary derivative at x = ${formatNumber(construction.at)}`
-          : `Derivative unresolved at x = ${formatNumber(construction.at)}`,
-        detail: derivative.note,
+          ? `No ordinary derivative at ${curve ? independentVariable(curve) : 'x'} = ${formatNumber(construction.at)}`
+          : `Derivative unresolved at ${curve ? independentVariable(curve) : 'x'} = ${formatNumber(construction.at)}`,
+        detail: curve?.independentVariable === 'y' ? derivative.note?.replace('vertical tangent', 'horizontal tangent') : derivative.note,
       },
     }
   }
@@ -860,7 +869,7 @@ function tangentOverlay(
   overlay.dots.push({ id: construction.id, x: x0, y: y0, fill: color })
   overlay.labels.push({
     id: construction.id, x: x0, y: viewLabelY(y0, spec),
-    text: `slope ≈ ${formatNumber(slope)}`, fill: color,
+    text: `${curve?.independentVariable === 'y' ? 'dx/dy' : 'dy/dx'} ≈ ${formatNumber(slope)}`, fill: color,
   })
   return {
     overlay,
@@ -868,7 +877,7 @@ function tangentOverlay(
       id: construction.id,
       kind: construction.kind,
       tone: 'ok',
-      text: `Slope ≈ ${formatNumber(slope)} at x = ${formatNumber(x0)} on ${curveName(curve)}`,
+      text: `${curve?.independentVariable === 'y' ? 'dx/dy' : 'dy/dx'} ≈ ${formatNumber(slope)} at ${curve ? independentVariable(curve) : 'x'} = ${formatNumber(x0)} on ${curveName(curve)}`,
       detail: derivative.method === 'symbolic'
         ? 'Symbolic derivative of the supported grammar, evaluated numerically.'
         : 'Numerical derivative from a two-sided difference.',
@@ -914,7 +923,7 @@ function derivativeOverlay(
       id: construction.id,
       kind: construction.kind,
       tone: runs.length > 0 ? 'ok' : 'warn',
-      text: `${curveName(curve)}′ drawn ${derivative.method === 'symbolic' ? '(symbolic)' : '(numerical)'}`,
+      text: `${curveName(curve)}′ ${curve?.independentVariable === 'y' ? '(dx/dy) ' : '(dy/dx) '}drawn ${derivative.method === 'symbolic' ? '(symbolic)' : '(numerical)'}`,
       detail: derivative.method === 'symbolic'
         ? 'The derivative curve is the exact derivative of the supported grammar.'
         : 'The derivative curve is a numerical two-sided difference, not a symbolic result.',
@@ -1002,7 +1011,10 @@ function intersectionsOverlay(
       },
     }
   }
-  const result = intersections(firstFn, secondFn, construction.from, construction.to)
+  const opposite = first && secondCurve && independentVariable(first) !== independentVariable(secondCurve)
+  const result = opposite ? mixedIntersections(firstFn, secondFn, construction.from, construction.to)
+    : intersections(firstFn, secondFn, construction.from, construction.to)
+  const coordsOf = (point: DataPoint) => first?.independentVariable === 'y' ? `(${formatNumber(point.y)}, ${formatNumber(point.x)})` : `(${formatNumber(point.x)}, ${formatNumber(point.y)})`
   result.points.forEach((point, index) => {
     overlay.dots.push({
       id: `${construction.id}-${index}`, x: point.x, y: point.y, fill: color,
@@ -1010,13 +1022,13 @@ function intersectionsOverlay(
     if (index === 0) {
       overlay.labels.push({
         id: construction.id, x: point.x, y: viewLabelY(point.y, spec),
-        text: `(${formatNumber(point.x)}, ${formatNumber(point.y)})`, fill: color,
+        text: coordsOf(point), fill: color,
       })
     }
   })
   const coords = result.points
     .slice(0, 4)
-    .map((point) => `(${formatNumber(point.x)}, ${formatNumber(point.y)})`)
+    .map(coordsOf)
   return {
     overlay,
     readout: {
@@ -1053,36 +1065,51 @@ export function buildConstructionOverlay(spec: GraphSpec): ConstructionOverlay {
     const secondCurve = secondId ? curveById(definition.curves, secondId) : null
     const secondFn = functionFor(secondCurve, parameters)
 
+    const vertical = first?.independentVariable === 'y'
+    const scalarSpec = vertical ? { ...spec, view: transposeView(spec.view) } : spec
+    if (first && secondCurve && independentVariable(first) !== independentVariable(secondCurve) &&
+      (construction.kind === 'area-between' || (construction.kind === 'inequality' && construction.relation === 'between'))) {
+      overlay.readouts.push({ id: construction.id, kind: construction.kind, tone: 'warn', text: 'This region requires two curves with the same independent variable.' })
+      continue
+    }
     let built: { overlay: ConstructionOverlay; readout: ConstructionReadout }
     switch (construction.kind) {
       case 'integral':
-        built = integralOverlay(construction, spec, first, firstFn, color)
+        built = integralOverlay(construction, scalarSpec, first, firstFn, color)
         break
       case 'area-between':
-        built = areaBetweenOverlay(construction, spec, first, secondCurve, firstFn, secondFn, color)
+        built = areaBetweenOverlay(construction, scalarSpec, first, secondCurve, firstFn, secondFn, color)
         break
       case 'inequality':
-        built = inequalityOverlay(construction, spec, first, secondCurve, firstFn, secondFn, color)
+        built = inequalityOverlay(construction, scalarSpec, first, secondCurve, firstFn, secondFn, color)
         break
       case 'tangent':
-        built = tangentOverlay(construction, spec, first, firstFn, color)
+        built = tangentOverlay(construction, scalarSpec, first, firstFn, color)
         break
       case 'derivative':
-        built = derivativeOverlay(construction, spec, first, firstFn, color)
+        built = derivativeOverlay(construction, scalarSpec, first, firstFn, color)
         break
       case 'riemann':
-        built = riemannOverlay(construction, spec, first, firstFn, color)
+        built = riemannOverlay(construction, scalarSpec, first, firstFn, color)
         break
       case 'intersections':
-        built = intersectionsOverlay(construction, spec, first, secondCurve, firstFn, secondFn, color)
+        built = intersectionsOverlay(construction, scalarSpec, first, secondCurve, firstFn, secondFn, color)
         break
       default:
         continue
     }
-    overlay.polygons.push(...built.overlay.polygons)
-    overlay.segments.push(...built.overlay.segments)
-    overlay.dots.push(...built.overlay.dots)
-    overlay.labels.push(...built.overlay.labels)
+    if (vertical) {
+      const swap = <T extends DataPoint>(point: T): T => ({ ...point, x: point.y, y: point.x })
+      overlay.polygons.push(...built.overlay.polygons.map(polygon => ({ ...polygon, points: polygon.points.map(swap) })))
+      overlay.segments.push(...built.overlay.segments.map(segment => ({ ...segment, x1: segment.y1, y1: segment.x1, x2: segment.y2, y2: segment.x2 })))
+      overlay.dots.push(...built.overlay.dots.map(swap))
+      overlay.labels.push(...built.overlay.labels.map(swap))
+    } else {
+      overlay.polygons.push(...built.overlay.polygons)
+      overlay.segments.push(...built.overlay.segments)
+      overlay.dots.push(...built.overlay.dots)
+      overlay.labels.push(...built.overlay.labels)
+    }
     overlay.readouts.push(built.readout)
   }
 
@@ -1100,19 +1127,19 @@ export function describeConstruction(construction: GraphConstruction, spec: Grap
   const name = curveName(curve)
   switch (construction.kind) {
     case 'integral':
-      return `∫ ${name} dx on [${formatNumber(construction.from)}, ${formatNumber(construction.to)}]`
+      return `∫ ${name} d${curve ? independentVariable(curve) : 'x'} on [${formatNumber(construction.from)}, ${formatNumber(construction.to)}]`
     case 'area-between':
       return `Area between ${name} and ${curveName(curveById(spec.definition.curves, construction.compareCurveId))}`
     case 'inequality':
       return construction.relation === 'between'
         ? `Band between ${name} and ${curveName(curveById(spec.definition.curves, construction.compareCurveId ?? ''))}`
-        : construction.relation === 'above' ? `y ≥ ${expressionName(curve)}` : `y ≤ ${expressionName(curve)}`
+        : construction.relation === 'above' ? `${curve ? dependentVariable(curve) : 'y'} ≥ ${expressionName(curve)}` : `${curve ? dependentVariable(curve) : 'y'} ≤ ${expressionName(curve)}`
     case 'tangent':
       return construction.mode === 'secant'
-        ? `Secant of ${name} through x = ${formatNumber(construction.at)} and ${formatNumber(construction.at2 ?? NaN)}`
-        : `Tangent to ${name} at x = ${formatNumber(construction.at)}`
+        ? `Secant of ${name} through ${curve ? independentVariable(curve) : 'x'} = ${formatNumber(construction.at)} and ${formatNumber(construction.at2 ?? NaN)}`
+        : `Tangent to ${name} at ${curve ? independentVariable(curve) : 'x'} = ${formatNumber(construction.at)}`
     case 'derivative':
-      return `Derivative of ${name}`
+      return `Derivative ${curve?.independentVariable === 'y' ? 'dx/dy' : 'dy/dx'} of ${name}`
     case 'riemann':
       return `${construction.method} Riemann sum of ${name}, n = ${construction.count}`
     case 'intersections':

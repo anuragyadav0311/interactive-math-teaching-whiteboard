@@ -44,7 +44,7 @@ copied on duplicate (`service.py:256`), and is seeded to `"[]"` on create
 
 ## 2. Scope decision for M7
 
-**In scope (v1):** Cartesian function graphs, `y = f(x)`, multiple curves per graph,
+**In scope (v1, extended by M8.S6):** Cartesian function graphs, `y = f(x)` and `x = f(y)`, multiple curves per graph,
 adjustable numeric parameters, per-graph domain, shared viewport, teacher-authored,
 student-viewable, persisted, exported.
 
@@ -161,6 +161,7 @@ them *between envelope and payload* is the existing, documented pattern.
             "required": ["id", "expression", "visible", "style"],
             "properties": {
               "id":         { "type": "string", "pattern": "^cur_[A-Za-z0-9_-]{1,32}$" },
+              "independentVariable": { "enum": ["x", "y"], "default": "x" },
               "expression": { "type": "string", "minLength": 1, "maxLength": 512 },
               "label":      { "type": "string", "maxLength": 80 },
               "visible":    { "type": "boolean" },
@@ -541,6 +542,7 @@ export interface GraphParameter {
 
 export interface GraphCurve {
   id: string
+  independentVariable?: 'x' | 'y'
   /** Source text exactly as the teacher typed it. Never rewritten. */
   expression: string
   label?: string
@@ -682,6 +684,7 @@ class GraphCurveStyle(_Strict):
 
 class GraphCurve(_Strict):
     id: CurveId
+    independentVariable: Literal["x", "y"] = "x"
     expression: str = Field(min_length=1, max_length=512)
     label: str | None = Field(default=None, max_length=80)
     visible: bool = True
@@ -1554,3 +1557,7 @@ README.md                                  # feature matrix row
    without change.
 7. **Single-process state**, like the rest of the app: `graphRevision` and per-graph
    revisions reset on restart, and multi-worker deployment would partition rooms.
+
+## M8.S6 additive curve orientation
+
+The current canonical schema permits the optional curve-level `independentVariable` (`"x"` or `"y"`, default `"x"`). The original graph-level `definition.independentVariable` remains the literal `"x"` for schema compatibility. Canonical serializers omit the default curve-level value, retaining the legacy representation. Explicit `"y"` is stored and broadcast through the existing graph revision protocol. `restriction` and `domain` are independent-variable intervals; `view` and annotations use actual Cartesian coordinates. For current validation, authoring, mathematical tools and compatibility limitations see [graphs.md](graphs.md#function-orientation-m8s6).

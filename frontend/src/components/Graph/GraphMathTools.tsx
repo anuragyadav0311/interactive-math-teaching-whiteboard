@@ -1,3 +1,4 @@
+import { curveDisplayName, independentVariable } from '../../graph/orientation.ts'
 /**
  * The Math tools menu for one 2D graph (M8.U5.1).
  *
@@ -9,6 +10,7 @@
  */
 
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { GRAPH_LIMITS } from '../../graph/limits.ts'
 import { DraftNumberField } from './EditorControls.tsx'
 import type { GraphConstruction, GraphConstructionKind, GraphSpec } from '../../types/graph.ts'
 import {
@@ -84,6 +86,10 @@ export function GraphMathTools({
   const readouts = buildConstructionOverlay(spec).readouts
   const selected = constructions.find((construction) => construction.id === selectedId) ?? null
   const curves = spec.definition.curves
+  const variable = independentVariable(curves.find(curve => curve.id === selected?.curveId))
+  const dependent = variable === 'x' ? 'y' : 'x'
+  const sameOrientation = curves.filter(curve => curve.id !== selected?.curveId && independentVariable(curve) === variable)
+  const mixedOnly = curves.length > 1 && !curves.some(curve => curves.some(other => other.id !== curve.id && independentVariable(other) === independentVariable(curve)))
 
   if (!open) return null
 
@@ -140,7 +146,7 @@ export function GraphMathTools({
               disabled={disabled}
               title={
                 disabled
-                  ? `${CONSTRUCTION_LABELS[kind]} needs another visible curve`
+                  ? kind === 'area-between' ? 'Area between requires two visible curves of the same orientation' : `${CONSTRUCTION_LABELS[kind]} needs another visible curve`
                   : `Add ${CONSTRUCTION_LABELS[kind].toLowerCase()}`
               }
               onClick={() => {
@@ -154,6 +160,10 @@ export function GraphMathTools({
           )
         })}
       </div>
+      ) : null}
+
+      {mixedOnly && !readOnly ? (
+        <p className="graph-math-hint">Area between curves and inequality bands require curves of the same orientation.</p>
       ) : null}
 
       {constructions.length === 0 ? (
@@ -225,11 +235,17 @@ export function GraphMathTools({
             <span>{needsSecondCurve ? 'First curve' : 'Curve'}</span>
             <select
               value={selected.curveId}
-              onChange={(event) => commit(patch({ curveId: event.target.value }))}
+              onChange={(event) => {
+                const curveId = event.target.value
+                const primary = curves.find(curve => curve.id === curveId)
+                const eligible = curves.filter(curve => curve.id !== curveId && (selected.kind === 'intersections' || independentVariable(curve) === independentVariable(primary)))
+                const previous = 'compareCurveId' in selected ? selected.compareCurveId : undefined
+                commit(patch({ curveId, ...(needsSecondCurve && !eligible.some(curve => curve.id === previous) ? { compareCurveId: eligible[0]?.id } : {}) }))
+              }}
             >
               {curves.map((curve) => (
-                <option key={curve.id} value={curve.id}>
-                  {curve.label?.trim() || `y = ${curve.expression}`}
+                <option key={curve.id} value={curve.id} disabled={needsSecondCurve && selected.kind !== 'intersections' && !curves.some(other => other.id !== curve.id && independentVariable(other) === independentVariable(curve))}>
+                  {curveDisplayName(curve)}
                 </option>
               ))}
             </select>
@@ -245,8 +261,8 @@ export function GraphMathTools({
                 {curves
                   .filter((curve) => curve.id !== selected.curveId)
                   .map((curve) => (
-                    <option key={curve.id} value={curve.id}>
-                      {curve.label?.trim() || `y = ${curve.expression}`}
+                    <option key={curve.id} value={curve.id} disabled={selected.kind !== 'intersections' && independentVariable(curve) !== variable}>
+                      {curveDisplayName(curve)}
                     </option>
                   ))}
               </select>
@@ -256,13 +272,13 @@ export function GraphMathTools({
           {usesBounds(selected) ? (
             <div className="graph-math-bounds">
               <NumberField
-                label="From"
+                label={variable === 'y' ? 'From y' : 'From'}
                 value={selected.from}
                 onPreview={(value) => replace(patch({ from: value }))}
                 onCommit={(value) => commit(patch({ from: value }))}
               />
               <NumberField
-                label="To"
+                label={variable === 'y' ? 'To y' : 'To'}
                 value={selected.to}
                 onPreview={(value) => replace(patch({ to: value }))}
                 onCommit={(value) => commit(patch({ to: value }))}
@@ -315,16 +331,16 @@ export function GraphMathTools({
                   commit(
                     patch({
                       relation: event.target.value as 'above' | 'below' | 'between',
-                      ...(event.target.value === 'between' && !selected.compareCurveId
-                        ? { compareCurveId: curves.find((curve) => curve.id !== selected.curveId)?.id }
+                      ...(event.target.value === 'between' && !sameOrientation.some(curve => curve.id === selected.compareCurveId)
+                        ? { compareCurveId: sameOrientation[0]?.id }
                         : {}),
                     }),
                   )
                 }
               >
-                <option value="below">y ≤ f(x)</option>
-                <option value="above">y ≥ f(x)</option>
-                <option value="between">Between both curves</option>
+                <option value="below">{dependent} ≤ f({variable})</option>
+                <option value="above">{dependent} ≥ f({variable})</option>
+                <option value="between" disabled={!sameOrientation.length}>Between both curves (same orientation)</option>
               </select>
             </label>
           ) : null}
@@ -337,7 +353,9 @@ export function GraphMathTools({
                   value={selected.mode}
                   onChange={(event) => {
                     const mode = event.target.value as 'tangent' | 'secant'
-                    const other = curves.length > 1 ? spec.view.xMin + (spec.view.xMax - spec.view.xMin) * 0.6 : null
+                    const min = variable === 'y' ? spec.view.yMin : spec.view.xMin
+                    const max = variable === 'y' ? spec.view.yMax : spec.view.xMax
+                    const other = curves.length > 1 ? min + (max - min) * 0.6 : null
                     commit(
                       patch(
                         mode === 'secant'
@@ -352,14 +370,14 @@ export function GraphMathTools({
                 </select>
               </label>
               <NumberField
-                label={selected.mode === 'secant' ? 'First x' : 'At x'}
+                label={`${selected.mode === 'secant' ? 'First' : 'At'} ${variable}`}
                 value={selected.at}
                 onPreview={(value) => replace(patch({ at: value }))}
                 onCommit={(value) => commit(patch({ at: value }))}
               />
               {selected.mode === 'secant' ? (
                 <NumberField
-                  label="Second x"
+                  label={`Second ${variable}`}
                   value={selected.at2 ?? selected.at + 1}
                   onPreview={(value) => replace(patch({ at2: value }))}
                   onCommit={(value) => commit(patch({ at2: value }))}
@@ -427,13 +445,15 @@ export function GraphBoundsHandles({
   const construction = constructionsOf(spec).find((item) => item.id === constructionId) ?? null
   if (!canWrite || !construction || !usesBounds(construction)) return null
   const view = spec.view
-  const span = view.xMax - view.xMin
-  const toPx = (x: number) => ((x - view.xMin) / span) * width
-  const toData = (px: number) => view.xMin + (px / width) * span
+  const vertical = independentVariable(spec.definition.curves.find(curve => curve.id === construction.curveId)) === 'y'
+  const span = vertical ? view.yMax - view.yMin : view.xMax - view.xMin
+  const extent = vertical ? height : width
+  const toPx = (value: number) => vertical ? ((view.yMax - value) / span) * extent : ((value - view.xMin) / span) * extent
+  const toData = (px: number) => vertical ? view.yMax - (px / extent) * span : view.xMin + (px / extent) * span
   const constructions = constructionsOf(spec)
 
   const apply = (side: 'from' | 'to', px: number, commit: boolean) => {
-    const raw = toData(px)
+    const raw = Math.max(-GRAPH_LIMITS.maxAbsDomain, Math.min(GRAPH_LIMITS.maxAbsDomain, toData(px)))
     const minimumGap = span * 0.001
     const nextFrom = side === 'from'
       ? Math.min(raw, construction.to - minimumGap)
@@ -455,17 +475,17 @@ export function GraphBoundsHandles({
     if (!dragRef.current) return
     const rect = event.currentTarget.ownerSVGElement?.getBoundingClientRect()
     if (!rect) return
-    apply(dragRef.current, (event.clientX - rect.left) / (scale > 0 ? scale : 1), false)
+    apply(dragRef.current, (vertical ? event.clientY - rect.top : event.clientX - rect.left) / (scale > 0 ? scale : 1), false)
   }
   const end = (event: ReactPointerEvent<SVGRectElement>) => {
     if (!dragRef.current) return
     const rect = event.currentTarget.ownerSVGElement?.getBoundingClientRect()
-    if (rect) apply(dragRef.current, (event.clientX - rect.left) / (scale > 0 ? scale : 1), true)
+    if (rect) apply(dragRef.current, (vertical ? event.clientY - rect.top : event.clientX - rect.left) / (scale > 0 ? scale : 1), true)
     dragRef.current = null
   }
 
-  const left = Math.max(0, Math.min(width, toPx(construction.from)))
-  const right = Math.max(0, Math.min(width, toPx(construction.to)))
+  const left = Math.max(0, Math.min(extent, toPx(construction.from)))
+  const right = Math.max(0, Math.min(extent, toPx(construction.to)))
 
   return (
     <svg
@@ -475,13 +495,13 @@ export function GraphBoundsHandles({
       aria-hidden="true"
       data-bounds-for={construction.id}
     >
-      <line x1={left} y1={0} x2={left} y2={height} className="graph-bounds-line" />
-      <line x1={right} y1={0} x2={right} y2={height} className="graph-bounds-line" />
+      <line x1={vertical ? 0 : left} y1={vertical ? left : 0} x2={vertical ? width : left} y2={vertical ? left : height} className="graph-bounds-line" />
+      <line x1={vertical ? 0 : right} y1={vertical ? right : 0} x2={vertical ? width : right} y2={vertical ? right : height} className="graph-bounds-line" />
       <rect
-        x={left - 8}
-        y={height / 2 - 18}
-        width={16}
-        height={36}
+        x={vertical ? width / 2 - 18 : left - 8}
+        y={vertical ? left - 8 : height / 2 - 18}
+        width={vertical ? 36 : 16}
+        height={vertical ? 16 : 36}
         rx={4}
         className="graph-bounds-handle"
         onPointerDown={(event) => start(event, 'from')}
@@ -490,10 +510,10 @@ export function GraphBoundsHandles({
         onPointerCancel={end}
       />
       <rect
-        x={right - 8}
-        y={height / 2 - 18}
-        width={16}
-        height={36}
+        x={vertical ? width / 2 - 18 : right - 8}
+        y={vertical ? right - 8 : height / 2 - 18}
+        width={vertical ? 36 : 16}
+        height={vertical ? 16 : 36}
         rx={4}
         className="graph-bounds-handle"
         onPointerDown={(event) => start(event, 'to')}

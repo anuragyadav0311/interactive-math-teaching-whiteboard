@@ -1,3 +1,4 @@
+import { curveDisplayName } from '../../graph/orientation.ts'
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
 import type { StrokeGraphPlacement } from '../../types/board.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
@@ -11,13 +12,10 @@ import { createPortal } from 'react-dom'
 import { InspectorFrame } from '../Inspector/InspectorFrame.tsx'
 import { useInspector } from '../Inspector/inspectorContext.tsx'
 import { clampCardSize, useCardDrag } from '../../graph/cardPlacement.ts'
-import { visibleRuns } from '../../graph/clip.ts'
-import { fitViewToContent } from '../../graph/fit.ts'
+import { fitViewToSpec } from '../../graph/fit.ts'
 import { plotBoxFor } from '../../graph/scene.ts'
 import { ExpandedView } from '../ExpandedView.tsx'
-import { GRAPH_LIMITS } from '../../graph/limits.ts'
 import { summariseGraph, viewRangeMode } from '../../graph/spec.ts'
-import { sampleGraph } from '../../graph/sampler.ts'
 import type {
   AnnotationDraft,
   GraphAnnotation,
@@ -335,41 +333,11 @@ export function GraphCard({
    * and it needs no sampling in the renderer — it reuses the sampler.
    */
   const fitToCurves = () => {
-    // Sample over the declared domain, not the current window: the sampler
-    // follows the window now, so fitting to the visible range would compound on
-    // the previous fit and drift further out every click.
-    const domain = spec.definition.domain
-    const sampled = sampleGraph(
-      { ...spec, view: { ...spec.view, xMin: domain.min, xMax: domain.max } },
-      spec.placement.width,
-    )
-    const yLimit = GRAPH_LIMITS.maxAbsYView
-    const fitView = { ...spec.view, yMin: -yLimit, yMax: yLimit }
-    let minY = Infinity
-    let maxY = -Infinity
-    for (const series of sampled.curves) {
-      for (const run of visibleRuns(series.runs, fitView)) {
-        for (const point of run.points) {
-          if (point.y < minY) minY = point.y
-          if (point.y > maxY) maxY = point.y
-        }
-      }
-    }
-    if (!Number.isFinite(minY) || !Number.isFinite(maxY)) {
+    const view = fitViewToSpec(spec, plot)
+    if (!view) {
       onResetView(spec.id)
       return
     }
-    // Fit against the *plot* inside the card, not the card: the axis margins are
-    // not drawing area, and leaving them out is part of why the fitted window
-    // was the wrong shape.
-    const view = fitViewToContent({
-      view: spec.view,
-      content: { xMin: domain.min, xMax: domain.max, yMin: minY, yMax: maxY },
-      plot,
-      // Equal units per pixel by default, so `y = x` looks like 45° instead of
-      // being squashed by a card that is wider than it is tall.
-      equalScale: spec.view.lockAspect,
-    })
     onPreviewView(spec.id, view)
     onCommitView(spec.id, view)
   }
@@ -451,7 +419,7 @@ export function GraphCard({
           onKeyDown={nudge}
         >
           <Icon name="grip" size={13} />
-          <span className="graph-card-summary" title={summary}>{summary}</span>
+          <span className="graph-card-summary" title={spec.definition.curves.filter(curve => curve.visible).map(curveDisplayName).join('; ') || summary}>{summary}</span>
         </button>
 
         <div className="graph-card-actions">
@@ -625,7 +593,7 @@ export function GraphCard({
                             style={{ backgroundColor: curve.style.color, opacity: curve.visible ? 1 : 0.35 }}
                             aria-hidden="true"
                           />
-                          <span>{curve.label?.trim() || `y = ${curve.expression}`}</span>
+                          <span>{curveDisplayName(curve)}</span>
                           <span className="workspace-inspector-value">
                             {curve.visible ? `${curve.style.width}px` : 'hidden'}
                           </span>
@@ -805,7 +773,7 @@ export function GraphCard({
                   }}
                   aria-hidden="true"
                 />
-                {curve.label?.trim() || `y = ${curve.expression}`}
+                {curveDisplayName(curve)}
               </li>
             ))}
         </ul>

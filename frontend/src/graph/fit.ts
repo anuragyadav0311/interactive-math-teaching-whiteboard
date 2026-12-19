@@ -18,6 +18,7 @@ import type { GraphSpec, GraphView } from '../types/graph.ts'
 import { clampView } from './spec.ts'
 import { GRAPH_LIMITS } from './limits.ts'
 import { sampleGraph } from './sampler.ts'
+import { independentVariable } from './orientation.ts'
 import { visibleRuns } from './clip.ts'
 
 export interface ContentBounds {
@@ -125,6 +126,21 @@ export function fitViewToContent(input: FitInput): GraphView {
  * bounds.
  */
 export function fitViewToSpec(spec: GraphSpec, plot: { width: number; height: number }): GraphView | null {
+  const visible = spec.definition.curves.filter(curve => curve.visible)
+  if (visible.some(curve => independentVariable(curve) === 'y')) {
+    const domain = spec.definition.domain
+    const view = { ...spec.view, xMin: domain.min, xMax: domain.max, yMin: domain.min, yMax: domain.max }
+    const sampled = sampleGraph({ definition: spec.definition, view }, plot.width, plot.height)
+    const limit = GRAPH_LIMITS.maxAbsYView
+    const clipView = { ...view, xMin: -limit, xMax: limit, yMin: -limit, yMax: limit }
+    const points = sampled.curves.flatMap(curve => visibleRuns(curve.runs, clipView).flatMap(run => run.points))
+    if (!points.length) return null
+    const xs = points.map(point => point.x)
+    const ys = points.map(point => point.y)
+    if (visible.some(curve => independentVariable(curve) === 'x')) xs.push(domain.min, domain.max)
+    ys.push(domain.min, domain.max)
+    return fitViewToContent({ view: spec.view, content: { xMin: Math.min(...xs), xMax: Math.max(...xs), yMin: Math.min(...ys), yMax: Math.max(...ys) }, plot, equalScale: spec.view.lockAspect })
+  }
   const domain = spec.definition.domain
   const sampled = sampleGraph(
     { ...spec, view: { ...spec.view, xMin: domain.min, xMax: domain.max } },

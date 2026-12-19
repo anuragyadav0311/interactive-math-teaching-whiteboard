@@ -1,3 +1,4 @@
+import { curveDisplayName, independentVariable } from '../graph/orientation.ts'
 /**
  * Rasterising graphs for the PDF export.
  *
@@ -83,8 +84,8 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   const constructionsHeight = constructionLines.length > 0 ? constructionLines.length * 13 + 4 : 0
   const width = spec.placement.width
   const height = spec.placement.height
-  const sampled = sampleGraph(spec, width)
   const availableHeight = height - legendHeight - paramsHeight - constructionsHeight
+  const sampled = sampleGraph(spec, width, Math.max(80, availableHeight))
   const initialScene = buildScene(spec, sampled, { width, height: Math.max(80, availableHeight) })
   const status = plotStatus(sampled, initialScene.hasContent)
   const plotHeight = Math.max(80, availableHeight - (status ? 17 : 0))
@@ -170,7 +171,7 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
     // One row: entries share the legend strip, so they cannot overlap a curve.
     const y = plotHeight + 14
     const x = 10 + index * (width / Math.max(1, legend.length))
-    const fullLabel = curve.label?.trim() || `y = ${curve.expression}`
+    const fullLabel = curveDisplayName(curve)
     const limit = Math.max(1, Math.floor((width / legend.length - 30) / 6.5))
     const label = fullLabel.length <= limit ? fullLabel : fullLabel.slice(0, Math.max(1, limit - 1)) + '…'
     parts.push(
@@ -301,7 +302,7 @@ export function graphHasInvalidExpression(spec: GraphSpec): boolean {
   const visible = spec.definition.curves.filter((curve) => curve.visible)
   if (visible.length === 0) return false
   const parameters = spec.definition.parameters.map(({ name }) => name)
-  return visible.every((curve) => !validateExpression(curve.expression, parameters).ok)
+  return visible.every((curve) => !validateExpression(curve.expression, parameters, independentVariable(curve)).ok)
 }
 
 function loadSvgImage(svg: string, width: number, height: number): Promise<HTMLImageElement> {

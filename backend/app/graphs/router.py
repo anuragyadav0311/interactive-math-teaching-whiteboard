@@ -11,6 +11,8 @@ tests.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
@@ -31,6 +33,7 @@ class GraphExpressionValidateRequest(BaseModel):
     """
 
     expression: str = Field(default="", max_length=4096)
+    independentVariable: Literal["x", "y"] = "x"
     parameters: list[str] = Field(default_factory=list, max_length=64)
 
 
@@ -78,7 +81,7 @@ def validate_graph_expression(
                 )
             )
             continue
-        if name in RESERVED_NAMES:
+        if name in RESERVED_NAMES or name == payload.independentVariable:
             errors.append(
                 GraphError(
                     code="RESERVED_IDENTIFIER",
@@ -95,7 +98,7 @@ def validate_graph_expression(
         )
 
     try:
-        parsed = parse_expression(payload.expression, declared)
+        parsed = parse_expression(payload.expression, declared, variables=(payload.independentVariable,))
     except ExpressionError as error:
         return GraphExpressionValidateResponse(
             valid=False,

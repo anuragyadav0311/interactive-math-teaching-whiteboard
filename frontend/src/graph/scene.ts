@@ -1,3 +1,4 @@
+import { curveDisplayName } from './orientation.ts'
 /**
  * Scene construction: spec + samples → SVG primitives.
  *
@@ -319,7 +320,7 @@ export function buildScene(
 
     if (view.showLegend) {
       legend.push({
-        label: curve.label?.trim() || `y = ${curve.expression}`,
+        label: curveDisplayName(curve),
         color: curve.style.color,
         dashed: curve.style.dash !== 'solid',
       })

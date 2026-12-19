@@ -4913,6 +4913,13 @@ body .welcome-screen-decor-hint {
   gap: 6px;
 }
 
+.editor-curve-card .graph-curve-main .graph-orientation-select {
+  inline-size: 3.7rem;
+  min-inline-size: 0;
+  padding-inline: 4px;
+  font-family: inherit;
+}
+
 .editor-curve-card .graph-curve-main .graph-field-error {
   grid-column: 1 / -1;
 }

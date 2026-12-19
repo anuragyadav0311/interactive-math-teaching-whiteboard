@@ -1,3 +1,4 @@
+import { independentVariable, dependentVariable } from '../../graph/orientation.ts'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   createGraphSpec,
@@ -234,7 +235,7 @@ function GraphEditorForm({
           : current.definition.parameters,
         curves: current.definition.curves.map((curve) =>
           curve.id === target
-            ? { ...curve, expression: template.expression, visible: true }
+            ? { ...curve, expression: template.expression.replace(/x(?![a-z0-9_])/g, independentVariable(curve)), visible: true }
             : curve,
         ),
       },
@@ -308,6 +309,9 @@ function GraphEditorForm({
     onSave(draft)
   }
 
+  const activeCurve = draft.definition.curves.find(curve => curve.id === activeCurveId) ?? draft.definition.curves[0]
+  const activeVariable = activeCurve ? independentVariable(activeCurve) : 'x'
+
   return (
     <form
       className="dialog-surface graph-editor-surface"
@@ -318,8 +322,7 @@ function GraphEditorForm({
         <div>
           <h2 id={titleId}>{initialSpec ? 'Edit graph' : 'Add graph'}</h2>
           <p className="graph-editor-subtitle">
-            A 2D graph of y = f(x). Angles are in radians, so <code>sin(x)</code> behaves as students
-            expect.
+            Plot y = f(x) and x = f(y) on shared Cartesian axes. Angles are in radians.
           </p>
         </div>
         {!initialSpec && onChangeType && !confirmTypeChange ? (
@@ -374,7 +377,7 @@ function GraphEditorForm({
             <div className="editor-object-help" id="graph-functions-help">
               <span>Shared x–y axes</span>
               <HelpTip label="Expression syntax help">
-                Enter an expression in x, such as x^2 or 2*sin(x). Supported functions: {FUNCTION_HELP}. log is base 10; ln is natural. Angles are in radians.
+                Enter an expression in {activeVariable}, such as {activeVariable}^2 or 2*sin({activeVariable}). Choose the independent variable using the equation prefix. Supported functions: {FUNCTION_HELP}. log is base 10; ln is natural. Angles are in radians.
               </HelpTip>
             </div>
 
@@ -396,7 +399,7 @@ function GraphEditorForm({
                     key={template.label}
                     type="button"
                     className="graph-template-chip"
-                    title={template.title}
+                    title={activeVariable === 'x' ? template.title : `x = ${template.expression.replace(/x(?![a-z0-9_])/g, 'y')}`}
                     onClick={() => applyTemplate(template)}
                   >
                     {template.label}
@@ -429,9 +432,14 @@ function GraphEditorForm({
                       onChange={(color) => patchCurve(curve.id, { style: { ...curve.style, color } })}
                     />
                     <div className="graph-curve-main">
-                      <label className="graph-field-label" htmlFor={inputId}>
-                        y =
-                      </label>
+                      <label className="sr-only" htmlFor={inputId}>{dependentVariable(curve)} =</label>
+                      <select className="graph-orientation-select graph-text-input"
+                        aria-label={`Orientation of curve ${index + 1}`}
+                        value={independentVariable(curve)}
+                        onChange={(event) => patchCurve(curve.id, { independentVariable: event.target.value === 'y' ? 'y' : undefined })}>
+                        <option value="x">y =</option>
+                        <option value="y">x =</option>
+                      </select>
                       <input
                         id={inputId}
                         className={
@@ -446,11 +454,11 @@ function GraphEditorForm({
                         spellCheck={false}
                         autoComplete="off"
                         autoCapitalize="off"
-                        placeholder="e.g. x^2 - 3"
+                        placeholder={`e.g. ${independentVariable(curve)}^2 - 3`}
                       />
                       {expressionErrors.length > 0 ? (
                         <p className="graph-field-error" id={errorId} role="alert">
-                          {expressionErrors[0].message}
+                          {expressionErrors[0].message} {expressionErrors[0].code === 'UNDECLARED_PARAMETER' ? `Use ${independentVariable(curve)} as the independent variable.` : ''}
                         </p>
                       ) : null}
                     </div>
@@ -553,13 +561,13 @@ function GraphEditorForm({
                       <span className="editor-section-title">Domain and appearance</span>
                       <span className="editor-section-hint">
                         {restrictionErrors.length ? 'Check domain' : curve.restriction
-                          ? `x between ${curve.restriction.min} and ${curve.restriction.max}`
-                          : 'all real x'}
+                          ? `${independentVariable(curve)} between ${curve.restriction.min} and ${curve.restriction.max}`
+                          : `all real ${independentVariable(curve)}`}
                       </span>
                     </summary>
                     <div className="editor-section-body">
                       <Toggle
-                        label="Restrict this curve to an x interval"
+                        label={`Restrict this curve to ${independentVariable(curve) === 'y' ? 'a y' : 'an x'} interval`}
                         checked={curve.restriction != null}
                         onChange={(enabled) =>
                           patchCurve(curve.id, {
@@ -572,7 +580,7 @@ function GraphEditorForm({
                       {curve.restriction ? (
                         <div className="graph-field-row">
                           <NumberField
-                            label="x from"
+                            label={`${independentVariable(curve)} from`}
                             compact
                             value={curve.restriction.min}
                             onChange={(min) =>
@@ -582,7 +590,7 @@ function GraphEditorForm({
                             }
                           />
                           <NumberField
-                            label="x to"
+                            label={`${independentVariable(curve)} to`}
                             compact
                             value={curve.restriction.max}
                             onChange={(max) =>
@@ -719,7 +727,7 @@ function GraphEditorForm({
           >
             <p className="graph-type-note">
               A parameter is a letter such as <code>a</code> or <code>b</code> that the class can drag.
-              Declare it here, then use it in an expression: <code>a*x^2 + b</code>.
+              Declare it here, then use it in an expression: <code>{`a*${activeVariable}^2 + b`}</code>.
             </p>
             {draft.definition.parameters.map((parameter, index) => (
               <div className="graph-parameter-row" key={`${parameter.name}-${index}`}>

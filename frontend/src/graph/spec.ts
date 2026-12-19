@@ -9,6 +9,8 @@
 
 import { ExpressionError, type GraphError } from './errors.ts'
 import { validateConstructions } from './constructions.ts'
+import { independentVariable, curveEquation, curveDisplayName } from './orientation.ts'
+import type { IndependentVariable } from '../types/graph.ts'
 import { FUNCTIONS, isLegalParameterName, parseExpression, RESERVED_NAMES } from './expr.ts'
 import { GRAPH_LIMITS } from './limits.ts'
 import type {
@@ -215,9 +217,10 @@ function intervalErrors(
 export function validateExpression(
   expression: string,
   parameters: readonly string[] = [],
+  variable: IndependentVariable = 'x',
 ): { ok: boolean; errors: GraphError[]; sexpr?: string } {
   try {
-    const parsed = parseExpression(expression, parameters)
+    const parsed = parseExpression(expression, parameters, { variables: [variable] })
     return { ok: true, errors: [], sexpr: parsed.sexpr }
   } catch (error) {
     if (error instanceof ExpressionError) return { ok: false, errors: [error.detail] }
@@ -307,7 +310,7 @@ export function validateGraphSpec(spec: AnyGraphSpec, prefix = ''): GraphError[]
         message: 'Parameter names are a lowercase letter, then letters, digits or underscore.',
         path: `${parameterPath}.name`,
       })
-    } else if (RESERVED_NAMES.has(parameter.name)) {
+    } else if (RESERVED_NAMES.has(parameter.name) || (parameter.name === 'y' && Array.isArray(definition.curves) && definition.curves.some(curve => curve.independentVariable === 'y'))) {
       errors.push({
         code: 'RESERVED_IDENTIFIER',
         message: `“${parameter.name}” is reserved and cannot be a parameter.`,
@@ -391,9 +394,13 @@ export function validateGraphSpec(spec: AnyGraphSpec, prefix = ''): GraphError[]
       })
     }
     if (curve.restriction != null) {
-      errors.push(...intervalErrors(curve.restriction, `${curvePath}.restriction`, 'Restricted x range'))
+      errors.push(...intervalErrors(curve.restriction, `${curvePath}.restriction`, `Restricted ${independentVariable(curve)} range`))
     }
-    const result = validateExpression(curve.expression, declared)
+    if (curve.independentVariable !== undefined && !['x', 'y'].includes(curve.independentVariable)) {
+      errors.push({ code: 'INVALID_VALUE', message: 'Choose x or y as the independent variable.', path: `${curvePath}.independentVariable` })
+      return
+    }
+    const result = validateExpression(curve.expression, declared, independentVariable(curve))
     for (const error of result.errors) {
       errors.push({ ...error, path: `${curvePath}.expression` })
     }
@@ -440,8 +447,9 @@ export function summariseGraph(spec: GraphSpec): string {
   const visible = spec.definition.curves.filter((curve) => curve.visible)
   const shown = visible.length > 0 ? visible : spec.definition.curves
   if (shown.length === 0) return 'Empty graph'
+  if (shown.some(curve => independentVariable(curve) === 'y')) return shown.map(curveDisplayName).join(', ')
   if (shown.length === 1) {
-    return shown[0].label?.trim() ? shown[0].label.trim() : `y = ${shown[0].expression}`
+    return shown[0].label?.trim() ? shown[0].label.trim() : curveEquation(shown[0])
   }
   return `${shown.length} functions`
 }
