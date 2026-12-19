@@ -750,14 +750,19 @@
     padding-inline: var(--space-3);
     padding-block-start: var(--space-2);
   }
+  /* Do not use an auto-minimum 1fr next to nowrap links: wider system fonts
+   * used to push the theme button through the viewport edge after sign-in. */
   .product-header .site-header-inner {
-    grid-template-columns: auto 1fr auto;
-    gap: var(--space-1) var(--space-2);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-1);
     padding: 5px 6px 5px 8px;
   }
+  .product-header .site-nav { inline-size: 100%; min-inline-size: 0; }
+  .product-header .site-nav-list { flex-wrap: wrap; justify-content: center; gap: 0; }
+  .product-header .brand-link { gap: 6px; padding-inline-end: 0; }
   .product-header .brand-text { font-size: .85rem; }
   .product-header .theme-toggle-label { display: none; }
-  .product-header .nav-link { padding-inline: 10px; font-size: var(--text-sm); }
+  .product-header .nav-link { padding-inline: clamp(4px, 1.6vw, 8px); font-size: var(--text-sm); }
   :is(.dashboard-main, .account-main, .home-main, .product-form-main) { padding-inline: var(--space-3); }
   .product-hero { padding: 0; }
   .hero-math-card { padding: var(--space-3); }

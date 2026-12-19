@@ -76,6 +76,25 @@ try {
       try {
         await participant.addInitScript(token => localStorage.setItem('math-classroom-auth-token-v1', token), guest.access_token)
         await participant.goto(stack.webUrl+'/dashboard')
+        await participant.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Dashboard' }).waitFor()
+        // Linux and macOS use different system-font metrics. Exercise the
+        // signed-in capsule (three links), not just the shorter public header.
+        for (const width of [320, 360, 375, 390]) for (const px of [16, 18, 20]) {
+          await participant.setViewportSize({ width, height: 844 })
+          await participant.evaluate(n => { document.documentElement.style.fontSize = n+'px' }, px)
+          const fits = await participant.locator('.site-header-inner').evaluate(header => {
+            const capsule = header.getBoundingClientRect()
+            return document.documentElement.scrollWidth <= innerWidth &&
+              [...header.querySelectorAll('a, button')].every(el => {
+                const r = el.getBoundingClientRect()
+                return r.width >= 24 && r.height >= 24 && r.left >= capsule.left - 1 &&
+                  r.right <= capsule.right + 1 && r.right <= innerWidth && r.left >= 0
+              })
+          })
+          assert.ok(fits, engine+' signed-in navigation must fit and remain usable at '+width+'px / '+px+'px root')
+        }
+        await participant.evaluate(() => document.documentElement.style.removeProperty('font-size'))
+        console.log('PASS signed-in product navigation: all links and theme control fit at 320/360/375/390px, including enlarged fonts', engine)
         const row = participant.getByRole('listitem').filter({ has: participant.getByRole('heading', { name: room.name }) })
         await row.getByText('Waiting for host', { exact: true }).waitFor()
         assert.equal(await row.getByRole('button', { name: /Room actions/ }).count(), 0)
