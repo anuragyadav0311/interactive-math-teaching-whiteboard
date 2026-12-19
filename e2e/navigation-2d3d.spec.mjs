@@ -594,28 +594,21 @@ export async function runNavigationSuite({ stack, report }) {
         }
         return readZoom()
       }
-      // A card header is a wide strip; the left edge can sit under the board's
-      // toolbar island while its middle is clear. Probe several points and drag
-      // from the first the card actually owns.
-      const ownPoint = async (selector) => {
-        const card = await readCard(selector)
-        if (!card || !card.handle) return null
-        for (const point of [
-          // The grip's own point: the header around it is not hit-testable
-          // (ink passes through to the board), so a point that is merely near
-          // the grip starts nothing at some board zooms.
-          { x: card.handle.x, y: card.handle.y },
-          { x: card.x + card.w * 0.45, y: card.handle.y },
-          { x: card.x + card.w * 0.8, y: card.handle.y },
-        ]) {
-          const own = await page.evaluate(`(() => {
-            const node = document.elementFromPoint(${Math.round(point.x)}, ${Math.round(point.y)})
-            return Boolean(node && node.closest(${JSON.stringify(selector)}))
-          })()`)
-          if (own) return point
+      // Measure the actual draggable control. A header, graph action button or
+      // properties overlay is not a valid starting point for a move.
+      const ownPoint = (selector) => page.evaluate(`(() => {
+        const handle = document.querySelector(${JSON.stringify(selector)} + ' .graph-drag-handle')
+        if (!handle) return null
+        const rect = handle.getBoundingClientRect()
+        const y = Math.round(rect.top + rect.height / 2)
+        const start = Math.max(2, Math.ceil(rect.left + 3))
+        const end = Math.min(innerWidth - 2, Math.floor(rect.right - 3))
+        for (let x = start; x <= end; x += 4) {
+          const hit = document.elementFromPoint(x, y)
+          if (hit && handle.contains(hit)) return { x, y }
         }
         return null
-      }
+      })()`)
       const placeCard = async (selector, x, y) => {
         // One grab can span most of the window; the pointer then leaves the
         // viewport and the browser cancels the gesture (the card correctly
@@ -646,6 +639,9 @@ export async function runNavigationSuite({ stack, report }) {
       // 190%, where two 980 px cards cover a 1440 px window.
       const anchor = { x: 1300, y: 160 }
       await page.setViewport(2600, 1200)
+      // The user can deliberately clear the canvas chrome while performing
+      // board transforms. This keeps the actual grip exposed at high zoom.
+      await page.evaluate(`document.querySelector('.math-toolbar button[aria-label="Hide properties"]')?.click()`)
       await sleep(700)
       await setBoardZoom(1)
       await sleep(400)
