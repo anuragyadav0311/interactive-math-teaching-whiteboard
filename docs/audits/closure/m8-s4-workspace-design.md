@@ -83,4 +83,8 @@ Hosted run `50438090014` on `78055f9367a8679fb662698d6c399100e4939944` passed fi
 
 The corrected `M8_E2E_ONLY=m8s1-transforms node e2e/run.mjs` run passed 31/31 with exit code 0. It recorded group IDs `[1,1]`, group movement convergence, ungroup IDs `[0,0]`, and the remaining reorder, image, undo, multi-tab, permission and durable clear checks.
 
+The complete local development-server regression run (`node e2e/run.mjs`) finished with 404/405 and exit code 1. Its single failure was the durable-clear check in the earlier S1 fixture: all live clients were confirmed empty, but the lesson GET still contained seven elements at revision 27. The fixture checked after 800 ms, earlier than the normal 1,200 ms autosave debounce in `lessonAutosave.ts`. A live board ACK confirms collaborative state, and the host separately persists the durable lesson. The final fixture polls the real lesson endpoint for the empty saved board within a 20-second budget, without forcing a save; the same durable-content assertion remains in place.
+
+The final focused S1 run after that change (`M8_E2E_ONLY=m8s1-transforms node e2e/run.mjs`) passed 31/31, exit code 0, with zero durable elements at revision 24. The complete historical run and final focused run logs are retained as `docs/evidence/m8-s4/scratch/browser-regression-final-dev.log` and `docs/evidence/m8-s4/scratch/m8s1-transforms-final-durable-clear.log`.
+
 The raw acceptance output is `docs/evidence/m8-s4/scratch/s4-browser-final.log`; the local S3 evidence run is separate from the original S3 evidence directory.

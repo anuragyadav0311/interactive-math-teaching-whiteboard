@@ -1422,10 +1422,20 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     const dialogGone = await host.evaluate(`document.querySelector('dialog.clear-board-dialog[open]') === null`)
     report.check('clear-board dialog closes on server confirmation', dialogGone, dialogGone ? 'closed' : 'still open')
 
-    const lesson = await apiRequest(stack.apiUrl, 'GET', `/rooms/${room.room_code}/lesson`, {
+    const readLesson = () => apiRequest(stack.apiUrl, 'GET', `/rooms/${room.room_code}/lesson`, {
       token: hostAuth.access_token,
     })
-    const lessonRemaining = (lesson.elements || []).filter((el) => !el.isDeleted)
+    // A live clear ACK confirms the collaborative scene, while the host's
+    // normal autosave commits the lesson separately. Wait for the persisted
+    // result without forcing a save or reducing the durability assertion.
+    const durableDeadline = Date.now() + 20_000
+    let lesson = await readLesson()
+    let lessonRemaining = (lesson.elements || []).filter((el) => !el.isDeleted)
+    while (lessonRemaining.length > 0 && Date.now() < durableDeadline) {
+      await s1Sleep(250)
+      lesson = await readLesson()
+      lessonRemaining = (lesson.elements || []).filter((el) => !el.isDeleted)
+    }
     report.check('durable lesson reflects the cleared board', lessonRemaining.length === 0, `${lessonRemaining.length} elements left in the lesson at revision ${lesson.revision}`)
   } finally {
     for (const page of [host, writer, viewer, writerTab2]) {
