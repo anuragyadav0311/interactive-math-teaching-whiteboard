@@ -161,7 +161,7 @@ describe('the equation editor keeps the MathLive keyboard inside its modal', () 
   })
 
   it('routes backdrop dismissal through the dirty-draft guard and protects unload', () => {
-    expect(equation).toContain("target.closest('.ML__keyboard, #mathlive-suggestion-popover')")
+    expect(equation).toContain("target.closest('.ML__keyboard, #mathlive-suggestion-popover, #mathlive-environment-popover, [popover]')")
     expect(equation).toContain("new Event('cancel', { cancelable: true })")
     expect(equation).toContain('beforeunload')
     expect(equation).toContain('__inkplotEquationDraftGuard')

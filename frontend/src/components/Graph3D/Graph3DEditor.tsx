@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ColourPicker } from '../ui/ColourPicker.tsx'
+import { IconMenu } from '../ui/IconMenu.tsx'
 import { HelpTip } from '../ui/HelpTip.tsx'
 import { GRAPH3D_LIMITS, OBJECT_VARIABLES, type Object3DKind } from '../../graph3d/limits.ts'
 import {
-  KIND_HINT,
   KIND_LABEL,
   MAX_SLICES,
   addObject,
@@ -46,21 +47,17 @@ import {
 import { useDebouncedValue } from '../../hooks/useDebouncedValue.ts'
 import { EditorSection } from '../Graph/EditorSection.tsx'
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  CopyIcon,
   EyeIcon,
   EyeOffIcon,
   IconButton,
-  KindSwapIcon,
   NumberField,
   Toggle,
-  TrashIcon,
 } from '../Graph/EditorControls.tsx'
 import { Graph3DCanvas, type Graph3DControls } from './Graph3DCanvas.tsx'
 
 interface Graph3DEditorProps {
   open: boolean
+  canWrite?: boolean
   /** `null` creates a new scene. */
   initialSpec: Scene3DSpec | null
   nextIndex?: number
@@ -84,7 +81,7 @@ interface Graph3DEditorProps {
  * changed is where they live — the mathematics a teacher edits every lesson is
  * on the card, the rest is one disclosed section away.
  */
-export function Graph3DEditor({ open, initialSpec, nextIndex, newPlacement, onSave, onClose, onChangeType }: Graph3DEditorProps) {
+export function Graph3DEditor({ open, canWrite = true, initialSpec, nextIndex, newPlacement, onSave, onClose, onChangeType }: Graph3DEditorProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
 
@@ -119,11 +116,12 @@ export function Graph3DEditor({ open, initialSpec, nextIndex, newPlacement, onSa
         <Graph3DEditorForm
           key={initialSpec?.id ?? 'new'}
           initialSpec={initialSpec}
+          canWrite={canWrite}
           nextIndex={nextIndex}
           newPlacement={newPlacement}
           onSave={onSave}
           onCancel={() => dialogRef.current?.close()}
-          onChangeType={onChangeType}
+          onChangeType={canWrite ? onChangeType : undefined}
         />
       ) : null}
     </dialog>
@@ -131,6 +129,7 @@ export function Graph3DEditor({ open, initialSpec, nextIndex, newPlacement, onSa
 }
 
 interface Graph3DEditorFormProps {
+  canWrite: boolean
   initialSpec: Scene3DSpec | null
   nextIndex?: number
   newPlacement?: Record<string, number>
@@ -140,6 +139,7 @@ interface Graph3DEditorFormProps {
 }
 
 function Graph3DEditorForm({
+  canWrite,
   initialSpec,
   nextIndex,
   newPlacement,
@@ -191,7 +191,7 @@ function Graph3DEditorForm({
   const typeChangeConfirm = confirmTypeChange ? (
     <div className="editor-inline-confirm" role="status">
       <span>Changing the type opens the picker again and discards this scene.</span>
-      <button type="button" className="btn btn-secondary btn-xs" onClick={onChangeType}>
+      <button type="button" className="btn btn-secondary btn-xs" onClick={onChangeType} disabled={!canWrite}>
         Switch and discard
       </button>
       <button
@@ -245,6 +245,7 @@ function Graph3DEditorForm({
   const requestKindChange = (object: SceneObject, kind: Object3DKind) => {
     setKindMenuFor(null)
     if (object.kind === kind) return
+    if (kind === 'surface' && surfaceCount >= GRAPH3D_LIMITS.maxSurfacesPerScene) return
     if (objectHasContent(object)) {
       setPendingKind({ objectId: object.id, kind })
       return
@@ -280,7 +281,7 @@ function Graph3DEditorForm({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
-    if (errors.length > 0) return
+    if (!canWrite || errors.length > 0) return
     onSave({ ...draft, definition: { ...draft.definition, camera } })
   }
 
@@ -404,7 +405,8 @@ function Graph3DEditorForm({
               <HelpTip label="About scene objects">
                 Every object is editable and independent. Hide one to check a result, duplicate one
                 to compare two values. Objects share the camera and the range, so what you compare
-                is comparable.
+                is comparable. Surface and plane expressions use x and y, parametric curves use t,
+                and points use constants. Planes require an affine expression.
               </HelpTip>
             </div>
 
@@ -425,7 +427,7 @@ function Graph3DEditorForm({
                 pendingKind={pendingKind?.objectId === object.id ? pendingKind.kind : null}
                 onConfirmKindChange={confirmKindChange}
                 onCancelKindChange={() => setPendingKind(null)}
-                canDuplicate={objectCount < GRAPH3D_LIMITS.maxObjectsPerScene}
+                canDuplicate={canAddKind(object.kind)}
               />
             ))}
 
@@ -878,6 +880,7 @@ function Graph3DEditorForm({
       </div>
 
       <div className="dialog-actions">
+        {!canWrite ? <p className="graph-field-error" role="status">Editing permission was removed. Your draft is kept until you close this editor.</p> : null}
         {errors.length > 0 ? (
           <p className="graph-field-error" role="status">
             Fix {errors.length === 1 ? 'the highlighted problem' : `${errors.length} problems`}{' '}
@@ -887,7 +890,7 @@ function Graph3DEditorForm({
         <button type="button" className="btn btn-secondary" onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit" className="btn btn-primary" disabled={errors.length > 0}>
+        <button type="submit" className="btn btn-primary" disabled={!canWrite || errors.length > 0}>
           {initialSpec ? 'Save changes' : 'Add to board'}
         </button>
       </div>
@@ -941,8 +944,18 @@ function ObjectCard({
   }, [pendingKind])
 
   return (
-    <div className="editor-object-card" data-graph3d-object={object.id}>
+    <div className="editor-object-card" data-graph3d-object={object.id} onKeyDown={(event) => {
+      if (event.key === 'Escape' && (kindMenuOpen || pendingKind)) {
+        event.preventDefault()
+        event.stopPropagation()
+        if (pendingKind) onCancelKindChange()
+        onCloseKindMenu()
+        event.currentTarget.querySelector<HTMLButtonElement>('.icon-menu > button')?.focus()
+      }
+    }}>
       <div className="editor-object-head">
+        <ColourPicker value={object.style.color} label={`Colour for ${name}`} colors={CURVE_COLOR_VALUES}
+          onChange={(color) => onChange(setObjectStyle(draft, object.id, { color }))} />
         <span className="editor-object-kind">{KIND_LABEL[object.kind]}</span>
         <label className="graph-inline-field is-compact">
           <span className="sr-only">Label for {name}</span>
@@ -966,23 +979,6 @@ function ObjectCard({
         </label>
 
         <div className="editor-object-actions">
-          <div
-            className="graph-colour-row"
-            role="group"
-            aria-label={`Colour for ${name}`}
-          >
-            {CURVE_COLOR_VALUES.map((color, colourIndex) => (
-              <button
-                key={color}
-                type="button"
-                className={`color-swatch-btn${object.style.color === color ? ' is-selected' : ''}`}
-                style={{ background: color }}
-                aria-label={`Use colour ${colourIndex + 1} for ${name}`}
-                aria-pressed={object.style.color === color}
-                onClick={() => onChange(setObjectStyle(draft, object.id, { color }))}
-              />
-            ))}
-          </div>
 
           <IconButton
             label={object.visible ? `Hide ${name}` : `Show ${name}`}
@@ -992,47 +988,24 @@ function ObjectCard({
             {object.visible ? <EyeIcon /> : <EyeOffIcon />}
           </IconButton>
 
-          <IconButton
-            label={`Duplicate ${name}`}
-            disabled={!canDuplicate}
-            onClick={() => onChange(duplicateObject(draft, object.id))}
-          >
-            <CopyIcon />
-          </IconButton>
-
-          <IconButton
-            label={`Move ${name} up`}
-            disabled={index === 0}
-            onClick={() => onChange(moveObject(draft, object.id, -1))}
-          >
-            <ArrowUpIcon />
-          </IconButton>
-
-          <IconButton
-            label={`Move ${name} down`}
-            disabled={index === objects.length - 1}
-            onClick={() => onChange(moveObject(draft, object.id, 1))}
-          >
-            <ArrowDownIcon />
-          </IconButton>
-
-          <IconButton label={`Change type of ${name}`} onClick={onOpenKindMenu}>
-            <KindSwapIcon />
-          </IconButton>
-
-          <IconButton
-            label={`Remove ${name}`}
-            danger
-            disabled={objects.length <= 1}
-            title={objects.length <= 1 ? 'A scene needs at least one object.' : undefined}
-            onClick={() => onChange(removeObject(draft, object.id))}
-          >
-            <TrashIcon />
-          </IconButton>
+          <IconMenu
+            triggerLabel={`More actions for ${name}`}
+            items={[
+              { id: 'duplicate', label: `Duplicate ${name}`, icon: 'copy', disabled: !canDuplicate },
+              { id: 'move-up', label: `Move ${name} up`, icon: 'arrowUp', disabled: index === 0 },
+              { id: 'move-down', label: `Move ${name} down`, icon: 'arrowDown', disabled: index === objects.length - 1 },
+              { id: 'kind', label: `Change type of ${name}`, icon: 'pencil' },
+              { id: 'remove', label: `Remove ${name}`, icon: 'trash', danger: true, disabled: objects.length <= 1, separatorBefore: true },
+            ]}
+            onSelect={(action) => {
+              if (action === 'duplicate') onChange(duplicateObject(draft, object.id))
+              else if (action === 'move-up' || action === 'move-down') onChange(moveObject(draft, object.id, action === 'move-up' ? -1 : 1))
+              else if (action === 'kind') onOpenKindMenu()
+              else if (action === 'remove') onChange(removeObject(draft, object.id))
+            }}
+          />
         </div>
       </div>
-
-      <p className="graph-field-hint">{KIND_HINT[object.kind]}</p>
 
       {kindMenuOpen ? (
         <div className="editor-kind-menu" role="group" aria-label={`New type for ${name}`}>
@@ -1042,6 +1015,7 @@ function ObjectCard({
               type="button"
               className="graph-template-chip"
               onClick={() => onRequestKindChange(card.kind)}
+              disabled={card.kind === 'surface' && objects.filter((entry) => entry.kind === 'surface').length >= GRAPH3D_LIMITS.maxSurfacesPerScene}
             >
               {card.label}
             </button>
@@ -1123,15 +1097,9 @@ function ObjectCard({
       ) : null}
 
       <p className="graph-field-hint">
-        {object.kind === 'point'
-          ? 'A single point in space, placed by three constants.'
-          : `${
-              object.kind === 'surface'
-                ? `Domain x ${formatInterval(object.domain.x)}, y ${formatInterval(object.domain.y)} · resolution ${object.resolution}`
-                : object.kind === 'plane'
-                  ? `Domain x ${formatInterval(object.domain.x)}, y ${formatInterval(object.domain.y)}`
-                  : `t from ${object.tRange.min} to ${object.tRange.max} · ${object.samples} samples`
-            } — edit these under Domain and range.`}
+        {object.kind === 'point' ? 'Three constants locate the point.' : object.kind === 'surface' || object.kind === 'plane'
+          ? `Domain x ${formatInterval(object.domain.x)}, y ${formatInterval(object.domain.y)}`
+          : `t ${formatInterval(object.tRange)} · ${object.samples} samples`}
       </p>
 
       {object.kind === 'surface' ? (

@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useAnchoredPopover } from './useAnchoredPopover.ts'
 import { Icon } from './Icon.tsx'
 
 /**
@@ -16,50 +18,30 @@ interface HelpTipProps {
 }
 
 export function HelpTip({ label, children }: HelpTipProps) {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLSpanElement>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
+  const { triggerRef, popupRef, container, open, close, style } = useAnchoredPopover()
   const id = useId()
 
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false)
-        buttonRef.current?.focus()
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
-
   return (
-    <span className="help-tip" ref={rootRef}>
+    <span className="help-tip">
       <button
-        ref={buttonRef}
+        ref={triggerRef}
         type="button"
         className="help-tip-btn"
         aria-label={label}
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
+        aria-expanded={Boolean(container)}
+        aria-controls={id}
         title={label}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => container ? close(true) : open()}
       >
         <Icon name="info" size={14} />
       </button>
-      {/* The note stays in the DOM while closed: it is the description of the
-          graph type, so a test, a screen reader or a find-in-page still reaches
-          it, but it costs no space on screen. */}
-      <span className="help-tip-popover" id={id} role="note" hidden={!open}>
-        {children}
-      </span>
+      {/* Keep the description target stable while the visible popover is closed. */}
+      {container ? createPortal(
+        <span ref={(element) => { popupRef.current = element }} className="help-tip-popover" id={id} role="note" style={style}>
+          {children}
+        </span>,
+        container,
+      ) : <span id={id} hidden>{children}</span>}
     </span>
   )
 }

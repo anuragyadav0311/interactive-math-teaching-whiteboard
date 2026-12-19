@@ -23,8 +23,8 @@ import type {
 } from '../../types/graph.ts'
 import { GraphCanvas } from './GraphCanvas.tsx'
 import { EditorSection } from './EditorSection.tsx'
+import { ColourPicker } from '../ui/ColourPicker.tsx'
 import { HelpTip } from '../ui/HelpTip.tsx'
-import { Icon } from '../ui/Icon.tsx'
 import { IconMenu } from '../ui/IconMenu.tsx'
 import {
   EyeIcon,
@@ -36,6 +36,7 @@ import {
 
 interface GraphEditorProps {
   open: boolean
+  canWrite?: boolean
   /** `null` creates a new graph. */
   initialSpec: GraphSpec | null
   /** How many cards are already on the board, so a new graph cascades clear of them. */
@@ -67,6 +68,7 @@ interface GraphEditorProps {
  */
 export function GraphEditor({
   open,
+  canWrite = true,
   initialSpec,
   nextIndex,
   newPlacement,
@@ -112,11 +114,12 @@ export function GraphEditor({
         <GraphEditorForm
           key={initialSpec?.id ?? 'new'}
           initialSpec={initialSpec}
+          canWrite={canWrite}
           nextIndex={nextIndex}
           newPlacement={newPlacement}
           onSave={onSave}
           onCancel={() => dialogRef.current?.close()}
-          onChangeType={onChangeType}
+          onChangeType={canWrite ? onChangeType : undefined}
         />
       ) : null}
     </dialog>
@@ -124,6 +127,7 @@ export function GraphEditor({
 }
 
 interface GraphEditorFormProps {
+  canWrite: boolean
   initialSpec: GraphSpec | null
   nextIndex?: number
   newPlacement?: Partial<GraphPlacement>
@@ -132,82 +136,8 @@ interface GraphEditorFormProps {
   onChangeType?: () => void
 }
 
-/**
- * The curve's colour, as one chip that opens the whole palette.
- *
- * The eight swatches used to sit inline in the row head, where they wrapped into
- * a vertical stack that pushed the expression field down and made four rows of
- * colour look like four different controls.
- */
-function CurveColourPicker({
-  value,
-  label,
-  onChange,
-}: {
-  value: string
-  label: string
-  onChange: (color: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
-
-  return (
-    <div className="curve-colour" ref={rootRef}>
-      <button
-        type="button"
-        className="colour-trigger"
-        aria-label={label}
-        aria-haspopup="true"
-        aria-expanded={open}
-        title={label}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <span className="colour-dot" style={{ background: value }} aria-hidden="true" />
-      </button>
-      {open ? (
-        <div className="colour-popover" role="group" aria-label={`${label}: palette`}>
-          {CURVE_COLORS.map((color, colourIndex) => {
-            const selected = value === color
-            return (
-              <button
-                key={color}
-                type="button"
-                className={selected ? 'color-swatch-btn is-selected' : 'color-swatch-btn'}
-                style={{ background: color }}
-                aria-label={`Colour ${colourIndex + 1}`}
-                aria-pressed={selected}
-                onClick={() => {
-                  onChange(color)
-                  setOpen(false)
-                }}
-              >
-                {selected ? <Icon name="check" size={12} /> : null}
-              </button>
-            )
-          })}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
 function GraphEditorForm({
+  canWrite,
   initialSpec,
   nextIndex,
   newPlacement,
@@ -276,7 +206,7 @@ function GraphEditorForm({
       ...current,
       definition: {
         ...current.definition,
-        curves: appendCurve(current.definition.curves),
+        curves: appendCurve(current.definition.curves, ''),
       },
     }))
   }
@@ -374,7 +304,7 @@ function GraphEditorForm({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
-    if (errors.length > 0) return
+    if (!canWrite || errors.length > 0) return
     onSave(draft)
   }
 
@@ -404,7 +334,7 @@ function GraphEditorForm({
           <span>
             Changing the type opens the picker again and discards this graph.
           </span>
-          <button type="button" className="btn btn-secondary btn-xs" onClick={onChangeType}>
+          <button type="button" className="btn btn-secondary btn-xs" onClick={onChangeType} disabled={!canWrite}>
             Switch and discard
           </button>
           <button
@@ -441,9 +371,12 @@ function GraphEditorForm({
                 {draft.definition.curves.length}/{GRAPH_LIMITS.maxCurves}
               </span>
             </legend>
-            <p className="graph-type-note" id="graph-functions-help">
-              Every curve shares the same axes.
-            </p>
+            <div className="editor-object-help" id="graph-functions-help">
+              <span>Shared x–y axes</span>
+              <HelpTip label="Expression syntax help">
+                Enter an expression in x, such as x^2 or 2*sin(x). Supported functions: {FUNCTION_HELP}. log is base 10; ln is natural. Angles are in radians.
+              </HelpTip>
+            </div>
 
             <details className="editor-section graph-examples">
               <summary className="editor-section-summary">
@@ -481,7 +414,7 @@ function GraphEditorForm({
               const canRemove = draft.definition.curves.length > 1
               return (
                 <div
-                  className="editor-object-card"
+                  className="editor-object-card editor-curve-card"
                   key={curve.id}
                   onFocus={() => setActiveCurveId(curve.id)}
                 >
@@ -489,20 +422,48 @@ function GraphEditorForm({
                     {/* The colour identifies the curve in the plot, so it leads
                         the row; the palette is a compact popover rather than
                         eight swatches that wrap into a vertical stack. */}
-                    <CurveColourPicker
+                    <ColourPicker
+                      colors={CURVE_COLORS}
                       value={curve.style.color}
                       label={`Colour of ${curve.label || `curve ${index + 1}`}`}
                       onChange={(color) => patchCurve(curve.id, { style: { ...curve.style, color } })}
                     />
-                    <label className="graph-field-label" htmlFor={`graph-label-${curve.id}`}>
-                      Name
+                    <div className="graph-curve-main">
+                      <label className="graph-field-label" htmlFor={inputId}>
+                        y =
+                      </label>
+                      <input
+                        id={inputId}
+                        className={
+                          expressionErrors.length > 0
+                            ? 'graph-text-input has-error'
+                            : 'graph-text-input'
+                        }
+                        value={curve.expression}
+                        onChange={(event) => patchCurve(curve.id, { expression: event.target.value })}
+                        aria-invalid={expressionErrors.length > 0}
+                        aria-describedby={expressionErrors.length > 0 ? errorId : undefined}
+                        spellCheck={false}
+                        autoComplete="off"
+                        autoCapitalize="off"
+                        placeholder="e.g. x^2 - 3"
+                      />
+                      {expressionErrors.length > 0 ? (
+                        <p className="graph-field-error" id={errorId} role="alert">
+                          {expressionErrors[0].message}
+                        </p>
+                      ) : null}
+                    </div>
+                    <label className="graph-field-label curve-name" htmlFor={`graph-label-${curve.id}`}>
+                      <span className="sr-only">Name of curve {index + 1} (optional)</span>
                       <input
                         id={`graph-label-${curve.id}`}
                         className="graph-text-input graph-label-input"
                         value={curve.label ?? ''}
-                        placeholder={`f${index + 1}`}
+                        placeholder="Name (optional)"
                         onChange={(event) => patchCurve(curve.id, { label: event.target.value })}
                         aria-invalid={labelErrors.length > 0}
+                        aria-describedby={labelErrors.length ? `graph-label-${curve.id}-error` : undefined}
                       />
                     </label>
 
@@ -578,37 +539,9 @@ function GraphEditorForm({
                     </div>
                   </div>
 
-                  <div className="graph-curve-main">
-                    <label className="graph-field-label" htmlFor={inputId}>
-                      y =
-                    </label>
-                    <input
-                      id={inputId}
-                      className={
-                        expressionErrors.length > 0
-                          ? 'graph-text-input has-error'
-                          : 'graph-text-input'
-                      }
-                      value={curve.expression}
-                      onChange={(event) => patchCurve(curve.id, { expression: event.target.value })}
-                      aria-invalid={expressionErrors.length > 0}
-                      aria-describedby={expressionErrors.length > 0 ? errorId : undefined}
-                      spellCheck={false}
-                      autoComplete="off"
-                      autoCapitalize="off"
-                      placeholder="e.g. x^2 - 3"
-                    />
-                    {expressionErrors.length > 0 ? (
-                      <p className="graph-field-error" id={errorId} role="alert">
-                        {expressionErrors[0].message}
-                        <span className="graph-field-hint"> {FUNCTION_HELP}</span>
-                      </p>
-                    ) : (
-                      <p className="graph-field-hint">
-                        {FUNCTION_HELP}. log is base 10; ln is natural.
-                      </p>
-                    )}
-                  </div>
+                  {labelErrors.length > 0 ? (
+                    <p className="graph-field-error" id={`graph-label-${curve.id}-error`} role="alert">{labelErrors[0].message}</p>
+                  ) : null}
 
                   <details className="editor-section">
                     <summary className="editor-section-summary">
@@ -617,9 +550,9 @@ function GraphEditorForm({
                           <path d="M3 1.5 7 5l-4 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
                         </svg>
                       </span>
-                      <span className="editor-section-title">Domain</span>
+                      <span className="editor-section-title">Domain and appearance</span>
                       <span className="editor-section-hint">
-                        {curve.restriction
+                        {restrictionErrors.length ? 'Check domain' : curve.restriction
                           ? `x between ${curve.restriction.min} and ${curve.restriction.max}`
                           : 'all real x'}
                       </span>
@@ -660,6 +593,21 @@ function GraphEditorForm({
                           />
                         </div>
                       ) : null}
+                      <div className="graph-field-row">
+                        <label className="graph-inline-field is-compact">
+                          <span>Line width</span>
+                          <select className="graph-text-input" value={curve.style.width} onChange={(event) => patchCurve(curve.id, { style: { ...curve.style, width: Number(event.target.value) } })}>
+                            {!Number.isInteger(curve.style.width) ? <option value={curve.style.width}>{curve.style.width}</option> : null}
+                            {[1, 2, 3, 4, 5, 6, 7, 8].map((width) => <option key={width} value={width}>{width}</option>)}
+                          </select>
+                        </label>
+                        <label className="graph-inline-field is-compact">
+                          <span>Line style</span>
+                          <select className="graph-text-input" value={curve.style.dash} onChange={(event) => patchCurve(curve.id, { style: { ...curve.style, dash: event.target.value as GraphCurve['style']['dash'] } })}>
+                            <option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option>
+                          </select>
+                        </label>
+                      </div>
                       {restrictionErrors.length > 0 ? (
                         <p className="graph-field-error" role="alert">{restrictionErrors[0].message}</p>
                       ) : null}
@@ -853,6 +801,7 @@ function GraphEditorForm({
       </div>
 
       <div className="dialog-actions">
+        {!canWrite ? <p className="graph-field-error" role="status">Editing permission was removed. Your draft is kept until you close this editor.</p> : null}
         {errors.length > 0 ? (
           <p className="graph-field-error" role="status">
             Fix {errors.length === 1 ? 'the highlighted problem' : `${errors.length} problems`}{' '}
@@ -862,7 +811,7 @@ function GraphEditorForm({
         <button type="button" className="btn btn-secondary" onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit" className="btn btn-primary" disabled={errors.length > 0}>
+        <button type="submit" className="btn btn-primary" disabled={!canWrite || errors.length > 0}>
           {initialSpec ? 'Save changes' : 'Add to board'}
         </button>
       </div>

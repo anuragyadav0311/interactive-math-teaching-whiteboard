@@ -2,6 +2,7 @@ import { MathfieldElement } from 'mathlive'
 import 'mathlive/fonts.css'
 import { Icon } from '../ui/Icon.tsx'
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -53,18 +54,33 @@ const SYMBOL_PRESETS: SymbolPreset[] = [
 
 const DEFAULT_SAMPLE_LATEX = 'y = mx + c'
 
-type VirtualKeyboardWithContainer = {
-  container?: HTMLElement | null
-  visible: boolean
-  hide: (options?: { animate?: boolean }) => void
+function getVirtualKeyboard() {
+  return window.mathVirtualKeyboard ?? null
 }
 
-function getVirtualKeyboard(): VirtualKeyboardWithContainer | null {
-  return (
-    (window.mathVirtualKeyboard as unknown as
-      | VirtualKeyboardWithContainer
-      | undefined) ?? null
-  )
+// MathLive exposes a container for the keyboard. Its pinned version still
+// creates these two auxiliary panels under body; keep them in the same native
+// modal while the field is mounted, without changing their content or behavior.
+const MATHLIVE_SHARED_PANELS = ['mathlive-suggestion-popover', 'mathlive-environment-popover']
+
+function adoptMathLivePanels(dialog: HTMLDialogElement) {
+  const moved = new Set<HTMLElement>()
+  const adopt = () => {
+    for (const id of MATHLIVE_SHARED_PANELS) {
+      const panel = document.getElementById(id)
+      if (panel?.parentElement === document.body) {
+        dialog.append(panel)
+        moved.add(panel)
+      }
+    }
+  }
+  const observer = new MutationObserver(adopt)
+  observer.observe(document.body, { childList: true })
+  adopt()
+  return () => {
+    observer.disconnect()
+    for (const panel of moved) if (panel.parentElement === dialog) document.body.append(panel)
+  }
 }
 
 interface EquationEditorFormProps {
@@ -96,6 +112,7 @@ function EquationEditorForm({
   const [latex, setLatex] = useState(initialLatex)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [isValidating, setIsValidating] = useState(false)
+  const [keyboardVisible, setKeyboardVisible] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const keepEditingRef = useRef<HTMLButtonElement>(null)
   const mountedRef = useRef(true)
@@ -197,6 +214,45 @@ function EquationEditorForm({
     return () => dialog.removeEventListener('cancel', handleCancel)
   }, [dirty])
 
+  const focusMathField = useCallback(() => {
+    const mf = mathFieldRef.current
+    if (!mf || document.activeElement === mf) return
+    mf.focus()
+    getVirtualKeyboard()?.connect()
+    // MathLive re-attaches its keyboard command listener on a 60ms timer after
+    // focus(). A keycap pressed right away would send its command before the
+    // mathfield is listening, so forward that first keyboard command here.
+    keyboardForwardCleanupRef.current?.()
+    const forward = (event: MessageEvent) => {
+      if (event.source !== window || event.origin !== window.location.origin) return
+      const data = event.data as
+        | { type?: string; action?: string; command?: string | string[] }
+        | null
+      if (!data || data.type !== 'mathlive#virtual-keyboard-message' || data.action !== 'execute-command' || !data.command) return
+      const selector = Array.isArray(data.command)
+        ? data.command[0]
+        : data.command
+      if (selector === 'toggleVirtualKeyboard' || selector === 'hideVirtualKeyboard') return
+      event.stopImmediatePropagation()
+      cleanup()
+      mf.executeCommand(
+        data.command as unknown as Parameters<
+          MathfieldElement['executeCommand']
+        >[0],
+      )
+    }
+    const timeout = window.setTimeout(() => cleanup(), 120)
+    const cleanup = () => {
+      window.removeEventListener('message', forward, true)
+      window.clearTimeout(timeout)
+      if (keyboardForwardCleanupRef.current === cleanup) {
+        keyboardForwardCleanupRef.current = null
+      }
+    }
+    keyboardForwardCleanupRef.current = cleanup
+    window.addEventListener('message', forward, true)
+  }, [])
+
   useEffect(() => {
     const host = mathHostRef.current
     if (!host) return
@@ -207,11 +263,20 @@ function EquationEditorForm({
     const keyboard = getVirtualKeyboard()
     const keyboardHost = keyboardHostRef.current
     const previousKeyboardContainer = keyboard?.container ?? null
+    const previousLayouts = keyboard?.layouts
+    const dialog = formRef.current?.closest('dialog')
+    const restorePanels = dialog ? adoptMathLivePanels(dialog) : null
+    const updateKeyboard = () => {
+      setKeyboardVisible(Boolean(keyboard?.visible))
+      if (!keyboard?.visible) keyboardForwardCleanupRef.current?.()
+    }
     // A native modal dialog renders in the top layer, so a body-mounted
     // keyboard sits behind it. Host the shared keyboard inside this dialog
     // for this editor only and restore the previous owner on unmount.
     if (keyboard && keyboardHost) {
       keyboard.container = keyboardHost
+      keyboard.layouts = ['numeric', 'symbols', 'alphabetic', 'greek']
+      keyboard.addEventListener('virtual-keyboard-toggle', updateKeyboard)
     }
 
     const mf = new MathfieldElement()
@@ -229,13 +294,75 @@ function EquationEditorForm({
     host.replaceChildren(mf)
     mathFieldRef.current = mf
 
+    // MathLive handles pointerdown on its own keyboard before React's delegated
+    // listener. Restore field focus and connection at the window capture boundary.
+    const onKeyboardPointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && keyboardHost?.contains(event.target)) focusMathField()
+    }
+    window.addEventListener('pointerdown', onKeyboardPointer, true)
+
+    // MathLive's native popover can acquire focus on pointerdown, then lose
+    // it to the field's keyboard sink when the browser completes the click.
+    // Restore focus to the actual open menu after that event, so its own
+    // keyboard navigation and Escape handler remain reachable.
+    const shadow = mf.shadowRoot
+    let menuFocusFrame = 0
+    let hadOpenMenu = false
+    const focusOpenMenu = () => {
+      if (menuFocusFrame) return
+      menuFocusFrame = window.requestAnimationFrame(() => {
+        menuFocusFrame = 0
+        const menus = shadow?.querySelectorAll<HTMLElement>('menu[popover]:popover-open')
+        const menu = menus?.[menus.length - 1]
+        if (menu) {
+          hadOpenMenu = true
+          if (!menu.contains(shadow?.activeElement ?? null)) menu.focus({ preventScroll: true })
+        } else if (hadOpenMenu) {
+          hadOpenMenu = false
+          if (dialog?.open && mf.isConnected) {
+            mf.focus()
+            // The menu's scrim suppresses focus events while closing. If that
+            // leaves MathLive's internal focus flag out of step with the DOM,
+            // focus its exposed keyboard-sink part to restore real key input.
+            if (shadow?.activeElement?.getAttribute('part') !== 'keyboard-sink') {
+              shadow?.querySelector<HTMLElement>('[part="keyboard-sink"]')?.focus({ preventScroll: true })
+            }
+          }
+        }
+      })
+    }
+    // The vendor removes the native popover before its close toggle bubbles
+    // to the shadow root. Observe that removal and the actual selection event
+    // as well, including nested mode-menu selections.
+    const menuObserver = new MutationObserver(() => {
+      if (hadOpenMenu || shadow?.querySelector('menu[popover]:popover-open')) focusOpenMenu()
+    })
+    const onMenuFocus = () => {
+      if (shadow?.querySelector('menu[popover]:popover-open')) focusOpenMenu()
+    }
+    if (shadow) menuObserver.observe(shadow, { childList: true, subtree: true })
+    mf.addEventListener('menu-select', focusOpenMenu)
+    document.addEventListener('focusin', onMenuFocus, true)
+    shadow?.addEventListener('toggle', focusOpenMenu, true)
+    shadow?.addEventListener('pointerup', focusOpenMenu, true)
+    shadow?.addEventListener('keydown', focusOpenMenu, true)
+
     const focusTimer = window.requestAnimationFrame(() => {
       mf.focus()
     })
 
     return () => {
       window.cancelAnimationFrame(focusTimer)
+      window.cancelAnimationFrame(menuFocusFrame)
+      menuObserver.disconnect()
+      mf.removeEventListener('menu-select', focusOpenMenu)
+      document.removeEventListener('focusin', onMenuFocus, true)
+      shadow?.removeEventListener('toggle', focusOpenMenu, true)
+      shadow?.removeEventListener('pointerup', focusOpenMenu, true)
+      shadow?.removeEventListener('keydown', focusOpenMenu, true)
+      window.removeEventListener('pointerdown', onKeyboardPointer, true)
       keyboardForwardCleanupRef.current?.()
+      keyboard?.removeEventListener('virtual-keyboard-toggle', updateKeyboard)
       mf.removeEventListener('input', handleInput)
       if (mathFieldRef.current === mf) {
         mathFieldRef.current = null
@@ -246,46 +373,21 @@ function EquationEditorForm({
       if (currentKeyboard && keyboardHost && currentKeyboard.container === keyboardHost) {
         if (currentKeyboard.visible) currentKeyboard.hide()
         currentKeyboard.container = previousKeyboardContainer
+        if (previousLayouts) currentKeyboard.layouts = previousLayouts
       }
+      restorePanels?.()
     }
-  }, [initialLatex])
+  }, [initialLatex, focusMathField])
 
-  const focusMathField = () => {
-    const mf = mathFieldRef.current
-    if (!mf || document.activeElement === mf) return
-    mf.focus()
-    // MathLive re-attaches its keyboard command listener on a 60ms timer after
-    // focus(). A keycap pressed right away would send its command before the
-    // mathfield is listening, so forward that first keyboard command here.
-    keyboardForwardCleanupRef.current?.()
-    const forward = (event: MessageEvent) => {
-      if (event.source !== window) return
-      const data = event.data as
-        | { action?: string; command?: string | string[] }
-        | null
-      if (!data || data.action !== 'execute-command' || !data.command) return
-      const selector = Array.isArray(data.command)
-        ? data.command[0]
-        : data.command
-      if (selector === 'toggleVirtualKeyboard') return
-      event.stopImmediatePropagation()
-      cleanup()
-      mf.executeCommand(
-        data.command as unknown as Parameters<
-          MathfieldElement['executeCommand']
-        >[0],
-      )
+
+  const toggleKeyboard = () => {
+    const keyboard = getVirtualKeyboard()
+    if (!keyboard) return
+    if (keyboard.visible) keyboard.hide({ animate: false })
+    else {
+      mathFieldRef.current?.focus()
+      keyboard.show({ animate: false })
     }
-    const timeout = window.setTimeout(() => cleanup(), 200)
-    const cleanup = () => {
-      window.removeEventListener('message', forward, true)
-      window.clearTimeout(timeout)
-      if (keyboardForwardCleanupRef.current === cleanup) {
-        keyboardForwardCleanupRef.current = null
-      }
-    }
-    keyboardForwardCleanupRef.current = cleanup
-    window.addEventListener('message', forward, true)
   }
 
   const handleInsertSymbol = (templateLatex: string) => {
@@ -351,100 +453,105 @@ function EquationEditorForm({
     <form
       className="dialog-surface equation-editor-surface"
       ref={formRef}
+      data-keyboard-visible={keyboardVisible}
       onSubmit={handleSubmit}
     >
-      <div className="equation-editor-body">
-      <div className="dialog-header equation-editor-header">
-        <div>
-          <h2 id={titleId}>
-            {isEditMode ? 'Edit equation' : 'Insert an equation'}
-          </h2>
-          <p className="muted-copy">
-            Type naturally or pick notation symbols, then place it on the board.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Close equation editor"
-          title="Close equation editor"
-          onClick={() => {
-            if (dirty) setConfirmDiscard(true)
-            else onCancel()
-          }}
-          disabled={isValidating}
-        >
-          <Icon name="close" size={16} />
-        </button>
-      </div>
-
-      <div className="equation-palette" role="group" aria-label="Math symbols">
-        {SYMBOL_PRESETS.map((preset) => (
-          <button
-            key={preset.title}
-            type="button"
-            className="btn equation-symbol-btn"
-            title={preset.title}
-            onClick={() => handleInsertSymbol(preset.latex)}
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="equation-input-block">
-        <span className="equation-field-label">Equation</span>
-        <div ref={mathHostRef} className="equation-mathlive-host" />
-      </div>
-
-      <div className="equation-input-block">
-        <label htmlFor="equation-raw-latex" className="equation-field-label">
-          LaTeX
-        </label>
-        <input
-          id="equation-raw-latex"
-          type="text"
-          className="equation-raw-input"
-          value={latex}
-          onChange={(e) => handleRawLatexChange(e.target.value)}
-          placeholder="e.g. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"
-          maxLength={500}
-          autoComplete="off"
-        />
-      </div>
-
-      <div className="equation-preview-box" aria-label="Live KaTeX preview">
-        <span className="equation-preview-caption">Board Preview</span>
-        <div className="equation-preview-math">
-          <EquationRenderer latex={latex} displayMode />
-        </div>
-      </div>
-
-      {errorMsg ? (
-        <p className="error-banner" role="alert">
-          {errorMsg}
-        </p>
-      ) : null}
-
-      {confirmDiscard ? (
-        <div className="editor-inline-confirm" role="status">
-          <span>Discard this equation without adding it to the board?</span>
-          <button type="button" className="btn btn-secondary btn-xs" onClick={discardDraft}>
-            Discard
-          </button>
+      <div className="equation-editor-primary">
+        <div className="dialog-header equation-editor-header">
+          <div>
+            <h2 id={titleId}>
+              {isEditMode ? 'Edit equation' : 'Insert an equation'}
+            </h2>
+          </div>
           <button
             type="button"
-            className="btn btn-ghost btn-xs"
-            ref={keepEditingRef}
+            className="icon-btn"
+            aria-label="Close equation editor"
+            title="Close equation editor"
             onClick={() => {
-              pendingNavigationRef.current = false
-              setConfirmDiscard(false)
+              if (dirty) setConfirmDiscard(true)
+              else onCancel()
             }}
+            disabled={isValidating}
           >
-            Keep editing
+            <Icon name="close" size={16} />
           </button>
         </div>
-      ) : null}
+
+        <div className="equation-main-fields">
+          <div className="equation-input-block">
+            <div className="equation-input-header">
+              <span className="equation-field-label">Equation</span>
+              <button type="button" className="btn btn-secondary btn-sm" aria-pressed={keyboardVisible} onClick={toggleKeyboard}>
+                {keyboardVisible ? 'Hide keyboard' : 'Show keyboard'}
+              </button>
+            </div>
+            <div ref={mathHostRef} className="equation-mathlive-host" />
+          </div>
+          <div className="equation-preview-box" aria-label="Live KaTeX preview">
+            <span className="equation-preview-caption">Board Preview</span>
+            <div className="equation-preview-math">
+              <EquationRenderer latex={latex} displayMode />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="equation-editor-body">
+        <div className="equation-palette" role="group" aria-label="Math symbols">
+          {SYMBOL_PRESETS.map((preset) => (
+            <button
+              key={preset.title}
+              type="button"
+              className="btn equation-symbol-btn"
+              title={preset.title}
+              onClick={() => handleInsertSymbol(preset.latex)}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="equation-input-block">
+          <label htmlFor="equation-raw-latex" className="equation-field-label">
+            LaTeX
+          </label>
+          <input
+            id="equation-raw-latex"
+            type="text"
+            className="equation-raw-input"
+            value={latex}
+            onChange={(e) => handleRawLatexChange(e.target.value)}
+            placeholder="e.g. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"
+            maxLength={500}
+            autoComplete="off"
+          />
+        </div>
+
+        {errorMsg ? (
+          <p className="error-banner" role="alert">
+            {errorMsg}
+          </p>
+        ) : null}
+
+        {confirmDiscard ? (
+          <div className="editor-inline-confirm" role="status">
+            <span>Discard this equation without adding it to the board?</span>
+            <button type="button" className="btn btn-secondary btn-xs" onClick={discardDraft}>
+              Discard
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              ref={keepEditingRef}
+              onClick={() => {
+                pendingNavigationRef.current = false
+                setConfirmDiscard(false)
+              }}
+            >
+              Keep editing
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <div className="dialog-actions equation-editor-actions">
@@ -471,7 +578,6 @@ function EquationEditorForm({
         ref={keyboardHostRef}
         className="equation-keyboard-dock"
         data-equation-keyboard-dock
-        onPointerDownCapture={focusMathField}
       />
     </form>
   )
@@ -526,7 +632,7 @@ export function EquationEditor({
       const target = event.target
       if (
         target instanceof Element &&
-        target.closest('.ML__keyboard, #mathlive-suggestion-popover')
+        target.closest('.ML__keyboard, #mathlive-suggestion-popover, #mathlive-environment-popover, [popover]')
       ) {
         return false
       }
@@ -554,7 +660,41 @@ export function EquationEditor({
     }
 
     const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing || !dialog.open) return
+      if (event.key !== 'Escape' || event.isComposing || !dialog.open || event.defaultPrevented) return
+      const field = dialog.querySelector<MathfieldElement>('math-field')
+      const mathMenu = event.composedPath().some((node) => node instanceof HTMLElement && node.matches('[popover]:popover-open'))
+        || field?.shadowRoot?.querySelector('[popover]:popover-open')
+      if (mathMenu) {
+        // Let MathLive dismiss its own menu, keeping the browser from also
+        // delivering a native dialog cancel for the same Escape.
+        event.preventDefault()
+        return
+      }
+      const mathPanel = dialog.querySelector('#mathlive-suggestion-popover.is-visible, #mathlive-environment-popover.is-visible')
+      if (mathPanel) {
+        event.preventDefault()
+        event.stopPropagation()
+        // These panels follow the field's focus and cursor; blurring uses the
+        // vendor's own dismissal lifecycle while preserving the draft.
+        dialog.querySelector<HTMLInputElement>('#equation-raw-latex')?.focus({ preventScroll: true })
+        return
+      }
+      const keyboard = getVirtualKeyboard()
+      if (keyboard?.visible) {
+        event.preventDefault()
+        event.stopPropagation()
+        const variantPanel = dialog.querySelector('.MLK__variant-panel.is-visible')
+        const layer = dialog.querySelector('.MLK__layer.is-visible')
+        if (variantPanel && layer?.id) {
+          // The public layer-switch command also dismisses MathLive variants.
+          // Switching to the same layer keeps the keyboard open.
+          keyboard.executeCommand(['switchKeyboardLayer', layer.id])
+          return
+        }
+        keyboard.hide({ animate: false })
+        dialog.querySelector<MathfieldElement>('math-field')?.focus()
+        return
+      }
       event.preventDefault()
       event.stopPropagation()
       const cancel = new Event('cancel', { cancelable: true })

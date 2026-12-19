@@ -1183,13 +1183,13 @@
 
 /* Contextual menu: the shared popover used where a control row would
    otherwise grow past the card it belongs to. */
-/* Portalled to the body and positioned in viewport coordinates by IconMenu,
-   which also clamps it inside the window and flips it above the trigger when
-   there is no room below. Only open menus exist in the DOM at all. */
+/* Portalled to the interactive modal or body, with viewport-aware placement. */
 .menu-popover {
   position: fixed;
   z-index: var(--z-menu);
-  min-inline-size: 196px;
+  inline-size: max-content;
+  min-inline-size: min(196px, 90vw);
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -1803,12 +1803,12 @@ body .welcome-screen-decor-hint {
 }
 
 .colour-popover {
-  position: absolute;
-  z-index: 30;
-  inset-block-start: calc(100% + 4px);
-  inset-inline-start: 0;
+  position: fixed;
+  z-index: var(--z-menu);
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  inline-size: max-content;
+  overflow: auto;
   gap: 4px;
   padding: 6px;
   border: 1px solid var(--border);
@@ -1859,11 +1859,10 @@ body .welcome-screen-decor-hint {
 }
 
 .help-tip-popover {
-  position: absolute;
-  z-index: 30;
-  inset-block-start: calc(100% + 4px);
-  inset-inline-start: 0;
+  position: fixed;
+  z-index: var(--z-menu);
   inline-size: min(280px, 70vw);
+  overflow: auto;
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -2617,9 +2616,14 @@ body .welcome-screen-decor-hint {
 
 /* Equation Editor Modal (MathLive + KaTeX) */
 .equation-editor-dialog {
-  inline-size: min(94dvw, 640px);
+  inline-size: min(96dvw, 760px);
   max-block-size: 92dvh;
   overflow: hidden;
+}
+
+.equation-editor-dialog:has(.equation-editor-surface[data-keyboard-visible='true']) {
+  inline-size: min(98dvw, 1060px);
+  max-inline-size: calc(100dvw - 8px);
 }
 
 .equation-editor-header {
@@ -2639,6 +2643,34 @@ body .welcome-screen-decor-hint {
   gap: 0;
 }
 
+.equation-editor-primary {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 24px 10px;
+}
+
+.equation-main-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 800px) {
+  .equation-editor-surface[data-keyboard-visible='true'] .equation-main-fields {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    align-items: end;
+  }
+}
+
+.equation-input-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 /* WebKit keeps MathLive's coarse-pointer rule active even after the field takes
    focus, leaving its toggle and caret unclickable on touch; restore pointer
    events on the focused part only. */
@@ -2646,11 +2678,23 @@ body .welcome-screen-decor-hint {
   pointer-events: auto !important;
 }
 
+.equation-editor-dialog math-field:focus-within::part(container),
+.equation-editor-dialog math-field::part(menu-toggle),
+.equation-editor-dialog math-field::part(virtual-keyboard-toggle) {
+  pointer-events: auto;
+}
+
+/* MathLive computes the environment controller's location in page coordinates.
+   Inside the modal it must use the viewport, just like the suggestion panel. */
+.equation-editor-dialog #mathlive-environment-popover {
+  position: fixed;
+}
+
 .equation-editor-body {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 24px 24px 12px;
+  gap: 12px;
+  padding: 4px 24px 12px;
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -2664,14 +2708,15 @@ body .welcome-screen-decor-hint {
 
 .equation-keyboard-dock {
   flex: 0 0 auto;
-  max-block-size: min(42dvh, 320px);
-  overflow-y: auto;
+  max-block-size: min(47dvh, 440px);
+  overflow: auto;
   overscroll-behavior: contain;
   border-block-start: 1px solid var(--border-soft);
   background: var(--surface-muted);
 }
 
-.equation-keyboard-dock:empty {
+.equation-keyboard-dock:empty,
+.equation-editor-surface[data-keyboard-visible='false'] .equation-keyboard-dock {
   display: none;
 }
 
@@ -2680,15 +2725,34 @@ body .welcome-screen-decor-hint {
     var(--_keyboard-height) + var(--keyboard-padding-top, 5px) +
       var(--keyboard-padding-bottom, 0px)
   );
+  --keyboard-padding-horizontal: 8px;
 }
 
 @media (max-height: 700px) {
   .equation-keyboard-dock {
-    max-block-size: 36dvh;
+    max-block-size: 42dvh;
   }
 
   .equation-keyboard-dock > .ML__keyboard {
     --keycap-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  .equation-editor-primary,
+  .equation-editor-body,
+  .equation-editor-actions {
+    padding-inline: 12px;
+  }
+
+  .equation-keyboard-dock > .ML__keyboard {
+    --keyboard-padding-horizontal: 2px;
+    --keyboard-padding-bottom: 5px;
+    --keycap-gap: 2px;
+    --keycap-height: 48px;
+    --keycap-font-size: clamp(14px, 4.1dvw, 18px);
+    --keycap-glyph-size: 16px;
+    --keycap-glyph-size-lg: 20px;
   }
 }
 
@@ -4835,6 +4899,61 @@ body .welcome-screen-decor-hint {
   flex-wrap: wrap;
 }
 
+.editor-curve-card .editor-object-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(88px, 0.52fr) auto;
+  align-items: start;
+  gap: 6px;
+}
+
+.editor-curve-card .graph-curve-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.editor-curve-card .graph-curve-main .graph-field-error {
+  grid-column: 1 / -1;
+}
+
+.editor-curve-card .curve-name,
+.editor-curve-card .graph-label-input {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.editor-curve-card .editor-object-actions {
+  flex-wrap: nowrap;
+}
+
+.editor-curve-card > .editor-section .editor-section-summary {
+  padding: 6px 8px;
+}
+
+.editor-object-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-end: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 600px) {
+  .editor-curve-card .editor-object-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .editor-curve-card .curve-name {
+    grid-column: 2 / 3;
+    grid-row: 2;
+  }
+  .editor-curve-card .editor-object-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
 .editor-object-kind {
   display: inline-flex;
   align-items: center;
@@ -4988,15 +5107,6 @@ body .welcome-screen-decor-hint {
   .editor-choice {
     transition: none;
   }
-}
-
-/* Reserved for the objects help button: it sits on its own line so the hint
-   does not compete with the object cards. */
-.editor-object-help {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-block-end: var(--space-1);
 }
 
 /* Error lines lead with the warning icon from the shared family, aligned to the

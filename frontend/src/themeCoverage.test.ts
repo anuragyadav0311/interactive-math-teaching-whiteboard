@@ -178,13 +178,16 @@ describe('design system (M8.R3)', () => {
     // contract is now conditional mounting: no box, no focus stop and no
     // accessibility-tree entry unless the menu is actually open.
     const menu = read('components/ui/IconMenu.tsx')
+    const popover = read('components/ui/useAnchoredPopover.ts')
     expect(menu).not.toContain('hidden={!open}')
-    expect(menu).toContain('{open')
+    expect(menu).toContain('{container')
     expect(menu).toContain('createPortal')
     expect(menu).toContain('aria-haspopup="menu"')
-    expect(menu).toContain('aria-expanded={open}')
-    expect(menu).toContain("event.key === 'Escape'")
-    expect(menu).toContain("document.addEventListener('pointerdown', onPointerDown, true)")
+    expect(menu).toContain('aria-expanded={Boolean(container)}')
+    expect(popover).toContain("event.key !== 'Escape'")
+    expect(popover).toContain('event.stopImmediatePropagation()')
+    expect(popover).toContain("document.addEventListener('pointerdown', onPointerDown, true)")
+    expect(popover).toContain("trigger.closest<HTMLDialogElement>('dialog:modal') ?? document.body")
     expect(menu).toContain('role="menuitem"')
     // Portalled above the expanded view's 2000, clamped in the viewport.
     expect(read('App.css')).toContain('--z-menu: 2100')

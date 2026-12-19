@@ -835,7 +835,23 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await button(host, 'Edit 3D graph', card)
     await button(host, '+ Add another object', '.graph-editor-dialog')
     await chooseObjectKind(host, 'Surface')
-    await button(host, 'Remove Surface 1', '.graph-editor-dialog')
+    await button(host, 'More actions for Surface 1', '.graph-editor-dialog')
+    // S5 moved removal into the object row's modal-aware menu. Require its
+    // real pointer hit target before deleting the annotated surface.
+    const removeSurface = 'dialog[open] .menu-popover [aria-label="Remove Surface 1"]'
+    await host.waitFor(`(() => {
+      const action = ${element(removeSurface)}
+      if (!action || action.disabled) return false
+      const rect = action.getBoundingClientRect()
+      return action.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+    })()`, { label: 'the annotated surface removal menu action is reachable' })
+    const removePoint = await host.evaluate(`(() => {
+      const rect = ${element(removeSurface)}.getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    })()`)
+    await host.click(removePoint.x, removePoint.y)
+    await host.waitFor(`document.querySelectorAll('dialog[open] [data-graph3d-object]').length === 1`,
+      { label: 'the annotated surface was removed from the draft' })
     await button(host, 'Save changes', '.graph-editor-dialog')
     await viewer.waitFor(`!${element(surface)} && Boolean(${element(screen)})`,
       { label: 'removed surface marks disappear while screen marks survive' })

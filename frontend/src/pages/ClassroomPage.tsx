@@ -4658,7 +4658,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       />
 
       <AddGraphDialog
-        open={isAddGraphOpen}
+        open={isAddGraphOpen && canEditGraphObjects}
         onChoose={(kind) => {
           setIsAddGraphOpen(false)
           if (kind === '2d') handleAddGraph()
@@ -4669,6 +4669,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
       <Graph3DEditor
         open={isScene3DEditorOpen}
+        canWrite={canEditGraphObjects}
         initialSpec={
           editingScene3DId
             ? ((graphs.find((graph) => graph.id === editingScene3DId) as Scene3DSpec | undefined) ??
@@ -4691,6 +4692,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
       <GraphEditor
         open={isGraphEditorOpen}
+        canWrite={canEditGraphObjects}
         initialSpec={editingGraph && isGraphSpec(editingGraph) ? editingGraph : null}
         nextIndex={graphs.length}
         newPlacement={newGraphPlacement}

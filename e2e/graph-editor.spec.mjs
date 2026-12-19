@@ -159,6 +159,12 @@ export async function runGraphEditorSuite({ stack, report }) {
       await page.waitFor('document.querySelectorAll("dialog[open] input[id^=graph-expression]").length === 2', {
         label: 'a second expression field',
       })
+      const emptyCurve = await page.evaluate(`(() => {
+        const field = document.querySelectorAll('dialog[open] input[id^=graph-expression]')[1]
+        return { invalid: field.getAttribute('aria-invalid'), error: document.getElementById(field.getAttribute('aria-describedby'))?.textContent }
+      })()`)
+      report.check('the empty new curve identifies its required expression', emptyCurve.invalid === 'true' && Boolean(emptyCurve.error), emptyCurve.error)
+      await setValue(page, 'dialog[open] .editor-object-card:last-of-type input[id^=graph-expression]', 'x')
       // The preview is debounced (M8.U3), so the second curve lands a moment
       // after its field exists; wait for the frame to settle rather than race it.
       await page.waitFor(
