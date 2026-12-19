@@ -989,6 +989,12 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     )
 
     const everyone = () => [host, writer, viewer]
+    const shortcutModifier = async (page) =>
+      (await page.evaluate('/Mac|iPod|iPhone|iPad/.test(navigator.platform)'))
+        ? MODIFIER.meta
+        : MODIFIER.ctrl
+    const hostShortcut = await shortcutModifier(host)
+    const writerShortcut = await shortcutModifier(writer)
 
     // ------------------------------------------------- 1. host draws a rect
     let mark = await host.evaluate('window.__frames.length')
@@ -1106,7 +1112,7 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     await s1DoubleClick(writer, textBefore.x + 20, textBefore.y + 10)
     await s1Sleep(400)
     await writer.evaluate(`(() => { const ta = document.querySelector('.excalidraw textarea'); if (ta) ta.focus() })()`)
-    await writer.key('a', { modifiers: MODIFIER.meta })
+    await writer.key('a', { modifiers: writerShortcut })
     await writer.send('Input.insertText', { text: 'edited' })
     await s1Sleep(200)
     await s1Click(writer, 900, 650)
@@ -1183,12 +1189,27 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     await s1AssertConverged(report, everyone(), 'arrow and connected shapes converge')
 
     // ------------------------ 9. group, move as one, then ungroup
-    mark = await writer.evaluate('window.__frames.length')
     await writer.evaluate(`window.__clickTool('Selection')`)
+    const propertiesWereVisible = await writer.evaluate(`(() => {
+      const toggle = document.querySelector('.math-toolbar button[aria-label="Hide properties"]')
+      if (!toggle) return false
+      toggle.click()
+      return true
+    })()`)
+    if (propertiesWereVisible) {
+      await writer.waitFor(`Boolean(document.querySelector('.math-toolbar button[aria-label="Show properties"]'))`,
+        { label: 'properties hidden for marquee selection' })
+    }
+    const origin = await s1CanvasOrigin(writer)
+    await writer.waitFor(`document.elementFromPoint(${Math.round(origin.left + 300)}, ${Math.round(origin.top + 495)})?.matches('.excalidraw canvas.interactive')`,
+      { label: 'marquee starts on the interactive canvas' })
+    mark = await writer.evaluate('window.__frames.length')
     await s1Drag(writer, { x: 300, y: 495 }, { x: 680, y: 660 }, 10)
     await s1Sleep(300)
-    await writer.key('g', { modifiers: MODIFIER.meta })
-    await s1Sleep(500)
+    await writer.key('g', { modifiers: writerShortcut })
+    await writer.waitFor(`window.__frames.slice(${mark}).some((f) => f.dir === 'out' && f.type === 'BOARD_UPDATE' &&
+      (f.payload?.elements ?? []).filter((el) => el.type === 'rectangle' && !el.isDeleted && el.y >= 490 && el.groupIds?.length === 1).length === 2)`,
+      { label: 'both selected rectangles are grouped in the outgoing board update' })
     await s1WaitAck(writer, await s1LastSentOperationId(writer, mark), mark, 'writer group')
     const grouped = await writer.evaluate(`window.__els().filter((el) => !el.isDeleted && el.type === 'rectangle' && el.y >= 490).map((el) => (el.groupIds || []).length)`)
     report.check('grouping assigns a group id to both rectangles', grouped.length === 2 && grouped.every((count) => count === 1), `groupIds lengths ${JSON.stringify(grouped)}`)
@@ -1201,12 +1222,17 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     await s1AssertConverged(report, everyone(), 'group move converges')
 
     mark = await writer.evaluate('window.__frames.length')
-    await writer.key('g', { modifiers: MODIFIER.meta | MODIFIER.shift })
-    await s1Sleep(500)
+    await writer.key('G', { modifiers: writerShortcut | MODIFIER.shift })
+    await writer.waitFor(`window.__frames.slice(${mark}).some((f) => f.dir === 'out' && f.type === 'BOARD_UPDATE' &&
+      (f.payload?.elements ?? []).filter((el) => el.type === 'rectangle' && !el.isDeleted && el.y >= 490 && el.groupIds?.length === 0).length === 2)`,
+      { label: 'both rectangles are ungrouped in the outgoing board update' })
     await s1WaitAck(writer, await s1LastSentOperationId(writer, mark), mark, 'writer ungroup')
     const ungrouped = await writer.evaluate(`window.__els().filter((el) => !el.isDeleted && el.type === 'rectangle' && el.y >= 490).map((el) => (el.groupIds || []).length)`)
     report.check('ungroup clears the group ids', ungrouped.length === 2 && ungrouped.every((count) => count === 0), `groupIds lengths ${JSON.stringify(ungrouped)}`)
     await s1AssertConverged(report, everyone(), 'ungroup converges')
+    if (propertiesWereVisible) {
+      await writer.evaluate(`document.querySelector('.math-toolbar button[aria-label="Show properties"]')?.click()`)
+    }
 
     // ------------------------ 10. reorder: bring the rectangle to the front
     const orderBefore = await host.evaluate(`window.__els().filter((el) => !el.isDeleted).map((el) => el.id).indexOf(${JSON.stringify(rectId)})`)
@@ -1275,7 +1301,7 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     report.check('delete removes the rectangle on every client', deletedVisible, rectId)
 
     mark = await host.evaluate('window.__frames.length')
-    await host.key('z', { modifiers: MODIFIER.meta })
+    await host.key('z', { modifiers: hostShortcut })
     await s1Sleep(500)
     await s1WaitAck(host, await s1LastSentOperationId(host, mark), mark, 'host undo')
     const undone = await host.evaluate(`(() => { const el = window.__live(${JSON.stringify(rectId)}); return el ? !el.isDeleted : false })()`)
