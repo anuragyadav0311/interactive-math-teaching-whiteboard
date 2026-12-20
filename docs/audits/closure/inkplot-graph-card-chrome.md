@@ -11,3 +11,28 @@ Baseline: `4fd7255dabed5f24e7fc303be84e75829f995634`. This is visual and accessi
 
 - `node e2e/s9-graph-chrome.mjs`: matched synthetic before/after wave fixtures; desktop normal, narrow and resized-minimum cards, a 390 px touch phone, both themes, real pointer/touch and keyboard actions, all four rendered poses, exact slopes, unchanged card-local plot and buffer through toggles, and reachable multiple results. A general mobile status-header reflow can translate the whole board; this check isolates the plot within its graph rather than asserting the global board origin never moves.
 - The dedicated 3D developer suite passed 59/59, including rendered surfaces, trusted controls, camera sharing, graph Undo/Redo and PDF. The original overlapping Board menu suite passed 6/6 without weakening its trusted Top-view click. Full FastAPI production passed 65 checks and 15 additional pointer/pixel scenarios; managed WebKit passed 12/12. All 1,894 frontend unit tests and the typed production build passed, lint retains the existing 86 warnings, and the scoped design detector reported no findings. No hosted CI, physical Safari/trackpad, or owner visual acceptance is claimed.
+
+## Inspector keyboard focus follow-up
+
+At the pre-fix baseline, recording the next focus move immediately after
+the dismissed inspector left the DOM gave `Close inspector → Results on
+this graph → More 3D graph actions`. The list had focused successfully
+before the queued restoration stole focus. When that frame won first, the
+same trusted Right Arrow scrolled the list normally; there was no layout
+or calculation defect.
+
+Restoration still returns to the opening control on Escape and Close.
+It no longer runs if a newer inspector opens or a different control has
+already taken focus. The production regression uses real Escape, Close,
+pointer and keyboard input, plus an immediate post-removal focus handoff
+in the fixture. It checks the focused list's real horizontal scroll and
+preserves the same geometry, camera and readout assertions.
+
+The focused gate passed in two independent Chromium runs and one managed
+WebKit run. Workspace rail (19 scenarios), 2D math-result presentation
+(13), all 1,896 frontend tests and the typed build also passed; lint
+reported 86 existing warnings. The broader standalone graph-chrome matrix
+can still time out showing the wide camera-preset labels after repeated
+resize in Chromium; in WebKit it stops on the single-result footer layout
+assertion before this focus test. Those unrelated checks were not altered,
+and this does not claim a full cross-browser graph-chrome pass.

@@ -73,8 +73,10 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
     } else setPropertiesWanted(visible => !visible)
   }, [toolPropertiesDeferred])
   const triggerRef = useRef<HTMLElement | null>(null)
+  const focusGeneration = useRef(0)
 
   const open = useCallback((next: InspectorRequest) => {
+    focusGeneration.current += 1
     const active = document.activeElement
     triggerRef.current = next.reveal && active instanceof HTMLElement && active !== document.body ? active : null
     if (next.reveal) {
@@ -89,7 +91,18 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
     const trigger = triggerRef.current
     triggerRef.current = null
     if (trigger?.isConnected) {
-      requestAnimationFrame(() => trigger.focus())
+      const document = trigger.ownerDocument
+      const closingFocus = document.activeElement
+      const generation = ++focusGeneration.current
+      requestAnimationFrame(() => {
+        // Let the dock unmount, but never take back focus after a newer
+        // inspector opens or the user has already moved to another control.
+        if (generation !== focusGeneration.current || !trigger.isConnected) return
+        const active = document.activeElement
+        if (!active || active === document.body || active === closingFocus) {
+          trigger.focus()
+        }
+      })
     }
   }, [])
 

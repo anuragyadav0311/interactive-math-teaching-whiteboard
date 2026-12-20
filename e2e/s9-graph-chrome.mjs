@@ -216,6 +216,85 @@ async function visibilityDoesNotReframe(fixture) {
   assert.deepEqual(await sceneFrame(),original,'show leaves the 3D viewport and buffer in place inside the card')
 }
 
+async function assertInspectorFocusHandoff({ page, card, math, strip, openMath, closeMath }) {
+  const trigger = card.getByRole('button',{name:'More 3D graph actions',exact:true})
+  const focusedTrigger = card.locator('button[aria-label="More 3D graph actions"]:focus')
+  const dismiss = page.locator('.workspace-inspector-frame').filter({has:math})
+    .getByRole('button',{name:'Close inspector',exact:true})
+  // Real Escape still returns to the named opener. A later real Tab and
+  // keyboard arrow then use the list, not the canvas's pan shortcut.
+  await dismiss.press('Escape')
+  await math.waitFor({state:'hidden'})
+  await focusedTrigger.waitFor()
+  assert.ok(await trigger.evaluate(el=>el===document.activeElement))
+  const resultsFocused = () => strip.evaluate(el=>el===document.activeElement)
+  for (let i=0;i<8 && !await resultsFocused();i++) await page.keyboard.press('Tab')
+  assert.ok(await resultsFocused(),'the results list is reachable from the opener by Tab')
+  assert.ok(await strip.evaluate(el=>el.scrollWidth>el.clientWidth))
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction(()=>document.activeElement?.matches('.math-result-strip') && document.activeElement.scrollLeft>0)
+  await page.keyboard.press('Home')
+  await page.waitForFunction(()=>document.activeElement?.matches('.math-result-strip') && document.activeElement.scrollLeft===0)
+  await openMath()
+  await closeMath()
+  await focusedTrigger.waitFor()
+
+  // Give the next focus move the earliest possible ordering after DOM
+  // removal (before delayed focus restoration). The close and the arrow
+  // still come from real browser input. Without the guard, the opener
+  // steals focus at the next paint and the list never gets ArrowRight.
+  await openMath()
+  await strip.evaluate(result => {
+    const math = document.querySelector('[data-scene-math-tools]')
+    const steps = []
+    const record = () => steps.push(document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName)
+    document.addEventListener('focusin',record)
+    const observer = new MutationObserver(() => {
+      if (math.isConnected) return
+      observer.disconnect()
+      result.focus({ preventScroll:true })
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        record()
+        document.removeEventListener('focusin',record)
+        result.dataset.closeFocusOrder=JSON.stringify(steps)
+      }))
+    })
+    observer.observe(document.body,{childList:true,subtree:true})
+  })
+  await closeMath()
+  await page.locator('.math-result-strip[data-close-focus-order]').waitFor()
+  const focusOrder=JSON.parse(await strip.getAttribute('data-close-focus-order'))
+  assert.deepEqual(focusOrder.slice(-2),['Results on this graph','Results on this graph'],
+    'closing the inspector must not overwrite a later focus move: '+focusOrder.join(' → '))
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction(()=>document.activeElement?.matches('.math-result-strip') && document.activeElement.scrollLeft>0)
+  console.log('PASS Escape and Close return focus; next focus survives inspector close and trusted arrows scroll results')
+}
+
+/** Run the keyboard contract without unrelated camera and footer-layout checks. */
+export async function runGraphInspectorFocus({ stack, browser }) {
+  const owner = await apiRequest(stack.apiUrl,'POST','/auth/register',{
+    body:{name:'Inspector focus fixture',email:'inspector-focus-fixture@example.com',password:'InspectorFocusFixture!2026'},
+  })
+  const fixture = await newScene({stack,browser,owner,width:1440})
+  const {page,card,strip,context,errors} = fixture
+  try {
+    const resize = card.locator('.graph-resize-handle')
+    let width = await card.evaluate(el=>el.offsetWidth)
+    for (let n=0;n<12 && width>340;n++) {
+      await resize.press('Shift+ArrowLeft')
+      await page.waitForFunction(old=>document.querySelector('[data-graph3d-card]')?.offsetWidth<old,width)
+      width = await card.evaluate(el=>el.offsetWidth)
+    }
+    assert.ok(width <= 340, 'narrow card needed for real horizontal overflow')
+    await fixture.openMath()
+    await fixture.add('Volume under surface')
+    await strip.locator('li').nth(1).waitFor()
+    await assertInspectorFocusHandoff(fixture)
+    assert.deepEqual(errors,[])
+  } finally { await context.close() }
+}
+
 export async function runGraphChrome({ stack, browser, evidence }) {
   if (evidence) await mkdir(evidence,{recursive:true})
   const owner=await apiRequest(stack.apiUrl,'POST','/auth/register',{body:{name:'Graph chrome fixture',email:'graph-chrome-fixture@example.com',password:'GraphChromeFixture!2026'}})
@@ -281,12 +360,7 @@ export async function runGraphChrome({ stack, browser, evidence }) {
         await add('Volume under surface')
         await strip.locator('li').nth(1).waitFor()
         assert.deepEqual((await geometry(card)).viewport,plot,'a second listed result does not reframe the first')
-        await closeMath()
-        await strip.focus()
-        assert.equal(await strip.evaluate(el=>el===document.activeElement),true)
-        assert.ok(await strip.evaluate(el=>el.scrollWidth>el.clientWidth))
-        await page.keyboard.press('ArrowRight')
-        await page.waitForFunction(()=>document.activeElement?.matches('.math-result-strip') && document.activeElement.scrollLeft>0)
+        await assertInspectorFocusHandoff(fixture)
         const beforePhone=await geometry(card)
         assert.ok(beforePhone.strip.bottom<beforePhone.rect.bottom,'scroll remains within the card')
         for(let i=0;i<15;i++) await resize.press('Shift+ArrowRight')
