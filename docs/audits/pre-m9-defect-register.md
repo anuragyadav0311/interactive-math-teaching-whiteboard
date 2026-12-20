@@ -435,3 +435,5 @@ The [second S9 audit](closure/m8-s9-ultra-audit.md) keeps **NO-GO**. S9-01 is no
 **S9-01 repair:** [Confirmed locally in the built-product browser gate](closure/m8-s9-repair-01-graph-history.md). Hosted verification is pending publication; the overall pre-M9 verdict remains NO-GO. The report also records a separate warm production reload issue.
 
 **Warm FastAPI shell reload:** [Repair 02](closure/m8-s9-repair-02-warm-reload.md) verified locally. Actual cached Home, classroom and invite navigations retain their document policy; the prior graph-history gate now passes with normal caching. Exact-commit hosted CI remains pending.
+
+**S9-05 repair:** [Board menu and inspector precedence](closure/m8-s9-repair-03-board-menu.md) is locally verified using real graph overlap and matching desktop/phone captures in both themes. Production and focused browser tests passed; hosted verification awaits publication.

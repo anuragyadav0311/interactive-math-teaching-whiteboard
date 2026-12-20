@@ -1500,12 +1500,12 @@
 /* M5: named cursors. Same stacking band as the highlight layer — above the
    drawing canvas, below Excalidraw's own floating UI — so a cursor can never
    cover the toolbar or any application chrome. Observation only. */
-/* Excalidraw draws its floating toolbar and panels at z-index 4, which is below
- * the graph (7) and equation (6) layers — so a card dragged upwards covered the
- * tools. Lift the UI wrapper above them; its children keep pointer-events, so the
- * card is still usable everywhere the UI is not. */
-.whiteboard-canvas-host .layer-ui__wrapper {
-  z-index: 8;
+/* Excalidraw's pinned desktop UI wrapper reads this root variable. Set it
+ * on this board's editor instead of competing with the lazy vendor CSS on the
+ * wrapper itself: the shared Board menu and properties dock must sit above
+ * graph cards (7) and equations (6) without taking the plot or canvas hits. */
+.whiteboard-canvas-host .excalidraw {
+  --zIndex-layerUI: var(--board-chrome-z);
 }
 
 /* Excalidraw owns the tool and the canvas, but its trail layer sits below every
@@ -1922,6 +1922,7 @@ body .welcome-screen-decor-hint {
 }
 
 .whiteboard-canvas-host {
+  --board-chrome-z: 8;
   flex: 1 1 auto;
   min-block-size: 0;
   position: relative;
@@ -6953,7 +6954,7 @@ body .welcome-screen-decor-hint {
    portalled bottom sheet, while their empty canvas area stays click-through. */
 .whiteboard .excalidraw--mobile .App-top-bar,
 .whiteboard .excalidraw--mobile .App-bottom-bar {
-  z-index: 8;
+  z-index: var(--board-chrome-z);
 }
 @media (max-width: 720px) {
   .graph-card .graph-card-summary {
