@@ -68,33 +68,46 @@ export async function checkBrandFavicon(page, engine='chromium') {
     if (!ctx) throw new Error('No pixel context')
     ctx.drawImage(mark,0,0,size,size)
     const data = ctx.getImageData(0,0,size,size).data
-    // Regions in 32-unit badge coordinates, not exact antialiasing goldens.
-    // The terminal dot's exposed cap sits above the upper-right stroke.
-    const regions = [
-      ['upper-left arm', 4,9,12,15],
-      ['lower-left arm', 4,21,12,27],
-      ['crossing', 13,14,19,20],
-      ['lower-right arm', 21,21,28,27],
-      ['terminal dot cap', 23,5.5,28,8],
+    // Optical regions in the SVG's 32-unit coordinates, not exact
+    // antialiasing goldens. E's crossing strokes must not satisfy these.
+    const paleRegions = [
+      ['detached i dot', 5.6, 5.8, 10.6, 10.3],
+      ['i stem', 6.2, 14.6, 10.5, 22.3],
+      ['joined base', 8, 23.8, 16.5, 26.9],
+      ['P shoulder', 14.5, 8.5, 22.5, 11.5],
+      ['P bowl', 25.3, 12.7, 28, 20.4],
+      ['grid divider', 20.1, 11.8, 22, 19.1],
     ]
-    const ink = Object.fromEntries(regions.map(([name]) => [name,0]))
+    const cutoutRegions = [
+      ['dot gap', 6.1, 11.7, 10.5, 13.8],
+      ['open i–P notch', 11.7, 14.2, 13.8, 22.9],
+      ['upper-left counter', 17.5, 12.2, 20.1, 14.6],
+      ['upper-right counter', 22.5, 12.2, 24.9, 14.6],
+      ['lower-left counter', 17.5, 16.5, 20.1, 19.1],
+      ['lower-right counter', 22.5, 16.5, 24.9, 19.1],
+    ]
+    const ink = Object.fromEntries(paleRegions.map(([name]) => [name,0]))
+    const cutouts = Object.fromEntries(cutoutRegions.map(([name]) => [name,0]))
     let violet = 0
-    for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
-      const [r,g,b,a] = data.subarray((y*size+x)*4,(y*size+x)*4+4)
-      if (a>200 && r>=70 && r<=112 && g>=50 && g<=96 && b>=180 && b<=220) violet++
-      if (a<220 || r<220 || g<220 || b<220) continue
-      const u = (x+.5)*32/size, v = (y+.5)*32/size
+    const count = (regions, counts, u, v) => {
       for (const [name,x0,y0,x1,y1] of regions) {
-        if (u>=x0 && u<x1 && v>=y0 && v<y1) ink[name]++
+        if (u>=x0 && u<x1 && v>=y0 && v<y1) counts[name]++
       }
     }
-    return {size,violet,ink,corners:[data[3],data[size*4-1]]}
+    for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+      const [r,g,b,a] = data.subarray((y*size+x)*4,(y*size+x)*4+4)
+      if (a < 220) continue
+      const u = (x+.5)*32/size, v = (y+.5)*32/size
+      if (r>=70 && r<=112 && g>=50 && g<=96 && b>=180 && b<=220) violet++
+      if (r>=214 && g>=210 && b>=220) count(paleRegions, ink, u, v)
+      if (r<=126 && g<=114 && b>=180 && b-r>=55) count(cutoutRegions, cutouts, u, v)
+    }
+    return {size,violet,ink,cutouts,corners:[data[3],data[size*4-1],data[(size-1)*size*4+3],data.at(-1)]}
   }))
-  for (const {size,violet,ink,corners} of sizes) {
+  for (const {size,violet,ink,cutouts,corners} of sizes) {
     assert.ok(violet > size*size*.5, 'opaque violet plate at '+size+' px')
-    const minimumInk = Math.max(1,Math.floor((size/16)**2))
-    for (const [region,pixels] of Object.entries(ink)) {
-      assert.ok(pixels >= minimumInk, 'Two Lines '+region+' must be visible at '+size+' px; got '+pixels+' solid pixels')
+    for (const [region,pixels] of [...Object.entries(ink), ...Object.entries(cutouts)]) {
+      assert.ok(pixels >= 1, 'Chalkfold '+region+' must be visible at '+size+' px; got '+pixels+' contrasting pixels')
     }
     assert.ok(corners.every(alpha => alpha<35), 'rounded edges are not clipped at '+size+' px')
   }
@@ -159,35 +172,39 @@ export async function runBrandMark({stack,browser,evidence,before=false,engine='
   const room = await apiRequest(stack.apiUrl,'POST','/rooms',{
     token:account.access_token,body:{name:'Logo review room',subject:'Mathematics'},
   })
-  const page = await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'})
-  try {
-    await page.addInitScript(token => localStorage.setItem('math-classroom-auth-token-v1',token),account.access_token)
-    await page.goto(stack.webUrl+'/classroom/'+room.room_code)
-    await page.getByText('Live',{exact:true}).waitFor()
-    const brand = page.getByRole('link',{name:'Back to classrooms',exact:true})
-    assert.equal(await brand.getAttribute('href'),'/dashboard')
-    for (const theme of ['light','dark']) {
-      await setTheme(page,theme,true)
-      const mark = await markDetails(brand,before)
-      if (mark) assert.deepEqual([mark.alt,mark.width,mark.height,mark.source],['',36,36,icon])
-      await capture(page,evidence,engine+'/workspace-'+theme)
-    }
-    await brand.press('Enter')
-    await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor()
-    console.log('PASS '+engine+' classroom mark, theme variants and keyboard return to Dashboard')
-    if (icon) {
-      const path = new URL(icon).pathname
-      for (const route of ['/login','/login?mode=register','/create','/join','/dashboard','/account','/verify-email']) {
-        const response = await page.request.get(stack.webUrl+route,{headers:{Accept:'text/html'}})
-        assert.equal(response.status(),200,route)
-        const html = await response.text()
-        assert.ok(html.includes('href="'+path+'"'),route+' favicon missing')
-        assert.match(html,/<meta name="application-name" content="InkPlot"/)
-        assert.match(html,/<title>[^<]+\| InkPlot<\/title>/)
+  for (const width of [1440,390]) {
+    const page = await browser.newPage({viewport:{width,height:width === 390 ? 844 : 900},reducedMotion:'reduce'})
+    try {
+      await page.addInitScript(token => localStorage.setItem('math-classroom-auth-token-v1',token),account.access_token)
+      await page.goto(stack.webUrl+'/classroom/'+room.room_code)
+      await page.getByText('Live',{exact:true}).waitFor()
+      const brand = page.getByRole('link',{name:'Back to classrooms',exact:true})
+      assert.equal(await brand.getAttribute('href'),'/dashboard')
+      for (const theme of ['light','dark']) {
+        await setTheme(page,theme,true)
+        const mark = await markDetails(brand,before)
+        if (mark) assert.deepEqual([mark.alt,mark.width,mark.height,mark.source],['',36,36,icon])
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+        const suffix = width === 1440 ? '' : '-'+width
+        await capture(page,evidence,engine+'/workspace'+suffix+'-'+theme)
       }
-      console.log('PASS '+engine+' product documents retain their InkPlot titles and share the favicon')
-    }
-  } finally { await page.close() }
+      await brand.press('Enter')
+      await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor()
+      console.log('PASS '+engine+' classroom '+width+' mark, themes and keyboard return to Dashboard')
+      if (icon && width === 1440) {
+        const path = new URL(icon).pathname
+        for (const route of ['/login','/login?mode=register','/create','/join','/dashboard','/account','/verify-email']) {
+          const response = await page.request.get(stack.webUrl+route,{headers:{Accept:'text/html'}})
+          assert.equal(response.status(),200,route)
+          const html = await response.text()
+          assert.ok(html.includes('href="'+path+'"'),route+' favicon missing')
+          assert.match(html,/<meta name="application-name" content="InkPlot"/)
+          assert.match(html,/<title>[^<]+\| InkPlot<\/title>/)
+        }
+        console.log('PASS '+engine+' product documents retain their InkPlot titles and share the favicon')
+      }
+    } finally { await page.close() }
+  }
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
