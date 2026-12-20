@@ -110,7 +110,12 @@ export async function runQ7RefinementSuite({ stack, report }) {
     await host.evaluate(PAGE_HELPERS)
     await createRoomFromForm(host, 'Q7 reflection room')
     await host.evaluate('window.history.back()')
-    await host.waitFor('["/","/create"].includes(window.location.pathname)', { label: 'back past the consumed create form' })
+    // The history URL can update before React has mounted the destination.
+    await host.waitFor(`(() => {
+      const path = window.location.pathname
+      if (path === '/create') return Boolean(document.querySelector('form #room-title')?.getClientRects().length)
+      return path === '/' && Boolean(document.querySelector('#home-title')?.getClientRects().length)
+    })()`, { label: 'Home or Create form rendered after Back' })
     report.check('Back after creating offers no filled form to resubmit',
       await host.evaluate(`(window.location.pathname !== '/create') ||
         document.querySelector('#room-title').value === ''`))
