@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
+import { apiRequest } from './lib/stack.mjs'
+import { equationGreen, eulerEquation, inspectEulerPdf, inspectRenderedEquation, readPpm } from './lib/pdfRaster.mjs'
 
 /**
  * The export fixture, as source that can be evaluated inside the browser.
@@ -10,7 +12,7 @@ import { PageSession } from './lib/cdp.mjs'
  * renders the *same* lesson this suite asserts against. Two fixtures would drift
  * and the evidence would stop describing the test.
  */
-export async function pdfFidelityFixture() {
+async function pdfFidelityFixture(eulerEquation) {
   const { convertToExcalidrawElements } = await import('/node_modules/.vite/deps/@excalidraw_excalidraw.js')
     .catch(() => import('/@id/@excalidraw/excalidraw'))
   const { createGraphSpec, createCurve } = await import('/src/graph/spec.ts')
@@ -67,7 +69,7 @@ export async function pdfFidelityFixture() {
   const nearby = createDefaultScene3D()
   nearby.placement = { x: 420, y: 1820, width: 310, height: 240, zIndex: 2 }
   const equations = [
-    { id: 'overlap', type: 'equation', latex: '\\color{#0f9d50}{e^{i\\pi}+1=0}', x: 80, y: 110, scale: 1.3, rotation: 0 },
+    { id: 'overlap', type: 'equation', latex: eulerEquation, x: 80, y: 110, scale: 1.3, rotation: 0 },
     { id: 'caption-obstacle', type: 'equation', latex: '\\color{#0f9d50}{x^2+y^2=2}', x: 50, y: 1988, scale: 1.2, rotation: 0 },
     { id: 'end', type: 'equation', latex: '\\color{#ca6702}{\\int_0^1 x^2\\,dx=\\frac13}', x: 10, y: 3460, scale: 1.5, rotation: 0 },
   ]
@@ -134,10 +136,44 @@ function convertPdf(path, directory, name) {
 }
 
 function readPage(directory, name, page) {
-  const source = readFileSync(join(directory, `${name}-${page}.ppm`))
-  const header = /^(P6\n(\d+) (\d+)\n255\n)/.exec(source.subarray(0, 120).toString('ascii'))
-  if (!header) throw new Error('Poppler did not produce a binary PPM page.')
-  return { width: Number(header[2]), height: Number(header[3]), pixels: source.subarray(header[1].length) }
+  return readPpm(join(directory, `${name}-${page}.ppm`))
+}
+
+/** The fixture uses dev modules to seed a precisely positioned canvas, but
+ * it must run under the real classroom document that supplies the exporter
+ * with its deployed typography. Home intentionally does not load KaTeX. */
+export async function capturePdfFidelityFixture(stack) {
+  const { access_token: token } = await apiRequest(stack.apiUrl, 'POST', '/auth/register', {
+    body: { name: 'PDF fidelity host', email: 'pdf-fidelity-host@example.com', password: 'Passw0rd!23' },
+  })
+  const room = await apiRequest(stack.apiUrl, 'POST', '/rooms', {
+    token, body: { name: 'PDF typography acceptance' },
+  })
+  await apiRequest(stack.apiUrl, 'PUT', '/rooms/' + encodeURIComponent(room.room_code) + '/lesson', {
+    token,
+    body: {
+      elements: [], graphs: [], graph_annotations: [], notes: '', schema_version: 3, base_revision: 0,
+      equations: [{ id: 'fixture-typography', type: 'equation', latex: eulerEquation, x: 100, y: 100, scale: 1, rotation: 0 }],
+    },
+  })
+  const page = await PageSession.create(stack.browser)
+  try {
+    await page.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `if (location.origin === ${JSON.stringify(new URL(stack.webUrl).origin)}) {
+        localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})
+      }`,
+    })
+    await page.navigate(stack.webUrl + '/classroom/' + encodeURIComponent(room.room_code))
+    await page.waitFor("document.querySelector('.equation-card .katex') !== null", {
+      label: 'the signed-in classroom loading the saved test equation',
+    })
+    const expected = JSON.stringify(eulerEquation)
+    const dom = await page.evaluate(`(${inspectRenderedEquation.toString()})(document.querySelector('.equation-card'), ${expected})`)
+    const result = await page.evaluate(`(${pdfFidelityFixture.toString()})(${expected})`, { timeoutMs: 120_000 })
+    return { ...result, dom }
+  } finally {
+    await page.close()
+  }
 }
 
 /** Pixels matching `filter` between two rows of the page, in page pixels. */
@@ -152,14 +188,9 @@ function count(page, filter, top = 0, bottom = page.height) {
 
 export async function runPdfFidelitySuite({ stack, report, output = join(process.env.INKPLOT_S8_EVIDENCE || stack.runDir, 'pdf-fidelity') }) {
   mkdirSync(output, { recursive: true })
-  const page = await PageSession.create(stack.browser)
-  let result
-  try {
-    await page.navigate(stack.webUrl)
-    result = await page.evaluate(`(${pdfFidelityFixture.toString()})()`, { timeoutMs: 120_000 })
-  } finally {
-    await page.close()
-  }
+  const result = await capturePdfFidelityFixture(stack)
+  report.check('the live classroom loads KaTeX with one painted layer and clipped accessible MathML',
+    Object.values(result.dom).every(Boolean), JSON.stringify(result.dom))
   const counts = new Map()
   for (const file of result.files) {
     const path = join(output, file.name + '.pdf')
@@ -179,7 +210,6 @@ export async function runPdfFidelitySuite({ stack, report, output = join(process
   const view = readPage(output, 'current-view', 1)
   const magenta = (r, g, b) => r > 145 && g < 100 && b > 125
   const attachedGreen = (r, g, b) => g > 145 && r < 120 && b < 85
-  const equationGreen = (r, g, b) => g >= 85 && g > r * 1.45 && g > b * 1.23
   const blue = (r, g, b) => b > 125 && r < 50 && g < 100
   const orange = (r, g, b) => r > 145 && g > 55 && g < 155 && b < 70
   // Constructions paint their regions in the indigo of `CONSTRUCTION_COLORS`
@@ -207,6 +237,11 @@ export async function runPdfFidelitySuite({ stack, report, output = join(process
   report.check('an equation over a graph is printed above it, as the board shows it',
     aloneInk > 30 && overlapInk > 30 && overlapInk > aloneInk * 0.1,
     `alone ${aloneInk} px, under a graph ${overlapInk} px`)
+  for (const name of ['equation-alone', 'overlap']) {
+    const metrics = inspectEulerPdf(join(output, name + '.pdf'), join(output, name + '-typography'))
+    report.check('exactly one equation baseline is visible in the ' + name + ' PDF',
+      metrics.length === 1 && metrics[0].lines === 1, JSON.stringify(metrics))
+  }
   report.check('the selected PDF page matches the real second board page pixel for pixel',
     counts.get('page-2') === 1 && subset.width === second.width && subset.height === second.height &&
     subset.pixels.subarray(40 * second.width * 3, (second.height - 34) * second.width * 3)

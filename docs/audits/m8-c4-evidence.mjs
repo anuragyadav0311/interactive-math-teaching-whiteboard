@@ -22,9 +22,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { PageSession } from '../../e2e/lib/cdp.mjs'
 import { Stack } from '../../e2e/lib/stack.mjs'
-import { pdfFidelityFixture } from '../../e2e/pdf-fidelity.spec.mjs'
+import { capturePdfFidelityFixture } from '../../e2e/pdf-fidelity.spec.mjs'
 
 const evidenceDir = resolve(import.meta.dirname, '..', 'evidence', 'm8-c4')
 const recordPath = resolve(import.meta.dirname, 'closure', 'm8-c4-evidence.json')
@@ -62,15 +61,8 @@ let context = { generatedAt: new Date().toISOString(), pages: {}, ink: {} }
 try {
   await stack.start()
   await stack.launchBrowser()
-  const page = await PageSession.create(stack.browser)
-  let fixture
-  try {
-    await page.navigate(stack.webUrl)
-    fixture = await page.evaluate(`(${pdfFidelityFixture.toString()})()`, { timeoutMs: 120_000 })
-  } finally {
-    await page.close()
-  }
-
+  const fixture = await capturePdfFidelityFixture(stack)
+  if (!Object.values(fixture.dom).every(Boolean)) throw new Error('The classroom did not load equation typography.')
   for (const file of fixture.files) {
     const path = join(scratch, `${file.name}.pdf`)
     writeFileSync(path, Buffer.from(file.data, 'base64'))

@@ -188,7 +188,8 @@ jobs:
 
   production-browser:
     name: Production browser (FastAPI-served bundle)
-    runs-on: ubuntu-latest
+    # Match the browser job image so the Poppler package source is known-good.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -208,6 +209,14 @@ jobs:
       - name: Install locked frontend dependencies
         working-directory: frontend
         run: npm ci
+
+      - name: Install Poppler for classroom PDF raster checks
+        run: |
+          if ! command -v pdftoppm; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils
+          fi
+
       - name: Verify the built application with the production response CSP
         env:
           CHROME_PATH: /usr/bin/google-chrome

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { eulerEquation, inspectEulerPdf, inspectRenderedEquation } from './lib/pdfRaster.mjs'
 import { Stack, apiRequest, FRONTEND_DIR, REPO_ROOT } from './lib/stack.mjs'
 import { runBoardMenuOverlap } from './s9-board-menu.mjs'
 import { runDoubleIntegralReadouts } from './s9-double-integral.mjs'
@@ -198,6 +199,10 @@ try {
   await boardChange(host,()=>document.querySelector('#equation-raw-latex')?.value==='7')
   await equation.getByRole('button',{name:'Add to Board',exact:true}).last().click()
   await equation.waitFor({state:'hidden'})
+  await host.getByRole('button',{name:'Insert equation',exact:true}).click()
+  await equation.locator('#equation-raw-latex').fill(eulerEquation)
+  await equation.getByRole('button',{name:'Add to Board',exact:true}).last().click()
+  await equation.waitFor({state:'hidden'})
   for(const kind of ['2D graph','3D scene']) {
     await host.getByRole('button',{name:'Add graph',exact:true}).click()
     await host.locator('.add-graph-option').filter({hasText:kind}).click()
@@ -209,7 +214,11 @@ try {
   }
   await host.locator('.graph-card:not(.graph3d-card)').waitFor()
   await host.locator('canvas.graph3d-canvas[data-graph3d-frames]').waitFor()
-  await poll(async()=>{const r=await getBoard();return r?.graphs?.length>=2 && r?.equations?.length>=1},'durable equations and graphs')
+  await poll(async()=>{
+    const r=await getBoard()
+    const formulas=r?.equations?.map(item=>item.latex) ?? []
+    return r?.graphs?.length>=2 && formulas.includes('7') && formulas.includes(eulerEquation)
+  },'durable MathLive key, Euler identity and graphs')
   await host.goto(stack.webUrl+classroomPath)
   await waitBoard(host)
   await host.locator('.graph-card:not(.graph3d-card)').waitFor()
@@ -225,6 +234,13 @@ try {
   await slot.locator('canvas.graph3d-canvas[data-graph3d-frames]').waitFor()
   console.log('PASS offscreen 3D viewport releases its canvas and a fresh view renders when visible')
 
+  const savedEuler = host.locator('.equation-card').filter({
+    has:host.locator('annotation[encoding="application/x-tex"]').filter({hasText:eulerEquation}),
+  })
+  await savedEuler.waitFor()
+  assert.deepEqual(await savedEuler.evaluate(inspectRenderedEquation,eulerEquation), {
+    semanticSource:true, semanticClipped:true, visibleHTML:true, katexFontLoaded:true,
+  },'production equation retains accessible MathML and paints the styled HTML layer')
   await host.locator('.main-menu-trigger').click()
   await host.getByText('Export board…',{exact:true}).click()
   const exporter=host.getByRole('dialog',{name:'Export board'})
@@ -234,7 +250,15 @@ try {
   const data=await readFile(await pdf.path())
   assert.equal(data.subarray(0,5).toString(),'%PDF-')
   assert.ok(data.length>2500)
-  if(evidence){await mkdir(evidence,{recursive:true});await pdf.saveAs(join(evidence,'fastapi-browser-export.pdf'));await host.screenshot({path:join(evidence,'fastapi-classroom.png')})}
+  const pdfEvidence=evidence || join(stack.runDir,'pdf-fidelity')
+  await mkdir(pdfEvidence,{recursive:true})
+  const pdfPath=join(pdfEvidence,'fastapi-browser-export.pdf')
+  await pdf.saveAs(pdfPath)
+  const eulerInk=inspectEulerPdf(pdfPath,join(pdfEvidence,'fastapi-browser-export-typography'))
+  assert.equal(eulerInk.reduce((sum, page)=>sum+page.lines,0),1,
+    'the signed-in classroom PDF paints exactly one Euler identity: '+JSON.stringify(eulerInk))
+  console.log('PASS signed-in production PDF contains one visible equation, with wired KaTeX typography',JSON.stringify(eulerInk))
+  if(evidence) await host.screenshot({path:join(evidence,'fastapi-classroom.png')})
   await exporter.getByRole('button', { name: 'Close', exact: true }).click()
   await exporter.waitFor({ state: 'hidden' })
   // Fail only the isolated host's lesson writes to create a real unsaved

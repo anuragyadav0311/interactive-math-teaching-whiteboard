@@ -448,3 +448,5 @@ The [second S9 audit](closure/m8-s9-ultra-audit.md) keeps **NO-GO**. S9-01 is no
 **Separate 3D revision follow-up:** [unchanged field and acknowledgement repair](closure/m8-s9-repair-07-3d-noop-revision.md) verified locally. An untouched bound no longer uses a revision, and two successive real edits receive consecutive server acknowledgements.
 
 **S9-U-04 repair:** [Surface-order wording](closure/m8-s9-repair-08-surface-order.md) verified locally. Net negative height is no longer confused with cancellation, and mixed sampled signs do not claim a geometric intersection. Numeric and drawing logic is unchanged; hosted verification is pending.
+
+**S9-06 verification repair:** [PDF equation fidelity](closure/m8-s9-repair-09-pdf-fidelity.md) now uses the signed-in classroom's real typography and rejects the prior two-baseline false pass. The actual production classroom exports one properly typeset Euler line; no product renderer change was needed. Hosted verification is pending publication.

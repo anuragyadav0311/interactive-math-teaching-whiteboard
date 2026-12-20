@@ -54,6 +54,12 @@ deleted on exit, including on failure.
   ```
 
 - Frontend dependencies installed: `cd frontend && npm ci`.
+- Poppler (`pdfinfo`, `pdftoppm`, `pdftotext`) for the PDF fidelity checks.
+  `M8_E2E_ONLY=pdf-fidelity node e2e/run.mjs` measures the rendered exports
+  with the signed-in classroom's real KaTeX stylesheet and fonts. The synthetic
+  Euler identity must have one visible baseline, whether or not it overlaps
+  an opaque graph. `node e2e/s8-production.mjs` also checks the actual PDF
+  downloaded from the FastAPI-served classroom, not just the file signature.
 
 ## Why not Playwright
 
