@@ -179,6 +179,23 @@ function actionFor(
   }
 }
 
+// Server JSON equality does not depend on key insertion order. Preserve array
+// order (object and construction order are editable) and omit undefined keys
+// in the same way the wire encoder does.
+function sameJsonTree(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
+      a.every((item, index) => sameJsonTree(item, b[index]))
+  }
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
+  const keys = Object.keys(left).filter(key => left[key] !== undefined)
+  return keys.length === Object.keys(right).filter(key => right[key] !== undefined).length &&
+    keys.every(key => Object.hasOwn(right, key) && sameJsonTree(left[key], right[key]))
+}
+
 /**
  * Structural comparison of the parts an edit can change.
  *
@@ -195,8 +212,7 @@ export function sameGraphContent(a: AnyGraphSpec | null, b: AnyGraphSpec | null)
       JSON.stringify(a.view) === JSON.stringify(b.view)
   }
   if (isScene3DSpec(a) && isScene3DSpec(b)) {
-    return JSON.stringify(a.definition) === JSON.stringify(b.definition) &&
-      JSON.stringify(a.placement) === JSON.stringify(b.placement)
+    return sameJsonTree(a.definition, b.definition) && sameJsonTree(a.placement, b.placement)
   }
   return true // An unsupported historical graph is not editable.
 }

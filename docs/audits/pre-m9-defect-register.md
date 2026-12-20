@@ -444,3 +444,5 @@ The [second S9 audit](closure/m8-s9-ultra-audit.md) keeps **NO-GO**. S9-01 is no
 **Board-clear graph revision follow-up:** [repair 05](closure/m8-s9-repair-05-board-clear-order.md) restores the full frontend gate and tests the live Clear revision reset across host acknowledgement and peer broadcast. Pre-clear graph mutations no longer apply to the emptied collection.
 
 **S9-U-01/02/03 repair:** [Volume-of-revolution shell union, independent refinement and physical mesh](closure/m8-s9-repair-06-revolution.md) verified locally. The original fast-wave examples report insufficient resolution rather than false values. S9-U-04 remains separate; no hosted verification yet.
+
+**Separate 3D revision follow-up:** [unchanged field and acknowledgement repair](closure/m8-s9-repair-07-3d-noop-revision.md) verified locally. An untouched bound no longer uses a revision, and two successive real edits receive consecutive server acknowledgements.

@@ -16,7 +16,35 @@ export async function runRevolutionReadouts({ stack, browser, evidence }) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   page.setDefaultTimeout(12000)
   const errors = []
+  const writes = []
+  const receipts = new Map()
+  const staleErrors = []
   page.on('pageerror', error => errors.push(error.message))
+  page.on('websocket', socket => {
+    socket.on('framesent', ({ payload }) => {
+      const frame = typeof payload === 'string' ? JSON.parse(payload) : null
+      if (frame?.type === 'GRAPH_UPDATED') {
+        const { operationId, baseRevision, graph } = frame.payload
+        writes.push({ operationId, baseRevision, y: graph.definition.objects[0]?.y })
+      }
+    })
+    socket.on('framereceived', ({ payload }) => {
+      const frame = typeof payload === 'string' ? JSON.parse(payload) : null
+      if (frame?.type === 'GRAPH_UPDATE_ACK') {
+        const { operationId, revision, applied } = frame.payload
+        receipts.set(operationId, { revision, applied })
+      }
+      if (frame?.type === 'ERROR' && frame.payload.code === 'STALE_GRAPH') staleErrors.push(frame.payload.currentRevision)
+    })
+  })
+  const settledWrite = async (predicate) => {
+    for (let i = 0; i < 100; i += 1) {
+      const match = writes.find(write => predicate(write) && receipts.has(write.operationId))
+      if (match) return { ...match, ...receipts.get(match.operationId) }
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    throw new Error('3D edit lacked a matching room acknowledgement; stale revisions: ' + staleErrors.join(','))
+  }
   const editor = page.locator('dialog.graph-editor-dialog[open]')
   const card = page.locator('[data-graph3d-card]')
   const canvas = card.locator('canvas.graph3d-canvas[data-graph3d-frames]')
@@ -133,8 +161,27 @@ export async function runRevolutionReadouts({ stack, browser, evidence }) {
     await check('≈ 3.1416', 'overlapping heights once')
     console.log('PASS S9 y-axis same-radius union and one-sided cylinder have the expected volume and a painted height', JSON.stringify(pixels))
 
+    const beforeSwitch = writes.length
     await panel.getByLabel('Rotation axis').selectOption('x')
     await check('≈ 3.1416', 'Disks')
+    const beforeBlur = await settledWrite(write => writes.indexOf(write) >= beforeSwitch)
+    assert.equal(beforeBlur.applied, true)
+    const writesBeforeTab = writes.length
+    const unchanged = panel.getByLabel('t max', { exact: true })
+    await unchanged.focus()
+    await unchanged.press('Tab')
+    for (const [index, [profile, label]] of [['2', '≈ 12.566'], ['3', '≈ 28.274']].entries()) {
+      await editProfile(profile)
+      const receipt = await settledWrite(write => write.y === profile)
+      assert.equal(receipt.baseRevision, beforeBlur.revision + index)
+      assert.equal(receipt.revision, beforeBlur.revision + index + 1)
+      assert.equal(receipt.applied, true)
+      await check(label, 'Disks')
+    }
+    assert.deepEqual(writes.slice(writesBeforeTab).map(write => write.y), ['2', '3'])
+    assert.deepEqual(staleErrors, [])
+    console.log('PASS unchanged-bound Tab uses no revision and the next two real 3D edits are acknowledged and measured')
+
     for (const profile of ['sin(192*pi*t)', '1+.5*cos(384*pi*t)']) {
       await editProfile(profile)
       await expand()

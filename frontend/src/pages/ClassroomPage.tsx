@@ -107,7 +107,7 @@ import {
   resolveSnapshotGraphs,
 } from '../store/graphs.ts'
 import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
-import { withNextRevision } from '../graph3d/editorModel.ts'
+import { prepareScene3DCommit, sceneNoopAckRevision } from '../graph3d/sceneWrites.ts'
 import type { SceneCamera } from '../graph3d/spec.ts'
 import type { Scene3DSpec } from '../graph3d/spec.ts'
 import type { SceneConstruction } from '../graph3d/constructions.ts'
@@ -2139,16 +2139,30 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'GRAPH_UPDATE_ACK') {
-          const operationId = event.payload.operationId
-          const pending = pendingGraphAcksRef.current.get(operationId)
-          if (pending) {
-            pendingGraphAcksRef.current.delete(operationId)
-            window.clearTimeout(pending.timer)
+          const receipt = event.payload
+          const pending = takeGraphAck(receipt.operationId)
+          if (pending?.kind === 'update' && isScene3DSpec(pending.spec)) {
+            const latest = lastCommittedGraphRef.current.get(receipt.graphId)
+            const revision = sceneNoopAckRevision(
+              { ...pending, spec: pending.spec }, receipt, latest, lastServerGraphRef.current.get(receipt.graphId),
+            )
+            if (revision !== null && latest) {
+              // Retag metadata only. Do not replace a newer revision or erase
+              // a live preview which has not been submitted yet.
+              const retag = (graph: AnyGraphSpec): AnyGraphSpec =>
+                graph.id === receipt.graphId && isScene3DSpec(graph) &&
+                graph.meta?.revision === pending.baseRevision + 1
+                  ? { ...graph, meta: { ...graph.meta, revision } }
+                  : graph
+              lastCommittedGraphRef.current.set(receipt.graphId, retag(latest))
+              graphsRef.current = graphsRef.current.map(retag)
+              setGraphs((prev) => prev.map(retag))
+            }
+          } else {
+            // Preserve the existing 2D acknowledgement logic. A duplicate
+            // of a real update can also return applied=false.
+            adoptServerGraphRevision(receipt.graphId, receipt.revision)
           }
-          // `applied: false` means the room already held exactly this content —
-          // a duplicate, or a retransmission after a lost ack. The revision it
-          // names is still the authority on what the room holds.
-          adoptServerGraphRevision(event.payload.graphId, event.payload.revision)
           return
         }
 
@@ -3179,13 +3193,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const spec = action.spec
       const current = anyGraphById(action.graphId)
       if (!current || spec.kind !== current.kind) return
+      if (isScene3DSpec(spec) && isScene3DSpec(current)) {
+        // The caller already moved the undo/redo entry.
+        commitScene3D(current, spec, null)
+        return
+      }
+      if (!isGraphSpec(spec) || !isGraphSpec(current)) return
       const baseRevision = graphRevisionOf(current)
-      const next = isScene3DSpec(spec)
-        ? withNextRevision(spec, baseRevision, currentUser.id)
-        : isGraphSpec(spec) && isGraphSpec(current)
-          ? applyLocalPatch([current], action.graphId, spec)[0]
-          : null
-      if (!next || (!isGraphSpec(next) && !isScene3DSpec(next))) return
+      const next = applyLocalPatch([current], action.graphId, spec)[0]
+      if (!next || !isGraphSpec(next)) return
       setGraphs((prev) => prev.map((graph) => graph.id === next.id ? next : graph))
       // This is a new write against the currently accepted graph revision.
       sendGraphUpdate(next, baseRevision)
@@ -3408,47 +3424,58 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     setIsScene3DEditorOpen(true)
   }
 
+  const commitScene3D = (visible: Scene3DSpec, candidate: Scene3DSpec, label: string | null) => {
+    const commit = prepareScene3DCommit(
+      visible, candidate, lastCommittedGraphRef.current.get(visible.id), currentUser.id,
+    )
+    if (!commit) {
+      // Escape, or a slider back at its starting value, can restore a preview
+      // without a write. Merely tabbing through a bound doesn't even repaint.
+      if (!sameGraphContent(visible, candidate)) {
+        const restored = { ...candidate, meta: visible.meta }
+        setGraphs((prev) => prev.map(graph => graph.id === visible.id ? restored : graph))
+      }
+      return
+    }
+    const { next, before, baseRevision } = commit
+    setGraphs((prev) => prev.map(graph => graph.id === visible.id ? next : graph))
+    sendGraphUpdate(next, baseRevision)
+    if (label) recordGraphEdit(next.id, next, label, before)
+    else lastCommittedGraphRef.current.set(next.id, next)
+  }
+
   const handleSaveScene3D = (incoming: Scene3DSpec) => {
     if (!canEditGraphObjects) return
-    // A construction references its source by id. When the editor deletes that
-    // object, the construction must go with it rather than being stored dangling.
+    // A construction references its source by id. Deleting a source removes
+    // that construction. Preserve absence of the optional list on a no-op.
     const present = new Set(incoming.definition.objects.map((object) => object.id))
-    const kept = (incoming.definition.constructions ?? []).filter(
+    const kept = incoming.definition.constructions?.filter(
       (construction) =>
         present.has(construction.kind === 'revolution' ? construction.curveId : construction.surfaceId) &&
         (construction.kind !== 'volume-between' || present.has(construction.compareSurfaceId)),
     )
-    const spec: Scene3DSpec = {
-      ...incoming,
-      definition: { ...incoming.definition, constructions: kept },
-    }
+    const spec: Scene3DSpec = kept
+      ? { ...incoming, definition: { ...incoming.definition, constructions: kept } }
+      : incoming
     const existing = anyGraphById(spec.id)
-    if (existing) {
-      const baseRevision = graphRevisionOf(existing)
-      // The sender must advance its own copy: the server does not echo an update
-      // back to it, so without this the *next* edit would carry a stale base
-      // revision and be refused. `applyLocalPatch` does exactly this for 2D.
-      const next = withNextRevision(spec, baseRevision, currentUser.id)
-      setGraphs((prev) => prev.map((graph) => (graph.id === spec.id ? next : graph)))
-      sendGraphUpdate(next, baseRevision)
-      recordGraphEdit(spec.id, next, 'edit 3d graph')
-    } else {
+    if (existing && isScene3DSpec(existing)) {
+      commitScene3D(existing, spec, 'edit 3d graph')
+    } else if (!existing) {
       const placed: Scene3DSpec = {
         ...spec,
         placement: {
           ...spec.placement,
-          // The editor receives the viewport-aware new-card placement.
-          // Keep that position when persisting the created scene.
+          // Keep the viewport-aware placement when persisting this new card.
           zIndex: 10 + graphs.length,
         },
       }
       setGraphs((prev) => applyCreatedGraph(prev, placed, currentUser.id))
       if (isAuthenticated) sendTrackedGraphCreated(placed)
       recordGraphEdit(placed.id, placed, 'add 3d graph')
-      setSelectedGraphId(placed.id)
     }
     setIsScene3DEditorOpen(false)
     setEditingScene3DId(null)
+    setSelectedGraphId(spec.id)
   }
 
   /** Share this card's camera with the room. Host only, enforced by the server. */
@@ -3479,23 +3506,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!canEditGraphObjects) return
     const existing = anyGraphById(id)
     if (!existing || !isScene3DSpec(existing)) return
-    const baseRevision = graphRevisionOf(existing)
-    const next = withNextRevision(
-      {
-        ...existing,
-        definition: {
-          ...existing.definition,
-          parameters: existing.definition.parameters.map((parameter) =>
-            parameter.name === name ? { ...parameter, value } : parameter,
-          ),
-        },
+    commitScene3D(existing, {
+      ...existing,
+      definition: {
+        ...existing.definition,
+        parameters: existing.definition.parameters.map((parameter) =>
+          parameter.name === name ? { ...parameter, value } : parameter,
+        ),
       },
-      baseRevision,
-      currentUser.id,
-    )
-    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
-    sendGraphUpdate(next, baseRevision)
-    recordGraphEdit(id, next, 'change 3d parameter')
+    }, 'change 3d parameter')
   }
 
   const handlePreviewScene3DPlacement = (
@@ -3529,15 +3548,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!canEditGraphObjects) return
     const existing = anyGraphById(id)
     if (!existing || !isScene3DSpec(existing)) return
-    const baseRevision = graphRevisionOf(existing)
-    const next = withNextRevision(
-      { ...existing, definition: { ...existing.definition, constructions } },
-      baseRevision,
-      currentUser.id,
-    )
-    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
-    sendGraphUpdate(next, baseRevision)
-    recordGraphEdit(id, next, 'edit 3d math construction')
+    commitScene3D(existing, {
+      ...existing, definition: { ...existing.definition, constructions },
+    }, 'edit 3d math construction')
   }
 
   /** Move one slice plane (M8.U5.2). Preview while a value field is being typed. */
@@ -3562,11 +3575,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!existing || !isScene3DSpec(existing)) return
     const nextSpec = withScene3DSlices(id, sliceId, value)
     if (!nextSpec) return
-    const baseRevision = graphRevisionOf(existing)
-    const next = withNextRevision(nextSpec, baseRevision, currentUser.id)
-    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
-    sendGraphUpdate(next, baseRevision)
-    recordGraphEdit(id, next, 'move 3d slice')
+    commitScene3D(existing, nextSpec, 'move 3d slice')
   }
 
   const handleCommitScene3DPlacement = (
@@ -3576,18 +3585,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!canEditGraphObjects) return
     const existing = anyGraphById(id)
     if (!existing || !isScene3DSpec(existing)) return
-    const baseRevision = graphRevisionOf(existing)
-    const next = withNextRevision(
-      { ...existing, placement: { ...existing.placement, ...placement } },
-      baseRevision,
-      currentUser.id,
-    )
-    setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
-    sendGraphUpdate(next, baseRevision)
+    const candidate = { ...existing, placement: { ...existing.placement, ...placement } }
     const beforeGesture = lastCommittedGraphRef.current.get(id)
     const previousBox = beforeGesture && isScene3DSpec(beforeGesture) ? beforeGesture.placement : existing.placement
-    const resized = next.placement.width !== previousBox.width || next.placement.height !== previousBox.height
-    recordGraphEdit(id, next, resized ? 'resize 3d graph' : 'move 3d graph')
+    const resized = candidate.placement.width !== previousBox.width || candidate.placement.height !== previousBox.height
+    commitScene3D(existing, candidate, resized ? 'resize 3d graph' : 'move 3d graph')
   }
 
   /**
