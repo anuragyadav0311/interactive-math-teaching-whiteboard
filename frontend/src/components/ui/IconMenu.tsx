@@ -38,12 +38,13 @@ interface IconMenuProps {
   triggerClassName?: string
   triggerIcon?: IconName
   triggerText?: string
+  triggerTitle?: string
   align?: 'start' | 'end'
 }
 
 export function IconMenu({
   triggerLabel, items, onSelect, align = 'end', triggerClassName = 'icon-btn',
-  triggerIcon = 'more', triggerText,
+  triggerIcon = 'more', triggerText, triggerTitle,
 }: IconMenuProps) {
   const { triggerRef, popupRef, container, open, close, style } = useAnchoredPopover(align)
 
@@ -84,7 +85,7 @@ export function IconMenu({
         type="button"
         className={triggerClassName}
         aria-label={triggerLabel}
-        title={triggerText ? triggerLabel : undefined}
+        title={triggerTitle ?? (triggerText ? triggerLabel : undefined)}
         aria-haspopup="menu"
         aria-expanded={Boolean(container)}
         onClick={() => (container ? close() : openAndFocus())}

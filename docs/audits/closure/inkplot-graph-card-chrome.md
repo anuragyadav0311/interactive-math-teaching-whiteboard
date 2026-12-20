@@ -36,3 +36,52 @@ can still time out showing the wide camera-preset labels after repeated
 resize in Chromium; in WebKit it stops on the single-result footer layout
 assertion before this focus test. Those unrelated checks were not altered,
 and this does not claim a full cross-browser graph-chrome pass.
+
+## Stronger 3D toolbar glyphs and cross-engine fit
+
+The 3D toolbar now uses 18 px glyphs for frame, zoom, reset, and More,
+and 19 px for the camera symbols, including the compact Views trigger.
+At 98% board zoom the shared 2D Fit glyph has 9.80 px of geometric ink;
+3D Fit moves from 9.80 to 11.76 px and 3D Zoom from 9.19 to 11.03 px.
+This leaves the shared 28×26 logical target unchanged on desktop and
+44×44 on phone (the labelled Views control is wider). The camera symbols,
+current state, tooltip descriptions, keyboard names and intentional
+desktop/compact breakpoints are kept. More has an explicit hover title.
+Matched synthetic captures verify desktop (1440 px), tablet (768 px)
+and phone (390 px) in both themes.
+
+The prior WebKit footer failure was real: it split the two atomic
+numeric values. A single tangent result used 84 px of a 74 px footer,
+although it used only 74 px in Chromium. Keeping each displayed scalar
+together and reserving its intrinsic width in the existing two-column
+grid makes the same 74 px sufficient in WebKit. The calculation, labels
+and plot frame remain unchanged. The original single-result assertions
+stay in place, including at the minimum 180 px graph height.
+
+The wide test now measures actual card size: 640 px outer / 622 px
+content keeps labels compact; one real keyboard step to 664 / 646
+reveals them. Undo and Redo cross that same boundary. The minimum-height
+layout check uses a single ordinary drag each way, with the same exact
+180 px and 420 px assertions, rather than dozens of rapid durable
+keyboard mutations. The separate keyboard, focus, touch, camera and
+math assertions remain.
+
+**Open: rapid-edit convergence.** In a disposable WebKit room, at
+accepted revision 35 (304×396, tangent only), an accelerated keyboard
+resize to height 420 at base 35 returned RATE_LIMITED. The next volume
+addition at base 36 got STALE_GRAPH against the 304×396 tangent-only
+state. The retry of the resize was acknowledged as revision 36 and
+the retry of the volume addition was acknowledged as revision 37.
+Despite those acknowledgements, the initiating inspector and result
+strip still showed only the tangent, while its save indicator said
+Saved. Peer state, durable readback and post-reload state were not
+captured in that reproduction, so data loss is not established. This
+transport problem remains a separate follow-up; this change does not
+touch sync, retry, persistence or rate policy.
+
+The full standalone graph-chrome matrix passes 13 checks each in Chromium
+and managed WebKit with the normal gesture fixture. The typography and
+toolbar work passes all 1,896 frontend tests, typed
+build, and lint with the existing warnings. The approved backdrop and
+the website logo remain untouched. Managed WebKit is not physical
+Safari or a trackpad acceptance claim.

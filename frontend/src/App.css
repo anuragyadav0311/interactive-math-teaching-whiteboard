@@ -7421,6 +7421,20 @@ body .welcome-screen-decor-hint {
   flex-wrap: nowrap;
 }
 
+/* Keep the shared 2D/3D hit boxes; give the finer camera and zoom artwork
+   more ink inside them, including in the phone's compact Views button. */
+.graph3d-card .graph-card-actions .graph-mini-btn > .icon {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  stroke-width: 1.9;
+}
+
+.graph3d-card .graph-card-actions :is(.graph3d-view-button, .graph3d-camera-trigger) > .icon {
+  inline-size: 19px;
+  block-size: 19px;
+}
+
 .graph3d-view-presets {
   display: flex;
   gap: 2px;
@@ -7522,12 +7536,19 @@ body .welcome-screen-decor-hint {
 
 .graph3d-card .math-result-strip [data-metrics='2'] dl {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Keep the two scalar values whole at their natural width. */
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
   gap: 2px var(--space-3);
 }
 
 .graph3d-card .math-result-strip [data-metrics='2'] dl > div {
   display: block;
+}
+
+/* A sign/approximation and its scalar are one visual number. In WebKit
+   splitting the value pushes a short tangent result below the fold. */
+.graph3d-card .math-result-strip [data-metrics='2'] dd {
+  white-space: nowrap;
 }
 
 /* Graph sidebar: keep the plot free of saved-mark and calculation controls. */

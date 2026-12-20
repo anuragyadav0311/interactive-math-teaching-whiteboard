@@ -410,6 +410,7 @@ export function Graph3DCard({
           </button>
           <IconMenu
             triggerLabel="More 3D graph actions"
+            triggerTitle="More 3D graph actions"
             triggerClassName="graph-mini-btn is-icon"
             onSelect={(id) => {
               if (id === 'expand') setExpanded((open) => !open)

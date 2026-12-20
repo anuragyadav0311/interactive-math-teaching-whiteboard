@@ -60,7 +60,13 @@ async function geometry(card) {
       limit:{clientHeight:strip?.clientHeight,scrollHeight:strip?.scrollHeight,clientWidth:strip?.clientWidth,scrollWidth:strip?.scrollWidth},
       metrics:[...el.querySelectorAll('.math-result-strip dd')].map(x=>[x.previousElementSibling.innerText,x.dataset.resultValue]),
       label:el.querySelector('.graph3d-readout')?.innerText,
-      controls:[...el.querySelectorAll('.graph-card-header button')].filter(node=>b(node)?.width).map(node=>({ label:node.getAttribute('aria-label'), width:b(node).width,height:b(node).height, icon:node.querySelector('svg')?.getAttribute('width')})),
+      controls:[...el.querySelectorAll('.graph-card-actions button')].filter(node=>b(node)?.width).map(node=>{
+        const button=b(node), icon=node.querySelector('svg'), glyph=b(icon)
+        const ink=icon.getBBox(), nominal=Number.parseFloat(getComputedStyle(icon).width)
+        return { label:node.getAttribute('aria-label'), title:node.title, width:button.width,height:button.height,
+          x:button.left,right:button.right,row:button.top, bottom:button.bottom,
+          glyph:nominal, ink:ink.width*glyph.width/24, nominalInk:ink.width*nominal/24 }
+      }),
     }
   })
 }
@@ -194,6 +200,61 @@ async function assertFooter(card) {
   return g
 }
 
+async function resizeWithKeyboard(page, card, direction, count) {
+  const axis = direction === 'Left' || direction === 'Right' ? 'offsetWidth' : 'offsetHeight'
+  const sign = direction === 'Right' || direction === 'Down' ? 1 : -1
+  const handle = card.locator('.graph-resize-handle')
+  let size = await card.evaluate((node,axis)=>node[axis],axis)
+  for (let n=0;n<count;n++) {
+    const wanted = size + sign*24
+    await handle.press('Shift+Arrow'+direction)
+    await page.waitForFunction(({axis,wanted})=>document.querySelector('[data-graph3d-card]')?.[axis]===wanted,{axis,wanted})
+    size = wanted
+  }
+  return size
+}
+
+// Test the end-state layout with an ordinary drag, not a burst of durable
+// writes from dozens of automated keystrokes. The boundary step stays keyboard.
+async function dragToSize(page, card, target) {
+  const size=await card.evaluate(el=>({
+    w:el.offsetWidth,h:el.offsetHeight,
+    scale:el.getBoundingClientRect().width/el.offsetWidth,
+  }))
+  const handle=card.locator('.graph-resize-handle')
+  await handle.scrollIntoViewIfNeeded()
+  const r=await handle.boundingBox()
+  assert.ok(r)
+  const x=r.x+r.width/2,y=r.y+r.height/2
+  const dx=((target.w ?? size.w)-size.w)*size.scale
+  const dy=((target.h ?? size.h)-size.h)*size.scale
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(x+dx,y+dy,{steps:8})
+  await page.mouse.up()
+  await page.waitForFunction(({w,h})=>{
+    const c=document.querySelector('[data-graph3d-card]')
+    return c?.offsetWidth===w && c.offsetHeight===h
+  },{w:target.w ?? size.w,h:target.h ?? size.h})
+}
+
+function assertControlInk(g, touch) {
+  const camera = g.controls.filter(c=>c.label?.endsWith(' view')||c.label==='Camera views')
+  const actions = g.controls.filter(c=>!camera.includes(c))
+  assert.ok(camera.length===1||camera.length===4)
+  assert.ok(camera.every(c=>c.glyph===19))
+  assert.ok(actions.every(c=>c.glyph===18))
+  assert.ok(g.controls.every(c=>c.title && c.nominalInk>=11),
+    'the actual ink and hover descriptions remain present')
+  for (const c of g.controls) {
+    assert.ok(c.x>=g.ruler.left-1 && c.right<=g.ruler.right+1 && c.bottom<=g.ruler.bottom+1 && c.row>=g.ruler.top-1,
+      c.label+' stays inside its toolbar')
+  }
+  for (let n=1;n<g.controls.length;n++)
+    assert.ok(g.controls[n-1].right<=g.controls[n].x+1, 'adjacent action targets remain separate')
+  if(touch) assert.ok(g.controls.every(c=>c.width>=43&&c.height>=43),'all phone controls keep real 44px hit targets')
+}
+
 async function visibilityDoesNotReframe(fixture) {
   const {card,strip,math,openMath,closeMath,touch}=fixture
   const sceneFrame = () => card.evaluate(el => {
@@ -306,16 +367,14 @@ export async function runGraphChrome({ stack, browser, evidence }) {
       for (const size of width===1440?['normal','narrow']:['phone']) {
         const compact=size!=='normal'
         if (size==='narrow') {
-          const handle=card.locator('.graph-resize-handle')
-          for(let i=0;i<9;i++) await handle.press('Shift+ArrowLeft')
-          await page.waitForFunction(()=>document.querySelector('[data-graph3d-card]')?.offsetWidth < 370)
+          assert.equal(await resizeWithKeyboard(page,card,'Left',9),304)
         }
         for (const theme of ['dark','light']) {
           await setTheme(page,theme)
           await inspectFromKeyboard(card)
           await assertPoint(card)
           const measured=await assertFooter(card)
-          if(touch) assert.ok(measured.controls.filter(c=>c.label?.includes('Zoom')||c.label==='Camera views'||c.label==='More 3D graph actions').every(c=>c.width>=43&&c.height>=43),'phone camera targets have the shared touch dimensions')
+          assertControlInk(measured,touch)
           console.log('PASS',size,width,theme,JSON.stringify({footroom:measured.rect.bottom-measured.tile.bottom,
             header:measured.ruler.height,plot:measured.viewport.height,metrics:measured.metrics}))
           if(evidence) await page.screenshot({path:join(evidence,[size,width,theme].join('-')+'.png'),scale:'css'})
@@ -348,13 +407,10 @@ export async function runGraphChrome({ stack, browser, evidence }) {
         }
       }
       if (width===1440) {
-        const resize=card.locator('.graph-resize-handle')
-        for(let i=0;i<10;i++) await resize.press('Shift+ArrowUp')
-        await page.waitForFunction(()=>document.querySelector('[data-graph3d-card]')?.offsetHeight === 180)
+        await dragToSize(page,card,{h:180})
         await assertFooter(card)
         console.log('PASS shortest supported 3D card holds both slopes inside its border')
-        for(let i=0;i<10;i++) await resize.press('Shift+ArrowDown')
-        await page.waitForFunction(()=>document.querySelector('[data-graph3d-card]')?.offsetHeight === 420)
+        await dragToSize(page,card,{h:420})
         await openMath()
         const plot=(await geometry(card)).viewport
         await add('Volume under surface')
@@ -363,8 +419,19 @@ export async function runGraphChrome({ stack, browser, evidence }) {
         await assertInspectorFocusHandoff(fixture)
         const beforePhone=await geometry(card)
         assert.ok(beforePhone.strip.bottom<beforePhone.rect.bottom,'scroll remains within the card')
-        for(let i=0;i<15;i++) await resize.press('Shift+ArrowRight')
-        await card.locator('.graph3d-view-short').filter({hasText:'Top'}).waitFor()
+        const topLabel=card.locator('.graph3d-view-short').filter({hasText:'Top'})
+        await dragToSize(page,card,{w:640})
+        await topLabel.waitFor({state:'hidden'})
+        assert.equal(await resizeWithKeyboard(page,card,'Right',1),664)
+        await topLabel.waitFor()
+        assertControlInk(await geometry(card),false)
+        for (const [action,width] of [['Undo',640],['Redo',664]]) {
+          await page.getByRole('button',{name:'Board menu',exact:true}).click()
+          await page.getByText(action+' graph: resize 3d graph',{exact:true}).click()
+          await page.waitForFunction(w=>document.querySelector('[data-graph3d-card]')?.offsetWidth===w,width)
+          await topLabel.waitFor({state:action==='Undo'?'hidden':'visible'})
+        }
+        console.log('PASS resized camera label boundary follows real Undo and Redo')
         if(evidence) await page.screenshot({path:join(evidence,'wide-1440-views.png'),scale:'css'})
         await press(page.getByRole('button',{name:'Add graph',exact:true}))
         await press(page.locator('.add-graph-option').filter({hasText:'2D graph'}))
@@ -372,17 +439,21 @@ export async function runGraphChrome({ stack, browser, evidence }) {
         await dialog.locator('input[id^="graph-expression-"]').first().fill('x')
         await press(dialog.getByRole('button',{name:'Add to board',exact:true}))
         await dialog.waitFor({state:'hidden'})
-        const controlSize=el=>[el.offsetWidth,el.offsetHeight,el.querySelector('svg')?.getAttribute('width')]
+        const controlSize=el=>{const svg=el.querySelector('svg');return {
+          target:[el.offsetWidth,el.offsetHeight], glyph:parseFloat(getComputedStyle(svg).width),
+          ink:svg.getBBox().width*svg.getBoundingClientRect().width/24,
+        }}
         const two=await page.getByRole('button',{name:'Fit graph to its curves',exact:true}).evaluate(controlSize)
-        const three=await card.getByRole('button',{name:'Zoom in',exact:true}).evaluate(controlSize)
-        assert.deepEqual(three,two,'the normal 3D icon and hit target match the shared 2D geometry')
-        console.log('PASS horizontal results scroll stays in the card and controls match 2D')
+        const three=await card.getByRole('button',{name:'Fit the 3D scene to its range',exact:true}).evaluate(controlSize)
+        assert.deepEqual(three.target,two.target,'3D and 2D share the same desktop click target')
+        assert.ok(three.glyph===18&&three.ink>two.ink*1.15&&three.ink<two.ink*1.25,'3D has measurably stronger glyph ink at the same target size')
+        console.log('PASS horizontal results stay inside; wide labels follow actual size and 3D glyphs are larger inside shared 2D targets',JSON.stringify({two,three}))
       }
       assert.deepEqual(errors,[])
     } finally { await context.close() }
   }
 }
-if (pathToFileURL(process.argv[1]).href===import.meta.url) {
+if (process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const stack=new Stack()
   const {chromium}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
   let browser
