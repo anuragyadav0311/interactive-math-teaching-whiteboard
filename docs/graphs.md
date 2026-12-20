@@ -647,6 +647,10 @@ For `x=f(y)`, the integral and Riemann sum are horizontal signed measurements re
 Intersection searches between opposite orientations evaluate the composition residual using the first curve's independent coordinate, then report actual Cartesian `(x,y)` points. Both curve restrictions are applied. The finite numerical search cannot establish completeness or enumerate coincident curves. Area between curves and between-curve inequality bands require matching orientations; incompatible pairs are disabled in the selector and retained old constructions show a warning without drawing misleading regions. Annotations remain in actual Cartesian coordinates regardless of orientation. The PDF uses the same sampled curves and construction geometry.
 
 
+### Construction colors
+
+Select a construction in the side panel, open **Settings**, and choose its line, fill, point, plane, or volume color. **Default** restores that construction kind’s original color. The color only affects the selected construction, not its source curve/surface, values, or freehand marks. It is saved, shared with other participants, included in PDF output, and follows graph Undo and Redo. View-only participants see the results and colors without editing controls.
+
 ### S8 bounded numerical results
 
 2D adaptive Simpson must meet tolerance even at its final recursion depth.

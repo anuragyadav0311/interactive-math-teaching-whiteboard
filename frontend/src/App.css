@@ -5879,6 +5879,119 @@ body .welcome-screen-decor-hint {
   border-top: 1px solid var(--border);
 }
 
+.graph-construction-settings .workspace-detail-trigger {
+  font-size: var(--text-sm);
+}
+
+.graph-construction-settings[open] .construction-color-control {
+  margin-block-start: var(--space-2);
+}
+
+.construction-color-control {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding-block-end: var(--space-2);
+  border-block-end: 1px solid var(--border);
+}
+
+.construction-color-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+}
+
+.construction-color-current strong {
+  font-weight: 600;
+}
+
+.construction-color-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+}
+
+.construction-color-chip {
+  display: inline-block;
+  inline-size: 16px;
+  block-size: 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  flex: none;
+}
+
+.construction-color-name .construction-color-chip {
+  inline-size: 11px;
+  block-size: 11px;
+  border-radius: 3px;
+}
+
+.construction-color-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.construction-color-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-inline-size: 30px;
+  min-block-size: 30px;
+  padding: var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.construction-color-option:hover,
+.construction-color-option[aria-pressed='true'] {
+  border-color: var(--focus-ring);
+  background: var(--accent-soft);
+}
+
+/* This palette lives inside the native board's broad button focus styles. */
+.construction-color-palette .construction-color-option:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.construction-color-option:not(.is-default) svg {
+  position: absolute;
+  inset-block-end: 1px;
+  inset-inline-end: 1px;
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text-strong);
+}
+
+.construction-color-option.is-default {
+  padding-inline: var(--space-2);
+}
+
+@media (pointer: coarse), (max-width: 720px) {
+  .graph-construction-settings .workspace-detail-trigger,
+  .construction-color-option {
+    min-block-size: 44px;
+  }
+
+  .construction-color-option {
+    min-inline-size: 44px;
+  }
+}
+
 .graph-math-field {
   display: grid;
   gap: 3px;

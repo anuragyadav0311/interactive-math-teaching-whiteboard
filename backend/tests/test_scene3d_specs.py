@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from app.core import limits
-from app.graph3d import validate_scene_spec
+from app.graph3d import Scene3DSpec, dump_spec, validate_scene_spec
 
 
 def scene(**overrides: Any) -> dict[str, Any]:
@@ -114,6 +114,25 @@ class TestAccepts:
         spec["definition"]["parameters"] = [{"name": "a", "value": 2}]
         spec["definition"]["objects"] = [surface(expression="a*(x^2 + y^2)")]
         assert validate_scene_spec(spec) == []
+
+
+@pytest.mark.parametrize(
+    ("ink", "stored"),
+    [({}, {}), ({"color": None}, {}), ({"color": "#C026D3"}, {"color": "#C026D3"})],
+)
+def test_construction_ink_is_optional_in_canonical_scenes(ink, stored) -> None:
+    spec = scene()
+    original = {
+        "id": "con_ink",
+        "kind": "tangent-plane",
+        "surfaceId": "obj_s1",
+        "at": {"x": 0.25, "y": 0.5},
+        "visible": True,
+    }
+    spec["definition"]["constructions"] = [{**original, **ink}]
+    assert validate_scene_spec(spec) == []
+    payload = dump_spec(Scene3DSpec.model_validate(spec), meta={"revision": 1})
+    assert payload["definition"]["constructions"] == [{**original, **stored}]
 
 
 class TestEnvelope:

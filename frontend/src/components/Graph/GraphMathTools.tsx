@@ -11,11 +11,14 @@ import { curveDisplayName, independentVariable } from '../../graph/orientation.t
 
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { GRAPH_LIMITS } from '../../graph/limits.ts'
+import { Icon } from '../ui/Icon.tsx'
+import { ConstructionColorControl } from './ConstructionColorControl.tsx'
 import { DraftNumberField } from './EditorControls.tsx'
 import { MathResultDisplay } from './MathResultDisplay.tsx'
 import type { ConstructionReadout } from '../../graph/constructions.ts'
 import type { GraphConstruction, GraphConstructionKind, GraphSpec } from '../../types/graph.ts'
 import {
+  CONSTRUCTION_COLORS,
   CONSTRUCTION_LABELS,
   constructionColor,
   constructionsOf,
@@ -29,6 +32,16 @@ const BOUNDED_KINDS: readonly GraphConstructionKind[] = [
   'riemann',
   'intersections',
 ]
+
+const CONSTRUCTION_COLOR_LABELS: Record<GraphConstructionKind, string> = {
+  integral: 'Fill color',
+  'area-between': 'Fill color',
+  inequality: 'Fill color',
+  tangent: 'Line color',
+  riemann: 'Fill color',
+  intersections: 'Point color',
+  derivative: 'Line color',
+}
 
 const ADD_ORDER: readonly GraphConstructionKind[] = [
   'integral',
@@ -230,6 +243,17 @@ export function GraphMathTools({
 
       {selected && !readOnly ? (
         <div className="graph-math-editor" aria-label={`Edit ${CONSTRUCTION_LABELS[selected.kind]}`}>
+          <details key={selected.id} className="graph-construction-settings">
+            <summary className="workspace-detail-trigger">
+              <Icon name="pencil" size={15} /><span>Settings</span><Icon name="chevronDown" size={15} />
+            </summary>
+            <ConstructionColorControl
+              label={CONSTRUCTION_COLOR_LABELS[selected.kind]}
+              defaultColor={CONSTRUCTION_COLORS[selected.kind]}
+              color={selected.color}
+              onChange={(color) => commit(patch({ color }))}
+            />
+          </details>
           <label className="graph-math-field">
             <span>{needsSecondCurve ? 'First curve' : 'Curve'}</span>
             <select

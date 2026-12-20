@@ -16,7 +16,7 @@ import { GRAPH3D_LIMITS } from './limits.ts'
 import { doubleIntegral, revolutionVolume, tangentPlane, type Rectangle3 } from './calculus3d.ts'
 import { buildRevolutionMesh } from './revolutionMesh.ts'
 import {
-  SCENE_CONSTRUCTION_COLORS,
+  sceneConstructionColor,
   type SceneConstructionKind,
 } from './constructions.ts'
 import type { SceneDefinition, SceneInterval, SceneObject } from './spec.ts'
@@ -286,7 +286,7 @@ export function buildConstructionGeometry(
 
   for (const construction of definition.constructions ?? []) {
     if (!construction.visible) continue
-    const color = SCENE_CONSTRUCTION_COLORS[construction.kind]
+    const color = sceneConstructionColor(construction)
 
     const missing = (what: string): ConstructionReadout => ({
       id: construction.id,

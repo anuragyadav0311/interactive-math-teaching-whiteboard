@@ -572,9 +572,11 @@ export function GraphCanvas({
               key={`r${index}`}
               d={region.d}
               fill={region.fill}
-              opacity={region.opacity}
+              fillOpacity={region.opacity}
               stroke={region.stroke}
+              strokeOpacity={region.fill === 'none' ? 1 : region.opacity}
               strokeWidth={region.width}
+              strokeDasharray={region.dash}
               strokeLinejoin="round"
               pointerEvents="none"
             />

@@ -322,6 +322,28 @@ describe('constructions (M8.U5.2)', () => {
     expect(meshes.length).toBeGreaterThan(0)
   })
 
+  it('changes only the selected construction material, without changing its numeric result', () => {
+    const constructions = [
+      { id: 'con_vol', kind: 'volume-under', surfaceId: 'obj_s1', ...unit, reference: 0, visible: true },
+      { id: 'con_patch', kind: 'patch', surfaceId: 'obj_s1', ...unit, visible: true },
+      { id: 'con_plane', kind: 'tangent-plane', surfaceId: 'obj_s1', at: { x: 0.5, y: 0.5 }, visible: true },
+    ]
+    const source = surface({ expression: 'x + 1', domain: unit })
+    const before = buildScene(withObject(source, constructions))
+    const after = buildScene(withObject(source, [
+      { ...constructions[0], color: '#c026d3' }, constructions[1], { ...constructions[2], color: '#0d9488' },
+    ]))
+    expect(after.constructionReadouts).toEqual(before.constructionReadouts)
+    const styles = (built: typeof before, id: string) => built.scene.objects
+      .filter((object) => object.id.startsWith(id))
+      .flatMap((object) => 'style' in object ? [object.style.color] : [])
+    expect(styles(before, 'con:con_vol:')).toEqual(['#0ea5e9'])
+    expect(styles(after, 'con:con_vol:')).toEqual(['#c026d3'])
+    expect(styles(after, 'con:con_patch:')).toEqual(['#f59e0b'])
+    expect(styles(after, 'con:con_plane:')).toEqual(['#0d9488', '#0d9488'])
+    expect(styles(after, 'obj_s1')).toEqual(styles(before, 'obj_s1'))
+  })
+
   it('integrates z=x+y over the unit square to 1', () => {
     const built = buildScene(
       withObject(surface({ expression: 'x + y', domain: unit }), [

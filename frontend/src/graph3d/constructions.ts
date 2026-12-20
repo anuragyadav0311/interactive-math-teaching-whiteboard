@@ -36,6 +36,8 @@ export type SceneConstructionKind =
 interface ConstructionBase {
   id: string
   visible: boolean
+  /** Optional sRGB ink; an absent value retains this kind's original palette. */
+  color?: string
 }
 
 export interface VolumeUnderConstruction extends ConstructionBase {
@@ -98,6 +100,12 @@ export const SCENE_CONSTRUCTION_COLORS: Record<SceneConstructionKind, string> = 
   revolution: '#10b981',
   'tangent-plane': '#ef4444',
 }
+
+export function sceneConstructionColor(construction: SceneConstruction): string {
+  return construction.color ?? SCENE_CONSTRUCTION_COLORS[construction.kind]
+}
+
+const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
 
 export const SCENE_CONSTRUCTION_ID_PATTERN = /^con_[A-Za-z0-9_-]{1,32}$/
 
@@ -175,6 +183,9 @@ export function validateSceneConstructions(
       errors.push({ code: 'DUPLICATE_ID', message: 'Construction id is used twice.', path: `${path}.id` })
     }
     seen.add(construction.id)
+    if (construction.color != null && !COLOR_PATTERN.test(construction.color)) {
+      errors.push({ code: 'INVALID_FIELD', message: 'Colour must be #rrggbb.', path: `${path}.color` })
+    }
 
     const kind = requiredSourceKind(construction)
     if (kind) {

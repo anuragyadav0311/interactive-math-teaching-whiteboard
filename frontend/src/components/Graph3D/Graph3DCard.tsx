@@ -17,7 +17,7 @@ import { createPortal } from 'react-dom'
 import { InspectorFrame } from '../Inspector/InspectorFrame.tsx'
 import { GraphMarkEditor, GraphMarksPanel } from '../Graph/GraphMarksPanel.tsx'
 import { MathResultStrip } from '../Graph/MathResultDisplay.tsx'
-import { SCENE_CONSTRUCTION_COLORS } from '../../graph3d/constructions.ts'
+import { sceneConstructionColor, type SceneConstruction } from '../../graph3d/constructions.ts'
 import { useInspector } from '../Inspector/inspectorContext.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
 import { SceneMathTools } from './SceneMathTools.tsx'
@@ -25,7 +25,6 @@ import { ExpandedView } from '../ExpandedView.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { IconMenu } from '../ui/IconMenu.tsx'
 import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
-import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import type { Attachment3D, PlotInputOwner, SceneAnnotationTool } from '../../tools/drawingTools.ts'
 import type { HighlightStroke, StrokeGraphPlacement } from '../../types/board.ts'
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
@@ -191,10 +190,10 @@ export function Graph3DCard({
   }
   const [selectedSliceId, setSelectedSliceId] = useState<string | null>(null)
   const [constructionReadouts, setConstructionReadouts] = useState<readonly ConstructionReadout[]>([])
-  const stripEntries = constructionReadouts.flatMap(readout =>
-    spec.definition.constructions?.some(item => item.id === readout.id && item.visible)
-      ? [{ readout, color: SCENE_CONSTRUCTION_COLORS[readout.kind] }] : [],
-  )
+  const stripEntries = constructionReadouts.flatMap(readout => {
+    const construction = spec.definition.constructions?.find(item => item.id === readout.id && item.visible)
+    return construction ? [{ readout, color: sceneConstructionColor(construction) }] : []
+  })
   const [parameterPreview, setParameterPreview] = useState(false)
   /**
    * Whether the viewer has taken manual control of their own camera.

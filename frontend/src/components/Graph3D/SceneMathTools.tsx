@@ -11,6 +11,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Icon, type IconName } from '../ui/Icon.tsx'
 import { GRAPH3D_LIMITS } from '../../graph3d/limits.ts'
+import { ConstructionColorControl } from '../Graph/ConstructionColorControl.tsx'
 import { DraftNumberField } from '../Graph/EditorControls.tsx'
 import { MathResultDisplay } from '../Graph/MathResultDisplay.tsx'
 import type { Scene3DSpec } from '../../graph3d/spec.ts'
@@ -18,6 +19,7 @@ import {
   SCENE_CONSTRUCTION_COLORS,
   SCENE_CONSTRUCTION_KINDS,
   createSceneConstruction,
+  sceneConstructionColor,
   describeSceneConstruction,
   type SceneConstruction,
   type SceneConstructionKind,
@@ -30,6 +32,14 @@ const KIND_LABELS: Record<SceneConstructionKind, string> = {
   patch: 'Highlight patch',
   revolution: 'Solid of revolution',
   'tangent-plane': 'Tangent plane',
+}
+
+const COLOR_LABELS: Record<SceneConstructionKind, string> = {
+  'volume-under': 'Volume color',
+  'volume-between': 'Volume color',
+  patch: 'Patch color',
+  revolution: 'Solid color',
+  'tangent-plane': 'Plane color',
 }
 
 const KIND_HELP: Record<SceneConstructionKind, string> = {
@@ -322,7 +332,7 @@ export function SceneMathTools({ spec, readouts, canWrite, onPreview, onCommit }
                     if (node && focusAdded.current === construction.id) { node.focus(); focusAdded.current = null }
                   }}>
                   <span className="workspace-mark-swatch" aria-hidden="true"
-                    style={{ background: SCENE_CONSTRUCTION_COLORS[construction.kind] }} />
+                    style={{ backgroundColor: sceneConstructionColor(construction) }} />
                   <span><strong>{KIND_LABELS[construction.kind]}</strong><small>{constructionSummary(spec, construction)}</small></span>
                   <Icon name="chevronDown" size={15} />
                 </button>
@@ -336,6 +346,12 @@ export function SceneMathTools({ spec, readouts, canWrite, onPreview, onCommit }
                         <Icon name="pencil" size={15} /><span>Settings</span><Icon name="chevronDown" size={15} />
                       </summary>
                       <div className="scene-construction-fields">
+                        <ConstructionColorControl
+                          label={COLOR_LABELS[construction.kind]}
+                          defaultColor={SCENE_CONSTRUCTION_COLORS[construction.kind]}
+                          color={construction.color}
+                          onChange={(color) => replace({ ...construction, color }, onCommit)}
+                        />
                         <ConstructionEditor spec={spec} construction={construction}
                           onPreview={(next) => replace(next, onPreview)} onCommit={(next) => replace(next, onCommit)} />
                         <p className="workspace-inspector-note">Numbers preview as you type. Press Enter or leave a field to save.</p>

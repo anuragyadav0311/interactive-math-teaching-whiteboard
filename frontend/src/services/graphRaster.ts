@@ -127,9 +127,10 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   for (const region of scene.regions) {
     const fill = region.fill === 'none' ? 'none' : region.fill
     const stroke = region.stroke ?? 'none'
+    const dash = region.dash ? ` stroke-dasharray="${region.dash}"` : ''
     parts.push(
       `<path d="${region.d}" fill="${fill}" fill-opacity="${region.opacity}" ` +
-        `stroke="${stroke}" stroke-width="${region.width ?? 0}" stroke-linejoin="round"/>`,
+        `stroke="${stroke}" stroke-width="${region.width ?? 0}" stroke-linejoin="round"${dash}/>`,
     )
   }
   for (const path of scene.paths) {

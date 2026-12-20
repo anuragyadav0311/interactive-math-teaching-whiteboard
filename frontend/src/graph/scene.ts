@@ -46,6 +46,7 @@ export interface RegionPrim {
   opacity: number
   stroke?: string
   width?: number
+  dash?: string
 }
 
 /** A resolved point: an intersection, a tangent's touch point. */
@@ -273,7 +274,8 @@ export function buildScene(
       d,
       fill: polygon.fill,
       opacity: polygon.opacity,
-      ...(polygon.stroke ? { stroke: polygon.stroke, width: 1 } : {}),
+      ...(polygon.stroke ? { stroke: polygon.stroke, width: polygon.dash ? 2 : 1 } : {}),
+      ...(polygon.dash ? { dash: polygon.dash } : {}),
     })
   }
   for (const segment of overlay.segments) {
@@ -283,6 +285,7 @@ export function buildScene(
       opacity: 0,
       stroke: segment.stroke,
       width: segment.width,
+      ...(segment.dash ? { dash: segment.dash } : {}),
     })
   }
   for (const dot of overlay.dots) {

@@ -13,6 +13,7 @@ import { runGraphHighlighter } from './s9-graph-highlighter.mjs'
 import { runWhiteGraphInk } from './s9-graph-ink-color.mjs'
 import { runDrawingDelivery } from './board-delivery.mjs'
 import { runMathResultPresentation } from './s9-math-result-presentation.mjs'
+import { runConstructionColors } from './s9-construction-colors.mjs'
 import { runDoubleIntegralReadouts } from './s9-double-integral.mjs'
 import { runRevolutionReadouts } from './s9-revolution.mjs'
 import { runSurfaceComparisonReadouts } from './s9-surface-comparison.mjs'
@@ -442,6 +443,7 @@ try {
   console.log('PASS PDF download, expected JSON API errors, CSP-enforced assets with no policy violations')
   await Promise.all([historyHost.close(),historyPeer.close()])
   await runMathResultPresentation({ stack, browser, smoke:true })
+  await runConstructionColors({ stack, browser, smoke:true, evidence:evidence && join(evidence,'construction-colors') })
   await runDoubleIntegralReadouts({ stack, browser })
   await runSurfaceComparisonReadouts({ stack, browser })
   await runRevolutionReadouts({ stack, browser, evidence: evidence && join(evidence, 'revolution') })

@@ -168,6 +168,7 @@ class ScenePoint2(_Strict):
 class _ConstructionBase(_Strict):
     id: str = Field(pattern=CONSTRUCTION_ID_PATTERN)
     visible: bool = True
+    color: str | None = Field(default=None, pattern=COLOR_PATTERN)
 
 
 class VolumeUnderConstruction(_ConstructionBase):
@@ -278,6 +279,10 @@ def dump_spec(spec: Scene3DSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
         # A scene stored before M8.U2 has no range mode; absent still means "fixed",
         # so dropping the key keeps legacy payloads byte-identical on the wire.
         del payload["definition"]["rangeMode"]
+    for construction in payload["definition"]["constructions"]:
+        if construction.get("color") is None:
+            # Missing/default ink must not change a saved legacy scene on load.
+            construction.pop("color", None)
     payload["meta"] = meta
     return payload
 

@@ -19,6 +19,35 @@ describe('construction result presentation', () => {
     expect(format).toHaveBeenCalledTimes(2)
   })
 
+  it('uses the chosen ink on the measured construction, without adding a derivative chord', () => {
+    const graph = createGraphSpec()
+    const curve = { ...graph.definition.curves[0]!, expression: 'x^3 + 1' }
+    const base = { curveId: curve.id, visible: true }
+    const constructions: GraphConstruction[] = [
+      { ...base, id: 'con_area', kind: 'integral', from: -1, to: 1, showValue: true, color: '#0d9488' },
+      { ...base, id: 'con_line', kind: 'tangent', mode: 'tangent', at: 0, color: '#e11d48' },
+      { ...base, id: 'con_secant', kind: 'tangent', mode: 'secant', at: 0, at2: 1, color: '#ea580c' },
+      { ...base, id: 'con_derivative', kind: 'derivative', color: '#c026d3' },
+    ]
+    const spec = { ...graph, definition: { ...graph.definition, curves: [curve], constructions } }
+    const uncolored = { ...spec, definition: { ...spec.definition, constructions: constructions.map(({ color: _color, ...rest }) => rest) } }
+    const overlay = buildConstructionOverlay(spec)
+    expect(overlay.readouts).toEqual(buildConstructionOverlay(uncolored).readouts)
+    const size = { width: 480, height: 360 }
+    const sampled = sampleGraph(spec, size.width)
+    const built = buildScene(spec, sampled, size)
+    expect(built.regions.some(region => region.fill === '#0d9488' && region.opacity > 0)).toBe(true)
+    for (const stroke of ['#e11d48', '#ea580c']) {
+      expect(built.regions.filter(region => region.stroke === stroke)).toEqual([
+        expect.objectContaining({ fill: 'none', dash: '6 3', width: 2 }),
+      ])
+    }
+    const derivative = built.regions.filter(region => region.stroke === '#c026d3')
+    expect(derivative).toEqual([expect.objectContaining({ fill: 'none', dash: '4 3', width: 2 })])
+    expect(derivative[0]!.d.split('L').length).toBeGreaterThan(20)
+    expect(built.paths).toEqual(buildScene(uncolored, sampled, size).paths)
+  })
+
   it('does not duplicate live numeric labels, but keeps geometry and the existing export labels', () => {
     const graph = createGraphSpec()
     const curve = { ...graph.definition.curves[0]!, expression: 'x' }

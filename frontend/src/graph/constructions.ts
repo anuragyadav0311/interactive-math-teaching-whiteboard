@@ -385,6 +385,7 @@ export interface DataPolygon {
   fill: string
   opacity: number
   stroke?: string
+  dash?: string
 }
 
 export interface DataSegment {
@@ -940,14 +941,9 @@ function derivativeOverlay(
   const runs = finiteRuns(from, to, derivative.value)
   const pathId = `${construction.id}-curve`
   for (const [index, run] of runs.entries()) {
-    overlay.segments.push({
-      id: `${pathId}-${index}`,
-      x1: run[0]?.x ?? from, y1: run[0]?.y ?? NaN,
-      x2: run.at(-1)?.x ?? to, y2: run.at(-1)?.y ?? NaN,
-      stroke: color, width: 2, dash: '4 3',
-    })
-    // A single segment would lose curvature; push the polyline as its own polygon-free path.
-    overlay.polygons.push({ id: `${pathId}-${index}-poly`, points: run, fill: 'none', opacity: 0, stroke: color })
+    // Paint the sampled derivative only. Joining the two endpoints would
+    // add an unrelated chord through a nonlinear derivative.
+    overlay.polygons.push({ id: `${pathId}-${index}-poly`, points: run, fill: 'none', opacity: 0, stroke: color, dash: '4 3' })
   }
   return {
     overlay,
