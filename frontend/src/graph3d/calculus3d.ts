@@ -13,10 +13,9 @@
  *
  * - Double integrals use independent composite Gauss grids and bounded
  *   refinement. Agreement is numerical evidence, not proof for arbitrary callbacks.
- * - Volumes of revolution use the disk/trapezoid rule in x for the x-axis and the
- *   shell rule for the y-axis, refined the same way. Only curves in the z = 0
- *   plane whose x coordinate is monotone over the interval are accepted; anything
- *   else is refused rather than counted twice.
+ * - Volumes of revolution integrate disk sections or the union of radial shell
+ *   bands. Different sample phases must agree; profiles whose x coordinate folds
+ *   back or that leave the z = 0 plane are not supported.
  * - Tangent planes are a least-squares plane fit over a small symmetric stencil;
  *   the plane is only reported when the fit residual and a halved-step stability
  *   check both pass.
@@ -24,6 +23,8 @@
 
 import { GRAPH3D_LIMITS } from './limits.ts'
 import type { EvaluationBudget } from './evaluate.ts'
+import { profileOrientation, sectionVolume, sweepSections, type ProfilePoint, type SweepSection } from './revolutionSections.ts'
+export type { ProfilePoint } from './revolutionSections.ts'
 
 export type Calculus3DStatus =
   | 'ordinary'
@@ -41,12 +42,8 @@ const INTEGRAL_MAX_GRID = 130
 const FEATURE_BOXES = 8
 const FEATURE_STEPS = 17
 
-/**
- * Volume of revolution tolerance. The trapezoid rule in x converges like 1/n², so
- * asking for 1e-6 would force thousands of samples; 1e-4 relative still settles
- * well inside five printed decimals and is stated in the readout.
- */
 const REVOLUTION_TOLERANCE = 5e-6
+const MAX_REVOLUTION_GRID = 1536
 
 export interface Rectangle3 {
   x: { min: number; max: number }
@@ -323,32 +320,25 @@ function boundaryPole(field: (x: number, y: number) => number, rect: Rectangle3,
 }
 
 export interface RevolutionResult {
-  /** Nonnegative volume of the swept solid (π∫r²|dx|, or 2π∫|xy||dx| for the y-axis). */
+  /** Nonnegative volume of the swept geometric union. */
   volume: number
-  /** The same integral without |dx| — negative when the interval runs backwards. */
+  /** Volume oriented by the profile's x direction and the interval order. */
   signed: number
   status: Calculus3DStatus
   reason: string | null
   samples: number
   evaluations: number
   converged: boolean
-}
-
-export interface ProfilePoint {
-  x: number
-  y: number
-  z: number
+  /** The same piecewise-linear union used by the mesher; no unaccepted solid. */
+  sections: readonly SweepSection[]
 }
 
 /**
- * The volume of the solid swept by rotating the profile curve over [from, to].
- *
- * `axis: 'x'` uses disks and washers: V = π∫ y²|dx| — the region between the curve
- * and the x-axis. `axis: 'y'` uses cylindrical shells: V = 2π∫ |x·y||dx| — the
- * region between the curve and the y-axis. Both integrate in x, so both require x
- * to be monotone in t and the curve to lie in the z = 0 plane. A profile that
- * folds back would sweep the same point twice; that is refused (`unsupported`)
- * rather than double-counted.
+ * Measure a planar profile monotone in x. X-axis disks use |y| as radius.
+ * Y-axis shells at radius r use the union of the two possible vertical bands:
+ * [min(0, y(-r), y(r)), max(0, y(-r), y(r))], omitting an absent side.
+ * A constant-x profile has no volume. Reversing x or the interval changes the
+ * oriented integral, not the geometric solid.
  */
 export function revolutionVolume(
   profile: (t: number) => ProfilePoint,
@@ -359,181 +349,113 @@ export function revolutionVolume(
   options: { samples?: number; passes?: number } = {},
 ): RevolutionResult {
   const requestedSamples = options.samples ?? GRAPH3D_LIMITS.constructionRevolutionSamples
-  const baseSamples = Number.isFinite(requestedSamples) ? Math.min(512, Math.max(16, Math.floor(requestedSamples))) : GRAPH3D_LIMITS.constructionRevolutionSamples
-  const requestedPasses = options.passes ?? 3
-  const passes = Number.isFinite(requestedPasses) ? Math.min(4, Math.max(1, Math.floor(requestedPasses))) : 3
+  const baseSamples = Number.isFinite(requestedSamples)
+    ? Math.min(512, Math.max(16, Math.floor(requestedSamples))) : GRAPH3D_LIMITS.constructionRevolutionSamples
+  const requestedPasses = options.passes ?? 4
+  const passes = Number.isFinite(requestedPasses) ? Math.min(4, Math.max(1, Math.floor(requestedPasses))) : 4
+  let evaluations = 0
+  let samples = 0
   const refused = (reason: string, status: Calculus3DStatus = 'unsupported'): RevolutionResult => ({
-    volume: NaN,
-    signed: NaN,
-    status,
-    reason,
-    samples: 0,
-    evaluations: 0,
-    converged: false,
+    volume: NaN, signed: NaN, status, reason, samples, evaluations, converged: false, sections: [],
   })
   if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) {
     return refused('The revolution interval needs two distinct finite values.')
   }
   if (from > to) {
     const flipped = revolutionVolume(profile, to, from, axis, budget, options)
-    return { ...flipped, signed: -flipped.signed }
+    return { ...flipped, signed: flipped.signed === 0 ? 0 : -flipped.signed }
   }
-
-  const sample = (n: number): { x: Float64Array; y: Float64Array; z: Float64Array; evaluations: number; exhausted: boolean } | null => {
-    const xs = new Float64Array(n + 1)
-    const ys = new Float64Array(n + 1)
-    const zs = new Float64Array(n + 1)
-    let evaluations = 0
-    for (let index = 0; index <= n; index += 1) {
-      if (!budget.spend()) return null
-      evaluations += 1
-      const t = from + ((to - from) * index) / n
-      const point = profile(t)
-      xs[index] = point.x
-      ys[index] = point.y
-      zs[index] = point.z
+  const span = to - from
+  if (!Number.isFinite(span)) return refused('The interval exceeds the supported numerical range.', 'range-exceeded')
+  const pointAt = (t: number) => {
+    if (!budget.spend()) return null
+    evaluations += 1
+    return profile(t)
+  }
+  const sample = (n: number) => {
+    const points: ProfilePoint[] = []
+    for (let i = 0; i <= n; i += 1) {
+      const point = pointAt(i === n ? to : from + span * (i / n))
+      if (!point) return null
+      points.push(point)
     }
-    return { x: xs, y: ys, z: zs, evaluations, exhausted: false }
+    const { direction, issue, defined } = profileOrientation(points)
+    const { sections, missing } = sweepSections(points, direction, axis)
+    const volume = sections.reduce((sum, section) => sum + sectionVolume(section, axis), 0)
+    samples = Math.max(samples, points.length)
+    return { sections, missing, direction, issue, defined, volume, pairs: n }
   }
 
-  const first = sample(baseSamples)
-  if (!first) return refused('The scene’s work budget ran out before the profile was sampled.', 'unresolved')
-
-  // Check each mesh resolution: a fold or a non-planar probe between
-  // the base points makes the assumed disk/shell formula unsupported.
-  const validateShape = ({ x, y, z }: typeof first): string | null => {
-    let span = 1
-    for (let i = 0; i < x.length; i += 1) {
-      if (Number.isFinite(x[i]) && Number.isFinite(y[i])) span = Math.max(span, Math.abs(x[i]), Math.abs(y[i]))
+  type Pass = NonNullable<ReturnType<typeof sample>>
+  const equivalent = (a: Pass, b: Pass): boolean => (
+    a.direction === b.direction && a.missing === 0 && b.missing === 0 &&
+    Math.abs(a.volume - b.volume) <=
+      REVOLUTION_TOLERANCE * Math.max(Number.MIN_VALUE, a.volume, b.volume)
+  )
+  const accepted = (pass: Pass, status: 'ordinary' | 'partial'): RevolutionResult => ({
+    volume: pass.volume,
+    signed: pass.volume === 0 ? 0 : pass.direction * pass.volume,
+    status, samples, evaluations, converged: status === 'ordinary',
+    reason: status === 'partial' ? 'Part of the profile is undefined; only the sampled, defined bands are shown.' : null,
+    sections: pass.sections,
+  })
+  const growth: number[] = []
+  let previous: Pass | null = null
+  for (let level = 0; level <= passes; level += 1) {
+    const n = Math.min(MAX_REVOLUTION_GRID, baseSamples * 2 ** level)
+    const pass = sample(n)
+    if (!pass) break
+    if (pass.issue) return refused(pass.issue)
+    if (!Number.isFinite(pass.volume)) return refused('The swept volume exceeds the supported numerical range.', 'range-exceeded')
+    if (previous && equivalent(previous, pass)) {
+      // A doubled grid repeats the same phases. Before trusting agreement,
+      // require the adjacent, coprime cell count as well, including for a zero result.
+      const offset = sample(n + 1)
+      if (!offset) break
+      if (offset.issue) return refused(offset.issue)
+      if (!Number.isFinite(offset.volume)) return refused('The swept volume exceeds the supported numerical range.', 'range-exceeded')
+      if (equivalent(pass, offset)) return accepted(pass, 'ordinary')
     }
-    let sign = 0
-    let defined = false
-    let previousX: number | null = null
-    for (let i = 0; i < x.length; i += 1) {
-      if (![x[i], y[i], z[i]].every(Number.isFinite)) continue
-      defined = true
-      if (Math.abs(z[i]) > 1e-9 * span) return 'The profile leaves the z = 0 plane; only planar profiles are supported.'
-      const step = previousX === null ? 0 : Math.sign(x[i] - previousX)
-      if (step && sign && step !== sign) return 'The profile folds back along the x-axis; the solid would overlap itself.'
-      if (step) sign = step
-      previousX = x[i]
-    }
-    return defined ? null : ''
-  }
-  const initialIssue = validateShape(first)
-  if (initialIssue !== null) return initialIssue
-    ? refused(initialIssue)
-    : refused('The profile is undefined over this interval.', 'undefined')
-
-  const integrate = (samples: {
-    x: Float64Array
-    y: Float64Array
-    z: Float64Array
-  }): { signed: number; geometric: number; undefinedPairs: number; pairs: number } => {
-    let signed = 0
-    let geometric = 0
-    let undefinedPairs = 0
-    for (let index = 1; index < samples.x.length; index += 1) {
-      const x0 = samples.x[index - 1]
-      const x1 = samples.x[index]
-      const y0 = samples.y[index - 1]
-      const y1 = samples.y[index]
-      if (![x0, x1, y0, y1, samples.z[index - 1], samples.z[index]].every(Number.isFinite)) {
-        undefinedPairs += 1
-        continue
-      }
-      const dx = x1 - x0
-      const factor = axis === 'x' ? Math.PI : 2 * Math.PI
-      // Trapezoid of r² (disks) or |x·y| (shells) along the edge.
-      const edge = axis === 'x' ? (y0 * y0 + y1 * y1) / 2 : (Math.abs(x0 * y0) + Math.abs(x1 * y1)) / 2
-      signed += factor * edge * dx
-      geometric += factor * edge * Math.abs(dx)
-    }
-    return { signed, geometric, undefinedPairs, pairs: samples.x.length - 1 }
+    previous = pass
+    growth.push(pass.volume)
+    if (n === MAX_REVOLUTION_GRID) break
   }
 
-  let previous = integrate(first)
-  let evaluations = first.evaluations
-  let converged = false
-  let volume = previous.geometric
-  let signedValue = previous.signed
-  let undefinedPairs = previous.undefinedPairs
-  let pairs = previous.pairs
-  const growth = [volume]
-
-  for (let pass = 1; pass <= passes; pass += 1) {
-    const finer = sample(baseSamples * 2 ** pass)
-    if (!finer) break
-    evaluations += finer.evaluations
-    const issue = validateShape(finer)
-    if (issue) return { ...refused(issue), evaluations }
-    const current = integrate(finer)
-    converged =
-      current.undefinedPairs === previous.undefinedPairs &&
-      Math.abs(current.geometric - previous.geometric) <=
-        REVOLUTION_TOLERANCE * Math.max(1, Math.abs(current.geometric)) &&
-      Math.abs(current.signed - previous.signed) <=
-        REVOLUTION_TOLERANCE * Math.max(1, Math.abs(current.signed))
-    previous = current
-    volume = current.geometric
-    growth.push(volume)
-    signedValue = current.signed
-    undefinedPairs = current.undefinedPairs
-    pairs = current.pairs
-    if (converged) break
-  }
-
-  // A nonfinite radius at an endpoint does not by itself prove divergence:
-  // the weighted disk/shell element (including parameterisation speed) must
-  // show at least sustained 1/d growth. Otherwise preserve partial/unresolved.
+  // Growth of a weighted integrand near an actual undefined endpoint supports
+  // a divergence warning; a large finite radius alone does not.
   const endpointPole = (nearEnd: boolean): boolean => {
     const endpoint = nearEnd ? to : from
     const approach = nearEnd ? -1 : 1
-    const get = (t: number) => {
-      if (!budget.spend()) return null
-      evaluations += 1
-      return profile(t)
-    }
-    const edge = get(endpoint)
+    const edge = pointAt(endpoint)
     if (!edge || !Number.isFinite(edge.x) || Number.isFinite(edge.y)) return false
-    const shellWeights = [24, 48, 96, 192].map(divisor => {
-      const d = (to - from) / divisor
-      const middle = get(endpoint + approach * d)
-      const next = get(endpoint + approach * (d * 1.1))
-      if (!middle || !next || ![middle.x, middle.y, middle.z, next.x].every(Number.isFinite)) return NaN
-      const xSpeed = Math.abs(next.x - middle.x) / (0.1 * d)
-      const radiusFactor = axis === 'x' ? middle.y ** 2 : Math.abs(middle.x * middle.y)
-      return radiusFactor * xSpeed
+    const weights = [24, 48, 96, 192].map(divisor => {
+      const d = span / divisor
+      const inner = pointAt(endpoint + approach * d)
+      const next = pointAt(endpoint + approach * (d * 1.1))
+      if (!inner || !next || ![inner.x, inner.y, inner.z, next.x].every(Number.isFinite)) return NaN
+      const speed = Math.abs(next.x - inner.x) / (0.1 * d)
+      const weight = axis === 'x' ? inner.y ** 2 : Math.abs(inner.x * inner.y)
+      return weight * speed
     })
-    return shellWeights[0] > 0 && shellWeights.every(Number.isFinite) &&
-      shellWeights.slice(1).every((weight, i) => weight >= 1.99 * shellWeights[i])
+    return weights[0] > 0 && weights.every(Number.isFinite) &&
+      weights.slice(1).every((weight, index) => weight >= 1.99 * weights[index])
   }
-  const approachesPole = growth.length >= 3 && growth.slice(-2).every((value, index) =>
+  if (growth.length >= 3 && growth.slice(-2).every((value, index) =>
     Number.isFinite(value) && value >= 1.3 * growth[growth.length - 3 + index],
-  ) && (endpointPole(false) || endpointPole(true))
-
-  let status: Calculus3DStatus = 'ordinary'
-  let reason: string | null = null
-  if (!Number.isFinite(volume) || !Number.isFinite(signedValue)) {
-    status = 'range-exceeded'
-    reason = 'The swept volume exceeds the supported numerical range.'
-  } else if (approachesPole) {
-    status = 'divergent'
-    reason = 'Independent endpoint checks suggest a divergent swept volume.'
-  } else if (undefinedPairs === pairs) {
-    status = 'undefined'
-    reason = 'The profile is undefined over this interval.'
-  } else if (undefinedPairs > 0) {
-    status = 'partial'
-    reason = 'Part of the profile is undefined; the solid covers the defined part only.'
-  } else if (!converged) {
-    status = 'unresolved'
-    reason = 'The volume did not settle under refinement.'
+  ) && (endpointPole(false) || endpointPole(true))) {
+    return refused('Independent endpoint checks suggest a divergent swept volume.', 'divergent')
   }
 
-  const reportValue = status === 'ordinary' || status === 'partial'
-  return { volume: reportValue ? volume : NaN, signed: reportValue ? signedValue : NaN,
-    status, reason, samples: pairs + 1, evaluations, converged: status === 'ordinary' }
+  if (!budget.exceeded && previous) {
+    if (!previous.defined || previous.missing === previous.pairs) {
+      return refused('The profile is undefined over this interval.', 'undefined')
+    }
+    if (previous.missing > 0) return accepted(previous, 'partial')
+  }
+  return refused(budget.exceeded
+    ? 'The work budget ran out before the swept volume could be verified.'
+    : 'Insufficient resolution for a reliable swept volume. Narrow the interval or simplify the profile.',
+  'unresolved')
 }
 
 export interface TangentPlaneResult {

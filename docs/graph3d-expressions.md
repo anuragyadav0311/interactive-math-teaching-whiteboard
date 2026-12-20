@@ -357,3 +357,24 @@ two hundred.
 | Server evaluator and probe | `backend/app/graph3d/evaluate.py`, `backend/app/graph3d/geometry.py` |
 | Scene contract | `backend/app/graph3d/schemas.py` |
 | Scene validation | `backend/app/graph3d/validate.py` |
+
+## 11. Solids of revolution
+
+Math tools can sweep a planar parametric curve in `z=0` from its lower to
+upper `t` bound. The profile must be monotone in `x`; folds and non-planar
+curves are not supported. Around the x-axis each cross-section is a disk
+with radius `|y|`. Around the y-axis, a radius `r` can come from both
+`x=−r` and `x=r`. The solid covers the union of the two height intervals
+between the curve and `y=0`: overlapping heights count once and opposite
+heights occupy opposite sides of zero. A one-sided profile away from the
+axis leaves its central hole open.
+
+The display reports ordinary **geometric** volume. The numerical helper’s
+signed result follows the direction of x and changes sign if the
+parameter bounds are reversed. The construction UI requires ascending
+bounds. A zero-volume profile has no filled mesh. The measured solid
+uses bounded refinement and independent sample grids; if its volume
+doesn’t settle, InkPlot shows no numeric estimate or mesh, and asks the
+teacher to narrow the interval or simplify the profile. Finite values
+outside the drawing range are not called undefined. See
+[the independent repair](audits/closure/m8-s9-repair-06-revolution.md).

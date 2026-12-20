@@ -14,6 +14,7 @@ import { compileExpression, isRenderCoordinate, type EvaluationBudget } from './
 import type { RenderObject } from './renderTypes.ts'
 import { GRAPH3D_LIMITS } from './limits.ts'
 import { doubleIntegral, revolutionVolume, tangentPlane, type Rectangle3 } from './calculus3d.ts'
+import { buildRevolutionMesh } from './revolutionMesh.ts'
 import {
   SCENE_CONSTRUCTION_COLORS,
   type SceneConstructionKind,
@@ -518,81 +519,30 @@ export function buildConstructionGeometry(
       })
       const interval = construction.interval
       const result = revolutionVolume(profile, interval.min, interval.max, construction.axis, context.budget)
-      if (result.status !== 'unsupported') {
-        const rows = Math.max(8, Math.round(GRAPH3D_LIMITS.constructionRevolutionSamples * context.scale))
-        const theta = GRAPH3D_LIMITS.constructionRevolutionTheta
-        const positions: number[] = []
-        const indices: number[] = []
-        const definedRows: boolean[] = []
-        for (let row = 0; row <= rows; row += 1) {
-          const t = interval.min + ((interval.max - interval.min) * row) / rows
-          const point = profile(t)
-          const finite = Number.isFinite(point.x) && Number.isFinite(point.y)
-          definedRows.push(finite)
-          const along = construction.axis === 'x' ? point.x : point.y
-          const radius = Math.abs(construction.axis === 'x' ? point.y : point.x)
-          for (let step = 0; step <= theta; step += 1) {
-            const angle = (2 * Math.PI * step) / theta
-            if (construction.axis === 'x') {
-              positions.push(along, radius * Math.cos(angle), radius * Math.sin(angle))
-            } else {
-              positions.push(radius * Math.cos(angle), along, radius * Math.sin(angle))
-            }
-          }
-        }
-        const rowStride = theta + 1
-        for (let row = 0; row < rows; row += 1) {
-          if (!definedRows[row] || !definedRows[row + 1]) continue
-          for (let step = 0; step < theta; step += 1) {
-            const a = row * rowStride + step
-            const b = a + 1
-            const c = a + rowStride
-            const d = c + 1
-            indices.push(a, c, d, a, d, b)
-          }
-        }
-        const cap = (row: number) => {
-          if (!definedRows[row]) return
-          const t = interval.min + ((interval.max - interval.min) * row) / rows
-          const point = profile(t)
-          const along = construction.axis === 'x' ? point.x : point.y
-          const center = positions.length / 3
-          positions.push(...(construction.axis === 'x' ? [along, 0, 0] : [0, along, 0]))
-          for (let step = 0; step < theta; step += 1) {
-            const a = row * rowStride + step
-            const b = a + 1
-            indices.push(center, a, b)
-          }
-        }
-        cap(0)
-        cap(rows)
-        if (roomFor(context, positions.length / 3, indices.length / 3)) {
-          objects.push({
-            kind: 'surface',
-            id: `con:${construction.id}:solid`,
-            positions: new Float32Array(positions),
-            indices: new Uint32Array(indices),
-            style: { color, opacity: 0.4, wireframe: false },
-            resolution: rows,
-          })
-        }
+      const { mesh, warning } = result.sections.length > 0 && result.volume > 0
+        ? buildRevolutionMesh(construction.axis, result.sections, GRAPH3D_LIMITS.constructionRevolutionTheta, context.roomForGeometry())
+        : { mesh: null, warning: undefined }
+      if (mesh) {
+        context.record(mesh.positions.length / 3, mesh.indices.length / 3)
+        objects.push({
+          kind: 'surface',
+          id: `con:${construction.id}:solid`,
+          ...mesh,
+          style: { color, opacity: 0.4, wireframe: false },
+        })
       }
-      const formula = construction.axis === 'x' ? 'π∫ y² dx' : '2π∫ |xy| dx'
+      const formula = construction.axis === 'x' ? 'π∫ y² |dx|' : '2π∫ r · occupied height dr'
+      const method = construction.axis === 'x' ? 'Disks' : 'Shells count overlapping heights once'
+      const detail = result.reason ?? `${method}; independent grids agree (up to ${result.samples} profile samples).`
       readouts.push({
         id: construction.id,
         kind: construction.kind,
         text: Number.isFinite(result.volume)
           ? `Volume of revolution ${formula} ≈ ${formatNumber(result.volume)}`
           : 'No volume is reported for this revolution.',
-        detail:
-          result.reason ??
-          `${construction.axis === 'x' ? 'Disks' : 'Shells'}, ${result.samples} profile samples${result.converged ? ', settled under refinement' : ', not settled under refinement'}.`,
-        tone:
-          result.status === 'ordinary'
-            ? 'ok'
-            : result.status === 'partial' || result.status === 'unresolved'
-              ? 'warn'
-              : 'error',
+        detail: warning ? `${detail} ${warning}` : detail,
+        tone: result.status === 'ordinary' && !warning ? 'ok'
+          : ['ordinary', 'partial', 'unresolved'].includes(result.status) ? 'warn' : 'error',
       })
       continue
     }

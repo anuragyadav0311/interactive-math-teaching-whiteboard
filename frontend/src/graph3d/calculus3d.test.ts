@@ -187,6 +187,65 @@ describe('revolutionVolume', () => {
     expect(result.volume).toBeCloseTo((2 * Math.PI) / 3, 4)
   })
 
+  it.each([
+    [-1, 1, 1, Math.PI],
+    [0, 1, 1, Math.PI],
+    [1, 2, 1, 3*Math.PI],
+    [-2, -1, -1, 3*Math.PI],
+    [-1, 2, 1, 4*Math.PI],
+  ])('counts equal-radius overlaps only once for x=%s…%s, y=%s', (min, max, height, exact) => {
+    const cylinder = (t: number) => ({ x: t, y: height, z: 0 })
+    const result = revolutionVolume(cylinder, min, max, 'y', budget())
+    expect(result.status).toBe('ordinary')
+    expect(result.volume).toBeCloseTo(exact, 8)
+    expect(result.signed).toBeCloseTo(exact, 8)
+  })
+
+  it('takes the radial union of unequal or opposite heights and retains orientation', () => {
+    const asymmetric = (t: number) => ({ x: t, y: 4-t, z: 0 })
+    const disjointExceptBaseline = (t: number) => ({ x: t, y: t, z: 0 })
+    expect(revolutionVolume(asymmetric, -1, 2, 'y', budget()).volume).toBeCloseTo(12*Math.PI, 8)
+    expect(revolutionVolume(disjointExceptBaseline, -1, 1, 'y', budget()).volume).toBeCloseTo(4*Math.PI/3, 8)
+    const decreasing = (t: number) => ({ x: -t, y: 1, z: 0 })
+    const result = revolutionVolume(decreasing, -1, 1, 'y', budget())
+    expect(result.volume).toBeCloseTo(Math.PI)
+    expect(result.signed).toBeCloseTo(-Math.PI)
+    const reverse = revolutionVolume(decreasing, 1, -1, 'y', budget())
+    expect(reverse.volume).toBeCloseTo(Math.PI)
+    expect(reverse.signed).toBeCloseTo(Math.PI)
+  })
+
+  it('leaves disjoint sampled shell bands separated by an undefined radial gap', () => {
+    const profile = (t: number) => ({ x: t, y: t < 1 || t > 2 ? 1 : NaN, z: 0 })
+    const result = revolutionVolume(profile, 0, 3, 'y', budget())
+    expect(result.status).toBe('partial')
+    expect(result.volume).toBeGreaterThan(5.95*Math.PI)
+    expect(result.volume).toBeLessThan(6*Math.PI)
+    expect(result.sections.some(section => section.to <= 1)).toBe(true)
+    expect(result.sections.some(section => section.from >= 2)).toBe(true)
+    expect(result.sections.every(section => section.to <= 1 || section.from >= 2)).toBe(true)
+  })
+
+  it('preserves real zero and reports budget exhaustion instead of false convergence', () => {
+    for (const axis of ['x', 'y'] as const) {
+      const flat = (t: number) => ({ x: t, y: 0, z: 0 })
+      const vertical = (t: number) => ({ x: 1, y: t, z: 0 })
+      for (const profile of [flat, vertical]) {
+        const result = revolutionVolume(profile, 0, 1, axis, budget())
+        expect(result).toMatchObject({ volume: 0, signed: 0, status: 'ordinary', converged: true })
+      }
+      const bounded = revolutionVolume(lineProfile, 0, 1, axis, budget(20))
+      expect(bounded).toMatchObject({ evaluations: 20, status: 'unresolved', converged: false, sections: [] })
+      expect(bounded.volume).toBeNaN()
+    }
+  })
+
+  it('keeps an ordinary smooth radius measurable', () => {
+    const result = revolutionVolume(t => ({ x: t, y: Math.sin(Math.PI*t), z: 0 }), 0, 1, 'x', budget())
+    expect(result.status).toBe('ordinary')
+    expect(result.volume).toBeCloseTo(Math.PI/2, 5)
+  })
+
   it('refuses a profile that folds back along the axis instead of counting overlap twice', () => {
     // (t, t²) from t = -1 to 1 folds back: the solid would sweep the same region twice.
     const fold = (t: number): ProfilePoint => ({ x: t * t, y: t, z: 0 })

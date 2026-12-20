@@ -466,6 +466,81 @@ describe('constructions (M8.U5.2)', () => {
     }
   })
 
+  function revolveExpression(x: string, y: string, min: number, max: number, axis: 'x' | 'y') {
+    const interval = { min, max }
+    const curve: SceneObject = {
+      kind: 'curve', id: 'obj_revolve', x, y, z: '0', tRange: interval,
+      samples: 80, style, visible: true,
+    }
+    const built = buildScene(withObject(curve, [
+      { id: 'con_rev', kind: 'revolution', curveId: curve.id, interval, axis, visible: true },
+    ]))
+    const readout = built.constructionReadouts[0]
+    const mesh = built.scene.objects.find(object => object.id === 'con:con_rev:solid')
+    return { readout, mesh: mesh?.kind === 'surface' ? mesh : undefined }
+  }
+
+  function checkClosedSolid(mesh: NonNullable<ReturnType<typeof revolveExpression>['mesh']>, volume: number) {
+    const counts = new Map<string, number>()
+    let signedVolume = 0
+    for (let i = 0; i < mesh.indices.length; i += 3) {
+      const ids = [...mesh.indices.slice(i, i + 3)]
+      expect(new Set(ids).size).toBe(3)
+      for (let edge = 0; edge < 3; edge += 1) {
+        const [a, b] = [ids[edge], ids[(edge + 1) % 3]].sort((a, b) => a - b)
+        const key = a + ':' + b
+        counts.set(key, (counts.get(key) ?? 0) + 1)
+      }
+      const [a, b, c] = ids.map(id => [...mesh.positions.slice(id * 3, id * 3 + 3)])
+      signedVolume += (a[0] * (b[1] * c[2] - b[2] * c[1]) +
+                       a[1] * (b[2] * c[0] - b[0] * c[2]) +
+                       a[2] * (b[0] * c[1] - b[1] * c[0])) / 6
+    }
+    expect([...counts.values()].every(count => count === 2)).toBe(true)
+    expect(signedVolume / volume).toBeGreaterThan(.99)
+    expect(signedVolume / volume).toBeLessThan(1.01)
+  }
+
+  it.each([
+    ['1', -1, 1, 0, 1, Math.PI, '3.1416'],
+    ['1', 0, 1, 0, 1, Math.PI, '3.1416'],
+    ['1', 1, 2, 0, 1, 3*Math.PI, '9.4248'],
+    ['-1', -2, -1, -1, 0, 3*Math.PI, '9.4248'],
+    ['2+t', -1, 1, 0, 3, 8*Math.PI/3, '8.3776'],
+    ['4-t', -1, 2, 0, 5, 12*Math.PI, '37.699'],
+    ['t', -1, 1, -1, 1, 4*Math.PI/3, '4.1888'],
+  ] as const)('draws the physical y-axis solid for y=%s on [%s,%s]', (y, min, max, low, high, volume, label) => {
+    const { readout, mesh } = revolveExpression('t', y, min, max, 'y')
+    expect(readout).toMatchObject({ tone: 'ok', text: expect.stringContaining(label) })
+    expect(mesh).toBeDefined()
+    if (!mesh) return
+    const axial = [...mesh.positions].filter((_, i) => i % 3 === 1)
+    expect(Math.min(...axial)).toBeCloseTo(low)
+    expect(Math.max(...axial)).toBeCloseTo(high)
+    checkClosedSolid(mesh, volume)
+  })
+
+  it('closes the x-axis cylinder with opposite outward disk orientations', () => {
+    const { mesh } = revolveExpression('1-t', '-2', 0, 1, 'x')
+    expect(mesh).toBeDefined()
+    if (mesh) checkClosedSolid(mesh, 4*Math.PI)
+  })
+
+  it.each([
+    ['sin(192*pi*t)', Math.PI/2],
+    ['1+.5*cos(384*pi*t)', 9*Math.PI/8],
+  ] as const)('does not falsely settle the audited x-axis radius %s', (y, exact) => {
+    const { readout, mesh } = revolveExpression('t', y, 0, 1, 'x')
+    if (readout.tone === 'ok') {
+      expect(Number(readout.text.split('≈').at(-1))).toBeCloseTo(exact, 4)
+      expect(mesh).toBeDefined()
+    } else {
+      expect(readout.detail).toMatch(/insufficient resolution/i)
+      expect(readout.text).not.toContain('≈')
+      expect(mesh).toBeUndefined()
+    }
+  })
+
   it('reports the tangent plane and partial derivatives of z=x²+y² at (1,1)', () => {
     const built = buildScene(
       withObject(surface({ expression: 'x^2 + y^2' }), [
