@@ -25,6 +25,11 @@ export interface GraphHistoryEntry {
   after: AnyGraphSpec | null
   /** Shown in the control's title, so an undo says what it will undo. */
   label: string
+  /** Proof of the last accepted delete, scoped to its room lifetime. */
+  deletionOperationId?: string
+  /** A destructive replay must not erase marks changed since restoration. */
+  restoredAnnotationRevision?: number
+  restoredGraphObjectRevision?: number
 }
 
 export interface GraphHistory {
@@ -35,8 +40,8 @@ export interface GraphHistory {
 /** What applying an undo/redo should do. Applied by the caller, not here. */
 export type GraphHistoryAction =
   | { type: 'update'; graphId: string; spec: AnyGraphSpec }
-  | { type: 'create'; graphId: string; spec: AnyGraphSpec }
-  | { type: 'delete'; graphId: string }
+  | { type: 'create'; graphId: string; spec: AnyGraphSpec; deletionOperationId?: string }
+  | { type: 'delete'; graphId: string; restoredAnnotationRevision?: number; restoredGraphObjectRevision?: number }
 
 export const EMPTY_HISTORY: GraphHistory = { past: [], future: [] }
 
@@ -83,9 +88,13 @@ export function recordEntry(
   }
 }
 
-export function undo(
-  history: GraphHistory,
-): { history: GraphHistory; action: GraphHistoryAction; label: string } | null {
+export interface GraphHistoryReplay {
+  history: GraphHistory
+  action: GraphHistoryAction
+  label: string
+}
+
+export function undo(history: GraphHistory): GraphHistoryReplay | null {
   const entry = history.past[history.past.length - 1]
   if (!entry) return null
   return {
@@ -98,9 +107,7 @@ export function undo(
   }
 }
 
-export function redo(
-  history: GraphHistory,
-): { history: GraphHistory; action: GraphHistoryAction; label: string } | null {
+export function redo(history: GraphHistory): GraphHistoryReplay | null {
   const entry = history.future[history.future.length - 1]
   if (!entry) return null
   return {
@@ -111,6 +118,17 @@ export function redo(
     action: actionFor(entry, 'after'),
     label: entry.label,
   }
+}
+
+/** Update only the entry moved by this confirmed replay, never older edits. */
+export function confirmHistoryReplay(
+  replay: GraphHistoryReplay, direction: 'undo' | 'redo',
+  receipt: Pick<GraphHistoryEntry, 'deletionOperationId' | 'restoredAnnotationRevision' | 'restoredGraphObjectRevision'>,
+): GraphHistory {
+  const key = direction === 'undo' ? 'future' : 'past'
+  const entries = replay.history[key]
+  const entry = entries[entries.length - 1]
+  return { ...replay.history, [key]: [...entries.slice(0, -1), { ...entry, ...receipt }] }
 }
 
 /**
@@ -146,10 +164,19 @@ function actionFor(
     // Recreate through the normal authorized path, not an update of a missing id.
     const other = direction === 'before' ? entry.after : entry.before
     return other === null
-      ? { type: 'create', graphId: entry.graphId, spec: target }
+      ? {
+          type: 'create', graphId: entry.graphId, spec: target,
+          ...(entry.deletionOperationId ? { deletionOperationId: entry.deletionOperationId } : {}),
+        }
       : { type: 'update', graphId: entry.graphId, spec: target }
   }
-  return { type: 'delete', graphId: entry.graphId }
+  return {
+    type: 'delete', graphId: entry.graphId,
+    ...(entry.restoredAnnotationRevision === undefined ? {} : {
+      restoredAnnotationRevision: entry.restoredAnnotationRevision,
+      restoredGraphObjectRevision: entry.restoredGraphObjectRevision,
+    }),
+  }
 }
 
 /**

@@ -2334,16 +2334,11 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     user_id,
                 )
                 if checked is None or not can_member_write(checked.room, checked.member):
-                    await websocket.send_json(
-                        {
-                            "type": "ERROR",
-                            "roomId": room_code,
-                            "senderId": "server",
-                            "payload": {
-                                "code": "FORBIDDEN_WRITE",
-                                "message": "Write permission is required to add graphs.",
-                            },
-                        }
+                    _, operation_id = _parse_operation_id(payload)
+                    await _reject_event(
+                        websocket, room_code, code="FORBIDDEN_WRITE",
+                        message="Write permission is required to add graphs.", event="GRAPH_CREATED",
+                        user_id=user_id, room_id=canonical_room_id, operation_id=operation_id,
                     )
                     continue
 
@@ -2370,7 +2365,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
                 spec = graph_model(raw_graph)
-                restore = bool(payload.get("restore"))
+                restore = payload.get("restore") is True
+                restore_deletion_id = payload.get("restoreDeletionId")
                 op_valid, operation_id = _parse_operation_id(payload)
                 if not op_valid:
                     await _reject_event(
@@ -2385,7 +2381,9 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
                 digest = _lifecycle_digest(
-                    "GRAPH_CREATED", {"graph": raw_graph, "restore": restore}
+                    "GRAPH_CREATED", {
+                        "graph": raw_graph, "restore": restore, "restoreDeletionId": restore_deletion_id,
+                    }
                 )
                 if operation_id is not None:
                     prior = room_manager.object_operation(
@@ -2406,7 +2404,27 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             )
                             continue
                         stored = room_manager.find_graph(canonical_room_id, spec.id)
+                        if restore and stored is None:
+                            await _reject_event(
+                                websocket, room_code, code="GRAPH_HISTORY_EXPIRED",
+                                message="That restored graph was deleted again.", event="GRAPH_CREATED",
+                                user_id=user_id, room_id=canonical_room_id, graph_id=spec.id,
+                                operation_id=operation_id,
+                            )
+                            continue
                         ack_graph = stored if stored is not None else prior["result"]["graph"]
+                        restore_fields = {}
+                        if restore:
+                            restore_fields = {
+                                "restoredAnnotations": [
+                                    mark for mark in room_manager.get_graph_annotations(canonical_room_id)
+                                    if mark["graphId"] == spec.id
+                                ],
+                                # Guard Redo from newer graph/mark edits even when its
+                                # originating acknowledgement was lost and retried.
+                                "graphAnnotationRevision": prior["result"]["graphAnnotationRevision"],
+                                "restoredGraphObjectRevision": prior["result"]["graph"]["meta"]["revision"],
+                            }
                         await websocket.send_json(
                             {
                                 "type": "GRAPH_CREATED",
@@ -2414,6 +2432,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                                 "senderId": user_id,
                                 "payload": {
                                     "graph": ack_graph,
+                                    **restore_fields,
                                     "graphRevision": room_manager.get_graph_revision(
                                         canonical_room_id
                                     ),
@@ -2468,6 +2487,22 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         )
                         continue
 
+                receipt = None
+                if restore:
+                    receipt = room_manager.deleted_graph_contents(canonical_room_id, spec.id)
+                    if (
+                        not room_manager.graph_was_deleted(canonical_room_id, spec.id)
+                        or receipt is None
+                        or receipt["operationId"] != restore_deletion_id
+                    ):
+                        await _reject_event(
+                            websocket, room_code, code="GRAPH_HISTORY_EXPIRED",
+                            message="This graph change can no longer be undone. The board was not changed.",
+                            event="GRAPH_CREATED", user_id=user_id, room_id=canonical_room_id,
+                            graph_id=spec.id, operation_id=operation_id,
+                        )
+                        continue
+
                 if (
                     len(room_manager.get_graphs(canonical_room_id))
                     >= limits.GRAPH_MAX_PER_LESSON
@@ -2499,9 +2534,38 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         revision=1,
                     ),
                 )
+                restored_marks = []
+                if receipt is not None:
+                    graph_before = receipt["graph"]
+                    graph_meta = graph_before["meta"]
+                    # Do not take old content or authorship from the client.
+                    canonical = {
+                        **graph_before,
+                        "meta": {
+                            **graph_meta, "revision": int(graph_meta["revision"]) + 2,
+                            "updatedBy": user_id, "updatedAt": now,
+                        },
+                    }
+                    restored_marks = [
+                        {**mark, "revision": int(mark.get("revision") or 0) + 1}
+                        for mark in receipt["marks"]
+                    ]
+                    existing_marks = room_manager.get_graph_annotations(canonical_room_id)
+                    existing_ids = {mark["id"] for mark in existing_marks}
+                    if (
+                        len(existing_marks) + len(restored_marks) > limits.GRAPH_ANNOTATION_MAX_PER_ROOM
+                        or any(mark["id"] in existing_ids for mark in restored_marks)
+                    ):
+                        await _reject_event(
+                            websocket, room_code, code="GRAPH_HISTORY_MARK_CONFLICT",
+                            message="This graph and its marks cannot be restored together. The board was not changed.",
+                            event="GRAPH_CREATED", user_id=user_id, room_id=canonical_room_id,
+                            graph_id=spec.id, operation_id=operation_id,
+                        )
+                        continue
                 if (
                     room_manager.projected_state_bytes(
-                        canonical_room_id, extra_graph=canonical
+                        canonical_room_id, extra_graph=canonical, restored_annotations=restored_marks,
                     )
                     > limits.ROOM_SNAPSHOT_MAX_BYTES
                 ):
@@ -2519,19 +2583,23 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
-                if restore:
-                    # Lifted only now, after every check that can refuse the
-                    # restore: a refused restore must not leave the id
-                    # resurrectable by a stale tab.
-                    room_manager.forget_graph_deletion(canonical_room_id, spec.id)
-
-                graph_revision = room_manager.put_graph(
-                    canonical_room_id, canonical, created=True
-                )
+                restore_fields = {}
+                if receipt is not None:
+                    graph_revision, annotation_revision = room_manager.restore_deleted_graph(
+                        canonical_room_id, canonical, restored_marks,
+                    )
+                    restore_fields = {
+                        "restoredAnnotations": restored_marks,
+                        "graphAnnotationRevision": annotation_revision,
+                        "restoredGraphObjectRevision": canonical["meta"]["revision"],
+                    }
+                else:
+                    graph_revision = room_manager.put_graph(canonical_room_id, canonical, created=True)
                 room_manager.forget_graph_operations(canonical_room_id, spec.id)
                 ack_payload: dict[str, Any] = {
                     "graph": canonical,
                     "graphRevision": graph_revision,
+                    **restore_fields,
                     "acknowledged": True,
                 }
                 if operation_id is not None:
@@ -2544,6 +2612,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         result={
                             "graph": canonical,
                             "graphRevision": graph_revision,
+                            "graphAnnotationRevision": restore_fields.get("graphAnnotationRevision"),
                         },
                     )
                     ack_payload["operationId"] = operation_id
@@ -2564,6 +2633,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         "payload": {
                             "graph": canonical,
                             "graphRevision": graph_revision,
+                            **restore_fields,
                         },
                     },
                     exclude_websocket=websocket,
@@ -2812,16 +2882,11 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     user_id,
                 )
                 if checked is None or not can_member_write(checked.room, checked.member):
-                    await websocket.send_json(
-                        {
-                            "type": "ERROR",
-                            "roomId": room_code,
-                            "senderId": "server",
-                            "payload": {
-                                "code": "FORBIDDEN_WRITE",
-                                "message": "Write permission is required to delete graphs.",
-                            },
-                        }
+                    _, operation_id = _parse_operation_id(payload)
+                    await _reject_event(
+                        websocket, room_code, code="FORBIDDEN_WRITE",
+                        message="Write permission is required to delete graphs.", event="GRAPH_DELETED",
+                        user_id=user_id, room_id=canonical_room_id, operation_id=operation_id,
                     )
                     continue
 
@@ -2868,9 +2933,13 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         operation_id=None,
                     )
                     continue
+                annotation_guard = payload.get("baseGraphAnnotationRevision")
                 digest = _lifecycle_digest(
                     "GRAPH_DELETED",
-                    {"graphId": graph_id, "baseRevision": base_revision},
+                    {
+                        "graphId": graph_id, "baseRevision": base_revision,
+                        "baseGraphAnnotationRevision": annotation_guard,
+                    },
                 )
                 if operation_id is not None:
                     prior = room_manager.object_operation(
@@ -2969,6 +3038,19 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                if annotation_guard is not None and (
+                    type(annotation_guard) is not int
+                    or annotation_guard != room_manager.get_graph_annotation_revision(canonical_room_id)
+                ):
+                    await _reject_event(
+                        websocket, room_code, code="GRAPH_HISTORY_MARK_CONFLICT",
+                        message="Graph marks changed since Undo, so Redo did not delete the graph. Review the board before deleting it again.",
+                        event="GRAPH_DELETED", user_id=user_id, room_id=canonical_room_id,
+                        graph_id=graph_id, operation_id=operation_id,
+                    )
+                    continue
+
+                room_manager.remember_deleted_graph_contents(canonical_room_id, stored, operation_id)
                 graph_revision = room_manager.delete_graph(
                     canonical_room_id, graph_id, actor_id=user_id
                 )

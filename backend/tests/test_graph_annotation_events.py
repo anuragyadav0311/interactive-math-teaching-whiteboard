@@ -633,3 +633,75 @@ def test_annotation_command_operation_id_replays_ack_and_rejects_reuse(
         snapshot = _snapshot(host)
         assert len(snapshot["graphAnnotations"]) == 1
         assert snapshot["graphAnnotationRevision"] == revision
+
+
+def test_delete_restore_receipt_keeps_only_canonical_graph_marks(client: TestClient) -> None:
+    owner, room, student = _setup(client)
+    code = room["room_code"]
+    graph = graph_spec()
+    keep = annotation(graph["id"], schemaVersion=2, coordinateSpace="graph-data", kind="text", text="saved", points=[[0, 0]])
+    discard = annotation(graph["id"], schemaVersion=2, coordinateSpace="graph-data")
+    with (
+        room_socket(client, code, owner["access_token"]) as host,
+        room_socket(client, code, student["access_token"]) as peer,
+    ):
+        lease = _receive_until_type(host, "BOARD_SNAPSHOT")["payload"]["annotationLease"]
+        _receive_until_type(peer, "BOARD_SNAPSHOT")
+        host.send_json({"type": "GRAPH_CREATED", "payload": {"graph": graph}})
+        _receive_until_type(host, "GRAPH_CREATED")
+        _receive_until_type(peer, "GRAPH_CREATED")
+
+        def mark_command(sequence, action, mark, base, draft=None):
+            host.send_json({"type": "GRAPH_ANNOTATION_COMMAND", "payload": {
+                "lease": lease, "sequence": sequence, "action": action, "baseRevision": base,
+                "annotationId": mark["id"], "annotation": draft,
+            }})
+            return _snapshot(host)["graphAnnotations"]
+
+        mark_command(1, "create", keep, 0, keep)
+        mark_command(2, "create", discard, 0, discard)
+        mark_command(3, "remove", discard, 1)
+        saved = mark_command(4, "edit", keep, 1, {**keep, "text": "edited", "color": "#dc2626"})
+        assert len(saved) == 1 and saved[0]["text"] == "edited"
+
+        host.send_json({"type": "GRAPH_DELETED", "payload": {
+            "graphId": graph["id"], "baseRevision": 1, "operationId": "marked-delete",
+        }})
+        assert _receive_until_type(host, "GRAPH_DELETED")["payload"]["acknowledged"] is True
+        _receive_until_type(peer, "GRAPH_DELETED")
+        blank = _snapshot(peer)
+        assert blank["graphs"] == blank["graphAnnotations"] == []
+
+        host.send_json({"type": "GRAPH_CREATED", "payload": {
+            "graph": graph, "restore": True, "restoreDeletionId": "marked-delete",
+            "operationId": "marked-undo",
+        }})
+        ack = _receive_until_type(host, "GRAPH_CREATED")["payload"]
+        other = _receive_until_type(peer, "GRAPH_CREATED")["payload"]
+        marks = ack["restoredAnnotations"]
+        assert len(marks) == 1
+        assert marks[0] == {**saved[0], "revision": saved[0]["revision"] + 1}
+        assert other["restoredAnnotations"] == marks
+        assert _snapshot(peer)["graphAnnotations"] == marks
+        assert ack["graph"]["meta"]["revision"] == 3
+
+        # Ordinary mark edit after Undo: Redo cannot silently discard that edit.
+        edited = mark_command(5, "edit", keep, marks[0]["revision"], {**keep, "text": "newer"})
+        # Retry a lost acknowledgement by replaying the same normal Undo.
+        host.send_json({"type": "GRAPH_CREATED", "payload": {
+            "graph": graph, "restore": True, "restoreDeletionId": "marked-delete",
+            "operationId": "marked-undo",
+        }})
+        retried = _receive_until_type(host, "GRAPH_CREATED")["payload"]
+        assert retried["duplicate"] is True and retried["restoredAnnotations"] == edited
+        assert retried["graphAnnotationRevision"] == ack["graphAnnotationRevision"]
+        assert retried["restoredGraphObjectRevision"] == ack["graph"]["meta"]["revision"]
+        host.send_json({"type": "GRAPH_DELETED", "payload": {
+            "graphId": graph["id"], "baseRevision": 3, "operationId": "marked-redo",
+            "baseGraphAnnotationRevision": ack["graphAnnotationRevision"],
+        }})
+        assert _receive_until_type(host, "ERROR")["payload"]["code"] == "GRAPH_HISTORY_MARK_CONFLICT"
+        unchanged = _snapshot(peer)
+        assert unchanged["graphs"] == [ack["graph"]]
+        assert unchanged["graphAnnotations"] == edited
+        assert edited[0]["text"] == "newer"

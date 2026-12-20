@@ -431,3 +431,5 @@ The [second S9 audit](closure/m8-s9-ultra-audit.md) keeps **NO-GO**. S9-01 is no
 | S9-U-02 | Revolution refinement reports a confidently wrong volume for smooth periodic radii | Signed oscillation and strictly positive ripple must settle correctly or say unresolved. |
 | S9-U-03 | Y-axis cylinder mesh is flat although its readout reports positive volume | Verify baseline and upper face, outer/inner boundaries and nonzero occupied height against the formula. |
 | S9-U-04 | Always-separated surfaces described as changing order | Distinguish negative difference everywhere from a real sign change; verify both explanations. |
+
+**S9-01 repair:** [Confirmed locally in the built-product browser gate](closure/m8-s9-repair-01-graph-history.md). Hosted verification is pending publication; the overall pre-M9 verdict remains NO-GO. The report also records a separate warm production reload issue.

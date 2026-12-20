@@ -114,6 +114,7 @@ import {
   canRedo as canRedoGraph,
   canUndo as canUndoGraph,
   clearHistory,
+  confirmHistoryReplay,
   dropGraphHistory,
   EMPTY_HISTORY,
   recordEntry,
@@ -214,6 +215,9 @@ type PendingGraphAck = {
   /** Which lifecycle frame this is: retransmit the same frame with the same id. */
   kind: 'update' | 'create' | 'delete'
   restore?: boolean
+  restoreDeletionId?: string
+  baseGraphAnnotationRevision?: number
+  commitHistory?: (operationId: string, annotationRevision?: number, graphObjectRevision?: number) => void
   /** One retransmission only: a second timeout is a real failure, not jitter. */
   retransmitted: boolean
 }
@@ -222,7 +226,7 @@ type GraphAckDeps = {
   pending: { current: Map<string, PendingGraphAck> }
   send: (entry: PendingGraphAck) => void
   /** Give up an unconfirmed optimistic revision claim for one graph. */
-  onUnconfirmed: (graphId: string, baseRevision: number, claim: number) => void
+  onUnconfirmed: (entry: PendingGraphAck) => void
 }
 
 /**
@@ -247,7 +251,7 @@ function expireGraphAck(operationId: string, deps: GraphAckDeps) {
     return
   }
   deps.pending.current.delete(operationId)
-  deps.onUnconfirmed(entry.graphId, entry.baseRevision, entry.claim)
+  deps.onUnconfirmed(entry)
 }
 
 /**
@@ -266,6 +270,9 @@ function trackGraphAck(
     claim: number
     kind?: 'update' | 'create' | 'delete'
     restore?: boolean
+    restoreDeletionId?: string
+    baseGraphAnnotationRevision?: number
+    commitHistory?: PendingGraphAck['commitHistory']
   },
   deps: GraphAckDeps,
 ) {
@@ -299,6 +306,9 @@ function trackGraphAck(
     claim: entry.claim,
     kind: entry.kind ?? 'update',
     restore: entry.restore,
+    restoreDeletionId: entry.restoreDeletionId,
+    baseGraphAnnotationRevision: entry.baseGraphAnnotationRevision,
+    commitHistory: entry.commitHistory,
     retransmitted: false,
   })
 }
@@ -592,6 +602,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * stays in the graph list untouched) to make room for the newest.
    */
   const pendingGraphAcksRef = useRef<Map<string, PendingGraphAck>>(new Map())
+  const graphLifecycleRevisions = useRef(new Map<string, number>())
+  const graphLifecycleClearRevision = useRef(-1)
 
   /**
    * Graphs whose last local write the server refused as stale. Kept until the
@@ -1231,7 +1243,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * dropping in-flight local saves and stale recovery drafts.
    */
   const applyClearedCollaborationState = useCallback(
-    (revision: number, lessonRevision?: number | null) => {
+    (revision: number, lessonRevision?: number | null, graphRevision?: number) => {
+      if (graphRevision !== undefined) graphLifecycleClearRevision.current = graphRevision
       const api = excalidrawApiRef.current
       equationsRef.current = []
       graphsRef.current = []
@@ -1572,6 +1585,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             // id is tombstoned any more, and no write from the old epoch can
             // still be acknowledged.
             roomEpochRef.current = epoch
+            graphLifecycleRevisions.current.clear()
+            graphLifecycleClearRevision.current = -1
+            if (knownEarlierEpoch !== null) {
+              graphHistoryRef.current = clearHistory()
+              syncGraphHistoryView()
+            }
             publishedGraphIdsRef.current = new Set()
             publishedAnnotationIdsRef.current = new Set()
             deletedGraphIdsRef.current = new Set()
@@ -1641,7 +1660,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               : typeof event.payload?.version === 'number'
                 ? event.payload.version
                 : -1
-          applyClearedCollaborationState(revision, event.payload.lessonRevision)
+          applyClearedCollaborationState(revision, event.payload.lessonRevision, event.payload.graphRevision)
           notify('The host cleared the board.', 'recovered')
           return
         }
@@ -1685,7 +1704,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                   new Error('The room rejected the clear. Nothing was removed.'),
                 )
               } else {
-                applyClearedCollaborationState(revision, event.payload.lessonRevision)
+                applyClearedCollaborationState(revision, event.payload.lessonRevision, event.payload.graphRevision)
                 pending.resolve()
               }
             }
@@ -1859,28 +1878,48 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
-        if (event.type === 'GRAPH_CREATED' || event.type === 'GRAPH_UPDATED') {
-          // `applyServerGraph` refuses an older revision, so a snapshot that
-          // races a local edit cannot roll it back.
-          if (
-            event.type === 'GRAPH_CREATED' &&
-            event.payload.acknowledged &&
-            typeof event.payload.operationId === 'string'
-          ) {
-            const pending = pendingGraphAcksRef.current.get(
-              event.payload.operationId,
-            )
-            if (pending) {
-              window.clearTimeout(pending.timer)
-              pendingGraphAcksRef.current.delete(event.payload.operationId)
-            }
+        if (event.type === 'GRAPH_CREATED') {
+          const { graph, operationId, graphRevision, acknowledged, restoredAnnotations } = event.payload
+          const pending = takeGraphAck(acknowledged ? operationId : undefined)
+          if (!acceptGraphLifecycleRevision(graph.id, graphRevision)) return
+          // Normal create acknowledgements are our own writes, not competing
+          // edits. Never discard the local delete/redo entry on our own receipt.
+          if (!pending) adoptServerGraph(graph)
+          else {
+            setGraphs((prev) => applyServerGraph(prev, graph))
+            lastCommittedGraphRef.current.set(graph.id, graph)
+            lastServerGraphRef.current.set(graph.id, graph)
           }
+          if (restoredAnnotations) {
+            deletedGraphIdsRef.current.delete(graph.id)
+            deletedAnnotationTargets.current.delete(graph.id)
+            publishedGraphIdsRef.current.add(graph.id)
+            let marks = graphAnnotationsRef.current
+            for (const mark of restoredAnnotations) {
+              const revision = mark.revision ?? 0
+              if ((annotationVersions.current.get(mark.id) ?? -1) > revision) continue
+              annotationVersions.current.set(mark.id, revision)
+              publishedAnnotationIdsRef.current.add(mark.id)
+              marks = upsertAnnotation(marks, mark)
+            }
+            graphsRef.current = applyServerGraph(graphsRef.current, graph)
+            adoptAnnotations(marks)
+          }
+          if (operationId) pending?.commitHistory?.(
+            operationId, event.payload.graphAnnotationRevision, event.payload.restoredGraphObjectRevision,
+          )
+          return
+        }
+
+        if (event.type === 'GRAPH_UPDATED') {
           adoptServerGraph(event.payload.graph)
           return
         }
 
         if (event.type === 'GRAPH_DELETED') {
-          const { graphId, acknowledged, operationId } = event.payload
+          const { graphId, acknowledged, operationId, graphRevision } = event.payload
+          const pending = takeGraphAck(acknowledged ? operationId : undefined)
+          if (!acceptGraphLifecycleRevision(graphId, graphRevision)) return
           setHighlightMap((current) => Object.fromEntries(Object.entries(current).flatMap(([ownerId, layer]) => {
             const strokes = layer.strokes.filter((stroke) => stroke.graphId !== graphId).map((stroke) =>
               stroke.aboveGraphs ? { ...stroke, aboveGraphs: stroke.aboveGraphs.filter((entry) => entry.graphId !== graphId) } : stroke)
@@ -1891,23 +1930,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           deletedGraphIdsRef.current.add(graphId)
           lastServerGraphRef.current.delete(graphId)
           sentWritesRef.current.delete(graphId)
-          // The origin already applied the graph edit and must keep its undo entry.
-          // Every client clears the marks only after the server confirms the cascade.
+          // Causal commit: persist the graph and marks as a single accepted
+          // board change. No optimistic empty graph layer before confirmation.
+          graphsRef.current = removeGraph(graphsRef.current, graphId)
+          setGraphs((prev) => removeGraph(prev, graphId))
           adoptAnnotations(removeAnnotationsForGraph(graphAnnotationsRef.current, graphId))
           publishedGraphIdsRef.current.delete(graphId)
-          if (!acknowledged) {
-            setGraphs((prev) => removeGraph(prev, graphId))
+          lastCommittedGraphRef.current.delete(graphId)
+          setSelectedGraphId((current) => (current === graphId ? null : current))
+          if (!pending) {
             graphHistoryRef.current = dropGraphHistory(graphHistoryRef.current, graphId)
-            lastCommittedGraphRef.current.delete(graphId)
             syncGraphHistoryView()
-            setSelectedGraphId((current) => (current === graphId ? null : current))
-          }
-          if (typeof operationId === 'string') {
-            const pending = pendingGraphAcksRef.current.get(operationId)
-            if (pending) {
-              window.clearTimeout(pending.timer)
-              pendingGraphAcksRef.current.delete(operationId)
-            }
+          } else if (operationId) {
+            pending.commitHistory?.(operationId, undefined)
           }
           deletedAnnotationTargets.current.add(graphId)
           annotationHistory.current.removeGraph(graphId)
@@ -2816,6 +2851,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           entry.spec,
           entry.restore ?? false,
           entry.operationId,
+          entry.restoreDeletionId,
         )
         return
       }
@@ -2824,6 +2860,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           entry.graphId,
           entry.baseRevision,
           entry.operationId,
+          entry.baseGraphAnnotationRevision,
         )
         return
       }
@@ -2833,7 +2870,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         entry.operationId,
       )
     },
-    onUnconfirmed: (graphId, baseRevision, claim) => {
+    onUnconfirmed: ({ graphId, baseRevision, claim, commitHistory }) => {
+      if (commitHistory) {
+        notify('The room did not confirm the graph history change. Reconnect to check the board before trying again.', 'status', 'graph-unconfirmed')
+        wsClientRef.current?.requestSnapshot()
+        return
+      }
       const known = lastServerGraphRef.current.get(graphId)
       if (known && isGraphSpec(known) && graphRevisionOf(known) === claim + 1) {
         // The optimistic claim was never confirmed. Put the known revision back
@@ -2920,12 +2962,41 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     wsClientRef.current?.sendGraphUpdated(next, baseRevision, operationId)
   }
 
+  function takeGraphAck(operationId: string | undefined) {
+    if (!operationId) return undefined
+    const pending = pendingGraphAcksRef.current.get(operationId)
+    if (pending) {
+      window.clearTimeout(pending.timer)
+      pendingGraphAcksRef.current.delete(operationId)
+    }
+    return pending
+  }
+
+  function acceptGraphLifecycleRevision(graphId: string, revision: number) {
+    const seen = graphLifecycleRevisions.current
+    if (graphLifecycleClearRevision.current >= revision || (seen.get(graphId) ?? -1) >= revision) return false
+    seen.delete(graphId)
+    seen.set(graphId, revision)
+    // Keep enough recent lifetime events to suppress delayed duplicates
+    // without retaining every graph deleted in a long-running classroom.
+    if (seen.size > 256) {
+      const oldest = seen.keys().next().value
+      if (oldest !== undefined) seen.delete(oldest)
+    }
+    return true
+  }
+
+  const hasPendingGraphHistory = () =>
+    Array.from(pendingGraphAcksRef.current.values()).some((entry) => entry.commitHistory !== undefined)
+
   const sendTrackedGraphCreated = (
     spec: GraphSpec | Scene3DSpec,
-    restore = false,
+    restoreDeletionId?: string,
+    commitHistory?: PendingGraphAck['commitHistory'],
   ) => {
     const operationId = crypto.randomUUID()
     const revision = Math.max(1, graphRevisionOf(spec))
+    const restore = restoreDeletionId !== undefined
     trackGraphAck(
       operationId,
       {
@@ -2935,26 +3006,35 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         claim: revision,
         kind: 'create',
         restore,
+        restoreDeletionId,
+        commitHistory,
       },
       graphAckDepsRef.current,
     )
-    wsClientRef.current?.sendGraphCreated(spec, restore, operationId)
+    wsClientRef.current?.sendGraphCreated(spec, restore, operationId, restoreDeletionId)
   }
 
-  const sendTrackedGraphDeleted = (graphId: string, baseRevision: number) => {
+  const sendTrackedGraphDeleted = (
+    spec: GraphSpec | Scene3DSpec,
+    baseRevision: number,
+    commitHistory: NonNullable<PendingGraphAck['commitHistory']>,
+    baseGraphAnnotationRevision?: number,
+  ) => {
     const operationId = crypto.randomUUID()
     trackGraphAck(
       operationId,
       {
-        graphId,
-        spec: lastServerGraphRef.current.get(graphId) as GraphSpec | Scene3DSpec,
+        graphId: spec.id,
+        spec,
         baseRevision,
         claim: baseRevision + 1,
         kind: 'delete',
+        commitHistory,
+        baseGraphAnnotationRevision,
       },
       graphAckDepsRef.current,
     )
-    wsClientRef.current?.sendGraphDeleted(graphId, baseRevision, operationId)
+    wsClientRef.current?.sendGraphDeleted(spec.id, baseRevision, operationId, baseGraphAnnotationRevision)
   }
 
   /**
@@ -3062,31 +3142,48 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     [],
   )
 
-  const handleUndoGraph = () => {
-    if (!canEditGraphObjects) return
+  const replayGraphHistory = (direction: 'undo' | 'redo') => {
+    if (!canEditGraphObjects || hasPendingGraphHistory()) return
     flushAllCoalescedGraphWrites()
-    const result = undoGraph(graphHistoryRef.current)
+    const prior = graphHistoryRef.current
+    const result = direction === 'undo' ? undoGraph(prior) : redoGraph(prior)
     if (!result) return
+    const { action } = result
+    if (isAuthenticated && action.type !== 'update') {
+      const accept: NonNullable<PendingGraphAck['commitHistory']> = (operationId, annotationRevision, graphObjectRevision) => {
+        graphHistoryRef.current = graphHistoryRef.current === prior
+          ? confirmHistoryReplay(result, direction, action.type === 'delete'
+            ? { deletionOperationId: operationId, restoredAnnotationRevision: undefined, restoredGraphObjectRevision: undefined }
+            : { restoredAnnotationRevision: annotationRevision, restoredGraphObjectRevision: graphObjectRevision })
+          : dropGraphHistory(graphHistoryRef.current, action.graphId)
+        syncGraphHistoryView()
+      }
+      if (action.type === 'create') {
+        if (!action.deletionOperationId ||
+            (!isGraphSpec(action.spec) && !isScene3DSpec(action.spec))) {
+          notify('This graph change is no longer available to undo. The board was not changed.', 'rejected')
+          return
+        }
+        sendTrackedGraphCreated(action.spec, action.deletionOperationId, accept)
+      } else {
+        const current = anyGraphById(action.graphId)
+        if (!current || (!isGraphSpec(current) && !isScene3DSpec(current))) return
+        sendTrackedGraphDeleted(
+          current, action.restoredGraphObjectRevision ?? graphRevisionOf(current),
+          accept, action.restoredAnnotationRevision,
+        )
+      }
+      return
+    }
     graphHistoryRef.current = result.history
     syncGraphHistoryView()
-    applyGraphHistoryAction(result.action)
+    applyGraphHistoryAction(action)
   }
 
-  const handleRedoGraph = () => {
-    if (!canEditGraphObjects) return
-    flushAllCoalescedGraphWrites()
-    const result = redoGraph(graphHistoryRef.current)
-    if (!result) return
-    graphHistoryRef.current = result.history
-    syncGraphHistoryView()
-    applyGraphHistoryAction(result.action)
-  }
+  const handleUndoGraph = () => replayGraphHistory('undo')
+  const handleRedoGraph = () => replayGraphHistory('redo')
 
-  /**
-   * Replay an undo/redo through the ordinary edit path, so the revision bump,
-   * the socket write and the autosave all behave exactly as they do for a fresh
-   * edit. An undo is a *new* revision, never a rewrite of history.
-   */
+  /** Updates and local-demo history use their normal edit paths. */
   const applyGraphHistoryAction = (action: GraphHistoryAction) => {
     if (action.type === 'update') {
       // Bound to a const: the narrowing must survive into the state updater.
@@ -3111,9 +3208,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const spec = action.spec
       if (!isGraphSpec(spec) && !isScene3DSpec(spec)) return
       setGraphs((prev) => applyCreatedGraph(prev, spec, currentUser.id))
-      // History recreation is an explicit undo/redo; the server still checks
-      // that this writer may lift its tombstone. Do not locally lift it early.
-      if (isAuthenticated) sendTrackedGraphCreated(spec, true)
       lastCommittedGraphRef.current.set(spec.id, spec)
       return
     }
@@ -3123,9 +3217,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     setGraphs((prev) => removeGraph(prev, action.graphId))
     lastCommittedGraphRef.current.delete(action.graphId)
     setSelectedGraphId((selected) => (selected === action.graphId ? null : selected))
-    if (isAuthenticated) {
-      sendTrackedGraphDeleted(action.graphId, graphRevisionOf(current))
-    }
   }
 
   const dismissGraphConflict = (graphId: string) => {
@@ -3288,15 +3379,22 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }
 
   const handleDeleteGraph = (id: string) => {
-    if (!canEditGraphObjects) return
+    if (!canEditGraphObjects || hasPendingGraphHistory()) return
     const existing = anyGraphById(id)
-    if (!existing) return
-    // Recorded before the removal so undo has the content to bring back.
-    recordGraphEdit(id, null, 'delete graph')
-    setGraphs((prev) => removeGraph(prev, id))
-    setSelectedGraphId(null)
+    if (!existing || (!isGraphSpec(existing) && !isScene3DSpec(existing))) return
     if (isAuthenticated) {
-      sendTrackedGraphDeleted(id, graphRevisionOf(existing))
+      flushAllCoalescedGraphWrites()
+      sendTrackedGraphDeleted(existing, graphRevisionOf(existing), (operationId) => {
+        graphHistoryRef.current = recordEntry(graphHistoryRef.current, {
+          graphId: id, before: existing, after: null, label: 'delete graph',
+          deletionOperationId: operationId,
+        })
+        syncGraphHistoryView()
+      })
+    } else {
+      recordGraphEdit(id, null, 'delete graph')
+      setGraphs((prev) => removeGraph(prev, id))
+      setSelectedGraphId(null)
     }
   }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Stack, FRONTEND_DIR, REPO_ROOT } from './lib/stack.mjs'
+import { Stack, apiRequest, FRONTEND_DIR, REPO_ROOT } from './lib/stack.mjs'
 const { chromium } = createRequire(join(FRONTEND_DIR, 'package.json'))('playwright')
 const stack = new Stack()
 let browser
@@ -218,6 +218,146 @@ try {
   assert.ok((await json.json()).detail)
   for(const p of [host,guest]) {
     assert.deepEqual(await p.evaluate(()=>window.inkplotCspFailures),[])
+  }
+  // Keep the earlier unsaved-recovery fixture isolated from this clean baseline.
+  await Promise.all([host.close(),guest.close()])
+  // S9-01: use ordinary operations, an edited saved mark from a real browser,
+  // a second signed-in context, and a cold backend before and after using Undo.
+  const owner = {
+    name:'History host', email:'history-host@example.com', password,
+  }
+  const observer = {
+    name:'History observer', email:'history-observer@example.com', password,
+  }
+  const account = (body) => apiRequest(stack.apiUrl,'POST','/auth/register',{body})
+  const [historyOwner,historyObserver] = await Promise.all([account(owner),account(observer)])
+  const historyToken = historyOwner.access_token
+  const historyRoom = await apiRequest(stack.apiUrl,'POST','/rooms',{
+    token:historyToken,body:{name:'Graph history acceptance',subject:'Mathematics'},
+  })
+  const historyInvite = await apiRequest(stack.apiUrl,'POST','/rooms/'+historyRoom.id+'/invitations',{
+    token:historyToken,body:{},
+  })
+  await apiRequest(stack.apiUrl,'POST','/rooms/join',{
+    token:historyObserver.access_token,body:{token:historyInvite.token},
+  })
+  await apiRequest(stack.apiUrl,'POST','/rooms/'+historyRoom.id+'/members/'+historyObserver.user.id+'/admit',{
+    token:historyToken,body:{},
+  })
+  const historyPath = '/classroom/'+historyRoom.room_code
+  const startHistoryPage = async (user) => {
+    const page=await browser.newPage(themeAndViewport)
+    await checkPage(page)
+    // Cold reload is the persistence oracle here. The separate static-shell
+    // conditional-cache issue must not be mistaken for a failed graph restore.
+    // HTTP CSP is still enforced; only this disposable test context's cache is bypassed.
+    const network = await page.context().newCDPSession(page)
+    await network.send('Network.enable')
+    await network.send('Network.setCacheDisabled',{cacheDisabled:true})
+    await page.addInitScript(token=>localStorage.setItem('math-classroom-auth-token-v1',token),user.access_token)
+    await page.goto(stack.webUrl+historyPath)
+    await page.locator('.whiteboard').waitFor({state:'attached'})
+    await page.getByText('Live',{exact:true}).waitFor()
+    return page
+  }
+  const [historyHost,historyPeer] = await Promise.all([
+    startHistoryPage(historyOwner),startHistoryPage(historyObserver),
+  ])
+  const readHistoryLesson = async () => {
+    const response=await historyHost.request.get(stack.apiUrl+'/rooms/'+historyRoom.id+'/lesson',{
+      headers:{Authorization:'Bearer '+historyToken},
+    })
+    return response.ok() ? response.json() : null
+  }
+  const cards = page => page.locator('.graph-card:not(.graph3d-card)')
+  const overlays = page => page.locator('[data-annotation-id]')
+  await historyHost.getByRole('button',{name:'Add graph',exact:true}).click()
+  await historyHost.locator('.add-graph-option').filter({hasText:'2D graph'}).click()
+  await historyHost.locator('dialog.graph-editor-dialog[open]').getByRole('button',{name:'Add to board',exact:true}).click()
+  await cards(historyHost).waitFor()
+  const onlyGraphId = await cards(historyHost).getAttribute('data-graph-id')
+  assert.ok(onlyGraphId)
+  const plot = cards(historyHost).locator('[data-laser-space="graph-data"]')
+  await tool(historyHost,'text').click()
+  await historyHost.waitForFunction(()=>document.querySelector('.whiteboard')?.dataset.activeTool==='text')
+  const bbox = await plot.boundingBox()
+  assert.ok(bbox)
+  await historyHost.mouse.click(bbox.x+bbox.width*.60,bbox.y+bbox.height*.55)
+  const textInput = historyHost.getByRole('textbox',{ name:'Annotation text', exact:true })
+  await textInput.fill('Original graph label')
+  await textInput.press('Enter')
+  const original = overlays(historyHost).filter({hasText:'Original graph label'})
+  await original.waitFor()
+  await workspace(historyHost).locator('label.ToolIcon[title^="Selection"]').first().click()
+  await historyHost.waitForFunction(()=>document.querySelector('.whiteboard')?.dataset.activeTool==='select')
+  await original.click()
+  await historyHost.getByRole('textbox',{name:'Edit annotation text'}).fill('Edited graph label')
+  await historyHost.locator('.graph-annotation-selection').getByRole('button',{name:'Apply',exact:true}).click()
+  const mark = await poll(async() => {
+    const saved=await readHistoryLesson()
+    return saved?.graphs?.length===1 && saved.graph_annotations?.find(a=>a.text==='Edited graph label')
+  },'edited graph label saved to the only graph')
+  const markOn = page => page.locator('[data-annotation-id="'+mark.id+'"]').filter({hasText:'Edited graph label'})
+  await markOn(historyPeer).waitFor()
+  console.log('S9 graph-history checkpoint: stored edited mark requested from fresh room services')
+  await stack.restartBackend()
+  await historyHost.goto(stack.webUrl+historyPath)
+  await waitBoard(historyHost)
+  await markOn(historyHost).waitFor()
+  await historyPeer.goto(stack.webUrl+historyPath)
+  await historyPeer.locator('.whiteboard').waitFor({state:'attached'})
+  await historyPeer.getByText('Live',{exact:true}).waitFor()
+  await markOn(historyPeer).waitFor()
+  const deleteLast = historyHost.getByRole('button',{name:'Delete graph',exact:true})
+  const menu = async label => {
+    await historyHost.getByRole('button',{name:'Board menu',exact:true}).click()
+    await historyHost.getByText(label,{exact:true}).click()
+  }
+  const assertDeleted = async () => {
+    await Promise.all([cards(historyHost),cards(historyPeer),markOn(historyHost),markOn(historyPeer)].map(item=>item.waitFor({state:'detached'})))
+    const saved=await poll(async() => {
+      const board=await readHistoryLesson()
+      return board?.graphs?.length===0 && board.graph_annotations.length===0 && board
+    },'last graph and attached mark removed from disk')
+    assert.equal(saved.graph_annotations.length,0)
+  }
+  const assertRestored = async () => {
+    await Promise.all([markOn(historyHost).waitFor(),markOn(historyPeer).waitFor()])
+    const restored = await poll(async() => {
+      const saved=await readHistoryLesson()
+      return saved?.graphs?.[0]?.id===onlyGraphId && saved.graph_annotations?.find(a=>a.id===mark.id)
+    },'same graph and mark IDs restored durably')
+    for(const field of ['authorId','createdAt','points','color','width','text','graphId']) {
+      assert.deepEqual(restored[field],mark[field],field+' must survive graph Undo')
+    }
+    assert.ok(restored.revision>mark.revision)
+  }
+  await deleteLast.click()
+  await assertDeleted()
+  console.log('S9 graph-history checkpoint: deletion observed on both clients and in the saved lesson')
+  await menu('Undo graph: delete graph')
+  await assertRestored()
+  console.log('S9 graph-history checkpoint: exact mark restored on both clients and in the saved lesson')
+  await menu('Redo graph: delete graph')
+  await assertDeleted()
+  console.log('S9 graph-history checkpoint: deletion observed on both clients and in the saved lesson')
+  await menu('Undo graph: delete graph')
+  await assertRestored()
+  console.log('S9 graph-history checkpoint: exact mark restored on both clients and in the saved lesson')
+  console.log('S9 graph-history checkpoint: stored edited mark requested from fresh room services')
+  await stack.restartBackend()
+  for(const page of [historyHost,historyPeer]) {
+    await page.goto(stack.webUrl+historyPath)
+    await page.locator('.whiteboard').waitFor({state:'attached'})
+    await page.getByText('Live',{exact:true}).waitFor()
+    await markOn(page).waitFor()
+  }
+  await assertRestored()
+  console.log('S9 graph-history checkpoint: exact mark restored on both clients and in the saved lesson')
+  console.log('PASS S9 last graph and edited durable mark: visible Delete/Undo/Redo, live peer, stored readback, two backend restarts')
+
+  for (const page of [historyHost,historyPeer]) {
+    assert.deepEqual(await page.evaluate(()=>window.inkplotCspFailures),[])
   }
   assert.deepEqual(errors,[])
   console.log('PASS PDF download, expected JSON API errors, CSP-enforced assets with no policy violations')

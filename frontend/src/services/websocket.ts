@@ -320,8 +320,12 @@ export interface GraphCreatedEvent {
   roomId: string
   senderId: string
   payload: {
-    graph: GraphSpec
+    graph: GraphSpec | Scene3DSpec
     graphRevision: number
+    /** A history restore carries the canonical graph and marks in one event. */
+    restoredAnnotations?: AnyGraphAnnotation[]
+    graphAnnotationRevision?: number
+    restoredGraphObjectRevision?: number
     /** Present on the originating socket's confirmation and duplicates. */
     acknowledged?: boolean
     duplicate?: boolean
@@ -762,6 +766,7 @@ export class ClassroomWebSocketClient {
     graph: GraphSpec | Scene3DSpec,
     restore = false,
     operationId?: string,
+    restoreDeletionId?: string,
   ): void {
     this.send({
       type: 'GRAPH_CREATED',
@@ -770,7 +775,8 @@ export class ClassroomWebSocketClient {
       // the author is deliberately bringing it back, so the server lifts its
       // tombstone. A stale tab publishing its copy never sets this.
       payload: {
-        ...(restore ? { graph, restore: true } : { graph }),
+        graph,
+        ...(restore ? { restore: true, restoreDeletionId } : {}),
         ...(operationId ? { operationId } : {}),
       },
     })
@@ -792,6 +798,7 @@ export class ClassroomWebSocketClient {
     graphId: string,
     baseRevision: number,
     operationId?: string,
+    baseGraphAnnotationRevision?: number,
   ): void {
     this.send({
       type: 'GRAPH_DELETED',
@@ -799,6 +806,7 @@ export class ClassroomWebSocketClient {
       payload: {
         graphId,
         baseRevision,
+        ...(baseGraphAnnotationRevision !== undefined ? { baseGraphAnnotationRevision } : {}),
         ...(operationId ? { operationId } : {}),
       },
     })

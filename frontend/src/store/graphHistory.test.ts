@@ -6,6 +6,7 @@ import {
   canRedo,
   canUndo,
   clearHistory,
+  confirmHistoryReplay,
   dropGraphHistory,
   EMPTY_HISTORY,
   MAX_HISTORY,
@@ -196,5 +197,25 @@ describe('sameGraphContent', () => {
   it('treats identical specs as the same content', () => {
     const spec = specWith('x')
     expect(sameGraphContent(spec, { ...spec })).toBe(true)
+  })
+})
+
+describe('confirmed graph lifecycle history', () => {
+  it('reuses only the latest server delete receipt and guards redo after a restore', () => {
+    const graph = specWith('x')
+    const earlier = record(EMPTY_HISTORY, null, specWith('x^2', 'other'), 'other graph')
+    const deleted = recordEntry(earlier, {
+      graphId: graph.id, before: graph, after: null, label: 'delete graph', deletionOperationId: 'delete-1',
+    })
+    const restore = undo(deleted)!
+    expect(restore.action).toMatchObject({ type: 'create', deletionOperationId: 'delete-1' })
+    const established = confirmHistoryReplay(restore, 'undo', { restoredAnnotationRevision: 12, restoredGraphObjectRevision: 3 })
+    const again = redo(established)!
+    expect(again.action).toMatchObject({ type: 'delete', restoredAnnotationRevision: 12, restoredGraphObjectRevision: 3 })
+    const removed = confirmHistoryReplay(again, 'redo', {
+      deletionOperationId: 'delete-2', restoredAnnotationRevision: undefined,
+    })
+    expect(undo(removed)!.action).toMatchObject({ type: 'create', deletionOperationId: 'delete-2' })
+    expect(removed.past[0]).toBe(earlier.past[0])
   })
 })

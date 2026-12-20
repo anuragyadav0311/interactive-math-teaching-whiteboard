@@ -118,6 +118,9 @@ class RoomConnectionManager:
         # refused instead of accepted as a new object. Cleared with the process,
         # so a genuine restart may still recover the object from a saved lesson.
         self._deleted_graph_ids: dict[str, list[str]] = defaultdict(list)
+        # One bounded, server-owned copy of each accepted delete's graph and
+        # attached *durable* marks, kept only for this room lifetime.
+        self._deleted_graph_contents: dict[str, OrderedDict[str, tuple[int, dict[str, Any]]]] = defaultdict(OrderedDict)
         self._deleted_equation_ids: dict[str, list[str]] = defaultdict(list)
         # Who deleted each tombstoned object, so a restore is an explicit undo
         # by the deleter (or the host), not a client-supplied resurrection flag.
@@ -653,6 +656,45 @@ class RoomConnectionManager:
             self._deleted_graph_by[room_id][graph_id] = actor_id
         return self._graph_revisions[room_id]
 
+    def remember_deleted_graph_contents(
+        self, room_id: str, graph: dict[str, Any], operation_id: str | None,
+    ) -> None:
+        receipt = {
+            "graph": graph,
+            "marks": [
+                dict(mark) for mark in self._graph_annotations.get(room_id, [])
+                if mark["graphId"] == graph["id"]
+            ],
+            "operationId": operation_id,
+        }
+        cache = self._deleted_graph_contents[room_id]
+        cache[graph["id"]] = (self.serialized_size(receipt), receipt)
+        cache.move_to_end(graph["id"])
+        total = sum(size for size, _ in cache.values())
+        # Bound both object count and bytes. An expired receipt cannot be used
+        # to bring back a graph without its marks.
+        while len(cache) > 50 or total > limits.ROOM_SNAPSHOT_MAX_BYTES:
+            _, (size, _) = cache.popitem(last=False)
+            total -= size
+
+    def deleted_graph_contents(self, room_id: str, graph_id: str) -> dict[str, Any] | None:
+        stored = self._deleted_graph_contents.get(room_id, {}).get(graph_id)
+        return stored[1] if stored is not None else None
+
+    def restore_deleted_graph(
+        self, room_id: str, graph: dict[str, Any], marks: list[dict[str, Any]],
+    ) -> tuple[int, int]:
+        # Callers validate both layers together, then commit without yielding
+        # so snapshots cannot observe a restored graph without its marks.
+        self.forget_graph_deletion(room_id, graph["id"])
+        graph_revision = self.put_graph(room_id, graph, created=True)
+        for mark in marks:
+            self.forget_removed_annotation(room_id, mark["id"])
+        if marks:
+            self._graph_annotations[room_id] = [*self._graph_annotations.get(room_id, []), *marks]
+            self._graph_annotation_revisions[room_id] = self.get_graph_annotation_revision(room_id) + 1
+        return graph_revision, self.get_graph_annotation_revision(room_id)
+
     def graph_deleted_by(self, room_id: str, graph_id: str) -> str | None:
         return self._deleted_graph_by.get(room_id, {}).get(graph_id)
 
@@ -665,6 +707,7 @@ class RoomConnectionManager:
         if ids and graph_id in ids:
             ids.remove(graph_id)
         self._deleted_graph_by.get(room_id, {}).pop(graph_id, None)
+        self._deleted_graph_contents.get(room_id, {}).pop(graph_id, None)
 
     def equation_was_deleted(self, room_id: str, equation_id: str) -> bool:
         return equation_id in self._deleted_equation_ids.get(room_id, [])
@@ -917,6 +960,7 @@ class RoomConnectionManager:
         self._graphs[room_id] = []
         self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
         self._deleted_graph_ids.pop(room_id, None)
+        self._deleted_graph_contents.pop(room_id, None)
         self._deleted_equation_ids.pop(room_id, None)
         self._deleted_graph_by.pop(room_id, None)
         self._deleted_equation_by.pop(room_id, None)
@@ -953,6 +997,7 @@ class RoomConnectionManager:
         self._graphs.pop(room_id, None)
         self._graph_revisions.pop(room_id, None)
         self._deleted_graph_ids.pop(room_id, None)
+        self._deleted_graph_contents.pop(room_id, None)
         self._deleted_equation_ids.pop(room_id, None)
         self._deleted_graph_by.pop(room_id, None)
         self._deleted_equation_by.pop(room_id, None)
@@ -1061,6 +1106,7 @@ class RoomConnectionManager:
         extra_graph: dict[str, Any] | None = None,
         drop_graph_id: str | None = None,
         extra_annotation: dict[str, Any] | None = None,
+        restored_annotations: list[dict[str, Any]] | None = None,
         drop_annotation_id: str | None = None,
     ) -> int:
         """Size the room *would* have after the proposed change.
@@ -1113,6 +1159,8 @@ class RoomConnectionManager:
             annotations = [
                 item for item in annotations if item.get("graphId") != drop_graph_id
             ]
+        if restored_annotations:
+            annotations.extend(restored_annotations)
         total += self.serialized_size(annotations)
 
         highlights = dict(self._highlights.get(room_id, {}))

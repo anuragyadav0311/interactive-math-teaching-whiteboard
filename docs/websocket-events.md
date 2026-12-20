@@ -403,6 +403,23 @@ Rules:
 - **Idempotent.** An update identical to the stored spec is a no-op — no broadcast,
   no revision bump — so a retried frame cannot fork the state. A retried frame with
   an older `baseRevision` is `STALE_GRAPH`, not a second write.
+- **Graph history restores attached marks as a room change.** An acknowledged graph
+  deletion retains the accepted graph and its live durable marks for this room
+  process only (at most 50 deletes and one room-snapshot byte budget). It does
+  not retain ephemeral highlights, laser trails, or marks erased before the
+  delete. The modern client passes the acknowledged delete's operation ID as
+  `restoreDeletionId` on `GRAPH_CREATED` with `restore: true`. The server uses
+  its canonical history, not client-supplied content, while keeping normal
+  admitted write/ownership and room-size rules. The originating acknowledgement
+  and peer event carry `restoredAnnotations` and `graphAnnotationRevision` with
+  the graph. The normal lesson save commits the graph and marks together.
+- **Redo is conditional.** `GRAPH_DELETED` may carry
+  `baseGraphAnnotationRevision`, the collection revision acknowledged by Undo.
+  A changed collection results in `GRAPH_HISTORY_MARK_CONFLICT` instead of
+  erasing intervening graph marks. A refused replay does not change the board.
+  History is local to the active tab and room epoch. A clear, restart, idle room
+  eviction, or aged-out receipt does not resurrect graph or mark data:
+  `GRAPH_HISTORY_EXPIRED` is an actionable refusal, not a partial restore.
 - **Deleted graphs stay deleted.** An update for a removed id is `GRAPH_NOT_FOUND`,
   and the collection in the snapshot never re-adds it.
 - **Bounded.** 16 KB per event and 10 updates/s (burst 20) on a bucket separate from
