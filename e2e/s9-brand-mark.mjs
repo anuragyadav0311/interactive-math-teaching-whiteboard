@@ -68,19 +68,34 @@ export async function checkBrandFavicon(page, engine='chromium') {
     if (!ctx) throw new Error('No pixel context')
     ctx.drawImage(mark,0,0,size,size)
     const data = ctx.getImageData(0,0,size,size).data
-    let violet = 0, nib = 0, trace = 0
+    // Regions in 32-unit badge coordinates, not exact antialiasing goldens.
+    // The terminal dot's exposed cap sits above the upper-right stroke.
+    const regions = [
+      ['upper-left arm', 4,9,12,15],
+      ['lower-left arm', 4,21,12,27],
+      ['crossing', 13,14,19,20],
+      ['lower-right arm', 21,21,28,27],
+      ['terminal dot cap', 23,5.5,28,8],
+    ]
+    const ink = Object.fromEntries(regions.map(([name]) => [name,0]))
+    let violet = 0
     for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
       const [r,g,b,a] = data.subarray((y*size+x)*4,(y*size+x)*4+4)
       if (a>200 && r>=70 && r<=112 && g>=50 && g<=96 && b>=180 && b<=220) violet++
       if (a<220 || r<220 || g<220 || b<220) continue
-      if (x>size*.57 && y<size*.5) nib++
-      if (x<size*.57 && y>size*.51) trace++
+      const u = (x+.5)*32/size, v = (y+.5)*32/size
+      for (const [name,x0,y0,x1,y1] of regions) {
+        if (u>=x0 && u<x1 && v>=y0 && v<y1) ink[name]++
+      }
     }
-    return {size,violet,nib,trace,corners:[data[3],data[size*4-1]]}
+    return {size,violet,ink,corners:[data[3],data[size*4-1]]}
   }))
-  for (const {size,violet,nib,trace,corners} of sizes) {
+  for (const {size,violet,ink,corners} of sizes) {
     assert.ok(violet > size*size*.5, 'opaque violet plate at '+size+' px')
-    assert.ok(nib >= 5 && trace >= 5, 'Expected distinct nib and trace at '+size+' px; got '+nib+' and '+trace+' solid pixels')
+    const minimumInk = Math.max(1,Math.floor((size/16)**2))
+    for (const [region,pixels] of Object.entries(ink)) {
+      assert.ok(pixels >= minimumInk, 'Two Lines '+region+' must be visible at '+size+' px; got '+pixels+' solid pixels')
+    }
     assert.ok(corners.every(alpha => alpha<35), 'rounded edges are not clipped at '+size+' px')
   }
   console.log('PASS '+engine+' favicon SVG delivery, revalidation and vector rendering at 16/20/32 px',JSON.stringify(sizes))
