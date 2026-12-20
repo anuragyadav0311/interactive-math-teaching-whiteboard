@@ -404,3 +404,19 @@ The pass reopens and repairs narrow faults in Q1-F03 (visible cached rooms), Q3
 (B-06/B-11 and incomplete attachment receipts), S1 C-04 (durable clear), Q2
 graph-only history, and S2 C-06/C-07/C-08/C-09 (reconnect, leave, verified
 recovery, and stale saved-copy responses). Independent S9 is still separate.
+
+## M8.S9 — independent acceptance, audited main `e440de4`
+
+**NO-GO** on the audited application. Its [hosted CI](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/50587049197) passed **7/7**. That closes old “pending CI” statements for this SHA, not product or hardware sign-off. The [independent report](closure/m8-s9-final-acceptance.md) contains the 115-alias crosswalk, runtime evidence, finite blocker list and repair criteria. Preliminary S2 convergence counts above are historical; the final S2 trial observed zero missing of 800 marks at 50 peers but p95 delivery was ~3.38 s.
+
+| ID | Disposition on this SHA | Required next step |
+|---|---|---|
+| S9-01 | Deleting the restored last graph and eight durable marks leaves no Undo entry | See measured actor/peer/durable result and history evidence in the report. |
+| S9-02 | Wrong volume above a nonzero reference plane | Offset both signed and absolute integrands; verify below/above/crossing. |
+| S9-03 | False convergence at zero on two finite peaks with unit integral | Bounded independent sampling/refinement and an honest unresolved result when needed. |
+| S9-04 | Finite large surfaces called undefined | Distinguish mathematical domain from renderer coordinate range. |
+| S9-05 | Graph can obscure Board menu and properties | Fix overlay stacking without changing native/graph drawing semantics; real hit test over a nearby graph. |
+| S9-06 | Standalone golden PDF check accepts a duplicated Euler identity | Use real classroom styling and assert exactly one visible equation line; signed-in product export tested correctly. |
+| OWNER | Explicit workspace/Home acceptance, actual Safari and physical trackpad not recorded | Owner walkthrough on repaired SHA; managed WebKit is not a substitute. |
+
+No production change or Milestone 9 implementation is part of this audit.
