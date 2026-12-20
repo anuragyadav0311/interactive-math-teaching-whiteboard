@@ -12,7 +12,12 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import URL
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.responses import Response
+from starlette.types import Scope
+
+from app.core.http_hardening import frontend_csp
 
 
 def frontend_dist_candidates(module_file: Path = Path(__file__)) -> tuple[Path, ...]:
@@ -70,6 +75,23 @@ _API_PREFIXES = (
 
 
 class FrontendStaticFiles(StaticFiles):
+    def file_response(
+        self,
+        full_path: str | os.PathLike[str],
+        stat_result: os.stat_result,
+        scope: Scope,
+        status_code: int = 200,
+    ) -> Response:
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        # A true file revalidation drops Content-Type; it is not a JSON
+        # response. A browser merges the 304 headers into its cached document.
+        # Preserve the existing HTML policy only when a real HTML file was
+        # selected (including the app shell for approved dynamic routes).
+        if response.status_code == 304 and Path(full_path).suffix.lower() == ".html":
+            url = URL(scope=scope)
+            response.headers["Content-Security-Policy"] = frontend_csp(f"{url.scheme}://{url.netloc}")
+        return response
+
     async def get_response(self, path: str, scope):
         try:
             response = await super().get_response(path, scope)

@@ -47,6 +47,43 @@ const checkPage = async p => {
     addEventListener('securitypolicyviolation', e => window.inkplotCspFailures.push({directive:e.effectiveDirective,scheme:e.blockedURI.split(':')[0]}))
   })
 }
+/** Use normal browser caching and assert the actual status on the wire.
+ * Chromium may report an effective 200 to Playwright when the network sent 304. */
+async function checkWarmDocument(page, path, ready, label) {
+  const target = stack.webUrl + path
+  const cold = await page.goto(target)
+  assert.equal(cold.status(),200)
+  const policy = cold.headers()['content-security-policy']
+  assert.match(policy,/^default-src 'self';/)
+  assert.match(policy,/frame-ancestors 'none'/)
+  assert.doesNotMatch(policy,/'unsafe-eval'/)
+  await ready()
+  assert.deepEqual(await page.evaluate(()=>window.inkplotCspFailures),[])
+
+  const network = await page.context().newCDPSession(page)
+  let documentRequestId
+  const rawResponses = new Map()
+  try {
+    await network.send('Network.enable')
+    network.on('Network.requestWillBeSent',event => {
+      if (event.type==='Document' && event.request.url===target) documentRequestId=event.requestId
+    })
+    network.on('Network.responseReceivedExtraInfo',event => {
+      // Keep no request headers, URLs, or credentials in the report.
+      const csp = Object.entries(event.headers).find(([name])=>name.toLowerCase()==='content-security-policy')?.[1]
+      rawResponses.set(event.requestId,{status:event.statusCode,csp})
+    })
+    await page.reload({waitUntil:'load'})
+    const revalidated = rawResponses.get(documentRequestId)
+    assert.equal(revalidated?.status,304,label+' must exercise network revalidation, not a cache-disabled load')
+    assert.equal(revalidated.csp,policy,label+' must retain its exact document CSP on 304')
+    await ready()
+    assert.deepEqual(await page.evaluate(()=>window.inkplotCspFailures),[])
+    console.log('PASS warm FastAPI document 304 preserves CSP and mounts:',label)
+  } finally {
+    await network.detach()
+  }
+}
 const term = async (code) => {
   await browser?.close().catch(() => {})
   await stack.stop()
@@ -90,6 +127,12 @@ try {
   await host.getByRole('heading',{name:'Dashboard'}).waitFor()
   await cold(host,'/dashboard','Dashboard')
   await cold(host,'/account','Account settings')
+  const warmHome = await browser.newPage(themeAndViewport)
+  await checkPage(warmHome)
+  await checkWarmDocument(warmHome,'/',()=>warmHome.getByRole('heading',{
+    name:'A shared space for mathematics.',exact:true,
+  }).waitFor(),'Home')
+  await warmHome.close()
   await host.getByRole('button',{name:'Sign out',exact:true}).click()
   await host.getByRole('heading',{name:'Sign in'}).waitFor()
   await login(host,hostAddress,password)
@@ -99,6 +142,8 @@ try {
   await host.getByRole('button',{name:'Create & Enter Room',exact:true}).click()
   await waitBoard(host)
   const classroomPath=new URL(host.url()).pathname
+  await coldSession.send('Network.setCacheDisabled',{cacheDisabled:false})
+  await checkWarmDocument(host,classroomPath,()=>waitBoard(host),'signed-in classroom')
   const code=decodeURIComponent(classroomPath.split('/').pop())
   const hostCredential=await host.evaluate(()=>localStorage.getItem('math-classroom-auth-token-v1'))
   const getBoard=async()=> {
@@ -123,6 +168,10 @@ try {
   }
   await guest.locator('#auth-email').waitFor()
   await register(guest,'Production participant','production-participant@example.com',password,invitationPath)
+  await guest.getByRole('button',{name:'Join Room',exact:true}).waitFor()
+  await checkWarmDocument(guest,invitationPath,()=>guest.getByRole('button',{
+    name:'Join Room',exact:true,
+  }).waitFor(),'direct invitation')
   await guest.getByRole('button',{name:'Join Room',exact:true}).click()
   await guest.getByRole('heading',{name:'Waiting for the host to let you in'}).waitFor()
   await host.getByRole('button',{name:/People/}).first().click()
@@ -248,12 +297,6 @@ try {
   const startHistoryPage = async (user) => {
     const page=await browser.newPage(themeAndViewport)
     await checkPage(page)
-    // Cold reload is the persistence oracle here. The separate static-shell
-    // conditional-cache issue must not be mistaken for a failed graph restore.
-    // HTTP CSP is still enforced; only this disposable test context's cache is bypassed.
-    const network = await page.context().newCDPSession(page)
-    await network.send('Network.enable')
-    await network.send('Network.setCacheDisabled',{cacheDisabled:true})
     await page.addInitScript(token=>localStorage.setItem('math-classroom-auth-token-v1',token),user.access_token)
     await page.goto(stack.webUrl+historyPath)
     await page.locator('.whiteboard').waitFor({state:'attached'})

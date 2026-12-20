@@ -24,3 +24,5 @@ A warm Chromium navigation to the production-served classroom can show a blank s
 | Leave other behaviors intact | Full FastAPI product gate passed with 11 reported groups, including native draw/move, account routes, permission/admission, 3D/PDF/CSP, unsaved math recovery and the added scenario. 104 scoped backend tests, 44 frontend store tests, TypeScript build/check and lint passed (88 existing warnings; zero errors). Protected backdrop unchanged. |
 
 Production browser invocation: `node e2e/s8-production.mjs` with its disposable scratch/cache on T7, exit 0. Local evidence does not substitute for exact-commit hosted CI, real Safari/trackpad or the remaining S9 defects.
+
+This warm-reload observation is now covered by [M8.S9 repair 02](m8-s9-repair-02-warm-reload.md); its built-product verification re-ran the graph flow with browser caching enabled.

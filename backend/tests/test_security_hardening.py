@@ -354,6 +354,64 @@ def test_built_frontend_mounts_and_api_routes_keep_precedence(tmp_path) -> None:
         assert missing.json() == {"detail": "room not found"}
 
 
+def test_static_frontend_keeps_its_content_policy_on_conditional_loads(tmp_path) -> None:
+    from fastapi import FastAPI, HTTPException
+
+    from app.core.frontend import mount_frontend
+    from app.core.http_hardening import SecurityHeadersMiddleware, frontend_csp
+
+    (tmp_path / "index.html").write_text("<div>home</div>", encoding="utf-8")
+    (tmp_path / "404.html").write_text("<div>app shell</div>", encoding="utf-8")
+    (tmp_path / "login").mkdir()
+    (tmp_path / "login" / "index.html").write_text("<div>sign in</div>", encoding="utf-8")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "index.js").write_text("export {};", encoding="utf-8")
+    app = FastAPI()
+    app.add_middleware(SecurityHeadersMiddleware)
+
+    @app.get("/rooms/not-a-room")
+    def missing_room() -> None:
+        raise HTTPException(status_code=404, detail="room not found")
+
+    assert mount_frontend(app, tmp_path)
+    accept = {"Accept": "text/html"}
+    origin = "https://inkplot.test"
+    expected = frontend_csp(origin)
+    with TestClient(app, base_url=origin) as browser:
+        for path in ("/", "/login/", "/classroom/ordinary-room", "/join/fixture"):
+            cold = browser.get(path, headers=accept)
+            assert cold.status_code == 200
+            assert cold.headers["content-security-policy"] == expected
+            conditional = {**accept, "If-None-Match": cold.headers["etag"]}
+            for method in (browser.get, browser.head):
+                cached = method(path, headers=conditional)
+                assert cached.status_code == 304, path
+                assert cached.content == b""
+                assert cached.headers["etag"] == cold.headers["etag"]
+                assert cached.headers["content-security-policy"] == expected, path
+                assert cached.headers["x-content-type-options"] == "nosniff"
+                assert cached.headers["x-frame-options"] == "DENY"
+
+        # A cache validator or an HTML Accept preference must not put the
+        # document policy on a script, on JSON, or on an unknown route.
+        script = browser.get("/assets/index.js", headers=accept)
+        assert script.status_code == 200
+        assert script.headers["content-security-policy"] == API_CSP
+        cached_script = browser.get(
+            "/assets/index.js", headers={**accept, "If-None-Match": script.headers["etag"]}
+        )
+        assert cached_script.status_code == 304
+        assert cached_script.headers["content-security-policy"] == API_CSP
+        for path in ("/rooms/not-a-room", "/not-a-product-page", "/assets/missing.js"):
+            missing = browser.get(path, headers={**accept, "If-None-Match": cold.headers["etag"]})
+            assert missing.status_code == 404
+            assert missing.headers["content-type"] == "application/json"
+            assert missing.headers["content-security-policy"] == API_CSP
+        non_document = browser.get("/join/fixture", headers={"Accept": "application/json"})
+        assert non_document.status_code == 404
+        assert non_document.headers["content-security-policy"] == API_CSP
+
+
 def test_local_environment_cannot_change_process_mode(tmp_path, monkeypatch) -> None:
     from app.core.env_file import load_local_env
 
