@@ -602,23 +602,30 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   )
 
   const graphHistoryStep = async (name, target) => {
-    const query = `[...document.querySelectorAll('button, [role="button"]')]
+    const trigger = `document.querySelector('.workspace-board-menu [aria-label="Board menu"]')`
+    const query = `[...document.querySelectorAll('.workspace-board-menu[data-open="true"] .workspace-board-menu-item')]
       .find(node => node.textContent.trim() === ${JSON.stringify(name)})`
-    const clickable = `(node) => {
-      const r = node?.getBoundingClientRect();
-      return r?.width && r.height ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
+    // A row has a layout rectangle even while the animated disclosure clips
+    // it. Wait for the real pointer target, not merely for the row to exist.
+    const hitPoint = `(node) => {
+      const r = node?.getBoundingClientRect()
+      if (!r?.width || !r.height || node.disabled) return null
+      const x = r.x + r.width / 2, y = r.y + r.height / 2
+      return node.contains(document.elementFromPoint(x, y)) ? { x, y } : null
     }`
-    const trigger = await page.evaluate(`(${clickable})(document.querySelector('[aria-label="Board menu"]'))`)
-    if (!trigger) throw new Error('The visible Board menu button is missing')
-    await click(page, trigger)
-    await page.waitFor(`Boolean((${clickable})(${query}))`, { label: name })
-    const item = await page.evaluate(`(${clickable})(${query})`)
+    const menuPoint = await page.waitFor(`(${hitPoint})(${trigger})`, { label: 'hittable Board menu button' })
+    await click(page, menuPoint)
+    const item = await page.waitFor(`(${hitPoint})(${query})`, { label: `hittable ${name}` })
     await click(page, item)
+    await page.waitFor(`(${trigger})?.getAttribute('aria-expanded') === 'false'`, { label: `${name} to close the Board menu` })
     const placed = await page.waitFor(`(() => {
       const card = window.__cards()[0]
-      return card && Math.abs(card.left - ${target.left}) <= 2 && Math.abs(card.top - ${target.top}) <= 2
+      return card?.id === ${JSON.stringify(target.id)} &&
+        Math.abs(card.left - ${target.left}) <= 2 && Math.abs(card.top - ${target.top}) <= 2
     })()`, { timeoutMs: 4000, label: `${name} to restore the visible placement` }).then(() => true, () => false)
-    report.check(`${name} affects the 3D card through the graph history`, placed)
+    const card = await page.evaluate('window.__cards()[0]')
+    report.check(`${name} affects the 3D card through the graph history`, placed,
+      `expected ${target.left},${target.top}; measured ${card?.left},${card?.top}`)
   }
   await graphHistoryStep('Undo graph: move 3d graph', beforeMove)
   await graphHistoryStep('Redo graph: move 3d graph', afterMove)
