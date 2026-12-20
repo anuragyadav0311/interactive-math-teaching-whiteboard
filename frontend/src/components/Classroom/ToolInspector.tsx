@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { Icon } from '../ui/Icon.tsx'
 import type { HighlightColorOption } from '../../types/board.ts'
 import {
   attachmentNotice,
@@ -99,8 +100,10 @@ export function ToolInspector({
   if (!relevant || !inspector.drawingHost) return null
   if (!inspector.drawingExpanded && inspector.nativePropertiesPresent && !expandedDockAnchor) return null
   if (!inspector.drawingExpanded) return createPortal(
-    <button className="workspace-properties-reopen" type="button" onClick={() => inspector.setDrawingExpanded(true)}>
-      Drawing properties
+    <button className="workspace-properties-reopen" type="button" aria-expanded={false} onClick={() => inspector.setDrawingExpanded(true)}>
+      <Icon name="pen" size={16} />
+      <span>Drawing properties</span>
+      <Icon name="chevronDown" size={14} />
     </button>, inspector.drawingHost,
   )
 

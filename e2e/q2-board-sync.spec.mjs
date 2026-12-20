@@ -1370,21 +1370,20 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     await s1AssertConverged(report, [host, writer, viewer, writerTab2], 'reloaded writer receives the accepted board')
 
     // ---------------- 16. clear board is host-only, complete and acknowledged
+    await viewer.evaluate(`document.querySelector('.workspace-board-menu-trigger')?.click()`)
+    await viewer.waitFor(`document.querySelector('.workspace-board-menu[data-open="true"]') !== null`, { label: 'the viewer Board menu to open' })
     const viewerMenu = await viewer.evaluate(`(() => {
-      const trigger = document.querySelector('.excalidraw [data-testid="main-menu-trigger"]')
-      if (!trigger) return 'no-trigger'
-      trigger.click()
-      return Array.from(document.querySelectorAll('.excalidraw button, .excalidraw [role="menuitem"]'))
+      return Array.from(document.querySelectorAll('.workspace-board-menu[data-open="true"] button'))
         .map((b) => (b.textContent || '').trim())
         .some((t) => t.startsWith('Clear board')) ? 'has-clear' : 'no-clear'
     })()`)
     report.check('viewer has no clear-board entry', viewerMenu === 'no-clear', viewerMenu)
 
     mark = await host.evaluate('window.__frames.length')
-    await host.evaluate(`document.querySelector('.excalidraw [data-testid="main-menu-trigger"]')?.click()`)
+    await host.evaluate(`document.querySelector('.workspace-board-menu-trigger')?.click()`)
     await s1Sleep(300)
     await host.evaluate(`(() => {
-      const b = Array.from(document.querySelectorAll('.excalidraw button, .excalidraw [role="menuitem"]'))
+      const b = Array.from(document.querySelectorAll('.workspace-board-menu[data-open="true"] button'))
         .find((x) => (x.textContent || '').trim().startsWith('Clear board'))
       if (b) b.click()
     })()`)

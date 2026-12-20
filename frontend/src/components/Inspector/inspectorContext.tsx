@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { Icon } from '../ui/Icon.tsx'
 import {
   createContext,
   useCallback,
@@ -92,7 +93,7 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
       if (event.key !== 'Escape') return
       const target = event.target instanceof Element ? event.target : null
       if (target?.closest('input, textarea, select, math-field, [contenteditable="true"]')) return
-      if (document.querySelector('dialog[open], .row-menu-panel, .menu-popover, .dropdown-menu-container')) return
+      if (document.querySelector('dialog[open], .row-menu-panel, .menu-popover, .workspace-board-menu[data-open="true"], .dropdown-menu-container')) return
       if (expandedDockAnchor && !expandedDockAnchor.contains(event.target as Node)) return
       event.preventDefault()
       event.stopImmediatePropagation()
@@ -162,7 +163,11 @@ export function InspectorDock() {
     <>
       {hasNative && propertiesVisible ? (
         <button className="workspace-native-properties-toggle" type="button" aria-expanded={drawingExpanded}
-          onClick={() => setDrawingExpanded(!drawingExpanded)}>Drawing properties <span aria-hidden="true">{drawingExpanded ? '−' : '+'}</span></button>
+          onClick={() => setDrawingExpanded(!drawingExpanded)}>
+          <Icon name="pen" size={16} />
+          <span>Drawing properties</span>
+          <Icon name="chevronDown" size={14} />
+        </button>
       ) : null}
       <aside className="workspace-inspector" aria-label="Properties" data-open={propertiesVisible && (drawingRelevant || request || hasNative) ? 'true' : 'false'} hidden={!propertiesVisible}>
         <div className="workspace-drawing-properties" ref={setDrawingHost} />

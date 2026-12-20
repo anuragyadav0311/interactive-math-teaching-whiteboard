@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { eulerEquation, inspectEulerPdf, inspectRenderedEquation } from './lib/pdfRaster.mjs'
 import { Stack, apiRequest, FRONTEND_DIR, REPO_ROOT } from './lib/stack.mjs'
 import { runBoardMenuOverlap } from './s9-board-menu.mjs'
+import { runWorkspaceRail } from './s9-workspace-rail.mjs'
 import { runDoubleIntegralReadouts } from './s9-double-integral.mjs'
 import { runRevolutionReadouts } from './s9-revolution.mjs'
 import { runSurfaceComparisonReadouts } from './s9-surface-comparison.mjs'
@@ -241,7 +242,7 @@ try {
   assert.deepEqual(await savedEuler.evaluate(inspectRenderedEquation,eulerEquation), {
     semanticSource:true, semanticClipped:true, visibleHTML:true, katexFontLoaded:true,
   },'production equation retains accessible MathML and paints the styled HTML layer')
-  await host.locator('.main-menu-trigger').click()
+  await host.getByRole('button',{name:'Board menu',exact:true}).click()
   await host.getByText('Export board…',{exact:true}).click()
   const exporter=host.getByRole('dialog',{name:'Export board'})
   const download=host.waitForEvent('download')
@@ -437,6 +438,7 @@ try {
   await runSurfaceComparisonReadouts({ stack, browser })
   await runRevolutionReadouts({ stack, browser, evidence: evidence && join(evidence, 'revolution') })
   await runBoardMenuOverlap({ stack, browser, evidence: evidence && join(evidence,'board-menu') })
+  await runWorkspaceRail({ stack, browser, evidence:evidence && join(evidence,'workspace-rail') })
 } finally {
   clearTimeout(watchdog)
   await browser?.close()

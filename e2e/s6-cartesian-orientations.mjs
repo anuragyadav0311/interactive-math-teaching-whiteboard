@@ -192,7 +192,7 @@ try {
       await integral.waitFor()
       await page.waitForFunction(() => document.querySelector('.graph-construction-readouts li')?.textContent.includes('1.66667'))
       assert.match(await integral.textContent(), /with respect to y/)
-      await page.getByTestId('main-menu-trigger').click()
+      await page.getByRole('button',{name:'Board menu',exact:true}).click()
       await page.getByText('Export board…', { exact: true }).click()
       const exportDialog = page.locator('dialog.export-board-dialog[open]')
       await exportDialog.waitFor()

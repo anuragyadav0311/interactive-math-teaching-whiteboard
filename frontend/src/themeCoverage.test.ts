@@ -100,7 +100,8 @@ describe('focus (full screen) mode', () => {
   })
 
   it('offers the options menu with full screen, exit, and the roster toggle', () => {
-    expect(wrapper).toContain('Board menu')
+    expect(wrapper).toContain('<WorkspaceBoardMenu actions={boardMenuActions} />')
+    expect(read('components/Whiteboard/WorkspaceBoardMenu.tsx')).toContain('aria-label="Board menu"')
     expect(wrapper).toContain('Exit fullscreen')
     expect(wrapper).toMatch(/isSidebarOpen \? 'Hide people' : 'Show people'/)
   })

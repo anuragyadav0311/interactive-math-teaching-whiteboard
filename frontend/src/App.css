@@ -1528,23 +1528,11 @@ body .welcome-screen-decor-hint {
   display: none !important;
 }
 
-/* Excalidraw's hamburger trigger is an icon-only button with no accessible name
-   (axe 4.10: button-name, critical). Its *menu* (save/load/clear canvas) is not
-   duplicated anywhere in the app UI, so the trigger is labelled rather than
-   hidden (M8.R2.1): the menu stays reachable and nothing essential is hidden by
-   CSS. The overlay below is the trigger's paint only — `::after` content is not
-   an accessible name — so the name itself is set on the button in
-   `ExcalidrawWrapper.tsx` ("Canvas menu"), which is what axe checks (M8.R4). */
-.whiteboard-canvas-host .excalidraw .main-menu-trigger::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.whiteboard-canvas-host .excalidraw .main-menu-trigger {
-  position: relative;
-  color: var(--text);
+/* The pinned MainMenu override suppresses default vendor actions. Hide its
+   unused trigger/desktop slot; InkPlot owns the one Board disclosure. */
+.whiteboard-canvas-host .excalidraw [data-testid="main-menu-trigger"],
+.whiteboard-canvas-host .excalidraw .App-menu_top__left > div:has([data-testid="main-menu-trigger"]) {
+  display: none;
 }
 
 /* M8.S4 — mathematics controls share the native tool group's layout through
@@ -6153,20 +6141,30 @@ body .welcome-screen-decor-hint {
 .workspace-inspector-frame {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-lg);
   color: var(--text);
+  font-family: var(--font-stack);
 }
 
 .workspace-inspector-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.workspace-inspector-glyph {
+  display: grid;
+  place-items: center;
+  inline-size: var(--control-sm);
+  block-size: var(--control-sm);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .workspace-inspector-identity {
@@ -6174,16 +6172,14 @@ body .welcome-screen-decor-hint {
 }
 
 .workspace-inspector-kind {
-  margin: 0 0 2px;
-  font: 600 var(--text-2xs) / 1.2 var(--font-stack);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--text-subtle);
+  margin: 2px 0 0;
+  font: 500 var(--text-sm) / 1.35 var(--font-stack);
+  color: var(--text-muted);
 }
 
 .workspace-inspector-title {
   margin: 0;
-  font: 600 var(--text-base) / 1.3 var(--font-stack);
+  font: 650 var(--text-md) / 1.25 var(--font-stack);
   letter-spacing: -0.01em;
   color: var(--text);
   overflow-wrap: anywhere;
@@ -6193,8 +6189,8 @@ body .welcome-screen-decor-hint {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 30px;
-  block-size: 30px;
+  inline-size: var(--control-md);
+  block-size: var(--control-md);
   flex: 0 0 auto;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -6214,22 +6210,22 @@ body .welcome-screen-decor-hint {
 }
 
 .workspace-inspector-tabs {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--surface-muted);
-  border: 1px solid var(--border-soft);
-  border-radius: 8px;
+  display: flex;
+  gap: var(--space-1);
+  border-block-end: 1px solid var(--border);
 }
 
 .workspace-inspector-tab {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: var(--control-md);
   border: 0;
-  border-radius: 6px;
+  border-block-end: 2px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: transparent;
   color: var(--text-muted);
-  font: 600 var(--text-xs) / 1 var(--font-stack);
-  padding: 7px 10px;
+  font: 600 var(--text-base) / 1.25 var(--font-stack);
+  padding-inline: var(--space-1);
   cursor: pointer;
   transition:
     background var(--dur-fast) var(--ease-out),
@@ -6246,16 +6242,16 @@ body .welcome-screen-decor-hint {
 }
 
 .workspace-inspector-tab[aria-selected='true'] {
-  background: var(--surface);
+  background: var(--accent-soft);
   color: var(--accent-text);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+  border-block-end-color: var(--accent-solid);
 }
 
 .workspace-inspector-panel {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font-size: var(--text-xs);
+  font-size: var(--text-base);
   color: var(--text-muted);
 }
 
@@ -6265,8 +6261,8 @@ body .welcome-screen-decor-hint {
 
 .workspace-inspector-note {
   margin: 0;
-  color: var(--text-subtle);
-  font: 500 var(--text-2xs) / 1.5 var(--font-stack);
+  color: var(--text-muted);
+  font: 500 var(--text-sm) / 1.5 var(--font-stack);
 }
 
 .tool-inspector-section {
@@ -6285,9 +6281,7 @@ body .welcome-screen-decor-hint {
 .tool-inspector-section h3 {
   margin: 0;
   color: var(--text-subtle);
-  font: 600 var(--text-2xs) / 1.2 var(--font-stack);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font: 650 var(--text-base) / 1.3 var(--font-stack);
 }
 
 .tool-inspector-status {
@@ -6300,10 +6294,10 @@ body .welcome-screen-decor-hint {
 .tool-inspector-note {
   margin: 0;
   border: 1px solid var(--border-soft);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
   color: var(--text-muted);
-  font: 500 var(--text-2xs) / 1.45 var(--font-stack);
+  font: 500 var(--text-sm) / 1.45 var(--font-stack);
   padding: 6px 8px;
 }
 
@@ -6318,12 +6312,12 @@ body .welcome-screen-decor-hint {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-block-size: 34px;
+  min-block-size: var(--control-md);
   border: 1px solid var(--border);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
-  font: 600 var(--text-xs) / 1.2 var(--font-stack);
+  font: 600 var(--text-sm) / 1.3 var(--font-stack);
   padding-inline: 10px;
   cursor: pointer;
   transition:
@@ -6369,12 +6363,12 @@ body .welcome-screen-decor-hint {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-block-size: 34px;
+  min-block-size: var(--control-md);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
-  font: 600 var(--text-xs) / 1 var(--font-stack);
+  font: 600 var(--text-sm) / 1.3 var(--font-stack);
   padding-inline: 10px;
   cursor: pointer;
 }
@@ -6454,7 +6448,7 @@ body .welcome-screen-decor-hint {
 /* M8.S4 — the pinned Excalidraw desktop top bar is a three-slot grid. The
    middle native controls and supported extension slot form one centered row. */
 .whiteboard-canvas-host {
-  container-type: inline-size;
+  container-type: size;
 }
 .whiteboard .excalidraw:not(.excalidraw--mobile) .App-menu_top {
   grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
@@ -6467,7 +6461,7 @@ body .welcome-screen-decor-hint {
   inset: 0 auto auto 0;
   width: max-content;
   max-width: min(var(--inspector-width), 42cqw);
-  max-height: calc(100cqh - 100px);
+  max-block-size: calc(100cqh - 66px);
   pointer-events: none;
   display: flex;
   flex-direction: column;
@@ -6572,13 +6566,30 @@ body .welcome-screen-decor-hint {
   padding: 10px;
 }
 .workspace-properties-reopen {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   width: 100%;
-  padding: 8px 10px;
+  min-block-size: var(--control-lg);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
+  font: 600 var(--text-base) / 1.35 var(--font-stack);
   text-align: start;
+  cursor: pointer;
+}
+.workspace-properties-reopen:hover {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.workspace-properties-reopen:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+.workspace-properties-reopen span {
+  flex: 1;
 }
 .workspace-properties-toggle {
   margin-inline-start: 2px;
@@ -6626,10 +6637,10 @@ body .welcome-screen-decor-hint {
   .whiteboard:not(.is-viewer-workspace) .excalidraw:not(.excalidraw--mobile) .math-toolbar {
   border-radius: var(--rail-radius);
 }
-  .whiteboard:not(.is-viewer-workspace) .App-menu_top__left .workspace-native-properties-toggle,
-  .whiteboard:not(.is-viewer-workspace) .App-menu_top__left .workspace-inspector-mount:not(:has(.workspace-native-properties-toggle)) .workspace-inspector {
-  margin-top: 46px;
-}
+  .whiteboard:not(.is-viewer-workspace) [data-workspace-rail='desktop'] .workspace-board-menu {
+    /* The centered math controls occupy a second row in this layout. */
+    row-gap: 52px;
+  }
 }
 .whiteboard .excalidraw--mobile .App-toolbar-container {
   display: flex;
@@ -6803,42 +6814,137 @@ body .welcome-screen-decor-hint {
   border-color: var(--border);
 }
 
-.whiteboard .App-menu_top__left > div:has(.main-menu-trigger) {
-  position: relative;
-  align-self: flex-start;
-  width: max-content;
-  z-index: 60;
+/* Board commands and inspector are siblings on the pinned native anchor. The
+   grid track consumes the measured height of its own contents, including
+   wrapped rows; the inspector stays in flow throughout both transitions. */
+.workspace-board-menu-host {
+  order: 0;
+  flex: none;
+  inline-size: 100%;
 }
-.whiteboard .App-menu_top__left:has(.selected-shape-actions) .workspace-inspector {
-  max-height: min(42vh, 350px);
+.whiteboard [data-workspace-rail] > .workspace-board-menu-host {
+  pointer-events: none;
 }
-.whiteboard .App-menu_top__left .selected-shape-actions {
-  order: 2;
+.workspace-board-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
-.whiteboard .App-menu_top__left .workspace-inspector {
-  order: 3;
-}
-.whiteboard .tool-inspector-section {
-  gap: 5px;
-  padding-block-end: 6px;
-}
-.whiteboard .tool-inspector-actions button {
-  border-radius: 6px;
-  min-block-size: 30px;
-  padding-inline: 8px;
-}
-.whiteboard .workspace-inspector-frame {
-  font-family: var(--font-stack);
-  box-shadow: var(--shadow-card);
-}
-.whiteboard .workspace-inspector-title {
-  font-weight: 600;
-}
-.whiteboard .App-menu_top__left .App-menu__left {
-  background: var(--surface);
+.workspace-board-menu-trigger {
+  display: grid;
+  pointer-events: auto;
+  place-items: center;
+  inline-size: var(--control-lg);
+  min-block-size: var(--control-lg);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
 }
+.workspace-board-menu-trigger:hover,
+.workspace-board-menu-trigger[aria-expanded='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.workspace-board-menu-trigger:focus-visible,
+.workspace-board-menu-item:focus-visible,
+.workspace-native-properties-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.workspace-board-menu-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  inline-size: 100%;
+}
+.workspace-board-menu[data-open='true'] .workspace-board-menu-reveal {
+  grid-template-rows: 1fr;
+}
+.workspace-board-menu-clip {
+  min-block-size: 0;
+  overflow: hidden;
+}
+.workspace-board-menu-panel {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin-block-start: var(--space-2);
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  max-block-size: min(42cqh, 280px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  color: var(--text);
+  scrollbar-color: var(--border) transparent;
+}
+.workspace-board-menu[data-open='true'] .workspace-board-menu-panel {
+  pointer-events: auto;
+}
+.workspace-board-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-md);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: 550 var(--text-sm) / 1.35 var(--font-stack);
+  text-align: start;
+  cursor: pointer;
+}
+.workspace-board-menu-item:hover,
+.workspace-board-menu-item:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.workspace-board-menu-item svg {
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-board-menu-reveal {
+    transition: grid-template-rows var(--dur-base) var(--ease-out);
+  }
+}
+
+.whiteboard [data-workspace-rail] .workspace-inspector {
+  order: 3;
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: none;
+  border-radius: var(--radius-lg);
+  scrollbar-color: var(--border) transparent;
+}
+.whiteboard [data-workspace-rail='desktop'] .selected-shape-actions {
+  order: 2;
+  flex: 0 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.whiteboard [data-workspace-rail='desktop'] .App-menu__left {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.whiteboard .workspace-inspector-panel .graph-math-add button {
+  min-block-size: var(--control-sm);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+}
+.whiteboard .workspace-drawing-properties .color-swatch-btn {
+  min-block-size: var(--control-md);
+  min-inline-size: var(--control-md);
+}
+
 .row-menu-panel {
   z-index: 80;
 }
@@ -6846,10 +6952,12 @@ body .welcome-screen-decor-hint {
 .workspace-native-properties-toggle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  flex: none;
   width: min(var(--inspector-width), 42cqw);
-  padding: 8px 10px;
+  min-block-size: var(--control-lg);
+  padding: var(--space-2) var(--space-3);
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
@@ -6857,6 +6965,13 @@ body .welcome-screen-decor-hint {
   font: 600 var(--text-sm) / 1.4 var(--font-stack);
   cursor: pointer;
   order: 1;
+}
+.workspace-native-properties-toggle span {
+  flex: 1;
+  text-align: start;
+}
+.workspace-native-properties-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
 }
 .whiteboard .App-bottom-bar .workspace-native-properties-toggle {
   width: 100%;
@@ -6956,6 +7071,74 @@ body .welcome-screen-decor-hint {
 .whiteboard .excalidraw--mobile .App-bottom-bar {
   z-index: var(--board-chrome-z);
 }
+/* Phone: retain the familiar bottom-left trigger and native footer. The
+   bounded sheet starts just above them and grows the command panel in flow,
+   leaving a scrollable properties section below it. The empty lane is not a
+   hit target, so a stroke or pan can start outside these actual controls. */
+.whiteboard .excalidraw--mobile .App-bottom-bar > [data-workspace-rail='mobile'] {
+  position: relative;
+  block-size: min(58cqh, 440px);
+  gap: var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+.whiteboard [data-workspace-rail='mobile'] .workspace-board-menu-trigger {
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  inset-block-end: 2px;
+  z-index: 1;
+  inline-size: 44px;
+  min-block-size: 44px;
+  pointer-events: auto;
+}
+.whiteboard [data-workspace-rail='mobile'] .workspace-board-menu-panel {
+  max-block-size: min(27cqh, 205px);
+  margin-block-start: 0;
+}
+.whiteboard [data-workspace-rail='mobile'] .workspace-board-menu-item {
+  min-block-size: 44px;
+}
+.whiteboard [data-workspace-rail='mobile'] .workspace-native-properties-toggle {
+  order: 1;
+  pointer-events: auto;
+}
+.whiteboard [data-workspace-rail='mobile'] .App-mobile-menu {
+  order: 2;
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: 42%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  pointer-events: auto;
+}
+.whiteboard [data-workspace-rail='mobile'] > footer.App-toolbar {
+  order: 4;
+  flex: none;
+  min-block-size: 48px;
+  margin-block-start: auto;
+  padding-inline-start: 52px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  pointer-events: auto;
+}
+.whiteboard [data-workspace-rail='mobile'] .App-toolbar-content > div:last-child {
+  margin-inline-start: auto;
+}
+.whiteboard [data-workspace-rail='mobile'] .workspace-inspector-close,
+.whiteboard [data-workspace-rail='mobile'] .workspace-inspector-tab {
+  min-block-size: 42px;
+}
+.whiteboard [data-workspace-rail='mobile'] .workspace-inspector-close {
+  min-inline-size: 42px;
+}
+
 @media (max-width: 720px) {
   .graph-card .graph-card-summary {
     display: block;

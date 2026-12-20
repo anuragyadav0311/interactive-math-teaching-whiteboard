@@ -465,7 +465,8 @@ describe('M8.Q6 workspace inspector, menu, clear and plot theme', () => {
   })
 
   it('replaces Excalidraw’s native menu and hides unsafe native actions', () => {
-    expect(wrapper).toContain('<MainMenu>')
+    expect(wrapper).toContain('<MainMenu />')
+    expect(wrapper).toContain('<WorkspaceBoardMenu actions={boardMenuActions} />')
     expect(wrapper).not.toContain('MainMenu.DefaultItems')
     for (const hidden of [
       'changeViewBackgroundColor: false',

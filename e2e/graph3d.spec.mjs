@@ -1117,7 +1117,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   }
   await expect(`
     (() => {
-      const trigger = document.querySelector('button[data-testid="main-menu-trigger"]')
+      const trigger = document.querySelector('button[aria-label="Board menu"]')
       if (!trigger) return false
       trigger.click()
       return true

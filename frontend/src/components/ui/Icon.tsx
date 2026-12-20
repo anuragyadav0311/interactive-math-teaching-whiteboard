@@ -13,6 +13,7 @@ import type { ReactNode } from 'react'
  * beside them. Nothing in the chrome uses a character as an icon any more.
  */
 export type IconName =
+  | 'menu'
   | 'grip'
   | 'close'
   | 'warning'
@@ -58,6 +59,7 @@ export type IconName =
   | 'save'
 
 const ICONS: Record<IconName, ReactNode> = {
+  menu: <path d="M5 6h14M5 12h14M5 18h14" />,
   cursor: <path d="M5 3l13 10-6 1-3 6z" />,
   grip: (
     <>

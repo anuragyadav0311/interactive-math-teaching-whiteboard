@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { Icon } from '../ui/Icon.tsx'
+import { Icon, type IconName } from '../ui/Icon.tsx'
+
+const inspectorGlyphs = {
+  '2D graph': 'graph', '3D scene': 'viewIso', Equation: 'function', Annotation: 'pencil', Drawing: 'pen',
+} as const satisfies Record<string, IconName>
 
 export interface InspectorTab {
   id: string
@@ -7,7 +11,7 @@ export interface InspectorTab {
 }
 
 export interface InspectorFrameProps {
-  kind: string
+  kind: keyof typeof inspectorGlyphs
   title: string
   tabs: readonly InspectorTab[]
   active: string
@@ -55,11 +59,12 @@ export function InspectorFrame({
   return (
     <div className="workspace-inspector-frame" onPointerDown={(event) => event.stopPropagation()}>
       <header className="workspace-inspector-head">
+        <span className="workspace-inspector-glyph"><Icon name={inspectorGlyphs[kind]} size={17} /></span>
         <div className="workspace-inspector-identity">
-          <p className="workspace-inspector-kind">{kind}</p>
           <h2 className="workspace-inspector-title" id={`${frameId}-title`}>
             {title}
           </h2>
+          {kind === 'Drawing' ? null : <p className="workspace-inspector-kind">{kind}</p>}
         </div>
         <button
           type="button"
@@ -68,7 +73,7 @@ export function InspectorFrame({
           title="Close inspector (Esc)"
           onClick={onClose}
         >
-          <Icon name="close" size={14} />
+          <Icon name="close" size={16} />
         </button>
       </header>
 

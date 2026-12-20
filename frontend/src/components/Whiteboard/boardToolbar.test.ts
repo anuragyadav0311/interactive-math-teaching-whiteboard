@@ -135,7 +135,8 @@ describe('mathematics island inventory', () => {
   it('offers the full-screen and roster controls in its options menu', () => {
     expect(wrapper).toContain("isFocusMode ? 'Exit fullscreen' : 'Enter fullscreen'")
     expect(wrapper).toContain("isSidebarOpen ? 'Hide people' : 'Show people'")
-    expect(wrapper).toContain('Board menu')
+    expect(wrapper).toContain('<WorkspaceBoardMenu actions={boardMenuActions} />')
+    expect(readFileSync(join(SRC, 'components/Whiteboard/WorkspaceBoardMenu.tsx'), 'utf8')).toContain('aria-label="Board menu"')
   })
 
   it('preserves role-based availability', () => {

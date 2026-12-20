@@ -17,10 +17,10 @@ const panel = read('components/Classroom/PermissionPanel.tsx')
 describe('export is a teacher-only action in the main board menu', () => {
   it('is only rendered for the room owner', () => {
     // The menu entry exists only behind the owner gate the page passes down.
-    expect(wrapper).toMatch(/canExportBoard && onOpenExport \? \(\s*<MainMenu\.Item/)
+    expect(wrapper).toMatch(/if \(canExportBoard && onOpenExport\) boardMenuActions.push\(\{ key: 'export'.*run: onOpenExport/)
     expect(classroomPage).toContain('canExportBoard={canPersist}')
     // Students keep the live board and nothing else.
-    expect(classroomPage).not.toContain("canViewerWrite ? <MainMenu.Item")
+    expect(classroomPage).not.toMatch(/canExportBoard=\{canViewerWrite\}/)
   })
 
   it('moved out of the roster into the board menu', () => {

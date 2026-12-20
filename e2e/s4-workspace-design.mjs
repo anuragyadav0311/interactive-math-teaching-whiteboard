@@ -47,7 +47,7 @@ async function openBoardMenu(page) {
 
 async function geometry(page) {
   return page.evaluate(() => {
-    const boxes = [...document.querySelectorAll('.math-toolbar button, .App-toolbar-container label, .main-menu-trigger')].filter((element) => element.getBoundingClientRect().width && element.getBoundingClientRect().height && getComputedStyle(element).visibility !== 'hidden').map((element) => {
+    const boxes = [...document.querySelectorAll('.math-toolbar button, .App-toolbar-container label, .workspace-board-menu-trigger')].filter((element) => element.getBoundingClientRect().width && element.getBoundingClientRect().height && getComputedStyle(element).visibility !== 'hidden').map((element) => {
       const r = element.getBoundingClientRect()
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
       return { label: element.getAttribute('aria-label') || element.getAttribute('title') || element.querySelector('input')?.dataset.testid, x: r.x, y: r.y, right: r.right, bottom: r.bottom, hit: Boolean(hit && (element.contains(hit) || hit.contains(element))) }

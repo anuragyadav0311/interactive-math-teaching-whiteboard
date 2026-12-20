@@ -15,7 +15,7 @@ import type {
 import { EquationBoardLayer } from '../Equation/EquationBoardLayer.tsx'
 import { BoardWorkspaceDialog } from './BoardWorkspaceDialog.tsx'
 import { useInspector } from '../Inspector/inspectorContext.tsx'
-import { Icon } from '../ui/Icon.tsx'
+import { WorkspaceBoardMenu, type BoardMenuAction } from './WorkspaceBoardMenu.tsx'
 import { GraphBoardLayer } from '../Graph/GraphBoardLayer.tsx'
 import type { Notice } from '../../store/notifications.ts'
 import { boardToolFor, mirroredTool } from '../../tools/drawingTools.ts'
@@ -367,16 +367,6 @@ export default function ExcalidrawWrapper({
    * treats the board's own echo (and the highlighter's hand fallback) as "no
    * change", so the pair cannot cycle or re-arm a tool the user just left.
    */
-  /**
-   * Name Excalidraw's hamburger (M8.R4).
-   *
-   * Excalidraw 0.18 renders the canvas menu as an icon-only button with no
-   * accessible name — axe `button-name`, critical — and the menu behind it is
-   * the only way to save, load or clear the canvas. The `::after` overlay in
-   * App.css is paint, not a name, so the button itself is labelled here. It is
-   * mounted a frame after the API callback, hence the same short re-assert the
-   * laser effect uses.
-   */
   const boardHostRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     const find = (event: KeyboardEvent) => {
@@ -408,19 +398,28 @@ export default function ExcalidrawWrapper({
   useEffect(() => {
     const host = boardHostRef.current
     if (!host) return
+    let anchor: HTMLElement | null = null
     const sync = () => {
       const mobile = Boolean(host.querySelector('.excalidraw--mobile'))
       setMobileEditor(mobile)
       setNativePropertiesPresent(Boolean(host.querySelector(mobile ? '.App-mobile-menu' : '.selected-shape-actions')))
-      setDockAnchor(host.querySelector<HTMLElement>(mobile ? '.App-bottom-bar > .Island' : '.App-menu_top__left'))
-      host.querySelectorAll<HTMLButtonElement>('.main-menu-trigger').forEach((trigger) => {
-        trigger.setAttribute('aria-label', 'Board menu')
-      })
+      const next = host.querySelector<HTMLElement>(mobile ? '.App-bottom-bar > .Island' : '.App-menu_top__left')
+      if (anchor !== next) {
+        anchor?.removeAttribute('data-workspace-rail')
+        anchor = next
+        if (anchor) anchor.dataset.workspaceRail = mobile ? 'mobile' : 'desktop'
+        setDockAnchor(anchor)
+      }
     }
     sync()
     const observer = new MutationObserver(sync)
     observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })
-    return () => { observer.disconnect(); setDockAnchor(null); setNativePropertiesPresent(false) }
+    return () => {
+      observer.disconnect()
+      anchor?.removeAttribute('data-workspace-rail')
+      setDockAnchor(null)
+      setNativePropertiesPresent(false)
+    }
   }, [setDockAnchor, setNativePropertiesPresent])
 
   useEffect(() => {
@@ -544,6 +543,23 @@ export default function ExcalidrawWrapper({
     version: -1, drawing: false, strokes: [],
   })
   const pointerMode = !canEdit && !viewModeEnabled
+
+  const boardMenuActions: BoardMenuAction[] = []
+  if (canExportBoard && onOpenExport) boardMenuActions.push({ key: 'export', icon: 'save', label: 'Export board…', run: onOpenExport })
+  boardMenuActions.push({ key: 'find', icon: 'zoomIn', label: 'Find on canvas…', run: () => setWorkspaceDialog('find') })
+  if (onToggleFocusMode) boardMenuActions.push({ key: 'fullscreen', icon: isFocusMode ? 'collapse' : 'expand',
+    label: isFocusMode ? 'Exit fullscreen' : 'Enter fullscreen', run: onToggleFocusMode })
+  if (isFocusMode && onToggleSidebar) boardMenuActions.push({ key: 'people', icon: 'people',
+    label: isSidebarOpen ? 'Hide people' : 'Show people', run: onToggleSidebar })
+  if (canEditGraphs && canUndoGraph) boardMenuActions.push({ key: 'undo', icon: 'undo',
+    label: `Undo graph: ${undoGraphLabel ?? 'last change'}`, run: () => onUndoGraph?.() })
+  if (canEditGraphs && canRedoGraph) boardMenuActions.push({ key: 'redo', icon: 'redo',
+    label: `Redo graph: ${redoGraphLabel ?? 'last change'}`, run: () => onRedoGraph?.() })
+  boardMenuActions.push(
+    { key: 'shortcuts', icon: 'info', label: 'Keyboard shortcuts', run: () => setWorkspaceDialog('shortcuts') },
+    { key: 'settings', icon: 'palette', label: 'Board settings', run: () => setWorkspaceDialog('settings') },
+  )
+  if (canClearBoard && onRequestClearBoard) boardMenuActions.push({ key: 'clear', icon: 'trash', label: 'Clear board…', run: onRequestClearBoard })
 
   return (
     <LaserCollaborationContext.Provider value={{ remoteTrails: remoteLaserTrails, onGesturePoints: onLaserGesture }}>
@@ -700,32 +716,12 @@ export default function ExcalidrawWrapper({
               onPointerUpdate?.(payload.pointer)
             }}
           >
-            {/*
-              A custom main menu replaces Excalidraw's default one, so its
-              GitHub/social/Discord links, Save to, Export image, Open and
-              native Reset never appear. Native scene serialization stays
-              available in the library; only the product UI entries are ours.
-            */}
-            <MainMenu>
-              {canExportBoard && onOpenExport ? (
-                <MainMenu.Item icon={<Icon name="save" size={16} />} onSelect={() => onOpenExport()}>
-                  Export board…
-                </MainMenu.Item>
-              ) : null}
-              <MainMenu.Item icon={<Icon name="zoomIn" size={16} />} onSelect={() => setWorkspaceDialog('find')}>Find on canvas…</MainMenu.Item>
-              {onToggleFocusMode ? <MainMenu.Item icon={<Icon name={isFocusMode ? 'collapse' : 'expand'} size={16} />} onSelect={onToggleFocusMode}>{isFocusMode ? 'Exit fullscreen' : 'Enter fullscreen'}</MainMenu.Item> : null}
-              {isFocusMode && onToggleSidebar ? <MainMenu.Item icon={<Icon name="people" size={16} />} onSelect={onToggleSidebar}>{isSidebarOpen ? 'Hide people' : 'Show people'}</MainMenu.Item> : null}
-              {canEditGraphs && canUndoGraph ? <MainMenu.Item icon={<Icon name="undo" size={16} />} onSelect={onUndoGraph}>Undo graph: {undoGraphLabel ?? 'last change'}</MainMenu.Item> : null}
-              {canEditGraphs && canRedoGraph ? <MainMenu.Item icon={<Icon name="redo" size={16} />} onSelect={onRedoGraph}>Redo graph: {redoGraphLabel ?? 'last change'}</MainMenu.Item> : null}
-              <MainMenu.Item icon={<Icon name="info" size={16} />} onSelect={() => setWorkspaceDialog('shortcuts')}>Keyboard shortcuts</MainMenu.Item>
-              <MainMenu.Item icon={<Icon name="palette" size={16} />} onSelect={() => setWorkspaceDialog('settings')}>Board settings</MainMenu.Item>
-              {canClearBoard && onRequestClearBoard ? (
-                <MainMenu.Item icon={<Icon name="trash" size={16} />} onSelect={() => onRequestClearBoard()}>
-                  Clear board…
-                </MainMenu.Item>
-              ) : null}
-            </MainMenu>
+            {/* An empty override suppresses the vendor's default Open/Save/Reset
+                and external links. Its unused trigger is hidden by the rail
+                adapter; InkPlot's menu is an independent in-flow disclosure. */}
+            <MainMenu />
           </Excalidraw>
+          <WorkspaceBoardMenu actions={boardMenuActions} />
           {viewModeEnabled && mobileEditor ? <div className="viewer-mobile-tools">{mathTools}</div> : null}
           <BoardWorkspaceDialog mode={workspaceDialog} onClose={() => setWorkspaceDialog(null)}
             api={excalidrawAPI} equations={equations} graphs={graphs} canEdit={canEdit} canHighlight={canHighlight}

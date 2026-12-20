@@ -19,7 +19,14 @@ Workspace behaviour contract, revised in M8.S4 and M8.S5. The classroom is a can
 
 ## Board menu
 
-The native `MainMenu` composition contains working actions with one product menu.
+InkPlot owns the single **Board menu**. It uses the same commands and
+permissions as the earlier menu, but opening it expands a section above the
+contextual dock instead of painting over it. The dock moves down to make room
+and returns to its previous position on close, without changing the selected
+tool, graph, or inspector tab. Keyboard activation, Tab and Escape work like
+an ordinary disclosure. Reduced-motion users get the same layout without the
+transition. On phones the trigger remains at bottom left; the command list
+and the properties under it can scroll independently.
 
 | Action | Audience and behaviour |
 | --- | --- |
@@ -128,7 +135,7 @@ rather than changed.
 
 ## Known limitations
 
-The pinned Excalidraw `main-menu-trigger` receives the accessible name **Board menu** from the layout adapter. The following historical limitations are retained where applicable:
+The following historical limitations are retained where applicable:
 - **Excalidraw's own keybinding hints and canvas hint text** fail WCAG AA at
   1.98:1. They are third-party styles inside the board engine, so they are
   measured and documented rather than restyled.
