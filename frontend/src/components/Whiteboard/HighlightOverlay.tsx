@@ -3,7 +3,8 @@ import {
   viewportCoordsToSceneCoords,
 } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
+import { BoardHighlightDraftContext } from '../../graph/boardHighlightDraft.ts'
 import { appendHighlightPoint, intersectedGraphPlacements } from '../../graph/boardStrokes.ts'
 import type {
   HighlightLayerMap,
@@ -91,8 +92,8 @@ export function HighlightOverlay({
   onErasePeerStroke,
 }: HighlightOverlayProps) {
   const svgRef = useRef<SVGSVGElement>(null)
-  const [draftStroke, setDraftStroke] = useState<HighlightStroke | null>(null)
-  const draftRef = useRef<HighlightStroke | null>(null)
+  const draft = useContext(BoardHighlightDraftContext)
+  const draftStroke = useSyncExternalStore(draft.subscribe, draft.get, draft.getServer)
   const heldPointer = useRef<number | null>(null)
   const [, setCameraTick] = useState(0)
   const erasedOwn = useRef<Set<string>>(new Set())
@@ -214,23 +215,22 @@ export function HighlightOverlay({
       const pointer = heldPointer.current
       heldPointer.current = null
       if (svg?.hasPointerCapture(pointer)) svg.releasePointerCapture(pointer)
-      setDraftStroke(null)
+      draft.set(null)
     }
     if (!eraseActive) {
       erasePointer.current = null
       erasedOwn.current = new Set()
       erasedPeers.current = new Set()
     }
-  }, [interactive, erasingHere, eraseActive])
+  }, [draft, interactive, erasingHere, eraseActive])
 
   useEffect(() => {
     const cancel = () => {
       const svg = svgRef.current
       const pointer = heldPointer.current
       heldPointer.current = null
-      draftRef.current = null
+      draft.set(null)
       erasePointer.current = null
-      setDraftStroke(null)
       if (svg && pointer !== null && svg.hasPointerCapture(pointer)) {
         svg.releasePointerCapture(pointer)
       }
@@ -240,7 +240,7 @@ export function HighlightOverlay({
       window.removeEventListener('blur', cancel)
       cancel()
     }
-  }, [])
+  }, [draft])
 
   useEffect(() => {
     if (!eraseActive || !canEdit) return
@@ -313,8 +313,7 @@ export function HighlightOverlay({
       createdAt: Date.now(),
       aboveGraphs: graphPlacements,
     }
-    draftRef.current = next
-    setDraftStroke(next)
+    draft.set(next)
   }
 
   const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
@@ -329,22 +328,20 @@ export function HighlightOverlay({
     const scenePt = toScenePoint(event.clientX, event.clientY)
     if (!scenePt) return
 
-    // Read and write the ref, not React state: rapid samples in one frame must
+    // Update the shared draft directly: rapid samples in one frame must
     // all land in the same stroke regardless of render timing.
-    const prev = draftRef.current
+    const prev = draft.get()
     if (!prev) return
     const points = appendHighlightPoint(prev.points, scenePt)
     if (points === prev.points) return
     const next = { ...prev, points }
-    draftRef.current = next
-    setDraftStroke(next)
+    draft.set(next)
   }
 
   const cancelDraftStroke = (event: PointerEvent<SVGSVGElement>) => {
     if (heldPointer.current !== event.pointerId) return
     heldPointer.current = null
-    draftRef.current = null
-    setDraftStroke(null)
+    draft.set(null)
     erasedOwn.current = new Set()
     erasedPeers.current = new Set()
   }
@@ -355,17 +352,16 @@ export function HighlightOverlay({
       cancelDraftStroke(event)
       return
     }
-    const draft = draftRef.current
+    const completed = draft.get()
     heldPointer.current = null
-    draftRef.current = null
-    setDraftStroke(null)
+    draft.set(null)
     erasedOwn.current = new Set()
     erasedPeers.current = new Set()
-    if (!interactive || !draft) return
+    if (!interactive || !completed) return
     const end = toScenePoint(event.clientX, event.clientY)
-    const points = end ? appendHighlightPoint(draft.points, end, 0.5) : draft.points
+    const points = end ? appendHighlightPoint(completed.points, end, 0.5) : completed.points
     const finalStroke: HighlightStroke = {
-      ...draft, points, aboveGraphs: intersectedGraphPlacements(points, draft.aboveGraphs ?? []),
+      ...completed, points, aboveGraphs: intersectedGraphPlacements(points, completed.aboveGraphs ?? []),
     }
     const current = latest.current
     if (current.onAddMyStroke) {

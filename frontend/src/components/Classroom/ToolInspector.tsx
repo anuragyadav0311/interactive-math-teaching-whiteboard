@@ -88,7 +88,7 @@ export function ToolInspector({
   onAnnotationStyle,
 }: ToolInspectorProps) {
   const inspector = useInspector()
-  const { setDrawingRelevant, setDrawingExpanded, expandedDockAnchor } = inspector
+  const { setDrawingRelevant, setDrawingExpanded, expandedDockAnchor, dockAnchor, nativePropertiesPresent } = inspector
   const drawing = tool !== 'select' && tool !== 'hand'
   const graphDrawing = drawing && annotationToolFor(tool) !== null
   const showHighlights = tool === 'highlighter' || tool === 'eraser' || totalHighlightCount > 0
@@ -97,6 +97,13 @@ export function ToolInspector({
   useEffect(() => {
     if (drawing) setDrawingExpanded(true)
   }, [tool, drawing, setDrawingExpanded])
+  const passivePhoneHighlights = dockAnchor?.dataset.workspaceRail === 'mobile' &&
+    !expandedDockAnchor && !nativePropertiesPresent && !drawing && totalHighlightCount > 0
+  useEffect(() => {
+    // Receiving ink should not drop a large drawer over the ink a viewer
+    // is trying to see. Keep the existing Drawing properties disclosure.
+    if (passivePhoneHighlights) setDrawingExpanded(false)
+  }, [passivePhoneHighlights, setDrawingExpanded])
   if (!relevant || !inspector.drawingHost) return null
   if (!inspector.drawingExpanded && inspector.nativePropertiesPresent && !expandedDockAnchor) return null
   if (!inspector.drawingExpanded) return createPortal(

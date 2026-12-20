@@ -96,6 +96,11 @@ export async function runWorkspaceRail({ stack, browser, evidence, menuTabKey = 
           if (context === 'drawing') {
             await object.getByRole('button', { name: 'Close inspector', exact: true }).click()
             await select('highlighter')
+            if (width === 390) {
+              // The Highlighter now makes room to draw on phones. Reopen the
+              // existing drawer explicitly to test its placement and controls.
+              await page.getByRole('button', { name: 'Show properties', exact: true }).click()
+            }
             await drawing.waitFor()
           }
           assert.equal(await dock.count(), 1)

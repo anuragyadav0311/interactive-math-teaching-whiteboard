@@ -10,8 +10,9 @@ import {
 } from '../../graph3d/annotations3d.ts'
 import type { SceneCamera, SceneDefinition } from '../../graph3d/spec.ts'
 import type { SceneAnnotation, SceneAnnotationDraft } from '../../types/graph.ts'
-import type { HighlightStroke } from '../../types/board.ts'
-import { appendHighlightPoint } from '../../graph/boardStrokes.ts'
+import type { HighlightStroke, StrokeGraphPlacement } from '../../types/board.ts'
+import { appendHighlightPoint, intersectedGraphPlacements, type BoardProjection, type BoardStroke, type PositionedGraph } from '../../graph/boardStrokes.ts'
+import { BoardStrokesOnPlot } from '../Graph/BoardStrokesOnPlot.tsx'
 import { LASER_TRAIL_COLOR, laserTrailPath } from '../Whiteboard/laserTrail.ts'
 import type { AnnotationViewport } from './Graph3DCanvas.tsx'
 
@@ -31,6 +32,10 @@ const laserShape = (points: { x: number; y: number }[]) =>
 
 interface Props {
   sceneId: string
+  placement: PositionedGraph['placement']
+  boardStrokes: readonly BoardStroke[]
+  graphPlacements: readonly StrokeGraphPlacement[]
+  boardProjection?: BoardProjection
   definition: SceneDefinition
   camera: SceneCamera
   viewport: AnnotationViewport
@@ -63,6 +68,7 @@ interface Gesture {
   id: number
   markId: string
   viewKey: string
+  placements: readonly StrokeGraphPlacement[]
   tool: Tool
   mode: Mode
   points: Pair[]
@@ -74,7 +80,8 @@ interface Gesture {
 }
 
 export function Graph3DAnnotationLayer({
-  sceneId, definition, camera, viewport, selectedId, statusHost, tool: sharedTool, mode: sharedMode,
+  sceneId, placement, boardStrokes, graphPlacements, boardProjection,
+  definition, camera, viewport, selectedId, statusHost, tool: sharedTool, mode: sharedMode,
   color, width, canWrite, canHighlight, marks, pointers,
   highlights, currentUserId, canEraseOthers, onAddHighlight, onEraseHighlight,
   editing, onAdd, onErase, onPointer, onClose,
@@ -100,9 +107,10 @@ export function Graph3DAnnotationLayer({
     && (mode !== 'surface' || canWrite || tool === 'eraser')
   const selected = marks.find((mark) => mark.id === selectedId)
   const selectedPath = selected ? sceneAnnotationPath(selected, viewport, surfaces) : null
-  const pointAt = (x: number, y: number): Pair => {
+  const pointAt = (x: number, y: number, bounded = true): Pair => {
     const rect = svg.current!.getBoundingClientRect()
-    return [clip((x - rect.left) / rect.width), clip((y - rect.top) / rect.height)]
+    const pair: Pair = [(x - rect.left) / rect.width, (y - rect.top) / rect.height]
+    return bounded ? [clip(pair[0]), clip(pair[1])] : pair
   }
 
   const cancel = useCallback(() => {
@@ -205,7 +213,8 @@ export function Graph3DAnnotationLayer({
     if (surfaceMode && (!picked || (mark?.coordinateSpace === 'scene-surface' && picked.id !== mark.surfaceId))) return false
     const point = picked?.pair ?? pointAt(x, y)
     const stroke: Gesture = {
-      id, markId: mark?.id ?? newAnnotationId(), viewKey, tool, mode, points: [point], surfaceId: picked?.id,
+      id, markId: mark?.id ?? newAnnotationId(), viewKey, placements: graphPlacements, tool, mode,
+      points: [point], surfaceId: picked?.id,
       ended: false, lastClient: [x, y], lastRelay: 0, move: mark,
     }
     if (tool === 'text') {
@@ -261,7 +270,9 @@ export function Graph3DAnnotationLayer({
     } else if (stroke.move || (tool !== 'pen' && !temporary)) {
       stroke.points[1] = pointAt(x, y)
     } else if (stroke.tool === 'highlight') {
-      const next = pointAt(x, y)
+      // Preserve the real boundary crossing; clipping here would leave a
+      // false line stuck to the viewport edge and lose the board portion.
+      const next = pointAt(x, y, !boardProjection)
       stroke.points = appendHighlightPoint(stroke.points.map(([px, py]) => ({ x: px, y: py })),
         { x: next[0], y: next[1] }, 0).map(({ x, y }) => [x, y])
     } else if (stroke.points.length < ANNOTATION_LIMITS.maxPointsPerStroke) {
@@ -280,9 +291,20 @@ export function Graph3DAnnotationLayer({
     const stroke = gesture.current
     if (!stroke || stroke.id !== id) return
     if (active && stroke.tool === tool && stroke.viewKey === viewKey && stroke.points.length > 1) {
-      if (stroke.tool === 'highlight') onAddHighlight?.({ id: stroke.markId, graphId: sceneId, viewKey: stroke.viewKey,
-        color, width, points: stroke.points.map(([px, py]) => ({ x: px, y: py })) })
-      else if (temporary) relay(stroke, true)
+      if (stroke.tool === 'highlight') {
+        const bounds = svg.current?.getBoundingClientRect()
+        const crosses = stroke.points.some(([px, py]) => px < 0 || px > 1 || py < 0 || py > 1)
+        if (bounds && boardProjection && crosses) {
+          const points = stroke.points.map(([px, py]) => boardProjection.toScene(
+            bounds.left + px * bounds.width, bounds.top + py * bounds.height,
+          ))
+          onAddHighlight?.({ id: stroke.markId, color, width, points,
+            aboveGraphs: intersectedGraphPlacements(points, stroke.placements) })
+        } else {
+          onAddHighlight?.({ id: stroke.markId, graphId: sceneId, viewKey: stroke.viewKey,
+            color, width, points: stroke.points.map(([px, py]) => ({ x: clip(px), y: clip(py) })) })
+        }
+      } else if (temporary) relay(stroke, true)
       else if (stroke.move) {
         const translated = translate(stroke)
         if (translated) editing.edit(stroke.move, translated)
@@ -364,6 +386,8 @@ export function Graph3DAnnotationLayer({
         onPointerMove={(event) => { if (active) event.stopPropagation(); move(event.pointerId, event.clientX, event.clientY) }}
         onPointerUp={(event) => { if (active) event.stopPropagation(); finish(event.pointerId, event.clientX, event.clientY) }}
         onPointerCancel={cancel} onLostPointerCapture={() => { if (gesture.current) cancel() }}>
+        <BoardStrokesOnPlot graph={{ id: sceneId, placement }}
+          width={viewport.width} height={viewport.height} strokes={boardStrokes} projection={boardProjection} />
         {marks.filter((mark) => !active || !preview || preview.id !== mark.id).map((mark) => renderMark(mark))}
         {active && preview && renderMark(preview, true)}
         {highlights.map(({ ownerId, stroke }) => {

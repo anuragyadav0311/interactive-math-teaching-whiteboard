@@ -676,6 +676,7 @@ export function GraphCard({
             <>
             <GraphAnnotationLayer
               graphId={spec.id}
+              placement={spec.placement}
               view={spec.view}
               width={width}
               height={height}

@@ -34,6 +34,7 @@ interface InspectorApi {
   setNativePropertiesPresent: (present: boolean) => void
   setDrawingRelevant: (relevant: boolean) => void
   propertiesVisible: boolean
+  setToolPropertiesDeferred: (deferred: boolean) => void
   setDrawingExpanded: (expanded: boolean) => void
   toggleProperties: () => void
   setDockAnchor: (node: HTMLElement | null) => void
@@ -60,16 +61,26 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
   const [drawingExpanded, setDrawingExpanded] = useState(true)
   const [drawingRelevant, setDrawingRelevant] = useState(false)
   const [nativePropertiesPresent, setNativePropertiesPresent] = useState(false)
-  const [propertiesVisible, setPropertiesVisible] = useState(true)
+  const [propertiesWanted, setPropertiesWanted] = useState(true)
+  const [toolPropertiesDeferred, setToolPropertiesDeferred] = useState(false)
+  const propertiesVisible = propertiesWanted && !toolPropertiesDeferred
   const [dockAnchor, setDockAnchor] = useState<HTMLElement | null>(null)
   const [expandedDockAnchor, setExpandedDockAnchor] = useState<HTMLElement | null>(null)
-  const toggleProperties = useCallback(() => setPropertiesVisible((visible) => !visible), [])
+  const toggleProperties = useCallback(() => {
+    if (toolPropertiesDeferred) {
+      setToolPropertiesDeferred(false)
+      setPropertiesWanted(true)
+    } else setPropertiesWanted(visible => !visible)
+  }, [toolPropertiesDeferred])
   const triggerRef = useRef<HTMLElement | null>(null)
 
   const open = useCallback((next: InspectorRequest) => {
     const active = document.activeElement
     triggerRef.current = next.reveal && active instanceof HTMLElement && active !== document.body ? active : null
-    if (next.reveal) setPropertiesVisible(true)
+    if (next.reveal) {
+      setToolPropertiesDeferred(false)
+      setPropertiesWanted(true)
+    }
     setRequest(next)
   }, [])
 
@@ -106,7 +117,7 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<InspectorApi>(
     () => ({ request, host, setHost, open, close, drawingHost, drawingExpanded, drawingRelevant, setDrawingRelevant, nativePropertiesPresent, setNativePropertiesPresent,
-      propertiesVisible, setDrawingExpanded, toggleProperties, setDockAnchor, dockAnchor, setDrawingHost, expandedDockAnchor, setExpandedDockAnchor }),
+      propertiesVisible, setToolPropertiesDeferred, setDrawingExpanded, toggleProperties, setDockAnchor, dockAnchor, setDrawingHost, expandedDockAnchor, setExpandedDockAnchor }),
     [request, host, open, close, drawingHost, drawingExpanded, drawingRelevant, nativePropertiesPresent, propertiesVisible, toggleProperties, dockAnchor, expandedDockAnchor],
   )
 
@@ -123,6 +134,7 @@ const STANDALONE: InspectorApi = {
   setNativePropertiesPresent: () => undefined,
   setDrawingRelevant: () => undefined,
   propertiesVisible: true,
+  setToolPropertiesDeferred: () => undefined,
   setDrawingExpanded: () => undefined,
   toggleProperties: () => undefined,
   setDockAnchor: () => undefined,

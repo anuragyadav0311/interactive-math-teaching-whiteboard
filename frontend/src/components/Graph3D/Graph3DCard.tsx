@@ -25,7 +25,8 @@ import { IconMenu } from '../ui/IconMenu.tsx'
 import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
 import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import type { Attachment3D, PlotInputOwner, SceneAnnotationTool } from '../../tools/drawingTools.ts'
-import type { HighlightStroke } from '../../types/board.ts'
+import type { HighlightStroke, StrokeGraphPlacement } from '../../types/board.ts'
+import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
 
 /**
  * A 3D scene as a board object.
@@ -57,6 +58,9 @@ interface Graph3DCardProps {
   annotations: readonly SceneAnnotation[]
   scenePointers: readonly ScenePointer[]
   highlights: readonly { ownerId: string; stroke: HighlightStroke }[]
+  boardStrokes: readonly BoardStroke[]
+  graphPlacements: readonly StrokeGraphPlacement[]
+  boardProjection?: BoardProjection
   currentUserId: string
   canEraseOthers: boolean
   onAddHighlight?: (stroke: HighlightStroke) => void
@@ -106,7 +110,7 @@ export function Graph3DCard({
   spec,
   selected,
   canWrite, canHighlight, annotations, scenePointers, annotationEditing,
-  highlights, currentUserId, canEraseOthers, onAddHighlight, onEraseHighlight,
+  highlights, boardStrokes, graphPlacements, boardProjection, currentUserId, canEraseOthers, onAddHighlight, onEraseHighlight,
   onAddAnnotation, onEraseAnnotation, onScenePointer,
   zoom,
   onSelect,
@@ -440,6 +444,8 @@ export function Graph3DCard({
           definition={spec.definition}
           renderAnnotations={(viewport) => (
             <Graph3DAnnotationLayer sceneId={spec.id} definition={spec.definition} camera={camera}
+              placement={spec.placement} boardStrokes={boardStrokes} graphPlacements={graphPlacements}
+              boardProjection={expanded ? undefined : boardProjection}
               viewport={viewport}
               selectedId={marksOpen ? selectedMarkId : null} statusHost={marksOpen ? markStatusHost : null}
               tool={tool} mode={attachment3D === 'surface' ? 'surface' : 'view'}

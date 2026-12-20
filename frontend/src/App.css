@@ -1714,9 +1714,9 @@ body .welcome-screen-decor-hint {
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
-  /* Above the graph layer (1) so a student can highlight over a card, but still
-   * below Excalidraw's own controls (3, 4) so its toolbar keeps winning clicks —
-   * the M5 regression guard pins that ordering. */
+  /* The graph layer is higher and owns its plot and controls. Paint from
+   * a board-started stroke is projected into each touched plot's clipped
+   * SVG; raising this input layer would intercept the controls. */
   z-index: 2;
   pointer-events: none;
   overflow: hidden;

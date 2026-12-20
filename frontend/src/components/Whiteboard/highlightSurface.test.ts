@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { laserGestureTarget } from './laserTrail.ts'
 import { appendHighlightPoint, graphPlacements, strokeAboveGraph, MAX_HIGHLIGHT_POINTS } from '../../graph/boardStrokes.ts'
 import { createGraphSpec } from '../../graph/spec.ts'
+import { createDefaultScene3D } from '../../graph3d/spec.ts'
+import { createBoardHighlightDraft } from '../../graph/boardHighlightDraft.ts'
 
 /**
  * Regression guards for the M5 highlight-surface fix.
@@ -292,5 +294,32 @@ describe('M8.S3 tool-state, laser and layering wiring', () => {
     expect(strokeAboveGraph(stroke, { ...graph, view: { ...graph.view, xMin: -50 } })).toBe(true)
     expect(strokeAboveGraph(stroke, { ...graph, id: 'unrelated' })).toBe(false)
     expect(strokeAboveGraph({ ...stroke, points: [{ x: 0, y: 0 }] }, graph)).toBe(false)
+  })
+
+  it('projects transient board highlights at a known 3D placement without changing native pen targets', () => {
+    const scene = createDefaultScene3D({ x: 100, y: 100, zIndex: 1 })
+    const points = [{ x: 90, y: 200 }, { x: 500, y: 210 }]
+    expect(graphPlacements([scene])).toEqual([])
+    const placements = graphPlacements([scene], 'highlight')
+    expect(placements.map(entry => entry.graphId)).toEqual([scene.id])
+    const stroke = { points, aboveGraphs: placements }
+    expect(strokeAboveGraph(stroke, scene)).toBe(true)
+    expect(strokeAboveGraph(stroke, { ...scene, id: 'new-scene' })).toBe(false)
+    expect(strokeAboveGraph(stroke, { ...scene, placement: { ...scene.placement, x: 101 } })).toBe(false)
+  })
+
+  it('publishes one board-scoped live draft and removes it on cancellation without another gesture', () => {
+    const active = createBoardHighlightDraft()
+    const otherBoard = createBoardHighlightDraft()
+    const observed: (string | undefined)[] = []
+    const stop = active.subscribe(() => observed.push(active.get()?.id))
+    const stroke = { id: 'ordinary-highlight', points: [{ x: 0, y: 0 }], color: '#facc15', width: 14 }
+    active.set(stroke)
+    active.set(stroke)
+    expect(otherBoard.get()).toBeNull()
+    active.set(null)
+    stop()
+    active.set(stroke)
+    expect(observed).toEqual([stroke.id, undefined])
   })
 })

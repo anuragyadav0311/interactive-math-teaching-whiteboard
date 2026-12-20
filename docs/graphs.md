@@ -438,10 +438,12 @@ without losing their coordinates. Deleting a surface cascades its marks.
 
 Surface annotations are painted above the 3D renderer, including when another
 object would occlude the attached point. The viewport clips them at its edges.
-The temporary laser and highlighter use the current camera view. Viewers at the
-same camera pose see the signal with horizontal adjustment for viewport aspect.
-Other camera angles do not receive a visible trail. The server relays these
-signals without including them in board snapshots or lessons.
+The laser and a Highlighter stroke wholly inside a 3D plot use the current
+camera view. Viewers at the same camera pose see them with horizontal
+adjustment for viewport aspect. Highlights crossing between board and plot
+instead use board coordinates. The laser fades and is not part of a room
+snapshot. Highlights remain in the live room snapshot until cleared, but are
+not part of the saved lesson or its durable Marks.
 
 ### Editing and permissions
 
@@ -462,13 +464,16 @@ permission change.
 
 ### Board boundaries
 
-Graph annotation gestures start on the plot and retain graph-data coordinates.
-Native board freehand retains board coordinates and is also painted within the
-plot it crosses. A highlight wholly contained in a plot attaches to it. A
-highlighter stroke that leaves its starting plot is stored in board coordinates,
-like a stroke that starts on the ordinary board. The portion inside a graph is
-painted through that graph's clipped plot overlay. Graph controls keep their
-own hit targets. The board freehand copy uses a uniform stroke width in the plot.
+Graph annotation gestures start on the plot and retain their selected attachment.
+Native board freehand retains board coordinates and can be projected above a 2D
+plot it crosses. A highlight wholly contained in a plot attaches to its 2D
+data or 3D camera view when drawing over the graph. Highlighter strokes that
+start on the ordinary board or cross out of a plot stay in board coordinates.
+Their portions inside either plot are clipped and drawn above it while leaving
+the controls clickable. Moving a graph does not move board-space highlighting
+with it. On phones, selecting the Highlighter clears the plotting area; tap
+**Show properties** for colour, width and other settings without leaving the
+tool.
 
 ### Synchronization and storage
 

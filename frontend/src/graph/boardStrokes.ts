@@ -1,18 +1,26 @@
 import type { HighlightPoint, StrokeGraphPlacement } from '../types/board.ts'
-import { isGraphSpec, type AnyGraphSpec, type GraphSpec } from '../types/graph.ts'
+import { isGraphSpec, isScene3DSpec, type AnyGraphSpec, type GraphSpec } from '../types/graph.ts'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 
-function placementTuple(graph: GraphSpec): StrokeGraphPlacement['placement'] {
+export type PositionedGraph = Pick<GraphSpec, 'id' | 'placement'>
+
+function placementTuple(graph: PositionedGraph): StrokeGraphPlacement['placement'] {
   const { x, y, width, height, zIndex } = graph.placement
   return [x, y, width, height, zIndex]
 }
 
-export function graphPlacements(graphs: readonly AnyGraphSpec[]): StrokeGraphPlacement[] {
-  return graphs.filter(isGraphSpec).map((graph) => ({ graphId: graph.id, placement: placementTuple(graph) }))
+export function graphPlacements(
+  graphs: readonly AnyGraphSpec[],
+  purpose: 'native-ink' | 'highlight' = 'native-ink',
+): StrokeGraphPlacement[] {
+  return graphs.flatMap((graph) =>
+    isGraphSpec(graph) || (purpose === 'highlight' && isScene3DSpec(graph))
+      ? [{ graphId: graph.id, placement: placementTuple(graph) }] : [],
+  )
 }
 
 /** Only placements present during the drawing gesture may receive projected ink. */
-export function strokeAboveGraph(stroke: Pick<BoardStroke, 'aboveGraphs' | 'points'>, graph: GraphSpec): boolean {
+export function strokeAboveGraph(stroke: Pick<BoardStroke, 'aboveGraphs' | 'points'>, graph: PositionedGraph): boolean {
   const placement = placementTuple(graph)
   return Array.isArray(stroke.aboveGraphs) && stroke.aboveGraphs.some((entry) =>
     entry?.graphId === graph.id && Array.isArray(entry.placement) && entry.placement.length === placement.length &&

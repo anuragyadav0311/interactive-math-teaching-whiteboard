@@ -635,3 +635,29 @@ def test_graph_local_laser_and_session_highlight_spaces(client: TestClient) -> N
             assert snapshot["highlights"][stu_id]["strokes"] == [stroke]
             student.send_json({"type": "HIGHLIGHT_REMOVE", "payload": {"userId": stu_id, "strokeId": "view_hl"}})
             assert _receive_until_type(host, "HIGHLIGHT_REMOVE")["payload"]["strokes"] == []
+
+
+def test_board_highlight_crossing_2d_and_3d_plot_placements_reaches_peer(client: TestClient) -> None:
+    _, edu_token, stu_id, stu_token, room_code = _highlight_room(client, "hl_plot_projection")
+    graph = graph_spec()
+    scene = scene_spec()
+    with room_socket(client, room_code, edu_token) as host:
+        _receive_until_type(host, "BOARD_SNAPSHOT")
+        with room_socket(client, room_code, stu_token) as student:
+            _receive_until_type(student, "BOARD_SNAPSHOT")
+            for card in (graph, scene):
+                host.send_json({"type": "GRAPH_CREATED", "payload": {"graph": card}})
+                assert _receive_until_type(student, "GRAPH_CREATED")["payload"]["graph"]["id"] == card["id"]
+            placements = [{"graphId": card["id"], "placement": [
+                card["placement"][key] for key in ("x", "y", "width", "height", "zIndex")
+            ]} for card in (graph, scene)]
+            stroke = {"id": "crossing_highlight", "color": "#facc15", "width": 14,
+                      "aboveGraphs": placements, "points": [{"x": 45, "y": 180}, {"x": 450, "y": 210}]}
+            student.send_json({"type": "HIGHLIGHT_STROKE_ADD", "payload": {"stroke": stroke}})
+            receipt = _receive_until_type(host, "HIGHLIGHT_STROKE_ADD")
+            assert receipt["senderId"] == stu_id
+            assert receipt["payload"]["stroke"] == stroke
+            host.send_json({"type": "BOARD_REQUEST", "payload": {}})
+            snapshot = _receive_until_type(host, "BOARD_SNAPSHOT")["payload"]
+            assert snapshot["highlights"][stu_id]["strokes"] == [stroke]
+            assert not snapshot.get("graphAnnotations")

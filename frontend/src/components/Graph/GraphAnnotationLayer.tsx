@@ -1,7 +1,8 @@
-import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
+import type { BoardProjection, BoardStroke, PositionedGraph } from '../../graph/boardStrokes.ts'
+import { BoardStrokesOnPlot } from './BoardStrokesOnPlot.tsx'
 import { workspaceInk } from '../../graph/workspaceInk.ts'
 import { appendHighlightPoint, intersectedGraphPlacements, MAX_HIGHLIGHT_POINTS } from '../../graph/boardStrokes.ts'
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ANNOTATION_LIMITS,
   annotationPath,
@@ -40,6 +41,7 @@ export type AnnotationTool =
 
 interface GraphAnnotationLayerProps {
   graphId: string
+  placement: PositionedGraph['placement']
   view: GraphView
   /** Plot size in scene units. */
   width: number
@@ -103,6 +105,7 @@ interface Draft {
  */
 export function GraphAnnotationLayer({
   graphId,
+  placement,
   view,
   width,
   height,
@@ -185,20 +188,6 @@ export function GraphAnnotationLayer({
   }, [drawing, effectiveTool, canAnnotate, canHighlight])
   const size = { width, height }
   const projectable = canProject(view)
-
-  const [boardPlot, setBoardPlot] = useState<{ x: number; y: number; sx: number; sy: number } | null>(null)
-  useLayoutEffect(() => {
-    const rect = svgRef.current?.getBoundingClientRect()
-    if (!rect?.width || !rect.height || !boardProjection || !boardStrokes.length) return
-    const origin = boardProjection.toScene(rect.left, rect.top)
-    const next = {
-      ...origin,
-      sx: boardProjection.zoom * width / rect.width,
-      sy: boardProjection.zoom * height / rect.height,
-    }
-    setBoardPlot((previous) => previous && previous.x === next.x && previous.y === next.y &&
-      previous.sx === next.sx && previous.sy === next.sy ? previous : next)
-  }, [boardProjection, boardStrokes.length, width, height])
 
   const localFromEvent = (event: { clientX: number; clientY: number }): LocalPoint | null => {
     const element = svgRef.current
@@ -418,17 +407,8 @@ export function GraphAnnotationLayer({
         onPointerCancel={resetGesture}
         onLostPointerCapture={resetGesture}
       >
-        {boardPlot && boardStrokes.map((stroke) => {
-          const { x, y, sx, sy } = boardPlot
-          const points = stroke.points.map((point) => ({ x: (point.x - x) * sx, y: (point.y - y) * sy }))
-          if (!points.length || points.every((p) => p.x < -stroke.width) ||
-              points.every((p) => p.x > width + stroke.width) || points.every((p) => p.y < -stroke.width) ||
-              points.every((p) => p.y > height + stroke.width)) return null
-          const path = points.map((p, i) => `${i ? 'L' : 'M'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ')
-          return <path key={stroke.id} d={path} data-board-stroke={stroke.source}
-            fill="none" stroke={stroke.source === 'ink' ? workspaceInk(stroke.color) : stroke.color} strokeWidth={stroke.width} strokeOpacity={stroke.opacity}
-            strokeLinecap="round" strokeLinejoin="round" />
-        })}
+        <BoardStrokesOnPlot graph={{ id: graphId, placement }}
+          width={width} height={height} strokes={boardStrokes} projection={boardProjection} />
         {annotations.map((stored) => {
           const annotation = drawing && effectiveTool === 'select' && moved?.id === stored.id ? moved : stored
           const d = annotationPath(annotation, view, size)

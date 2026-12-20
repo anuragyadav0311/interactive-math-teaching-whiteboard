@@ -1,5 +1,6 @@
 import type { ScenePointer } from '../../graph3d/annotations3d.ts'
 import { boardStrokeFromElement, graphPlacements, type BoardStroke } from '../../graph/boardStrokes.ts'
+import { BoardHighlightDraftContext, createBoardHighlightDraft } from '../../graph/boardHighlightDraft.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
 import type { SceneConstruction } from '../../graph3d/constructions.ts'
@@ -391,7 +392,7 @@ export default function ExcalidrawWrapper({
    * change does not churn the shared provider. */
   const nativeStyleRef = useRef({ color: annotationColor, width: annotationWidth })
   const inspector = useInspector()
-  const { setDockAnchor, setNativePropertiesPresent } = inspector
+  const { setDockAnchor, setNativePropertiesPresent, setToolPropertiesDeferred } = inspector
   // The pinned release has no public native-properties extension slot. Keep
   // the React-owned native panel intact and append our portal to its layout
   // parent; the alternate mobile editor owns a bottom-sheet layout parent.
@@ -432,6 +433,13 @@ export default function ExcalidrawWrapper({
       excalidrawAPI.updateScene({ appState: { openMenu: null } })
     }
   }, [excalidrawAPI, mobileEditor, canEdit, tool, nativeSelected, inspector.propertiesVisible])
+
+  // The phone's Properties sheet occupies the plot area. Selecting the
+  // Highlighter is a drawing action, not a request to cover it with settings.
+  // The toolbar can explicitly reopen Properties without leaving the tool.
+  useEffect(() => {
+    setToolPropertiesDeferred(mobileEditor && tool === 'highlighter')
+  }, [mobileEditor, tool, setToolPropertiesDeferred])
 
   // An explicit app selection (Math tools, an equation card) wins over a native
   // one: clear the board selection so Excalidraw's own panel yields and the two
@@ -543,6 +551,7 @@ export default function ExcalidrawWrapper({
     version: -1, drawing: false, strokes: [],
   })
   const pointerMode = !canEdit && !viewModeEnabled
+  const [highlightDraft] = useState(createBoardHighlightDraft)
 
   const boardMenuActions: BoardMenuAction[] = []
   if (canExportBoard && onOpenExport) boardMenuActions.push({ key: 'export', icon: 'save', label: 'Export board…', run: onOpenExport })
@@ -563,6 +572,7 @@ export default function ExcalidrawWrapper({
 
   return (
     <LaserCollaborationContext.Provider value={{ remoteTrails: remoteLaserTrails, onGesturePoints: onLaserGesture }}>
+    <BoardHighlightDraftContext.Provider value={highlightDraft}>
     <div
       className={[
         'whiteboard',
@@ -774,7 +784,7 @@ export default function ExcalidrawWrapper({
           highlightMap={highlightMap}
           onUpdateMyStrokes={onUpdateMyHighlights}
           onAddMyStroke={onAddMyHighlightStroke}
-          graphPlacements={graphPlacements(graphs)}
+          graphPlacements={graphPlacements(graphs, 'highlight')}
           eraseActive={eraseActive}
           canEdit={canEdit}
           canEraseOthers={canEraseOthers}
@@ -876,6 +886,7 @@ export default function ExcalidrawWrapper({
         />
       </div>
     </div>
+    </BoardHighlightDraftContext.Provider>
     </LaserCollaborationContext.Provider>
   )
 }

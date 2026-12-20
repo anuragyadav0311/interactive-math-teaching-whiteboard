@@ -13,6 +13,7 @@ import math
 import re
 from collections.abc import Callable
 from typing import Any
+from app.graph3d.schemas import SCENE_3D_KIND
 from app.graphs.schemas import CARTESIAN_2D_KIND
 
 ID_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
@@ -106,7 +107,7 @@ def validate_highlight_stroke(
     if graph_id is not None:
         if not isinstance(graph_id, str) or not ID_PATTERN.fullmatch(graph_id):
             raise HighlightValidationError("Highlight graph id is invalid.")
-        expected = "scene-3d" if raw.get("viewKey") is not None else CARTESIAN_2D_KIND
+        expected = SCENE_3D_KIND if raw.get("viewKey") is not None else CARTESIAN_2D_KIND
         if graph_kind is not None and graph_kind(graph_id) != expected:
             raise HighlightValidationError("Highlight references an unknown or incompatible graph.")
         stroke["graphId"] = graph_id
@@ -131,7 +132,7 @@ def validate_highlight_stroke(
             target = entry["graphId"]
             values = entry["placement"]
             if not isinstance(target, str) or not ID_PATTERN.fullmatch(target) or target in seen_graphs or (
-                graph_kind is not None and graph_kind(target) != CARTESIAN_2D_KIND
+                graph_kind is not None and graph_kind(target) not in {CARTESIAN_2D_KIND, SCENE_3D_KIND}
             ):
                 raise HighlightValidationError("Highlight placement graph is invalid.")
             if not isinstance(values, list) or len(values) != 5:
