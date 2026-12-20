@@ -263,11 +263,15 @@ async function markAttribute(page, selector, attribute, label) {
 async function paintEvidence(page, report, selector, filename) {
   await page.send('Page.bringToFront')
   const bounds = await markBox(page, selector, { label: 'the writer paints its own committed view mark' })
-  const ink = await page.evaluate(`${element(selector + ' path')}?.getAttribute('stroke') || ''`)
-  const target = /^#([0-9a-f]{6})$/i.exec(String(ink))
-  const rgb = target
-    ? { r: parseInt(target[1].slice(0, 2), 16), g: parseInt(target[1].slice(2, 4), 16), b: parseInt(target[1].slice(4, 6), 16) }
-    : { r: 239, g: 35, b: 60 }
+  // Match the actual painted colour; the saved neutral now resolves via CSS.
+  const ink = await page.evaluate(`(() => {
+    const path = ${element(selector + ' path')}
+    return path && getComputedStyle(path).stroke
+  })()`)
+  const target = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(String(ink))
+  if (!target) throw new Error('The 3D pen stroke has no computable solid colour: ' + ink)
+  const [, r, g, b] = target.map(Number)
+  const rgb = { r, g, b }
   const { data } = await page.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
   if (process.env.M8_ANNOTATION_EVIDENCE) writeFileSync(join(process.env.M8_ANNOTATION_EVIDENCE, filename), Buffer.from(data, 'base64'))
   const inkPixels = await page.evaluate(`(async () => {
@@ -293,7 +297,7 @@ async function paintEvidence(page, report, selector, filename) {
     }
     return inkCount
   })()`)
-  report.check('a durable screen-space stroke paints visible pixels over 3D', inkPixels > 10, `${inkPixels} ink pixels at ${ink || 'the fallback colour'}`)
+  report.check('a durable screen-space stroke paints visible pixels over 3D', inkPixels > 10, `${inkPixels} ink pixels at ${ink}`)
 }
 
 /**

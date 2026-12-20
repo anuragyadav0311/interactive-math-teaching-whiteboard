@@ -1,4 +1,5 @@
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
+import { workspaceInk } from '../../graph/workspaceInk.ts'
 import { appendHighlightPoint, intersectedGraphPlacements, MAX_HIGHLIGHT_POINTS } from '../../graph/boardStrokes.ts'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
@@ -425,7 +426,7 @@ export function GraphAnnotationLayer({
               points.every((p) => p.y > height + stroke.width)) return null
           const path = points.map((p, i) => `${i ? 'L' : 'M'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ')
           return <path key={stroke.id} d={path} data-board-stroke={stroke.source}
-            fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeOpacity={stroke.opacity}
+            fill="none" stroke={stroke.source === 'ink' ? workspaceInk(stroke.color) : stroke.color} strokeWidth={stroke.width} strokeOpacity={stroke.opacity}
             strokeLinecap="round" strokeLinejoin="round" />
         })}
         {annotations.map((stored) => {
@@ -466,7 +467,7 @@ export function GraphAnnotationLayer({
               <path
                 d={d}
                 fill="none"
-                stroke={annotation.color}
+                stroke={annotation.kind === 'highlight' ? annotation.color : workspaceInk(annotation.color)}
                 strokeWidth={annotation.width}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -476,7 +477,7 @@ export function GraphAnnotationLayer({
                 <path
                   d={arrowHead(annotation, view, size)}
                   fill="none"
-                  stroke={annotation.color}
+                  stroke={workspaceInk(annotation.color)}
                   strokeWidth={annotation.width}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -520,7 +521,7 @@ export function GraphAnnotationLayer({
           <path
             d={draftPath(draft, view, size)}
             fill="none"
-            stroke={color}
+            stroke={draft.kind === 'highlight' ? color : workspaceInk(color)}
             strokeWidth={strokeWidth}
             strokeOpacity={draft.kind === 'highlight' ? 0.4 : 0.85}
             strokeLinecap="round"

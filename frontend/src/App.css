@@ -38,6 +38,8 @@
   --plot-label: #606775;
   --plot-dot-ring: #f8f9fb;
   --plot-preview: #9aa1b0;
+  /* The native neutral pen swatch adapts with the board theme. */
+  --workspace-neutral-ink: #1e1e1e;
   /* Backdrop: the CSS gradient under the canvas, and the veil over it. */
   --backdrop-tint-1: #e8ecf7;
   --backdrop-tint-2: #dde3f1;
@@ -153,6 +155,7 @@
   --plot-label: #a0a5b2;
   --plot-dot-ring: #17191e;
   --plot-preview: #6b7280;
+  --workspace-neutral-ink: #dcdcdc;
   --backdrop-tint-1: #1b2440;
   --backdrop-tint-2: #141c33;
   --backdrop-tint-3: #0f1422;

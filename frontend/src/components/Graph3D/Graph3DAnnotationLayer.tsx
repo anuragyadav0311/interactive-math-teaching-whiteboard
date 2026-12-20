@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
+import { workspaceInk } from '../../graph/workspaceInk.ts'
 import { ANNOTATION_LIMITS, localAnnotationPath, localArrowHead, newAnnotationId } from '../../graph/annotations.ts'
 import {
   annotationSurfaces, annotationViewKey, paramsFromPoint, sceneAnnotationPath, scenePointerPath,
@@ -316,6 +317,7 @@ export function Graph3DAnnotationLayer({
   const renderMark = (mark: SceneAnnotation | SceneAnnotationDraft, draft = false) => {
     const points = sceneAnnotationPath(mark, viewport, surfaces)
     if (!points) return null
+    const ink = mark.kind === 'highlight' ? mark.color : workspaceInk(mark.color)
     const data = draft ? {} : { 'data-scene-mark-shape': mark.id }
     return (
       <g key={mark.id} data-scene-annotation={draft ? undefined : mark.id}
@@ -326,8 +328,8 @@ export function Graph3DAnnotationLayer({
             paintOrder="stroke" stroke="#fff" strokeWidth="3" fontSize={Math.max(12, mark.width)}>{mark.text}</text>
         ) : (
           <>
-            <path d={localAnnotationPath(mark.kind, points)} strokeWidth={mark.width} stroke={mark.color} />
-            {mark.kind === 'arrow' && <path d={localArrowHead(points, mark.width)} stroke={mark.color} strokeWidth={mark.width} />}
+            <path d={localAnnotationPath(mark.kind, points)} strokeWidth={mark.width} stroke={ink} />
+            {mark.kind === 'arrow' && <path d={localArrowHead(points, mark.width)} stroke={ink} strokeWidth={mark.width} />}
             {!draft && <path {...data} d={localAnnotationPath(mark.kind, points)} stroke="transparent" strokeWidth={Math.max(12, mark.width + 8)} />}
           </>
         )}
