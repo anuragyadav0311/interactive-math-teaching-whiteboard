@@ -440,3 +440,5 @@ The [second S9 audit](closure/m8-s9-ultra-audit.md) keeps **NO-GO**. S9-01 is no
 
 
 **S9-02/03/04 repair:** [3D double-integral reference, sampling and range](closure/m8-s9-repair-04-double-integrals.md) verified locally in the actual product and standalone mathematical tests. Hosted CI is pending; the known full-frontend baseline assertion is noted in the repair report.
+
+**Board-clear graph revision follow-up:** [repair 05](closure/m8-s9-repair-05-board-clear-order.md) restores the full frontend gate and tests the live Clear revision reset across host acknowledgement and peer broadcast. Pre-clear graph mutations no longer apply to the emptied collection.

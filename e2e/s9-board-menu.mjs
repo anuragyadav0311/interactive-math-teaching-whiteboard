@@ -14,6 +14,7 @@ export async function runBoardMenuOverlap({ stack, browser, evidence, menuTabKey
     token: actor.access_token, body: { name: 'Graph and Board controls', subject: 'Mathematics' },
   })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  let peer
   page.setDefaultTimeout(10000)
   const styleErrors = []
   page.on('pageerror', error => styleErrors.push(error.message))
@@ -187,19 +188,52 @@ export async function runBoardMenuOverlap({ stack, browser, evidence, menuTabKey
     await choose('Redo graph: move 3d graph')
     await page.waitForFunction(expected => Math.abs(document.querySelector('.graph3d-card').getBoundingClientRect().left - expected) < 8, touched.x)
 
-    // The owner has already seen Cancel preserve the board. Confirm just once,
-    // in this empty-room-derived fixture, and check independent persistence.
+    // A second signed-in host tab sees the real BOARD_CLEARED broadcast, while
+    // the originating tab gets BOARD_ACK. Preserve just one disposable clear.
+    peer = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+    peer.on('pageerror', error => styleErrors.push(error.message))
+    await peer.addInitScript(token => localStorage.setItem('math-classroom-auth-token-v1', token), actor.access_token)
+    await peer.goto(stack.webUrl + '/classroom/' + room.room_code)
+    await peer.getByText('Live', { exact: true }).waitFor()
+    const peerGraph = peer.locator('.graph3d-card')
+    await peerGraph.waitFor()
+    await open()
+    await dropdown.getByRole('button', { name: 'Undo graph: move 3d graph', exact: true }).waitFor()
+    await dismiss(false)
     await choose('Clear board…')
     const clear = page.getByRole('dialog', { name: 'Clear the board?' })
     await clear.getByRole('checkbox', { name: /I understand/ }).check()
     await clear.getByRole('button', { name: 'Clear board', exact: true }).click()
+    await clear.waitFor({ state: 'hidden' })
     await graph.waitFor({ state: 'detached' })
+    await peerGraph.waitFor({ state: 'detached' })
+    await peer.getByText('The host cleared the board.', { exact: true }).waitFor()
     await confirmLesson(lesson => lesson.graphs.length === 0 && lesson.elements.every(item => item.isDeleted))
+    await open()
+    assert.equal(await dropdown.getByRole('button', { name: /^(Undo|Redo) graph:/ }).count(), 0)
+    await dismiss(false)
+
+    // Clearing also resets the usable graph history baseline: a graph created
+    // afterwards is accepted in both browsers and is the sole durable graph.
+    await page.getByRole('button', { name: 'Add graph', exact: true }).click()
+    await page.locator('.add-graph-option').filter({ hasText: '2D graph' }).click()
+    const newEditor = page.locator('dialog.graph-editor-dialog[open]')
+    await newEditor.locator('input[id^="graph-expression-"]').first().fill('x^2')
+    await newEditor.getByRole('button', { name: 'Add to board', exact: true }).click()
+    await newEditor.waitFor({ state: 'hidden' })
+    const freshGraph = page.locator('.graph-card:not(.graph3d-card)')
+    await freshGraph.waitFor()
+    const freshId = await freshGraph.getAttribute('data-graph-id')
+    assert.ok(freshId)
+    await peer.locator('.graph-card:not(.graph3d-card)').waitFor()
+    assert.equal(await peer.locator('.graph-card:not(.graph3d-card)').getAttribute('data-graph-id'), freshId)
+    await confirmLesson(lesson => lesson.graphs.length === 1 && lesson.graphs[0].id === freshId)
 
     assert.deepEqual(styleErrors, [])
     console.log('PASS Board menu keyboard travel, fullscreen/people, graph Undo/Redo, plot input, drawing and confirmed durable clear')
+    console.log('PASS board clear resets graph Undo/Redo, reaches the second host tab, and admits the first fresh durable graph')
   } finally {
-    await page.close()
+    await Promise.all([page.close(), peer?.close()])
   }
 }
 

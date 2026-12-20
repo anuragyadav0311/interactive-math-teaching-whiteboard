@@ -102,6 +102,7 @@ import {
   applyScene3DPlacement,
   applyServerGraph,
   canEditGraphs,
+  GraphCollectionOrder,
   removeGraph,
   resolveSnapshotGraphs,
 } from '../store/graphs.ts'
@@ -602,8 +603,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * stays in the graph list untouched) to make room for the newest.
    */
   const pendingGraphAcksRef = useRef<Map<string, PendingGraphAck>>(new Map())
-  const graphLifecycleRevisions = useRef(new Map<string, number>())
-  const graphLifecycleClearRevision = useRef(-1)
+  const graphCollectionOrder = useRef(new GraphCollectionOrder())
 
   /**
    * Graphs whose last local write the server refused as stale. Kept until the
@@ -1244,7 +1244,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const applyClearedCollaborationState = useCallback(
     (revision: number, lessonRevision?: number | null, graphRevision?: number) => {
-      if (graphRevision !== undefined) graphLifecycleClearRevision.current = graphRevision
+      if (!graphCollectionOrder.current.acceptClear(graphRevision)) return
       const api = excalidrawApiRef.current
       equationsRef.current = []
       graphsRef.current = []
@@ -1585,8 +1585,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             // id is tombstoned any more, and no write from the old epoch can
             // still be acknowledged.
             roomEpochRef.current = epoch
-            graphLifecycleRevisions.current.clear()
-            graphLifecycleClearRevision.current = -1
+            graphCollectionOrder.current.resetEpoch()
             if (knownEarlierEpoch !== null) {
               graphHistoryRef.current = clearHistory()
               syncGraphHistoryView()
@@ -1881,7 +1880,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         if (event.type === 'GRAPH_CREATED') {
           const { graph, operationId, graphRevision, acknowledged, restoredAnnotations } = event.payload
           const pending = takeGraphAck(acknowledged ? operationId : undefined)
-          if (!acceptGraphLifecycleRevision(graph.id, graphRevision)) return
+          if (!graphCollectionOrder.current.acceptLifecycle(graph.id, graphRevision)) return
           // Normal create acknowledgements are our own writes, not competing
           // edits. Never discard the local delete/redo entry on our own receipt.
           if (!pending) adoptServerGraph(graph)
@@ -1912,14 +1911,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'GRAPH_UPDATED') {
-          adoptServerGraph(event.payload.graph)
+          const { graph, graphRevision } = event.payload
+          // A pre-clear (or pre-delete) edit must not upsert an absent graph.
+          if (!graphCollectionOrder.current.allowsChange(graph.id, graphRevision)) return
+          adoptServerGraph(graph)
           return
         }
 
         if (event.type === 'GRAPH_DELETED') {
           const { graphId, acknowledged, operationId, graphRevision } = event.payload
           const pending = takeGraphAck(acknowledged ? operationId : undefined)
-          if (!acceptGraphLifecycleRevision(graphId, graphRevision)) return
+          if (!graphCollectionOrder.current.acceptLifecycle(graphId, graphRevision)) return
           setHighlightMap((current) => Object.fromEntries(Object.entries(current).flatMap(([ownerId, layer]) => {
             const strokes = layer.strokes.filter((stroke) => stroke.graphId !== graphId).map((stroke) =>
               stroke.aboveGraphs ? { ...stroke, aboveGraphs: stroke.aboveGraphs.filter((entry) => entry.graphId !== graphId) } : stroke)
@@ -2015,6 +2017,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'GRAPH_VIEW_CHANGED') {
+          if (!graphCollectionOrder.current.allowsChange(event.payload.graphId, event.payload.graphRevision)) return
           // A window the host chose to share. Sharing is an explicit teaching
           // action whose whole point is that the room looks at the same thing,
           // so it replaces this client's own window as well — otherwise a
@@ -2970,20 +2973,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       pendingGraphAcksRef.current.delete(operationId)
     }
     return pending
-  }
-
-  function acceptGraphLifecycleRevision(graphId: string, revision: number) {
-    const seen = graphLifecycleRevisions.current
-    if (graphLifecycleClearRevision.current >= revision || (seen.get(graphId) ?? -1) >= revision) return false
-    seen.delete(graphId)
-    seen.set(graphId, revision)
-    // Keep enough recent lifetime events to suppress delayed duplicates
-    // without retaining every graph deleted in a long-running classroom.
-    if (seen.size > 256) {
-      const oldest = seen.keys().next().value
-      if (oldest !== undefined) seen.delete(oldest)
-    }
-    return true
   }
 
   const hasPendingGraphHistory = () =>

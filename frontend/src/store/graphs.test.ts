@@ -8,6 +8,7 @@ import {
   canEditGraphs,
   drawableGraphs,
   graphSignature,
+  GraphCollectionOrder,
   nextZIndex,
   removeGraph,
   resolveSnapshotGraphs,
@@ -226,5 +227,54 @@ describe('snapshot graph reconciliation', () => {
     expect(
       resolveSnapshotGraphs({ incoming: [], local: [], sameEpoch: true, justRestored: false }),
     ).toEqual({ action: 'adopt' })
+  })
+})
+
+
+describe('authoritative graph clear ordering', () => {
+  it('keeps a cleared room empty when old creates, updates or deletes arrive, then accepts a fresh graph', () => {
+    const order = new GraphCollectionOrder()
+    const oldGraph = withMeta(createGraphSpec(), 19)
+    const freshGraph = withMeta(createGraphSpec(), 1)
+    let graphs: AnyGraphSpec[] = []
+    const receiveUpdate = (graph: GraphSpec, collectionRevision: number) => {
+      if (order.allowsChange(graph.id, collectionRevision)) graphs = applyServerGraph(graphs, graph)
+    }
+
+    expect(order.acceptLifecycle(oldGraph.id, 29)).toBe(true)
+    receiveUpdate(oldGraph, 30)
+    expect(graphs).toEqual([oldGraph])
+    expect(order.acceptClear(31)).toBe(true)
+    graphs = []
+    receiveUpdate(oldGraph, 30)
+    expect(order.acceptLifecycle(oldGraph.id, 30)).toBe(false)
+    expect(order.acceptLifecycle('unseen-before-clear', 31)).toBe(false)
+    expect(graphs).toEqual([])
+
+    expect(order.acceptLifecycle(freshGraph.id, 32)).toBe(true)
+    graphs = applyServerGraph(graphs, freshGraph)
+    expect(order.acceptClear(31)).toBe(false)
+    expect(order.acceptClear(29)).toBe(false)
+    receiveUpdate(withMeta(freshGraph, 2), 33)
+    expect(graphs.map(graph => graph.id)).toEqual([freshGraph.id])
+    expect(graphs[0].meta?.revision).toBe(2)
+  })
+
+  it('never carries the clear baseline into a new room epoch', () => {
+    const order = new GraphCollectionOrder()
+    expect(order.acceptClear(81)).toBe(true)
+    expect(order.acceptLifecycle('restored', 1)).toBe(false)
+    order.resetEpoch()
+    expect(order.acceptLifecycle('restored', 1)).toBe(true)
+    expect(order.allowsChange('restored', 2)).toBe(true)
+    expect(order.acceptLifecycle('restored', 1)).toBe(false)
+  })
+
+  it('blocks edits issued before deletion from adding a graph back', () => {
+    const order = new GraphCollectionOrder()
+    expect(order.acceptLifecycle('deleted', 12)).toBe(true)
+    expect(order.allowsChange('deleted', 11)).toBe(false)
+    expect(order.acceptLifecycle('deleted', 13)).toBe(true)
+    expect(order.allowsChange('deleted', 14)).toBe(true)
   })
 })

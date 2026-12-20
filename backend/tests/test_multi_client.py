@@ -927,7 +927,7 @@ def test_host_clear_board_is_authoritative_and_complete(client: TestClient) -> N
             )
             _receive_until_type(writer_ws, "EQUATION_CREATED")
             owner_ws.send_json({"type": "GRAPH_CREATED", "payload": {"graph": spec}})
-            _receive_until_type(writer_ws, "GRAPH_CREATED")
+            graph_before_clear = _receive_until_type(writer_ws, "GRAPH_CREATED")["payload"]["graphRevision"]
             mark = {
                 "id": f"ann_{uuid.uuid4()}",
                 "graphId": spec["id"],
@@ -982,7 +982,7 @@ def test_host_clear_board_is_authoritative_and_complete(client: TestClient) -> N
             assert ack["elements"] == []
             cleared_revision = ack["boardRevision"]
             assert cleared_revision > board_revision
-            assert ack["graphRevision"] >= 1
+            assert ack["graphRevision"] > graph_before_clear
             assert ack["annotationRevision"] >= 1
 
             for ws in (writer_ws, viewer_ws):
@@ -990,6 +990,7 @@ def test_host_clear_board_is_authoritative_and_complete(client: TestClient) -> N
                 assert cleared["operationId"] == "clear-1"
                 assert cleared["elements"] == []
                 assert cleared["boardRevision"] == cleared_revision
+                assert cleared["graphRevision"] == ack["graphRevision"]
 
             # Retransmitting the same operation is idempotent.
             owner_ws.send_json(
@@ -1002,6 +1003,7 @@ def test_host_clear_board_is_authoritative_and_complete(client: TestClient) -> N
             assert replay["duplicate"] is True
             assert replay["mode"] == "clear"
             assert replay["boardRevision"] == cleared_revision
+            assert replay["graphRevision"] == ack["graphRevision"]
 
             # Reusing the operation id for a different request is rejected.
             owner_ws.send_json(
@@ -1022,6 +1024,7 @@ def test_host_clear_board_is_authoritative_and_complete(client: TestClient) -> N
             assert snapshot["graphAnnotations"] == []
             assert snapshot["highlights"] == {}
             assert snapshot["version"] == cleared_revision
+            assert snapshot["graphRevision"] == ack["graphRevision"]
 
             # The other room is untouched.
             other_ws.send_json({"type": "BOARD_REQUEST", "payload": {}})

@@ -54,6 +54,44 @@ export function findGraph(
   return graphs.find((graph) => graph.id === id)
 }
 
+/** Orders canonical graph notifications within a single room epoch. */
+export class GraphCollectionOrder {
+  private clearRevision = -1
+  private readonly lifecycle = new Map<string, number>()
+
+  resetEpoch(): void {
+    this.clearRevision = -1
+    this.lifecycle.clear()
+  }
+
+  /** Return true only when this clear should be applied. */
+  acceptClear(revision: number | undefined): boolean {
+    if (revision === undefined) return true // legacy server without a graph revision
+    if (revision <= this.clearRevision) return false
+    this.clearRevision = revision
+    for (const [id, seen] of this.lifecycle) {
+      if (seen <= revision) this.lifecycle.delete(id)
+    }
+    return true
+  }
+
+  allowsChange(id: string, revision: number): boolean {
+    return revision > this.clearRevision && revision > (this.lifecycle.get(id) ?? -1)
+  }
+
+  acceptLifecycle(id: string, revision: number): boolean {
+    if (!this.allowsChange(id, revision)) return false
+    this.lifecycle.delete(id)
+    this.lifecycle.set(id, revision)
+    // Bound duplicate tracking; the room clear boundary does not expire.
+    if (this.lifecycle.size > 256) {
+      const oldest = this.lifecycle.keys().next().value
+      if (oldest !== undefined) this.lifecycle.delete(oldest)
+    }
+    return true
+  }
+}
+
 /** Replace by id, preserving order; append when the id is new. */
 export function upsertGraph(
   graphs: readonly AnyGraphSpec[],
