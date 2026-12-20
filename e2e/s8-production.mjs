@@ -7,6 +7,7 @@ import { Stack, apiRequest, FRONTEND_DIR, REPO_ROOT } from './lib/stack.mjs'
 import { runBoardMenuOverlap } from './s9-board-menu.mjs'
 import { runDoubleIntegralReadouts } from './s9-double-integral.mjs'
 import { runRevolutionReadouts } from './s9-revolution.mjs'
+import { runSurfaceComparisonReadouts } from './s9-surface-comparison.mjs'
 const { chromium } = createRequire(join(FRONTEND_DIR, 'package.json'))('playwright')
 const stack = new Stack()
 let browser
@@ -409,6 +410,7 @@ try {
   console.log('PASS PDF download, expected JSON API errors, CSP-enforced assets with no policy violations')
   await Promise.all([historyHost.close(),historyPeer.close()])
   await runDoubleIntegralReadouts({ stack, browser })
+  await runSurfaceComparisonReadouts({ stack, browser })
   await runRevolutionReadouts({ stack, browser, evidence: evidence && join(evidence, 'revolution') })
   await runBoardMenuOverlap({ stack, browser, evidence: evidence && join(evidence,'board-menu') })
 } finally {

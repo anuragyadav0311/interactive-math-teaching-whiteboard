@@ -396,6 +396,75 @@ describe('constructions (M8.U5.2)', () => {
       .toMatchObject({ tone: 'warn', text: expect.stringContaining('lower bound') })
   })
 
+  const surfaceComparison = (first: string, second: string) => buildScene(definition([
+    surface({ id: 'obj_s1', expression: first, domain: unit }),
+    surface({ id: 'obj_s2', expression: second, domain: unit }),
+  ], { constructions: [
+    { id: 'con_compare', kind: 'volume-between', surfaceId: 'obj_s1',
+      compareSurfaceId: 'obj_s2', ...unit, visible: true },
+  ] }))
+
+  it.each([
+    ['3', '1', '2', 'first'],
+    ['1', '3', '-2', 'second'],
+  ] as const)('separates net surface height from crossing when comparing z=%s with z=%s', (a, b, signed, higher) => {
+    const built = surfaceComparison(a, b)
+    const readout = built.constructionReadouts[0]
+    expect(readout.detail).not.toMatch(/exchange order|values cancel|value cancels/i)
+    expect(readout).toMatchObject({
+      tone: 'ok', text: '∫∫ |f₁ − f₂| dA ≈ 2 · signed ∫∫(f₁ − f₂) dA ≈ ' + signed,
+      detail: expect.stringContaining('The ' + higher + ' surface is higher on average in the samples.'),
+    })
+    expect(built.scene.objects.some(object => object.id === 'con:con_compare:between')).toBe(true)
+  })
+
+  it.each([
+    ['2*x', '1', '0.5'],
+    ['2*floor(x+0.5)-1', '0', '1'],
+    ['1e-6*(2*x-1)', '0', '5.000e-7'],
+  ] as const)('describes mixed signs for %s vs %s without asserting an intersection', (first, second, geometric) => {
+    const { constructionReadouts: [readout] } = surfaceComparison(first, second)
+    expect(readout).toMatchObject({
+      tone: 'ok', text: '∫∫ |f₁ − f₂| dA ≈ ' + geometric + ' · signed ∫∫(f₁ − f₂) dA ≈ 0',
+    })
+    expect(readout.detail).toMatch(/sampled height differences have both signs.*cancel.*not.*prove.*intersection/i)
+    expect(readout.detail).not.toMatch(/the surfaces exchange order/i)
+  })
+
+  it('does not infer tangency, disjointness or exact coincidence from an integral', () => {
+    const tangential = surfaceComparison('(2*x-1)^2', '0').constructionReadouts[0]
+    expect(tangential.text).toContain('0.33333 · signed')
+    expect(tangential.detail).toContain('higher on average')
+    expect(tangential.detail).not.toMatch(/intersect|never meet|tangent|cancel/i)
+    const coincident = surfaceComparison('1', '1').constructionReadouts[0]
+    expect(coincident.text).toBe('∫∫ |f₁ − f₂| dA ≈ 0 · signed ∫∫(f₁ − f₂) dA ≈ 0')
+    expect(coincident.detail).toMatch(/estimated geometric volume is zero.*not prove.*coincide/i)
+    // The existing numerical gate does not do symbolic cancellation of two
+    // identical nonconstant ASTs. It must still decline when its bounded
+    // feature enclosures cannot resolve the comparison.
+    const undecided = surfaceComparison('x+y', 'x+y').constructionReadouts[0]
+    expect(undecided.text).toContain('no volume estimate')
+    expect(undecided.detail).toMatch(/insufficient resolution/i)
+    expect(undecided.detail).not.toMatch(/coincide|exchange order|intersect/i)
+  })
+
+  it.each([
+    ['sqrt(x-0.25)', 'partial', 'warn'],
+    ['sqrt(x-1.5)', 'undefined', 'error'],
+    ['sqrt(16000000/pi)*exp(-16000000*(x-.5)^2)', 'unresolved', 'warn'],
+  ] as const)('reports %s without inferring surface order from a %s result', (expression, status, tone) => {
+    const { constructionReadouts: [readout] } = surfaceComparison(expression, '0.1')
+    expect(readout.tone).toBe(tone)
+    expect(readout.detail).not.toMatch(/higher on average|both signs|cross|intersect|coincide|cancel|exchange order/i)
+    if (status === 'partial') {
+      expect(readout.detail).toMatch(/defined samples/)
+      expect(readout.text).toContain(' · signed ')
+    } else {
+      expect(readout.text).toContain('no volume estimate')
+      expect(readout.detail).toMatch(status === 'undefined' ? /undefined/ : /insufficient resolution/i)
+    }
+  })
+
   it('measures the region between z=2 and z=1 over the unit square as 1', () => {
     const spec = definition(
       [
@@ -430,7 +499,7 @@ describe('constructions (M8.U5.2)', () => {
         compareSurfaceId: 'obj_s2', ...unit, visible: true },
     ] }))
     expect(built.constructionReadouts[0]).toMatchObject({
-      text: '∫∫ |f₁ − f₂| dA ≈ 4', tone: 'warn',
+      text: '∫∫ |f₁ − f₂| dA ≈ 4 · signed ∫∫(f₁ − f₂) dA ≈ 4', tone: 'warn',
       detail: expect.stringContaining('outside the drawing range'),
     })
     expect(built.scene.objects.some(object => object.id === 'con:con_between:between')).toBe(false)

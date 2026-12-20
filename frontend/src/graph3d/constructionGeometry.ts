@@ -476,18 +476,31 @@ export function buildConstructionGeometry(
           resolution: n,
         })
       }
-      const crossings = Math.abs(integral.signed - integral.geometric) > 1e-3 * Math.max(1, integral.geometric)
-      const hasEstimate = integral.status === 'ordinary' || integral.status === 'partial'
-      const detail = integralDetail(integral.status, integral.cells)
+      const { status, geometric } = integral
+      const signed = Math.abs(integral.signed) <= 32 * Number.EPSILON * geometric ? 0 : integral.signed
+      const hasEstimate = status === 'ordinary' || status === 'partial'
+      let comparison = ''
+      if (status === 'ordinary') {
+        // The same positive quadrature weights produce both sums. A gap
+        // between geometric and |signed| measures cancellation in the
+        // samples, not continuity or a geometric intersection.
+        if (geometric === 0) {
+          comparison = 'The estimated geometric volume is zero; this does not prove the surfaces coincide.'
+        } else if (geometric - Math.abs(signed) > GRAPH3D_LIMITS.constructionTolerance * geometric) {
+          comparison = 'The sampled height differences have both signs, so some contributions cancel in the signed estimate. This does not by itself prove an intersection.'
+        } else {
+          comparison = `The ${signed > 0 ? 'first' : 'second'} surface is higher on average in the samples.`
+        }
+      }
       readouts.push({
         id: construction.id,
         kind: construction.kind,
         text: hasEstimate
-          ? `∫∫ |f₁ − f₂| dA ≈ ${formatNumber(integral.geometric)}${crossings ? ` · signed ∫∫(f₁ − f₂) dA ≈ ${formatNumber(integral.signed)}` : ''}`
+          ? `∫∫ |f₁ − f₂| dA ≈ ${formatNumber(geometric)} · signed ∫∫(f₁ − f₂) dA ≈ ${formatNumber(signed)}`
           : '∫∫ |f₁ − f₂| dA: no volume estimate',
         detail: [
-          detail,
-          crossings && 'The surfaces exchange order on this rectangle, so the signed value cancels and the geometric volume is the valid size.',
+          status === 'undefined' ? 'The height difference is undefined on this rectangle.' : integralDetail(status, integral.cells),
+          comparison,
           outsideDrawingRange && 'Surface heights outside the drawing range are not drawn.',
         ].filter(Boolean).join(' '),
         tone: outsideDrawingRange && integral.status === 'ordinary' ? 'warn' : integralTone(integral.status),

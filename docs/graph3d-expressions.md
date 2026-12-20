@@ -378,3 +378,15 @@ doesn’t settle, InkPlot shows no numeric estimate or mesh, and asks the
 teacher to narrow the interval or simplify the profile. Finite values
 outside the drawing range are not called undefined. See
 [the independent repair](audits/closure/m8-s9-repair-06-revolution.md).
+
+## 12. Reading the volume between two surfaces
+
+The Math tools readout gives both the nonnegative geometric volume and the
+signed integral of the first height minus the second. A negative signed
+answer says the second surface is higher on average in the samples; it
+does not by itself say the surfaces cross. Positive and negative sampled
+height differences can cancel in the signed result without lowering the
+geometric volume. Samples alone do not identify or prove an intersection,
+tangency, or exact coincidence. A partial result covers only defined
+samples, and an unresolved result does not show an estimated volume. See
+[the surface-order repair](audits/closure/m8-s9-repair-08-surface-order.md).
