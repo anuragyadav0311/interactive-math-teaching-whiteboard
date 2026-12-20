@@ -392,25 +392,41 @@ describe('WhiteboardSyncController acknowledgement contract', () => {
     expect(emit).toHaveBeenCalledTimes(3)
   })
 
-  it('retransmits the same operation id after reconnect, then accepts on ack', () => {
+  it('cancels both a retry and queued ink after an authoritative clear', () => {
     vi.useFakeTimers()
     const controller = new WhiteboardSyncController()
-    const sent: Array<{ operationId: string; kind?: string; baseRevision: number }> = []
-    const emit = (_elements: unknown, meta: { operationId: string; kind?: string; baseRevision: number }) => {
-      sent.push(meta)
-    }
+    const emit = vi.fn<(elements: SceneElements, meta: BoardMutationMeta) => void>()
+    controller.scheduleLocalBroadcast([boardElement('stroke', 1)], true, emit)
+    vi.advanceTimersByTime(60)
+    const operationId = emit.mock.calls[0][1].operationId
+    controller.scheduleLocalBroadcast([boardElement('stroke', 2)], true, emit)
+    const { api, scene } = fakeApi([boardElement('stroke', 2)])
+    controller.applyAuthoritativeReset(api, [], 4)
+    vi.advanceTimersByTime(6000)
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(controller.hasPendingWork()).toBe(false)
+    expect(controller.handleBoardAck(api, {
+      operationId, boardRevision: 1, elements: [boardElement('stroke', 1)],
+    }).matched).toBe(false)
+    expect(scene()).toEqual([])
+    expect(controller.getAcceptedRevision()).toBe(4)
+  })
+
+  it('retransmits the original envelope after reconnect, including the initial edit kind', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emit = vi.fn<(elements: SceneElements, meta: BoardMutationMeta) => void>()
     controller.scheduleLocalBroadcast([boardElement('a', 1, 20)], true, emit, 10)
     vi.advanceTimersByTime(20)
-    expect(sent).toHaveLength(1)
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit.mock.calls[0][1].kind).toBe('edit')
     controller.retransmitPending()
-    expect(sent).toHaveLength(2)
-    expect(sent[1].operationId).toBe(sent[0].operationId)
-    expect(sent[1].kind).toBe('reconnect')
-    expect(sent[1].baseRevision).toBe(sent[0].baseRevision)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit.mock.calls[1]).toEqual(emit.mock.calls[0])
 
     const { api, scene } = fakeApi([boardElement('a', 1, 20)])
     const outcome = controller.handleBoardAck(api, {
-      operationId: sent[0].operationId,
+      operationId: emit.mock.calls[0][1].operationId,
       boardRevision: 1,
       applied: true,
       duplicate: false,

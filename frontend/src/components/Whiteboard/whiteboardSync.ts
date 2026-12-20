@@ -795,12 +795,12 @@ export class WhiteboardSyncController {
     return mutation
   }
 
-  private sendMutation(mutation: BoardMutation, emit: EmitMutation, kind = mutation.kind): void {
+  private sendMutation(mutation: BoardMutation, emit: EmitMutation): void {
     emit(mutation.elements, {
       operationId: mutation.operationId,
       baseRevision: mutation.baseRevision,
       mode: mutation.mode,
-      kind,
+      kind: mutation.kind,
       changedElementIds: mutation.changedElementIds,
     })
   }
@@ -833,7 +833,9 @@ export class WhiteboardSyncController {
     if (this.inflight) {
       const mutation = this.inflight
       this.armAckRetry(mutation, send)
-      this.sendMutation(mutation, send, mutation.kind === 'edit' ? 'reconnect' : mutation.kind)
+      // Reconnect is the transport event, not a new meaning for an edit
+      // already sent. A replay keeps the entire original operation envelope.
+      this.sendMutation(mutation, send)
       return true
     }
     if (this.pendingElements) {

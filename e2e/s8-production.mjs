@@ -9,6 +9,7 @@ import { runBoardMenuOverlap } from './s9-board-menu.mjs'
 import { runWorkspaceRail } from './s9-workspace-rail.mjs'
 import { runEquationHighlighter } from './s9-equation-highlighter.mjs'
 import { runWhiteGraphInk } from './s9-graph-ink-color.mjs'
+import { runDrawingDelivery } from './board-delivery.mjs'
 import { runDoubleIntegralReadouts } from './s9-double-integral.mjs'
 import { runRevolutionReadouts } from './s9-revolution.mjs'
 import { runSurfaceComparisonReadouts } from './s9-surface-comparison.mjs'
@@ -443,6 +444,7 @@ try {
   await runWorkspaceRail({ stack, browser, evidence:evidence && join(evidence,'workspace-rail') })
   await runEquationHighlighter({ stack, browser, evidence:evidence && join(evidence,'equation-highlighter') })
   await runWhiteGraphInk({ stack, browser, evidence:evidence && join(evidence,'graph-ink') })
+  await runDrawingDelivery({ stack, browser })
 } finally {
   clearTimeout(watchdog)
   await browser?.close()
