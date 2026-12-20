@@ -9,6 +9,7 @@ import { Stack, apiRequest, FRONTEND_DIR } from './lib/stack.mjs'
 const themeNeutral = '#1e1e1e'
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 const password = 'InkColourFixture!2026'
+const nativeCanvas = 'canvas.excalidraw__canvas.static'
 const neutralPick = '[data-testid="color-top-pick-' + themeNeutral + '"]'
 const pen = '.excalidraw label:has([data-testid="toolbar-freedraw"]):visible'
 const getActivePen = page => page.locator('.whiteboard[data-active-tool="pen"]')
@@ -36,13 +37,9 @@ async function startPage(browser, stack, room, token) {
   return page
 }
 
-async function pixels(page, from, to, verticalSearch = 0) {
-  const clip = {
-    x: Math.floor(from.x - 5), y: Math.floor(Math.min(from.y, to.y) - verticalSearch - 5),
-    width: Math.ceil(to.x - from.x + 11), height: Math.ceil(Math.abs(to.y - from.y) + 2 * verticalSearch + 11),
-  }
-  const png = await page.screenshot({ scale: 'css' })
-  return page.evaluate(async ({ encoded, clip, from, to, verticalSearch }) => {
+async function samplePaintedPixels(page, points, snapshot) {
+  const png = snapshot ?? await page.screenshot({ scale: 'css' })
+  return page.evaluate(async ({ encoded, points }) => {
     const image = new Image()
     image.src = 'data:image/png;base64,' + encoded
     await image.decode()
@@ -51,36 +48,98 @@ async function pixels(page, from, to, verticalSearch = 0) {
     canvas.height = image.height
     const ctx = canvas.getContext('2d')
     ctx.drawImage(image, 0, 0)
-    const { data } = ctx.getImageData(clip.x, clip.y, clip.width, clip.height)
+    const left = Math.floor(Math.min(...points.map(point => point.x))) - 3
+    const right = Math.ceil(Math.max(...points.map(point => point.x))) + 3
+    const top = Math.floor(Math.min(...points.map(point => point.y))) - 4
+    const bottom = Math.ceil(Math.max(...points.map(point => point.y))) + 4
+    if (left < 0 || top < 0 || right >= canvas.width || bottom >= canvas.height) {
+      throw new Error('The test stroke must be fully visible in the composited screenshot')
+    }
+    const width = right - left + 1
+    const { data } = ctx.getImageData(left, top, width, bottom - top + 1)
     let bright = 0
     let dark = 0
-    for (let row = -verticalSearch; row <= verticalSearch; row += 1) {
-      let brightInRow = 0
-      let darkInRow = 0
-      for (let i = 1; i <= 24; i += 1) {
-        const t = i / 25
-        const x = Math.round(from.x + (to.x - from.x) * t - clip.x)
-        const y = Math.round(from.y + (to.y - from.y) * t - clip.y + row)
-        let sawBright = false
-        let sawDark = false
-        for (let dy = -2; dy <= 2; dy += 1) {
-          for (let dx = -1; dx <= 1; dx += 1) {
-            const index = ((y + dy) * clip.width + x + dx) * 4
-            const [r, g, b] = data.subarray(index, index + 3)
-            const max = Math.max(r, g, b)
-            const min = Math.min(r, g, b)
-            sawBright ||= min > 193 && max - min < 18
-            sawDark ||= max < 60 && max - min < 18
-          }
+    for (const point of points) {
+      const x = Math.round(point.x - left)
+      const y = Math.round(point.y - top)
+      let sawBright = false
+      let sawDark = false
+      for (let dy = -2; dy <= 2; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const index = ((y + dy) * width + x + dx) * 4
+          const [r, g, b] = data.subarray(index, index + 3)
+          const max = Math.max(r, g, b)
+          const min = Math.min(r, g, b)
+          sawBright ||= min > 193 && max - min < 18
+          sawDark ||= max < 60 && max - min < 18
         }
-        if (sawBright) brightInRow++
-        if (sawDark) darkInRow++
       }
-      bright = Math.max(bright, brightInRow)
-      dark = Math.max(dark, darkInRow)
+      if (sawBright) bright++
+      if (sawDark) dark++
     }
     return { bright, dark }
-  }, { encoded: png.toString('base64'), clip, from, to, verticalSearch })
+  }, { encoded: png.toString('base64'), points })
+}
+
+function pixels(page, from, to) {
+  return samplePaintedPixels(page, Array.from({ length: 24 }, (_, i) => {
+    const t = (i + 1) / 25
+    return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }
+  }))
+}
+
+async function paintedNativeNeutral(page, theme) {
+  await page.bringToFront()
+  const handle = await page.waitForFunction(({ theme, selector }) => {
+    const canvas = document.querySelector(selector)
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx || document.documentElement.dataset.theme !== theme ||
+        canvas.closest('.excalidraw')?.classList.contains('theme--dark') !== (theme === 'dark') ||
+        getComputedStyle(canvas).filter.includes('invert(') !== (theme === 'dark')) return null
+    const rect = canvas.getBoundingClientRect()
+    const { width, height } = canvas
+    if (!width || !height || Math.abs(width - rect.width * devicePixelRatio) > 1 ||
+        Math.abs(height - rect.height * devicePixelRatio) > 1) return null
+
+    // This fixture has one native freehand stroke; the graph and its marks
+    // render on separate layers. Locate that stroke in the raw board backing
+    // store. Its CSS-filtered colour is verified in an independent screenshot.
+    const data = ctx.getImageData(0, 0, width, height).data
+    const tops = new Int32Array(width).fill(height)
+    const bottoms = new Int32Array(width).fill(-1)
+    let x0 = width, x1 = -1
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const at = (y * width + x) * 4
+      const r = data[at], g = data[at + 1], b = data[at + 2]
+      const max = Math.max(r, g, b), min = Math.min(r, g, b)
+      if (data[at + 3] < 220 || max >= 60 || max - min >= 18) continue
+      if (y < tops[x]) tops[x] = y
+      bottoms[x] = y
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+    }
+    if ((x1 - x0) * rect.width / width < 80) return null
+    const points = []
+    for (let i = 1; i <= 24; i++) {
+      const x = Math.round(x0 + (.1 + .8 * i / 25) * (x1 - x0))
+      if (bottoms[x] < tops[x]) return null
+      const y = (tops[x] + bottoms[x]) / 2
+      points.push({ x: (x + .5) * rect.width / width, y: (y + .5) * rect.height / height })
+    }
+    return points
+  }, { theme, selector: nativeCanvas }, { polling: 120 })
+  try { return await handle.jsonValue() } finally { await handle.dispose() }
+}
+
+// Screenshot the composited canvas region rather than its unfiltered bitmap.
+// Canvas-relative points stay valid if the entire board moves on the page.
+async function nativeCanvasScreenshot(page) {
+  return page.locator(nativeCanvas).screenshot({ scale: 'css' })
+}
+
+async function nativePixels(page, theme) {
+  const points = await paintedNativeNeutral(page, theme)
+  return samplePaintedPixels(page, points, await nativeCanvasScreenshot(page))
 }
 
 async function pathPixels(page, line) {
@@ -266,21 +325,34 @@ export async function runWhiteGraphInk({ stack, browser, evidence }) {
         const native = host.locator('canvas.excalidraw__canvas.interactive')
         const nativeStroke = await findStroke(native, { avoidGraphs: true })
         assert.ok(nativeStroke, 'there is visible unoccluded canvas for native reference ink')
-        // Locate composited native ink in a bounded region. This is a paint
-        // comparison, not a claim about native pointer-to-scene alignment.
-        const nativePixels = () => pixels(host, nativeStroke.from, nativeStroke.to, 48)
-        const nativeBefore = await nativePixels()
+        // The board can reflow or pan between the pointer gesture, drawing,
+        // and theme change. Sample each canvas's current paint
+        // positions, not a straight line through obsolete screen coordinates.
+        await host.bringToFront()
+        const blankNative = await nativeCanvasScreenshot(host)
         await drag(host, nativeStroke)
         const nativeInk = await waitSave(host, stack, token, room, lesson =>
           lesson.elements?.find(el => el.type === 'freedraw' && !el.isDeleted))
         assert.equal(nativeInk.strokeColor, themeNeutral)
-        const nativeAfter = await nativePixels()
+        const darkPoints = await paintedNativeNeutral(host, 'dark')
+        const nativeBefore = await samplePaintedPixels(host, darkPoints, blankNative)
+        const nativeAfter = await samplePaintedPixels(host, darkPoints, await nativeCanvasScreenshot(host))
         if (evidence) await host.screenshot({ path: join(evidence, 'native-dark-fixture.png'), scale: 'css' })
         assert.ok(nativeAfter.bright - nativeBefore.bright >= 15,
           'native pen paints the same adaptive neutral bright: ' + JSON.stringify({ nativeBefore, nativeAfter }))
+        const peerDark = await nativePixels(peer, 'dark')
+        assert.ok(peerDark.bright >= 18, 'the peer paints the saved ink bright: ' + JSON.stringify(peerDark))
         await setTheme(host, 'light')
-        const nativeLight = await nativePixels()
-        assert.ok(nativeLight.dark >= 18)
+        const nativeLight = await nativePixels(host, 'light')
+        assert.ok(nativeLight.dark >= 18, 'native ink paints dark in light theme: ' + JSON.stringify(nativeLight))
+        if (evidence) await host.screenshot({ path: join(evidence, 'native-light-fixture.png'), scale: 'css' })
+        await setTheme(peer, 'light')
+        const peerLight = await nativePixels(peer, 'light')
+        assert.ok(peerLight.dark >= 18, 'the peer paints the same ink dark: ' + JSON.stringify(peerLight))
+        const rereadNative = await waitSave(host, stack, token, room, lesson =>
+          lesson.elements?.find(el => el.id === nativeInk.id && !el.isDeleted))
+        assert.deepEqual(rereadNative, nativeInk, 'both theme changes preserve native stroke data and identity')
+        console.log('NATIVE INK', JSON.stringify({ nativeBefore, nativeAfter, nativeLight, peerDark, peerLight }))
         await setTheme(host, 'dark')
         await host.locator('.graph-card:not(.graph3d-card) .graph-card-summary').click()
         const ontoBoard = host.getByRole('button', { name: 'Draw on board', exact: true })
