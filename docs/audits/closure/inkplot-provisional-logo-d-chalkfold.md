@@ -31,5 +31,30 @@ it is not bundled as a second production mark.
   The before/after comparison uses synthetic rooms and actual browser
   captures.
 
+## Small-size raster follow-up
+
+The original D at `03b7455` used a 2.1-unit gap between the dot and the
+i stem. The same content-hashed SVG passed standalone Chromium and WebKit,
+but Chromium with the production browser harness's SwiftShader flags painted
+both separator pixels at 16 px lavender (RGB 128/118/214) rather than violet.
+This reproduced both cold and warmed, not because the 304 returned a different
+asset. The other monogram features still passed.
+
+Moving only the top of the i stem down 0.8 viewBox units gives the separator
+2.9 units of breathing room without changing the dot, silhouette joins, P
+counter, or violet tile. The original unmodified pixel assertion now sees two,
+five and eight contrast pixels at 16, 20 and 32 px, respectively, on the
+production Home's real 304 reload. All four cutouts, the notch and divider,
+white regions, existing metadata, shared asset path and SVG ETag revalidation
+still pass. Direct classroom and invitation reloads continue to retain CSP.
+Actual image screenshots in Chromium/SwiftShader and managed WebKit verify
+the 16, 20 and 32 px scale in both themes at desktop and phone widths, including
+2× device pixels on the phone. The 16 px separator now paints the tile color
+(RGB 85/72/200) in both renderers. The Home and classroom header dimensions,
+visible labels and destinations are unchanged.
+The standalone brand gate passes 10 checks each on Chromium and managed WebKit;
+the additional real-pixel matrix passes 12 cases. All 1,896 frontend tests,
+the typed production build and lint (86 existing warnings) also pass.
+
 This stage did not publish, rewrite history, change the accepted backdrop,
 or claim final brand approval, physical Safari acceptance or hosted CI.
