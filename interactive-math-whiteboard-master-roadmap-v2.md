@@ -1138,3 +1138,5 @@ validated assistant; then expand calculus and deployment scale.
 ## Pre-M9 release gate · independent M8.S9
 
 **NO-GO** on immutable main `e440de4cfe01713fc8c08f2b6cf8cc40501c36f4`, despite [7/7 hosted CI jobs](https://github.com/anuragyadav0311/interactive-math-teaching-whiteboard/actions/runs/50587049197). The [independent acceptance report](docs/audits/closure/m8-s9-final-acceptance.md) and [consolidated register](docs/audits/pre-m9-defect-register.md) record demonstrated discrepancies and the owner/native Safari and trackpad sign-off still needed. Repair confirmed defects separately, verify an immutable new SHA, and obtain explicit acceptance before M9. Neon, Brevo, external deployment, final branding and the future mathematics Library remain deferred.
+
+The [second independent audit](docs/audits/closure/m8-s9-ultra-audit.md) on that same unchanged application confirms graph Undo can discard annotations even when the graph itself returns. It adds four scoped calculus/geometry findings (S9-U-01 through S9-U-04) to the register. The verdict remains **NO-GO** pending repair and actual owner acceptance.

@@ -420,3 +420,14 @@ recovery, and stale saved-copy responses). Independent S9 is still separate.
 | OWNER | Explicit workspace/Home acceptance, actual Safari and physical trackpad not recorded | Owner walkthrough on repaired SHA; managed WebKit is not a substitute. |
 
 No production change or Milestone 9 implementation is part of this audit.
+
+### Independent Ultra recheck (same e440de4 application)
+
+The [second S9 audit](closure/m8-s9-ultra-audit.md) keeps **NO-GO**. S9-01 is not confined to a missing button: after a reload, an offered Undo restored the graph but not its durable mark (1 → 0 → 0). S9-05 can hide additional menu items depending on card position. No new signed-in formula duplication was observed.
+
+| ID | Open finding | Required verification |
+| --- | --- | --- |
+| S9-U-01 | Y-axis revolution counts the same shells twice on −1…1 | Physical unit cylinder must yield π, or explicitly refuse unsupported overlap; retain one-sided annulus. |
+| S9-U-02 | Revolution refinement reports a confidently wrong volume for smooth periodic radii | Signed oscillation and strictly positive ripple must settle correctly or say unresolved. |
+| S9-U-03 | Y-axis cylinder mesh is flat although its readout reports positive volume | Verify baseline and upper face, outer/inner boundaries and nonzero occupied height against the formula. |
+| S9-U-04 | Always-separated surfaces described as changing order | Distinguish negative difference everywhere from a real sign change; verify both explanations. |
