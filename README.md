@@ -256,6 +256,17 @@ Open the frontend at its LAN address before creating an invitation link. The lin
 
 ---
 
+### Option 3: Docker Compose with Nginx and a single browser origin
+
+`docker-compose.prod.yml` runs the frontend, API, and PostgreSQL together. Nginx serves the frontend and forwards API and WebSocket requests to the backend. Set `JWT_SECRET_KEY`, `APP_PUBLIC_BASE_URL` (the public HTTPS origin), and `POSTGRES_PASSWORD` (use a URL-safe value for the database connection string). For access over HTTPS, place a TLS-terminating proxy in front of the published frontend port, which defaults to `8080`. Configure `EMAIL_DELIVERY_MODE=smtp` and the `SMTP_*` settings to send verification emails.
+
+```bash
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml up -d postgres
+docker compose -f docker-compose.prod.yml run --rm backend python -m app.cli migrate
+docker compose -f docker-compose.prod.yml up -d
+```
+
 ### Environment Variables
 
 | Scope | Variable | Default | Purpose |
