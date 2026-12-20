@@ -57,7 +57,7 @@ export function findGraph(
 /** Orders canonical graph notifications within a single room epoch. */
 export class GraphCollectionOrder {
   private clearRevision = -1
-  private readonly lifecycle = new Map<string, number>()
+  private readonly lifecycle = new Map<string, { revision: number; present: boolean }>()
 
   resetEpoch(): void {
     this.clearRevision = -1
@@ -70,19 +70,22 @@ export class GraphCollectionOrder {
     if (revision <= this.clearRevision) return false
     this.clearRevision = revision
     for (const [id, seen] of this.lifecycle) {
-      if (seen <= revision) this.lifecycle.delete(id)
+      if (seen.revision <= revision) this.lifecycle.delete(id)
     }
     return true
   }
 
-  allowsChange(id: string, revision: number): boolean {
-    return revision > this.clearRevision && revision > (this.lifecycle.get(id) ?? -1)
+  /** Content edits share the creation revision until room membership changes. */
+  allowsContentChange(id: string, revision: number, currentlyPresent: boolean): boolean {
+    const entry = this.lifecycle.get(id)
+    return currentlyPresent && revision > this.clearRevision &&
+      (!entry || (entry.present && revision >= entry.revision))
   }
 
-  acceptLifecycle(id: string, revision: number): boolean {
-    if (!this.allowsChange(id, revision)) return false
+  acceptLifecycle(id: string, revision: number, present: boolean): boolean {
+    if (revision <= this.clearRevision || revision <= (this.lifecycle.get(id)?.revision ?? -1)) return false
     this.lifecycle.delete(id)
-    this.lifecycle.set(id, revision)
+    this.lifecycle.set(id, { revision, present })
     // Bound duplicate tracking; the room clear boundary does not expire.
     if (this.lifecycle.size > 256) {
       const oldest = this.lifecycle.keys().next().value

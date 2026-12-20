@@ -507,8 +507,12 @@ describe('M8.Q6 workspace inspector, menu, clear and plot theme', () => {
     expect(resetState).toContain('graphHistoryRef.current = clearHistory()')
     expect(resetState).toContain('pendingGraphAcksRef.current.clear()')
     expect(resetState).toContain('syncGraphHistoryView()')
-    expect(page).toContain('graphCollectionOrder.current.allowsChange(graph.id, graphRevision)')
-    expect(page).toContain('graphCollectionOrder.current.allowsChange(event.payload.graphId, event.payload.graphRevision)')
+    const graphEdit = page.slice(page.indexOf("if (event.type === 'GRAPH_UPDATED')"), page.indexOf("if (event.type === 'GRAPH_DELETED')"))
+    const graphView = page.slice(page.indexOf("if (event.type === 'GRAPH_VIEW_CHANGED')"), page.indexOf("if (event.type === 'MEETING_ENDING')"))
+    // Content events must pass both the collection boundary and local
+    // presence before they change the board, even while React queues renders.
+    expect(graphEdit).toMatch(/if \(!graphCollectionOrder\.current\.allowsContentChange\(\s*graph\.id, graphRevision, Boolean\(findGraph\(graphsRef\.current, graph\.id\)\),\s*\)\) return[\s\S]*adoptServerGraph\(graph\)/)
+    expect(graphView).toMatch(/if \(!graphCollectionOrder\.current\.allowsContentChange\(\s*graphId, graphRevision, Boolean\(findGraph\(graphsRef\.current, graphId\)\),\s*\)\) return[\s\S]*setSharedViews\(/)
     expect(page).toContain('acceptDurableClear(lessonRevision)')
     expect(page).toContain('applyAuthoritativeReset(api, [], revision)')
     expect(page).not.toContain('sendObjectDeleted(equation.id)')

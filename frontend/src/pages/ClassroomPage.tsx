@@ -102,6 +102,7 @@ import {
   applyScene3DPlacement,
   applyServerGraph,
   canEditGraphs,
+  findGraph,
   GraphCollectionOrder,
   removeGraph,
   resolveSnapshotGraphs,
@@ -1620,6 +1621,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               // somebody else's deletion.
               publishGraphs(decision.graphs)
             } else {
+              graphsRef.current = incoming
               setGraphs(incoming)
             }
           }
@@ -1880,7 +1882,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         if (event.type === 'GRAPH_CREATED') {
           const { graph, operationId, graphRevision, acknowledged, restoredAnnotations } = event.payload
           const pending = takeGraphAck(acknowledged ? operationId : undefined)
-          if (!graphCollectionOrder.current.acceptLifecycle(graph.id, graphRevision)) return
+          if (!graphCollectionOrder.current.acceptLifecycle(graph.id, graphRevision, true)) return
+          // Keep the socket's membership mirror current even if Create and its
+          // first edit arrive before React commits the queued state changes.
+          graphsRef.current = applyServerGraph(graphsRef.current, graph)
           // Normal create acknowledgements are our own writes, not competing
           // edits. Never discard the local delete/redo entry on our own receipt.
           if (!pending) adoptServerGraph(graph)
@@ -1901,7 +1906,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               publishedAnnotationIdsRef.current.add(mark.id)
               marks = upsertAnnotation(marks, mark)
             }
-            graphsRef.current = applyServerGraph(graphsRef.current, graph)
             adoptAnnotations(marks)
           }
           if (operationId) pending?.commitHistory?.(
@@ -1912,8 +1916,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'GRAPH_UPDATED') {
           const { graph, graphRevision } = event.payload
-          // A pre-clear (or pre-delete) edit must not upsert an absent graph.
-          if (!graphCollectionOrder.current.allowsChange(graph.id, graphRevision)) return
+          // Content writes do not change membership. They can use the live
+          // Create generation, but must never upsert a missing/deleted graph.
+          if (!graphCollectionOrder.current.allowsContentChange(
+            graph.id, graphRevision, Boolean(findGraph(graphsRef.current, graph.id)),
+          )) return
           adoptServerGraph(graph)
           return
         }
@@ -1921,7 +1928,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         if (event.type === 'GRAPH_DELETED') {
           const { graphId, acknowledged, operationId, graphRevision } = event.payload
           const pending = takeGraphAck(acknowledged ? operationId : undefined)
-          if (!graphCollectionOrder.current.acceptLifecycle(graphId, graphRevision)) return
+          if (!graphCollectionOrder.current.acceptLifecycle(graphId, graphRevision, false)) return
           setHighlightMap((current) => Object.fromEntries(Object.entries(current).flatMap(([ownerId, layer]) => {
             const strokes = layer.strokes.filter((stroke) => stroke.graphId !== graphId).map((stroke) =>
               stroke.aboveGraphs ? { ...stroke, aboveGraphs: stroke.aboveGraphs.filter((entry) => entry.graphId !== graphId) } : stroke)
@@ -2017,7 +2024,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'GRAPH_VIEW_CHANGED') {
-          if (!graphCollectionOrder.current.allowsChange(event.payload.graphId, event.payload.graphRevision)) return
+          const { graphId, graphRevision } = event.payload
+          if (!graphCollectionOrder.current.allowsContentChange(
+            graphId, graphRevision, Boolean(findGraph(graphsRef.current, graphId)),
+          )) return
           // A window the host chose to share. Sharing is an explicit teaching
           // action whose whole point is that the room looks at the same thing,
           // so it replaces this client's own window as well — otherwise a

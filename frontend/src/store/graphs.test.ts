@@ -231,31 +231,37 @@ describe('snapshot graph reconciliation', () => {
 })
 
 
-describe('authoritative graph clear ordering', () => {
+describe('authoritative graph collection ordering', () => {
   it('keeps a cleared room empty when old creates, updates or deletes arrive, then accepts a fresh graph', () => {
     const order = new GraphCollectionOrder()
-    const oldGraph = withMeta(createGraphSpec(), 19)
+    const oldGraph = withMeta(createGraphSpec(), 1)
     const freshGraph = withMeta(createGraphSpec(), 1)
     let graphs: AnyGraphSpec[] = []
-    const receiveUpdate = (graph: GraphSpec, collectionRevision: number) => {
-      if (order.allowsChange(graph.id, collectionRevision)) graphs = applyServerGraph(graphs, graph)
+    const receiveCreate = (graph: GraphSpec, collectionRevision: number) => {
+      if (order.acceptLifecycle(graph.id, collectionRevision, true)) graphs = applyServerGraph(graphs, graph)
     }
+    const receiveUpdate = (graph: GraphSpec, collectionRevision: number) => {
+      if (order.allowsContentChange(graph.id, collectionRevision, graphs.some(item => item.id === graph.id))) {
+        graphs = applyServerGraph(graphs, graph)
+      }
+    }
+    receiveCreate(oldGraph, 29)
+    receiveUpdate(withMeta(oldGraph, 2), 29)
+    expect(graphs[0].meta?.revision).toBe(2)
 
-    expect(order.acceptLifecycle(oldGraph.id, 29)).toBe(true)
-    receiveUpdate(oldGraph, 30)
-    expect(graphs).toEqual([oldGraph])
     expect(order.acceptClear(31)).toBe(true)
     graphs = []
-    receiveUpdate(oldGraph, 30)
-    expect(order.acceptLifecycle(oldGraph.id, 30)).toBe(false)
-    expect(order.acceptLifecycle('unseen-before-clear', 31)).toBe(false)
+    receiveUpdate(withMeta(oldGraph, 3), 30)
+    receiveUpdate(withMeta(oldGraph, 4), 32)
+    expect(order.acceptLifecycle(oldGraph.id, 30, false)).toBe(false)
+    receiveCreate(oldGraph, 31)
     expect(graphs).toEqual([])
 
-    expect(order.acceptLifecycle(freshGraph.id, 32)).toBe(true)
-    graphs = applyServerGraph(graphs, freshGraph)
+    receiveCreate(freshGraph, 32)
     expect(order.acceptClear(31)).toBe(false)
     expect(order.acceptClear(29)).toBe(false)
-    receiveUpdate(withMeta(freshGraph, 2), 33)
+    receiveUpdate(withMeta(freshGraph, 2), 32)
+    receiveUpdate(freshGraph, 32)  // an older object version cannot roll back the edit
     expect(graphs.map(graph => graph.id)).toEqual([freshGraph.id])
     expect(graphs[0].meta?.revision).toBe(2)
   })
@@ -263,18 +269,30 @@ describe('authoritative graph clear ordering', () => {
   it('never carries the clear baseline into a new room epoch', () => {
     const order = new GraphCollectionOrder()
     expect(order.acceptClear(81)).toBe(true)
-    expect(order.acceptLifecycle('restored', 1)).toBe(false)
+    expect(order.acceptLifecycle('restored', 1, true)).toBe(false)
     order.resetEpoch()
-    expect(order.acceptLifecycle('restored', 1)).toBe(true)
-    expect(order.allowsChange('restored', 2)).toBe(true)
-    expect(order.acceptLifecycle('restored', 1)).toBe(false)
+    // A snapshot may already contain a graph without a separate Create.
+    expect(order.allowsContentChange('from-snapshot', 1, true)).toBe(true)
+    expect(order.allowsContentChange('not-in-snapshot', 1, false)).toBe(false)
+    expect(order.acceptLifecycle('restored', 1, true)).toBe(true)
+    expect(order.allowsContentChange('restored', 1, true)).toBe(true)
+    expect(order.acceptLifecycle('restored', 1, false)).toBe(false)
   })
 
-  it('blocks edits issued before deletion from adding a graph back', () => {
+  it('accepts edits to a restored graph but never lets an edit undo deletion', () => {
     const order = new GraphCollectionOrder()
-    expect(order.acceptLifecycle('deleted', 12)).toBe(true)
-    expect(order.allowsChange('deleted', 11)).toBe(false)
-    expect(order.acceptLifecycle('deleted', 13)).toBe(true)
-    expect(order.allowsChange('deleted', 14)).toBe(true)
+    expect(order.acceptLifecycle('graph', 11, true)).toBe(true)
+    expect(order.allowsContentChange('graph', 11, true)).toBe(true)
+    expect(order.acceptLifecycle('graph', 12, false)).toBe(true)
+    // A stale local render cannot let a content event undo the deletion.
+    expect(order.allowsContentChange('graph', 11, true)).toBe(false)
+    expect(order.allowsContentChange('graph', 12, true)).toBe(false)
+    expect(order.allowsContentChange('graph', 13, true)).toBe(false)
+    expect(order.acceptLifecycle('graph', 12, true)).toBe(false)
+    expect(order.acceptLifecycle('graph', 13, true)).toBe(true)
+    expect(order.allowsContentChange('graph', 11, true)).toBe(false)
+    expect(order.allowsContentChange('graph', 13, true)).toBe(true)
+    expect(order.allowsContentChange('graph', 14, true)).toBe(true)
+    expect(order.allowsContentChange('graph', 14, false)).toBe(false)
   })
 })

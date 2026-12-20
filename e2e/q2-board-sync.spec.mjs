@@ -489,16 +489,65 @@ export async function runQ2BoardSyncSuite({ stack, report }) {
       timeoutMs: 20_000,
       label: 'the host graph summary to show sin(x)',
     })
+    // Wait for the actual update first, not just any graph frame. The server
+    // advances the graph's revision on an edit without advancing the room's
+    // collection revision (membership did not change).
+    await guest.waitFor(`window.__q2ws.frames('GRAPH_UPDATED', ${guestGraphFrom}).some((f) => f.dir === 'in')`, {
+      timeoutMs: 20_000,
+      label: 'the guest to receive the canonical graph edit',
+    })
+    const revisions = await guest.evaluate(`window.__q2ws.frames('GRAPH_', ${guestGraphFrom})
+      .filter((f) => f.dir === 'in' && ['GRAPH_CREATED', 'GRAPH_UPDATED'].includes(f.type))
+      .map((f) => ({type: f.type, collection: f.payload.graphRevision, object: f.payload.graph?.meta?.revision}))`)
     await guest.waitFor(`window.__graphCards().some((card) => card.label.includes('sin'))`, {
       timeoutMs: 20_000,
-      label: 'the guest graph summary to show sin(x)',
+      label: `the guest graph summary to show sin(x) after ${JSON.stringify(revisions)}`,
     })
-    const guestGraphFrames = await guest.evaluate(`window.__q2ws.frames('GRAPH_', ${guestGraphFrom})`)
-    const guestHasGraphFrames = guestGraphFrames.some((f) => f.dir === 'in')
+    const [created, edited] = revisions
     report.check(
-      'a graph added and edited in the host UI appears on the participant, and the edit syncs',
-      guestHasGraphFrames,
-      `guest received ${guestGraphFrames.filter((f) => f.dir === 'in').map((f) => f.type).join(', ')}`,
+      'the participant renders the canonical edit without a change in graph membership',
+      created?.type === 'GRAPH_CREATED' && edited?.type === 'GRAPH_UPDATED' &&
+        created.collection === edited.collection && edited.object === created.object + 1,
+      JSON.stringify(revisions),
+    )
+
+    // Sharing a new 2D window is another content action, not a create.
+    const viewSelector = '[data-graph-view]'
+    const guestOriginalView = await guest.evaluate(`document.querySelector('${viewSelector}').dataset.graphView`)
+    const guestViewFrom = await guest.evaluate(`window.__q2ws.mark()`)
+    const clickGraphControl = async (selector, label = '') => {
+      const find = `[...document.querySelectorAll(${JSON.stringify(selector)})]
+        .find(el => !label || el.textContent.trim() === label)`
+      const point = await host.waitFor(`(() => {
+        const label = ${JSON.stringify(label)}
+        const button = ${find}
+        if (!button) return false
+        button.scrollIntoView({block: 'nearest', inline: 'nearest'})
+        const { left, top, width, height } = button.getBoundingClientRect()
+        const x = left + width / 2, y = top + height / 2
+        return button.contains(document.elementFromPoint(x, y)) ? {x, y} : false
+      })()`, { label: label || selector, timeoutMs: 15_000 }).catch(async error => {
+        const controls = await host.evaluate(`[...document.querySelectorAll('.workspace-inspector-frame button')]
+          .map(el => ({label: el.textContent.trim(), active: el.getAttribute('aria-selected')}))`)
+        throw new Error(error.message + '; sidebar controls: ' + JSON.stringify(controls))
+      })
+      await host.click(point.x, point.y)
+    }
+    await clickGraphControl('[data-graph-id] button[aria-label="Zoom in"]')
+    await clickGraphControl('.workspace-inspector-tabs [role="tab"]', 'View')
+    await clickGraphControl('.graph-inspector-view button', 'Sync view with everyone')
+    const viewReceipt = await guest.waitFor(`window.__q2ws.frames('GRAPH_VIEW_CHANGED', ${guestViewFrom}).find(f => f.dir === 'in')`, {
+      label: 'the participant to receive the new shared graph window',
+    })
+    const { view } = viewReceipt.payload
+    const newView = [view.xMin, view.xMax, view.yMin, view.yMax].map(value => Number(value.toPrecision(12))).join(',')
+    await guest.waitFor(`document.querySelector('${viewSelector}').dataset.graphView === ${JSON.stringify(newView)}`, {
+      label: 'the participant to render the new shared graph window',
+    })
+    report.check(
+      'a host zoom and explicit Sync view update the participant without changing membership',
+      viewReceipt.payload.graphRevision === edited.collection && newView !== guestOriginalView,
+      `collection ${viewReceipt.payload.graphRevision}, previous window ${guestOriginalView}, shared ${newView}`,
     )
 
     // ------------------------------------------------------- 4. equation add
