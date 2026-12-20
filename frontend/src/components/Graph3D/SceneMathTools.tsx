@@ -8,7 +8,9 @@
  * panel that recomputed independently could disagree with the picture.
  */
 
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { Icon, type IconName } from '../ui/Icon.tsx'
+import { GRAPH3D_LIMITS } from '../../graph3d/limits.ts'
 import { DraftNumberField } from '../Graph/EditorControls.tsx'
 import type { Scene3DSpec } from '../../graph3d/spec.ts'
 import {
@@ -29,23 +31,25 @@ const KIND_LABELS: Record<SceneConstructionKind, string> = {
   'tangent-plane': 'Tangent plane',
 }
 
-/** What a kind needs before "add" can build something valid. */
-function requirement(kind: SceneConstructionKind): string | null {
-  if (kind === 'revolution') return 'Needs a curve in this scene.'
-  if (kind === 'volume-between') return 'Needs two surfaces in this scene.'
-  return 'Needs a surface in this scene.'
+const KIND_HELP: Record<SceneConstructionKind, string> = {
+  'volume-under': 'Measure from a reference plane',
+  'volume-between': 'Compare two surfaces',
+  patch: 'Shade a bounded region',
+  revolution: 'Rotate a curve about an axis',
+  'tangent-plane': 'Approximate a surface at a point',
+}
+
+const KIND_ICONS: Record<SceneConstructionKind, IconName> = {
+  'volume-under': 'viewIso', 'volume-between': 'projection',
+  patch: 'highlighter', revolution: 'reset', 'tangent-plane': 'viewTop',
 }
 
 export interface SceneMathToolsProps {
   spec: Scene3DSpec
-  open: boolean
   readouts: readonly ConstructionReadout[]
   canWrite: boolean
   onPreview: (constructions: SceneConstruction[]) => void
   onCommit: (constructions: SceneConstruction[]) => void
-  onClose: () => void
-  /** Rendered in the docked inspector, where it flows under the tabs. */
-  docked?: boolean
 }
 
 function NumberField({
@@ -93,6 +97,20 @@ function shortName(spec: Scene3DSpec, id: string): string {
   if ('expression' in object && object.expression) return `z = ${object.expression}`
   if ('x' in object && typeof object.x === 'string') return `(${object.x}, ${object.y}, ${object.z})`
   return id
+}
+
+/** Only the distinguishing settings sit under the construction's short name. */
+function constructionSummary(spec: Scene3DSpec, construction: SceneConstruction): string {
+  const objectName = (id: string) =>
+    spec.definition.objects.find(object => object.id === id)?.label?.trim() || shortName(spec, id)
+  if (construction.kind === 'revolution') {
+    return objectName(construction.curveId) + ' · ' + construction.axis + '-axis'
+  }
+  const source = objectName(construction.surfaceId)
+  if (construction.kind === 'volume-under') return source + ' · Reference z = ' + construction.reference
+  if (construction.kind === 'volume-between') return source + ' / ' + objectName(construction.compareSurfaceId)
+  if (construction.kind === 'tangent-plane') return source + ' · Point (' + construction.at.x + ', ' + construction.at.y + ')'
+  return source + ' · Bounded region'
 }
 
 /** One construction's editor, keyed by kind. The row above it shows the live readout. */
@@ -221,140 +239,129 @@ function ConstructionEditor({
   }
 }
 
-export function SceneMathTools({
-  spec,
-  open,
-  readouts,
-  canWrite,
-  onPreview,
-  onCommit,
-  onClose,
-  docked = false,
-}: SceneMathToolsProps) {
+export function SceneMathTools({ spec, readouts, canWrite, onPreview, onCommit }: SceneMathToolsProps) {
   const [openId, setOpenId] = useState<string | null>(null)
-  if (!open) return null
+  const toolPicker = useRef<HTMLDetailsElement>(null)
+  const focusAdded = useRef<string | null>(null)
   const constructions = spec.definition.constructions ?? []
-  const hasSurface = spec.definition.objects.some((object) => object.kind === 'surface')
-  const hasCurve = spec.definition.objects.some((object) => object.kind === 'curve')
-  const hasTwoSurfaces = spec.definition.objects.filter((object) => object.kind === 'surface').length >= 2
+  const visibleSurfaces = spec.definition.objects.filter((object) => object.kind === 'surface' && object.visible && object.domain)
+  const visibleCurve = spec.definition.objects.some((object) => object.kind === 'curve' && object.visible && object.tRange)
+  const atLimit = constructions.length >= GRAPH3D_LIMITS.maxConstructionsPerScene
+  const reason = (kind: SceneConstructionKind) => {
+    if (atLimit) return 'Scene limit reached'
+    if (kind === 'revolution') return visibleCurve ? null : 'Needs a visible curve'
+    if (kind === 'volume-between') return visibleSurfaces.length >= 2 ? null : 'Needs two visible surfaces'
+    return visibleSurfaces.length ? null : 'Needs a visible surface'
+  }
 
   const add = (kind: SceneConstructionKind) => {
+    if (!canWrite || reason(kind)) return
     const created = createSceneConstruction(kind, spec.definition)
     if (!created) return
-    onCommit([...constructions, created])
+    focusAdded.current = created.id
     setOpenId(created.id)
+    if (toolPicker.current) toolPicker.current.open = false
+    onCommit([...constructions, created])
   }
 
-  const update = (next: SceneConstruction) => {
-    onPreview(constructions.map((item) => (item.id === next.id ? next : item)))
-  }
-  const commitUpdate = (next: SceneConstruction) => {
-    onCommit(constructions.map((item) => (item.id === next.id ? next : item)))
+  const replace = (next: SceneConstruction, write: SceneMathToolsProps['onCommit']) => {
+    if (canWrite) write(constructions.map((item) => item.id === next.id ? next : item))
   }
   const remove = (id: string) => {
+    if (!canWrite) return
+    if (openId === id) setOpenId(null)
     onCommit(constructions.filter((item) => item.id !== id))
-  }
-  const toggleVisible = (item: SceneConstruction) => {
-    onCommit(constructions.map((candidate) => (candidate.id === item.id ? { ...candidate, visible: !candidate.visible } : candidate)))
+    // The removed row owns the activated button. Return focus to the visible
+    // tool picker instead of the document body.
+    toolPicker.current?.querySelector('summary')?.focus()
   }
 
   return (
-    <section
-      className={`graph-math-tools${docked ? ' is-docked' : ''}`}
-      aria-label="3D math tools"
-      data-scene-math-tools
-    >
-      {docked ? null : (
-        <header className="graph-math-header">
-          <h3>Math tools</h3>
-          <button type="button" className="graph-mini-btn" aria-label="Close math tools" onClick={onClose}>
-            ✕
-          </button>
-        </header>
-      )}
-
-      {canWrite && (
-        <div className="graph-math-add" role="group" aria-label="Add a construction">
-          {SCENE_CONSTRUCTION_KINDS.map((kind) => {
-            const blocked =
-              (kind === 'revolution' && !hasCurve) ||
-              (kind === 'volume-between' && !hasTwoSurfaces) ||
-              ((kind === 'volume-under' || kind === 'patch' || kind === 'tangent-plane') && !hasSurface)
-            return (
-              <button
-                key={kind}
-                type="button"
-                disabled={blocked}
-                title={blocked ? (requirement(kind) ?? undefined) : KIND_LABELS[kind]}
-                aria-label={`Add ${KIND_LABELS[kind]}`}
-                onClick={() => add(kind)}
-              >
-                {KIND_LABELS[kind]}
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {!canWrite && <p className="graph-math-empty">Only the host can edit constructions.</p>}
+    <section className="scene-math-panel" aria-label="3D math tools" data-scene-math-tools>
+      {canWrite ? (
+        <details className="scene-tool-picker" ref={toolPicker} open={constructions.length === 0}>
+          <summary className="workspace-detail-trigger">
+            <Icon name="plus" size={15} />
+            <span>Add a construction</span>
+            <Icon name="chevronDown" size={15} />
+          </summary>
+          <ul className="scene-tool-choices" aria-label="Construction types">
+            {SCENE_CONSTRUCTION_KINDS.map((kind) => {
+              const unavailable = reason(kind)
+              return (
+                <li key={kind}>
+                  <button type="button" disabled={Boolean(unavailable)}
+                    aria-label={'Add ' + KIND_LABELS[kind]} onClick={() => add(kind)}>
+                    <Icon name={KIND_ICONS[kind]} size={17} />
+                    <span><strong>{KIND_LABELS[kind]}</strong>
+                      <small>{unavailable ?? KIND_HELP[kind]}</small>
+                    </span>
+                    {!unavailable && <Icon name="plus" size={15} />}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </details>
+      ) : <p className="workspace-inspector-note">You can view results. A room editor can change constructions.</p>}
 
       {constructions.length === 0 ? (
-        <p className="graph-math-empty">
-          Add a construction to measure this scene: volumes under or between surfaces, a solid of
-          revolution, a highlighted patch or a tangent plane.
-        </p>
+        !canWrite && <p className="workspace-inspector-note">No constructions in this scene yet.</p>
       ) : (
-        <ul className="graph-math-list">
+        <ul className="scene-construction-list" aria-label="Scene constructions">
           {constructions.map((construction) => {
             const readout = readouts.find((item) => item.id === construction.id)
             const expanded = openId === construction.id
+            const description = describeSceneConstruction(construction, spec.definition.objects)
             return (
-              <li key={construction.id} className={`graph-math-item${expanded ? ' is-selected' : ''}`}>
-                <div className="graph-math-item-name">
-                  <span
-                    className="graph-math-swatch"
-                    aria-hidden="true"
-                    style={{ background: SCENE_CONSTRUCTION_COLORS[construction.kind] }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setOpenId(expanded ? null : construction.id)}
-                    aria-expanded={expanded}
-                  >
-                    {describeSceneConstruction(construction, spec.definition.objects)}
-                  </button>
-                  {canWrite && (
-                    <>
-                      <button
-                        type="button"
-                        className="graph-mini-btn"
-                        aria-label={construction.visible ? 'Hide construction' : 'Show construction'}
-                        onClick={() => toggleVisible(construction)}
-                      >
-                        {construction.visible ? 'Hide' : 'Show'}
-                      </button>
-                      <button
-                        type="button"
-                        className="graph-mini-btn"
-                        aria-label="Delete construction"
-                        onClick={() => remove(construction.id)}
-                      >
-                        ✕
-                      </button>
-                    </>
-                  )}
-                </div>
-                {readout && (
-                  <p className={`graph-math-readout${readout.tone === 'ok' ? '' : ` is-${readout.tone}`}`}>
+              <li key={construction.id} className="graph-math-item scene-construction">
+                <button type="button" className="scene-construction-heading" aria-label={description}
+                  aria-controls={'scene-construction-' + construction.id} aria-expanded={expanded}
+                  onClick={() => setOpenId(expanded ? null : construction.id)} ref={(node) => {
+                    if (node && focusAdded.current === construction.id) { node.focus(); focusAdded.current = null }
+                  }}>
+                  <span className="workspace-mark-swatch" aria-hidden="true"
+                    style={{ background: SCENE_CONSTRUCTION_COLORS[construction.kind] }} />
+                  <span><strong>{KIND_LABELS[construction.kind]}</strong><small>{constructionSummary(spec, construction)}</small></span>
+                  <Icon name="chevronDown" size={15} />
+                </button>
+                {!construction.visible ? <p className="scene-construction-hidden">Hidden on the graph</p> : readout ? (
+                  <p className={'graph-math-readout scene-construction-result' + (readout.tone === 'ok' ? '' : ' is-' + readout.tone)}>
                     {readout.text}
                   </p>
-                )}
-                {readout?.detail && <p className="graph-math-detail">{readout.detail}</p>}
-                {expanded && canWrite && (
-                  <div className="graph-math-editor">
-                    <ConstructionEditor spec={spec} construction={construction} onPreview={update} onCommit={commitUpdate} />
-                  </div>
-                )}
+                ) : <p className="scene-construction-hidden">Preparing the result…</p>}
+                <div id={'scene-construction-' + construction.id} className="scene-construction-body" hidden={!expanded}>
+                  {expanded && <>
+                    {canWrite && <details className="scene-construction-settings">
+                      <summary className="workspace-detail-trigger">
+                        <Icon name="pencil" size={15} /><span>Settings</span><Icon name="chevronDown" size={15} />
+                      </summary>
+                      <div className="scene-construction-fields">
+                        <ConstructionEditor spec={spec} construction={construction}
+                          onPreview={(next) => replace(next, onPreview)} onCommit={(next) => replace(next, onCommit)} />
+                        <p className="workspace-inspector-note">Numbers preview as you type. Press Enter or leave a field to save.</p>
+                      </div>
+                    </details>}
+                    {readout?.detail && <details>
+                      <summary className="workspace-detail-trigger">
+                        <Icon name="info" size={15} /><span>Calculation details</span><Icon name="chevronDown" size={15} />
+                      </summary>
+                      <p className="graph-math-detail">{readout.detail}</p>
+                    </details>}
+                    {canWrite && <div className="workspace-mark-actions">
+                      <button type="button" className="btn btn-secondary btn-xs"
+                        aria-label={construction.visible ? 'Hide construction' : 'Show construction'}
+                        onClick={() => replace({ ...construction, visible: !construction.visible }, onCommit)}>
+                        <Icon name={construction.visible ? 'eyeOff' : 'eye'} size={14} />
+                        {construction.visible ? 'Hide on graph' : 'Show on graph'}
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-xs workspace-mark-delete" aria-label="Delete construction"
+                        onClick={() => remove(construction.id)}>
+                        <Icon name="trash" size={14} />Delete
+                      </button>
+                    </div>}
+                  </>}
+                </div>
               </li>
             )
           })}

@@ -3659,7 +3659,7 @@ body .welcome-screen-decor-hint {
 }
 
 .graph-card .graph3d-cross,
-.graph-card .scene-annotation-tools,
+.graph-card .scene-label-composer,
 .graph-card .graph-annotation-text-input {
   pointer-events: auto;
 }
@@ -4049,11 +4049,16 @@ body .welcome-screen-decor-hint {
   cursor: move;
 }
 
-/* Marks are never hit targets of their own: the eraser tests the geometry. */
+/* Marks do not take the pointer while drawing; the eraser tests the geometry. */
 .graph-annotation-svg path,
 .graph-annotation-svg text,
 .graph-annotation-svg polyline {
   pointer-events: none;
+}
+
+/* Only the painted outline takes selection clicks; other tools stay unchanged. */
+.graph-annotation-svg.is-selecting [data-annotation-id] > path {
+  pointer-events: stroke;
 }
 
 .graph-annotation-text-input {
@@ -4077,20 +4082,6 @@ body .welcome-screen-decor-hint {
  */
 .graph-annotation-svg [data-selected] {
   filter: drop-shadow(0 0 2px #335cff);
-}
-
-.graph-annotation-selection label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.graph-annotation-selection input[type="number"] {
-  inline-size: 4.5rem;
-}
-
-.graph-annotation-selection input[aria-label="Edit annotation text"] {
-  inline-size: min(12rem, 100%);
 }
 
 .graph-toolstrip {
@@ -5724,56 +5715,21 @@ body .welcome-screen-decor-hint {
   filter: drop-shadow(0 0 2px var(--accent));
 }
 
-.scene-annotation-tools {
+.scene-label-composer.graph-toolstrip {
   position: absolute;
   z-index: 2;
-  /* A compact inspector in the corner, not a band across the plot: the strip is
-     only present on an explicit request, and must stop covering the surface. */
   inset: 6px auto auto 6px;
   inline-size: max-content;
   max-inline-size: calc(100% - 12px);
-  display: grid;
-  gap: 4px;
-  max-height: 45%;
-  overflow: auto;
-  padding: 5px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text-strong);
-  box-shadow: 0 4px 12px rgb(15 23 42 / 14%);
-}
-
-.scene-annotation-tools .graph-toolstrip {
-  padding: 0;
   flex-wrap: wrap;
+  padding: var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 
-.scene-annotation-tools .graph-mini-btn[aria-pressed='true'] {
-  color: var(--text-strong);
-  background: var(--surface-muted);
-  border-color: var(--accent);
-}
-
-.scene-annotation-tools input, .scene-annotation-tools select {
-  max-width: min(100%, 14rem);
-}
-
-.scene-annotation-tools input[type='number'] {
-  inline-size: 4rem;
-}
-
-.scene-annotation-tools input[type='color'] {
-  inline-size: 2rem;
-  block-size: 1.5rem;
-  padding: 1px;
-}
-
-.scene-annotation-width {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.8rem;
+.scene-label-composer input {
+  max-inline-size: min(100%, 14rem);
 }
 
 /* M8.U5.1 — mathematical constructions on a 2D graph ---------------------- */
@@ -7163,5 +7119,313 @@ body .welcome-screen-decor-hint {
   }
   .graph3d-card .graph-card-summary {
     flex: 1 1 0;
+  }
+}
+
+/* Graph sidebar: keep the plot free of saved-mark and calculation controls. */
+.workspace-graph-marks,
+.scene-math-panel {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3);
+}
+
+.workspace-mark-heading,
+.workspace-mark-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.workspace-mark-heading {
+  justify-content: space-between;
+}
+
+.workspace-mark-heading h3,
+.workspace-mark-editor h3 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--text-base);
+}
+
+.workspace-mark-heading > span {
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-mark-list,
+.scene-tool-choices,
+.scene-construction-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-mark-row,
+.scene-tool-choices button,
+.scene-construction-heading,
+.workspace-detail-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: 40px;
+  min-inline-size: 0;
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+:is(.workspace-mark-row, .scene-tool-choices button, .scene-construction-heading, .workspace-detail-trigger) > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+:is(.workspace-mark-row, .scene-tool-choices button, .scene-construction-heading, .workspace-detail-trigger):not(:disabled):hover {
+  background: var(--surface-muted-2);
+}
+
+:is(.workspace-mark-row, .scene-tool-choices button, .scene-construction-heading, .workspace-detail-trigger):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.workspace-mark-row[aria-pressed='true'] {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.workspace-mark-swatch {
+  flex: 0 0 10px;
+  block-size: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.workspace-mark-copy,
+.scene-tool-choices button > span,
+.scene-construction-heading > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-mark-copy strong,
+.scene-tool-choices strong,
+.scene-construction-heading strong {
+  font-size: var(--text-base);
+  line-height: 1.35;
+}
+
+.workspace-mark-copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.workspace-mark-copy > span,
+.scene-tool-choices small,
+.scene-construction-heading small {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.workspace-mark-editor {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+  min-inline-size: 0;
+}
+
+.workspace-mark-fields,
+.scene-math-panel .graph-math-bounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.workspace-mark-editor label,
+.scene-math-panel .graph-math-field {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.workspace-mark-editor input,
+.scene-math-panel .graph-math-field :is(input, select) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--control-md);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--canvas);
+  color: var(--text);
+  font: inherit;
+}
+
+.workspace-mark-editor input[type='color'] {
+  padding: var(--space-1);
+  cursor: pointer;
+}
+
+.workspace-mark-editor input:disabled {
+  opacity: .82;
+  cursor: default;
+}
+
+.workspace-mark-actions {
+  flex-wrap: wrap;
+}
+
+.workspace-mark-actions > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--control-md);
+}
+
+.workspace-mark-actions .workspace-mark-delete {
+  color: var(--danger-ink);
+}
+
+.workspace-mark-status:empty {
+  display: none;
+}
+
+.workspace-mark-notice {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--warn-ink);
+  font-size: var(--text-sm);
+}
+
+.scene-tool-picker > .workspace-detail-trigger,
+.scene-construction-body .workspace-detail-trigger {
+  border-color: var(--border);
+}
+
+.workspace-detail-trigger {
+  list-style: none;
+  font-weight: 600;
+}
+
+.workspace-detail-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.workspace-detail-trigger > span {
+  flex: 1;
+}
+
+details[open] > .workspace-detail-trigger > svg:last-child,
+.scene-construction-heading[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.scene-tool-choices {
+  margin-block-start: var(--space-2);
+}
+
+.scene-tool-choices button:disabled {
+  cursor: default;
+  color: var(--text-muted);
+}
+
+.scene-tool-choices button:disabled small {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.scene-construction-list {
+  gap: var(--space-2);
+}
+
+.scene-math-panel .scene-construction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: 0 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.scene-construction-heading {
+  min-block-size: 40px;
+}
+
+.scene-construction-heading[aria-expanded='true'] {
+  border-block-end-color: var(--border);
+}
+
+.scene-math-panel .scene-construction-result,
+.scene-construction-hidden {
+  margin: 0 var(--space-2);
+  color: var(--text-strong);
+  font-size: var(--text-base);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.scene-math-panel .scene-construction-result.is-warn {
+  color: var(--warn-ink);
+}
+
+.scene-math-panel .scene-construction-result.is-error {
+  color: var(--danger-ink);
+}
+
+.scene-construction-hidden {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.scene-construction-body {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+
+.scene-construction-body[hidden] {
+  display: none;
+}
+
+.scene-construction-fields {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+
+.scene-construction-body .graph-math-detail {
+  margin: var(--space-2) 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+@media (pointer: coarse), (max-width: 720px) {
+  :is(.workspace-mark-row, .scene-tool-choices button, .scene-construction-heading, .workspace-detail-trigger),
+  .workspace-mark-actions > button,
+  .workspace-mark-editor input,
+  .scene-math-panel .graph-math-field :is(input, select) {
+    min-block-size: 44px;
   }
 }

@@ -15,6 +15,7 @@ import { Graph3DCanvas } from './Graph3DCanvas.tsx'
 import { Graph3DAnnotationLayer } from './Graph3DAnnotationLayer.tsx'
 import { createPortal } from 'react-dom'
 import { InspectorFrame } from '../Inspector/InspectorFrame.tsx'
+import { GraphMarkEditor, GraphMarksPanel } from '../Graph/GraphMarksPanel.tsx'
 import { useInspector } from '../Inspector/inspectorContext.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
 import { SceneMathTools } from './SceneMathTools.tsx'
@@ -130,10 +131,6 @@ export function Graph3DCard({
   onPreviewSliceValue,
   onCommitSliceValue,
 }: Graph3DCardProps) {
-  const [annotationsOpen, setAnnotationsOpen] = useState(false)
-  useEffect(() => {
-    if (plotInputOwner === 'annotation') setAnnotationsOpen(true)
-  }, [plotInputOwner])
   const controls = useRef<Graph3DControls | null>(null)
   const drag = useCardDrag({
     id: spec.id,
@@ -162,10 +159,14 @@ export function Graph3DCard({
     controls never sit on top of the surface they are studying.
   */
   const inspector = useInspector()
-  const [inspectorTab, setInspectorTab] = useState<'math' | 'view'>('math')
+  const [inspectorTab, setInspectorTab] = useState<'math' | 'view' | 'marks'>('math')
+  const [selectedMarkId, setSelectedMarkId] = useState<string | null>(null)
+  const [markStatusHost, setMarkStatusHost] = useState<HTMLDivElement | null>(null)
+  const selectedMark = annotations.find(mark => mark.id === selectedMarkId)
   const sceneKey = `scene:${spec.id}`
   const inspectorOpen = inspector.request?.key === sceneKey
   const mathOpen = inspectorOpen && inspectorTab === 'math'
+  const marksOpen = inspectorOpen && inspectorTab === 'marks'
   const setMathOpen = (next: boolean | ((open: boolean) => boolean)) => {
     const value = typeof next === 'function' ? next(mathOpen) : next
     if (value) {
@@ -393,7 +394,10 @@ export function Graph3DCard({
             triggerLabel="More 3D graph actions"
             onSelect={(id) => {
               if (id === 'expand') setExpanded((open) => !open)
-              else if (id === 'annotate') setAnnotationsOpen((open) => !open)
+              else if (id === 'marks') {
+                setInspectorTab('marks')
+                inspector.open({ key: sceneKey, kind: 'graph-3d', title: summary, reveal: true, focusOnOpen: true })
+              }
               else if (id === 'math') setMathOpen((open) => !open)
               else if (id === 'view') { setInspectorTab('view'); inspector.open({ key: sceneKey, kind: 'graph-3d', title: summary, reveal: true }) }
               else if (id === 'edit') onEdit(spec.id)
@@ -406,16 +410,7 @@ export function Graph3DCard({
                 icon: expanded ? 'collapse' : 'expand',
                 checked: expanded,
               },
-              ...(canWrite || canHighlight || annotations.length > 0
-                ? [
-                    {
-                      id: 'annotate',
-                      label: 'Annotate 3D graph',
-                      icon: 'pen' as const,
-                      checked: annotationsOpen,
-                    },
-                  ]
-                : []),
+              { id: 'marks', label: 'Marks', icon: 'pen' as const, checked: marksOpen },
               { id: 'math', label: 'Math tools', icon: 'function' as const, checked: mathOpen },
               { id: 'view', label: 'View properties', icon: 'projection' as const, checked: inspectorOpen && inspectorTab === 'view' },
               ...(canWrite
@@ -445,7 +440,8 @@ export function Graph3DCard({
           definition={spec.definition}
           renderAnnotations={(viewport) => (
             <Graph3DAnnotationLayer sceneId={spec.id} definition={spec.definition} camera={camera}
-              viewport={viewport} open={annotationsOpen && (canWrite || canHighlight || annotations.length > 0)}
+              viewport={viewport}
+              selectedId={marksOpen ? selectedMarkId : null} statusHost={marksOpen ? markStatusHost : null}
               tool={tool} mode={attachment3D === 'surface' ? 'surface' : 'view'}
               color={annotationColor} width={annotationWidth}
               canWrite={canWrite} canHighlight={canHighlight} marks={annotations} pointers={scenePointers}
@@ -455,7 +451,7 @@ export function Graph3DCard({
               onAdd={(draft) => { onNoteTarget?.(); onAddAnnotation(draft) }}
               onErase={onEraseAnnotation}
               onPointer={(pointer) => { onNoteTarget?.(); onScenePointer(pointer) }}
-              onClose={() => setAnnotationsOpen(false)} />
+              onClose={() => { if (marksOpen) inspector.close() }} />
           )}
           interactive={parameterPreview}
           camera={camera}
@@ -504,22 +500,21 @@ export function Graph3DCard({
             tabs={[
               { id: 'math', label: 'Math' },
               { id: 'view', label: 'View' },
+              { id: 'marks', label: 'Marks' },
             ]}
             active={inspectorTab}
-            onTab={(id) => setInspectorTab(id as 'math' | 'view')}
+            onTab={(id) => setInspectorTab(id as 'math' | 'view' | 'marks')}
             onClose={() => setMathOpen(false)}
+            focusOnOpen={inspector.request?.focusOnOpen}
           >
             {inspectorTab === 'math' ? (
               <>
                 <SceneMathTools
                   spec={spec}
-                  open
-                  docked
                   readouts={constructionReadouts}
                   canWrite={canWrite}
                   onPreview={(constructions) => onPreviewConstructions(spec.id, constructions)}
                   onCommit={(constructions) => onCommitConstructions(spec.id, constructions)}
-                  onClose={() => setMathOpen(false)}
                 />
                 {spec.definition.parameters.length > 0 ? (
                   <div className="graph3d-parameters" role="group" aria-label="Parameters">
@@ -629,12 +624,21 @@ export function Graph3DCard({
                 />
               ) : (
                 <p className="workspace-inspector-note">
-                  No cross-sections yet. Add one under Math · Volume and tangent plane; it appears
-                  here with its plane equation.
+                  No cross-sections yet. Use Edit 3D graph to add one. Its plane equation will appear here.
                 </p>
               )}
               </>
             ) : null}
+            {marksOpen && (
+              <GraphMarksPanel marks={annotations} selected={selectedMark?.id ?? null} canWrite={canWrite}
+                onSelect={(id) => { setSelectedMarkId(id); if (id) onNoteTarget?.() }}>
+                {selectedMark && <GraphMarkEditor key={selectedMark.id} mark={selectedMark}
+                  pending={annotationEditing.isPending(selectedMark.id)} readOnly={!annotationEditing.canManage(selectedMark)}
+                  status={<div className="workspace-mark-status" ref={setMarkStatusHost} />}
+                  onEdit={(before, draft) => { onNoteTarget?.(); annotationEditing.edit(before, draft) }}
+                  onDelete={() => { onNoteTarget?.(); onEraseAnnotation(selectedMark.id) }} />}
+              </GraphMarksPanel>
+            )}
           </InspectorFrame>,
           inspector.host,
         )

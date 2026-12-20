@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import { workspaceInk } from '../../graph/workspaceInk.ts'
 import { ANNOTATION_LIMITS, localAnnotationPath, localArrowHead, newAnnotationId } from '../../graph/annotations.ts'
@@ -33,8 +34,9 @@ interface Props {
   definition: SceneDefinition
   camera: SceneCamera
   viewport: AnnotationViewport
-  /** Shows the mark inspector; drawing itself is driven by the shared tool. */
-  open: boolean
+  /** Owned by the card's sidebar. The renderer only identifies the chosen mark. */
+  selectedId: string | null
+  statusHost: HTMLElement | null
   /** The shared tool mapped to a scene tool, or null when it has no scene form. */
   tool: Tool | null
   /** Where the shared attachment control says marks belong. */
@@ -72,14 +74,13 @@ interface Gesture {
 }
 
 export function Graph3DAnnotationLayer({
-  sceneId, definition, camera, viewport, open, tool: sharedTool, mode: sharedMode,
+  sceneId, definition, camera, viewport, selectedId, statusHost, tool: sharedTool, mode: sharedMode,
   color, width, canWrite, canHighlight, marks, pointers,
   highlights, currentUserId, canEraseOthers, onAddHighlight, onEraseHighlight,
   editing, onAdd, onErase, onPointer, onClose,
 }: Props) {
   const tool = sharedTool
   const mode: Mode = sharedMode
-  const [selectedId, setSelectedId] = useState('')
   const [preview, setPreview] = useState<SceneAnnotationDraft>()
   const [textDraft, setTextDraft] = useState<SceneAnnotationDraft>()
   const [keyboardPoint, setKeyboardPoint] = useState<Pair>()
@@ -98,6 +99,7 @@ export function Graph3DAnnotationLayer({
   const active = tool !== null && tool !== 'select' && (temporary ? canHighlight : tool === 'eraser' ? canWrite || canHighlight : canWrite)
     && (mode !== 'surface' || canWrite || tool === 'eraser')
   const selected = marks.find((mark) => mark.id === selectedId)
+  const selectedPath = selected ? sceneAnnotationPath(selected, viewport, surfaces) : null
   const pointAt = (x: number, y: number): Pair => {
     const rect = svg.current!.getBoundingClientRect()
     return [clip((x - rect.left) / rect.width), clip((y - rect.top) / rect.height)]
@@ -315,7 +317,7 @@ export function Graph3DAnnotationLayer({
   }
 
   const renderMark = (mark: SceneAnnotation | SceneAnnotationDraft, draft = false) => {
-    const points = sceneAnnotationPath(mark, viewport, surfaces)
+    const points = !draft && mark.id === selectedId ? selectedPath : sceneAnnotationPath(mark, viewport, surfaces)
     if (!points) return null
     const ink = mark.kind === 'highlight' ? mark.color : workspaceInk(mark.color)
     const data = draft ? {} : { 'data-scene-mark-shape': mark.id }
@@ -382,73 +384,26 @@ export function Graph3DAnnotationLayer({
         {active && keyboardPoint && <circle cx={keyboardPoint[0] * viewport.width}
           cy={keyboardPoint[1] * viewport.height} r="4" fill="#fff" stroke="#1d4ed8" strokeWidth="2" />}
       </svg>
-      {(selected || (textDraft && active) || (open && marks.length > 0)) && (
-        <div className="scene-annotation-tools" role="group" aria-label="3D annotations"
-          onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => {
-            if (event.key === 'Escape') { event.stopPropagation(); cancel(); onClose() }
-            else event.stopPropagation()
+      {statusHost && selected && !selectedPath && createPortal(
+        <p className="workspace-inspector-note" role="status">Attachment unavailable in this view.</p>, statusHost,
+      )}
+      {textDraft && active && (
+        <form className="scene-label-composer graph-toolstrip" aria-label="Place 3D label"
+          onPointerDown={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') { event.preventDefault(); cancel() }
+            event.stopPropagation()
+          }}
+          onSubmit={(event) => {
+            event.preventDefault()
+            const text = String(new FormData(event.currentTarget).get('text') ?? '').trim()
+            if (text && canWrite) onAdd({ ...textDraft, text })
+            setTextDraft(undefined)
           }}>
-          {open && marks.length > 0 && (
-            <div className="graph-toolstrip">
-              <select aria-label="Inspect 3D annotation" value={selectedId}
-                onChange={(event) => setSelectedId(event.target.value)}>
-                <option value="">Choose mark</option>
-                {marks.map((mark) => <option key={mark.id} value={mark.id}>
-                  {mark.coordinateSpace === 'scene-screen' ? 'View' : 'Surface'} · {mark.text || mark.kind} · {mark.authorName}
-                </option>)}
-              </select>
-            </div>
-          )}
-          {selected && <SceneMarkEditor key={`${selected.id}:${selected.revision}`} mark={selected}
-            available={Boolean(sceneAnnotationPath(selected, viewport, surfaces))}
-            editable={editing.canManage(selected) && !editing.isPending(selected.id)}
-            onApply={(draft) => editing.edit(selected, draft)} onDelete={() => onErase(selected.id)} />}
-          {textDraft && active && (
-            <form className="graph-toolstrip" onSubmit={(event) => {
-              event.preventDefault()
-              const text = String(new FormData(event.currentTarget).get('text') ?? '').trim()
-              if (text && canWrite) onAdd({ ...textDraft, text })
-              setTextDraft(undefined)
-            }}>
-              <input name="text" aria-label="3D annotation text" maxLength={200} required ref={(node) => node?.focus()} />
-              <button className="graph-mini-btn">Add label</button>
-            </form>
-          )}
-
-        </div>
+          <input name="text" aria-label="3D annotation text" maxLength={200} required ref={(node) => node?.focus()} />
+          <button className="graph-mini-btn">Add label</button>
+        </form>
       )}
     </>
-  )
-}
-
-function SceneMarkEditor({ mark, available, editable, onApply, onDelete }: {
-  mark: SceneAnnotation
-  available: boolean
-  editable: boolean
-  onApply: (draft: SceneAnnotationDraft) => void
-  onDelete: () => void
-}) {
-  return (
-    <form className="graph-toolstrip" onSubmit={(event) => {
-      event.preventDefault()
-      if (!editable) return
-      const fields = new FormData(event.currentTarget)
-      const { id, schemaVersion, graphId, coordinateSpace, surfaceId, kind, points } = mark
-      const color = String(fields.get('color'))
-      const width = Number(fields.get('width'))
-      const text = kind === 'text' ? String(fields.get('text')).trim() : undefined
-      const values = { id, schemaVersion, graphId, kind, points, color, width, text }
-      onApply(coordinateSpace === 'scene-surface' ? { ...values, coordinateSpace, surfaceId }
-        : { ...values, coordinateSpace })
-    }}>
-      {!available && <span role="status">Attachment unavailable in this view.</span>}
-      {mark.kind === 'text' && <input name="text" aria-label="Edit 3D annotation text" disabled={!editable}
-        required maxLength={200} defaultValue={mark.text ?? ''} />}
-      <input type="color" name="color" aria-label="Edit 3D annotation colour" defaultValue={mark.color} disabled={!editable} />
-      <input type="number" name="width" aria-label="Edit 3D annotation width" defaultValue={mark.width}
-        min="0.5" max="40" step="0.5" required disabled={!editable} />
-      <button className="graph-mini-btn" disabled={!editable}>Apply</button>
-      <button className="graph-mini-btn is-danger" type="button" disabled={!editable} onClick={onDelete}>Delete mark</button>
-    </form>
   )
 }

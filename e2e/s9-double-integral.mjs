@@ -61,9 +61,10 @@ export async function runDoubleIntegralReadouts({ stack, browser }) {
     await card.locator('canvas.graph3d-canvas[data-graph3d-frames]').waitFor()
     await inspect()
     await tools.getByRole('button', { name: 'Add Volume under surface' }).click()
-    if (!await tools.getByLabel('Reference plane').isVisible()) {
-      await tools.getByRole('button', { name: /Volume under .*above z =/ }).click()
-    }
+    const construction = tools.getByRole('button', { name: /^Volume under .*above z =/ })
+    if (await construction.getAttribute('aria-expanded') !== 'true') await construction.click()
+    await tools.getByText('Settings', { exact: true }).click()
+    await tools.getByText('Calculation details', { exact: true }).click()
     for (const [label, value] of [['x min', 0], ['x max', 1], ['y min', 0], ['y max', 1], ['Reference plane', 2]]) {
       await change(label, value)
     }

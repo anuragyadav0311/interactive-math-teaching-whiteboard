@@ -61,9 +61,10 @@ export async function runSurfaceComparisonReadouts({ stack, browser }) {
     await card.locator('canvas.graph3d-canvas[data-graph3d-frames]').waitFor()
     await openMath()
     await panel.getByRole('button', { name: 'Add Volume between surfaces' }).click()
-    if (!await panel.getByLabel('x min', { exact: true }).isVisible()) {
-      await panel.getByRole('button', { name: /^Volume between / }).click()
-    }
+    const construction = panel.getByRole('button', { name: /^Volume between / })
+    if (await construction.getAttribute('aria-expanded') !== 'true') await construction.click()
+    await panel.getByText('Settings', { exact: true }).click()
+    await panel.getByText('Calculation details', { exact: true }).click()
     for (const [label, value] of [['x min', '0'], ['x max', '1'], ['y min', '0'], ['y max', '1']]) {
       const field = panel.getByLabel(label, { exact: true })
       await field.fill(value)

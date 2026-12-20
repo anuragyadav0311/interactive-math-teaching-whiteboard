@@ -60,6 +60,10 @@ deleted on exit, including on failure.
   Euler identity must have one visible baseline, whether or not it overlaps
   an opaque graph. `node e2e/s8-production.mjs` also checks the actual PDF
   downloaded from the FastAPI-served classroom, not just the file signature.
+- `node e2e/s9-marks-math.mjs` exercises the Marks sidebar and first 3D math
+  construction against an isolated FastAPI build. Set `INKPLOT_MARKS_EVIDENCE`
+  to a directory outside the repository for named synthetic screenshots;
+  the test never uses the owner’s room.
 
 ## Why not Playwright
 

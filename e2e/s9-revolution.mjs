@@ -58,8 +58,10 @@ export async function runRevolutionReadouts({ stack, browser, evidence }) {
     await panel.waitFor()
   }
   const expand = async () => {
+    const construction = panel.getByRole('button', { name: /^Revolution of / })
+    if (await construction.getAttribute('aria-expanded') !== 'true') await construction.click()
     if (!await panel.getByLabel('Rotation axis').isVisible()) {
-      await panel.getByRole('button', { name: /^Revolution of / }).click()
+      await panel.getByText('Settings', { exact: true }).click()
     }
   }
   const check = async (text, detail) => {

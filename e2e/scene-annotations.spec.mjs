@@ -6,7 +6,7 @@ import { apiRequest, sleep } from './lib/stack.mjs'
 
 const card = '[data-graph3d-card]'
 const layer = '.scene-annotation-layer'
-const tools = '.scene-annotation-tools'
+const tools = '.scene-label-composer'
 const toolbar = '.math-toolbar'
 const screen = '[data-scene-annotation][data-coordinate-space="scene-screen"]'
 const surface = '[data-scene-annotation][data-coordinate-space="scene-surface"]'
@@ -494,7 +494,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     viewer = await openRoom(stack, studentToken, room.room_code)
     await viewer.waitFor(`${element(card)}?.dataset.graph3dStatus === 'ready'`, { label: 'second WebGL scene' })
 
-    await button(host, 'Annotate 3D graph', card)
+    await button(host, 'Marks', card)
     await mode(host, 'Draw over graph', 'Rectangle')
     await host.evaluate(`${element(layer)}.focus()`)
     await host.key('Enter')
@@ -561,9 +561,11 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await mode(host, 'Draw over graph', 'Select')
     const markId = await markAttribute(host, surface + '[data-kind="text"]', 'sceneAnnotation',
       "the writer's own attached label is committed")
-    await field(host, '[aria-label="Inspect 3D annotation"]', markId)
+    await button(host, 'Marks', card)
+    await host.waitFor(`Boolean(${element('[data-mark-id="' + markId + '"]')})`, { label: 'the 3D sidebar contains the attached label' })
+    await host.evaluate(`${element('[data-mark-id="' + markId + '"]')}.click()`)
     await field(host, '[aria-label="Edit 3D annotation text"]', 'Revised label')
-    await button(host, 'Apply', tools)
+    await button(host, 'Apply', '.workspace-mark-editor')
     await viewer.waitFor(`${element(surface + '[data-kind="text"]')}?.textContent === 'Revised label'`, { label: 'a confirmed text edit' })
     // The history buttons enable from the writer's own copy of the mark, so the
     // click below must not race the writer's echo (it silently does nothing on a
@@ -584,7 +586,8 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
       "the writer's own view mark is committed")
     const screenPathBefore = await viewer.evaluate(path(screen))
     await mode(host, 'Draw over graph', 'Select')
-    await field(host, '[aria-label="Inspect 3D annotation"]', screenId)
+    await host.waitFor(`Boolean(${element('[data-mark-id="' + screenId + '"]')})`, { label: 'the 3D sidebar contains the view mark' })
+    await host.evaluate(`${element('[data-mark-id="' + screenId + '"]')}.click()`)
     await host.waitFor(`${element(screen)}?.dataset.selected !== undefined`,
       { label: 'the inspector marks the stroke as selected' })
     await host.waitFor(`${element('[aria-label="Edit 3D annotation width"]')} !== null`,
@@ -619,7 +622,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     report.check('the surface eraser and undo preserve attachment geometry',
       await host.evaluate(`${path(attachedPen)} === ${JSON.stringify(attachedOriginal)}`))
 
-    await button(viewer, 'Annotate 3D graph', card)
+    await button(viewer, 'Marks', card)
     // A read-only viewer cannot attach ink to the surface, so the attachment
     // control is not offered; the highlight stays in view space, which is its
     // only mode.

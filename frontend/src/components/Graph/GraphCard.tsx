@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { InspectorFrame } from '../Inspector/InspectorFrame.tsx'
+import { GraphMarkEditor, GraphMarksPanel } from './GraphMarksPanel.tsx'
 import { useInspector } from '../Inspector/inspectorContext.tsx'
 import { clampCardSize, useCardDrag } from '../../graph/cardPlacement.ts'
 import { fitViewToSpec } from '../../graph/fit.ts'
@@ -201,7 +202,7 @@ export function GraphCard({
     the Math category; closing the inspector closes the maths state with it.
   */
   const inspector = useInspector()
-  const [inspectorTab, setInspectorTab] = useState<'style' | 'math' | 'view'>('math')
+  const [inspectorTab, setInspectorTab] = useState<'style' | 'math' | 'view' | 'marks'>('math')
   const graphKey = `graph:${spec.id}`
   const inspectorOpen = inspector.request?.key === graphKey
   const mathOpen = inspectorOpen && inspectorTab === 'math'
@@ -225,8 +226,6 @@ export function GraphCard({
   const [selectedConstructionId, setSelectedConstructionId] = useState<string | null>(null)
   const selectedMark = annotations.find((mark) => mark.id === selectedMarkId)
   const canManageSelected = selectedMark && annotationEditing.canManage(selectedMark)
-  const markKey = selectedMark ? `mark:${selectedMark.id}` : null
-  const markInspectorOpen = markKey !== null && inspector.request?.key === markKey
 
   const interaction = graph2DInteraction({ tool, attachment2D, canWrite, canHighlight })
   const annotationMode = interaction.owner === 'annotation'
@@ -238,18 +237,10 @@ export function GraphCard({
     && interaction.annotationTool !== 'highlight' && interaction.annotationTool !== 'laser'
   const interactiveCanvas = navigationCanvas
   const layerTool = interaction.annotationTool ?? 'select'
-  /*
-    Selecting a mark opens its inspector once. It does not take focus — the
-    teacher's finger is on the mark — and dismissing the panel clears the
-    selection instead of leaving a hidden object selected.
-  */
-  const previousMark = useRef<string | null>(null)
-  useEffect(() => {
-    if (!markKey || !selectedMark) { previousMark.current = null; return }
-    if (previousMark.current === markKey || !(interaction.owner === 'canvas' && tool === 'select')) return
-    previousMark.current = markKey
-    inspector.open({ key: markKey, kind: 'annotation', title: 'Selected annotation' })
-  }, [markKey, selectedMark, interaction.owner, tool, inspector.open])
+  const chooseMark = (id: string | null) => {
+    setSelectedMarkId(id)
+    if (id) onNoteTarget?.()
+  }
   const annotationColor = sharedColor
   const annotationWidth = sharedWidth
 
@@ -573,9 +564,10 @@ export function GraphCard({
                 { id: 'style', label: 'Style' },
                 { id: 'math', label: 'Math' },
                 { id: 'view', label: 'View' },
+                { id: 'marks', label: 'Marks' },
               ]}
               active={inspectorTab}
-              onTab={(id) => setInspectorTab(id as 'style' | 'math' | 'view')}
+              onTab={(id) => setInspectorTab(id as 'style' | 'math' | 'view' | 'marks')}
               onClose={() => { setMathOpen(false); setSelectedMarkId(null) }}
             >
               {inspectorTab === 'style' ? (
@@ -654,29 +646,14 @@ export function GraphCard({
                   {detachedFromSharedView && onFollowView ? <button type="button" className="workspace-inspector-action" onClick={() => onFollowView(spec.id)}><Icon name="follow" size={14} />Follow shared view</button> : null}
                 </div>
               ) : null}
-            </InspectorFrame>,
-            inspector.host,
-          )
-          : null}
-
-        {markInspectorOpen && selectedMark && inspector.host
-          ? createPortal(
-            <InspectorFrame
-              kind="Annotation"
-              title={selectedMark.text?.trim() || 'Selected annotation'}
-              tabs={[{ id: 'annotation', label: 'Annotation' }]}
-              active="annotation"
-              onTab={() => undefined}
-              onClose={() => { setSelectedMarkId(null); inspector.close() }}
-            >
-              <AnnotationSelectionEditor
-                key={selectedMark.id}
-                mark={selectedMark}
-                pending={annotationEditing.isPending(selectedMark.id)}
-                readOnly={!canManageSelected}
-                onEdit={annotationEditing.edit}
-                onDelete={() => onEraseAnnotation(selectedMark.id)}
-              />
+              {inspectorTab === 'marks' && (
+                <GraphMarksPanel marks={annotations} selected={selectedMark?.id ?? null} canWrite={canWrite} onSelect={chooseMark}>
+                  {selectedMark && <GraphMarkEditor key={selectedMark.id} mark={selectedMark}
+                    pending={annotationEditing.isPending(selectedMark.id)} readOnly={!canManageSelected}
+                    onEdit={(before, draft) => { onNoteTarget?.(); annotationEditing.edit(before, draft) }}
+                    onDelete={() => { onNoteTarget?.(); onEraseAnnotation(selectedMark.id) }} />}
+                </GraphMarksPanel>
+              )}
             </InspectorFrame>,
             inspector.host,
           )
@@ -723,13 +700,16 @@ export function GraphCard({
                 onNoteTarget?.()
                 onEraseAnnotation(id)
               }}
-              selectedMarkId={interaction.owner === 'canvas' && tool === 'select' ? selectedMarkId : null}
+              selectedMarkId={inspectorOpen && inspectorTab === 'marks' ? selectedMarkId : null}
               // Selection is read-only, so a viewer gets it too; an edit they make
               // is refused by the same authority that always guarded marks.
               selecting={interaction.owner === 'canvas' && tool === 'select'}
               onSelectMark={(id) => {
-                if (id) onNoteTarget?.()
-                setSelectedMarkId(id)
+                chooseMark(id)
+                if (id) {
+                  setInspectorTab('marks')
+                  inspector.open({ key: graphKey, kind: 'graph-2d', title: summary })
+                }
               }}
               onEditMark={(before, draft) => {
                 onNoteTarget?.()
@@ -808,50 +788,4 @@ export function GraphCard({
       {card}
     </ExpandedView>
   ) : card
-}
-
-function AnnotationSelectionEditor({
-  mark, pending, readOnly = false, onEdit, onDelete,
-}: {
-  mark: GraphAnnotation
-  pending: boolean
-  readOnly?: boolean
-  onEdit: AnnotationEditing['edit']
-  onDelete: () => void
-}) {
-  const [draft, setDraft] = useState<{ base: GraphAnnotation; color: string; width: number; text: string } | null>(null)
-  const current = draft ?? { base: mark, color: mark.color, width: mark.width, text: mark.text ?? '' }
-  const { color, width, text } = current
-  const stale = Boolean(draft && draft.base.revision !== mark.revision)
-  return (
-    <form className="graph-toolstrip graph-annotation-selection" aria-label="Edit selected annotation"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (readOnly || !draft || stale || pending || (mark.kind === 'text' && !text.trim())) return
-        onEdit(draft.base, { id: mark.id, graphId: mark.graphId, kind: mark.kind, points: draft.base.points,
-          color, width, text: mark.kind === 'text' ? text.trim() : undefined })
-        setDraft(null)
-      }}>
-      {readOnly ? (
-        <p className="workspace-inspector-note">Read-only mark: you can inspect its style and text but not change it.</p>
-      ) : null}
-      <label>Colour <input type="color" aria-label="Annotation colour" disabled={pending || readOnly} value={color}
-        onChange={(event) => setDraft({ ...current, color: event.target.value })} /></label>
-      <label>Width <input type="number" aria-label="Annotation width" disabled={pending || readOnly} min={0.5} max={40} step={0.5}
-        value={width} onChange={(event) => setDraft({ ...current, width: event.target.valueAsNumber || 0.5 })} /></label>
-      {mark.kind === 'text' && <label>Text <input aria-label="Edit annotation text" disabled={pending || readOnly} required maxLength={200}
-        value={text} onChange={(event) => setDraft({ ...current, text: event.target.value })} /></label>}
-      {!readOnly ? (
-        <>
-          <button type="submit" className="graph-mini-btn" disabled={!draft || stale || pending}>Apply</button>
-          <button type="button" className="graph-mini-btn is-danger" disabled={pending} onClick={onDelete}>Delete mark</button>
-        </>
-      ) : null}
-      {stale && !readOnly && (
-        <span role="status">This mark changed in the room.{' '}
-          <button type="button" className="graph-mini-btn" onClick={() => setDraft(null)}>Use latest values</button>
-        </span>
-      )}
-    </form>
-  )
 }
