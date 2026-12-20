@@ -159,7 +159,8 @@ function AccountSettings({ user }: { user: UserSession }) {
         <fieldset className="account-theme">
           <legend className="visually-hidden">Color theme</legend>
           {(['light', 'dark'] as const).map((choice) => <label key={choice} className="account-theme-choice">
-            <input type="radio" name="account-theme" checked={theme === choice} onChange={toggleTheme} />
+            <input type="radio" name="account-theme" checked={theme === choice}
+              onChange={(event) => toggleTheme(event.currentTarget)} />
             {choice === 'light' ? 'Light' : 'Dark'}
           </label>)}
         </fieldset>

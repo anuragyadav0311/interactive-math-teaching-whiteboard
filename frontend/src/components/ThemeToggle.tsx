@@ -12,7 +12,7 @@ export function ThemeToggle({ className = 'btn btn-ghost btn-sm' }: { className?
     <button
       type="button"
       className={className}
-      onClick={toggleTheme}
+      onClick={(event) => toggleTheme(event.currentTarget)}
       aria-pressed={theme === 'dark'}
       aria-label={`Switch to ${nextLabel} theme`}
       title={`Switch to ${nextLabel} theme`}

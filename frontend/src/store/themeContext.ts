@@ -3,7 +3,7 @@ import type { Theme } from './theme.ts'
 
 export interface ThemeContextValue {
   theme: Theme
-  toggleTheme: () => void
+  toggleTheme: (source?: HTMLElement) => void
 }
 
 /** Kept in its own module so the provider file only exports a component. */

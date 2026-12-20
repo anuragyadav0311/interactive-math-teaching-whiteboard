@@ -86,7 +86,10 @@ export function BoardWorkspaceDialog({ mode, onClose, api, equations, graphs, ca
           {mode === 'settings' ? <div className="workspace-settings">
             <label className="workspace-setting-row"><input type="checkbox" checked={gridEnabled} onChange={(event) => onGridChange(event.target.checked)} /> Show canvas grid</label>
             <label className="workspace-setting-row"><input type="checkbox" checked={propertiesVisible} onChange={toggleProperties} /> Show contextual properties</label>
-            <label className="workspace-setting-row"><input type="checkbox" checked={theme === 'dark'} onChange={toggleTheme} /> Dark theme</label>
+            <label className="workspace-setting-row">
+              <input type="checkbox" checked={theme === 'dark'} onChange={(event) => toggleTheme(event.currentTarget)} />
+              Dark theme
+            </label>
           </div> : null}
         </div>
         <div className="dialog-actions"><button type="button" className="btn btn-secondary" onClick={onClose}>Close</button></div>
