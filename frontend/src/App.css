@@ -2505,6 +2505,13 @@ body .welcome-screen-decor-hint {
   pointer-events: none;
 }
 
+/* Keep the formula and empty card space drawing-through in Highlighter mode.
+   The writable toolbar buttons alone take the hit, so a deliberate control
+   click cannot start a stroke on the highlight overlay behind the equation. */
+.equation-board-layer.is-passthru .equation-card.is-editable .equation-card-toolbar button {
+  pointer-events: auto;
+}
+
 .equation-card {
   position: absolute;
   inset-block-start: 0;

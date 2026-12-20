@@ -7,6 +7,7 @@ import { eulerEquation, inspectEulerPdf, inspectRenderedEquation } from './lib/p
 import { Stack, apiRequest, FRONTEND_DIR, REPO_ROOT } from './lib/stack.mjs'
 import { runBoardMenuOverlap } from './s9-board-menu.mjs'
 import { runWorkspaceRail } from './s9-workspace-rail.mjs'
+import { runEquationHighlighter } from './s9-equation-highlighter.mjs'
 import { runDoubleIntegralReadouts } from './s9-double-integral.mjs'
 import { runRevolutionReadouts } from './s9-revolution.mjs'
 import { runSurfaceComparisonReadouts } from './s9-surface-comparison.mjs'
@@ -439,6 +440,7 @@ try {
   await runRevolutionReadouts({ stack, browser, evidence: evidence && join(evidence, 'revolution') })
   await runBoardMenuOverlap({ stack, browser, evidence: evidence && join(evidence,'board-menu') })
   await runWorkspaceRail({ stack, browser, evidence:evidence && join(evidence,'workspace-rail') })
+  await runEquationHighlighter({ stack, browser, evidence:evidence && join(evidence,'equation-highlighter') })
 } finally {
   clearTimeout(watchdog)
   await browser?.close()

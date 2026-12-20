@@ -59,6 +59,14 @@ describe('highlight overlay stacking', () => {
     expect(interactive).toMatch(/pointer-events:\s*auto/)
   })
 
+  it('lets only writable equation buttons take hits while the equation card draws through', () => {
+    expect(cssRule(css, '.equation-board-layer.is-passthru .equation-card')).toMatch(/pointer-events:\s*none/)
+    const controls = cssRule(css, '.equation-board-layer.is-passthru .equation-card.is-editable .equation-card-toolbar button')
+    expect(controls).toMatch(/pointer-events:\s*auto/)
+    expect(cssRule(css, '.equation-card.is-readonly')).toMatch(/pointer-events:\s*none/)
+    expect(wrapper).toMatch(/<EquationBoardLayer\b[^>]*canWrite=\{canEdit && !viewModeEnabled\}/)
+  })
+
   it('clips strokes to the board surface', () => {
     expect(rule).toMatch(/overflow:\s*hidden/)
     expect(rule).toMatch(/inset:\s*0/)

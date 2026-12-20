@@ -862,10 +862,12 @@ export default function ExcalidrawWrapper({
           onDismissConflict={onDismissGraphConflict}
         />
 
+        {/* Highlight-only participants use native pointer mode without write
+            permission; the vendor view-mode flag is not an edit grant. */}
         <EquationBoardLayer
           excalidrawAPI={excalidrawAPI}
           equations={equations}
-          canWrite={!viewModeEnabled}
+          canWrite={canEdit && !viewModeEnabled}
           isHighlightActive={isHighlightActive}
           onPreviewMove={onPreviewEquationMove}
           onCommitUpdate={onCommitEquationUpdate}

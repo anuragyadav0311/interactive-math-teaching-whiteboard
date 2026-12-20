@@ -452,3 +452,5 @@ The [second S9 audit](closure/m8-s9-ultra-audit.md) keeps **NO-GO**. S9-01 is no
 **S9-06 verification repair:** [PDF equation fidelity](closure/m8-s9-repair-09-pdf-fidelity.md) now uses the signed-in classroom's real typography and rejects the prior two-baseline false pass. The actual production classroom exports one properly typeset Euler line; no product renderer change was needed. Hosted verification is pending publication.
 
 **Owner workspace-rail refinement:** [In-flow Board menu and contextual properties](closure/m8-s9-repair-10-workspace-rail.md) resolves the separate menu-over-sidebar overlap without changing graph stacking, toolbar permissions, native styling, or canvas persistence. Matched evidence covers light and dark across four widths.
+
+**Owner equation/Highlighter report:** [Writable equation actions in Highlighter mode](closure/m8-s9-repair-11-equation-highlighter.md) restores exact button hit targets while retaining draw-through on the formula. Native pointer mode no longer exposes equation editing controls to a participant without write permission.
