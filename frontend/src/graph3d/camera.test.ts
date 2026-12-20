@@ -139,7 +139,7 @@ describe('named views', () => {
     ],
     [
       'side',
-      'looks along +x so the yz plane faces the viewer',
+      'looks from +x so the yz plane faces the viewer',
       (camera) => {
         expect(camera.position[0]).toBeGreaterThan(camera.target[0])
         expect(Math.abs(camera.position[2] - camera.target[2])).toBeLessThan(1e-6)

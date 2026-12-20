@@ -83,6 +83,19 @@ interface Graph3DCanvasProps {
 
 const PICK_TRAVEL_PX = 4
 
+interface PointReadout {
+  text: string
+  announcement?: string
+}
+
+function surfacePoint({ x, y, z }: { x: number; y: number; z: number }): PointReadout {
+  const [a, b, c] = [x, y, z].map(formatCoordinate)
+  return {
+    text: `Point ≈ (${a}, ${b}, ${c})`,
+    announcement: `Surface point, approximately x ${a}, y ${b}, z ${c}`,
+  }
+}
+
 /**
  * The board scales a card with a CSS transform, which does not change its
  * layout size. Scale the drawing buffer with it so the 3D picture stays sharp;
@@ -160,8 +173,7 @@ function Graph3DViewport({
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [rendererEpoch, setRendererEpoch] = useState(0)
   const recoveryUsed = useRef(false)
-  const [readout, setReadout] = useState<{
-    text: string
+  const [readout, setReadout] = useState<PointReadout & {
     x: number
     y: number
     scene: ReturnType<typeof buildScene>
@@ -532,29 +544,32 @@ function Graph3DViewport({
   }
 
   /** The readout text for a hit, or null when the hit has no defined height. */
-  const describeHit = (hit: PickHit): { text: string; point: { x: number; y: number; z: number } } | null => {
+  const describeHit = (hit: PickHit): PointReadout & { point: { x: number; y: number; z: number } } | null => {
     const { x, y } = hit.point
     const isField = hit.kind === 'surface' || hit.kind === 'plane'
     const height = isField ? built.heightAt(hit.objectId, x, y) : hit.point.z
     if (height === null) return null
-    const label = hit.kind === 'surface' ? 'Surface sample' : hit.kind === 'plane' ? 'Plane sample'
-      : hit.kind === 'point' ? 'Point' : hit.objectId.startsWith('slice:') ? 'Cross-section' : 'Curve'
+    const point = { x, y, z: height }
+    if (hit.kind === 'surface') return { ...surfacePoint(point), point }
+    const label = hit.kind === 'plane' ? 'Plane sample' : hit.kind === 'point' ? 'Point'
+      : hit.objectId.startsWith('slice:') ? 'Cross-section' : 'Curve'
     return {
       text: `${label} ≈ (${formatCoordinate(x)}, ${formatCoordinate(y)}, ${formatCoordinate(height)})`,
-      point: { x, y, z: height },
+      point,
     }
   }
 
   const showReadout = (
     renderer: ThreeSceneRenderer,
-    text: string,
+    copy: PointReadout,
     point: { x: number; y: number; z: number },
     pinned: boolean,
   ) => {
     const projected = renderer.project(point)
     const rect = hostRef.current?.getBoundingClientRect()
     setReadout({
-      text,
+      text: copy.text,
+      announcement: copy.announcement,
       scene: built,
       pinned,
       x: projected.x - (rect?.left ?? 0),
@@ -588,7 +603,7 @@ function Graph3DViewport({
       return
     }
     renderer.setMarker(hit.point)
-    showReadout(renderer, described.text, described.point, true)
+    showReadout(renderer, described, described.point, true)
     onPick(hit)
   }
 
@@ -612,7 +627,7 @@ function Graph3DViewport({
       setReadout((current) => (current?.pinned ? current : null))
       return
     }
-    showReadout(renderer, described.text, described.point, false)
+    showReadout(renderer, described, described.point, false)
     // describeHit/showReadout read the current scene; the pointer handler is
     // re-created when the scene changes, so this closure is never stale by more
     // than one debounce interval.
@@ -628,12 +643,12 @@ function Graph3DViewport({
     if (!renderer) return
     const surface = definition.objects.find((object) => object.kind === 'surface')
     const height = surface ? built.heightAt(surface.id, keyboardCursor.x, keyboardCursor.y) : null
-    const text = height === null
-      ? `No defined height at (${formatCoordinate(keyboardCursor.x)}, ${formatCoordinate(keyboardCursor.y)})`
-      : `Surface sample ≈ (${formatCoordinate(keyboardCursor.x)}, ${formatCoordinate(keyboardCursor.y)}, ${formatCoordinate(height)})`
     const point = { x: keyboardCursor.x, y: keyboardCursor.y, z: height ?? 0 }
+    const copy = height === null
+      ? { text: `No defined height at (${formatCoordinate(point.x)}, ${formatCoordinate(point.y)})` }
+      : surfacePoint(point)
     renderer.setMarker(height === null ? null : point)
-    showReadout(renderer, text, point, true)
+    showReadout(renderer, copy, point, true)
     // `showReadout` closes over `built`, which is in the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyboardCursor, built, definition])
@@ -823,7 +838,8 @@ function Graph3DViewport({
               : {}),
           }}
         >
-          {readout.text}
+          <span className="graph3d-readout-text" aria-hidden={readout.announcement ? true : undefined}>{readout.text}</span>
+          {readout.pinned && readout.announcement && <span className="visually-hidden">{readout.announcement}</span>}
         </div>
       )}
     </div>

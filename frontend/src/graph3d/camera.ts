@@ -209,7 +209,7 @@ export function namedView(view: NamedView, camera: SceneCamera): SceneCamera {
       // Looking along +y, so the xz plane faces the viewer.
       return cameraFromSpherical(target, distance, -Math.PI / 2, Math.PI / 2, camera)
     case 'side':
-      // Looking along +x, so the yz plane faces the viewer.
+      // Looking from +x toward the target, so the yz plane faces the viewer.
       return cameraFromSpherical(target, distance, 0, Math.PI / 2, camera)
     case 'isometric':
       // Equal contribution from all three axes, the standard 35.264° elevation.

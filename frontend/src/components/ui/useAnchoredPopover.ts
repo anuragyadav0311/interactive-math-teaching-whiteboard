@@ -38,7 +38,8 @@ export function useAnchoredPopover(align: 'start' | 'end' = 'start') {
       const maxWidth = Math.max(0, rightEdge - leftEdge)
       const maxHeight = Math.max(0, bottomEdge - topEdge)
       const anchor = trigger.getBoundingClientRect()
-      if (dismissOffscreen && (anchor.bottom <= topEdge || anchor.top >= bottomEdge || anchor.right <= leftEdge || anchor.left >= rightEdge)) {
+      if (!anchor.width || !anchor.height || (dismissOffscreen &&
+          (anchor.bottom <= topEdge || anchor.top >= bottomEdge || anchor.right <= leftEdge || anchor.left >= rightEdge))) {
         setContainer(null)
         setPosition(null)
         return
@@ -59,9 +60,13 @@ export function useAnchoredPopover(align: 'start' | 'end' = 'start') {
       place(true)
     }
     const onResize = () => place()
+    // A card can cross its own compact-layout threshold without a window resize.
+    const observer = new ResizeObserver(onResize)
+    if (triggerRef.current) observer.observe(triggerRef.current)
     window.addEventListener('resize', onResize)
     window.addEventListener('scroll', onScroll, true)
     return () => {
+      observer.disconnect()
       window.removeEventListener('resize', onResize)
       window.removeEventListener('scroll', onScroll, true)
     }

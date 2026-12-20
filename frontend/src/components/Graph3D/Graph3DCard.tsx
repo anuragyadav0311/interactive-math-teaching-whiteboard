@@ -5,7 +5,7 @@ import type { SceneStats } from '../../graph3d/renderTypes.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { clampCardSize, useCardDrag } from '../../graph/cardPlacement.ts'
-import { classifyView } from '../../graph3d/camera.ts'
+import { classifyView, type NamedView } from '../../graph3d/camera.ts'
 import type { SliceCurve } from '../../graph3d/crossSection.ts'
 import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
 import { summariseScene } from '../../graph3d/summary.ts'
@@ -51,6 +51,13 @@ import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
 
 const MIN_WIDTH = 240
 const MIN_HEIGHT = 180
+
+const CAMERA_PRESETS = [
+  { id: 'top', name: 'Top', short: 'Top', axes: 'x–y plane', detail: 'Look down from +z', icon: 'viewTop' },
+  { id: 'front', name: 'Front', short: 'Front', axes: 'x–z plane', detail: 'Look from −y', icon: 'viewFront' },
+  { id: 'side', name: 'Side', short: 'Side', axes: 'y–z plane', detail: 'Look from +x', icon: 'viewSide' },
+  { id: 'isometric', name: 'Isometric', short: 'Iso', axes: 'all three axes', detail: 'Equal viewing angles to x, y and z', icon: 'viewIso' },
+] as const
 
 interface Graph3DCardProps {
   spec: Scene3DSpec
@@ -267,7 +274,10 @@ export function Graph3DCard({
     onCommitPlacement(spec.id, placement)
   }
 
-  const view = (name: 'top' | 'front' | 'side' | 'isometric') => controls.current?.setNamedView(name)
+  const view = (name: NamedView) => controls.current?.setNamedView(name)
+  const namedView = classifyView(camera)
+  const fit = () => controls.current?.fitToScene()
+  const reset = () => controls.current?.resetCamera()
   const projection = camera.projection
   const [expanded, setExpanded] = useState(false)
 
@@ -284,7 +294,7 @@ export function Graph3DCard({
       data-graph3d-card={spec.id}
       data-plot-input={plotInputOwner ?? (tool ? 'annotation' : 'canvas')}
       data-graph3d-status={status}
-      data-graph3d-view={classifyView(camera) ?? 'free'}
+      data-graph3d-view={namedView ?? 'free'}
       data-graph3d-projection={camera.projection}
       aria-label={`3D graph: ${summary}`}
       aria-describedby={descriptionId}
@@ -310,54 +320,53 @@ export function Graph3DCard({
           onKeyDown={nudge}
         >
           <Icon name="grip" size={13} />
+          <span className="graph-card-summary" title={summary}>{summary}</span>
         </button>
-        <span className="graph-card-summary" title={summary}>{summary}</span>
         <div className="graph-card-actions">
-          {/*
-            Compact primary rail (M8.R3 §3). Camera presets, projection, zoom,
-            Fit and Reset are the actions used while reading the plot, so they
-            stay visible — as 32px icon buttons with tooltips and unchanged
-            accessible names. Annotate, Math, Edit, Share/Follow and Delete are
-            contextual; they move into the overflow menu, which stays in the DOM
-            so tests and screen readers still find them by name.
-          */}
-          <button
-            type="button"
-            className="graph-mini-btn is-icon"
-            aria-label="Top view"
-            aria-pressed={classifyView(camera) === 'top'}
-            title="Top view"
-            onClick={() => view('top')}
-          >
-            <Icon name="viewTop" size={15} />
-          </button>
-          <button
-            type="button"
-            className="graph-mini-btn is-icon"
-            aria-label="Front view"
-            title="Front view"
-            onClick={() => view('front')}
-          >
-            <Icon name="viewFront" size={15} />
-          </button>
-          <button
-            type="button"
-            className="graph-mini-btn is-icon"
-            aria-label="Side view"
-            title="Side view"
-            onClick={() => view('side')}
-          >
-            <Icon name="viewSide" size={15} />
-          </button>
-          <button
-            type="button"
-            className="graph-mini-btn is-icon"
-            aria-label="Isometric view"
-            title="Isometric view"
-            onClick={() => view('isometric')}
-          >
-            <Icon name="viewIso" size={15} />
-          </button>
+          <div className="graph3d-view-presets" role="group" aria-label="Camera views">
+            {CAMERA_PRESETS.map(preset => {
+              const description = preset.axes + '. ' + preset.detail + '.'
+              const descriptionId = spec.id + '-camera-' + preset.id
+              return (
+                <button key={preset.id} type="button" className="graph-mini-btn is-icon graph3d-view-button"
+                  aria-label={preset.name + ' view'} aria-describedby={descriptionId}
+                  aria-pressed={namedView === preset.id}
+                  title={preset.name + ' view · ' + description}
+                  onClick={() => view(preset.id)}>
+                  <Icon name={preset.icon} size={17} />
+                  <span className="graph3d-view-short" aria-hidden="true">{preset.short}</span>
+                  <span className="visually-hidden" id={descriptionId}>{description}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="graph3d-compact-views">
+            <IconMenu
+              triggerLabel="Camera views"
+              triggerIcon="viewIso"
+              triggerText="Views"
+              triggerClassName="graph-mini-btn is-icon graph3d-camera-trigger"
+              onSelect={(id) => {
+                if (id === 'fit') fit()
+                else if (id === 'reset') reset()
+                else {
+                  const preset = CAMERA_PRESETS.find(item => item.id === id)
+                  if (preset) view(preset.id)
+                }
+              }}
+              items={[
+                ...CAMERA_PRESETS.map(preset => ({
+                  id: preset.id,
+                  label: preset.name + ' view · ' + preset.axes,
+                  icon: preset.icon,
+                  checked: namedView === preset.id,
+                  current: namedView === preset.id,
+                })),
+                { id: 'fit', label: 'Fit the 3D scene to its range', icon: 'fit', separatorBefore: true },
+                { id: 'reset', label: 'Reset the 3D camera', icon: 'reset' },
+              ]}
+            />
+          </div>
           {/*
             Visible zoom. The wheel, the keyboard and a pinch all reach the same
             renderer method, but a control you can see is how someone discovers
@@ -384,24 +393,25 @@ export function Graph3DCard({
           </button>
           <button
             type="button"
-            className="graph-mini-btn is-icon"
+            className="graph-mini-btn is-icon graph3d-wide-action"
             aria-label="Fit the 3D scene to its range"
             title="Frame the whole scene"
-            onClick={() => controls.current?.fitToScene()}
+            onClick={fit}
           >
             <Icon name="fit" size={15} />
           </button>
           <button
             type="button"
-            className="graph-mini-btn is-icon"
+            className="graph-mini-btn is-icon graph3d-wide-action"
             aria-label="Reset the 3D camera"
             title="Reset to the starting camera (or press 0)"
-            onClick={() => controls.current?.resetCamera()}
+            onClick={reset}
           >
             <Icon name="reset" size={15} />
           </button>
           <IconMenu
             triggerLabel="More 3D graph actions"
+            triggerClassName="graph-mini-btn is-icon"
             onSelect={(id) => {
               if (id === 'expand') setExpanded((open) => !open)
               else if (id === 'marks') {
@@ -503,7 +513,7 @@ export function Graph3DCard({
           />
         ) : null}
       </div>
-      <MathResultStrip entries={stripEntries} reserveSpace={spec.definition.constructions?.some(item => item.kind !== 'patch') ?? false} />
+      <MathResultStrip entries={stripEntries} scrollable reserveSpace={spec.definition.constructions?.some(item => item.kind !== 'patch') ?? false} />
 
       {inspectorOpen && inspector.host
         ? createPortal(

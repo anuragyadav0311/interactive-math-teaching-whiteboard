@@ -160,28 +160,30 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="m15.4 15.4 4.1 4.1M8.3 10.8h5" />
     </>
   ),
+  // Accentuate the face the camera is aligned with; the lighter sides give
+  // orientation without making all three orthographic glyphs look identical.
   viewTop: (
     <>
-      <path d="M12 3.2 20 7.6v8.8L12 20.8 4 16.4V7.6z" />
-      <path d="M4 7.6l8 4.4 8-4.4M12 12v8.8" strokeDasharray="2.4 2.2" />
+      <path d="M3 8v8l9 5 9-5V8M12 13v8" opacity=".45" />
+      <path d="M12 3 21 8l-9 5-9-5z" fill="currentColor" fillOpacity=".23" />
     </>
   ),
   viewFront: (
     <>
-      <path d="M12 3.2 20 7.6v8.8L12 20.8 4 16.4V7.6z" />
-      <path d="M8 9.8v8.8M8 18.6l-4-2.2" />
+      <path d="M3 8l9-5 9 5v8l-9 5M12 13l9-5" opacity=".45" />
+      <path d="M3 8l9 5v8l-9-5z" fill="currentColor" fillOpacity=".23" />
     </>
   ),
   viewSide: (
     <>
-      <path d="M12 3.2 20 7.6v8.8L12 20.8 4 16.4V7.6z" />
-      <path d="M16 9.8v8.8M16 18.6l4-2.2" />
+      <path d="M21 8l-9-5-9 5v8l9 5M3 8l9 5" opacity=".45" />
+      <path d="M21 8l-9 5v8l9-5z" fill="currentColor" fillOpacity=".23" />
     </>
   ),
   viewIso: (
     <>
-      <path d="M12 3.2 20 7.6v8.8L12 20.8 4 16.4V7.6z" />
-      <path d="M4 7.6l8 4.4 8-4.4M12 12v8.8" />
+      <path d="M12 3 21 8v8l-9 5-9-5V8z" />
+      <path d="M3 8l9 5 9-5M12 13v8" />
     </>
   ),
   projection: (

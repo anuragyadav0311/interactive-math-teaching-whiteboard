@@ -31,7 +31,7 @@ window.__cards = function () {
     height: Math.round(node.getBoundingClientRect().height),
     left: Math.round(node.getBoundingClientRect().left),
     top: Math.round(node.getBoundingClientRect().top),
-    readout: (node.querySelector('.graph3d-readout') || {}).textContent || null,
+    readout: (node.querySelector('.graph3d-readout-text') || {}).textContent || null,
   }))
 }
 window.__canvas = function () {
@@ -553,7 +553,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   const [px, py, pz] = coordinates ? coordinates.slice(1).map(Number) : [NaN, NaN, NaN]
   report.check(
     'surface picking evaluates the height at the approximate position',
-    /Surface sample.*≈/.test(picked || '') && Math.abs(px ** 2 + py ** 2 - pz) < 0.004,
+    /^Point ≈/.test(picked || '') && Math.abs(px ** 2 + py ** 2 - pz) < 0.004,
     picked || 'no readout',
   )
 
@@ -1427,7 +1427,7 @@ async function checkMathematicalPicks(page, participant, stack, room, report) {
   })()`)
   const pixelsPerUnit = box.height / (2 * Math.hypot(8, -8, 6) * Math.tan(Math.PI / 8))
   for (const target of [
-    { kind: 'Surface sample', x: -2, y: 1.8, z: 1.66, tolerance: 0.06 },
+    { kind: 'Surface point', display: 'Point', x: -2, y: 1.8, z: 1.66, tolerance: 0.06 },
     { kind: 'Plane sample', x: 1.8, y: 1.4, z: 1.1, tolerance: 0.03 },
     { kind: 'Curve', x: -1.4, y: -1.5, z: 1, tolerance: 0.02 },
     { kind: 'Point', x: 1.5, y: -1.5, z: 3, tolerance: 0.001 },
@@ -1441,7 +1441,7 @@ async function checkMathematicalPicks(page, participant, stack, room, report) {
     const match = readout?.match(/\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)/)
     const expected = [target.x, target.y, target.z]
     report.check(`renders and picks a ${target.kind.toLowerCase()} with qualified coordinates`,
-      readout?.startsWith(`${target.kind} ≈`) && match &&
+      readout?.startsWith(`${target.display ?? target.kind} ≈`) && match &&
         match.slice(1).every((value, index) => Math.abs(Number(value) - expected[index]) < target.tolerance),
       readout ?? 'no readout')
   }

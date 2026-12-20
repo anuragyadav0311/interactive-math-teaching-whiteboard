@@ -7286,6 +7286,137 @@ body .welcome-screen-decor-hint {
   }
 }
 
+/* Give 3D the same action rhythm as the 2D card without crowding the plot. */
+.graph3d-card {
+  container: scene-card / inline-size;
+}
+
+.graph3d-card .graph-card-header .graph-drag-handle {
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: none;
+  min-block-size: 26px;
+}
+
+.graph3d-card .graph-drag-handle > svg {
+  flex: none;
+}
+
+.graph3d-card .graph-card-header .graph-card-actions {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+.graph3d-view-presets {
+  display: flex;
+  gap: 2px;
+  border-inline-end: 1px solid var(--border);
+}
+
+.graph3d-view-short,
+.graph3d-compact-views {
+  display: none;
+}
+
+.graph3d-card .graph-mini-btn.is-icon:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.graph3d-card .graph-mini-btn.graph3d-camera-trigger {
+  inline-size: auto;
+  min-inline-size: 44px;
+  padding-inline: var(--space-2);
+  gap: var(--space-1);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+/* Labels need real card room. At the standard 520-unit size, a right-aligned
+   icon rail also keeps the first action reachable beside the open dock. */
+@container scene-card (min-width: 640px) {
+  .graph3d-view-presets {
+    margin-inline-end: var(--space-1);
+    padding-inline-end: var(--space-1);
+  }
+  .graph3d-card .graph-mini-btn.graph3d-view-button {
+    inline-size: auto;
+    min-inline-size: 28px;
+    padding-inline: var(--space-1);
+    gap: 3px;
+  }
+  .graph3d-view-short {
+    display: inline;
+  }
+}
+
+@container scene-card (max-width: 454px) {
+  .graph3d-card .graph3d-view-presets,
+  .graph3d-card .graph-mini-btn.graph3d-wide-action {
+    display: none;
+  }
+  .graph3d-compact-views {
+    display: block;
+  }
+}
+
+@media (pointer: coarse) {
+  .graph3d-card .graph-card-header .graph-drag-handle {
+    min-block-size: 44px;
+  }
+  @container scene-card (max-width: 560px) {
+    .graph3d-card .graph3d-view-presets,
+    .graph3d-card .graph-mini-btn.graph3d-wide-action {
+      display: none;
+    }
+    .graph3d-compact-views {
+      display: block;
+    }
+  }
+}
+
+@container scene-card (max-width: 260px) {
+  .graph3d-card .graph-card-header {
+    flex-wrap: wrap;
+  }
+  .graph3d-card .graph-card-header .graph-drag-handle {
+    flex-basis: 100%;
+  }
+}
+
+/* Reserve height from the card's size alone; toggling a construction never
+   changes the canvas frame. Overflow belongs to the reachable results list. */
+.graph3d-card .math-result-slot {
+  flex-basis: clamp(4.125rem, 26%, 4.625rem);
+  align-items: stretch;
+}
+
+.graph3d-card .math-result-strip {
+  align-items: flex-start;
+  min-block-size: 0;
+  max-block-size: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  touch-action: pan-x pan-y;
+}
+
+.graph3d-card .math-result-strip:focus-visible {
+  outline-offset: -2px;
+}
+
+.graph3d-card .math-result-strip [data-metrics='2'] dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px var(--space-3);
+}
+
+.graph3d-card .math-result-strip [data-metrics='2'] dl > div {
+  display: block;
+}
+
 /* Graph sidebar: keep the plot free of saved-mark and calculation controls. */
 .workspace-graph-marks,
 .scene-math-panel {

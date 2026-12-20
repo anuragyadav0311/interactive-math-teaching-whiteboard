@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import type { MathResultReadout, MathResultValue } from '../../graph/constructionResults.ts'
 import { Icon } from '../ui/Icon.tsx'
 
@@ -46,8 +47,29 @@ export interface MathStripEntry {
   color: string
 }
 
+function moveThroughResults(event: KeyboardEvent<HTMLUListElement>) {
+  const list = event.currentTarget
+  const inline = Math.max(30, Math.floor(list.clientWidth / 3))
+  const movement: Record<string, ScrollToOptions> = {
+    ArrowLeft: { left: -inline }, ArrowRight: { left: inline },
+    ArrowUp: { top: -30 }, ArrowDown: { top: 30 },
+    Home: { left: -list.scrollWidth }, End: { left: list.scrollWidth },
+  }
+  const delta = movement[event.key]
+  if (!delta || event.metaKey || event.ctrlKey || event.altKey) return
+  // Focus belongs to the scrollable footer, not the whiteboard’s pan shortcuts.
+  event.preventDefault()
+  event.stopPropagation()
+  event.nativeEvent.stopImmediatePropagation()
+  list.scrollBy(delta)
+}
+
 /** A single scroll row outside the plot; no number can cover a curve or handle. */
-export function MathResultStrip({ entries, reserveSpace }: { entries: readonly MathStripEntry[]; reserveSpace: boolean }) {
+export function MathResultStrip({ entries, reserveSpace, scrollable = false }: {
+  entries: readonly MathStripEntry[]
+  reserveSpace: boolean
+  scrollable?: boolean
+}) {
   if (!reserveSpace) return null
   const results = entries.flatMap(({ readout, color }) => {
     const result = readout.result
@@ -58,11 +80,12 @@ export function MathResultStrip({ entries, reserveSpace }: { entries: readonly M
   return (
     <div className="math-result-slot">
       {results.length > 0 && (
-        <ul className="graph-construction-readouts math-result-strip" role="list" aria-label="Results on this graph" tabIndex={results.length > 1 ? 0 : undefined}>
+        <ul className="graph-construction-readouts math-result-strip" role="list" aria-label="Results on this graph" tabIndex={scrollable || results.length > 1 ? 0 : undefined}
+          onKeyDown={scrollable ? moveThroughResults : undefined}>
           {results.map(({ readout, color, result }) => {
             const values = result.values?.slice(0, result.compactCount ?? 1) ?? []
             return (
-              <li key={readout.id} className={`is-${readout.tone}`} data-construction-readout={readout.id}>
+              <li key={readout.id} className={`is-${readout.tone}`} data-construction-readout={readout.id} data-metrics={values.length}>
                 <span className="math-result-swatch" style={{ backgroundColor: color }} aria-hidden="true" />
                 <div className="math-result-strip-content">
                   {values.length > 0 ? (

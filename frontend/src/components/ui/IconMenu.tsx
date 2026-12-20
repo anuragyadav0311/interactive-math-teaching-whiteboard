@@ -24,6 +24,8 @@ export interface MenuItem {
   disabled?: boolean
   /** Shows a check mark; used for toggles such as Expand or Ortho. */
   checked?: boolean
+  /** Marks the currently selected choice, independently of toggle items. */
+  current?: boolean
   /** Renders a separator above this item. */
   separatorBefore?: boolean
 }
@@ -33,10 +35,16 @@ interface IconMenuProps {
   triggerLabel: string
   items: MenuItem[]
   onSelect: (id: string) => void
+  triggerClassName?: string
+  triggerIcon?: IconName
+  triggerText?: string
   align?: 'start' | 'end'
 }
 
-export function IconMenu({ triggerLabel, items, onSelect, align = 'end' }: IconMenuProps) {
+export function IconMenu({
+  triggerLabel, items, onSelect, align = 'end', triggerClassName = 'icon-btn',
+  triggerIcon = 'more', triggerText,
+}: IconMenuProps) {
   const { triggerRef, popupRef, container, open, close, style } = useAnchoredPopover(align)
 
   const openAndFocus = (last = false) => {
@@ -74,8 +82,9 @@ export function IconMenu({ triggerLabel, items, onSelect, align = 'end' }: IconM
       <button
         ref={triggerRef}
         type="button"
-        className="icon-btn"
+        className={triggerClassName}
         aria-label={triggerLabel}
+        title={triggerText ? triggerLabel : undefined}
         aria-haspopup="menu"
         aria-expanded={Boolean(container)}
         onClick={() => (container ? close() : openAndFocus())}
@@ -86,7 +95,8 @@ export function IconMenu({ triggerLabel, items, onSelect, align = 'end' }: IconM
           }
         }}
       >
-        <Icon name="more" size={16} />
+        <Icon name={triggerIcon} size={16} />
+        {triggerText && <span>{triggerText}</span>}
       </button>
       {container
         ? createPortal(
@@ -108,6 +118,7 @@ export function IconMenu({ triggerLabel, items, onSelect, align = 'end' }: IconM
                     role="menuitem"
                     className={item.danger ? 'menu-item is-danger' : 'menu-item'}
                     aria-label={item.label}
+                    aria-current={item.current || undefined}
                     disabled={item.disabled}
                     onClick={() => {
                       const trigger = triggerRef.current
