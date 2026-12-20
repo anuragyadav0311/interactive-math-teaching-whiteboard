@@ -12,6 +12,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Icon, type IconName } from '../ui/Icon.tsx'
 import { GRAPH3D_LIMITS } from '../../graph3d/limits.ts'
 import { DraftNumberField } from '../Graph/EditorControls.tsx'
+import { MathResultDisplay } from '../Graph/MathResultDisplay.tsx'
 import type { Scene3DSpec } from '../../graph3d/spec.ts'
 import {
   SCENE_CONSTRUCTION_COLORS,
@@ -326,9 +327,7 @@ export function SceneMathTools({ spec, readouts, canWrite, onPreview, onCommit }
                   <Icon name="chevronDown" size={15} />
                 </button>
                 {!construction.visible ? <p className="scene-construction-hidden">Hidden on the graph</p> : readout ? (
-                  <p className={'graph-math-readout scene-construction-result' + (readout.tone === 'ok' ? '' : ' is-' + readout.tone)}>
-                    {readout.text}
-                  </p>
+                  <MathResultDisplay readout={readout} className="scene-construction-result" />
                 ) : <p className="scene-construction-hidden">Preparing the result…</p>}
                 <div id={'scene-construction-' + construction.id} className="scene-construction-body" hidden={!expanded}>
                   {expanded && <>

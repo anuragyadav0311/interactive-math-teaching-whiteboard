@@ -16,6 +16,8 @@ import { Graph3DAnnotationLayer } from './Graph3DAnnotationLayer.tsx'
 import { createPortal } from 'react-dom'
 import { InspectorFrame } from '../Inspector/InspectorFrame.tsx'
 import { GraphMarkEditor, GraphMarksPanel } from '../Graph/GraphMarksPanel.tsx'
+import { MathResultStrip } from '../Graph/MathResultDisplay.tsx'
+import { SCENE_CONSTRUCTION_COLORS } from '../../graph3d/constructions.ts'
 import { useInspector } from '../Inspector/inspectorContext.tsx'
 import { CrossSectionPanel } from './CrossSectionPanel.tsx'
 import { SceneMathTools } from './SceneMathTools.tsx'
@@ -182,6 +184,10 @@ export function Graph3DCard({
   }
   const [selectedSliceId, setSelectedSliceId] = useState<string | null>(null)
   const [constructionReadouts, setConstructionReadouts] = useState<readonly ConstructionReadout[]>([])
+  const stripEntries = constructionReadouts.flatMap(readout =>
+    spec.definition.constructions?.some(item => item.id === readout.id && item.visible)
+      ? [{ readout, color: SCENE_CONSTRUCTION_COLORS[readout.kind] }] : [],
+  )
   const [parameterPreview, setParameterPreview] = useState(false)
   /**
    * Whether the viewer has taken manual control of their own camera.
@@ -497,6 +503,7 @@ export function Graph3DCard({
           />
         ) : null}
       </div>
+      <MathResultStrip entries={stripEntries} reserveSpace={spec.definition.constructions?.some(item => item.kind !== 'patch') ?? false} />
 
       {inspectorOpen && inspector.host
         ? createPortal(

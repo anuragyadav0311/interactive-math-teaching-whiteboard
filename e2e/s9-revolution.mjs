@@ -68,8 +68,12 @@ export async function runRevolutionReadouts({ stack, browser, evidence }) {
     try {
       await page.waitForFunction(({ text, detail }) => {
         const item = document.querySelector('[data-scene-math-tools] .graph-math-item')
-        return item?.querySelector('.graph-math-readout')?.textContent?.includes(text) &&
-          item.querySelector('.graph-math-detail')?.textContent?.includes(detail)
+        const result = item?.querySelector('.graph-math-readout')
+        const value = result?.querySelector('[data-result-value]')
+        const matches = text.startsWith('≈ ')
+          ? value?.dataset.resultValue === text.slice(2) && value.previousElementSibling.textContent === 'Volume of revolution'
+          : result?.querySelector('.math-result-status')?.textContent === text && !value
+        return matches && item.querySelector('.graph-math-detail')?.textContent?.includes(detail)
       }, { text, detail }, { timeout: 15000 })
     } catch (error) {
       const actual = await panel.locator('.graph-math-item').allTextContents()
@@ -116,9 +120,12 @@ export async function runRevolutionReadouts({ stack, browser, evidence }) {
     // Observe an actual WebGL frame difference, not a test-only geometry flag.
     // Top (xy) view has clear projected axial height for a y-axis cylinder.
     const frames = await canvas.getAttribute('data-graph3d-frames')
+    const dimensions = () => canvas.evaluate(node => [node.width, node.height])
+    const shownSize = await dimensions()
     await panel.getByRole('button', { name: 'Hide construction' }).click()
     await panel.locator('.graph-math-readout').waitFor({ state: 'detached' })
     await page.waitForFunction(prior => Number(document.querySelector('[data-graph3d-card] canvas')?.dataset.graph3dFrames) > Number(prior), frames)
+    assert.deepEqual(await dimensions(), shownSize, 'Hiding the result must not reframe the WebGL viewport')
     await canvas.evaluate(node => {
       const gl = node.getContext('webgl2')
       if (!gl) throw new Error('No production WebGL frame')
@@ -190,7 +197,7 @@ export async function runRevolutionReadouts({ stack, browser, evidence }) {
       assert.equal(await panel.getByLabel('Rotation axis').inputValue(), 'x')
       assert.equal(await panel.getByLabel('t min', { exact: true }).inputValue(), '0')
       assert.equal(await panel.getByLabel('t max', { exact: true }).inputValue(), '1')
-      await check('No volume is reported', 'Insufficient resolution')
+      await check('No volume estimate', 'Insufficient resolution')
       assert.doesNotMatch(await panel.locator('.graph-math-readout').textContent(), /≈/)
     }
     assert.deepEqual(errors, [])

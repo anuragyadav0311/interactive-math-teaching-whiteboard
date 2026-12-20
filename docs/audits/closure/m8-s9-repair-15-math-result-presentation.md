@@ -1,0 +1,21 @@
+# InkPlot construction result presentation
+
+Baseline: `f75118edaae27fd361b407cd41c09e40dae1b567`. This responds to the owner's feedback that the integral answer was too small on the graph and too hard to find among settings and numerical diagnostics.
+
+## What changed
+
+- The sidebar puts the result first. A definite integral labels **Signed integral** and **Geometric area** separately. The 3D volume cards distinguish the signed integral from geometric volume, even when the former is zero. The controls still show bounds, axes, source(s) and any reference plane where applicable.
+- The live graph has a compact result strip below the plot. It does not cover any curves, handles or graph actions. Multiple constructions share one horizontally scrollable row with keyboard focus; no separate overlay was added. Hiding or showing an existing answer leaves the viewport dimensions and the camera/plot framing unchanged. When a phone's existing Properties drawer is open, the same result is visible there. Closing the drawer exposes the graph strip again.
+- Approximate numbers keep their original precision and have a spoken “approximately” marker. No value is invented for an undefined, unresolved or out-of-range result. Partial estimates distinguish defined samples from the whole region; a count of resolved intersections does not promise that all crossings were found. Settings and calculation details remain available without competing with the answer.
+- The same UI covers scalar answers from 2D integrals, area between curves, Riemann sums, secants/tangents and resolved intersections, as well as volume under/between surfaces, volume of revolution and tangent-plane slopes in 3D. A shape-only tool is not given a fake scalar. No numerical or drawing algorithm, persistence contract, permission, export scope or accepted backdrop changed.
+- **Show the value on the plot** still hides or restores the live figure's numeric answer independently of the sidebar. A 2D overlay is calculated once per construction/view input, not once per surface displaying it. Graph exports retain their prior labels, formatting, geometry and visibility options.
+
+## Evidence
+
+- `node e2e/s9-math-result-presentation.mjs`: 12/12 production-browser comparisons at 390, 768 and 1440 px in both themes. The 2D fixture integrates `y=x` from −2 to 1 (signed −1.5, geometric 2.5); the 3D fixture integrates `z=2x` above/below `z=1` on the unit square (signed 0, geometric 0.5). Checks cover numeric and accessible labels, context, ≥4.5:1 text contrast, non-overlap, keyboard diagnostics, the 2D visibility checkbox, and keyboard scrolling with three constructions. The focused 2D smoke is part of the production gate.
+- Frontend: 1,894/1,894 tests, TypeScript, and lint with 86 unchanged warnings. New unit cases verify that valid zero survives formatting, absent and non-finite values never appear as estimates, and the print scene keeps both its numeric label and its geometry. The scoped Impeccable scan returned no findings.
+- Final built FastAPI regression: 64 passing checkpoints plus 15 checked highlighter/pointer scenarios, exit 0. Real browser coverage includes durable marks, numerical range and undefined/partial results, PDF raster appearance, workspace controls, both graph types’ ink, and reconnect/retry. An earlier same-code run stopped at a graph-add click timeout; the unchanged rerun passed that step and the full gate.
+- The production revolution test exposed a WebGL resize on the first draft. It now asserts identical buffer dimensions when switching a volume off and on before comparing the actual surface pixels. The fixed rollout verified the cylinder volume and 501 × 151 px painted footprint.
+- Standalone Marks/Math (four checks) and mixed Cartesian orientations (six each in Chromium and Playwright WebKit, including real PDF download) also passed during the implementation; the final slot-stability check runs in the production gate.
+- Before/after screenshots were taken with synthetic fixtures, matching the desktop width, theme, function, bounds and camera/plot. Phone screenshots show both Properties open and the clean plot. No owner's account, room or browser state was used.
+- No hosted CI or physical Safari/trackpad acceptance is claimed for this local patch.

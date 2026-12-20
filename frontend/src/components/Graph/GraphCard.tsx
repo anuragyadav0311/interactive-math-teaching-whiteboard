@@ -4,6 +4,7 @@ import type { StrokeGraphPlacement } from '../../types/board.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -28,10 +29,11 @@ import type { HighlightStroke } from '../../types/board.ts'
 import { GraphAnnotationLayer } from './GraphAnnotationLayer.tsx'
 import { GraphParameterControls } from './GraphParameterControls.tsx'
 import { GraphCanvas } from './GraphCanvas.tsx'
+import { MathResultStrip } from './MathResultDisplay.tsx'
+import { buildConstructionOverlay, constructionColor, constructionsOf } from '../../graph/constructions.ts'
 import { Icon } from '../ui/Icon.tsx'
 import {
   GraphBoundsHandles,
-  GraphConstructionReadouts,
   GraphMathTools,
 } from './GraphMathTools.tsx'
 import {
@@ -226,6 +228,15 @@ export function GraphCard({
   const [selectedConstructionId, setSelectedConstructionId] = useState<string | null>(null)
   const selectedMark = annotations.find((mark) => mark.id === selectedMarkId)
   const canManageSelected = selectedMark && annotationEditing.canManage(selectedMark)
+
+  const { definition, view } = spec
+  const constructionOverlay = useMemo(() => buildConstructionOverlay({ definition, view }), [definition, view])
+  const constructions = constructionsOf(spec)
+  const stripEntries = constructionOverlay.readouts.flatMap(readout => {
+    const construction = constructions.find(item => item.id === readout.id)
+    return !construction || ('showValue' in construction && !construction.showValue)
+      ? [] : [{ readout, color: constructionColor(construction) }]
+  })
 
   const interaction = graph2DInteraction({ tool, attachment2D, canWrite, canHighlight })
   const annotationMode = interaction.owner === 'annotation'
@@ -609,6 +620,7 @@ export function GraphCard({
                 <>
                   <GraphMathTools
                     spec={spec}
+                    readouts={constructionOverlay.readouts}
                     open={mathOpen}
                     docked
                     readOnly={!canWrite}
@@ -661,6 +673,7 @@ export function GraphCard({
 
         <GraphCanvas
           spec={spec}
+          constructionOverlay={constructionOverlay}
           width={spec.placement.width}
           height={spec.placement.height - 76}
           onSceneSize={setSceneSize}
@@ -738,7 +751,7 @@ export function GraphCard({
         />
       </div>
 
-      <GraphConstructionReadouts spec={spec} />
+      <MathResultStrip entries={stripEntries} reserveSpace={constructions.some(item => item.kind !== 'derivative' && item.kind !== 'inequality')} />
 
       {spec.view.showLegend && spec.definition.curves.length > 0 ? (
         <ul className="graph-legend" aria-label="Plotted functions">

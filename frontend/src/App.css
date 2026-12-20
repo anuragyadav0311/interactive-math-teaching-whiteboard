@@ -5913,22 +5913,190 @@ body .welcome-screen-decor-hint {
   font-size: 11px;
 }
 
-.graph-construction-readouts {
+.math-result-values {
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(auto-fit, minmax(min(104px, 100%), 1fr));
+  gap: var(--space-2);
   margin: 0;
-  padding: 4px 10px 6px;
-  list-style: none;
-  font-size: 11px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
-.graph-construction-readouts .is-warn {
+.math-result-values > div {
+  min-inline-size: 0;
+  padding-block: 3px;
+}
+
+.math-result-values dt,
+.math-result-strip dt {
+  color: var(--text-muted);
+  font-weight: 570;
+}
+
+.math-result-values dt {
+  font-size: var(--text-sm);
+}
+
+.math-result-values dd {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.math-result-values > div:first-child dd {
+  font-size: 1.25rem;
+  font-weight: 720;
+}
+
+.math-result-relation {
+  font-weight: 580;
+}
+
+.math-result-status,
+.math-result-context,
+.math-result-formula,
+.math-result-caveat {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.math-result-status {
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+.math-result-context,
+.math-result-formula,
+.math-result-caveat {
+  margin-block-start: 4px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.math-result-caveat {
   color: var(--warn-ink);
 }
 
-.graph-construction-readouts .is-error {
+.math-result-details {
+  margin-block-start: var(--space-2);
+}
+
+.math-result-details .graph-math-detail {
+  padding: 3px 0 1px;
+}
+
+.math-result-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  /* Visibility changes must not reframe the canvas or move its active marks. */
+  flex: 0 0 3.625rem;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.math-result-strip {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0 1px 2px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  font-variant-numeric: tabular-nums;
+}
+
+.math-result-strip[tabindex] {
+  pointer-events: auto;
+  touch-action: pan-x;
+}
+
+.math-result-strip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.math-result-strip > li {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: start;
+  gap: 7px;
+  max-inline-size: min(100%, 26rem);
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  color: var(--text-strong);
+  line-height: 1.25;
+}
+
+.math-result-swatch {
+  flex: 0 0 6px;
+  block-size: 6px;
+  margin-block-start: 6px;
+  border-radius: 50%;
+}
+
+.math-result-strip-content {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.math-result-strip dl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 12px;
+  margin: 0;
+}
+
+.math-result-strip dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 5px;
+  min-inline-size: 0;
+}
+
+.math-result-strip dt,
+.math-result-strip-context,
+.math-result-strip-caveat {
+  font-size: .75rem;
+}
+
+.math-result-strip dd,
+.math-result-strip strong {
+  margin: 0;
+  font-size: .95rem;
+  font-weight: 700;
+}
+
+.math-result-strip-context,
+.math-result-strip-caveat {
+  display: block;
+  margin-block-start: 2px;
+  color: var(--text-muted);
+}
+
+.math-result-strip-context,
+.math-result-strip-caveat {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.math-result-strip .is-warn strong,
+.math-result-strip-caveat {
+  color: var(--warn-ink);
+}
+
+.math-result-strip .is-error strong {
   color: var(--danger-ink);
 }
 
@@ -5953,15 +6121,10 @@ body .welcome-screen-decor-hint {
   touch-action: none;
 }
 
-/* Phone-width graph card: the header row and the strip under the plot are too
-   narrow to hold the summary and the construction readouts without clipping.
-   The Math tools panel lists the same readouts, so both give way there. */
+/* The compact graph header gives priority to controls on a phone.
+   The independent result strip stays below the plot at every width. */
 @media (max-width: 720px) {
   .graph-card-summary {
-    display: none;
-  }
-
-  .graph-construction-readouts {
     display: none;
   }
 

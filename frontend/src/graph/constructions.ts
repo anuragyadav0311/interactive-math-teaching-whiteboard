@@ -48,6 +48,7 @@ import {
 import { independentVariable, dependentVariable, curveDisplayName, transposeView } from './orientation.ts'
 import type { GraphError } from './errors.ts'
 import { GRAPH_LIMITS } from './limits.ts'
+import { mathEstimate, type MathResultReadout } from './constructionResults.ts'
 
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
 
@@ -414,12 +415,8 @@ export interface DataLabel {
 
 export type ReadoutTone = 'ok' | 'warn' | 'error'
 
-export interface ConstructionReadout {
-  id: string
+export interface ConstructionReadout extends MathResultReadout {
   kind: GraphConstructionKind
-  text: string
-  detail?: string
-  tone: ReadoutTone
 }
 
 export interface ConstructionOverlay {
@@ -539,7 +536,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
 }
 
-function viewLabelY(value: number, spec: GraphSpec): number {
+function viewLabelY(value: number, spec: Pick<GraphSpec, 'definition' | 'view'>): number {
   return clamp(value, spec.view.yMin + (spec.view.yMax - spec.view.yMin) * 0.04, spec.view.yMax)
 }
 
@@ -576,9 +573,13 @@ function expressionName(curve: GraphCurve | null): string {
   return name.replace(/^\s*[xy]\s*=\s*/, '')
 }
 
+function resultInterval(curve: GraphCurve | null, from: number, to: number): string {
+  return `${independentVariable(curve ?? undefined)}: ${formatNumber(from)} to ${formatNumber(to)}`
+}
+
 function integralOverlay(
   construction: IntegralConstruction,
-  spec: GraphSpec,
+  spec: Pick<GraphSpec, 'definition' | 'view'>,
   curve: GraphCurve | null,
   fn: MathFunction | null,
   color: string,
@@ -651,15 +652,25 @@ function integralOverlay(
       tone,
       text: `Signed ${percentage(result.signed, statusText(result.status, result.singularities, curve ? independentVariable(curve) : 'x'))} of ${curveName(curve)}${boundsLabel}${curve?.independentVariable === 'y' ? ' with respect to y' : ''}`,
       detail: result.status === 'ordinary'
-        ? `Geometric area ≈ ${formatNumber(result.geometric ?? 0)} · ${result.evaluations} evaluations · tolerance ${result.tolerance}`
+        ? `${result.evaluations} evaluations · tolerance ${result.tolerance}`
         : result.note,
+      result: {
+        values: result.status === 'ordinary' ? [
+          ...mathEstimate('Signed integral', result.signed, formatNumber),
+          ...mathEstimate('Geometric area', result.geometric, formatNumber),
+        ] : [],
+        compactCount: 2,
+        status: result.status === 'ordinary' ? undefined : statusText(result.status, result.singularities, independentVariable(curve ?? undefined)),
+        context: `${curveName(curve)} · ${resultInterval(curve, construction.from, construction.to)}`,
+        compactContext: `${resultInterval(curve, construction.from, construction.to)} · ${curveName(curve)}`,
+      },
     },
   }
 }
 
 function areaBetweenOverlay(
   construction: AreaBetweenConstruction,
-  spec: GraphSpec,
+  spec: Pick<GraphSpec, 'definition' | 'view'>,
   first: GraphCurve | null,
   secondCurve: GraphCurve | null,
   firstFn: MathFunction | null,
@@ -711,13 +722,20 @@ function areaBetweenOverlay(
       detail: result.status === 'ordinary'
         ? `${result.crossings} resolved crossing${result.crossings === 1 ? '' : 's'} · completeness unproven`
         : result.note,
+      result: {
+        values: result.status === 'ordinary' ? mathEstimate('Area between curves', result.area, formatNumber) : [],
+        status: result.status === 'ordinary' ? undefined : statusText(result.status, []),
+        context: `${curveName(first)} and ${curveName(secondCurve)} · ${resultInterval(first, construction.from, construction.to)}`,
+        compactContext: `${resultInterval(first, construction.from, construction.to)} · ${curveName(first)} and ${curveName(secondCurve)}`,
+        caveat: result.status === 'ordinary' ? 'A numerical search can miss crossings.' : undefined,
+      },
     },
   }
 }
 
 function inequalityOverlay(
   construction: InequalityConstruction,
-  spec: GraphSpec,
+  spec: Pick<GraphSpec, 'definition' | 'view'>,
   first: GraphCurve | null,
   secondCurve: GraphCurve | null,
   firstFn: MathFunction | null,
@@ -770,7 +788,7 @@ function inequalityOverlay(
 
 function tangentOverlay(
   construction: TangentConstruction,
-  spec: GraphSpec,
+  spec: Pick<GraphSpec, 'definition' | 'view'>,
   curve: GraphCurve | null,
   fn: MathFunction | null,
   color: string,
@@ -818,6 +836,11 @@ function tangentOverlay(
         id: construction.id, kind: construction.kind, tone: 'ok',
         text: `Secant ${curve?.independentVariable === 'y' ? 'Δx/Δy' : 'Δy/Δx'} ≈ ${formatNumber(slope)} over [${formatNumber(construction.at)}, ${formatNumber(at2)}]`,
         detail: 'Average rate of change between two points of the curve.',
+        result: {
+          values: mathEstimate('Secant slope', slope, formatNumber),
+          context: `${curve?.independentVariable === 'y' ? 'Δx/Δy' : 'Δy/Δx'} · ${resultInterval(curve, construction.at, at2)}`,
+          compactContext: resultInterval(curve, construction.at, at2),
+        },
       },
     }
   }
@@ -843,6 +866,10 @@ function tangentOverlay(
           ? `No ordinary derivative at ${curve ? independentVariable(curve) : 'x'} = ${formatNumber(construction.at)}`
           : `Derivative unresolved at ${curve ? independentVariable(curve) : 'x'} = ${formatNumber(construction.at)}`,
         detail: curve?.independentVariable === 'y' ? derivative.note?.replace('vertical tangent', 'horizontal tangent') : derivative.note,
+        result: {
+          status: derivative.status === 'none' ? 'No ordinary derivative' : 'Derivative unresolved',
+          context: `${curveName(curve)} · ${independentVariable(curve ?? undefined)} = ${formatNumber(construction.at)}`,
+        },
       },
     }
   }
@@ -881,13 +908,18 @@ function tangentOverlay(
       detail: derivative.method === 'symbolic'
         ? 'Symbolic derivative of the supported grammar, evaluated numerically.'
         : 'Numerical derivative from a two-sided difference.',
+      result: {
+        values: mathEstimate('Tangent slope', slope, formatNumber),
+        context: `${curve?.independentVariable === 'y' ? 'dx/dy' : 'dy/dx'} · ${independentVariable(curve ?? undefined)} = ${formatNumber(x0)}`,
+        compactContext: `${independentVariable(curve ?? undefined)} = ${formatNumber(x0)}`,
+      },
     },
   }
 }
 
 function derivativeOverlay(
   construction: DerivativeConstruction,
-  spec: GraphSpec,
+  spec: Pick<GraphSpec, 'definition' | 'view'>,
   curve: GraphCurve | null,
   fn: MathFunction | null,
   color: string,
@@ -933,7 +965,7 @@ function derivativeOverlay(
 
 function riemannOverlay(
   construction: RiemannConstruction,
-  spec: GraphSpec,
+  spec: Pick<GraphSpec, 'definition' | 'view'>,
   curve: GraphCurve | null,
   fn: MathFunction | null,
   color: string,
@@ -986,15 +1018,24 @@ function riemannOverlay(
         ? `Σ ≈ ${formatNumber(result.sum ?? 0)} (n = ${result.count}, ${result.method}) of ${curveName(curve)}`
         : statusText(result.status, []),
       detail: result.status === 'ordinary' && result.integral !== null
-        ? `Definite integral ≈ ${formatNumber(result.integral)} — the sum is an approximation to it, not equal to it.`
+        ? 'The finite sum approximates the definite integral. The two are not assumed equal.'
         : result.note,
+      result: {
+        values: result.status === 'ordinary' ? [
+          ...mathEstimate('Riemann sum', result.sum, formatNumber),
+          ...mathEstimate('Definite integral', result.integral, formatNumber),
+        ] : [],
+        status: result.status === 'ordinary' ? undefined : statusText(result.status, []),
+        context: `${result.count} rectangles · ${result.method} · ${resultInterval(curve, construction.from, construction.to)}`,
+        compactContext: `${resultInterval(curve, construction.from, construction.to)} · ${curveName(curve)}`,
+      },
     },
   }
 }
 
 function intersectionsOverlay(
   construction: IntersectionsConstruction,
-  spec: GraphSpec,
+  spec: Pick<GraphSpec, 'definition' | 'view'>,
   first: GraphCurve | null,
   secondCurve: GraphCurve | null,
   firstFn: MathFunction | null,
@@ -1039,12 +1080,20 @@ function intersectionsOverlay(
         ? `No resolved intersections of ${curveName(first)} and ${curveName(secondCurve)}`
         : `${result.points.length} intersection${result.points.length === 1 ? '' : 's'} of ${curveName(first)} and ${curveName(secondCurve)}: ${coords.join(', ')}`,
       detail: 'Resolved numerically. Completeness is unproven: a finite search can miss a pair of crossings.',
+      result: {
+        values: result.points.length ? [{ label: 'Resolved intersections', value: String(result.points.length) }] : [],
+        status: result.points.length ? undefined : 'No resolved intersections',
+        context: `${curveName(first)} and ${curveName(secondCurve)} · ${resultInterval(first, construction.from, construction.to)}`,
+        compactContext: `${resultInterval(first, construction.from, construction.to)} · ${curveName(first)} and ${curveName(secondCurve)}`,
+        formula: coords.length ? coords.join(', ') : undefined,
+        caveat: 'A finite search can miss intersections.',
+      },
     },
   }
 }
 
 /** Everything a selected graph's constructions draw, in data coordinates. */
-export function buildConstructionOverlay(spec: GraphSpec): ConstructionOverlay {
+export function buildConstructionOverlay(spec: Pick<GraphSpec, 'definition' | 'view'>): ConstructionOverlay {
   const definition = spec.definition
   const constructions = constructionsOf(spec)
   if (constructions.length === 0) return EMPTY_OVERLAY

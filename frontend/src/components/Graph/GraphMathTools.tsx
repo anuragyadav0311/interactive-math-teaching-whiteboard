@@ -12,10 +12,11 @@ import { curveDisplayName, independentVariable } from '../../graph/orientation.t
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { GRAPH_LIMITS } from '../../graph/limits.ts'
 import { DraftNumberField } from './EditorControls.tsx'
+import { MathResultDisplay } from './MathResultDisplay.tsx'
+import type { ConstructionReadout } from '../../graph/constructions.ts'
 import type { GraphConstruction, GraphConstructionKind, GraphSpec } from '../../types/graph.ts'
 import {
   CONSTRUCTION_LABELS,
-  buildConstructionOverlay,
   constructionColor,
   constructionsOf,
   createConstruction,
@@ -41,6 +42,7 @@ const ADD_ORDER: readonly GraphConstructionKind[] = [
 
 export interface GraphMathToolsProps {
   spec: GraphSpec
+  readouts: readonly ConstructionReadout[]
   open: boolean
   selectedId: string | null
   onSelect: (id: string | null) => void
@@ -73,6 +75,7 @@ function NumberField({
 
 export function GraphMathTools({
   spec,
+  readouts,
   open,
   selectedId,
   onSelect,
@@ -83,7 +86,6 @@ export function GraphMathTools({
   readOnly = false,
 }: GraphMathToolsProps) {
   const constructions = constructionsOf(spec)
-  const readouts = buildConstructionOverlay(spec).readouts
   const selected = constructions.find((construction) => construction.id === selectedId) ?? null
   const curves = spec.definition.curves
   const variable = independentVariable(curves.find(curve => curve.id === selected?.curveId))
@@ -218,10 +220,7 @@ export function GraphMathTools({
                   </>
                 ) : null}
                 {construction.visible && readout ? (
-                  <p className={`graph-math-readout is-${readout.tone}`} data-readout={construction.id}>
-                    {readout.text}
-                    {readout.detail ? <span className="graph-math-detail">{readout.detail}</span> : null}
-                  </p>
+                  <MathResultDisplay readout={readout} data-readout={construction.id} includeDetails />
                 ) : null}
               </li>
             )
@@ -398,21 +397,6 @@ function patchFor(
 ): GraphConstruction[] {
   return constructions.map((construction) =>
     construction.id === id ? ({ ...construction, ...changes } as GraphConstruction) : construction,
-  )
-}
-
-/** Read-only readouts for a viewer, and under the plot for a writer. */
-export function GraphConstructionReadouts({ spec }: { spec: GraphSpec }) {
-  const readouts = buildConstructionOverlay(spec).readouts
-  if (readouts.length === 0) return null
-  return (
-    <ul className="graph-construction-readouts" aria-label="Mathematical constructions">
-      {readouts.map((readout) => (
-        <li key={readout.id} className={`is-${readout.tone}`} data-construction-readout={readout.id}>
-          {readout.text}
-        </li>
-      ))}
-    </ul>
   )
 }
 

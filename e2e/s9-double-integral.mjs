@@ -31,14 +31,21 @@ export async function runDoubleIntegralReadouts({ stack, browser }) {
     await number.fill(String(value))
     await number.press('Tab')
   }
-  const check = async (value, detail, tone) => {
-    await page.waitForFunction(({ value, detail, tone }) => {
+  const check = async (signed, geometric, detail, tone, formula) => {
+    await page.waitForFunction(({ signed, geometric, detail, tone, formula }) => {
       const row = document.querySelector('[data-scene-math-tools] .graph-math-item')
       const text = row?.querySelector('.graph-math-readout')
-      return text?.textContent?.includes(value) &&
-        !!row.querySelector('.graph-math-detail')?.textContent?.includes(detail) &&
-        (text.className.includes('is-' + tone) || tone === 'ok' && !text.className.includes('is-'))
-    }, { value, detail, tone }, { timeout: 15000 })
+      if (!text) return false
+      const values = Object.fromEntries([...text.querySelectorAll('dt')].map(label =>
+        [label.textContent, label.nextElementSibling.dataset.resultValue],
+      ))
+      const hasValue = signed === null
+        ? text.querySelector('.math-result-status')?.textContent === 'No volume estimate' && !Object.keys(values).length
+        : values['Signed integral'] === signed && values['Geometric volume'] === geometric
+      return hasValue && !!row.querySelector('.graph-math-detail')?.textContent?.includes(detail) &&
+        (!formula || text.querySelector('.math-result-formula')?.textContent === formula) &&
+        text.classList.contains('is-' + tone)
+    }, { signed, geometric, detail, tone, formula }, { timeout: 15000 })
   }
   const expression = () => dialog.getByRole('textbox', { name: /^Expression for / })
   const editExpression = async (value) => {
@@ -68,12 +75,12 @@ export async function runDoubleIntegralReadouts({ stack, browser }) {
     for (const [label, value] of [['x min', 0], ['x max', 1], ['y min', 0], ['y max', 1], ['Reference plane', 2]]) {
       await change(label, value)
     }
-    await check('∫∫(f − 2) dA ≈ 1 · geometric volume ≈ 1', 'Independent grid', 'ok')
+    await check('1', '1', 'Independent grid', 'ok', '∫∫(f − 2) dA')
     await editExpression('1')
-    await check('∫∫(f − 2) dA ≈ -1 · geometric volume ≈ 1', 'Independent grid', 'ok')
+    await check('-1', '1', 'Independent grid', 'ok', '∫∫(f − 2) dA')
     await editExpression('2*x')
     await change('Reference plane', 1)
-    await check('∫∫(f − 1) dA ≈ 0 · geometric volume ≈ 0.5', 'cancel', 'ok')
+    await check('0', '0.5', 'cancel', 'ok', '∫∫(f − 1) dA')
     console.log('PASS S9 3D volume UI: edited reference plane, above/below and crossing signed/geometric values')
 
     await change('Reference plane', 0)
@@ -82,17 +89,17 @@ export async function runDoubleIntegralReadouts({ stack, browser }) {
       'sqrt(16000000/pi)*exp(-16000000*(x-.5)^2)',
     ]) {
       await editExpression(value)
-      await check('no volume estimate', 'Insufficient resolution', 'warn')
+      await check(null, null, 'Insufficient resolution', 'warn')
       assert.doesNotMatch(await readout.innerText(), /≈/)
     }
     await editExpression('sin(48*pi*x)^2')
-    await check('dA ≈ 0.5 · geometric volume ≈ 0.5', 'Independent grid', 'ok')
+    await check('0.5', '0.5', 'Independent grid', 'ok')
     console.log('PASS S9 3D volume UI: tent and Gaussian are unresolved; original oscillatory regression is 0.5')
 
     await editExpression('2000000000')
-    await check('dA ≈ 2.000e+9 · geometric volume ≈ 2.000e+9', 'outside the drawing range', 'warn')
+    await check('2.000e+9', '2.000e+9', 'outside the drawing range', 'warn')
     await editExpression('sqrt(x - 1.5)')
-    await check('no volume estimate', 'undefined on this rectangle', 'error')
+    await check(null, null, 'undefined on this rectangle', 'error')
     // The graph has a real surface outside these bounds. The range message did
     // not change the contract by accepting a globally undefined graph.
     await card.locator('canvas.graph3d-canvas[data-graph3d-frames]').waitFor()

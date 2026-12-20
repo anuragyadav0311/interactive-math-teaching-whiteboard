@@ -11,6 +11,7 @@ import { runEquationHighlighter } from './s9-equation-highlighter.mjs'
 import { runGraphHighlighter } from './s9-graph-highlighter.mjs'
 import { runWhiteGraphInk } from './s9-graph-ink-color.mjs'
 import { runDrawingDelivery } from './board-delivery.mjs'
+import { runMathResultPresentation } from './s9-math-result-presentation.mjs'
 import { runDoubleIntegralReadouts } from './s9-double-integral.mjs'
 import { runRevolutionReadouts } from './s9-revolution.mjs'
 import { runSurfaceComparisonReadouts } from './s9-surface-comparison.mjs'
@@ -438,6 +439,7 @@ try {
   assert.deepEqual(errors,[])
   console.log('PASS PDF download, expected JSON API errors, CSP-enforced assets with no policy violations')
   await Promise.all([historyHost.close(),historyPeer.close()])
+  await runMathResultPresentation({ stack, browser, smoke:true })
   await runDoubleIntegralReadouts({ stack, browser })
   await runSurfaceComparisonReadouts({ stack, browser })
   await runRevolutionReadouts({ stack, browser, evidence: evidence && join(evidence, 'revolution') })

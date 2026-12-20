@@ -20,13 +20,10 @@ import {
   type SceneConstructionKind,
 } from './constructions.ts'
 import type { SceneDefinition, SceneInterval, SceneObject } from './spec.ts'
+import { mathEstimate, type MathResultReadout } from '../graph/constructionResults.ts'
 
-export interface ConstructionReadout {
-  id: string
+export interface ConstructionReadout extends MathResultReadout {
   kind: SceneConstructionKind
-  text: string
-  detail?: string
-  tone: 'ok' | 'warn' | 'error'
 }
 
 export interface ConstructionBuildContext {
@@ -69,6 +66,17 @@ function integralTone(status: string): ConstructionReadout['tone'] {
       return 'warn'
     default:
       return 'error'
+  }
+}
+
+function estimateStatus(status: string, domain = 'rectangle'): string | undefined {
+  switch (status) {
+    case 'ordinary': return undefined
+    case 'partial': return 'Partial estimate: defined samples only'
+    case 'undefined': return `Undefined on this ${domain}`
+    case 'divergent': return 'Likely divergent'
+    case 'range-exceeded': return 'Outside the supported numerical range'
+    default: return 'Insufficient resolution'
   }
 }
 
@@ -376,6 +384,18 @@ export function buildConstructionGeometry(
             : `${equation}: no volume estimate`,
           detail: notes.join(' '),
           tone: geometryWarning && integral.status === 'ordinary' ? 'warn' : integralTone(integral.status),
+          result: {
+            values: hasEstimate ? [
+              ...mathEstimate('Signed integral', signed, formatNumber),
+              ...mathEstimate('Geometric volume', integral.geometric, formatNumber),
+            ] : [],
+            compactCount: 2,
+            status: hasEstimate ? undefined : 'No volume estimate',
+            context: `x × y: ${formatInterval(rect)} · relative to z = ${formatNumber(reference)}`,
+            compactContext: `x × y: ${formatInterval(rect)} · z = ${formatNumber(reference)} · ${source.label ?? 'z = ' + source.expression}`,
+            formula: equation,
+            caveat: estimateStatus(integral.status) ?? (geometryWarning ? 'The drawing does not show the entire region.' : undefined),
+          },
         })
       } else {
         const samples = sampleField(ast, rect, n, context)
@@ -504,6 +524,18 @@ export function buildConstructionGeometry(
           outsideDrawingRange && 'Surface heights outside the drawing range are not drawn.',
         ].filter(Boolean).join(' '),
         tone: outsideDrawingRange && integral.status === 'ordinary' ? 'warn' : integralTone(integral.status),
+        result: {
+          values: hasEstimate ? [
+            ...mathEstimate('Geometric volume', geometric, formatNumber),
+            ...mathEstimate('Signed integral', signed, formatNumber),
+          ] : [],
+          compactCount: 2,
+          status: hasEstimate ? undefined : 'No volume estimate',
+          context: `x × y: ${formatInterval(rect)} · first surface minus second`,
+          compactContext: `x × y: ${formatInterval(rect)} · ${first.label ?? first.expression} vs ${second.label ?? second.expression}`,
+          formula: '∫∫ |f₁ − f₂| dA',
+          caveat: estimateStatus(integral.status) ?? (outsideDrawingRange ? 'The drawing does not show the entire region.' : undefined),
+        },
       })
       continue
     }
@@ -556,6 +588,15 @@ export function buildConstructionGeometry(
         detail: warning ? `${detail} ${warning}` : detail,
         tone: result.status === 'ordinary' && !warning ? 'ok'
           : ['ordinary', 'partial', 'unresolved'].includes(result.status) ? 'warn' : 'error',
+        result: {
+          values: mathEstimate('Volume of revolution', result.volume, formatNumber),
+          status: Number.isFinite(result.volume) ? undefined : 'No volume estimate',
+          formula,
+          context: `About the ${construction.axis}-axis · t: ${formatNumber(interval.min)} to ${formatNumber(interval.max)}`,
+          compactContext: `${construction.axis}-axis · t: ${formatNumber(interval.min)} to ${formatNumber(interval.max)}`,
+          caveat: result.status === 'ordinary' ? warning : result.status === 'unsupported'
+            ? result.reason ?? 'Unsupported profile' : estimateStatus(result.status, 'interval'),
+        },
       })
       continue
     }
@@ -611,12 +652,20 @@ export function buildConstructionGeometry(
           style: { color, opacity: 1, wireframe: false },
         })
       }
+      const equation = `z ≈ ${formatNumber(plane.z0)} + ${formatNumber(plane.fx)}(x − ${formatNumber(x0)}) + ${formatNumber(plane.fy)}(y − ${formatNumber(y0)})`
       readouts.push({
         id: construction.id,
         kind: construction.kind,
-        text: `z ≈ ${formatNumber(plane.z0)} + ${formatNumber(plane.fx)}(x − ${formatNumber(x0)}) + ${formatNumber(plane.fy)}(y − ${formatNumber(y0)})`,
+        text: equation,
         detail: `∂z/∂x ≈ ${formatNumber(plane.fx)}, ∂z/∂y ≈ ${formatNumber(plane.fy)} — a least-squares plane fit over a small stencil.`,
         tone: 'ok',
+        result: {
+          values: [...mathEstimate('Slope ∂z/∂x', plane.fx, formatNumber), ...mathEstimate('Slope ∂z/∂y', plane.fy, formatNumber)],
+          compactCount: 2,
+          context: `At (${formatNumber(x0)}, ${formatNumber(y0)})`,
+          compactContext: `At (${formatNumber(x0)}, ${formatNumber(y0)})`,
+          formula: equation,
+        },
       })
     } else {
       readouts.push({

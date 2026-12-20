@@ -38,12 +38,22 @@ export async function runSurfaceComparisonReadouts({ stack, browser }) {
     await editor.waitFor({ state: 'hidden' })
     await openMath()
   }
-  const when = async (text, explanation) => {
-    await page.waitForFunction(({ text, explanation }) => {
+  const when = async (geometric, signed, explanation) => {
+    await page.waitForFunction(({ geometric, signed, explanation }) => {
       const row = document.querySelector('[data-scene-math-tools] .graph-math-item')
-      return row?.querySelector('.graph-math-readout')?.textContent?.includes(text) &&
-        (!explanation || row.querySelector('.graph-math-detail')?.textContent?.includes(explanation))
-    }, { text, explanation }, { timeout: 12000 })
+      const result = row?.querySelector('.graph-math-readout')
+      if (!result) return false
+      const values = Object.fromEntries([...result.querySelectorAll('dt')].map(label =>
+        [label.textContent, label.nextElementSibling.dataset.resultValue],
+      ))
+      const shown = geometric === null
+        ? result.querySelector('.math-result-status')?.textContent === 'No volume estimate' && !Object.keys(values).length
+        : geometric === 'partial'
+          ? Boolean(values['Geometric volume'] && values['Signed integral']) &&
+            result.querySelector('.math-result-caveat')?.textContent?.includes('defined samples only')
+          : values['Geometric volume'] === geometric && values['Signed integral'] === signed
+      return shown && (!explanation || row.querySelector('.graph-math-detail')?.textContent?.includes(explanation))
+    }, { geometric, signed, explanation }, { timeout: 12000 })
   }
   try {
     await page.addInitScript(token => localStorage.setItem('math-classroom-auth-token-v1', token), actor.access_token)
@@ -70,30 +80,30 @@ export async function runSurfaceComparisonReadouts({ stack, browser }) {
       await field.fill(value)
       await field.press('Enter')
     }
-    await when('≈ 2 · signed ∫∫(f₁ − f₂) dA ≈ -2')
+    await when('2', '-2')
     // Both distinct planes are parallel. Fail on the exact previously shown claim.
     assert.doesNotMatch(await detail.innerText(), /surfaces exchange order|the signed value cancels/i)
-    await when('≈ 2 · signed ∫∫(f₁ − f₂) dA ≈ -2', 'The second surface is higher on average in the samples.')
+    await when('2', '-2', 'The second surface is higher on average in the samples.')
     await edit('5', '3')
-    await when('≈ 2 · signed ∫∫(f₁ − f₂) dA ≈ 2', 'The first surface is higher on average in the samples.')
+    await when('2', '2', 'The first surface is higher on average in the samples.')
     await edit('2*x', '1')
-    await when('≈ 0.5 · signed ∫∫(f₁ − f₂) dA ≈ 0', 'The sampled height differences have both signs')
+    await when('0.5', '0', 'The sampled height differences have both signs')
     assert.match(await detail.innerText(), /does not.*prove.*intersection/i)
     console.log('PASS S9 surface comparison distinguishes signed order from sampled cancellation in the real classroom')
 
     await edit('1+(2*x-1)^2', '1')
-    await when('≈ 0.33333 · signed ∫∫(f₁ − f₂) dA ≈ 0.33333', 'higher on average')
+    await when('0.33333', '0.33333', 'higher on average')
     assert.doesNotMatch(await detail.innerText(), /cancel|never meet/i)
     await edit('1', '1')
-    await when('≈ 0 · signed ∫∫(f₁ − f₂) dA ≈ 0', 'does not prove the surfaces coincide')
+    await when('0', '0', 'does not prove the surfaces coincide')
     await edit('sqrt(x-0.25)', '0.1')
-    await when(' · signed ', 'defined samples')
+    await when('partial', null, 'defined samples')
     assert.doesNotMatch(await detail.innerText(), /higher on average|both signs|intersect|coincide/i)
     await edit('sqrt(x-1.5)', '0.1')
-    await when('no volume estimate', 'undefined on this rectangle')
+    await when(null, null, 'undefined on this rectangle')
     assert.doesNotMatch(await readout.innerText(), /≈/)
     await edit('sqrt(16000000/pi)*exp(-16000000*(x-.5)^2)', '0')
-    await when('no volume estimate', 'Insufficient resolution')
+    await when(null, null, 'Insufficient resolution')
     assert.doesNotMatch(await readout.innerText(), /≈/)
     assert.deepEqual(errors, [])
     console.log('PASS S9 surface comparison leaves tangency, equality and incomplete domains as qualified measurements')

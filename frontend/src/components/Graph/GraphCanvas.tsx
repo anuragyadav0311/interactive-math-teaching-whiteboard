@@ -1,3 +1,4 @@
+import type { ConstructionOverlay } from '../../graph/constructions.ts'
 import { independentVariable, curveDisplayName } from '../../graph/orientation.ts'
 import {
   useCallback,
@@ -66,6 +67,8 @@ export interface GraphOverlayGeometry {
 
 interface GraphCanvasProps {
   spec: GraphSpec
+  /** The live card shares these exact calculations with its result strip and sidebar. */
+  constructionOverlay?: ConstructionOverlay
   /** Card size in scene units. The SVG scales with the board, not with this. */
   width: number
   height: number
@@ -142,6 +145,7 @@ const CLICK_SLOP_PX = 3
  */
 export function GraphCanvas({
   spec,
+  constructionOverlay,
   width,
   height,
   onSceneSize,
@@ -216,8 +220,8 @@ export function GraphCanvas({
   )
 
   const scene = useMemo(
-    () => buildScene(spec, sampled, { width: sceneWidth, height: sceneHeight }, LIVE_PLOT_PALETTE),
-    [spec, sampled, sceneWidth, sceneHeight],
+    () => buildScene(spec, sampled, { width: sceneWidth, height: sceneHeight }, LIVE_PLOT_PALETTE, constructionOverlay),
+    [spec, sampled, sceneWidth, sceneHeight, constructionOverlay],
   )
 
   const dragRef = useRef<{ x: number; y: number; view: GraphView; moved: boolean } | null>(null)

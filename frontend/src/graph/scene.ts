@@ -9,7 +9,7 @@ import { curveDisplayName } from './orientation.ts'
  */
 
 import { visibleRuns } from './clip.ts'
-import { buildConstructionOverlay } from './constructions.ts'
+import { buildConstructionOverlay, type ConstructionOverlay } from './constructions.ts'
 import type { SampledGraph } from './sampler.ts'
 import type { GraphSpec } from '../types/graph.ts'
 
@@ -157,6 +157,7 @@ export function buildScene(
   sampled: SampledGraph,
   size: { width: number; height: number },
   palette: PlotPalette = PRINT_PLOT_PALETTE,
+  liveConstructionOverlay?: ConstructionOverlay,
 ): GraphScene {
   const plot = plotBoxFor(size)
   const view = spec.view
@@ -250,7 +251,12 @@ export function buildScene(
   const dots: DotPrim[] = []
   const labels: TextPrim[] = []
 
-  const overlay = buildConstructionOverlay(spec)
+  const overlay = liveConstructionOverlay ?? buildConstructionOverlay(spec)
+  // The live card gives numeric answers their own strip. Keep annotations
+  // that identify points and all existing labels on the print/export scene.
+  const stripLabels = liveConstructionOverlay && new Set(overlay.readouts
+    .filter(readout => readout.kind !== 'intersections' && readout.result?.values?.length)
+    .map(readout => readout.id))
   const inView = (x: number, y: number) =>
     x >= view.xMin && x <= view.xMax && y >= view.yMin && y <= view.yMax
   for (const polygon of overlay.polygons) {
@@ -284,6 +290,7 @@ export function buildScene(
     dots.push({ cx: toX(dot.x), cy: toY(dot.y), r: 4, fill: dot.fill })
   }
   for (const label of overlay.labels) {
+    if (stripLabels && stripLabels.has(label.id)) continue
     if (!inView(label.x, label.y)) continue
     labels.push({
       x: toX(label.x),
