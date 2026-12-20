@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
+import { BrandMark } from './BrandMark.tsx'
 import { RouterLink } from '../../router/Link.tsx'
 import { ROUTE_PATHS } from '../../router/routePaths.ts'
 import type { SocketConnectionStatus } from '../../services/websocket.ts'
@@ -107,9 +108,7 @@ export function ClassroomHeader({
     <header className="classroom-header">
       <div className="classroom-header-left">
         <RouterLink to={ROUTE_PATHS.dashboard} className="brand-link" aria-label="Back to classrooms">
-          <span className="brand-mark" aria-hidden="true">
-            ∑
-          </span>
+          <BrandMark />
           <span className="brand-text-compact">InkPlot</span>
         </RouterLink>
 

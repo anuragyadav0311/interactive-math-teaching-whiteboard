@@ -5,6 +5,7 @@ import { readFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { eulerEquation, inspectEulerPdf, inspectRenderedEquation } from './lib/pdfRaster.mjs'
 import { Stack, apiRequest, FRONTEND_DIR, REPO_ROOT } from './lib/stack.mjs'
+import { checkBrandFavicon } from './s9-brand-mark.mjs'
 import { runBoardMenuOverlap } from './s9-board-menu.mjs'
 import { runWorkspaceRail } from './s9-workspace-rail.mjs'
 import { runEquationHighlighter } from './s9-equation-highlighter.mjs'
@@ -143,6 +144,7 @@ try {
   await checkWarmDocument(warmHome,'/',()=>warmHome.getByRole('heading',{
     name:'A shared space for mathematics.',exact:true,
   }).waitFor(),'Home')
+  await checkBrandFavicon(warmHome)
   await warmHome.close()
   await host.getByRole('button',{name:'Sign out',exact:true}).click()
   await host.getByRole('heading',{name:'Sign in'}).waitFor()

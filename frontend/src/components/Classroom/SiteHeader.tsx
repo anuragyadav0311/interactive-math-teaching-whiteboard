@@ -1,3 +1,4 @@
+import { BrandMark } from './BrandMark.tsx'
 import { RouterLink } from '../../router/Link.tsx'
 import { ROUTE_PATHS } from '../../router/routePaths.ts'
 import { ThemeToggle } from '../ThemeToggle.tsx'
@@ -18,7 +19,7 @@ export function SiteHeader({ currentPage }: SiteHeaderProps) {
           to={ROUTE_PATHS.home}
           aria-current={currentPage === 'home' ? 'page' : undefined}
         >
-          <span className="brand-mark" aria-hidden="true">∑</span>
+          <BrandMark />
           <span className="brand-text">InkPlot</span>
         </RouterLink>
 

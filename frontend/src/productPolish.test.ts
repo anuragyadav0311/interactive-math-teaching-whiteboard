@@ -124,8 +124,17 @@ describe('one icon language', () => {
     }
   })
 
-  it('keeps the brand mark, which is a maths symbol rather than an icon', () => {
-    expect(read('components/Classroom/SiteHeader.tsx')).toContain('∑')
+  it('keeps one original decorative SVG across the product, classroom and favicon', () => {
+    const svg = read('assets/inkplot-mark.svg')
+    expect(svg).toMatch(/viewBox="0 0 32 32"/)
+    expect(svg).not.toMatch(/<(?:text|image|script|filter)\b/)
+    for (const name of ['SiteHeader', 'ClassroomHeader']) {
+      expect(read(`components/Classroom/${name}.tsx`)).toContain('<BrandMark />')
+    }
+    const mark = read('components/Classroom/BrandMark.tsx')
+    expect(mark).toContain('inkplot-mark.svg?no-inline')
+    expect(mark).toContain('alt=""')
+    expect(read('../index.html')).toContain('rel="icon" type="image/svg+xml" sizes="any" href="/src/assets/inkplot-mark.svg?no-inline"')
   })
 })
 

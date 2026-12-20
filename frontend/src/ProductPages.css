@@ -38,8 +38,6 @@
 .product-header .brand-mark {
   inline-size: 30px;
   block-size: 30px;
-  border-radius: var(--radius-pill);
-  font-size: 16px;
 }
 
 .product-header .brand-text {
