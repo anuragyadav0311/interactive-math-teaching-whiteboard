@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultScene3D, type Scene3DSpec } from './spec.ts'
-import { prepareScene3DCommit, sceneNoopAckRevision } from './sceneWrites.ts'
+import { prepareScene3DCommit, reconcileAppliedSceneAck, sceneNoopAckRevision } from './sceneWrites.ts'
 
 const time = '2026-12-20T00:00:00Z'
 
@@ -102,5 +102,43 @@ describe('3D acknowledgement revision fallback', () => {
     expect(sceneNoopAckRevision(write, noOp, submitted, newer)).toBeNull()
     expect(sceneNoopAckRevision(write, noOp, moveBound(submitted, 4), before)).toBeNull()
     expect(sceneNoopAckRevision(write, noOp, undefined, before)).toBeNull()
+  })
+})
+
+describe('positively acknowledged 3D edits after a rollback', () => {
+  const original = scene()
+  const moved = {
+    ...original,
+    placement: { ...original.placement, height: original.placement.height + 24 },
+    meta: { ...original.meta!, revision: 8 },
+  }
+  const volume = moveBound({ ...moved, meta: { ...moved.meta, revision: 9 } }, 2)
+  const resize = { graphId: original.id, baseRevision: 7, spec: moved }
+  const addVolume = { graphId: original.id, baseRevision: 8, spec: volume }
+  const applied = { graphId: original.id, revision: 8, applied: true }
+  const nextApplied = { ...applied, revision: 9 }
+
+  it('reapplies two accepted operations in order without overwriting input objects', () => {
+    expect(reconcileAppliedSceneAck(resize, applied, original, original, original))
+      .toEqual({ accepted: moved, restoreFrom: original })
+    expect(reconcileAppliedSceneAck(addVolume, nextApplied, moved, moved, moved))
+      .toEqual({ accepted: volume, restoreFrom: moved })
+    expect(original.meta?.revision).toBe(7)
+  })
+
+  it('never replaces a real preview, later local commit or an already visible accepted change', () => {
+    expect(reconcileAppliedSceneAck(resize, applied, moveBound(original, 5), original, original)?.restoreFrom).toBeNull()
+    expect(reconcileAppliedSceneAck(resize, applied, original, volume, original)?.restoreFrom).toBeNull()
+    expect(reconcileAppliedSceneAck(resize, applied, volume, volume, original)?.restoreFrom).toBeNull()
+    expect(reconcileAppliedSceneAck(resize, applied, moved, moved, original)?.restoreFrom).toBeNull()
+  })
+
+  it('ignores unapplied duplicates, impossible revisions, removed targets and newer remote state', () => {
+    expect(reconcileAppliedSceneAck(resize, { ...applied, applied: false }, original, original, original)).toBeNull()
+    expect(reconcileAppliedSceneAck(resize, nextApplied, original, original, original)).toBeNull()
+    expect(reconcileAppliedSceneAck(resize, applied, undefined, original, original)).toBeNull()
+    expect(reconcileAppliedSceneAck(resize, applied, original, original, volume)).toBeNull()
+    expect(reconcileAppliedSceneAck(resize, applied, original, original, moveBound(moved, 5))).toBeNull()
+    expect(reconcileAppliedSceneAck(resize, { ...applied, graphId: 'another-card' }, original, original, original)).toBeNull()
   })
 })

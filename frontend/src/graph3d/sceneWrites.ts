@@ -59,3 +59,30 @@ export function sceneNoopAckRevision(
       (knownRoomCopy && graphRevisionOf(knownRoomCopy) > receipt.revision)) return null
   return receipt.revision
 }
+
+/**
+ * Applied receipts acknowledge the exact submitted scene at base + 1. A
+ * stale reply can already have restored the old room copy on this tab before
+ * that receipt arrives. Restore the accepted scene only over that unchanged
+ * copy, never over a later committed edit, live preview, or newer room state.
+ */
+export function reconcileAppliedSceneAck(
+  write: SceneWrite,
+  receipt: SceneReceipt,
+  visible: AnyGraphSpec | null | undefined,
+  latest: AnyGraphSpec | null | undefined,
+  known: AnyGraphSpec | null | undefined,
+): { accepted: Scene3DSpec; restoreFrom: Scene3DSpec | null } | null {
+  if (!receipt.applied || !write.spec.meta || receipt.revision !== write.baseRevision + 1 ||
+      receipt.graphId !== write.graphId || write.spec.id !== write.graphId ||
+      !visible || !isScene3DSpec(visible) || visible.id !== write.graphId) return null
+  const knownRevision = known ? graphRevisionOf(known) : -1
+  if (knownRevision > receipt.revision ||
+      (known && knownRevision === receipt.revision && !sameGraphContent(known, write.spec))) return null
+  const accepted = { ...write.spec, meta: { ...write.spec.meta, revision: receipt.revision } }
+  const visibleRevision = graphRevisionOf(visible)
+  const restoreFrom = visibleRevision < receipt.revision && latest && isScene3DSpec(latest) &&
+    graphRevisionOf(latest) === visibleRevision && sameGraphContent(latest, visible)
+    ? visible : null
+  return { accepted, restoreFrom }
+}

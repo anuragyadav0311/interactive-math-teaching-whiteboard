@@ -108,7 +108,7 @@ import {
   resolveSnapshotGraphs,
 } from '../store/graphs.ts'
 import { Graph3DEditor } from '../components/Graph3D/Graph3DEditor.tsx'
-import { prepareScene3DCommit, sceneNoopAckRevision } from '../graph3d/sceneWrites.ts'
+import { prepareScene3DCommit, reconcileAppliedSceneAck, sceneNoopAckRevision } from '../graph3d/sceneWrites.ts'
 import type { SceneCamera } from '../graph3d/spec.ts'
 import type { Scene3DSpec } from '../graph3d/spec.ts'
 import type { SceneConstruction } from '../graph3d/constructions.ts'
@@ -216,6 +216,7 @@ type PendingGraphAck = {
   claim: number
   /** Which lifecycle frame this is: retransmit the same frame with the same id. */
   kind: 'update' | 'create' | 'delete'
+  sceneHistoryLabel?: string
   restore?: boolean
   restoreDeletionId?: string
   baseGraphAnnotationRevision?: number
@@ -271,6 +272,7 @@ function trackGraphAck(
     baseRevision: number
     claim: number
     kind?: 'update' | 'create' | 'delete'
+    sceneHistoryLabel?: string
     restore?: boolean
     restoreDeletionId?: string
     baseGraphAnnotationRevision?: number
@@ -307,6 +309,7 @@ function trackGraphAck(
     baseRevision: entry.baseRevision,
     claim: entry.claim,
     kind: entry.kind ?? 'update',
+    sceneHistoryLabel: entry.sceneHistoryLabel,
     restore: entry.restore,
     restoreDeletionId: entry.restoreDeletionId,
     baseGraphAnnotationRevision: entry.baseGraphAnnotationRevision,
@@ -605,6 +608,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const pendingGraphAcksRef = useRef<Map<string, PendingGraphAck>>(new Map())
   const graphCollectionOrder = useRef(new GraphCollectionOrder())
+  const forgetPendingSceneUpdates = useCallback((id: string) => {
+    for (const [operationId, entry] of pendingGraphAcksRef.current) {
+      if (entry.graphId !== id || entry.kind !== 'update' || !isScene3DSpec(entry.spec)) continue
+      window.clearTimeout(entry.timer)
+      pendingGraphAcksRef.current.delete(operationId)
+    }
+    setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey === `scene-ack:${id}`))
+  }, [setNotices])
 
   /**
    * Graphs whose last local write the server refused as stale. Kept until the
@@ -1258,6 +1269,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         window.clearTimeout(pending.timer)
       }
       pendingGraphAcksRef.current.clear()
+      setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey.startsWith('scene-ack:')))
       graphHistoryRef.current = clearHistory()
       lastCommittedGraphRef.current.clear()
       syncGraphHistoryView()
@@ -1281,6 +1293,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       adoptAnnotations,
       notifyLessonChange,
       refreshAnnotationHistory,
+      setNotices,
       syncController,
       syncGraphHistoryView,
     ],
@@ -1935,7 +1948,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             return strokes.length ? [[ownerId, { ...layer, strokes }]] : []
           })))
           setRemoteLaserTrails((current) => current.filter((trail) => trail.space === 'board' || trail.graphId !== graphId))
-          // Nothing about a deleted graph may be sent again.
+          // Nothing about a deleted graph may be sent again or re-applied
+          // by an acknowledgement after that id is restored.
+          forgetPendingSceneUpdates(graphId)
           deletedGraphIdsRef.current.add(graphId)
           lastServerGraphRef.current.delete(graphId)
           sentWritesRef.current.delete(graphId)
@@ -2153,9 +2168,37 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           const pending = takeGraphAck(receipt.operationId)
           if (pending?.kind === 'update' && isScene3DSpec(pending.spec)) {
             const latest = lastCommittedGraphRef.current.get(receipt.graphId)
-            const revision = sceneNoopAckRevision(
-              { ...pending, spec: pending.spec }, receipt, latest, lastServerGraphRef.current.get(receipt.graphId),
-            )
+            const write = { ...pending, spec: pending.spec }
+            const known = lastServerGraphRef.current.get(receipt.graphId)
+            const visible = findGraph(graphsRef.current, receipt.graphId)
+            if (deletedGraphIdsRef.current.has(receipt.graphId)) return
+            const confirmed = reconcileAppliedSceneAck(write, receipt, visible, latest, known)
+            if (confirmed) {
+              const { accepted, restoreFrom } = confirmed
+              lastServerGraphRef.current.set(receipt.graphId, accepted)
+              if (restoreFrom) {
+                // Apply only over the exact copy our stale rollback exposed.
+                // Never create a missing card from a content receipt.
+                const install = (graph: AnyGraphSpec): AnyGraphSpec =>
+                  graph.id === receipt.graphId && graphRevisionOf(graph) === graphRevisionOf(restoreFrom) &&
+                    sameGraphContent(graph, restoreFrom) ? accepted : graph
+                lastCommittedGraphRef.current.set(receipt.graphId, accepted)
+                graphsRef.current = graphsRef.current.map(install)
+                setGraphs((prev) => prev.map(install))
+                if (pending.sceneHistoryLabel && graphRevisionOf(restoreFrom) === pending.baseRevision) {
+                  graphHistoryRef.current = recordEntry(graphHistoryRef.current, {
+                    graphId: accepted.id, before: restoreFrom, after: accepted, label: pending.sceneHistoryLabel,
+                  })
+                  syncGraphHistoryView()
+                }
+              }
+              if ((restoreFrom || (visible && sameGraphContent(visible, accepted))) &&
+                  ![...pendingGraphAcksRef.current.values()].some((entry) => entry.graphId === receipt.graphId)) {
+                setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey === `scene-ack:${receipt.graphId}`))
+              }
+              return
+            }
+            const revision = sceneNoopAckRevision(write, receipt, latest, known)
             if (revision !== null && latest) {
               // Retag metadata only. Do not replace a newer revision or erase
               // a live preview which has not been submitted yet.
@@ -2250,6 +2293,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             // before the deletion). The delete wins: drop the copy here too, so
             // the next autosave cannot write it back into the durable lesson.
             const deletedId = event.payload.graphId
+            forgetPendingSceneUpdates(deletedId)
             deletedGraphIdsRef.current.add(deletedId)
             publishedGraphIdsRef.current.delete(deletedId)
             lastServerGraphRef.current.delete(deletedId)
@@ -2265,7 +2309,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           ) {
             const deletedEquation = event.payload.equationId
             setEquations((prev) => prev.filter((eq) => eq.id !== deletedEquation))
-          } else {
+          } else if (!(event.payload.code === 'STALE_GRAPH' && event.payload.graph && isScene3DSpec(event.payload.graph))) {
             notify(event.payload.message, 'rejected')
           }
           // A refused graph write leaves the client holding a revision the
@@ -2290,12 +2334,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             }
 
             if (isScene3DSpec(current)) {
-              // 3D scenes still take the conservative path: a person decides.
-              setGraphConflicts((prev) => ({
-                ...prev,
-                [current.id]:
-                  'This 3D scene changed elsewhere after you edited it, so your change was not saved.',
-              }))
+              const known = lastServerGraphRef.current.get(current.id)
+              if (!findGraph(graphsRef.current, current.id) || deletedGraphIdsRef.current.has(current.id) ||
+                  (known && graphRevisionOf(known) > graphRevisionOf(current))) return
+              // Some stale replies are followed by a positive receipt for the
+              // exact same mutation. Keep the socket-visible rollback in step
+              // with React even when a receipt arrives before the next render.
+              graphsRef.current = applyServerGraph(graphsRef.current, current, { force: true })
+              // A stale reply alone never authorizes writing over the room copy.
+              notify(
+                'A 3D graph edit was not saved. The board is showing the room’s copy until the edit is confirmed.',
+                'conflict', `scene-ack:${current.id}`,
+              )
               adoptServerGraph(current, true)
               return
             }
@@ -2440,6 +2490,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     publishAnnotations,
     adoptAnnotations,
     adoptServerGraph,
+    forgetPendingSceneUpdates,
     finishAnnotationCommand,
     applyClearedCollaborationState,
     syncGraphHistoryView,
@@ -2943,6 +2994,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     next: GraphSpec | Scene3DSpec,
     baseRevision: number,
     claimedRevision: number | null = null,
+    sceneHistoryLabel?: string,
   ) => {
     if (!isAuthenticated) return
     if (isGraphSpec(next)) {
@@ -2983,7 +3035,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const operationId = crypto.randomUUID()
     trackGraphAck(
       operationId,
-      { graphId: next.id, spec: next, baseRevision, claim: baseRevision },
+      { graphId: next.id, spec: next, baseRevision, claim: baseRevision, sceneHistoryLabel },
       graphAckDepsRef.current,
     )
     wsClientRef.current?.sendGraphUpdated(next, baseRevision, operationId)
@@ -3449,7 +3501,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
     const { next, before, baseRevision } = commit
     setGraphs((prev) => prev.map(graph => graph.id === visible.id ? next : graph))
-    sendGraphUpdate(next, baseRevision)
+    sendGraphUpdate(next, baseRevision, null, label ?? undefined)
     if (label) recordGraphEdit(next.id, next, label, before)
     else lastCommittedGraphRef.current.set(next.id, next)
   }

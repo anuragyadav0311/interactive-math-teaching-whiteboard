@@ -78,6 +78,8 @@ Saved. Peer state, durable readback and post-reload state were not
 captured in that reproduction, so data loss is not established. This
 transport problem remains a separate follow-up; this change does not
 touch sync, retry, persistence or rate policy.
+See the [subsequent ACK reconciliation](inkplot-scene-ack-convergence.md)
+for the isolated confirmation and scoped fix.
 
 The full standalone graph-chrome matrix passes 13 checks each in Chromium
 and managed WebKit with the normal gesture fixture. The typography and
