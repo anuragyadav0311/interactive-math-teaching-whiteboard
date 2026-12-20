@@ -437,3 +437,6 @@ The [second S9 audit](closure/m8-s9-ultra-audit.md) keeps **NO-GO**. S9-01 is no
 **Warm FastAPI shell reload:** [Repair 02](closure/m8-s9-repair-02-warm-reload.md) verified locally. Actual cached Home, classroom and invite navigations retain their document policy; the prior graph-history gate now passes with normal caching. Exact-commit hosted CI remains pending.
 
 **S9-05 repair:** [Board menu and inspector precedence](closure/m8-s9-repair-03-board-menu.md) is locally verified using real graph overlap and matching desktop/phone captures in both themes. Production and focused browser tests passed; hosted verification awaits publication.
+
+
+**S9-02/03/04 repair:** [3D double-integral reference, sampling and range](closure/m8-s9-repair-04-double-integrals.md) verified locally in the actual product and standalone mathematical tests. Hosted CI is pending; the known full-frontend baseline assertion is noted in the repair report.

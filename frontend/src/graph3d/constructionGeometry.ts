@@ -9,10 +9,11 @@
  */
 
 import { evaluateIn, type Node } from '../graph/expr.ts'
+import { inspectBox } from '../graph/interval.ts'
 import { compileExpression, isRenderCoordinate, type EvaluationBudget } from './evaluate.ts'
 import type { RenderObject } from './renderTypes.ts'
 import { GRAPH3D_LIMITS } from './limits.ts'
-import { doubleIntegral, revolutionVolume, tangentPlane } from './calculus3d.ts'
+import { doubleIntegral, revolutionVolume, tangentPlane, type Rectangle3 } from './calculus3d.ts'
 import {
   SCENE_CONSTRUCTION_COLORS,
   type SceneConstructionKind,
@@ -73,17 +74,17 @@ function integralTone(status: string): ConstructionReadout['tone'] {
 function integralDetail(status: string, cells: number): string {
   switch (status) {
     case 'ordinary':
-      return `Independent integration grids (up to ${cells} cells) agree within ${formatNumber(GRAPH3D_LIMITS.constructionTolerance)}.`
+      return `Independent grid estimates (up to ${cells} cells) agree to a relative tolerance of ${formatNumber(GRAPH3D_LIMITS.constructionTolerance)}.`
     case 'partial':
-      return 'Part of the rectangle is undefined; the value covers the defined cells only and the mesh leaves the holes empty.'
+      return 'Part of the rectangle is undefined; this estimate covers only the defined samples.'
     case 'undefined':
-      return 'The field is undefined everywhere on this rectangle.'
+      return 'The expression is undefined on this rectangle.'
     case 'divergent':
       return 'Independent samples suggest a divergent boundary pole, so no finite value is reported.'
     case 'range-exceeded':
       return 'The calculation exceeds the supported numerical range; no value is shown.'
     default:
-      return `The grids did not establish a reliable value (up to ${cells} cells). Narrow the interval or simplify the expression.`
+      return `Insufficient resolution for a reliable volume (up to ${cells} cells). Narrow the interval or simplify the expression.`
   }
 }
 
@@ -122,28 +123,47 @@ function fieldOf(ast: Node, bindings: Record<string, number>): (x: number, y: nu
   }
 }
 
+/** Use the expression's real numerical values, independently of mesh limits. */
+function integrateExpression(ast: Node, rect: Rectangle3, context: ConstructionBuildContext) {
+  return doubleIntegral((x, y) => evaluateIn(ast, { x, y }, context.bindings), rect, context.budget, {
+    enclose: (box) => inspectBox(ast, {
+      x: [box.x.min, box.x.max],
+      y: [box.y.min, box.y.max],
+    }, context.bindings).enclosure,
+  })
+}
+
+const subtract = (a: Node, b: Node): Node => ({ t: 'bin', op: '-', a, b })
+
 /**
- * Sample a field on an (n+1)² corner grid. NaN marks undefined corners; the caller
- * turns those into holes rather than zeros. Returns null when the budget runs out.
+ * Sample a field on an (n+1)² corner grid without using these points for the
+ * integral. Unrenderable finite coordinates and undefined corners both leave a
+ * mesh hole, but are separate explanations to the user.
  */
 function sampleField(
   ast: Node,
   rect: { x: SceneInterval; y: SceneInterval },
   n: number,
   context: ConstructionBuildContext,
-): Float64Array | null {
+): { values: Float64Array; outsideDrawingRange: boolean } | null {
   const stride = n + 1
   const values = new Float64Array(stride * stride)
-  const field = fieldOf(ast, context.bindings)
+  let outsideDrawingRange = false
   const dx = (rect.x.max - rect.x.min) / n
   const dy = (rect.y.max - rect.y.min) / n
   for (let j = 0; j <= n; j += 1) {
     for (let i = 0; i <= n; i += 1) {
       if (!context.budget.spend()) return null
-      values[j * stride + i] = field(rect.x.min + i * dx, rect.y.min + j * dy)
+      const value = evaluateIn(ast, { x: rect.x.min + i * dx, y: rect.y.min + j * dy }, context.bindings)
+      if (isRenderCoordinate(value)) {
+        values[j * stride + i] = value
+      } else {
+        values[j * stride + i] = NaN
+        outsideDrawingRange ||= Number.isFinite(value)
+      }
     }
   }
-  return values
+  return { values, outsideDrawingRange }
 }
 
 /**
@@ -286,72 +306,79 @@ export function buildConstructionGeometry(
       const rect = { x: construction.x, y: construction.y }
       const n = gridFor(context)
       if (construction.kind === 'volume-under') {
-        const field = fieldOf(ast, context.bindings)
-        const integral = doubleIntegral(field, rect, context.budget)
-        const values = sampleField(ast, rect, n, context)
-        if (!values) {
-          budgetExceeded = true
+        if (!(rect.x.min < rect.x.max && rect.y.min < rect.y.max)) {
           readouts.push({
-            id: construction.id,
-            kind: construction.kind,
-            text: 'The work budget ran out before this volume was sampled.',
-            tone: 'warn',
+            id: construction.id, kind: construction.kind, tone: 'warn',
+            text: 'Each lower bound must be smaller than its upper bound.',
           })
           continue
         }
-        const bottom = new Float64Array(values.length)
-        let definedCorners = 0
-        for (let index = 0; index < values.length; index += 1) {
-          bottom[index] = construction.reference
-          if (Number.isFinite(values[index])) definedCorners += 1
-        }
-        if (definedCorners > 0 && roomFor(context, values.length * 2, n * n * 4)) {
-          const mesh = regionMesh(rect, n, values, bottom, true)
-          objects.push({
-            kind: 'surface',
-            id: `con:${construction.id}:region`,
-            positions: mesh.positions,
-            indices: mesh.indices,
-            style: { color, opacity: 0.45, wireframe: false },
-            resolution: n,
-          })
-          if (integral.status === 'ordinary' && Math.abs(integral.signed - integral.geometric) > 1e-3 * Math.max(1, integral.geometric)) {
-            readouts.push({
-              id: construction.id,
-              kind: construction.kind,
-              text: `∫∫(f − ${formatNumber(construction.reference)}) dA ≈ ${formatNumber(integral.signed)} · geometric volume ≈ ${formatNumber(integral.geometric)}`,
-              detail: `${integralDetail(integral.status, integral.cells)} The signed value cancels where the surface crosses the plane; the geometric volume is the nonnegative one.`,
-              tone: 'ok',
-            })
-          } else {
-            readouts.push({
-              id: construction.id,
-              kind: construction.kind,
-              text: `∫∫(f − ${formatNumber(construction.reference)}) dA ≈ ${formatNumber(integral.signed)} · geometric volume ≈ ${formatNumber(integral.geometric)}`,
-              detail: integralDetail(integral.status, integral.cells),
-              tone: integralTone(integral.status),
-            })
-          }
-        } else if (definedCorners === 0) {
-          readouts.push({
-            id: construction.id,
-            kind: construction.kind,
-            text: 'This surface is undefined on the whole rectangle, so the volume is not drawn.',
-            tone: 'error',
-          })
-        } else {
-          readouts.push({
-            id: construction.id,
-            kind: construction.kind,
-            text: `∫∫(f − ${formatNumber(construction.reference)}) dA ≈ ${formatNumber(integral.signed)}`,
-            detail: 'There is no geometry budget left for this volume’s mesh.',
-            tone: 'warn',
-          })
+        const reference = construction.reference
+        const integral = integrateExpression(subtract(ast, { t: 'num', v: reference }), rect, context)
+        const samples = sampleField(ast, rect, n, context)
+        const notes = [integralDetail(integral.status, integral.cells)]
+        let geometryWarning = false
+        if (!samples) {
           budgetExceeded = true
+          geometryWarning = true
+          notes.push('The work budget ran out before the volume could be drawn.')
+        } else if (!isRenderCoordinate(reference)) {
+          geometryWarning = true
+          notes.push('The reference plane exceeds the drawing range, so no volume mesh is shown.')
+        } else {
+          const { values, outsideDrawingRange } = samples
+          const bottom = new Float64Array(values.length).fill(reference)
+          if (values.some(Number.isFinite)) {
+            if (roomFor(context, values.length * 2, n * n * 4)) {
+              const mesh = regionMesh(rect, n, values, bottom, true)
+              if (mesh.triangles > 0) {
+                objects.push({
+                  kind: 'surface',
+                  id: `con:${construction.id}:region`,
+                  positions: mesh.positions,
+                  indices: mesh.indices,
+                  style: { color, opacity: 0.45, wireframe: false },
+                  resolution: n,
+                })
+              } else {
+                geometryWarning = true
+                notes.push('Not enough neighboring points could be drawn to form a volume mesh.')
+              }
+            } else {
+              budgetExceeded = true
+              geometryWarning = true
+              notes.push('There is no drawing budget left for this volume’s mesh.')
+            }
+          } else if (integral.status !== 'undefined' && !outsideDrawingRange) {
+            geometryWarning = true
+            notes.push('None of the mesh sample points could be drawn.')
+          }
+          if (outsideDrawingRange) {
+            geometryWarning = true
+            notes.push('Surface heights outside the drawing range are not drawn.')
+          }
         }
+        // Remove only floating-point noise on a nearly cancelling signed sum.
+        const signed = Math.abs(integral.signed) <= 32 * Number.EPSILON * integral.geometric ? 0 : integral.signed
+        if (integral.status === 'ordinary' &&
+            integral.geometric - Math.abs(signed) > 1e-3 * integral.geometric) {
+          notes.push('Positive and negative parts cancel in the signed result, not in geometric volume.')
+        }
+        const hasEstimate = integral.status === 'ordinary' || integral.status === 'partial'
+        const referenceText = reference < 0 ? `(${formatNumber(reference)})` : formatNumber(reference)
+        const equation = `∫∫(f − ${referenceText}) dA`
+        readouts.push({
+          id: construction.id,
+          kind: construction.kind,
+          text: hasEstimate
+            ? `${equation} ≈ ${formatNumber(signed)} · geometric volume ≈ ${formatNumber(integral.geometric)}`
+            : `${equation}: no volume estimate`,
+          detail: notes.join(' '),
+          tone: geometryWarning && integral.status === 'ordinary' ? 'warn' : integralTone(integral.status),
+        })
       } else {
-        const values = sampleField(ast, rect, n, context)
-        if (!values) {
+        const samples = sampleField(ast, rect, n, context)
+        if (!samples) {
           budgetExceeded = true
           readouts.push({
             id: construction.id,
@@ -361,6 +388,7 @@ export function buildConstructionGeometry(
           })
           continue
         }
+        const { values } = samples
         if (roomFor(context, values.length, n * n * 2)) {
           const mesh = regionMesh(rect, n, values, null, false)
           if (mesh.triangles > 0) {
@@ -405,13 +433,10 @@ export function buildConstructionGeometry(
       }
       const rect = { x: construction.x, y: construction.y }
       const n = gridFor(context)
-      const firstField = fieldOf(firstAst, context.bindings)
-      const secondField = fieldOf(secondAst, context.bindings)
-      const difference = (x: number, y: number) => firstField(x, y) - secondField(x, y)
-      const integral = doubleIntegral(difference, rect, context.budget)
-      const firstValues = sampleField(firstAst, rect, n, context)
-      const secondValues = firstValues ? sampleField(secondAst, rect, n, context) : null
-      if (!firstValues || !secondValues) {
+      const integral = integrateExpression(subtract(firstAst, secondAst), rect, context)
+      const firstSamples = sampleField(firstAst, rect, n, context)
+      const secondSamples = firstSamples ? sampleField(secondAst, rect, n, context) : null
+      if (!firstSamples || !secondSamples) {
         budgetExceeded = true
         readouts.push({
           id: construction.id,
@@ -421,6 +446,9 @@ export function buildConstructionGeometry(
         })
         continue
       }
+      const { values: firstValues } = firstSamples
+      const { values: secondValues } = secondSamples
+      const outsideDrawingRange = firstSamples.outsideDrawingRange || secondSamples.outsideDrawingRange
       const top = new Float64Array(firstValues.length)
       const bottom = new Float64Array(firstValues.length)
       let definedCorners = 0
@@ -436,16 +464,7 @@ export function buildConstructionGeometry(
           bottom[index] = NaN
         }
       }
-      if (definedCorners === 0) {
-        readouts.push({
-          id: construction.id,
-          kind: construction.kind,
-          text: 'Both surfaces are undefined on this rectangle, so the region is not drawn.',
-          tone: 'error',
-        })
-        continue
-      }
-      if (roomFor(context, firstValues.length * 2, n * n * 4)) {
+      if (definedCorners > 0 && roomFor(context, firstValues.length * 2, n * n * 4)) {
         const mesh = regionMesh(rect, n, top, bottom, true)
         objects.push({
           kind: 'surface',
@@ -457,14 +476,20 @@ export function buildConstructionGeometry(
         })
       }
       const crossings = Math.abs(integral.signed - integral.geometric) > 1e-3 * Math.max(1, integral.geometric)
+      const hasEstimate = integral.status === 'ordinary' || integral.status === 'partial'
+      const detail = integralDetail(integral.status, integral.cells)
       readouts.push({
         id: construction.id,
         kind: construction.kind,
-        text: `∫∫ |f₁ − f₂| dA ≈ ${formatNumber(integral.geometric)}${crossings ? ` · signed ∫∫(f₁ − f₂) dA ≈ ${formatNumber(integral.signed)}` : ''}`,
-        detail: crossings
-          ? `${integralDetail(integral.status, integral.cells)} The surfaces exchange order on this rectangle, so the signed value cancels and the geometric volume is the valid size.`
-          : integralDetail(integral.status, integral.cells),
-        tone: integralTone(integral.status),
+        text: hasEstimate
+          ? `∫∫ |f₁ − f₂| dA ≈ ${formatNumber(integral.geometric)}${crossings ? ` · signed ∫∫(f₁ − f₂) dA ≈ ${formatNumber(integral.signed)}` : ''}`
+          : '∫∫ |f₁ − f₂| dA: no volume estimate',
+        detail: [
+          detail,
+          crossings && 'The surfaces exchange order on this rectangle, so the signed value cancels and the geometric volume is the valid size.',
+          outsideDrawingRange && 'Surface heights outside the drawing range are not drawn.',
+        ].filter(Boolean).join(' '),
+        tone: outsideDrawingRange && integral.status === 'ordinary' ? 'warn' : integralTone(integral.status),
       })
       continue
     }

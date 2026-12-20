@@ -647,8 +647,12 @@ Intersection searches between opposite orientations evaluate the composition res
 2D adaptive Simpson must meet tolerance even at its final recursion depth.
 Finite endpoint cusps can be smoothed by a bounded coordinate change. Both
 Cartesian orientations use the same kernel. In 3D, independent refinements
-must agree on both signed and absolute volume; two aliased grids are not proof.
-An unmet tolerance, a sampled undefined region, pole evidence, and numerical
-range overflow are different states. If an answer is unresolved, narrow the
-interval instead of relying on a misleading value. See
-[the numerical audit](audits/closure/m8-s8-technical-hardening.md).
+must agree on both signed and absolute volume, with independent point and
+expression-range cross-checks for missed features. These checks cannot prove a
+finite numerical estimate for every possible expression. The reference plane
+height is subtracted before either integration, using ascending x and y
+bounds. Unresolved sampling, an undefined region, pole evidence, numerical
+overflow, and the drawing range are distinct. If an answer is unresolved,
+narrow the interval instead of relying on a misleading value. See
+[the numerical audit](audits/closure/m8-s8-technical-hardening.md) and
+[the independent double-integral repair](audits/closure/m8-s9-repair-04-double-integrals.md).

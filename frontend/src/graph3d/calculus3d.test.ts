@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compileExpression, EvaluationBudget } from './evaluate.ts'
 import { evaluateIn } from '../graph/expr.ts'
+import { inspectBox } from '../graph/interval.ts'
 import {
   doubleIntegral,
   revolutionVolume,
@@ -106,8 +107,58 @@ describe('doubleIntegral', () => {
     expect(doubleIntegral(() => 1e308, { ...rect, x: { min: 0, max: 10 } }, budget()).status).toBe('range-exceeded')
   })
 
-  it('rejects a degenerate rectangle', () => {
-    const result = doubleIntegral(() => 1, { x: { min: 1, max: 1 }, y: { min: 0, max: 1 } }, budget())
+  it('vetoes two falsely agreeing grids when an independent centre witness sees a ridge', () => {
+    const rect = { x: { min: 0, max: 1 }, y: { min: 0, max: 1 } }
+    const result = doubleIntegral(x => 200 * Math.max(0, 1 - 200 * Math.abs(x - 0.5)), rect, budget())
+    expect(result.status).toBe('unresolved')
+    expect(result.converged).toBe(false)
+    expect(result.signed).toBeNaN()
+    expect(result.geometric).toBeNaN()
+    expect(result.evaluations).toBeLessThan(260_000)
+    const flat = doubleIntegral(() => 0, rect, budget())
+    expect(flat).toMatchObject({ status: 'ordinary', converged: true, signed: 0, geometric: 0 })
+    expect(flat.evaluations).toBeLessThan(7_000)
+  })
+
+  it('uses bounded expression evidence for an off-grid peak over a nonzero background', () => {
+    const rect = { x: { min: 0, max: 1 }, y: { min: 0, max: 1 } }
+    // Unit mass to displayed precision, plus a unit floor; a plateau at 1 on
+    // every early grid and the independent point lattice is not the correct 2.
+    const { ast } = compileExpression('1+1e12/pi*exp(-1e12*((x-.34321)^2+(y-.6213)^2))', 'surface')
+    const bounded = budget()
+    const result = doubleIntegral((x, y) => evaluateIn(ast, { x, y }, {}), rect, bounded, {
+      enclose: ({ x, y }) => inspectBox(ast, { x: [x.min, x.max], y: [y.min, y.max] }, {}).enclosure,
+    })
+    expect(result.status).toBe('unresolved')
+    expect(result.signed).toBeNaN()
+    expect(result.evaluations).toBeLessThan(bounded.limit)
+    expect(bounded.inspected).toBeLessThanOrEqual(64)
+  })
+
+  it('distinguishes mathematical overflow from a field without real values', () => {
+    const rect = { x: { min: 0, max: 1 }, y: { min: 0, max: 1 } }
+    const check = (expression: string) => {
+      const { ast } = compileExpression(expression, 'surface')
+      return doubleIntegral((x, y) => evaluateIn(ast, { x, y }, {}), rect, budget(), {
+        enclose: ({ x, y }) => inspectBox(ast, { x: [x.min, x.max], y: [y.min, y.max] }, {}).enclosure,
+      })
+    }
+    expect(check('exp(1000)').status).toBe('range-exceeded')
+    expect(check('sqrt(-1)').status).toBe('undefined')
+    expect(check('sqrt(1e-12-(x-.35321)^2-(y-.6313)^2)').status).toBe('unresolved')
+    const removable = check('(x-.5)/(x-.5)')
+    expect(removable.status).toBe('ordinary')
+    expect(removable.signed).toBeCloseTo(1, 7)
+    const sinc = check('sin(x-.5)/(x-.5)')
+    expect(sinc.status).toBe('ordinary')
+    expect(sinc.signed).toBeCloseTo(0.986214836086, 7)
+  })
+
+  it.each([
+    { min: 1, max: 1 },
+    { min: 1, max: 0 },
+  ])('rejects nonascending rectangle bounds %j', (x) => {
+    const result = doubleIntegral(() => 1, { x, y: { min: 0, max: 1 } }, budget())
     expect(result.status).toBe('undefined')
   })
 })

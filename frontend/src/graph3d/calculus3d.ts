@@ -36,6 +36,10 @@ export type Calculus3DStatus =
 
 const QUADRATURE_NODE_OFFSET = Math.sqrt(1 / 3) / 2
 const INTEGRAL_MAX_GRID = 130
+// The small independent lattice and AST checks are run only when the integration
+// grids would otherwise accept an answer. Keep both costs fixed across refinements.
+const FEATURE_BOXES = 8
+const FEATURE_STEPS = 17
 
 /**
  * Volume of revolution tolerance. The trapezoid rule in x converges like 1/n², so
@@ -55,7 +59,7 @@ export interface DoubleIntegralResult {
   /** ∫∫ |f| dA — the nonnegative geometric volume. */
   geometric: number
   status: Exclude<Calculus3DStatus, 'unsupported'>
-  /** Fraction of sampled cells where f was undefined. */
+  /** Fraction of quadrature nodes where f was undefined. */
   undefinedFraction: number
   cells: number
   evaluations: number
@@ -73,19 +77,27 @@ function isFinitePositiveRect(rect: Rectangle3): boolean {
   )
 }
 
+interface DoubleIntegralOptions {
+  start?: number
+  passes?: number
+  /** Optional real-field enclosure supplied by the product's compiled expression. */
+  enclose?: (rect: Rectangle3) => readonly [number, number] | null
+}
+
 /**
  * Composite two-point Gauss rules in each dimension. The independently sized
  * grid (n + 2) cannot share all the period aliases of the doubling grid. Both
  * sizes stay even, so common symmetric axis crossings are exact cell edges.
  * Compare signed AND absolute volumes, both grids, and the previous independent
- * grid. A fixed cap bounds the money spent; finite samples cannot prove that
- * every arbitrarily narrow, unsampled feature was found.
+ * grid. Independently placed point witnesses and optional expression enclosures
+ * can veto falsely flat sampling. They are safeguards, not a quadrature error
+ * bound or a proof that every arbitrarily narrow feature was found.
  */
 export function doubleIntegral(
   field: (x: number, y: number) => number,
   rect: Rectangle3,
   budget: EvaluationBudget,
-  options: { start?: number; passes?: number } = {},
+  options: DoubleIntegralOptions = {},
 ): DoubleIntegralResult {
   const defaultStart = GRAPH3D_LIMITS.constructionIntegralStart
   const requested = options.start ?? defaultStart
@@ -100,30 +112,134 @@ export function doubleIntegral(
   const width = rect.x.max - rect.x.min
   const height = rect.y.max - rect.y.min
   if (!Number.isFinite(width * height) || width * height === 0) return incomplete('range-exceeded')
-  type Pass = { signed: number; geometric: number; undefinedFraction: number; cells: number }
-  const grid = (n: number): Pass | null => {
+  const area = width * height
+  const emptyExtents = () => ({
+    lo: new Float64Array(FEATURE_BOXES ** 2).fill(Infinity),
+    hi: new Float64Array(FEATURE_BOXES ** 2).fill(-Infinity),
+  })
+  const featureIndex = (x: number, y: number) =>
+    Math.min(FEATURE_BOXES - 1, Math.floor(x * FEATURE_BOXES)) * FEATURE_BOXES +
+    Math.min(FEATURE_BOXES - 1, Math.floor(y * FEATURE_BOXES))
+  const recordExtent = (extents: ReturnType<typeof emptyExtents>, index: number, value: number) => {
+    extents.lo[index] = Math.min(extents.lo[index], value)
+    extents.hi[index] = Math.max(extents.hi[index], value)
+  }
+  type Pass = {
+    signed: number
+    geometric: number
+    undefinedFraction: number
+    cells: number
+    extents: ReturnType<typeof emptyExtents> | null
+  }
+  let rangeExceeded = false
+  const checkedEnclosure = (box: Rectangle3) => budget.inspect() ? options.enclose?.(box) : undefined
+  const sample = (x: number, y: number) => {
+    evaluations += 1
+    const value = field(x, y)
+    if (options.enclose && Math.abs(value) === Infinity) {
+      // A real finite expression can exceed IEEE representation (exp(1000)).
+      // An actual pole (division by zero) has no enclosure at that point.
+      const bounds = checkedEnclosure({ x: { min: x, max: x }, y: { min: y, max: y } })
+      rangeExceeded ||= bounds?.[0] === value && bounds?.[1] === value
+    }
+    return value
+  }
+  const grid = (n: number, trackFeatures = false): Pass | null => {
     const dx = width / n
     const dy = height / n
     const count = 4 * n * n
-    const weight = (dx * dy) / 4
+    const weight = area / count
+    if (weight === 0) { rangeExceeded = true; return null }
+    const extents = trackFeatures ? emptyExtents() : null
     let signed = 0
     let geometric = 0
     let missing = 0
-    for (let i = 0; i < n; i += 1) for (const ox of [-QUADRATURE_NODE_OFFSET, QUADRATURE_NODE_OFFSET]) {
-      const x = rect.x.min + (i + 0.5 + ox) * dx
-      for (let j = 0; j < n; j += 1) for (const oy of [-QUADRATURE_NODE_OFFSET, QUADRATURE_NODE_OFFSET]) {
+    const nodes = Array.from({ length: 2 * n }, (_, i) =>
+      Math.floor(i / 2) + 0.5 + (i % 2 ? QUADRATURE_NODE_OFFSET : -QUADRATURE_NODE_OFFSET))
+    const bins = extents && nodes.map(node => Math.floor(node * FEATURE_BOXES / n))
+    for (let i = 0; i < nodes.length; i += 1) {
+      const x = rect.x.min + nodes[i] * dx
+      for (let j = 0; j < nodes.length; j += 1) {
         if (!budget.spend()) return null
-        evaluations += 1
-        const value = field(x, rect.y.min + (j + 0.5 + oy) * dy)
+        const value = sample(x, rect.y.min + nodes[j] * dy)
+        if (rangeExceeded) return null
         if (!Number.isFinite(value)) { missing += 1; continue }
-        // Weight each value before adding it: intermediate unweighted totals
-        // must not overflow merely because a finite field is large.
+        if (extents && bins) recordExtent(extents, bins[i] * FEATURE_BOXES + bins[j], value)
+        // Weight every value before summing, leaving finite arithmetic separate
+        // from renderer limits and avoiding unweighted intermediate overflow.
         const term = value * weight
         signed += term
         geometric += Math.abs(term)
       }
     }
-    return { signed, geometric, cells: n * n, undefinedFraction: missing / count }
+    return { signed, geometric, cells: n * n, undefinedFraction: missing / count, extents }
+  }
+
+  let witnesses: ReturnType<typeof emptyExtents> | undefined
+  let enclosures: (readonly [number, number] | null | undefined)[] | undefined
+  const featuresResolved = (pass: Pass): boolean => {
+    if (!pass.extents) return false
+    if (!witnesses) {
+      witnesses = emptyExtents()
+      // Closed points on a different lattice, including the edges. These points
+      // do not enter the sum.
+      for (let i = 0; i <= FEATURE_STEPS; i += 1) for (let j = 0; j <= FEATURE_STEPS; j += 1) {
+        if (!budget.spend()) return false
+        const fx = i / FEATURE_STEPS
+        const fy = j / FEATURE_STEPS
+        const value = sample(rect.x.min + fx * width, rect.y.min + fy * height)
+        if (rangeExceeded) return false
+        if (Number.isFinite(value)) recordExtent(witnesses, featureIndex(fx, fy), value)
+      }
+      // Odd steps place the points at a different phase; add the exact centre
+      // explicitly as it is a common location for symmetric ridges or peaks.
+      if (!budget.spend()) return false
+      const center = sample(rect.x.min + width / 2, rect.y.min + height / 2)
+      if (rangeExceeded) return false
+      if (Number.isFinite(center)) recordExtent(witnesses, featureIndex(0.5, 0.5), center)
+    }
+    if (options.enclose && !enclosures) {
+      enclosures = []
+      const axis = (index: number, min: number, span: number) => ({
+        min: min + span * (index / FEATURE_BOXES),
+        max: min + span * ((index + 1) / FEATURE_BOXES),
+      })
+      for (let i = 0; i < FEATURE_BOXES; i += 1) for (let j = 0; j < FEATURE_BOXES; j += 1) {
+        enclosures.push(checkedEnclosure({ x: axis(i, rect.x.min, width), y: axis(j, rect.y.min, height) }))
+      }
+      if (budget.exceeded) return false
+    }
+
+    let possibleMissedContribution = 0
+    for (let index = 0; index < pass.extents.lo.length; index += 1) {
+      const lo = pass.extents.lo[index]
+      const hi = pass.extents.hi[index]
+      if (!Number.isFinite(lo) || !Number.isFinite(hi)) return false
+      // A bounded enclosure can warn about an off-grid peak even when every
+      // witness misses it. Ignore unbounded interval arithmetic here: it cannot
+      // by itself distinguish a removable gap from a genuine pole.
+      const bounded = enclosures?.[index]
+      const seen = Math.max(lo - witnesses.lo[index], witnesses.hi[index] - hi)
+      const enclosing = Math.max(
+        bounded && Number.isFinite(bounded[0]) ? lo - bounded[0] : 0,
+        bounded && Number.isFinite(bounded[1]) ? bounded[1] - hi : 0,
+      )
+      const localMagnitude = Math.max(Math.abs(lo), Math.abs(hi))
+      const threshold = Math.max(64 * Number.EPSILON * localMagnitude, 4 * (hi - lo))
+      // A point observation is stronger than interval arithmetic. Require
+      // an unusually large potential excursion from a bound alone: ordinary
+      // interval dependency also loosens bounds for correlated terms such as
+      // sin(x)/x near a removable gap.
+      const extra = Math.max(
+        seen > threshold ? seen : 0,
+        enclosing > Math.max(threshold, 4 * localMagnitude) ? enclosing : 0,
+      )
+      // A veto on poorly resolved features, not an assertion that all values
+      // actually attain a probe's extreme over the whole box.
+      possibleMissedContribution += extra * (area / FEATURE_BOXES ** 2)
+      if (possibleMissedContribution > GRAPH3D_LIMITS.constructionTolerance * pass.geometric) return false
+    }
+    return true
   }
   const stable = (a: Pass, b: Pass): boolean => {
     // Absolute tolerance at magnitude 1 hides tiny sampled tails of narrow
@@ -139,23 +255,34 @@ export function doubleIntegral(
   for (let pass = 0; pass <= passes; pass += 1) {
     const n = Math.min(INTEGRAL_MAX_GRID - 2, start * 2 ** pass)
     const coarse = grid(n)
-    const independent = coarse && grid(n + 2)
-    if (!coarse || !independent) return incomplete('unresolved', earlier?.cells, earlier?.undefinedFraction)
+    const independent = coarse && grid(n + 2, true)
+    if (!coarse || !independent) return incomplete(rangeExceeded ? 'range-exceeded' : 'unresolved', earlier?.cells, earlier?.undefinedFraction)
     if (![coarse.signed, coarse.geometric, independent.signed, independent.geometric].every(Number.isFinite)) {
       return incomplete('range-exceeded', independent.cells, independent.undefinedFraction)
     }
     if (coarse.undefinedFraction === 1 && independent.undefinedFraction === 1) {
-      return incomplete('undefined', independent.cells, 1)
+      // A compiled expression may still have a tiny real domain that these
+      // samples missed. Do not call it undefined if the AST allows real points.
+      const possibleDomain = options.enclose && checkedEnclosure(rect) !== null
+      if (!possibleDomain) return incomplete('undefined', independent.cells, 1)
     }
     if (earlier && stable(independent, coarse) && stable(independent, earlier)) {
-      return { ...independent, status: 'ordinary', evaluations, converged: true }
+      if (featuresResolved(independent)) {
+        const { signed, geometric, cells, undefinedFraction } = independent
+        return { signed, geometric, cells, undefinedFraction, status: 'ordinary', evaluations, converged: true }
+      }
+      if (rangeExceeded || budget.exceeded) return incomplete(rangeExceeded ? 'range-exceeded' : 'unresolved', independent.cells)
     }
     growth.push(independent.geometric)
     earlier = independent
     if (n === INTEGRAL_MAX_GRID - 2) break
   }
   if (!earlier) return incomplete('unresolved')
-  if (earlier.undefinedFraction > 0) return { ...earlier, status: 'partial', evaluations, converged: false }
+  if (earlier.undefinedFraction === 1) return incomplete('unresolved', earlier.cells, 1)
+  if (earlier.undefinedFraction > 0) {
+    const { signed, geometric, cells, undefinedFraction } = earlier
+    return { signed, geometric, cells, undefinedFraction, status: 'partial', evaluations, converged: false }
+  }
   // Repeated scale growth alone cannot distinguish a pole from an unresolved
   // peak. Require supporting local evidence of a nonintegrable boundary
   // singularity, not just a big finite value or disagreement of two estimates.

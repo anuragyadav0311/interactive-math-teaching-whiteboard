@@ -5,6 +5,7 @@ import { readFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Stack, apiRequest, FRONTEND_DIR, REPO_ROOT } from './lib/stack.mjs'
 import { runBoardMenuOverlap } from './s9-board-menu.mjs'
+import { runDoubleIntegralReadouts } from './s9-double-integral.mjs'
 const { chromium } = createRequire(join(FRONTEND_DIR, 'package.json'))('playwright')
 const stack = new Stack()
 let browser
@@ -406,6 +407,7 @@ try {
   assert.deepEqual(errors,[])
   console.log('PASS PDF download, expected JSON API errors, CSP-enforced assets with no policy violations')
   await Promise.all([historyHost.close(),historyPeer.close()])
+  await runDoubleIntegralReadouts({ stack, browser })
   await runBoardMenuOverlap({ stack, browser, evidence: evidence && join(evidence,'board-menu') })
 } finally {
   clearTimeout(watchdog)

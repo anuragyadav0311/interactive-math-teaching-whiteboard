@@ -332,6 +332,70 @@ describe('constructions (M8.U5.2)', () => {
     expect(built.constructionReadouts[0].tone).toBe('ok')
   })
 
+  const volumeOver = (expression: string, reference = 0, rect = unit) => buildScene(
+    withObject(surface({ expression, domain: unit }), [
+      { id: 'con_vol', kind: 'volume-under', surfaceId: 'obj_s1', ...rect, reference, visible: true },
+    ]),
+  )
+
+  it.each([
+    ['3', 2, '1', '1', false],
+    ['1', 2, '-1', '1', false],
+    ['2*x', 1, '0', '0.5', true],
+    ['2*y', 1, '0', '0.5', true],
+    ['-3', -2, '-1', '1', false],
+    ['2', 2, '0', '0', false],
+    ['x^2 + y^2', 0, '0.66667', '0.66667', false],
+    ['sin(48*pi*x)^2', 0, '0.5', '0.5', false],
+  ] as const)('calculates %s against z=%s before reporting signed and geometric values', (
+    expression, reference, signed, geometric, cancellation,
+  ) => {
+    const built = volumeOver(expression, reference)
+    const readout = built.constructionReadouts[0]
+    const z = reference < 0 ? `(${reference})` : reference
+    expect(readout).toMatchObject({
+      tone: 'ok', text: `∫∫(f − ${z}) dA ≈ ${signed} · geometric volume ≈ ${geometric}`,
+    })
+    expect(readout.detail?.includes('cancel')).toBe(cancellation)
+    expect(built.scene.objects.some(object => object.id === 'con:con_vol:region')).toBe(true)
+  })
+
+  it.each([
+    '200*(1-200*abs(x-.5)+abs(1-200*abs(x-.5)))/2',
+    'sqrt(16000000/pi)*exp(-16000000*(x-.5)^2)',
+    '1+1e12/pi*exp(-1e12*((x-.34321)^2+(y-.6213)^2))',
+  ])('does not display a false numeric estimate for the narrow peak %s', expression => {
+    const readout = volumeOver(expression).constructionReadouts[0]
+    expect(readout).toMatchObject({ tone: 'warn', text: expect.stringContaining('no volume estimate') })
+    expect(readout.detail).toMatch(/insufficient resolution/i)
+  })
+
+  it.each([
+    ['999999999', '1.000e+9', true],
+    ['1000000000', '1.000e+9', true],
+    ['1000000001', '1.000e+9', false],
+    ['-1000000001', '-1.000e+9', false],
+    ['2000000000', '2.000e+9', false],
+    ['-2000000000', '-2.000e+9', false],
+  ] as const)('keeps the finite value %s separate from the renderer coordinate cap', (input, expected, canDraw) => {
+    const built = volumeOver(input)
+    const readout = built.constructionReadouts[0]
+    expect(readout.text).toContain(`dA ≈ ${expected} · geometric volume`)
+    expect(readout.detail?.includes('outside the drawing range')).toBe(!canDraw)
+    expect(built.scene.objects.some(object => object.id === 'con:con_vol:region')).toBe(canDraw)
+  })
+
+  it('reports actual undefined, numerical overflow and invalid bounds separately', () => {
+    expect(volumeOver('sqrt(-1)').constructionReadouts[0]).toMatchObject({
+      tone: 'error', detail: expect.stringContaining('undefined'),
+    })
+    expect(volumeOver('exp(1000)').constructionReadouts[0]).toMatchObject({
+      tone: 'warn', detail: expect.stringContaining('numerical range'),
+    })
+    expect(volumeOver('3', 2, { ...unit, y: { min: 1, max: 0 } }).constructionReadouts[0])
+      .toMatchObject({ tone: 'warn', text: expect.stringContaining('lower bound') })
+  })
+
   it('measures the region between z=2 and z=1 over the unit square as 1', () => {
     const spec = definition(
       [
@@ -355,6 +419,21 @@ describe('constructions (M8.U5.2)', () => {
     const built = buildScene(spec)
     expect(built.constructionReadouts[0].text).toContain('≈ 1')
     expect(built.constructionReadouts[0].tone).toBe('ok')
+  })
+
+  it('measures the difference of two finite off-scale surfaces without emitting their mesh', () => {
+    const built = buildScene(definition([
+      surface({ id: 'obj_s1', expression: '2000000004', domain: unit }),
+      surface({ id: 'obj_s2', expression: '2000000000', domain: unit }),
+    ], { constructions: [
+      { id: 'con_between', kind: 'volume-between', surfaceId: 'obj_s1',
+        compareSurfaceId: 'obj_s2', ...unit, visible: true },
+    ] }))
+    expect(built.constructionReadouts[0]).toMatchObject({
+      text: '∫∫ |f₁ − f₂| dA ≈ 4', tone: 'warn',
+      detail: expect.stringContaining('outside the drawing range'),
+    })
+    expect(built.scene.objects.some(object => object.id === 'con:con_between:between')).toBe(false)
   })
 
   it('sweeps y=x over [0,1] about the x-axis into a solid of volume pi/3', () => {
