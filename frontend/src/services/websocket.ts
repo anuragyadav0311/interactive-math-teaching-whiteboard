@@ -647,7 +647,6 @@ export class ClassroomWebSocketClient {
       operationId?: string
       mode?: 'merge' | 'replace'
       kind?: 'edit' | 'reconnect' | 'restore'
-      retransmit?: boolean
       changedElementIds?: string[]
     },
   ): boolean {

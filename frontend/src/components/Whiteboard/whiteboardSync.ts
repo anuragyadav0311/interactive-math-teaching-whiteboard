@@ -38,7 +38,6 @@ export interface BoardMutationMeta {
   baseRevision: number
   mode?: 'merge' | 'replace'
   kind?: 'edit' | 'reconnect' | 'restore'
-  retransmit?: boolean
   /** Element ids this client deliberately changed since its accepted scene. */
   changedElementIds?: string[]
 }
@@ -83,6 +82,8 @@ export interface BoardAckOutcome {
 }
 
 type EmitMutation = (elements: SceneElements, meta: BoardMutationMeta) => void
+const BOARD_EDIT_INTERVAL_MS = 60
+const BOARD_ACK_RETRY_MS = 2000
 
 function newOperationId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -314,9 +315,11 @@ export class WhiteboardSyncController {
     return this.acceptedFingerprintCache ??= sceneFingerprint(this.accepted)
   }
   private pendingTimer: number | null = null
+  private pendingIntervalMs = BOARD_EDIT_INTERVAL_MS
   private pendingElements: SceneElements | null = null
   private pendingEmit: EmitMutation | null = null
   private inflight: BoardMutation | null = null
+  private ackRetryTimer: number | null = null
   private conflict: BoardSyncConflict | null = null
   private lastEmit: EmitMutation | null = null
   /**
@@ -642,6 +645,7 @@ export class WhiteboardSyncController {
     }
     this.pendingElements = null
     this.pendingEmit = null
+    this.clearAckRetry()
     this.inflight = null
     this.conflict = null
     this.locallyMutatedIds.clear()
@@ -669,7 +673,7 @@ export class WhiteboardSyncController {
     elements: SceneElements,
     canWrite: boolean,
     onEmit: (elementsToSend: SceneElements, meta: BoardMutationMeta) => void,
-    throttleMs = 60,
+    throttleMs = BOARD_EDIT_INTERVAL_MS,
   ): void {
     if (!canWrite) return
     // Ignore the echo of writeScene's own updateScene, but not a genuine local
@@ -698,23 +702,33 @@ export class WhiteboardSyncController {
 
     this.pendingElements = cloneElements(elements)
     this.pendingEmit = onEmit
+    this.pendingIntervalMs = throttleMs
     this.lastEmit = onEmit
-    if (this.pendingTimer !== null) return
-    if (this.inflight !== null) return
-    this.pendingTimer = window.setTimeout(() => {
-      this.pendingTimer = null
-      this.flushPending()
-    }, throttleMs)
+    this.schedulePendingFlush()
   }
 
-  private flushPending(): void {
+  private schedulePendingFlush(api?: ExcalidrawImperativeAPI | null): void {
+    if (this.pendingTimer !== null || this.inflight !== null || this.conflict !== null) return
+    this.pendingTimer = window.setTimeout(() => {
+      this.pendingTimer = null
+      this.flushPending(api)
+    }, this.pendingIntervalMs)
+  }
+
+  private flushPending(api?: ExcalidrawImperativeAPI | null): void {
     if (this.inflight !== null || this.conflict !== null) return
     const rawLatest = this.pendingElements
     const emit = this.pendingEmit ?? this.lastEmit
     if (!rawLatest || !emit) return
     this.pendingElements = null
     const latest = this.rebaseLocalOverAccepted(rawLatest)
-    if (sceneFingerprint(latest) === this.getAcceptedFingerprint()) return
+    if (sceneFingerprint(latest) === this.getAcceptedFingerprint()) {
+      if (api && sceneFingerprint(api.getSceneElementsIncludingDeleted()) !== this.getAcceptedFingerprint()) {
+        this.writeScene(api, cloneElements(this.acceptedElements))
+        this.pruneLocallyMutated(this.acceptedElements)
+      }
+      return
+    }
     this.emitMutation(latest, emit, {
       operationId: newOperationId(),
       baseRevision: Math.max(this.lastAcceptedRevision, 0),
@@ -776,14 +790,36 @@ export class WhiteboardSyncController {
     }
     this.inflight = mutation
     this.lastEmit = emit
-    emit(snapshot, {
-      operationId: meta.operationId,
-      baseRevision: meta.baseRevision,
-      mode: meta.mode,
-      kind: meta.kind,
-      changedElementIds,
-    })
+    this.armAckRetry(mutation, emit)
+    this.sendMutation(mutation, emit)
     return mutation
+  }
+
+  private sendMutation(mutation: BoardMutation, emit: EmitMutation, kind = mutation.kind): void {
+    emit(mutation.elements, {
+      operationId: mutation.operationId,
+      baseRevision: mutation.baseRevision,
+      mode: mutation.mode,
+      kind,
+      changedElementIds: mutation.changedElementIds,
+    })
+  }
+
+  private clearAckRetry(): void {
+    if (this.ackRetryTimer === null) return
+    window.clearTimeout(this.ackRetryTimer)
+    this.ackRetryTimer = null
+  }
+
+  private armAckRetry(mutation: BoardMutation, emit: EmitMutation): void {
+    this.clearAckRetry()
+    if (mutation.mode !== 'merge') return
+    // A frame discarded before the server reads its operation id has no
+    // matching response. Retry once with the same id so queued edits can drain.
+    this.ackRetryTimer = window.setTimeout(() => {
+      this.ackRetryTimer = null
+      if (this.inflight === mutation) this.sendMutation(mutation, emit)
+    }, BOARD_ACK_RETRY_MS)
   }
 
   /**
@@ -796,14 +832,8 @@ export class WhiteboardSyncController {
     if (!send) return false
     if (this.inflight) {
       const mutation = this.inflight
-      send(mutation.elements, {
-        operationId: mutation.operationId,
-        baseRevision: mutation.baseRevision,
-        mode: mutation.mode,
-        kind: mutation.kind === 'edit' ? 'reconnect' : mutation.kind,
-        retransmit: true,
-        changedElementIds: mutation.changedElementIds,
-      })
+      this.armAckRetry(mutation, send)
+      this.sendMutation(mutation, send, mutation.kind === 'edit' ? 'reconnect' : mutation.kind)
       return true
     }
     if (this.pendingElements) {
@@ -839,6 +869,7 @@ export class WhiteboardSyncController {
       // A late ack for an already settled operation: harmless, never re-applied.
       return { matched: false, applied: false, duplicate: true, conflict: this.conflict }
     }
+    this.clearAckRetry()
     const operation = this.inflight
     const revision = payload.boardRevision ?? payload.version
     const serverElements = snapshotScene(payload.elements ?? [])
@@ -896,28 +927,11 @@ export class WhiteboardSyncController {
           : serverElements,
     )
 
-    // Changes made while the ack was outstanding are sent next, with the new
-    // base revision and a fresh operation id.
-    const queued = this.pendingElements
-    this.pendingElements = null
-    const send = emit ?? this.lastEmit
-    if (queued && send && this.conflict === null) {
-      const latest = this.rebaseLocalOverAccepted(queued)
-      if (sceneFingerprint(latest) !== this.getAcceptedFingerprint()) {
-        this.emitMutation(latest, send, {
-          operationId: newOperationId(),
-          baseRevision: Math.max(this.lastAcceptedRevision, 0),
-          mode: 'merge',
-          kind: 'edit',
-        })
-      } else if (
-        api &&
-        sceneFingerprint(api.getSceneElementsIncludingDeleted()) !==
-          this.getAcceptedFingerprint()
-      ) {
-        this.writeScene(api, cloneElements(this.acceptedElements))
-        this.pruneLocallyMutated(this.acceptedElements)
-      }
+    // A quick acknowledgement must not bypass the send interval. Keep
+    // collecting points and send the latest frame against the new revision.
+    if (this.pendingElements !== null) {
+      this.pendingEmit = emit ?? this.pendingEmit
+      this.schedulePendingFlush(api)
     }
     return { matched: true, applied: true, duplicate, conflict: null }
   }
@@ -938,6 +952,7 @@ export class WhiteboardSyncController {
     }
     const operation = this.inflight
     if (!operation) return this.conflict
+    this.clearAckRetry()
     this.inflight = null
     if (boardRevision !== undefined && boardRevision >= 0) {
       this.lastAcceptedRevision = Math.max(this.lastAcceptedRevision, boardRevision)
@@ -1044,6 +1059,7 @@ export class WhiteboardSyncController {
       this.pendingTimer = null
     }
     this.pendingElements = null
+    this.clearAckRetry()
     this.inflight = null
     this.conflict = null
     this.locallyMutatedIds.clear()
@@ -1056,6 +1072,7 @@ export class WhiteboardSyncController {
     }
     this.pendingElements = null
     this.pendingEmit = null
+    this.clearAckRetry()
     this.inflight = null
     this.conflict = null
     this.lastEmit = null

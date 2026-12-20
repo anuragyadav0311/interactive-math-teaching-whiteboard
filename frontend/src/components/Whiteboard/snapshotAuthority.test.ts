@@ -33,6 +33,8 @@ import {
   changedElementIdsSince,
   elementFingerprint,
   sceneFingerprint,
+  type BoardMutationMeta,
+  type SceneElements,
 } from './whiteboardSync.ts'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 
@@ -325,6 +327,69 @@ describe('WhiteboardSyncController acknowledgement contract', () => {
     const pending = controller.getPendingMutation()
     expect(pending?.operationId).toBe(emitted[0])
     expect(pending?.baseRevision).toBe(0)
+  })
+
+  it('coalesces intermediate pen points even when the previous frame is acknowledged quickly', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emit = vi.fn<(elements: SceneElements, meta: BoardMutationMeta) => void>()
+    const stroke = (version: number) => ({
+      ...boardElement('stroke', version),
+      type: 'freedraw',
+      points: Array.from({ length: version }, (_, point) => [point, point]),
+    })
+
+    controller.scheduleLocalBroadcast([stroke(1)], true, emit)
+    vi.advanceTimersByTime(60)
+    const [, firstOperation] = emit.mock.calls[0]
+    controller.scheduleLocalBroadcast([stroke(2)], true, emit)
+    controller.handleBoardAck(null, {
+      operationId: firstOperation.operationId,
+      boardRevision: 1,
+      elements: [stroke(1)],
+    })
+    vi.advanceTimersByTime(20)
+    controller.scheduleLocalBroadcast([stroke(3)], true, emit)
+    vi.advanceTimersByTime(39)
+    expect(emit).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit.mock.calls[1][0]).toEqual([stroke(3)])
+  })
+
+  it('retries a missing acknowledgement and then sends the queued erasure', () => {
+    vi.useFakeTimers()
+    const controller = new WhiteboardSyncController()
+    const emit = vi.fn<(elements: SceneElements, meta: BoardMutationMeta) => void>()
+    const stroke = { ...boardElement('stroke', 1), type: 'freedraw', points: [[0, 0], [10, 10]] }
+    const erased = { ...stroke, isDeleted: true, version: 2, versionNonce: 20 }
+
+    controller.scheduleLocalBroadcast([stroke], true, emit)
+    vi.advanceTimersByTime(60)
+    const [, original] = emit.mock.calls[0]
+    controller.scheduleLocalBroadcast([erased], true, emit)
+    const { api } = fakeApi([erased])
+    vi.advanceTimersByTime(2000)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit.mock.calls[1][0]).toEqual([stroke])
+    expect(emit.mock.calls[1][1]).toEqual(original)
+    controller.handleBoardAck(api, {
+      operationId: original.operationId,
+      boardRevision: 1,
+      elements: [stroke],
+    })
+    vi.advanceTimersByTime(60)
+    expect(emit).toHaveBeenCalledTimes(3)
+    const [elements, deletion] = emit.mock.calls[2]
+    expect(elements).toEqual([erased])
+    expect(deletion.operationId).not.toBe(original.operationId)
+    controller.handleBoardAck(api, {
+      operationId: deletion.operationId,
+      boardRevision: 2,
+      elements: [erased],
+    })
+    vi.advanceTimersByTime(2000)
+    expect(emit).toHaveBeenCalledTimes(3)
   })
 
   it('retransmits the same operation id after reconnect, then accepts on ack', () => {
