@@ -24,10 +24,8 @@ export function DashboardPage() {
   const [reload, setReload] = useState(0)
 
   const reloadRooms = () => {
-    void refreshRooms().then(
-      () => { setRoomsStatus('ready') },
-      () => { setRoomsStatus('error') },
-    )
+    setRoomsStatus('loading')
+    setReload((value) => value + 1)
   }
 
   useEffect(() => {
@@ -128,25 +126,28 @@ export function DashboardPage() {
               {section === 'boards' ? <SavedLessonsPanel query={query}
                 onDuplicate={() => reloadRooms()} />
                 : <section aria-label="Recent rooms">
-                  {roomsStatus === 'loading' ? <p className="product-state" role="status">Loading rooms…</p>
-                    : roomsStatus === 'error' ? <div className="product-state">
-                      <p role="alert">Could not load your rooms.</p>
-                      <button type="button" className="btn btn-secondary"
-                        onClick={() => { setRoomsStatus('loading'); setReload((value) => value + 1) }}>Retry</button>
-                    </div> : filteredRooms.length === 0 ? <div className="product-state">
+                  {roomsStatus === 'loading' ? <p className="product-state" role="status">
+                    {rooms.length ? 'Refreshing rooms…' : 'Loading rooms…'}
+                  </p> : null}
+                  {roomsStatus === 'error' ? <div className="product-state">
+                    <p role="alert">Could not load your rooms.</p>
+                    {rooms.length ? <p className="muted-copy">Showing the last loaded rooms.</p> : null}
+                    <button type="button" className="btn btn-secondary" onClick={reloadRooms}>Retry</button>
+                  </div> : null}
+                  {filteredRooms.length === 0 && (roomsStatus === 'ready' || rooms.length > 0) ? <div className="product-state">
                       <h2>{rooms.length === 0 ? 'No rooms yet' : 'No matching rooms'}</h2>
                       {rooms.length === 0
                         ? <p className="muted-copy">Create a room or join with an invitation link.</p>
                         : <button type="button" className="btn btn-secondary"
                           onClick={() => { setSearchQuery(''); setRoomFilter('all') }}>Clear filters</button>}
-                    </div> : <ul className="product-list">
+                    </div> : filteredRooms.length > 0 ? <ul className="product-list">
                       {filteredRooms.map((room) => <RoomCard key={room.roomCode} room={room}
                         viewerId={currentUser.id}
                         onShare={() => { setNotice(''); setShareRoomCode(room.roomCode) }}
                         onAccess={() => { setNotice(''); setAccessRoomCode(room.roomCode) }}
                         onEnd={() => { setNotice(''); setEndRoomCode(room.roomCode) }}
                         onDelete={() => { setNotice(''); setDeleteRoomCode(room.roomCode) }} />)}
-                    </ul>}
+                    </ul> : null}
                 </section>}
             </section>
           </>}

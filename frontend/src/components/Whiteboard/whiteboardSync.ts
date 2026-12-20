@@ -593,6 +593,17 @@ export class WhiteboardSyncController {
     this.writeScene(api, elements)
   }
 
+  /** Reset counters from a correlated recovery receipt without repainting over local work. */
+  adoptRecoveredSnapshot(elements: readonly unknown[], revision: number, epoch?: string): void {
+    if (!epoch || !Number.isInteger(revision) || revision < 0) return
+    if (this.lastEpoch === epoch && this.lastAcceptedRevision > revision) return
+    this.lastEpoch = epoch
+    this.lastAcceptedRevision = revision
+    this.lastAppliedServerVersion = revision
+    this.lastSeenSnapshotRevision = revision
+    this.acceptedElements = cloneElements(snapshotScene(elements))
+  }
+
   /** True while a remote scene is being written into the board. */
   get isApplyingRemoteNow(): boolean {
     return this.isApplyingRemote

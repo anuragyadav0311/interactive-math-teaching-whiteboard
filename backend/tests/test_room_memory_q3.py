@@ -10,6 +10,8 @@ from __future__ import annotations
 import asyncio
 import time
 
+import pytest
+
 from app.websocket.manager import RoomConnectionManager
 
 
@@ -108,6 +110,47 @@ def test_eviction_requires_a_durable_copy_matching_the_live_board() -> None:
         assert manager.get_snapshot("room-3") == ([], 0)
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("layer", ["equations", "graphs", "annotations"])
+def test_eviction_requires_unsaved_math_layers_to_be_durable(layer: str) -> None:
+    async def scenario() -> None:
+        manager = RoomConnectionManager()
+        room_id = "abandoned-math"
+        socket = FakeSocket()
+        native = [{"id": "drawing"}]
+        earlier = {"id": "math", "label": "saved"}
+        latest = {"id": "math", "label": "not saved yet"}
+        await manager.connect(room_id, "writer", socket)
+        manager.update_snapshot(room_id, native)
+        update = {
+            "equations": lambda value: manager.add_equation(room_id, value),
+            "graphs": lambda value: manager.put_graph(room_id, value, created=False),
+            "annotations": lambda value: manager.add_graph_annotation(room_id, value),
+        }[layer]
+        update(earlier)
+        manager.record_durable_board(room_id, native, **{layer: [earlier]})
+
+        update(latest)
+        manager.disconnect(room_id, "writer", socket)
+        clock = time.monotonic()
+        assert manager.evict_abandoned_rooms(now=clock + 10_000, ttl=1) == []
+        manager.record_durable_board(room_id, native, **{layer: [latest]})
+        assert manager.evict_abandoned_rooms(now=clock + 20_000, ttl=1) == [room_id]
+
+    asyncio.run(scenario())
+
+
+def test_later_incomplete_save_removes_eviction_receipt() -> None:
+    manager = RoomConnectionManager()
+    drawing = [{"id": "image", "fileId": "stored-image"}]
+    manager.update_snapshot("with-image", drawing)
+    manager.record_durable_board("with-image", drawing, revision=1)
+    assert manager.room_can_be_evicted("with-image")
+    manager.record_durable_board("with-image", drawing, revision=2, complete=False)
+    manager.record_durable_board("with-image", drawing, revision=1)
+    assert not manager.room_can_be_evicted("with-image")
+
 
 
 def test_active_room_and_reconnecting_writer_are_never_evicted() -> None:

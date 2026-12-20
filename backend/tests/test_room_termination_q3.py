@@ -349,3 +349,36 @@ def test_explicit_discard_ends_without_overwriting_last_saved_revision(client: T
     saved = client.get(f"/rooms/{code}/lesson", headers=owner_headers).json()
     assert saved["revision"] == 1
     assert [el["id"] for el in saved["elements"]] == ["kept"]
+
+def test_end_without_first_save_requires_consent_for_live_drawing(client: TestClient) -> None:
+    owner, room, _, _ = _setup(client, "first-live")
+    code = room["room_code"]
+    token = owner["access_token"]
+    headers = auth_headers(token)
+    with room_socket(client, code, token) as ws:
+        receive_until_type(ws, "BOARD_SNAPSHOT")
+        ws.send_json({
+            "type": "BOARD_UPDATE",
+            "roomId": code,
+            "payload": {"elements": [_rect("first-drawing")], "operationId": "first-work",
+                        "baseRevision": 0},
+        })
+        assert receive_until_type(ws, "BOARD_ACK")["payload"]["applied"]
+        assert client.get(f"/rooms/{code}/lesson", headers=headers).status_code == 404
+        prepared = client.post(f"/rooms/{code}/end/prepare", headers=headers)
+        assert prepared.json()["status"] == "ENDING"
+        no_consent = client.post(f"/rooms/{code}/end/confirm", headers=headers, json={})
+        assert no_consent.status_code == 409, no_consent.text
+        assert no_consent.json()["detail"]["code"] == "UNSAVED_WORK"
+        cancelled = client.post(f"/rooms/{code}/end/cancel", headers=headers)
+        assert cancelled.json()["status"] == "ACTIVE"
+        ws.send_json({"type": "BOARD_REQUEST", "roomId": code, "payload": {}})
+        snapshot = receive_until_type(ws, "BOARD_SNAPSHOT")
+        assert [element["id"] for element in snapshot["payload"]["elements"]] == ["first-drawing"]
+
+    prepared = client.post(f"/rooms/{code}/end/prepare", headers=headers)
+    assert prepared.json()["status"] == "ENDING"
+    discarded = client.post(
+        f"/rooms/{code}/end/confirm", headers=headers, json={"discard_unsaved": True},
+    )
+    assert discarded.json()["status"] == "ENDED"

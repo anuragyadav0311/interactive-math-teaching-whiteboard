@@ -33,7 +33,7 @@ const LazyClassroom = lazy(async () => {
 })
 
 function AppRoutes({ route }: { route: ReturnType<typeof useRouter> }) {
-  const { getRoomByCode } = useClassroom()
+  const { getRoomByCode, currentUser } = useClassroom()
 
   const activeClassroomTitle =
     route.name === 'classroom'
@@ -64,7 +64,7 @@ function AppRoutes({ route }: { route: ReturnType<typeof useRouter> }) {
     return (
       <>
         <SkipLink />
-        <DashboardPage />
+        <DashboardPage key={currentUser.id} />
       </>
     )
   }

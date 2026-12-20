@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+from threading import Lock
 import time
 from typing import Any
 
@@ -79,11 +80,11 @@ class RoomConnectionManager:
         self._close_timeout = (
             close_timeout if close_timeout is not None else DEFAULT_CLOSE_TIMEOUT_SECONDS
         )
-        # Durable-recovery bookkeeping (B-11/B-12): room_id -> canonical board
-        # signature of the last accepted lesson save, room_id -> monotonic instant
-        # the room became empty, and the sweep task that evicts abandoned rooms
-        # only when that signature matches the live board.
-        self._durable_board_signatures: dict[str, str] = {}
+        # Durable-recovery bookkeeping: the latest persisted lesson revision
+        # and its full scene fingerprint (None if files are missing). REST saves
+        # can finish out of order on different worker threads.
+        self._durable_boards: dict[str, tuple[int, str | None]] = {}
+        self._durable_boards_lock = Lock()
         self._abandoned_since: dict[str, float] = {}
         self._sweep_task: asyncio.Task | None = None
         self.idle_eviction_ttl = DEFAULT_IDLE_EVICTION_TTL_SECONDS
@@ -292,40 +293,69 @@ class RoomConnectionManager:
         return self._closed_rooms.get(room_id)
 
     @staticmethod
-    def board_signature(elements: list[dict[str, Any]]) -> str:
+    def _scene_fingerprint(
+        elements: list[dict[str, Any]],
+        equations: list[dict[str, Any]],
+        graphs: list[dict[str, Any]],
+        annotations: list[dict[str, Any]],
+    ) -> str:
         canonical = json.dumps(
-            elements, sort_keys=True, separators=(",", ":"), default=str
+            [elements, equations, graphs, annotations],
+            sort_keys=True, separators=(",", ":"), allow_nan=False,
         )
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
-    def record_durable_board(self, room_id: str, elements: list[dict[str, Any]]) -> str:
-        signature = self.board_signature(elements)
-        self._durable_board_signatures[room_id] = signature
-        return signature
+    def record_durable_board(
+        self,
+        room_id: str,
+        elements: list[dict[str, Any]],
+        *,
+        equations: list[dict[str, Any]] | None = None,
+        graphs: list[dict[str, Any]] | None = None,
+        annotations: list[dict[str, Any]] | None = None,
+        revision: int = 0,
+        complete: bool = True,
+    ) -> None:
+        signature = (
+            self._scene_fingerprint(elements, equations or [], graphs or [], annotations or [])
+            if complete else None
+        )
+        with self._durable_boards_lock:
+            current = self._durable_boards.get(room_id)
+            if current is None or current[0] <= revision:
+                self._durable_boards[room_id] = (revision, signature)
 
     def durable_board_signature(self, room_id: str) -> str | None:
-        return self._durable_board_signatures.get(room_id)
+        with self._durable_boards_lock:
+            receipt = self._durable_boards.get(room_id)
+            return receipt[1] if receipt is not None else None
+
+    def has_live_work(self, room_id: str) -> bool:
+        """Is there substantive work outside the durable store? Ignore transient marks."""
+        return bool(
+            any(not element.get("isDeleted") for element in self._snapshots.get(room_id, []))
+            or self._equations.get(room_id)
+            or self._graphs.get(room_id)
+            or self._graph_annotations.get(room_id)
+        )
 
     def room_can_be_evicted(self, room_id: str) -> bool:
-        """True only when dropping the room's live state cannot lose work.
-
-        The room must be empty, and either its live board matches the last
-        durably accepted lesson or the room never held any content worth
-        recovering. A room whose live board is ahead of the durable copy, or
-        that has no durable copy at all and holds content, stays resident.
-        """
+        """Drop an empty room only if its entire scene is recoverable."""
         if self._rooms.get(room_id) or self._waiting.get(room_id):
             return False
-        live = self._snapshots.get(room_id) or []
-        durable = self._durable_board_signatures.get(room_id)
-        if durable is None:
-            return not (
-                live
-                or self._equations.get(room_id)
-                or self._graphs.get(room_id)
-                or self._graph_annotations.get(room_id)
-            )
-        return durable == self.board_signature(live)
+        layers = (
+            self._snapshots.get(room_id) or [],
+            self._equations.get(room_id) or [],
+            self._graphs.get(room_id) or [],
+            self._graph_annotations.get(room_id) or [],
+        )
+        with self._durable_boards_lock:
+            receipt = self._durable_boards.get(room_id)
+        if receipt is None:
+            return not any(layers)
+        # If a newer save has missing attachment bytes, an older matching copy
+        # can no longer prove the live state is recoverable.
+        return receipt[1] is not None and receipt[1] == self._scene_fingerprint(*layers)
 
     def evict_abandoned_rooms(
         self, *, now: float | None = None, ttl: float | None = None
@@ -939,7 +969,8 @@ class RoomConnectionManager:
         self._hands.pop(room_id, None)
         # Mirrors a restart exactly, including the lifecycle memory and the
         # recovery bookkeeping: nothing in-process survives ``clear_room``.
-        self._durable_board_signatures.pop(room_id, None)
+        with self._durable_boards_lock:
+            self._durable_boards.pop(room_id, None)
         self._abandoned_since.pop(room_id, None)
         self._closed_rooms.pop(room_id, None)
 

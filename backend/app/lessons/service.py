@@ -29,6 +29,7 @@ from app.graphs.validate import (
     utc_now_iso,
     validate_graph_collection,
 )
+from app.rooms import lifecycle as room_lifecycle
 from app.lessons import files as lesson_files
 from app.lessons.schemas import (
     ANNOTATIONS_SCHEMA_VERSION,
@@ -394,8 +395,11 @@ def save_lesson(
             raise _stale_conflict(existing.revision if existing is not None else 0)
         db.refresh(created)
         created.missing_file_ids = missing  # type: ignore[attr-defined]
-        if not missing:
-            room_manager.record_durable_board(room.id, board_items)
+        room_manager.record_durable_board(
+            room.id, board_items, equations=_json_list(equations_json),
+            graphs=_json_list(graphs_json), annotations=_json_list(annotations_json),
+            revision=1, complete=not missing,
+        )
         return created
 
     values: dict[str, Any] = {
@@ -444,13 +448,59 @@ def save_lesson(
     refreshed = load_lesson(db, room.id)
     assert refreshed is not None
     refreshed.missing_file_ids = missing  # type: ignore[attr-defined]
-    if not missing:
-        # The durable copy now matches this board exactly: record the signature
-        # so the room's live state may be evicted when abandoned (B-12). An
-        # incomplete save deliberately leaves no signature, keeping the live
-        # work resident until the missing files are settled.
-        room_manager.record_durable_board(room.id, board_items)
+    # Use the exact committed values (including fields a legacy writer did
+    # not replace), not the current live layer or a refreshed later revision.
+    room_manager.record_durable_board(
+        room.id, board_items, equations=_json_list(equations_json),
+        graphs=_json_list(values["graphs_json"]),
+        annotations=_json_list(values["graph_annotations_json"]),
+        revision=payload.base_revision + 1, complete=not missing,
+    )
     return refreshed
+
+
+def clear_lesson_content(db: Session, room_id: str, owner_id: str) -> int | None:
+    """Commit an owner-confirmed clear before any live client sees success.
+
+    The row lock serialises with session ending; the new lesson revision rejects
+    stale saves captured before the clear. Keep identity, title, notes and schema.
+    Even a never-saved room needs a revision boundary against its first autosave.
+    """
+    mutable_room = db.execute(
+        update(Room)
+        .where(Room.id == room_id, Room.owner_id == owner_id,
+               Room.active.is_(True), Room.status == room_lifecycle.ACTIVE)
+        .values(board_had_content=False)
+        .returning(Room.name)
+    ).scalar_one_or_none()
+    if mutable_room is None:
+        return None
+    now = _utc_now()
+    updated = db.execute(
+        update(Lesson)
+        .where(Lesson.room_id == room_id)
+        .values(
+            board_state_json="[]", equations_json="[]", graphs_json="[]",
+            graph_annotations_json="[]", revision=Lesson.revision + 1, updated_at=now,
+        )
+        .returning(Lesson.id, Lesson.revision)
+    ).one_or_none()
+    if updated is None:
+        lesson = Lesson(
+            room_id=room_id, title=mutable_room, created_by=owner_id,
+            schema_version=CURRENT_LESSON_SCHEMA_VERSION, revision=1,
+            board_state_json="[]", equations_json="[]", graphs_json="[]",
+            graph_annotations_json="[]", notes="", updated_at=now,
+        )
+        db.add(lesson)
+        db.flush()
+        lesson_id, revision = lesson.id, lesson.revision
+    else:
+        lesson_id, revision = updated
+    lesson_files.sync_attachments(db, lesson_id, set())
+    db.commit()
+    room_manager.record_durable_board(room_id, [], revision=revision)
+    return revision
 
 
 def duplicate_lesson(

@@ -53,6 +53,7 @@ import { ROUTE_PATHS, navigateTo } from '../router/routes.ts'
 import { ApiError, SessionChangedError, clearStoredAuthToken, getStoredAuthToken } from '../services/api.ts'
 import {
   ClassroomWebSocketClient,
+  type BoardSnapshotEvent,
   type HandRequest,
   type SocketConnectionStatus,
 } from '../services/websocket.ts'
@@ -93,6 +94,7 @@ import {
   sceneSignature,
 } from '../store/lessonPersistence.ts'
 import { useLessonSync, type LessonScene } from '../store/useLessonSync.ts'
+import { roomHasRecoveryMath, type RecoveryMath } from '../store/recoveryMath.ts'
 import {
   applyCreatedGraph,
   applyLocalPatch,
@@ -187,6 +189,14 @@ const HIGHLIGHT_COLORS = [
 ]
 
 /** Most graph writes that can wait for the room's ack at once. */
+function snapshotMath(payload: BoardSnapshotEvent['payload']): RecoveryMath {
+  return {
+    equations: payload.equations ?? [],
+    graphs: payload.graphs ?? [],
+    graphAnnotations: payload.graphAnnotations ?? [],
+  }
+}
+
 const MAX_PENDING_GRAPH_ACKS = 24
 /** A write with no ack by then is retransmitted once, then marked unconfirmed. */
 const GRAPH_ACK_TIMEOUT_MS = 12_000
@@ -542,8 +552,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * it — reading the ref during render is what React forbids.
    */
   const [graphHistoryView, setGraphHistoryView] = useState(() => historyView(EMPTY_HISTORY))
-  const syncGraphHistoryView = () =>
+  const syncGraphHistoryView = useCallback(() => {
     setGraphHistoryView(historyView(graphHistoryRef.current))
+  }, [])
 
   /**
    * Last committed content per graph, so undo restores the state *before* a
@@ -760,6 +771,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     kind: 'lost' | 'conflict'
     serverElements: unknown[]
     serverVersion: number
+    math?: RecoveryMath
   } | null>(null)
 
   const currentMember = room?.members.find((member) => member.userId === currentUser.id)
@@ -850,6 +862,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     reject: (error: Error) => void
     timer: number
   } | null>(null)
+  const pendingRecoverySnapshotRef = useRef<{
+    operationId: string
+    resolve: (snapshot: BoardSnapshotEvent['payload']) => void
+    reject: (error: Error) => void
+    timer: number
+  } | null>(null)
+  const recoveryUploadRunningRef = useRef(false)
   const uploadPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map())
   const roomIdentity = `${currentUser.id}:${activeRoomCode ?? ''}`
   const roomIdentityRef = useRef(roomIdentity)
@@ -907,7 +926,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (previous === roomIdentity) return
     storedLessonFilesRef.current = new Set()
     uploadPromisesRef.current = new Map()
-    pendingBoardUploadRef.current?.reject(new Error('The room changed.'))
+    setDesync(null)
+  }, [roomIdentity])
+
+  useEffect(() => () => {
+    const error = new Error('The room changed.')
+    const pending = pendingBoardUploadRef.current
+    const verification = pendingRecoverySnapshotRef.current
+    if (pending) {
+      pendingBoardUploadRef.current = null
+      window.clearTimeout(pending.timer)
+      pending.reject(error)
+    }
+    if (verification) {
+      pendingRecoverySnapshotRef.current = null
+      window.clearTimeout(verification.timer)
+      verification.reject(error)
+    }
   }, [roomIdentity])
 
   // Staged image bytes (B-07/B-10): bytes are uploaded before/independently of
@@ -1192,11 +1227,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   /**
    * Local half of a server-confirmed board clear (C-04). The server has
    * already cleared every layer and advanced the revision; this resets every
-   * mirror before the scene write so the synchronous onChange saves the
-   * cleared lesson, and drops pending per-layer work so nothing resurrects.
+   * mirror before the scene write and adopts the committed lesson revision,
+   * dropping in-flight local saves and stale recovery drafts.
    */
   const applyClearedCollaborationState = useCallback(
-    (revision: number) => {
+    (revision: number, lessonRevision?: number | null) => {
       const api = excalidrawApiRef.current
       equationsRef.current = []
       graphsRef.current = []
@@ -1225,7 +1260,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       setIsScene3DEditorOpen(false)
       setEditingScene3DId(null)
       setLocalViews({})
-      notifyLessonChange()
+      if (typeof lessonRevision === 'number') lessonSyncRef.current.acceptDurableClear(lessonRevision)
+      else notifyLessonChange()
     },
     [
       adoptAnnotations,
@@ -1453,6 +1489,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'BOARD_SNAPSHOT') {
+          const verification = pendingRecoverySnapshotRef.current
+          if (event.payload.operationId && verification?.operationId === event.payload.operationId) {
+            pendingRecoverySnapshotRef.current = null
+            window.clearTimeout(verification.timer)
+            verification.resolve(event.payload)
+            return
+          }
           const lease = event.payload.annotationLease
           if (lease && lease !== annotationSocket.current.lease) {
             if (pendingAnnotationActions.current.size > 0) {
@@ -1488,11 +1531,40 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             return
           }
           lessonSyncRef.current.noteSnapshotContent(event.payload.elements.length)
-          if (event.payload.equations) {
-            setEquations(event.payload.equations)
-          }
           const epoch = event.payload.epoch ?? null
-          const sameEpoch = epoch !== null && epoch === roomEpochRef.current
+          const knownEarlierEpoch = roomEpochRef.current
+          const sameEpoch = epoch !== null && epoch === knownEarlierEpoch
+          // Native state can be empty by design. A restart can still lose
+          // local-only equations, graphs or marks, so compare those separately.
+          const math = snapshotMath(event.payload)
+          const lossOfMath = knownEarlierEpoch !== null && epoch !== null && !sameEpoch &&
+            !roomHasRecoveryMath({
+              equations: equationsRef.current,
+              graphs: graphsRef.current,
+              graphAnnotations: graphAnnotationsRef.current,
+            }, math)
+          const snapshotOptions = {
+            isSnapshot: true,
+            stateLost: Boolean(event.payload.stateLost),
+            epoch: event.payload.epoch,
+            serverVersion: event.payload.version,
+          }
+          const api = excalidrawApiRef.current
+          const decision = lossOfMath ? 'state-lost' : api
+            ? syncController.applyRemoteElements(api, event.payload.elements, snapshotOptions)
+            : null
+          if (decision === 'state-lost' || decision === 'conflict-local-content') {
+            // Don't adopt an empty math layer before the user chooses which
+            // copy to keep. Remember the room's whole competing snapshot.
+            setDesync({
+              kind: decision === 'state-lost' ? 'lost' : 'conflict',
+              serverElements: event.payload.elements, serverVersion: event.payload.version,
+              math,
+            })
+            return
+          }
+          if (decision === 'stale') return
+          if (event.payload.equations) setEquations(event.payload.equations)
           if (epoch !== roomEpochRef.current) {
             // The server started a new room epoch: it no longer remembers what we
             // published, so allow every graph and every mark to be published
@@ -1541,35 +1613,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               annotationVersions.current.set(mark.id, mark.revision ?? 0)
             }
           }
-          const snapshotOptions = {
-            isSnapshot: true,
-            stateLost: Boolean(event.payload.stateLost),
-            epoch: event.payload.epoch,
-            serverVersion: event.payload.version,
-          }
-          if (excalidrawApiRef.current) {
-            const decision = syncController.applyRemoteElements(
-              excalidrawApiRef.current,
-              event.payload.elements,
-              snapshotOptions,
-            )
-            if (decision === 'state-lost' || decision === 'conflict-local-content') {
-              setDesync({
-                kind: decision === 'state-lost' ? 'lost' : 'conflict',
-                serverElements: event.payload.elements,
-                serverVersion: event.payload.version,
-              })
-            } else if (decision === 'apply' || decision === 'apply-empty') {
+          if (api) {
+            if (decision === 'apply' || decision === 'apply-empty') {
               setDesync(null)
-              // The live board can carry images whose bytes this client has
-              // never seen (a reconnect, or another tab's drop). Hydrate on
-              // every applied scene, not only on a lesson restore.
               void hydrateLessonFiles(
-                excalidrawApiRef.current,
-                event.payload.elements as readonly { type?: string; fileId?: unknown }[],
+                api, event.payload.elements as readonly { type?: string; fileId?: unknown }[],
               )
-              // A mutation that was outstanding when the socket dropped is
-              // retransmitted with the same operation id after the snapshot.
               syncController.retransmitPending((pendingElements, meta) => {
                 wsClientRef.current?.sendBoardUpdate([...pendingElements], meta)
               })
@@ -1592,7 +1641,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               : typeof event.payload?.version === 'number'
                 ? event.payload.version
                 : -1
-          applyClearedCollaborationState(revision)
+          applyClearedCollaborationState(revision, event.payload.lessonRevision)
           notify('The host cleared the board.', 'recovered')
           return
         }
@@ -1636,14 +1685,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                   new Error('The room rejected the clear. Nothing was removed.'),
                 )
               } else {
-                applyClearedCollaborationState(revision)
+                applyClearedCollaborationState(revision, event.payload.lessonRevision)
                 pending.resolve()
               }
             }
             return
           }
           const upload = pendingBoardUploadRef.current
-          if (upload && upload.operationId === event.payload.operationId) {
+          const isRecoveryUpload = upload !== null && upload.operationId === event.payload.operationId
+          if (isRecoveryUpload) {
             window.clearTimeout(upload.timer)
             pendingBoardUploadRef.current = null
             if (event.payload.applied === false) {
@@ -1678,7 +1728,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               )
             }
           } else if (outcome.matched && outcome.applied) {
-            setDesync((current) => (current?.kind === 'conflict' ? null : current))
+            if (!isRecoveryUpload) setDesync((current) => (current?.kind === 'conflict' ? null : current))
             const ackElements = event.payload.elements
             if (excalidrawApiRef.current && Array.isArray(ackElements)) {
               void hydrateLessonFiles(
@@ -2329,6 +2379,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     adoptAnnotations,
     adoptServerGraph,
     finishAnnotationCommand,
+    applyClearedCollaborationState,
+    syncGraphHistoryView,
     notify,
     setTool,
   ])
@@ -2929,7 +2981,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         ? beforeOverride
         : committed && (!after || graphRevisionOf(committed) >= graphRevisionOf(after))
           ? committed
-          : (graphById(graphId) ?? committed ?? null)
+          : (committed && isScene3DSpec(committed) ? committed : anyGraphById(graphId) ?? committed)
     const next = recordEntry(graphHistoryRef.current, { graphId, before, after, label })
     if (next !== graphHistoryRef.current) {
       graphHistoryRef.current = next
@@ -3039,15 +3091,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (action.type === 'update') {
       // Bound to a const: the narrowing must survive into the state updater.
       const spec = action.spec
-      if (!isGraphSpec(spec)) return
-      const current = graphById(action.graphId)
-      if (!current) return
-      const baseRevision = current.meta?.revision ?? 0
-      const next = applyLocalPatch([current], action.graphId, spec)[0]
-      if (!isGraphSpec(next)) return
-      setGraphs((prev) => applyLocalPatch(prev, action.graphId, spec))
-      // Sent before the committed snapshot moves, so the pending base is the
-      // state the undo was based on rather than the one it produced.
+      const current = anyGraphById(action.graphId)
+      if (!current || spec.kind !== current.kind) return
+      const baseRevision = graphRevisionOf(current)
+      const next = isScene3DSpec(spec)
+        ? withNextRevision(spec, baseRevision, currentUser.id)
+        : isGraphSpec(spec) && isGraphSpec(current)
+          ? applyLocalPatch([current], action.graphId, spec)[0]
+          : null
+      if (!next || (!isGraphSpec(next) && !isScene3DSpec(next))) return
+      setGraphs((prev) => prev.map((graph) => graph.id === next.id ? next : graph))
+      // This is a new write against the currently accepted graph revision.
       sendGraphUpdate(next, baseRevision)
       lastCommittedGraphRef.current.set(action.graphId, next)
       return
@@ -3055,24 +3109,22 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
     if (action.type === 'create') {
       const spec = action.spec
-      if (!isGraphSpec(spec)) return
+      if (!isGraphSpec(spec) && !isScene3DSpec(spec)) return
       setGraphs((prev) => applyCreatedGraph(prev, spec, currentUser.id))
-      // An undo of a delete is the author asking for the object back, so the
-      // write says so and the room lifts its tombstone for this id.
-      const restoringOwnDelete = deletedGraphIdsRef.current.has(spec.id)
-      if (restoringOwnDelete) deletedGraphIdsRef.current.delete(spec.id)
-      if (isAuthenticated) sendTrackedGraphCreated(spec, restoringOwnDelete)
+      // History recreation is an explicit undo/redo; the server still checks
+      // that this writer may lift its tombstone. Do not locally lift it early.
+      if (isAuthenticated) sendTrackedGraphCreated(spec, true)
       lastCommittedGraphRef.current.set(spec.id, spec)
       return
     }
 
-    const current = graphById(action.graphId)
+    const current = anyGraphById(action.graphId)
     if (!current) return
     setGraphs((prev) => removeGraph(prev, action.graphId))
     lastCommittedGraphRef.current.delete(action.graphId)
     setSelectedGraphId((selected) => (selected === action.graphId ? null : selected))
     if (isAuthenticated) {
-      sendTrackedGraphDeleted(action.graphId, current.meta?.revision ?? 0)
+      sendTrackedGraphDeleted(action.graphId, graphRevisionOf(current))
     }
   }
 
@@ -3445,7 +3497,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     )
     setGraphs((prev) => prev.map((graph) => (graph.id === id ? next : graph)))
     sendGraphUpdate(next, baseRevision)
-    recordGraphEdit(id, next, placement.width !== undefined ? 'resize 3d graph' : 'move 3d graph')
+    const beforeGesture = lastCommittedGraphRef.current.get(id)
+    const previousBox = beforeGesture && isScene3DSpec(beforeGesture) ? beforeGesture.placement : existing.placement
+    const resized = next.placement.width !== previousBox.width || next.placement.height !== previousBox.height
+    recordGraphEdit(id, next, resized ? 'resize 3d graph' : 'move 3d graph')
   }
 
   /**
@@ -3618,6 +3673,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     // Adopt the server's version too, otherwise the next snapshot is ordered
     // against a stale baseline and can be wrongly ignored as "older".
     syncController.discardLocalChanges()
+    if (desync.math) {
+      equationsRef.current = [...desync.math.equations]
+      graphsRef.current = [...desync.math.graphs]
+      setEquations(equationsRef.current)
+      setGraphs(graphsRef.current)
+      adoptAnnotations([...desync.math.graphAnnotations])
+    }
     syncController.forceApply(
       excalidrawApiRef.current,
       desync.serverElements,
@@ -3630,85 +3692,101 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const handleUploadLocalBoard = useCallback(async () => {
     const api = excalidrawApiRef.current
     const client = wsClientRef.current
-    if (!api || !client || !canViewerWrite) return
+    if (!api || !client || !isHostView || !desync || recoveryUploadRunningRef.current) return
     if (connectionStatus !== 'connected') {
       notify('Reconnect to the room before uploading this board.', 'rejected')
       return
     }
-    const identity = roomIdentityRef.current
-    const imagesOk = await uploadSceneImages()
-    if (roomIdentityRef.current !== identity) return
-    if (!imagesOk) {
-      notify(
-        'Some board images could not be uploaded. Nothing was discarded; retry when connected.',
-        'rejected',
-      )
-      return
-    }
-    if (!wsClientRef.current || wsClientRef.current !== client) return
 
-    let sent = false
-    const mutation = syncController.requestReplacement(
-      api.getSceneElementsIncludingDeleted(),
-      desync?.serverVersion ?? Math.max(syncController.getAcceptedRevision(), 0),
-      (elementsToSend, meta) => {
-        if (wsClientRef.current?.sendBoardUpdate([...elementsToSend], meta)) sent = true
-      },
-      'restore',
-    )
-    if (!sent) {
-      notify('Reconnect to the room before uploading this board.', 'rejected')
-      return
-    }
+    const identity = roomIdentityRef.current
+    const current = () => roomIdentityRef.current === identity && wsClientRef.current === client
+    const captured = structuredClone({
+      elements: api.getSceneElementsIncludingDeleted(),
+      equations: equationsRef.current,
+      graphs: graphsRef.current,
+      graphAnnotations: graphAnnotationsRef.current,
+    })
+    recoveryUploadRunningRef.current = true
     try {
+      if (!await uploadSceneImages()) {
+        if (current()) notify('Some board images could not be uploaded. Your local copy is unchanged.', 'rejected')
+        return
+      }
+      if (!current()) return
+
+      let sent = false
+      const mutation = syncController.requestReplacement(
+        captured.elements,
+        desync.serverVersion,
+        (elements, meta) => { sent = client.sendBoardUpdate([...elements], meta) },
+        'restore',
+      )
+      if (!sent) {
+        notify('Reconnect to the room before uploading this board.', 'rejected')
+        return
+      }
       await new Promise<void>((resolve, reject) => {
         const timer = window.setTimeout(() => {
-          if (pendingBoardUploadRef.current?.operationId === mutation.operationId) {
-            pendingBoardUploadRef.current = null
-          }
-          reject(new Error('The room did not confirm the board upload in time.'))
+          pendingBoardUploadRef.current = null
+          reject(new Error('The room did not confirm these drawings in time.'))
         }, 10_000)
-        pendingBoardUploadRef.current = {
-          operationId: mutation.operationId,
-          resolve,
-          reject,
-          timer,
+        pendingBoardUploadRef.current = { operationId: mutation.operationId, resolve, reject, timer }
+      })
+      if (!current()) return
+
+      // Fill missing objects, never replace a different version that is
+      // already live, and never relabel somebody else's mark as our own.
+      const alreadyLive = desync.math
+      for (const equation of captured.equations) {
+        if (!alreadyLive?.equations.some((item) => item.id === equation.id)) client.sendEquationCreated(equation)
+      }
+      for (const graph of captured.graphs) {
+        if ((isGraphSpec(graph) || isScene3DSpec(graph)) &&
+            !alreadyLive?.graphs.some((item) => item.id === graph.id)) client.sendGraphCreated(graph)
+      }
+      const authority = annotationSocket.current
+      for (const annotation of captured.graphAnnotations) {
+        if (annotation.authorId !== currentUser.id ||
+            alreadyLive?.graphAnnotations.some((item) => item.id === annotation.id)) continue
+        if (annotation.schemaVersion === 1) client.sendGraphAnnotationAdded(annotation)
+        else if (authority.lease && annotation.coordinateSpace) {
+          client.sendAnnotationCommand({
+            lease: authority.lease, sequence: ++authority.sequence,
+            action: 'create', baseRevision: 0, annotationId: annotation.id, annotation,
+          })
+        }
+      }
+      const snapshot = await new Promise<BoardSnapshotEvent['payload']>((resolve, reject) => {
+        const operationId = crypto.randomUUID()
+        const timer = window.setTimeout(() => {
+          pendingRecoverySnapshotRef.current = null
+          reject(new Error('The room did not confirm the recovered mathematics. Your local copy is unchanged.'))
+        }, 10_000)
+        pendingRecoverySnapshotRef.current = { operationId, resolve, reject, timer }
+        if (!client.requestSnapshot(operationId)) {
+          pendingRecoverySnapshotRef.current = null
+          window.clearTimeout(timer)
+          reject(new Error('The connection closed before the upload could be confirmed.'))
         }
       })
+      if (!current()) return
+      const math = snapshotMath(snapshot)
+      if (!roomHasRecoveryMath(captured, math) ||
+          sceneFingerprint(captured.elements) !== sceneFingerprint(snapshot.elements)) {
+        setDesync({ kind: 'conflict', serverElements: snapshot.elements, serverVersion: snapshot.version, math })
+        notify('Only part of the board was confirmed. Your local copy is still here. Keep it open and save or export it before reloading.', 'rejected')
+        return
+      }
+      roomEpochRef.current = snapshot.epoch ?? roomEpochRef.current
+      syncController.adoptRecoveredSnapshot(snapshot.elements, snapshot.version, snapshot.epoch)
+      setDesync(null)
+      notify('Uploaded and confirmed this board in the room. Save to keep a durable copy.', 'recovered')
     } catch (cause) {
-      if (roomIdentityRef.current !== identity) return
-      notify(
-        cause instanceof Error
-          ? cause.message
-          : 'The room did not confirm the board upload.',
-        'rejected',
-      )
-      return
+      if (current()) notify(cause instanceof Error ? cause.message : 'The room did not confirm the board upload.', 'rejected')
+    } finally {
+      recoveryUploadRunningRef.current = false
     }
-    if (roomIdentityRef.current !== identity) return
-    // Re-publish live content only after the native board replacement is
-    // acknowledged; local state stays intact on any failure.
-    for (const equation of equationsRef.current) {
-      wsClientRef.current?.sendEquationCreated(equation)
-    }
-    publishGraphs(graphsRef.current)
-    publishAnnotations(graphAnnotationsRef.current)
-    setDesync(null)
-    notify('Uploaded this board to the room.', 'recovered')
-  }, [
-    canViewerWrite,
-    connectionStatus,
-    desync?.serverVersion,
-    notify,
-    publishAnnotations,
-    publishGraphs,
-    uploadSceneImages,
-  ])
-
-  const handleRetrySync = () => {
-    wsClientRef.current?.requestSnapshot()
-    notify('Requested the latest board from the server.')
-  }
+  }, [connectionStatus, currentUser.id, desync, isHostView, notify, syncController, uploadSceneImages])
 
   const handleReconnect = useCallback(() => {
     const client = wsClientRef.current
@@ -3719,6 +3797,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
     notify('Reconnecting to the room with a fresh session…', 'status')
   }, [notify])
+
+  const handleRetrySync = () => {
+    if (connectionStatus !== 'connected') {
+      handleReconnect()
+      return
+    }
+    if (wsClientRef.current?.requestSnapshot()) notify('Requested the latest board from the server.')
+    else handleReconnect()
+  }
 
   const handleSignInAgain = useCallback(() => {
     wsClientRef.current?.disconnect()
@@ -3732,16 +3819,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const handleLeaveRoom = useCallback(async () => {
     const settled = await Promise.race([
-      flushLesson().then(() => true),
-      new Promise<false>((resolve) => setTimeout(() => resolve(false), 2500)),
+      flushLesson(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
     ])
-    if (!settled || !lessonMatchesSavedCopy(lessonSync.state)) {
+    if (!settled || !lessonMatchesSavedCopy(settled)) {
       setLeaveError('')
       setLeaveDialogOpen(true)
       return
     }
     navigateTo(ROUTE_PATHS.dashboard)
-  }, [flushLesson, lessonSync.state])
+  }, [flushLesson])
 
   const handleSaveAndLeave = useCallback(async () => {
     setLeaveBusy(true)
@@ -4346,7 +4433,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             notices={orderedNotices(notices)}
             onDismissNotice={dismissNoticeById}
             desync={desync}
-            canRecoverDesync={canViewerWrite}
+            canRecoverDesync={isHostView}
             onReloadFromServer={handleReloadFromServer}
             onUploadLocalBoard={handleUploadLocalBoard}
             onRetrySync={handleRetrySync}

@@ -1425,18 +1425,16 @@ export async function runM8S1TransformsSuite({ stack, report }) {
     const readLesson = () => apiRequest(stack.apiUrl, 'GET', `/rooms/${room.room_code}/lesson`, {
       token: hostAuth.access_token,
     })
-    // A live clear ACK confirms the collaborative scene, while the host's
-    // normal autosave commits the lesson separately. Wait for the persisted
-    // result without forcing a save or reducing the durability assertion.
-    const durableDeadline = Date.now() + 20_000
-    let lesson = await readLesson()
-    let lessonRemaining = (lesson.elements || []).filter((el) => !el.isDeleted)
-    while (lessonRemaining.length > 0 && Date.now() < durableDeadline) {
-      await s1Sleep(250)
-      lesson = await readLesson()
-      lessonRemaining = (lesson.elements || []).filter((el) => !el.isDeleted)
-    }
-    report.check('durable lesson reflects the cleared board', lessonRemaining.length === 0, `${lessonRemaining.length} elements left in the lesson at revision ${lesson.revision}`)
+    // No browser save is needed. The store must already reflect the matching
+    // acknowledged clear revision.
+    const receipt = await host.evaluate(`window.__frames.slice(${mark}).find(
+      f => f.dir === 'in' && f.type === 'BOARD_ACK' && f.payload?.mode === 'clear')?.payload`)
+    const lesson = await readLesson()
+    const counts = [lesson.elements, lesson.equations, lesson.graphs, lesson.graph_annotations]
+      .map(layer => Array.isArray(layer) ? layer.length : -1)
+    report.check('durable lesson reflects the acknowledged clear of every layer',
+      counts.every(count => count === 0) && Boolean(receipt) && lesson.revision >= receipt.lessonRevision,
+      `${counts.join('/')} objects at revision ${lesson.revision}; clear receipt ${receipt?.lessonRevision ?? 'missing'}`)
   } finally {
     for (const page of [host, writer, viewer, writerTab2]) {
       if (page) await page.close().catch(() => {})

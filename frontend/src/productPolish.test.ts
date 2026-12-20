@@ -100,7 +100,7 @@ describe('classroom lifecycle', () => {
   })
 
   it('shows an announced loading state', () => {
-    expect(dashboard).toContain('role="status">Loading rooms')
+    expect(dashboard).toMatch(/role="status">\s*\{rooms.length \? 'Refreshing rooms…' : 'Loading rooms…'/)
     expect(dashboard).toContain('loading')
   })
 })

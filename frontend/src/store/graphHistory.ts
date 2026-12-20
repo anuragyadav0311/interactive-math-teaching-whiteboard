@@ -15,7 +15,7 @@
  * consistent. Nothing here touches React, the DOM or the network.
  */
 
-import { isGraphSpec, type AnyGraphSpec } from '../types/graph.ts'
+import { isGraphSpec, isScene3DSpec, type AnyGraphSpec } from '../types/graph.ts'
 
 export interface GraphHistoryEntry {
   graphId: string
@@ -142,10 +142,10 @@ function actionFor(
 ): GraphHistoryAction {
   const target = direction === 'before' ? entry.before : entry.after
   if (target) {
-    // `before === null` means the edit created the graph, so restoring it is a
-    // create. Re-creating is safe: the server answers GRAPH_EXISTS for a graph
-    // it still has, which the client already treats as a no-op.
-    return entry.before === null && direction === 'after'
+    // Undoing a deletion or redoing a creation starts from no object.
+    // Recreate through the normal authorized path, not an update of a missing id.
+    const other = direction === 'before' ? entry.after : entry.before
+    return other === null
       ? { type: 'create', graphId: entry.graphId, spec: target }
       : { type: 'update', graphId: entry.graphId, spec: target }
   }
@@ -161,13 +161,15 @@ function actionFor(
  */
 export function sameGraphContent(a: AnyGraphSpec | null, b: AnyGraphSpec | null): boolean {
   if (a === null || b === null) return a === b
-  if (!isGraphSpec(a) || !isGraphSpec(b)) {
-    return a.id === b.id && a.schemaVersion === b.schemaVersion && a.kind === b.kind
+  if (a.id !== b.id || a.schemaVersion !== b.schemaVersion || a.kind !== b.kind) return false
+  if (isGraphSpec(a) && isGraphSpec(b)) {
+    return JSON.stringify(a.definition) === JSON.stringify(b.definition) &&
+      JSON.stringify(a.placement) === JSON.stringify(b.placement) &&
+      JSON.stringify(a.view) === JSON.stringify(b.view)
   }
-  return (
-    a.id === b.id &&
-    JSON.stringify(a.definition) === JSON.stringify(b.definition) &&
-    JSON.stringify(a.placement) === JSON.stringify(b.placement) &&
-    JSON.stringify(a.view) === JSON.stringify(b.view)
-  )
+  if (isScene3DSpec(a) && isScene3DSpec(b)) {
+    return JSON.stringify(a.definition) === JSON.stringify(b.definition) &&
+      JSON.stringify(a.placement) === JSON.stringify(b.placement)
+  }
+  return true // An unsupported historical graph is not editable.
 }

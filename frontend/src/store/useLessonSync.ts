@@ -114,6 +114,8 @@ export interface LessonSync {
   loadStatus: LessonLoadStatus
   loadError: string
   retryLoad: () => void
+  /** Adopt an authoritative clear already written to the lesson by the server. */
+  acceptDurableClear: (revision: number) => void
   /** Force a save attempt; resolves true only when the server confirmed it. */
   saveNow: () => Promise<boolean>
   /** Replace the board with the stored copy. Caller must confirm first. */
@@ -191,6 +193,7 @@ export function useLessonSync({
   const disposedRef = useRef(false)
   /** Bumped whenever the stored copy changes hands: room switch, reload, unmount. */
   const saveEpochRef = useRef(0)
+  const manualReloadRef = useRef(0)
 
   const getSceneRef = useRef(getScene)
   const signatureOfRef = useRef(signatureOf)
@@ -367,6 +370,7 @@ export function useLessonSync({
     }
 
     let active = true
+    const epoch = saveEpochRef.current
     baseRevisionRef.current = 0
     lastSignatureRef.current = null
     scheduledSignatureRef.current = null
@@ -380,7 +384,7 @@ export function useLessonSync({
     void (async () => {
       try {
         const lesson = await fetchRoomLesson(roomCode)
-        if (!active || disposedRef.current) return
+        if (!active || disposedRef.current || epoch !== saveEpochRef.current) return
 
         if (!lesson) {
           // No saved copy yet: the first change creates one from revision 0.
@@ -549,7 +553,7 @@ export function useLessonSync({
         loadStatusRef.current = 'ready'
         setLoadStatus('ready')
       } catch (error) {
-        if (!active || disposedRef.current) return
+        if (!active || disposedRef.current || epoch !== saveEpochRef.current) return
         if (error instanceof SessionChangedError) return
         loadStatusRef.current = 'error'
         setLoadStatus('error')
@@ -585,6 +589,20 @@ export function useLessonSync({
     autosave.schedule({ scene, signature })
   }, [autosave, updateState])
 
+  const acceptDurableClear = useCallback((revision: number) => {
+    if (!enabledRef.current || !roomCodeRef.current) return
+    saveEpochRef.current += 1
+    autosave.cancel()
+    baseRevisionRef.current = revision
+    lastSignatureRef.current = signatureOfRef.current(getSceneRef.current())
+    scheduledSignatureRef.current = null
+    if (draftOwnerIdRef.current) clearRecoveryDraft(draftOwnerIdRef.current, roomCodeRef.current)
+    updateState((previous) => markLessonSaved(previous, revision, null))
+    loadStatusRef.current = 'ready'
+    setLoadStatus('ready')
+    setLoadError('')
+  }, [autosave, updateState])
+
   const saveNow = useCallback(async () => {
     const scene = getSceneRef.current()
     lastSaveConfirmedRef.current = false
@@ -595,15 +613,29 @@ export function useLessonSync({
 
   const reloadSaved = useCallback(async () => {
     const code = roomCodeRef.current
-    if (!code) return
-    const lesson = await fetchRoomLesson(code)
-    if (!lesson) {
-      if (draftOwnerIdRef.current) clearRecoveryDraft(draftOwnerIdRef.current, code)
-      updateState(initialLessonSaveState)
-      baseRevisionRef.current = 0
-      lastSignatureRef.current = signatureOfRef.current(getSceneRef.current())
+    if (!code || !enabledRef.current) return
+    const owner = draftOwnerIdRef.current
+    const epoch = saveEpochRef.current
+    const attempt = ++manualReloadRef.current
+    const stillCurrent = () => !disposedRef.current && enabledRef.current &&
+      roomCodeRef.current === code && draftOwnerIdRef.current === owner &&
+      saveEpochRef.current === epoch && manualReloadRef.current === attempt
+
+    let lesson: LessonRecord | null
+    try {
+      lesson = await fetchRoomLesson(code)
+    } catch (error) {
+      if (stillCurrent() && !(error instanceof SessionChangedError)) {
+        onNoticeRef.current?.(`Could not reload the saved board. Your current work is still here. ${describeError(error)}`)
+      }
       return
     }
+    if (!stillCurrent()) return
+    if (!lesson) {
+      onNoticeRef.current?.('No saved board exists. Your current work is still here.')
+      return
+    }
+    saveEpochRef.current += 1
     const scene: LessonScene = {
       elements: lesson.elements,
       equations: lesson.equations,
@@ -727,6 +759,7 @@ export function useLessonSync({
     loadStatus,
     loadError,
     retryLoad,
+    acceptDurableClear,
     saveNow,
     reloadSaved,
     overwriteSaved,

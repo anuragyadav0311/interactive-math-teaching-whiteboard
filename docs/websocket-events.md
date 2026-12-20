@@ -202,14 +202,26 @@ Clients must apply these rules:
    The scene version is a hash that drops when elements are deleted, so ordering
    on it mis-classified legitimate snapshots as stale. Use the scene version only
    to test whether two boards have identical content.
-7. Live `BOARD_UPDATE` frames carry no server version and arrive in socket order;
-   apply them as received so the client stays converged.
+7. Live `BOARD_UPDATE` frames carry the accepted native board revision. The
+   origin settles through `BOARD_ACK`; the room snapshot is the fallback
+   authority after a reconnect.
 
-**Temporary behaviour.** Durable lesson storage is not implemented. A restart
-genuinely loses the board; `stateLost` exists to say so honestly. When Milestone 6
-adds persistence, snapshots will be restored from the `lessons` table and
-`stateLost` should become false for rooms with a stored lesson. `Room.board_had_content`
-and the `lessons` table are the integration points.
+**Durable versus live.** [Saved lessons](lessons.md) survive process loss; an
+unsaved live edit does not. If it still exists in the open browser, a host can
+choose **Upload my board**. An empty snapshot must not replace locally held
+equations, graphs or marks before that decision, even when there were no
+native drawings. A `BOARD_REQUEST` can carry a bounded `operationId`, echoed
+by its own `BOARD_SNAPSHOT` so a recovery receipt is not confused with a push
+or reconnect snapshot. The client checks the captured drawings and math
+against that receipt. It does not reattribute another person's marks or
+overwrite a different already-live math object. A partial receipt leaves
+the local copy visible and warns the host to save or export it.
+
+`BOARD_CLEAR` is host-only and revision-checked. A successful clear creates
+or advances a durable lesson revision (preserving its title and notes) before
+clearing the live collections. `BOARD_CLEARED` and its matching `BOARD_ACK`
+carry `lessonRevision`; clients abandon superseded pending saves. A storage
+failure rejects the clear without announcing that the room was cleared.
 
 ### 5. `BOARD_UPDATE` (Client → Server → Other Room Clients)
 Sent by an authorized writer (`EDUCATOR` or `STUDENT` with `can_write = true`) when the Excalidraw scene changes. The backend verifies room membership and `can_write` in the database on every message before updating the snapshot or broadcasting.

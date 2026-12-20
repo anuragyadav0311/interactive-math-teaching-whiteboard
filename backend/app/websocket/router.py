@@ -14,6 +14,7 @@ from typing import Any, NamedTuple
 import anyio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth.ws_tickets import TicketGrant, ticket_store
@@ -1151,6 +1152,12 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         }
                     )
                     continue
+                valid_request, operation_id = _parse_operation_id(payload)
+                if not valid_request:
+                    await _send_protocol_error(
+                        websocket, room_code, "INVALID_PAYLOAD", "Invalid snapshot request id.",
+                    )
+                    continue
                 elements, version = room_manager.get_snapshot(canonical_room_id)
                 await websocket.send_json(
                     {
@@ -1159,6 +1166,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         "senderId": "server",
                         "payload": {
                             "elements": elements,
+                            **({"operationId": operation_id} if operation_id else {}),
                             "highlights": room_manager.get_highlights(canonical_room_id),
                             "equations": room_manager.get_equations(canonical_room_id),
                             "graphs": room_manager.get_graphs(canonical_room_id),
@@ -1697,6 +1705,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                                 "applied": bool(previous.get("applied", True)),
                                 "duplicate": True,
                                 "mode": "clear",
+                                "lessonRevision": previous.get("lessonRevision"),
                                 "changedIds": [],
                                 "conflictIds": [],
                                 "elements": authoritative_elements,
@@ -1725,6 +1734,28 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                from app.lessons.service import clear_lesson_content
+
+                try:
+                    with _open_db(websocket) as db:
+                        lesson_revision = clear_lesson_content(db, canonical_room_id, user_id)
+                except SQLAlchemyError:
+                    await _reject_event(
+                        websocket, room_code, code="CLEAR_NOT_SAVED",
+                        message="Could not clear the saved board. Nothing was cleared. Try again.",
+                        event="BOARD_CLEAR", user_id=user_id, room_id=canonical_room_id,
+                        operation_id=operation_id,
+                    )
+                    continue
+                if lesson_revision is None:
+                    await _reject_event(
+                        websocket, room_code, code="ROOM_ENDING",
+                        message="This session is no longer open for editing.",
+                        event="BOARD_CLEAR", user_id=user_id, room_id=canonical_room_id,
+                        operation_id=operation_id,
+                    )
+                    continue
+
                 cleared = room_manager.clear_collaboration_state(canonical_room_id)
                 version = cleared["boardRevision"]
                 room_manager.remember_board_operation(
@@ -1735,6 +1766,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         "revision": version,
                         "applied": True,
                         "mode": "clear",
+                        "lessonRevision": lesson_revision,
                         "changedIds": [],
                         "conflictIds": [],
                     },
@@ -1751,6 +1783,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "version": version,
                             "boardRevision": version,
                             "graphRevision": cleared["graphRevision"],
+                            "lessonRevision": lesson_revision,
                             "annotationRevision": cleared["annotationRevision"],
                         },
                     },
@@ -1772,6 +1805,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "conflictIds": [],
                             "elements": [],
                             "graphRevision": cleared["graphRevision"],
+                            "lessonRevision": lesson_revision,
                             "annotationRevision": cleared["annotationRevision"],
                         },
                     }

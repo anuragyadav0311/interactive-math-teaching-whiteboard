@@ -67,6 +67,7 @@ export interface BoardSnapshotEvent {
       canHighlight: boolean
     }
     /** Snapshot authority metadata (Batch 2.6). */
+    operationId?: string
     authority?: 'server'
     epoch?: string
     stateLost?: boolean
@@ -103,6 +104,7 @@ export interface BoardAckEvent {
     elements?: unknown[]
     graphRevision?: number
     annotationRevision?: number
+    lessonRevision?: number | null
   }
 }
 
@@ -117,6 +119,7 @@ export interface BoardClearedEvent {
     boardRevision?: number
     graphRevision?: number
     annotationRevision?: number
+    lessonRevision?: number | null
   }
 }
 
@@ -859,11 +862,11 @@ export class ClassroomWebSocketClient {
     })
   }
 
-  requestSnapshot(): void {
-    this.send({
+  requestSnapshot(operationId?: string): boolean {
+    return this.send({
       type: 'BOARD_REQUEST',
       roomId: this.roomCode,
-      payload: {},
+      payload: operationId ? { operationId } : {},
     })
   }
 

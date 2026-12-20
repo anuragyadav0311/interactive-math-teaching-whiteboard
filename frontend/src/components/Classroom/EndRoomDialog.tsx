@@ -78,8 +78,8 @@ function EndSessionDialogBody({ room, onClose, onEnded }: {
             <div className="dialog-notice dialog-notice-warning" role="alert">
               <p><strong>Unsaved board changes may be lost.</strong></p>
               <p className="muted-copy">
-                This room has a saved board. Ending from the dashboard keeps that last saved
-                board; any changes made after the last save are discarded.
+                Reopen the room to save your changes. If you end from here, InkPlot keeps only
+                the last saved board, if there is one.
               </p>
             </div>
           ) : null}

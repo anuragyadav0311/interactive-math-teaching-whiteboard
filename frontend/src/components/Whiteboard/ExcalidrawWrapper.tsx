@@ -715,6 +715,8 @@ export default function ExcalidrawWrapper({
               <MainMenu.Item icon={<Icon name="zoomIn" size={16} />} onSelect={() => setWorkspaceDialog('find')}>Find on canvas…</MainMenu.Item>
               {onToggleFocusMode ? <MainMenu.Item icon={<Icon name={isFocusMode ? 'collapse' : 'expand'} size={16} />} onSelect={onToggleFocusMode}>{isFocusMode ? 'Exit fullscreen' : 'Enter fullscreen'}</MainMenu.Item> : null}
               {isFocusMode && onToggleSidebar ? <MainMenu.Item icon={<Icon name="people" size={16} />} onSelect={onToggleSidebar}>{isSidebarOpen ? 'Hide people' : 'Show people'}</MainMenu.Item> : null}
+              {canEditGraphs && canUndoGraph ? <MainMenu.Item icon={<Icon name="undo" size={16} />} onSelect={onUndoGraph}>Undo graph: {undoGraphLabel ?? 'last change'}</MainMenu.Item> : null}
+              {canEditGraphs && canRedoGraph ? <MainMenu.Item icon={<Icon name="redo" size={16} />} onSelect={onRedoGraph}>Redo graph: {redoGraphLabel ?? 'last change'}</MainMenu.Item> : null}
               <MainMenu.Item icon={<Icon name="info" size={16} />} onSelect={() => setWorkspaceDialog('shortcuts')}>Keyboard shortcuts</MainMenu.Item>
               <MainMenu.Item icon={<Icon name="palette" size={16} />} onSelect={() => setWorkspaceDialog('settings')}>Board settings</MainMenu.Item>
               {canClearBoard && onRequestClearBoard ? (

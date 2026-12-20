@@ -601,6 +601,28 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
     `${beforeMove.left},${beforeMove.top} -> ${afterMove.left},${afterMove.top}`,
   )
 
+  const graphHistoryStep = async (name, target) => {
+    const query = `[...document.querySelectorAll('button, [role="button"]')]
+      .find(node => node.textContent.trim() === ${JSON.stringify(name)})`
+    const clickable = `(node) => {
+      const r = node?.getBoundingClientRect();
+      return r?.width && r.height ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
+    }`
+    const trigger = await page.evaluate(`(${clickable})(document.querySelector('[aria-label="Board menu"]'))`)
+    if (!trigger) throw new Error('The visible Board menu button is missing')
+    await click(page, trigger)
+    await page.waitFor(`Boolean((${clickable})(${query}))`, { label: name })
+    const item = await page.evaluate(`(${clickable})(${query})`)
+    await click(page, item)
+    const placed = await page.waitFor(`(() => {
+      const card = window.__cards()[0]
+      return card && Math.abs(card.left - ${target.left}) <= 2 && Math.abs(card.top - ${target.top}) <= 2
+    })()`, { timeoutMs: 4000, label: `${name} to restore the visible placement` }).then(() => true, () => false)
+    report.check(`${name} affects the 3D card through the graph history`, placed)
+  }
+  await graphHistoryStep('Undo graph: move 3d graph', beforeMove)
+  await graphHistoryStep('Redo graph: move 3d graph', afterMove)
+
   // Resize by keyboard, through the affordance the handle actually advertises
   // ("arrow keys with Shift to resize").
   //

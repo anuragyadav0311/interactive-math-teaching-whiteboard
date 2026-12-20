@@ -13,14 +13,14 @@ board and the UI reported `stateLost`.
 | --- | --- |
 | Excalidraw elements (`board_state_json`) | cursor positions |
 | Equation objects (`equations_json`) | hand raises |
-| Graph specifications (`graphs_json`, M7) | presence / sockets |
+| Graph specifications (`graphs_json`, M7) and durable graph marks (`graph_annotations_json`) | presence / sockets, laser and temporary highlights |
 | Image bytes (`lesson_files`, one row per file) | WebSocket tickets, rate-limit buckets |
 | Free-form `notes` | rendered graph pixels, sampled points, ASTs |
 | `schema_version`, `revision`, timestamps | |
 
 Transient collaboration state stays in the process and dies with it, as before.
 
-**Images are persisted, bounded, and owner-only.** An image element references a
+**Images are persisted, bounded, and room-scoped.** An image element references a
 `fileId`; the bytes live in `lesson_files` and are fetched when the lesson is
 restored, so a screenshot survives a refresh, a reopen, a backend restart and a
 PDF export. The board payload keeps only the reference, so a 1 MB image is
@@ -263,8 +263,17 @@ reason the payload validator looks at stored state at all.
 
 ## Access policy
 
-- Only the room owner can read or write a lesson. Students have live board
-  access only; they never receive a durable copy over HTTP.
+- Only the room owner can save or manage the lesson. Admitted members with
+  view permission may read the lesson and its referenced images in an active
+  room. Waiting or removed participants cannot use that read path.
+- Ending from the dashboard asks before discarding pending work, including
+  work done before the first save. Leaving the session open retains it.
+- **Clear board** is distinct from ending or deleting a room. An owner-confirmed
+  clear commits the empty board as a new revision before acknowledging it, so a
+  browser refresh or a delayed old save cannot revive the discarded content.
+- Idle server cleanup compares the entire live scene against the last complete
+  persisted revision, not just native drawings. Unsaved math and writes with
+  incomplete image manifests cannot be evicted on a false match.
 - Deleting a room deletes its lesson (`ON DELETE CASCADE`).
 - Archived lessons are hidden from the default list but remain readable.
 

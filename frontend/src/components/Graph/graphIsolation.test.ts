@@ -494,7 +494,8 @@ describe('M8.Q6 workspace inspector, menu, clear and plot theme', () => {
     // optimistic local clear followed by per-object delete messages.
     expect(page).toContain('sendBoardClear(operationId, baseRevision)')
     expect(page).toMatch(/event\.payload\?\.mode === 'clear'/)
-    expect(page).toContain('applyClearedCollaborationState(revision)')
+    expect(page).toContain('applyClearedCollaborationState(revision, event.payload.lessonRevision)')
+    expect(page).toContain('acceptDurableClear(lessonRevision)')
     expect(page).toContain('applyAuthoritativeReset(api, [], revision)')
     expect(page).not.toContain('sendObjectDeleted(equation.id)')
     expect(page).not.toContain('sendTrackedGraphDeleted(graph.id, graphRevisionOf(graph))')

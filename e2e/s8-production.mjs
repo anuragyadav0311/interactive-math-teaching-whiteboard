@@ -182,6 +182,36 @@ try {
   assert.equal(data.subarray(0,5).toString(),'%PDF-')
   assert.ok(data.length>2500)
   if(evidence){await mkdir(evidence,{recursive:true});await pdf.saveAs(join(evidence,'fastapi-browser-export.pdf'));await host.screenshot({path:join(evidence,'fastapi-classroom.png')})}
+  await exporter.getByRole('button', { name: 'Close', exact: true }).click()
+  await exporter.waitFor({ state: 'hidden' })
+  // Fail only the isolated host's lesson writes to create a real unsaved
+  // equation. After a controlled restart, the old tab must retain all math and
+  // fresh admitted browsers must receive it before the app claims recovery.
+  await host.route('**/rooms/*/lesson', async route => {
+    if (route.request().method() === 'PUT') await route.abort()
+    else await route.continue()
+  })
+  await host.getByRole('button', { name: 'Insert equation', exact: true }).click()
+  await equation.locator('#equation-raw-latex').fill('8+9')
+  await equation.getByRole('button', { name: 'Add to Board', exact: true }).last().click()
+  await equation.waitFor({state:'hidden'})
+  await host.locator('.equation-card').filter({ hasText: '8+9' }).waitFor()
+  assert.ok(!(await getBoard()).equations.some(item => item.latex === '8+9'))
+  await stack.restartBackend()
+  await host.getByRole('button', { name: 'Upload my board', exact: true }).waitFor({ timeout: 25000 })
+  assert.equal(await host.locator('.equation-card').filter({ hasText: '8+9' }).count(), 1)
+  assert.equal(await host.locator('article[data-graph-id], article[data-graph3d-card]').count(), 2)
+  await host.getByRole('button', { name: 'Upload my board', exact: true }).click()
+  await host.getByText('Uploaded and confirmed this board in the room.', { exact:false }).waitFor({ timeout: 25000 })
+  await guest.goto(stack.webUrl+classroomPath)
+  await waitBoard(guest)
+  await guest.locator('.equation-card').filter({ hasText: '8+9' }).waitFor()
+  await guest.locator('.graph-card:not(.graph3d-card)').waitFor()
+  await guest.locator('canvas.graph3d-canvas[data-graph3d-frames]').waitFor()
+  assert.ok(!(await getBoard()).equations.some(item => item.latex === '8+9'))
+  await host.unroute('**/rooms/*/lesson')
+  console.log('PASS restart preserved unsaved mathematics and confirmed it on a fresh admitted live browser')
+
   const json=await host.request.get(stack.apiUrl+'/rooms/not-a-real-room',{headers:{Accept:'text/html'}})
   assert.ok(!json.ok())
   assert.match(json.headers()['content-type'],/^application\/json/)

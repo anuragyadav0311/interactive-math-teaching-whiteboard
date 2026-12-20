@@ -1027,3 +1027,36 @@ def test_host_clear_board_is_authoritative_and_complete(client: TestClient) -> N
             other_ws.send_json({"type": "BOARD_REQUEST", "payload": {}})
             other_snapshot = _receive_until_type(other_ws, "BOARD_SNAPSHOT")["payload"]
             assert [e["id"] for e in other_snapshot["elements"]] == ["other"]
+
+def test_clear_ack_is_already_durable_without_browser_autosave(client: TestClient) -> None:
+    owner, room, _ = _setup(client, label="clear_durable", student_count=0)
+    code = room["room_code"]
+    headers = auth_headers(owner["access_token"])
+    drawing = _versioned("previous-drawing", 1, 1)
+    graph = graph_spec(curves=[curve("x^2")])
+    equation = {"id": "previous-equation", "latex": "x + 1 = 2", "x": 10, "y": 20}
+    saved = client.put(
+        f"/rooms/{code}/lesson", headers=headers,
+        json={"schema_version": 3, "base_revision": 0, "elements": [drawing],
+              "equations": [equation], "graphs": [graph], "notes": "keep the lesson notes"},
+    )
+    assert saved.status_code == 200, saved.text
+
+    with room_socket(client, code, owner["access_token"]) as ws:
+        snapshot = _receive_until_type(ws, "BOARD_SNAPSHOT")
+        ws.send_json({"type": "BOARD_CLEAR", "payload": {
+            "operationId": "clear-durable", "baseRevision": snapshot["payload"]["version"],
+        }})
+        ack = _receive_until_type(ws, "BOARD_ACK")["payload"]
+        assert ack["applied"]
+        stored = client.get(f"/rooms/{code}/lesson", headers=headers).json()
+        assert [stored[layer] for layer in ("elements", "equations", "graphs", "graph_annotations")] == [[], [], [], []]
+        assert stored["revision"] == ack["lessonRevision"] == 2
+        assert stored["notes"] == "keep the lesson notes"
+
+        # A late response to a pre-clear save must not restore the old board.
+        stale = client.put(
+            f"/rooms/{code}/lesson", headers=headers,
+            json={"base_revision": 1, "elements": [drawing], "equations": [equation]},
+        )
+        assert stale.status_code == 409

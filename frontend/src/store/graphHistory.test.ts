@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createDefaultScene3D } from '../graph3d/spec.ts'
 import { createGraphSpec } from '../graph/spec.ts'
 import type { AnyGraphSpec, GraphSpec } from '../types/graph.ts'
 import {
@@ -96,10 +97,10 @@ describe('undo', () => {
     expect(undo(history)!.action).toEqual({ type: 'delete', graphId: created.id })
   })
 
-  it('turns undoing a deletion into an update of the deleted graph', () => {
+  it('turns undoing a deletion into a recreation of the deleted graph', () => {
     const before = specWith('x')
     const history = record(EMPTY_HISTORY, before, null)
-    expect(undo(history)!.action).toMatchObject({ type: 'update', graphId: before.id })
+    expect(undo(history)!.action).toMatchObject({ type: 'create', graphId: before.id })
   })
 
   it('moves the entry to the redo stack', () => {
@@ -181,6 +182,15 @@ describe('sameGraphContent', () => {
     expect(sameGraphContent(specWith('x'), specWith('sin(x)'))).toBe(false)
     expect(sameGraphContent(null, specWith('x'))).toBe(false)
     expect(sameGraphContent(specWith('x'), null)).toBe(false)
+  })
+
+  it('records 3D edits to the same existing scene and replays the real placement', () => {
+    const scene = createDefaultScene3D()
+    const moved = { ...scene, placement: { ...scene.placement, x: scene.placement.x + 99 } }
+    const changed = record(EMPTY_HISTORY, scene, moved, 'move 3D graph')
+    const step = undo(changed)
+    expect(step?.action).toEqual({ type: 'update', graphId: scene.id, spec: scene })
+    expect(redo(step!.history)?.action).toEqual({ type: 'update', graphId: scene.id, spec: moved })
   })
 
   it('treats identical specs as the same content', () => {

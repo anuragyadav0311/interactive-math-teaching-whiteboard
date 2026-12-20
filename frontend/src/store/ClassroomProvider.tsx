@@ -148,7 +148,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
         if (!active || !isSessionCurrent(generation)) return
         setState((prev) => ({
           currentUser: user,
-          rooms: rooms === null ? prev.rooms.map(reconcileRoom) : rooms.map(reconcileRoom),
+          rooms: (rooms ?? (prev.currentUser.id === user.id ? prev.rooms : [])).map(reconcileRoom),
         }))
         setAuthState('authenticated')
       })
@@ -259,7 +259,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     if (!isSessionCurrent(generation)) return
     setState((prev) => ({
       currentUser: user,
-      rooms: backendRooms === null ? prev.rooms.map(reconcileRoom) : backendRooms.map(reconcileRoom),
+      rooms: (backendRooms ?? (prev.currentUser.id === user.id ? prev.rooms : [])).map(reconcileRoom),
     }))
     setAuthState('authenticated')
   }, [reconcileRoom])
@@ -274,7 +274,7 @@ export function ClassroomProvider({ children }: { children: ReactNode }) {
     if (!isSessionCurrent(generation)) return
     setState((prev) => ({
       currentUser: user,
-      rooms: backendRooms === null ? prev.rooms.map(reconcileRoom) : backendRooms.map(reconcileRoom),
+      rooms: (backendRooms ?? (prev.currentUser.id === user.id ? prev.rooms : [])).map(reconcileRoom),
     }))
     setAuthState('authenticated')
   }, [reconcileRoom])

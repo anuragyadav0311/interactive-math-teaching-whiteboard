@@ -224,6 +224,13 @@ export async function runQ1ErrorPathsSuite({ stack, report }) {
     await host.waitFor(`window.__text().includes('Could not load your rooms.')`, {
       label: 'the restore failure on the dashboard',
     })
+    const retainedInList = await host.evaluate(`[...document.querySelectorAll('.product-list-row')]
+      .some(row => row.textContent.includes(${JSON.stringify(ROOM_NAME)}) &&
+        [...row.querySelectorAll('a')].some(link => link.textContent.trim() === 'Open room'))`)
+    report.check(
+      'a returning host can still see and open their loaded room while list refresh fails',
+      retainedInList && await host.evaluate(`window.__text().includes('Showing the last loaded rooms.')`),
+    )
     await host.evaluate(
       `window.history.pushState(null, '', ${JSON.stringify(`/classroom/${cachedRoom.room_code}`)}); window.dispatchEvent(new PopStateEvent('popstate'))`,
     )

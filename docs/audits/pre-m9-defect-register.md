@@ -392,3 +392,15 @@ Pending, kept out of the fixed list:
 | C-10 / C-11 / C-12 / C-15 | Production mount and configuration reviewed; test/production do not import development-only settings; normal storage/revocation/cancellation/HTTP coverage retained. Defensive review only. | S8 report §4 |
 | C-19 | Separate required production-bundle browser test now covers the real FastAPI-served app, with exact hosted verification in delivery. | S8 report §4 and §6 |
 | S8-INVENTORY | Visible actions, handler ownership, permission and test mapping consolidated; two unused production modules and dedicated legacy CSS removed. Original audit claims not silently rewritten. | [Current inventory](../current-feature-inventory.md) |
+
+## Earlier-batch review before S9
+
+The original Q/S requirements and legacy P/C/U/R prerequisites were traced
+against the current handlers and tests. See the
+[prior-batch repair report](closure/m8-prior-batch-review.md) for exact baseline,
+crosswalk and outstanding acceptance limits. This supplements the historical
+status tables rather than making their old “Pending CI” results retroactive.
+The pass reopens and repairs narrow faults in Q1-F03 (visible cached rooms), Q3
+(B-06/B-11 and incomplete attachment receipts), S1 C-04 (durable clear), Q2
+graph-only history, and S2 C-06/C-07/C-08/C-09 (reconnect, leave, verified
+recovery, and stale saved-copy responses). Independent S9 is still separate.

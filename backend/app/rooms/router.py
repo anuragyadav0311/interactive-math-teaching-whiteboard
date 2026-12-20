@@ -1447,7 +1447,7 @@ async def confirm_end_room(
       conflict or missing attachment leaves the room ENDING (not ENDED) so the
       host can retry or cancel; nothing is lost.
     - ``discard_unsaved`` is the explicit destructive path. Without either, a
-      room that already has a durable lesson is refused with UNSAVED_WORK.
+      room with a durable lesson or any live work is refused with UNSAVED_WORK.
     - An ENDED room answers idempotently, which makes a retry after a dropped
       response safe.
     """
@@ -1517,7 +1517,7 @@ async def confirm_end_room(
         )
     elif not discard:
         existing = lesson_service.load_lesson(db, room.id)
-        if existing is not None:
+        if existing is not None or room_manager.has_live_work(room.id):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail={
