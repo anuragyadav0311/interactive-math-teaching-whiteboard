@@ -1,0 +1,6 @@
+# Disposable fixture override, deliberately not part of the deployment recipe.
+services:
+  backend:
+    image: inkplot-production-proxy-ci
+    environment:
+      REGISTER_ATTEMPTS_PER_WINDOW: "1"

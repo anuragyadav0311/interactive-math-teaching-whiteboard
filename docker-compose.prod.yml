@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    networks: [database]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-mathclass}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -15,13 +16,22 @@ services:
       retries: 10
 
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.production
+    networks:
+      proxy_link:
+        ipv4_address: ${INKPLOT_API_IP:-172.30.91.3}
+      database:
+      mail_egress:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before deploying}@postgres:5432/${POSTGRES_DB:-mathclass}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set a strong JWT_SECRET_KEY before deploying}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
       APP_ENV: ${APP_ENV:-production}
+      FORWARDED_ALLOW_IPS: ${INKPLOT_EDGE_IP:-172.30.91.2}
+      ENABLE_HSTS: ${ENABLE_HSTS:-false}
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:?Set APP_PUBLIC_BASE_URL to the public application URL}
       CORS_ORIGINS: ${CORS_ORIGINS:-${APP_PUBLIC_BASE_URL}}
       DB_AUTO_MIGRATE: ${DB_AUTO_MIGRATE:-false}
@@ -41,13 +51,28 @@ services:
   frontend:
     build:
       context: ./frontend
-      args:
-        VITE_API_URL: ${VITE_API_URL:-/}
+    networks:
+      public_edge:
+      proxy_link:
+        ipv4_address: ${INKPLOT_EDGE_IP:-172.30.91.2}
     restart: unless-stopped
     ports:
-      - "${APP_PORT:-8080}:80"
+      - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-8080}:80"
     depends_on:
       - backend
+
+networks:
+  public_edge:
+  proxy_link:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${INKPLOT_PROXY_SUBNET:-172.30.91.0/29}
+  database:
+    internal: true
+  # SMTP may be external. Only the API attaches to this egress network and it
+  # still has no published ports; the database remains entirely private.
+  mail_egress:
 
 volumes:
   postgres_data:

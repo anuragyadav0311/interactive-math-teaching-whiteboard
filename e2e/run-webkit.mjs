@@ -20,9 +20,8 @@ import { fileURLToPath } from 'node:url'
 import { Stack, apiRequest } from './lib/stack.mjs'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
-// The harness exports its own PLAYWRIGHT_BROWSERS_PATH, which does not hold the
-// project's payload: pin the checkout-local copy this suite installs.
-process.env.PLAYWRIGHT_BROWSERS_PATH = join(ROOT, 'frontend', '.pw-browsers')
+// Reuse an explicitly selected browser installation; default to this checkout.
+process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(ROOT, 'frontend', '.pw-browsers')
 const require = createRequire(join(ROOT, 'frontend', 'package.json'))
 const { webkit } = require('playwright')
 
@@ -107,18 +106,19 @@ async function clickControl(page, selector, { expectSelf = true } = {}) {
 
 async function main() {
   const stack = new Stack()
-  await stack.start({ frontendMode: process.env.M8_E2E_FRONTEND === 'preview' ? 'preview' : 'dev' })
-  console.log(`  backend  ${stack.apiUrl}\n  frontend ${stack.webUrl}`)
-  const host = await apiRequest(stack.apiUrl, 'POST', '/auth/register', {
-    body: { name: 'W. Host', email: 'webkit@example.com', password: 'Passw0rd!23' },
-  })
-  const room = await apiRequest(stack.apiUrl, 'POST', '/rooms', {
-    token: host.access_token,
-    body: { name: 'WebKit smoke', subject: 'Mathematics' },
-  })
-
-  const browser = await webkit.launch({ headless: true })
+  let browser
   try {
+    await stack.start({ frontendMode: process.env.M8_E2E_FRONTEND === 'preview' ? 'preview' : 'dev' })
+    console.log(`  backend  ${stack.apiUrl}\n  frontend ${stack.webUrl}`)
+    const host = await apiRequest(stack.apiUrl, 'POST', '/auth/register', {
+      body: { name: 'W. Host', email: 'webkit@example.com', password: 'Passw0rd!23' },
+    })
+    const room = await apiRequest(stack.apiUrl, 'POST', '/rooms', {
+      token: host.access_token,
+      body: { name: 'WebKit smoke', subject: 'Mathematics' },
+    })
+
+    browser = await webkit.launch({ headless: true })
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     const errors = []
     page.on('pageerror', (error) => errors.push(String(error)))
@@ -252,8 +252,11 @@ async function main() {
 
     report.check('no uncaught script error during the WebKit pass', errors.length === 0, errors[0] ?? '')
   } finally {
-    await browser.close()
-    await stack.stop?.()
+    try {
+      await browser?.close()
+    } finally {
+      await stack.stop()
+    }
   }
 
   const failed = results.filter((item) => !item.ok)

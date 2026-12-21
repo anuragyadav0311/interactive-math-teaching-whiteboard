@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { SiteHeader } from '../components/Classroom/SiteHeader.tsx'
 import { RouterLink } from '../router/Link.tsx'
 import { loginPath } from '../router/authJourney.ts'
@@ -20,7 +20,12 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
     '' | 'network' | 'invitation' | 'session' | 'ended' | 'validation'
   >('')
   const [busy, setBusy] = useState(false)
-  const submitting = useRef(false)
+  const submitting = useRef<symbol | null>(null)
+  useLayoutEffect(() => () => {
+    // Leaving this page does not undo a server operation that already committed.
+    // It does prevent that operation from navigating the user back here later.
+    submitting.current = null
+  }, [])
   const available = currentUser.emailVerificationAvailable === true
   const allowedDomains = parseDomainList(domains)
   const invitationTarget = invite ? `${ROUTE_PATHS.join}/${encodeURIComponent(invite)}` : ''
@@ -71,7 +76,11 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
       return
     }
 
-    submitting.current = true
+    const operation = Symbol()
+    const entryUrl = window.location.href
+    submitting.current = operation
+    const stillOnEntry = () =>
+      submitting.current === operation && window.location.href === entryUrl
     setBusy(true)
     try {
       const room = creating
@@ -81,10 +90,12 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
           allowedDomains: restrict ? allowedDomains : [],
         })
         : (await joinRoom({ roomCodeOrLink: token })).room
+      if (!stillOnEntry()) return
       // Replace the entry page in history so Back cannot resubmit and create a
       // duplicate room or re-join.
       navigateTo(`/classroom/${encodeURIComponent(room.roomCode)}`, true)
     } catch (cause) {
+      if (!stillOnEntry()) return
       if (cause instanceof ApiError) {
         if (cause.status === 0) {
           setErrorKind('network')
@@ -105,8 +116,10 @@ export function RoomEntryPage({ mode, invite = '' }: { mode: 'create' | 'join'; 
         setError(cause instanceof Error ? cause.message : 'Could not open the room. Try again.')
       }
     } finally {
-      submitting.current = false
-      setBusy(false)
+      if (submitting.current === operation) {
+        submitting.current = null
+        setBusy(false)
+      }
     }
   }
 

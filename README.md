@@ -258,14 +258,26 @@ Open the frontend at its LAN address before creating an invitation link. The lin
 
 ### Option 3: Docker Compose with Nginx and a single browser origin
 
-`docker-compose.prod.yml` runs the frontend, API, and PostgreSQL together. Nginx serves the frontend and forwards API and WebSocket requests to the backend. Set `JWT_SECRET_KEY`, `APP_PUBLIC_BASE_URL` (the public HTTPS origin), and `POSTGRES_PASSWORD` (use a URL-safe value for the database connection string). For access over HTTPS, place a TLS-terminating proxy in front of the published frontend port, which defaults to `8080`. Configure `EMAIL_DELIVERY_MODE=smtp` and the `SMTP_*` settings to send verification emails.
+`docker-compose.prod.yml` runs a same-origin InkPlot deployment: Nginx is the only published service, FastAPI serves the locked frontend build plus the API and WebSockets, and PostgreSQL has no public port. FastAPI applies the same browser headers on direct and proxied pages. The default binding is `127.0.0.1:8080`: it is a local private hop, not a public HTTP endpoint.
+
+Set `JWT_SECRET_KEY`, `APP_PUBLIC_BASE_URL` (the public HTTPS origin), and a URL-safe `POSTGRES_PASSWORD` for the database DSN. To send verification mail, configure `EMAIL_DELIVERY_MODE=smtp` and the `SMTP_*` values. Port 587 usually uses STARTTLS; when using implicit TLS set `SMTP_USE_TLS=true` and `SMTP_USE_STARTTLS=false`. Keep `DB_AUTO_MIGRATE` off in production and run the explicit migration:
 
 ```bash
 docker compose -f docker-compose.prod.yml build
-docker compose -f docker-compose.prod.yml up -d postgres
+docker compose -f docker-compose.prod.yml up -d --wait postgres
 docker compose -f docker-compose.prod.yml run --rm backend python -m app.cli migrate
 docker compose -f docker-compose.prod.yml up -d
+curl --fail http://127.0.0.1:8080/health/ready
 ```
+
+**External HTTPS and real client addresses.** Keep the Docker-published gateway private. A TLS terminator must forward the original Host and WebSocket upgrades, strip incoming forwarding headers, and write its own one-address `X-Forwarded-For`. For a trusted TLS terminator, mount a read-only directory at `/etc/nginx/inkplot-tls-peers` in the `frontend` service using a Compose override. Pin its **exact immediate peer IP as seen by Nginx** in two files (addresses below are examples only):
+
+- `edge.trust`: `set_real_ip_from 192.0.2.10;`
+- `edge.geo`: `192.0.2.10/32 1;`
+
+Apply both files together, never set a broad range/wildcard, and restrict that hop to the operator-controlled terminator; if the mapped Docker port hides identities behind a shared address, place the terminator on a dedicated private network instead of trusting that shared address. Nginx otherwise ignores incoming client-address and scheme headers. Only the fixed Nginx address on `proxy_link` is trusted by Uvicorn. If the default subnet overlaps an existing route, set `INKPLOT_PROXY_SUBNET`, `INKPLOT_EDGE_IP`, and `INKPLOT_API_IP` together; keep the addresses distinct. Enable `ENABLE_HSTS=true` only after the real HTTPS origin is verified.
+
+The shipped proxy logs only fixed route categories, status, elapsed time and edge-generated request ID; it does not log request URLs, referrers or free-form error context. Apply equivalent redaction at the separate TLS terminator and any log collector, especially for invitation and verification links. Verify HTTPS, redirects/deep links, `wss` and independent client address handling at the actual deployment before serving a class. The CI deployment job covers the included proxy and database using disposable fixtures, not your external terminator or SMTP.
 
 ### Environment Variables
 

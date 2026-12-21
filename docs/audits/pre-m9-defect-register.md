@@ -454,3 +454,17 @@ The [second S9 audit](closure/m8-s9-ultra-audit.md) keeps **NO-GO**. S9-01 is no
 **Owner workspace-rail refinement:** [In-flow Board menu and contextual properties](closure/m8-s9-repair-10-workspace-rail.md) resolves the separate menu-over-sidebar overlap without changing graph stacking, toolbar permissions, native styling, or canvas persistence. Matched evidence covers light and dark across four widths.
 
 **Owner equation/Highlighter report:** [Writable equation actions in Highlighter mode](closure/m8-s9-repair-11-equation-highlighter.md) restores exact button hit targets while retaining draw-through on the formula. Native pointer mode no longer exposes equation editing controls to a participant without write permission.
+
+## Latest exact-SHA follow-up: proxy deploy and room entry
+
+Audit baseline: `e7202b74a4ce49f428aee70e546db7eee83ec3f5`. See the [focused hardening report](closure/pre-m9-proxy-and-room-entry.md). This is not M9 and does not replace historical S9 receipts.
+
+| ID | Priority | Disposition |
+| --- | --- | --- |
+| PM9-01 | High, deployment path | Edge logs now use fixed categories and cannot include URL/query/referrer; application uses redacted diagnostics. Hosted proxy gate and deployment-specific ingress logging acceptance are separate. |
+| PM9-02 | High, deployment path | FastAPI owns production browser security headers on the exact same bundle through either ingress; no new CSP allowances. |
+| PM9-03 | Medium/high, deployment path | Uvicorn trusts only the Nginx peer on a private link. Nginx overwrites forwarding headers and accepts outer TLS client addresses only from an explicit exact peer. A disposable proxy gate tests two legitimate client addresses with a one-registration budget. |
+| PM9-04 | Medium | New hosted full production Compose smoke gate exercises migration, registration, real invitation/deep link, WebSocket, MathLive and durable reload. Exact candidate run pending until published. |
+| PM9-05 | Medium | Completed Create/Join cannot navigate after the user leaves the form; legitimately created rooms remain available. |
+| PM9-06 | Medium, harness | Managed WebKit launch/setup and browser-close failures now clean up the runner's owned services rather than leaving listeners. |
+| PM9-07 | Acceptance blocker | Installed Safari with real trackpad and owner visual approval still unverified; managed WebKit is not a substitute. Consider readiness with latest exact hosted CI, intended ingress/HTTPS/SMTP, and the prior room-capacity policy. |
