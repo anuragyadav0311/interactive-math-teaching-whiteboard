@@ -89,8 +89,13 @@ try {
   await check(host, 'Insert equation').click()
   const eq = host.locator('dialog.equation-editor-dialog[open]')
   await check(eq, 'Show keyboard').click()
+  // New drafts are prefilled with a sample. Test the exact expression that
+  // the durable readback below expects, not a digit added to that sample.
+  await eq.locator('#equation-raw-latex').fill('')
   await eq.locator('.MLK__layer.is-visible [data-keycap-value="7"]').click()
+  await host.waitForFunction(() => document.querySelector('#equation-raw-latex')?.value === '7')
   await check(eq, 'Add to Board').last().click()
+  await eq.waitFor({ state: 'hidden' })
   await guest.locator('.equation-card').filter({ hasText: '7' }).waitFor()
   const code = decodeURIComponent(new URL(host.url()).pathname.split('/').at(-1))
   const credential = await host.evaluate(() => localStorage.getItem('math-classroom-auth-token-v1'))
