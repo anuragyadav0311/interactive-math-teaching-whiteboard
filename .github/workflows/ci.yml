@@ -244,8 +244,14 @@ jobs:
       - name: Install locked browser harness
         working-directory: frontend
         run: npm ci
-      - name: Create a disposable application signing key
-        run: echo "JWT_SECRET_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Create the disposable signing key and PostgreSQL trust root
+        run: |
+          signing_key=$(openssl rand -hex 32)
+          echo "::add-mask::$signing_key"
+          echo "JWT_SECRET_KEY=$signing_key" >> "$GITHUB_ENV"
+          tls_directory="$RUNNER_TEMP/inkplot-proxy-postgres-tls"
+          echo "INKPLOT_PROXY_TLS_DIR=$tls_directory" >> "$GITHUB_ENV"
+          bash e2e/prepare-proxy-postgres-tls.sh "$tls_directory"
       - name: Build the actual deployment and migrate disposable PostgreSQL
         run: |
           docker compose build
@@ -255,6 +261,7 @@ jobs:
           for attempt in $(seq 1 40); do
             if curl --fail --silent "$INKPLOT_PROXY_E2E_ORIGIN/health/ready" >/dev/null; then
               docker compose exec -T frontend nginx -t
+              docker compose exec -T backend python -c 'from sqlalchemy import text; from app.database.session import engine; c=engine.connect(); assert c.scalar(text("SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()")) is True; c.close()'
               exit 0
             fi
             sleep 1
@@ -285,12 +292,17 @@ jobs:
           '
       - name: Collect redacted proxy diagnostics on failure
         if: failure()
-        run: docker compose logs --no-color --tail 40 frontend backend
+        run: |
+          if [[ -n "${INKPLOT_PROXY_TLS_DIR:-}" && -d "$INKPLOT_PROXY_TLS_DIR" ]]; then
+            docker compose logs --no-color --tail 40 frontend backend
+          fi
       - name: Stop disposable containers and remove only project volumes
         if: always()
         run: |
           docker rm -f inkplot-proxy-client-one 2>/dev/null || true
-          docker compose down --volumes --remove-orphans
+          if [[ -n "${INKPLOT_PROXY_TLS_DIR:-}" && -d "$INKPLOT_PROXY_TLS_DIR" ]]; then
+            docker compose down --volumes --remove-orphans
+          fi
 
   dependency-drift:
     name: Dependency drift report (non-blocking)

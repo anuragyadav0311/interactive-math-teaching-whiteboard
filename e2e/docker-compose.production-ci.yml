@@ -1,6 +1,28 @@
 # Disposable fixture override, deliberately not part of the deployment recipe.
 services:
+  postgres:
+    # The stock image does not enable TLS. Use the image's own postgres user
+    # (no hard-coded host UID); the read-only mount is never its key directory.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        install -d -m 0700 -o postgres -g postgres /tmp/inkplot-proxy-tls
+        install -m 0600 -o postgres -g postgres /fixture-tls/server.key /tmp/inkplot-proxy-tls/server.key
+        install -m 0644 -o postgres -g postgres /fixture-tls/server.crt /tmp/inkplot-proxy-tls/server.crt
+        exec /usr/local/bin/docker-entrypoint.sh postgres \
+          -c ssl=on \
+          -c ssl_key_file=/tmp/inkplot-proxy-tls/server.key \
+          -c ssl_cert_file=/tmp/inkplot-proxy-tls/server.crt
+    volumes:
+      - "${INKPLOT_PROXY_TLS_DIR:?Generate disposable CI TLS files}/server:/fixture-tls:ro"
+    healthcheck:
+      # The initdb entrypoint's temporary socket-only instance is not ready.
+      test: ["CMD-SHELL", 'PGSSLMODE=require pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+
   backend:
     image: inkplot-production-proxy-ci
+    volumes:
+      - "${INKPLOT_PROXY_TLS_DIR:?Generate disposable CI TLS files}/ca:/fixture-ca:ro"
     environment:
       REGISTER_ATTEMPTS_PER_WINDOW: "1"
+      DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Fixture database password is required}@postgres:5432/${POSTGRES_DB:-mathclass}?sslmode=verify-full&sslrootcert=/fixture-ca/ca.crt"
