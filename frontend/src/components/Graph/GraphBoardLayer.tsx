@@ -98,6 +98,7 @@ interface GraphBoardLayerProps {
   onUndo: () => void
   onRedo: () => void
   conflicts: Record<string, string>
+  onDownloadDraft?: (id: string) => void
   onResolveConflict: (id: string) => void
   onDismissConflict: (id: string) => void
 }
@@ -182,6 +183,7 @@ export function GraphBoardLayer({
   onUndo,
   onRedo,
   conflicts,
+  onDownloadDraft,
   onResolveConflict,
   onDismissConflict,
 }: GraphBoardLayerProps) {
@@ -446,6 +448,7 @@ export function GraphBoardLayer({
               onUndo={onUndo}
               onRedo={onRedo}
               conflict={conflicts[graph.id] ?? null}
+              onDownloadDraft={onDownloadDraft ? () => onDownloadDraft(graph.id) : undefined}
               onResolveConflict={() => onResolveConflict(graph.id)}
               onDismissConflict={() => onDismissConflict(graph.id)}
             />

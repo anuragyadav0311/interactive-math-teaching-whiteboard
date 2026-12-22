@@ -62,6 +62,8 @@ export interface UseLessonSyncOptions {
   enabled: boolean
   /** Saving must wait for live authority; private retention does not. */
   canKeepPrivateDraft?: boolean
+  /** A private optimistic scene exists only while the room has not confirmed it. */
+  getUnconfirmedScene?: () => LessonScene | null
   getScene: () => LessonScene
   /**
    * Content signature of a scene. Injected so this hook stays free of the
@@ -113,6 +115,7 @@ export interface LessonSync {
   recoveryChoices: RecoveryDraft[]
   dismissDraft: (draft: RecoveryDraft, discard: boolean) => boolean
   abandonWithoutDraft: () => void
+  hasUnconfirmedChanges: () => boolean
   persistDraftNow: () => boolean
   /** True while a just-restored board has not reached the live server yet. */
   shouldIgnoreEmptySnapshot: () => boolean
@@ -151,6 +154,7 @@ export function useLessonSync({
   enabled,
   canKeepPrivateDraft = enabled,
   getScene,
+  getUnconfirmedScene,
   signatureOf,
   onRestore,
   recoveryEvidence,
@@ -187,12 +191,14 @@ export function useLessonSync({
   const durableStateRef = useRef(initialLessonSaveState())
   const inFlightRef = useRef<SaveSnapshot | null>(null)
   const failedSignatureRef = useRef<string | null>(null)
-  const latestObservedRef = useRef<{ owner: string | null; room: string | null; scene: LessonScene; evidence: RecoveryEvidence | undefined; baseRevision:number; savedSignature:string|null } | null>(null)
+  const latestObservedRef = useRef<{ owner: string | null; room: string | null; scene: LessonScene; privateIntent?: boolean; evidence: RecoveryEvidence | undefined; baseRevision:number; savedSignature:string|null } | null>(null)
   const disposedRef = useRef(false)
   /** Bumped whenever the stored copy changes hands: room switch, reload, unmount. */
   const saveEpochRef = useRef(0)
   const manualReloadRef = useRef(0)
 
+  const getPrivateRef = useRef(getUnconfirmedScene)
+  getPrivateRef.current = getUnconfirmedScene
   const getSceneRef = useRef(getScene)
   const signatureOfRef = useRef(signatureOf)
   const onRestoreRef = useRef(onRestore)
@@ -239,12 +245,16 @@ export function useLessonSync({
     if (!ownerId || !code || intentionallyLeft.current) return false
     const ready = loadStatusRef.current === 'ready'
     const status = stateRef.current.status
-    if (ready && (status === 'saved' || status === 'loaded' || status === 'idle')) return false
+    const sameScope = ownerId === draftOwnerIdRef.current && code === roomCodeRef.current
+    const privateScene = sameScope && ownerRecoveryAllowed.current ? getPrivateRef.current?.() : null
+    const previous = latestObservedRef.current
+    const wasPrivate = !sameScope && previous?.owner === ownerId && previous?.room === code && previous.privateIntent
+    if (!privateScene && !wasPrivate && ready && (status === 'saved' || status === 'loaded' || status === 'idle')) return false
     // A new render can replace getScene/owner before React unmounts the
     // previous scope's effects. Do not store the new user's scene in its key.
     const observed=latestObservedRef.current
     const scene=ownerId===draftOwnerIdRef.current && code===roomCodeRef.current && ownerRecoveryAllowed.current
-      ? getSceneRef.current()
+      ? privateScene ?? getSceneRef.current()
       : observed?.owner===ownerId && observed.room===code ? observed.scene : null
     if(!scene || (!ready && !hasStoredContent(scene)))return false
     const current=ownerId===draftOwnerIdRef.current && code===roomCodeRef.current
@@ -292,7 +302,8 @@ export function useLessonSync({
     scheduledSignatureRef.current = signature
     queuedForceRef.current = force
     const owner = draftOwnerIdRef.current
-    latestObservedRef.current = { owner, room, scene, evidence:evidenceRef.current?.(), baseRevision:baseRevisionRef.current, savedSignature:lastSignatureRef.current }
+    const privateScene = getPrivateRef.current?.()
+    latestObservedRef.current = { owner, room, scene: privateScene ?? scene, privateIntent: !!privateScene, evidence:evidenceRef.current?.(), baseRevision:baseRevisionRef.current, savedSignature:lastSignatureRef.current }
     autosave.schedule({ scene, signature, force, imageRetry, owner, room, epoch: saveEpochRef.current })
   }, [autosave])
 
@@ -535,7 +546,8 @@ export function useLessonSync({
 
     const scene = getSceneRef.current()
     const signature = signatureOfRef.current(scene)
-    latestObservedRef.current = { owner: draftOwnerIdRef.current, room: roomCodeRef.current, scene, evidence:evidenceRef.current?.(), baseRevision:baseRevisionRef.current, savedSignature:lastSignatureRef.current }
+    const privateScene = getPrivateRef.current?.()
+    latestObservedRef.current = { owner: draftOwnerIdRef.current, room: roomCodeRef.current, scene: privateScene ?? scene, privateIntent: !!privateScene, evidence:evidenceRef.current?.(), baseRevision:baseRevisionRef.current, savedSignature:lastSignatureRef.current }
     const flight = inFlightRef.current
     if (queuedForceRef.current && signature === scheduledSignatureRef.current) return
     if (flight?.room === roomCodeRef.current && flight.epoch === saveEpochRef.current && signature === flight.signature) {
@@ -591,7 +603,7 @@ export function useLessonSync({
     else enqueue(scene, signature, true)
     await autosave.flush()
     return epoch === saveEpochRef.current && code === roomCodeRef.current &&
-      stateRef.current.status === 'saved' &&
+      !getPrivateRef.current?.() && stateRef.current.status === 'saved' &&
       lastSignatureRef.current === signatureOfRef.current(getSceneRef.current())
   }, [autosave, enqueue, notifyChange])
   const saveNow = useCallback(() => forceLatest(), [forceLatest])
@@ -676,7 +688,10 @@ export function useLessonSync({
       persistDraftFor(draftOwnerIdRef.current, code)
       return
     }
-    if (signature === lastSignatureRef.current) return
+    if (signature === lastSignatureRef.current) {
+      if (getPrivateRef.current?.()) persistDraftFor(draftOwnerIdRef.current, code)
+      return
+    }
 
     // Keep a bounded owner+room draft in case the unload request never lands.
     persistDraftFor(draftOwnerIdRef.current, code)
@@ -711,7 +726,7 @@ export function useLessonSync({
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       const status = stateRef.current.status
       if (intentionallyLeft.current) return
-      if (loadStatusRef.current === 'ready' ? (status === 'idle' || status === 'loaded' || status === 'saved') : !hasStoredContent(getSceneRef.current())) return
+      if (!getPrivateRef.current?.() && (loadStatusRef.current === 'ready' ? (status === 'idle' || status === 'loaded' || status === 'saved') : !hasStoredContent(getSceneRef.current()))) return
       persistDraftFor(draftOwnerIdRef.current, roomCodeRef.current)
       // Even when a keepalive request is attempted, the browser can cancel it;
       // ask before leaving while any change is unconfirmed.
@@ -779,6 +794,7 @@ export function useLessonSync({
     notifyChange,
     flush,
     flushForExit,
+    hasUnconfirmedChanges: () => Boolean(getPrivateRef.current?.()),
     persistDraftNow,
     shouldIgnoreEmptySnapshot,
     noteSnapshotContent,

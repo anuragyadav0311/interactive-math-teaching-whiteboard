@@ -337,11 +337,13 @@ def test_a_stale_update_is_refused_and_returns_the_current_graph(
                 "payload": {
                     "graph": graph_spec(identifier=spec["id"], curves=[curve("x^4")]),
                     "baseRevision": 1,
+                    "operationId": "stale-construction-edit",
                 },
             }
         )
         error = _receive_until_type(edu_ws, "ERROR")
         assert error["payload"]["code"] == "STALE_GRAPH"
+        assert error["payload"]["operationId"] == "stale-construction-edit"
         assert error["payload"]["graphId"] == spec["id"]
         assert error["payload"]["currentRevision"] == 2
         assert (

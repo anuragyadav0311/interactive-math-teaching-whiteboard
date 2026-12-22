@@ -2796,6 +2796,11 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                                     "Reload it before saving."
                                 ),
                                 "graphId": identifier,
+                                **(
+                                    {"operationId": operation_id}
+                                    if operation_id and stored.get("kind") == "cartesian-function-2d"
+                                    else {}
+                                ),
                                 "currentRevision": current_revision,
                                 "graph": stored,
                             },

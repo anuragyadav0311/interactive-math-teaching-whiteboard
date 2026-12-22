@@ -128,6 +128,7 @@ interface ExcalidrawWrapperProps {
   onRedoGraph: () => void
   /** Graph id → message for a write the server refused as stale. */
   graphConflicts: Record<string, string>
+  onDownloadGraphDraft?: (id: string) => void
   onResolveGraphConflict: (id: string) => void
   onDismissGraphConflict: (id: string) => void
   onUpdateMyHighlights: (nextStrokes: HighlightStroke[]) => void
@@ -250,6 +251,7 @@ export default function ExcalidrawWrapper({
   onUndoGraph,
   onRedoGraph,
   graphConflicts,
+  onDownloadGraphDraft,
   onResolveGraphConflict,
   onDismissGraphConflict,
   onUpdateMyHighlights,
@@ -868,6 +870,7 @@ export default function ExcalidrawWrapper({
           onUndo={onUndoGraph}
           onRedo={onRedoGraph}
           conflicts={graphConflicts}
+          onDownloadDraft={onDownloadGraphDraft}
           onResolveConflict={onResolveGraphConflict}
           onDismissConflict={onDismissGraphConflict}
         />

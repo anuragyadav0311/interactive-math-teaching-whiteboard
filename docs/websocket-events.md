@@ -399,10 +399,15 @@ Rules:
   version, and a partial update cannot be validated as a whole.
 - **`baseRevision` is mandatory** on update and delete. A mismatch is `STALE_GRAPH`,
   which returns `{ graphId, currentRevision, graph }` so the client can rebase
-  without another round trip. There is no merge.
+  without another round trip. A refused Cartesian update with an `operationId`
+  echoes that ID. The server never merges a full spec: the client may rebase
+  non-overlapping edits against this returned revision and submit a **new**
+  operation ID. Overlap or failed validation keeps the edit private for an
+  explicit choice. A retransmission of the original write keeps its original ID.
 - **Idempotent.** An update identical to the stored spec is a no-op — no broadcast,
   no revision bump — so a retried frame cannot fork the state. A retried frame with
-  an older `baseRevision` is `STALE_GRAPH`, not a second write.
+  a recognized operation ID is acknowledged without applying it again. A new
+  operation with an older `baseRevision` is `STALE_GRAPH`, not a second write.
 - **Graph history restores attached marks as a room change.** An acknowledged graph
   deletion retains the accepted graph and its live durable marks for this room
   process only (at most 50 deletes and one room-snapshot byte budget). It does
@@ -472,7 +477,7 @@ Error codes currently emitted:
 | `WAITING_ADMISSION` | Waiting-room socket attempted anything other than `PING` |
 | `CONNECTION_CAPACITY` | Room or per-account concurrent socket cap reached (M8.S2); followed by close `1013` |
 | `INVALID_GRAPH` | A graph spec or expression failed validation; `errors[]` carries the detail |
-| `STALE_GRAPH` | `baseRevision` did not match; carries `graphId`, `currentRevision`, `graph` |
+| `STALE_GRAPH` | `baseRevision` did not match; carries `graphId`, `currentRevision`, `graph`; refused 2D updates echo their `operationId` when supplied |
 | `GRAPH_NOT_FOUND` | Update or delete for a graph id no longer in the room |
 | `GRAPH_EXISTS` | Create with a graph id already in the room |
 | `GRAPH_LIMIT_EXCEEDED` | Graph count or 16 KB graph-event size exceeded |

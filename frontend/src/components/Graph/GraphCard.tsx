@@ -104,6 +104,7 @@ interface GraphCardProps {
   onRedo: () => void
   /** Set when the server refused this graph's last local write as stale. */
   conflict: string | null
+  onDownloadDraft?: () => void
   onResolveConflict: () => void
   onDismissConflict: () => void
 }
@@ -173,6 +174,7 @@ export function GraphCard({
   onUndo,
   onRedo,
   conflict,
+  onDownloadDraft,
   onResolveConflict,
   onDismissConflict,
 }: GraphCardProps) {
@@ -531,6 +533,7 @@ export function GraphCard({
             >
               Use my version
             </button>
+            {onDownloadDraft && <button type="button" className="graph-mini-btn" onClick={onDownloadDraft}>Download my edit</button>}
             <button type="button" className="graph-mini-btn" onClick={onDismissConflict}>
               Keep theirs
             </button>

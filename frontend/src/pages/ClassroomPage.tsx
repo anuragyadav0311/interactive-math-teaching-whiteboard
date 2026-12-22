@@ -19,6 +19,7 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -156,10 +157,7 @@ import {
 } from '../types/graph.ts'
 import type { ScenePlacement } from '../graph3d/spec.ts'
 import {
-  changedGraphFields,
-  decideStaleWrite,
-  rebaseOnto,
-  type GraphField,
+  decideStaleWrite, outstandingIntent, type CartesianIntent,
 } from '../store/graphMerge.ts'
 import {
   EMPTY_NOTICES,
@@ -209,6 +207,8 @@ function snapshotMath(payload: BoardSnapshotEvent['payload']): RecoveryMath {
 const MAX_PENDING_GRAPH_ACKS = 24
 /** A write with no ack by then is retransmitted once, then marked unconfirmed. */
 const GRAPH_ACK_TIMEOUT_MS = 12_000
+
+type CartesianWrite = CartesianIntent & { operationId: string; queued?: CartesianIntent }
 
 type PendingGraphAck = {
   timer: number
@@ -300,6 +300,7 @@ function trackGraphAck(
       const dropped = pending.get(oldestKey)
       if (dropped) window.clearTimeout(dropped.timer)
       pending.delete(oldestKey)
+      if (dropped && isGraphSpec(dropped.spec) && dropped.kind === 'update') deps.onUnconfirmed(dropped)
     }
   }
   const timer = window.setTimeout(
@@ -441,7 +442,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * tracks the last state that *reached* the server, and adopting the server's
    * copy overwrites it. That is why "Use my version" used to do nothing.
    */
-  const [rejectedDrafts, setRejectedDrafts] = useState<Record<string, GraphSpec>>({})
+  const [rejectedDrafts, setRejectedDrafts] = useState<Record<string, CartesianIntent>>({})
 
   const [notices, setNotices] = useState<NoticeState>(EMPTY_NOTICES)
 
@@ -589,21 +590,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   /**
    * The write this client believes is the room's current copy, per graph.
    *
-   * The server does not echo a mutation back to its sender, so the sender
-   * advances this map itself at the moment it sends. An answer from the server
-   * (a copy of the room's state, or a refusal naming it) is authoritative and
-   * replaces what was guessed here.
+   * For Cartesian writes only confirmed room copies and exact acknowledgements
+   * advance this baseline. The separate scene path retains its own convergence
+   * and optimistic revision rules.
    */
   const lastServerGraphRef = useRef<Map<string, AnyGraphSpec>>(new Map())
 
-  /**
-   * The most recent writes this client put on the wire, per graph.
-   *
-   * A refusal names the room's copy, and the server never echoes a mutation to
-   * its sender, so this is the only way to tell "the room now holds my own last
-   * write" (reapply on top of it) from "somebody else wrote" (a real question).
-   */
-  const sentWritesRef = useRef<Map<string, { spec: GraphSpec; claim: number }[]>>(new Map())
+  // One outstanding Cartesian full-spec write per card; an unconfirmed
+  // revision could instead belong to somebody else's simultaneous edit.
+  const pendingWritesRef = useRef(new Map<string, CartesianWrite>())
 
   /**
    * GRAPH_UPDATED writes awaiting the room's acknowledgement, oldest first and
@@ -615,20 +610,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const pendingGraphAcksRef = useRef<Map<string, PendingGraphAck>>(new Map())
   const graphCollectionOrder = useRef(new GraphCollectionOrder())
-  const forgetPendingSceneUpdates = useCallback((id: string) => {
-    for (const [operationId, entry] of pendingGraphAcksRef.current) {
-      if (entry.graphId !== id || entry.kind !== 'update' || !isScene3DSpec(entry.spec)) continue
-      window.clearTimeout(entry.timer)
-      pendingGraphAcksRef.current.delete(operationId)
-    }
-    setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey === `scene-ack:${id}`))
-  }, [setNotices])
-
   /**
    * Graphs whose last local write the server refused as stale. Kept until the
    * teacher chooses what to do, because a refused write is not a saved one.
    */
   const [graphConflicts, setGraphConflicts] = useState<Record<string, string>>({})
+
+  const forgetPendingGraphUpdates = useCallback((id: string) => {
+    for (const [operationId, entry] of pendingGraphAcksRef.current) {
+      if (entry.graphId !== id || entry.kind !== 'update') continue
+      window.clearTimeout(entry.timer)
+      pendingGraphAcksRef.current.delete(operationId)
+    }
+    pendingWritesRef.current.delete(id)
+    setRejectedDrafts(prev => { const rest = { ...prev }; delete rest[id]; return rest })
+    setGraphConflicts(prev => { const rest = { ...prev }; delete rest[id]; return rest })
+    setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey === `scene-ack:${id}` || notice.dedupeKey === `conflict:${id}`))
+  }, [setNotices, setRejectedDrafts, setGraphConflicts])
 
   /**
    * Seed the committed snapshot for a graph the first time it appears.
@@ -658,7 +656,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     lastCommittedGraphRef.current.set(incoming.id, incoming)
     lastServerGraphRef.current.set(incoming.id, incoming)
     syncGraphHistoryView()
-  }, [])
+  }, [syncGraphHistoryView])
 
   const sidebarId = useId()
 
@@ -1161,6 +1159,31 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     [applyRestoredSceneToBoard],
   )
 
+  const readBoardScene = (): LessonScene => ({
+    elements: pendingSnapshotRef.current ?? excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? [],
+    equations: equationsRef.current,
+    graphs: graphsRef.current,
+    graphAnnotations: graphAnnotationsRef.current,
+  })
+  // A peer movement accepted by the room and an unconfirmed local construction
+  // are two different things. The REST writer must not publish a speculative
+  // full graph before the WebSocket revision check. The private draft may.
+  const readSharedScene = (): LessonScene => {
+    const scene = readBoardScene()
+    if (!pendingWritesRef.current.size) return scene
+    return { ...scene, graphs: scene.graphs.map(graph => {
+      const write = pendingWritesRef.current.get(graph.id)
+      return write ? lastServerGraphRef.current.get(graph.id) ?? write.base : graph
+    }) }
+  }
+  const readUnconfirmedScene = (): LessonScene | null => {
+    if (!pendingWritesRef.current.size && !Object.keys(rejectedDrafts).length) return null
+    const scene = readBoardScene()
+    return { ...scene, graphs: scene.graphs.map(graph => {
+      const write = pendingWritesRef.current.get(graph.id)
+      return write?.queued?.mine ?? write?.mine ?? rejectedDrafts[graph.id]?.mine ?? graph
+    }) }
+  }
   const [signatureOfLesson] = useState(createLessonIdentity)
   const lessonSync = useLessonSync({
     roomCode: activeRoomCode,
@@ -1170,12 +1193,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     // page whose Excalidraw has not mounted yet leaves the restore queued, and a
     // save taken before it lands would write an empty board over the lesson.
     enabled: canPersist && liveStateSettled && excalidrawAPI !== null,
-    getScene: () => ({
-      elements: pendingSnapshotRef.current ?? excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? [],
-      equations: equationsRef.current,
-      graphs: graphsRef.current,
-      graphAnnotations: graphAnnotationsRef.current,
-    }),
+    getScene: readSharedScene,
+    getUnconfirmedScene: readUnconfirmedScene,
     signatureOf: signatureOfLesson,
     onRestore: handleRestoredLesson,
     recoveryEvidence:()=>recoveryEvidenceRef.current,
@@ -1231,6 +1250,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         window.clearTimeout(pending.timer)
       }
       pendingGraphAcksRef.current.clear()
+      pendingWritesRef.current.clear()
+      lastServerGraphRef.current.clear()
+      setRejectedDrafts({})
+      setGraphConflicts({})
       setNotices((prev) => clearNotices(prev, (notice) => notice.dedupeKey.startsWith('scene-ack:')))
       graphHistoryRef.current = clearHistory()
       lastCommittedGraphRef.current.clear()
@@ -1256,6 +1279,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       notifyLessonChange,
       refreshAnnotationHistory,
       setNotices,
+      setRejectedDrafts,
+      setGraphConflicts,
       syncController,
       syncGraphHistoryView,
     ],
@@ -1285,6 +1310,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const handleConfirmEndSession = useCallback(async () => {
     if (!room) return
+    if (lessonSyncRef.current.hasUnconfirmedChanges()) {
+      throw endSessionFailure('A graph edit still needs confirmation. Keep the room open and resolve it before ending.', false)
+    }
     if (lessonSyncRef.current.loadStatus !== 'ready') {
       throw endSessionFailure('The saved board has not finished loading. Keep the room open and retry.', false)
     }
@@ -1311,6 +1339,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       outcome.status === 'loaded' ||
       outcome.status === 'idle'
     ) {
+      if (lessonSyncRef.current.hasUnconfirmedChanges()) {
+        throw endSessionFailure('A graph edit is still unconfirmed. Keep the room open and retry.', false)
+      }
       const payload = currentLessonPayload(outcome.revision)
       try {
         await confirmEndBackendRoom(room.id, {
@@ -1436,6 +1467,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       active = false
     }
   }, [authState, isAuthenticated, normalizedRoomId, refreshRoom, roomRetryTick])
+
+  // Keep the existing socket across React renders while its asynchronous
+  // handlers read this card's latest accepted revision and pending draft.
+  const onCartesianAck = useEffectEvent(acceptCartesianReceipt)
+  const onCartesianStale = useEffectEvent((intent: CartesianIntent, room: GraphSpec) =>
+    reconcileCartesian(intent, room))
 
   useEffect(() => {
     const token = getStoredAuthToken()
@@ -1575,6 +1612,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               window.clearTimeout(entry.timer)
             }
             pendingGraphAcksRef.current.clear()
+            pendingWritesRef.current.clear()
+            lastServerGraphRef.current.clear()
+            setRejectedDrafts({})
+            setGraphConflicts({})
           }
           if (event.payload.graphs) {
             const incoming = event.payload.graphs
@@ -1598,6 +1639,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               // somebody else's deletion.
               publishGraphs(decision.graphs)
             } else {
+              for (const g of incoming) {
+                if (isGraphSpec(g)) {
+                  const known = lastServerGraphRef.current.get(g.id)
+                  if (!known || graphRevisionOf(g) >= graphRevisionOf(known)) lastServerGraphRef.current.set(g.id, g)
+                }
+              }
               graphsRef.current = incoming
               setGraphs(incoming)
             }
@@ -1900,6 +1947,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (!graphCollectionOrder.current.allowsContentChange(
             graph.id, graphRevision, Boolean(findGraph(graphsRef.current, graph.id)),
           )) return
+          if (isGraphSpec(graph)) {
+            const known = lastServerGraphRef.current.get(graph.id)
+            if (known && graphRevisionOf(known) > graphRevisionOf(graph)) return
+            if (pendingWritesRef.current.has(graph.id)) {
+              // Keep the local draft on screen while remembering the peer's
+              // authoritative copy to reconcile with the exact pending receipt.
+              lastServerGraphRef.current.set(graph.id, graph)
+              lessonSyncRef.current.notifyChange()
+              graphHistoryRef.current = dropGraphHistory(graphHistoryRef.current, graph.id)
+              syncGraphHistoryView()
+              return
+            }
+          }
           adoptServerGraph(graph)
           return
         }
@@ -1916,10 +1976,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           setRemoteLaserTrails((current) => current.filter((trail) => trail.space === 'board' || trail.graphId !== graphId))
           // Nothing about a deleted graph may be sent again or re-applied
           // by an acknowledgement after that id is restored.
-          forgetPendingSceneUpdates(graphId)
+          forgetPendingGraphUpdates(graphId)
           deletedGraphIdsRef.current.add(graphId)
           lastServerGraphRef.current.delete(graphId)
-          sentWritesRef.current.delete(graphId)
           // Causal commit: persist the graph and marks as a single accepted
           // board change. No optimistic empty graph layer before confirmation.
           graphsRef.current = removeGraph(graphsRef.current, graphId)
@@ -2131,6 +2190,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'GRAPH_UPDATE_ACK') {
           const receipt = event.payload
+          const expected = pendingGraphAcksRef.current.get(receipt.operationId)
+          if (expected && isGraphSpec(expected.spec) && expected.graphId !== receipt.graphId) return
           const pending = takeGraphAck(receipt.operationId)
           if (pending?.kind === 'update' && isScene3DSpec(pending.spec)) {
             const latest = lastCommittedGraphRef.current.get(receipt.graphId)
@@ -2177,10 +2238,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               graphsRef.current = graphsRef.current.map(retag)
               setGraphs((prev) => prev.map(retag))
             }
-          } else {
-            // Preserve the existing 2D acknowledgement logic. A duplicate
-            // of a real update can also return applied=false.
-            adoptServerGraphRevision(receipt.graphId, receipt.revision)
+          } else if (pending?.kind === 'update' && isGraphSpec(pending.spec)) {
+            onCartesianAck(receipt)
           }
           return
         }
@@ -2190,6 +2249,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             const pending = pendingGraphAcksRef.current.get(
               event.payload.operationId,
             )
+            if (pending && isGraphSpec(pending.spec) && event.payload.code === 'STALE_GRAPH' &&
+                event.payload.graph?.id !== pending.graphId) return
             if (pending) {
               window.clearTimeout(pending.timer)
               pendingGraphAcksRef.current.delete(event.payload.operationId)
@@ -2259,11 +2320,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             // before the deletion). The delete wins: drop the copy here too, so
             // the next autosave cannot write it back into the durable lesson.
             const deletedId = event.payload.graphId
-            forgetPendingSceneUpdates(deletedId)
+            forgetPendingGraphUpdates(deletedId)
             deletedGraphIdsRef.current.add(deletedId)
             publishedGraphIdsRef.current.delete(deletedId)
             lastServerGraphRef.current.delete(deletedId)
-            sentWritesRef.current.delete(deletedId)
             graphHistoryRef.current = dropGraphHistory(graphHistoryRef.current, deletedId)
             syncGraphHistoryView()
             setGraphs((prev) => prev.filter((graph) => graph.id !== deletedId))
@@ -2275,7 +2335,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           ) {
             const deletedEquation = event.payload.equationId
             setEquations((prev) => prev.filter((eq) => eq.id !== deletedEquation))
-          } else if (!(event.payload.code === 'STALE_GRAPH' && event.payload.graph && isScene3DSpec(event.payload.graph))) {
+          } else if (!(event.payload.code === 'STALE_GRAPH' && event.payload.graph)) {
             notify(event.payload.message, 'rejected')
           }
           // A refused graph write leaves the client holding a revision the
@@ -2284,21 +2344,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           // something changed.
           if (event.payload.code === 'STALE_GRAPH' && event.payload.graph) {
             const current = event.payload.graph
-            const pending = pendingWritesRef.current.get(current.id) ?? null
-            pendingWritesRef.current.delete(current.id)
-            // The write being judged is the last one this client put on the wire
-            // for the graph; both what it said and what it was based on are gone
-            // from React state by now, so they are read off the pending entry.
-            const mine = pending?.mine ?? null
-            // A refused write never reached the server, so the last state the
-            // server confirms is the one that write was based on, not the local
-            // snapshot it produced. Leaving that snapshot in place made the next
-            // write look like it had changed fields the other side never touched,
-            // which turned an independent edit into a false conflict.
-            if (pending?.base) {
-              lastCommittedGraphRef.current.set(current.id, pending.base)
-            }
-
             if (isScene3DSpec(current)) {
               const known = lastServerGraphRef.current.get(current.id)
               if (!findGraph(graphsRef.current, current.id) || deletedGraphIdsRef.current.has(current.id) ||
@@ -2316,107 +2361,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               return
             }
 
-            const theirs = isGraphSpec(current) ? current : null
-            // The refusal carries the room's copy: that is what it holds,
-            // whatever the local revision says.
-            if (theirs) lastServerGraphRef.current.set(theirs.id, theirs)
-            // The room's copy can be this client's own earlier write — the
-            // server never echoes a mutation back to its sender. Reapply on top
-            // of it instead of asking the person to resolve a conflict with
-            // themselves; a copy nobody here sent is a real collision.
-            const sentHere = sentWritesRef.current.get(current.id) ?? []
-            const answerIsOwn = sentHere.some((entry) => sameGraphContent(entry.spec, current))
-            const keepMine = pending?.keepMine === true
-            const decision =
-              (answerIsOwn || keepMine) && theirs && mine
-                ? {
-                    action: 'rebase' as const,
-                    fields: changedGraphFields(pending?.base ?? theirs, mine),
-                    overlapping: [] as GraphField[],
-                  }
-                : decideStaleWrite({
-                    base: pending?.base ?? null,
-                    mine,
-                    theirs,
-                  })
-
-            if (decision.action === 'rebase' && theirs && mine) {
-              // The other side changed fields this edit never touched. Reapply
-              // the edit on the server's revision; nobody is interrupted and
-              // nothing is lost on either side.
-              const merged = rebaseOnto(theirs, mine, decision.fields)
-              if (sameGraphContent(merged, theirs)) {
-                // Nothing this edit added survives the merge, so there is no
-                // write worth sending; the room's copy is the answer.
-                adoptServerGraph(current, true)
-                return
-              }
-              const serverRevision = theirs.meta?.revision ?? 0
-              setGraphs((prev) => applyLocalPatch(prev, merged.id, merged))
-              lastCommittedGraphRef.current.set(merged.id, merged)
-              // Sent directly rather than through `sendGraphUpdate`: this
-              // effect would otherwise capture a helper declared later in the
-              // component, and a stale closure is exactly what a resend cannot
-              // afford. It carries an operation id all the same, so this rebased
-              // write is acknowledged exactly like any other.
-              pendingWritesRef.current.set(merged.id, {
-                mine: merged,
-                base: theirs,
-                keepMine: pending?.keepMine === true,
-              })
-              const rebased = sentWritesRef.current.get(merged.id) ?? []
-              sentWritesRef.current.set(
-                merged.id,
-                [...rebased, { spec: merged, claim: serverRevision }].slice(-4),
-              )
-              const operationId = crypto.randomUUID()
-              trackGraphAck(
-                operationId,
-                {
-                  graphId: merged.id,
-                  spec: merged,
-                  baseRevision: serverRevision,
-                  claim: serverRevision,
-                },
-                graphAckDepsRef.current,
-              )
-              wsClientRef.current?.sendGraphUpdated(merged, serverRevision, operationId)
-              // The same advance as `sendGraphUpdate`: the room's next revision
-              // is this write's, and the sender never hears about it otherwise.
-              lastServerGraphRef.current.set(merged.id, {
-                ...merged,
-                meta: { ...merged.meta, revision: serverRevision + 1 },
-              })
-              notify(
-                'Your edit was applied on top of a newer version.',
-                'recovered',
-                `rebased:${merged.id}`,
-              )
-              return
-            }
-
-            if (decision.action === 'adopt') {
-              adoptServerGraph(current, true)
-              return
-            }
-
-            // A real collision on the same field. Keep the draft the server
-            // refused, separately from every other map, so "Use my version" has
-            // something to restore.
-            if (mine) {
-              setRejectedDrafts((prev) => ({ ...prev, [current.id]: mine }))
-            }
-            setGraphConflicts((prev) => ({
-              ...prev,
-              [current.id]:
-                'Someone else changed this while you were editing it. Your version is kept until you choose.',
-            }))
-            notify(
-              'Two versions of one graph. Choose which to keep.',
-              'conflict',
-              `conflict:${current.id}`,
-            )
-            adoptServerGraph(current, true)
+            if (!isGraphSpec(current) || !cartesianIsLive(current.id)) return
+            const write = pendingWritesRef.current.get(current.id)
+            // A response without our exact ID can belong to an earlier card
+            // lifetime or an untracked delete. Never replay it as a new edit.
+            if (!write || event.payload.operationId !== write.operationId) return
+            takeGraphAck(write.operationId)
+            pendingWritesRef.current.delete(current.id)
+            const known = lastServerGraphRef.current.get(current.id)
+            const authoritative = known && isGraphSpec(known) && graphRevisionOf(known) > graphRevisionOf(current) ? known : current
+            lastServerGraphRef.current.set(current.id, authoritative)
+            graphHistoryRef.current = dropGraphHistory(graphHistoryRef.current, current.id)
+            syncGraphHistoryView()
+            // Equal to our earlier submission? Only the subsequent gesture
+            // remains. Both paths use the same validated three-way decision.
+            onCartesianStale(outstandingIntent(write, authoritative), authoritative)
           }
         }
       },
@@ -2456,7 +2415,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     publishAnnotations,
     adoptAnnotations,
     adoptServerGraph,
-    forgetPendingSceneUpdates,
+    forgetPendingGraphUpdates,
     finishAnnotationCommand,
     applyClearedCollaborationState,
     syncGraphHistoryView,
@@ -2866,18 +2825,6 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }, [])
 
   /**
-   * The write this client has on the wire, per graph.
-   *
-   * A refusal can only be judged against what the write was based on and what
-   * it tried to say, and neither survives in React state by the time the
-   * server answers. Bounded by construction: one entry per graph, replaced by
-   * the next write, so a fast editor cannot accumulate pending work.
-   */
-  const pendingWritesRef = useRef<
-    Map<string, { mine: GraphSpec; base: GraphSpec | null; keepMine: boolean }>
-  >(new Map())
-
-  /**
    * The dependencies the ack tracker and its timer need, held in one stable
    * object: a render must not hand the socket effect or a live timer a new copy
    * of the send path, or a retransmission could go out on a dead client.
@@ -2914,7 +2861,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         entry.operationId,
       )
     },
-    onUnconfirmed: ({ graphId, baseRevision, claim, commitHistory }) => {
+    onUnconfirmed: ({ graphId, baseRevision, claim, commitHistory, operationId }) => {
+      const write = pendingWritesRef.current.get(graphId)
+      if (write?.operationId === operationId) {
+        pendingWritesRef.current.delete(graphId)
+        const known = lastServerGraphRef.current.get(graphId)
+        if (known && isGraphSpec(known) && cartesianIsLive(graphId)) keepCartesianDraft(write.queued ?? write, known)
+        wsClientRef.current?.requestSnapshot()
+        return
+      }
       if (commitHistory) {
         notify('The room did not confirm the graph history change. Reconnect to check the board before trying again.', 'status', 'graph-unconfirmed')
         wsClientRef.current?.requestSnapshot()
@@ -2939,21 +2894,68 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     },
   })
 
-  /**
-   * Move a graph's known room revision forward from an authoritative ack.
-   *
-   * Only forward: a duplicated or late ack for an older operation must never
-   * drag the revision back, which would make the next write claim a revision
-   * the room has already passed and earn a refusal.
-   */
-  const adoptServerGraphRevision = (graphId: string, revision: number) => {
-    const known = lastServerGraphRef.current.get(graphId)
-    if (!known || !isGraphSpec(known)) return
-    if (revision <= graphRevisionOf(known)) return
-    lastServerGraphRef.current.set(graphId, {
-      ...known,
-      meta: { ...known.meta, revision },
-    })
+  function cartesianIsLive(id: string) {
+    const graph = findGraph(graphsRef.current, id)
+    return !!graph && isGraphSpec(graph) && !deletedGraphIdsRef.current.has(id)
+  }
+
+  function showCartesian(g: GraphSpec) {
+    // A content receipt may replace an existing card, never create a card.
+    const replace = (xs: readonly AnyGraphSpec[]) => xs.map(x => x.id === g.id && isGraphSpec(x) ? g : x)
+    graphsRef.current = replace(graphsRef.current)
+    setGraphs(replace)
+  }
+
+  function putCartesian(base: GraphSpec, mine: GraphSpec, label?: string) {
+    const operationId = crypto.randomUUID(), claim = graphRevisionOf(base)
+    pendingWritesRef.current.set(mine.id, { operationId, mine, base, label })
+    trackGraphAck(operationId, { graphId: mine.id, spec: mine, baseRevision: claim, claim }, graphAckDepsRef.current)
+    wsClientRef.current?.sendGraphUpdated(mine, claim, operationId)
+  }
+
+  function keepCartesianDraft(intent: CartesianIntent, room: GraphSpec) {
+    setRejectedDrafts(prev => ({ ...prev, [room.id]: intent }))
+    setGraphConflicts(prev => ({ ...prev, [room.id]: 'These edits cannot be combined safely. Your version is kept until you choose.' }))
+    notify('Two versions of one graph. Choose which to keep.', 'conflict', `conflict:${room.id}`)
+    lastCommittedGraphRef.current.set(room.id, room)
+    showCartesian(room)
+  }
+
+  function reconcileCartesian(intent: CartesianIntent, room: GraphSpec, preferLocal = false) {
+    const outcome = decideStaleWrite({ base: intent.base, mine: intent.mine, theirs: room }, preferLocal)
+    if (outcome.action === 'conflict') { keepCartesianDraft(intent, room); return false }
+    if (outcome.action === 'adopt') { lastCommittedGraphRef.current.set(room.id, room); showCartesian(room); return true }
+    showCartesian(outcome.merged)
+    putCartesian(room, outcome.merged, intent.label)
+    return true
+  }
+
+  function acceptCartesianReceipt(receipt: { graphId: string; operationId: string; revision: number; applied: boolean }) {
+    const id = receipt.graphId, write = pendingWritesRef.current.get(id)
+    if (!write || receipt.operationId !== write.operationId || !cartesianIsLive(id)) return
+    pendingWritesRef.current.delete(id)
+    const confirmed = lastServerGraphRef.current.get(id), revision = graphRevisionOf(write.base)
+    let room = confirmed && isGraphSpec(confirmed) ? confirmed : write.base
+    if (receipt.revision === revision + 1 && graphRevisionOf(room) < receipt.revision) {
+      // The room accepted this exact mutation. Undo starts at this attempt's
+      // real base, not at the older draft rejected before a disjoint rebase.
+      room = { ...write.mine, meta: { createdBy: '', createdAt: '', ...write.base.meta, revision: receipt.revision } }
+      if (write.label) {
+        graphHistoryRef.current = recordEntry(graphHistoryRef.current, { graphId: id, before: write.base, after: room, label: write.label })
+        syncGraphHistoryView()
+      }
+    } else if (receipt.revision > graphRevisionOf(room)) {
+      // A duplicate can report today's revision, not the original commit's.
+      // Request the actual snapshot rather than manufacture its content.
+      keepCartesianDraft(write.queued ?? write, room)
+      wsClientRef.current?.requestSnapshot()
+      return
+    }
+    lastServerGraphRef.current.set(id, room)
+    lastCommittedGraphRef.current.set(id, room)
+    if (write.queued) { reconcileCartesian(write.queued, room); return }
+    const shown = findGraph(graphsRef.current, id)
+    if (shown && (sameGraphContent(shown, write.mine) || sameGraphContent(shown, write.base))) showCartesian(room)
   }
 
   const sendGraphUpdate = (
@@ -2964,38 +2966,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   ) => {
     if (!isAuthenticated) return
     if (isGraphSpec(next)) {
-      // The claim is the revision of the copy the room is known to hold. The
-      // local number is bumped optimistically by the edit itself, so claiming it
-      // would tell the server that somebody else's revision is this client's own
-      // — it accepts the stale whole-spec write and their change is lost.
-      const known = lastServerGraphRef.current.get(next.id) ?? null
-      const previous = known ?? lastCommittedGraphRef.current.get(next.id) ?? null
-      const claim =
-        claimedRevision ?? (previous && isGraphSpec(previous) ? graphRevisionOf(previous) : baseRevision)
-      pendingWritesRef.current.set(next.id, {
-        mine: next,
-        base: previous && isGraphSpec(previous) ? previous : null,
-        // A person who already chose their own version must not be asked again.
-        keepMine: claimedRevision !== null,
-      })
-      const sent = sentWritesRef.current.get(next.id) ?? []
-      sentWritesRef.current.set(next.id, [...sent, { spec: next, claim }].slice(-4))
-      // An accepted write gets exactly the next revision, but the server never
-      // echoes a mutation to its sender, so without this the following write
-      // would claim a revision the room has already moved past and be refused
-      // as stale. A refusal still arrives and overwrites this with the room's
-      // copy.
-      lastServerGraphRef.current.set(next.id, {
-        ...next,
-        meta: { ...next.meta, revision: claim + 1 },
-      })
-      const operationId = crypto.randomUUID()
-      trackGraphAck(
-        operationId,
-        { graphId: next.id, spec: next, baseRevision: claim, claim },
-        graphAckDepsRef.current,
-      )
-      wsClientRef.current?.sendGraphUpdated(next, claim, operationId)
+      const active = pendingWritesRef.current.get(next.id)
+      if (active) {
+        active.queued = { base: active.queued?.base ?? active.mine, mine: next, label: sceneHistoryLabel }
+        return
+      }
+      const known = lastServerGraphRef.current.get(next.id) ?? lastCommittedGraphRef.current.get(next.id)
+      if (!known || !isGraphSpec(known)) return
+      if (claimedRevision !== null && claimedRevision !== graphRevisionOf(known)) return
+      putCartesian(known, next, sceneHistoryLabel)
       return
     }
     const operationId = crypto.randomUUID()
@@ -3137,8 +3116,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const gestureBase = previewBaseRef.current.get(graphId)
     previewBaseRef.current.delete(graphId)
     setGraphs((prev) => applyLocalPatch(prev, graphId, current))
-    sendGraphUpdate(current, baseRevision)
-    recordGraphEdit(graphId, current, 'change graph', gestureBase)
+    sendGraphUpdate(current, baseRevision, null, 'change graph')
+    if (!isAuthenticated) recordGraphEdit(graphId, current, 'change graph', gestureBase)
   }
 
   const scheduleCoalescedGraphWrite = (graphId: string, delayMs = 180) => {
@@ -3281,19 +3260,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const resolveGraphConflictWithLocal = (graphId: string) => {
     if (!canEditGraphObjects) return
-    const mine = rejectedDrafts[graphId]
+    const intent = rejectedDrafts[graphId]
     const current = graphById(graphId)
-    if (!mine || !current) {
+    if (!intent || !current) {
       dismissGraphConflict(graphId)
       return
     }
     // The content is the author's; the revision must be the server's, or the
     // write is refused again for exactly the same reason.
-    const next = rebaseOnto(current, mine, ['curves', 'parameters', 'domain', 'view', 'placement'])
-    const baseRevision = current.meta?.revision ?? 0
-    setGraphs((prev) => applyLocalPatch(prev, graphId, next))
-    lastCommittedGraphRef.current.set(graphId, next)
-    sendGraphUpdate(next, baseRevision, baseRevision)
+    if (!cartesianIsLive(graphId) || !reconcileCartesian(intent, current, true)) return
     setRejectedDrafts((prev) => {
       if (!(graphId in prev)) return prev
       const remaining = { ...prev }
@@ -3399,8 +3374,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       }
       const baseRevision = existing.meta?.revision ?? 0
       setGraphs((prev) => applyLocalPatch(prev, spec.id, spec))
-      sendGraphUpdate(spec, baseRevision)
-      recordGraphEdit(spec.id, spec, 'edit graph')
+      sendGraphUpdate(spec, baseRevision, null, 'edit graph')
+      if (!isAuthenticated) recordGraphEdit(spec.id, spec, 'edit graph')
     } else {
       setGraphs((prev) => applyCreatedGraph(prev, spec, currentUser.id))
       if (isAuthenticated) sendTrackedGraphCreated(spec)
@@ -3656,8 +3631,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const baseRevision = existing.meta?.revision ?? 0
     const next = { ...existing, placement: { ...existing.placement, ...placement } }
     setGraphs((prev) => applyPlacement(prev, id, placement))
-    sendGraphUpdate(next, baseRevision)
-    recordGraphEdit(id, next, placement.width !== undefined ? 'resize graph' : 'move graph')
+    const label = placement.width !== undefined ? 'resize graph' : 'move graph'
+    sendGraphUpdate(next, baseRevision, null, label)
+    if (!isAuthenticated) recordGraphEdit(id, next, label)
   }
 
   /**
@@ -3775,8 +3751,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const next = withConstructions(existing, constructions)
     const baseRevision = existing.meta?.revision ?? 0
     setGraphs((prev) => applyLocalPatch(prev, id, next))
-    sendGraphUpdate(next, baseRevision)
-    recordGraphEdit(id, next, 'edit math construction')
+    sendGraphUpdate(next, baseRevision, null, 'edit math construction')
+    if (!isAuthenticated) recordGraphEdit(id, next, 'edit math construction')
   }
 
   const editingGraph = editingGraphId
@@ -3950,7 +3926,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       settled?.status === 'idle' && !pendingLocal && !desync && excalidrawApiRef.current &&
       !(pendingSnapshotRef.current?.length || excalidrawApiRef.current.getSceneElementsIncludingDeleted().length ||
         equationsRef.current.length || graphsRef.current.length || graphAnnotationsRef.current.length)
-    if (!reviewingOnly && !cleanEmpty && (!settled || !lessonMatchesSavedCopy(settled))) {
+    if (lessonSyncRef.current.hasUnconfirmedChanges() || (!reviewingOnly && !cleanEmpty && (!settled || !lessonMatchesSavedCopy(settled)))) {
       setLeaveError('');setDraftUnavailable(false)
       setLeaveDialogOpen(true)
       return
@@ -4007,7 +3983,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // Read at render time and carried into the export callback as a dependency:
   // reading `lessonSync.state` inside the callback without listing it would
   // capture the status of the first render (idle) for the life of the page.
-  const boardMatchesSavedCopy = lessonMatchesSavedCopy(lessonSync.state)
+  const displaySaveState = lessonSync.hasUnconfirmedChanges() && ['idle','loaded','saved'].includes(lessonSync.state.status)
+    ? { ...lessonSync.state, status: 'pending' as const } : lessonSync.state
+  const boardMatchesSavedCopy = lessonMatchesSavedCopy(displaySaveState)
 
   /**
    * Export the board as a PDF.
@@ -4488,7 +4466,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         onSignInAgain={handleSignInAgain}
         lessonSave={
           canPersist && lessonSync.loadStatus === 'ready'
-            ? { state: lessonSync.state, onSaveNow: () => void lessonSync.saveNow() }
+            ? { state: displaySaveState, onSaveNow: () => void lessonSync.saveNow() }
             : null
         }
         canRaiseHand={isAuthenticated && !isHostView && myAdmissionStatus === 'ADMITTED'}
@@ -4666,6 +4644,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onUndoGraph={handleUndoGraph}
             onRedoGraph={handleRedoGraph}
             graphConflicts={graphConflicts}
+            onDownloadGraphDraft={(id) => {
+              const draft = rejectedDrafts[id]
+              if (!draft) return
+              const url = URL.createObjectURL(new Blob([JSON.stringify(draft.mine, null, 2)], { type: 'application/json' }))
+              const a = document.createElement('a')
+              a.href = url; a.download = 'inkplot-graph-' + id + '.json'; a.click()
+              window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+            }}
             onResolveGraphConflict={resolveGraphConflictWithLocal}
             onDismissGraphConflict={dismissGraphConflict}
             onExcalidrawAPI={handleExcalidrawAPI}
@@ -4815,7 +4801,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         onExport={()=>privateExport(lessonSync.recoveryChoices[0].scene)}/>}
       <LeaveBoardDialog
         noDraft={draftUnavailable}
-        onExport={()=>{setLeaveBusy(true);void privateExport({elements:excalidrawApiRef.current?.getSceneElementsIncludingDeleted()??[],equations:equationsRef.current,graphs:graphsRef.current,graphAnnotations:graphAnnotationsRef.current}).then(setLeaveError,()=>setLeaveError('Export failed. Stay here or retry.')).finally(()=>setLeaveBusy(false))}}
+        onExport={()=>{setLeaveBusy(true);void privateExport(readUnconfirmedScene() ?? readBoardScene()).then(setLeaveError,()=>setLeaveError('Export failed. Stay here or retry.')).finally(()=>setLeaveBusy(false))}}
         onExplicitLeave={()=>{lessonSync.abandonWithoutDraft();navigateTo(ROUTE_PATHS.dashboard)}}
         open={leaveDialogOpen}
         busy={leaveBusy}
