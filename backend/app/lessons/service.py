@@ -5,6 +5,7 @@ board in :mod:`app.websocket.manager` stays the hot path. Nothing here touches
 cursors, hands, presence or sockets — those are transient by design.
 """
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 from typing import Any
@@ -324,14 +325,80 @@ def _stale_conflict(current_revision: int) -> HTTPException:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class LessonWriteReceipt:
+    """Only immutable DB values: never a live ORM identity or caller-owned list."""
+    id: str
+    room_id: str
+    room_code: str
+    title: str
+    schema_version: int
+    revision: int
+    archived: bool
+    board_state_json: str
+    equations_json: str
+    graphs_json: str
+    graph_annotations_json: str
+    notes: str
+    created_at: datetime
+    updated_at: datetime | None
+    missing_file_ids: tuple[str, ...]
+
+    def response(self) -> dict[str, Any]:
+        return _lesson_response(self, self.room_id, self.room_code)
+
+    def record_durable(self) -> None:
+        view = self.response()
+        room_manager.record_durable_board(
+            self.room_id, view["elements"], equations=view["equations"],
+            graphs=view["graphs"], annotations=view["graph_annotations"],
+            revision=self.revision, complete=not self.missing_file_ids,
+        )
+
+
+def _capture_write(db: Session, room: Room, lesson_id: str, missing: list[str]) -> LessonWriteReceipt:
+    # Read OUTSIDE the identity map but INSIDE the write transaction. The DB
+    # supplies its own defaults/timestamps and includes legacy fields a writer
+    # did not replace. The lock is still held; no later revision can leak in.
+    row = db.execute(select(
+        Lesson.id, Lesson.room_id, Lesson.title, Lesson.schema_version, Lesson.revision,
+        Lesson.archived, Lesson.board_state_json, Lesson.equations_json, Lesson.graphs_json,
+        Lesson.graph_annotations_json, Lesson.notes, Lesson.created_at, Lesson.updated_at,
+    ).where(Lesson.id == lesson_id)).mappings().one()
+    return LessonWriteReceipt(**row, room_code=room.room_code, missing_file_ids=tuple(missing))
+
+
 def save_lesson(
-    db: Session,
-    room: Room,
-    user_id: str,
-    payload: LessonSaveRequest,
-    *,
-    default_title: str,
-) -> Lesson:
+    db: Session, room: Room, user_id: str, payload: LessonSaveRequest, *,
+    default_title: str, end_session: bool = False,
+) -> LessonWriteReceipt:
+    """Publish the exact staged write and its fingerprint only after successful commit."""
+    try:
+        receipt = _stage_lesson(db, room, user_id, payload, default_title=default_title,
+                                end_session=end_session)
+        if end_session:
+            if receipt.missing_file_ids:
+                raise HTTPException(status_code=409, detail={
+                    "code": "MISSING_ATTACHMENTS",
+                    "message": "Some images on the board have no stored bytes yet.",
+                    "missing_file_ids": list(receipt.missing_file_ids),
+                })
+            # The room lock acquired below spans both the final lesson CAS and
+            # this transition. No competing ordinary save can occupy the gap.
+            room.status = room_lifecycle.ENDED
+            room.active = False
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    receipt.record_durable()
+    return receipt
+
+
+def _stage_lesson(
+    db: Session, room: Room, user_id: str, payload: LessonSaveRequest, *,
+    default_title: str, end_session: bool,
+) -> LessonWriteReceipt:
     """Create or replace the room's lesson, guarded by ``base_revision``.
 
     The guard is the *write itself*, not a read followed by a write: the update
@@ -347,6 +414,39 @@ def save_lesson(
     lesson = load_lesson(db, room.id)
     stored_graphs = _json_list(lesson.graphs_json) if lesson is not None else []
     validate_payload(payload, stored_graphs=stored_graphs, prior_notes=lesson.notes if lesson else "")
+
+    # Use the same per-room write-lock order as prepare/confirm/Clear. Validate
+    # potentially expensive payloads first; no network or socket under this lock.
+    # Checking status in the guarded write closes the race with a stale route read.
+    allowed = (room_lifecycle.ENDING,) if end_session else (
+        room_lifecycle.ACTIVE, room_lifecycle.ENDING,
+    )
+    locked_id = db.scalar(
+        update(Room)
+        .where(
+            Room.id == room.id,
+            Room.owner_id == user_id,
+            Room.active.is_(True),
+            Room.status.in_(allowed),
+        )
+        .values(active=Room.active)
+        .returning(Room.id)
+        .execution_options(synchronize_session=False)
+    )
+    if locked_id is None:
+        state = db.scalar(select(Room.status).where(Room.id == room.id))
+        if end_session and state == room_lifecycle.ACTIVE:
+            raise HTTPException(status_code=409, detail={
+                "code": "END_CANCELLED", "message": "Ending was cancelled. Prepare the room again before confirming.",
+            })
+        raise HTTPException(
+            status_code=409, detail={"code": "ROOM_ENDED", "message": "This session has ended."}
+        )
+    # Refuse a base that did not describe the validation read, even if another
+    # commit happened to reach that number before this lock was acquired.
+    if (lesson.revision if lesson is not None else 0) != payload.base_revision:
+        current = db.scalar(select(Lesson.revision).where(Lesson.room_id == room.id))
+        raise _stale_conflict(current or 0)
 
     board_items = [item.model_dump() for item in payload.elements]
     referenced_file_ids = lesson_files.referenced_file_ids(board_items)
@@ -372,8 +472,6 @@ def save_lesson(
     now = _utc_now()
 
     if lesson is None:
-        if payload.base_revision != 0:
-            raise _stale_conflict(0)
         created = Lesson(
             room_id=room.id,
             title=(payload.title or default_title).strip() or default_title,
@@ -394,21 +492,15 @@ def save_lesson(
         # being silently accepted as durable.
         try:
             db.flush()
-            missing = lesson_files.sync_attachments(db, created.id, referenced_file_ids)
-            db.commit()
         except IntegrityError:
-            # Another request created the lesson between our read and our insert.
+            # The unique room anchor is a second guard on two concurrent inserts.
             db.rollback()
             existing = load_lesson(db, room.id)
-            raise _stale_conflict(existing.revision if existing is not None else 0)
-        db.refresh(created)
-        created.missing_file_ids = missing  # type: ignore[attr-defined]
-        room_manager.record_durable_board(
-            room.id, board_items, equations=_json_list(equations_json),
-            graphs=_json_list(graphs_json), annotations=_json_list(annotations_json),
-            revision=1, complete=not missing,
-        )
-        return created
+            if existing is None:
+                raise
+            raise _stale_conflict(existing.revision)
+        missing = lesson_files.sync_attachments(db, created.id, referenced_file_ids)
+        return _capture_write(db, room, created.id, missing)
 
     values: dict[str, Any] = {
         "board_state_json": board_json,
@@ -445,26 +537,7 @@ def save_lesson(
         raise _stale_conflict(current.revision if current is not None else 0)
 
     missing = lesson_files.sync_attachments(db, lesson.id, referenced_file_ids)
-
-    try:
-        db.commit()
-    except Exception:
-        # Never leave the session holding a partial write.
-        db.rollback()
-        raise
-    db.expire_all()
-    refreshed = load_lesson(db, room.id)
-    assert refreshed is not None
-    refreshed.missing_file_ids = missing  # type: ignore[attr-defined]
-    # Use the exact committed values (including fields a legacy writer did
-    # not replace), not the current live layer or a refreshed later revision.
-    room_manager.record_durable_board(
-        room.id, board_items, equations=_json_list(equations_json),
-        graphs=_json_list(values["graphs_json"]),
-        annotations=_json_list(values["graph_annotations_json"]),
-        revision=payload.base_revision + 1, complete=not missing,
-    )
-    return refreshed
+    return _capture_write(db, room, lesson.id, missing)
 
 
 def clear_lesson_content(db: Session, room_id: str, owner_id: str) -> int | None:
@@ -632,10 +705,14 @@ def _json_list(raw: str) -> list[dict[str, Any]]:
 
 
 def to_response(lesson: Lesson, room: Room) -> dict[str, Any]:
+    return _lesson_response(lesson, room.id, room.room_code)
+
+
+def _lesson_response(lesson: Lesson | LessonWriteReceipt, room_id: str, room_code: str) -> dict[str, Any]:
     return {
         "id": lesson.id,
-        "room_id": room.id,
-        "room_code": room.room_code,
+        "room_id": room_id,
+        "room_code": room_code,
         "title": lesson.title,
         "schema_version": lesson.schema_version,
         "revision": lesson.revision,

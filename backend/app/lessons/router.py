@@ -188,17 +188,17 @@ def save_lesson(
             detail={"code": "ROOM_ENDED", "message": "This session has ended."},
         )
 
-    lesson = service.save_lesson(
+    receipt = service.save_lesson(
         db, room, current_user.id, payload, default_title=room.name
     )
     audit(
         "lesson_saved",
         room_id=room.id,
         actor_id=current_user.id,
-        revision=lesson.revision,
-        missing_file_count=len(getattr(lesson, "missing_file_ids", [])),
+        revision=receipt.revision,
+        missing_file_count=len(receipt.missing_file_ids),
     )
-    return LessonResponse(**service.to_response(lesson, room))
+    return LessonResponse(**receipt.response())
 
 
 @router.post(

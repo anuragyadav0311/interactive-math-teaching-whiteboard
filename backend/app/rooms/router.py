@@ -248,19 +248,6 @@ def _find_room(db: Session, room_identifier: str) -> Room:
     return room
 
 
-def _lock_room(db: Session, room_identifier: str) -> Room:
-    """Load the room and take its write lock for the rest of the transaction.
-
-    One no-op UPDATE waits behind any concurrent lifecycle transition or lesson
-    save on the same row (row lock on Postgres, database write lock on SQLite),
-    so two end/cancel/prepare requests cannot interleave.
-    """
-    room = _find_room(db, room_identifier)
-    db.execute(update(Room).where(Room.id == room.id).values(active=Room.active))
-    db.expire(room)
-    return _find_room(db, room.id)
-
-
 def _to_member_response(
     member: RoomMember,
     *,
@@ -1442,7 +1429,7 @@ async def confirm_end_room(
     can always be closed even though everything else refuses work.
 
     Contract:
-    - ``final_lesson`` is saved here, in the same request that closes the room,
+    - ``final_lesson`` is saved in the same database transaction that closes the room,
       with the normal revision guard and attachment-completeness check. A
       conflict or missing attachment leaves the room ENDING (not ENDED) so the
       host can retry or cancel; nothing is lost.
@@ -1451,7 +1438,6 @@ async def confirm_end_room(
     - An ENDED room answers idempotently, which makes a retry after a dropped
       response safe.
     """
-    from app.lessons import files as lesson_files
     from app.lessons import service as lesson_service
 
     room = _lock_room(db, room_id)
@@ -1465,50 +1451,33 @@ async def confirm_end_room(
     }
 
     state = lifecycle.room_status(room)
-    if state == lifecycle.ENDED:
-        room_manager.mark_room_closed(room.id, lifecycle.ENDED)
-        await room_manager.close_room(room.id, ended_message)
-        return _to_room_response(room)
-
     if state == lifecycle.ACTIVE:
+        # Persist the preparatory freeze even if a later final write is refused.
         room.status = lifecycle.ENDING
         db.commit()
         room_manager.mark_room_closed(room.id, lifecycle.ENDING)
-        room = _find_room(db, room.id)
+        room = _lock_room(db, room.id)
+        state = lifecycle.room_status(room)
+        if state == lifecycle.ACTIVE:
+            db.rollback()
+            raise HTTPException(status_code=409, detail={
+                "code": "END_CANCELLED", "message": "Ending was cancelled. Prepare the room again before confirming.",
+            })
+    if state == lifecycle.ENDED:
+        result = _to_room_response(room)
+        stable_id = room.id
+        db.rollback()  # Release the no-op UPDATE lock before waiting for any socket.
+        room_manager.mark_room_closed(stable_id, lifecycle.ENDED)
+        await room_manager.close_room(stable_id, ended_message)
+        return result
 
     final_lesson = payload.final_lesson if payload is not None else None
     discard = bool(payload.discard_unsaved) if payload is not None else False
 
     if final_lesson is not None:
-        items = [item.model_dump() for item in final_lesson.elements]
-        referenced = lesson_files.referenced_file_ids(items)
-        existing = lesson_service.load_lesson(db, room.id)
-        if existing is not None:
-            missing = lesson_files.missing_file_ids(db, existing.id, referenced)
-        else:
-            missing = sorted(referenced)
-        if missing:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "MISSING_ATTACHMENTS",
-                    "message": "Some images on the board have no stored bytes yet.",
-                    "missing_file_ids": missing,
-                },
-            )
         saved = lesson_service.save_lesson(
-            db, room, current_user.id, final_lesson, default_title=room.name
+            db, room, current_user.id, final_lesson, default_title=room.name, end_session=True
         )
-        missing_after = list(getattr(saved, "missing_file_ids", []) or [])
-        if missing_after:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "MISSING_ATTACHMENTS",
-                    "message": "Some images on the board have no stored bytes yet.",
-                    "missing_file_ids": missing_after,
-                },
-            )
         audit(
             "lesson_saved",
             room_id=room.id,
@@ -1529,16 +1498,18 @@ async def confirm_end_room(
                 },
             )
 
-    room = _lock_room(db, room.id)
-    if lifecycle.room_status(room) == lifecycle.ENDED:
-        return _to_room_response(room)
-    room.status = lifecycle.ENDED
-    room.active = False
-    db.commit()
+    if final_lesson is None:
+        # This branch still holds the original room lock across the empty/
+        # explicit-discard decision; no competing PUT can invalidate it.
+        room.status = lifecycle.ENDED
+        room.active = False
+        db.commit()
 
     hydrated = _find_room(db, room.id)
-    room_manager.mark_room_closed(hydrated.id, lifecycle.ENDED)
-    audit("meeting_ended", room_id=hydrated.id, actor_id=current_user.id)
-
-    await room_manager.close_room(hydrated.id, ended_message)
-    return _to_room_response(hydrated)
+    stable_id, actor_id = hydrated.id, current_user.id
+    result = _to_room_response(hydrated)
+    db.rollback()  # End the read transaction too before bounded network delivery.
+    room_manager.mark_room_closed(stable_id, lifecycle.ENDED)
+    audit("meeting_ended", room_id=stable_id, actor_id=actor_id)
+    await room_manager.close_room(stable_id, ended_message)
+    return result

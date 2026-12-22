@@ -172,6 +172,19 @@ loser's insert fail, reported as the same conflict. `tests/test_lesson_concurren
 puts two writers inside the handler at once (a barrier in `validate_payload`) and
 asserts one 200, one 409, and a revision that moved exactly once.
 
+Each successful PUT describes **that write**, not the latest row at response time.
+The server captures the persisted fields, DB timestamps and missing attachment IDs
+inside the transaction, then commits before sending the receipt or marking the board
+durable. Another owner tab can advance the saved revision while the first response
+is in transit. The first tab still receives its own revision; another write from
+that base gets 409 rather than implicitly overwriting work it never saw.
+
+Confirming End with a final board commits its revision, attachment disposition
+and ENDED room state together. A stale base, missing bytes or failed commit
+does not advance the revision or mark the room ENDED. The owner can retry or
+cancel from ENDING. End releases the database transaction before delivering the
+socket notice, including on an idempotent retry.
+
 ## Images and files
 
 | Rule | Value |
