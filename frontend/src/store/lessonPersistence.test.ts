@@ -166,11 +166,10 @@ describe('the saved payload', () => {
         'equations',
         'graphAnnotations',
         'graphs',
-        'notes',
       ].sort(),
     )
     expect(payload.baseRevision).toBe(7)
-    expect(payload.notes).toBe('')
+    expect(payload.notes).toBeUndefined()
     expect(payload.elements).toEqual(elements)
     expect(payload.equations).toEqual([equation('eq-1')])
   })

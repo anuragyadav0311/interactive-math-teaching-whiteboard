@@ -1,3 +1,4 @@
+import {lessonWireBody} from './lessonWire.ts'
 import { canonicalData, ordered } from './lessonIdentity.ts'
 import type { EquationObject } from '../types/board.ts'
 import type { AnyGraphSpec, AnyGraphAnnotation } from '../types/graph.ts'
@@ -307,7 +308,7 @@ export function buildLessonPayload(input: {
       ...annotation,
       points: annotation.points.map((point) => [point[0], point[1]] as [number, number]),
     })),
-    notes: input.notes ?? '',
+    ...(input.notes === undefined ? {} : { notes: input.notes }),
     baseRevision: input.baseRevision,
   }
 }
@@ -413,7 +414,7 @@ export const MAX_KEEPALIVE_PAYLOAD_BYTES = 60_000
 
 export function canSendKeepalive(payload: LessonSavePayload): boolean {
   try {
-    return JSON.stringify(payload).length <= MAX_KEEPALIVE_PAYLOAD_BYTES
+    return new TextEncoder().encode(JSON.stringify(lessonWireBody(payload))).byteLength <= MAX_KEEPALIVE_PAYLOAD_BYTES
   } catch {
     return false
   }

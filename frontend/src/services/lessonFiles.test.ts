@@ -55,16 +55,13 @@ describe('lesson files are fetched and uploaded by the page, not by the board', 
   })
 })
 
+// The mounted deferred-save browser suite covers the hook and request path.
 describe('an unsaved live board is queued, not treated as saved', () => {
-  const hook = read('store/useLessonSync.ts')
-
-  it('queues a save when a room has live content but no lesson', () => {
-    expect(hook).toContain('hasLiveContentRef.current()')
-    // The queued branch must schedule, not just adopt the signature.
-    const start = hook.indexOf('if (!lesson) {')
-    const branch = hook.slice(start, hook.indexOf('baseRevisionRef.current = lesson.revision', start))
-    expect(branch).toContain('enqueue(liveScene, signatureOfRef.current(liveScene))')
-    expect(hook).toContain('autosave.schedule({ scene, signature, force, imageRetry, room, epoch: saveEpochRef.current })')
-    expect(branch).toContain('markLessonPending')
+  it('plans to keep an existing live room when there is no durable lesson', async () => {
+    const {emptyScene,planLessonRecovery,hasStoredContent}=await import('../store/lessonRecoveryPlan.ts')
+    const live={...emptyScene(),elements:[{id:'text',type:'text',text:'unsaved'}]}
+    const plan=planLessonRecovery(live,null,0,undefined,()=>false)
+    expect(plan.scene).toBe(live);expect(hasStoredContent(plan.scene)).toBe(true)
+    expect(plan.restore).toEqual([]);expect(plan.conflict).toBe(false)
   })
 })

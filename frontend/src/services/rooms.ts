@@ -329,7 +329,7 @@ export interface FinalLessonBody {
   equations: readonly unknown[]
   graphs: readonly unknown[]
   graph_annotations: readonly unknown[]
-  notes: string
+  notes?: string
   schema_version: number
   base_revision: number
 }

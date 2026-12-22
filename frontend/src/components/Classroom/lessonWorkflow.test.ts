@@ -1,3 +1,5 @@
+import {emptyScene,planLessonRecovery} from '../../store/lessonRecoveryPlan.ts'
+import {createLessonIdentity} from '../../store/lessonIdentity.ts'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -6,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 const SRC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (path: string) => readFileSync(join(SRC_ROOT, path), 'utf8')
 
+const fresh = {epoch:'test',observedRevision:1,lastClearRevision:null,revisions:{elements:0,equations:0,graphs:0,graphAnnotations:0},deleted:{equations:[],graphs:[],graphAnnotations:[]}}
 const classroomPage = read('pages/ClassroomPage.tsx')
 const dashboard = read('pages/Dashboard.tsx')
 const hook = read('store/useLessonSync.ts')
@@ -34,7 +37,8 @@ describe('durable lessons are owner-only in the UI', () => {
     // Otherwise a second tab could push an older saved copy over a live room.
     expect(classroomPage).toContain('liveStateSettled')
     expect(classroomPage).toContain('enabled: canPersist && liveStateSettled')
-    expect(classroomPage).toContain('setLiveStateSettled(true)')
+    expect(classroomPage.indexOf('setSettledScope(JSON.stringify')).toBeGreaterThan(classroomPage.indexOf('pendingSnapshotMetaRef.current = {',classroomPage.indexOf('const lossOfMath')))
+    expect(classroomPage).not.toMatch(/setTimeout\([^)]*setSettledScope/)
   })
 
   it('offers the own-board list only to signed-in accounts', () => {
@@ -86,7 +90,9 @@ describe('restoring a saved lesson', () => {
   })
 
   it('adopts the restored signature so the restore is not saved again', () => {
-    expect(hook).toContain('lastSignatureRef.current = signatureOfRef.current(lessonScene)')
+    const sig=createLessonIdentity(),disk={...emptyScene(),elements:[{id:'a',type:'text',text:'A',version:1}]}
+    const result=planLessonRecovery(emptyScene(),disk,1,fresh,(a,b)=>sig(a)===sig(b))
+    expect(sig(result.scene)).toEqual(sig(disk));expect(result.restore).toEqual(['elements'])
   })
 
   it('updates the equations mirror before the scene is applied', () => {
@@ -118,8 +124,10 @@ describe('restoring a saved lesson', () => {
   })
 
   it('adopts stored equations when the live board outlived the equation layer', () => {
-    expect(hook).toContain('onRestoreEquations')
-    expect(hook).toContain('liveScene.equations.length === 0 && lesson.equations.length > 0')
+    const sig=createLessonIdentity(),live={...emptyScene(),elements:[{id:'a',type:'text',text:'A',version:1}]}
+    const disk={...live,equations:[{id:'e',type:'equation' as const,latex:'x',x:0,y:0,scale:1,rotation:0}]}
+    const result=planLessonRecovery(live,disk,1,fresh,(a,b)=>sig(a)===sig(b))
+    expect(result.restore).toEqual(['equations']);expect(result.scene).toEqual(disk)
   })
 
   it('does not start saving until the board itself is mounted', () => {

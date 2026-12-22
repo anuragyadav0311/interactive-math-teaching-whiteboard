@@ -85,6 +85,8 @@ class RoomConnectionManager:
         # can finish out of order on different worker threads.
         self._durable_boards: dict[str, tuple[int, str | None]] = {}
         self._durable_boards_lock = Lock()
+        self._unreconciled_layers: dict[str, list[str]] = {}
+        self._hydrated_revision: dict[str, int] = {}
         self._abandoned_since: dict[str, float] = {}
         self._sweep_task: asyncio.Task | None = None
         self.idle_eviction_ttl = DEFAULT_IDLE_EVICTION_TTL_SECONDS
@@ -102,6 +104,8 @@ class RoomConnectionManager:
         # Layer 2: room_id -> user_id -> { userId, userName, strokes }
         self._highlights: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
         # Equation objects on board: room_id -> list of EquationObject dicts
+        self._equation_revisions: dict[str, int] = defaultdict(int)
+        self._last_clear_revision: dict[str, int] = {}
         self._equations: dict[str, list[dict[str, Any]]] = defaultdict(list)
         # Graph specifications: room_id -> list of canonical GraphSpec dicts.
         # Canonical means server-authored metadata (revision, updatedBy, ...) is
@@ -327,6 +331,17 @@ class RoomConnectionManager:
             current = self._durable_boards.get(room_id)
             if current is None or current[0] <= revision:
                 self._durable_boards[room_id] = (revision, signature)
+                # A different durable write that races a modified live layer
+                # establishes no causal order for that layer. Keep a receipt,
+                # not another copy of the board. A matching save clears it.
+                self._unreconciled_layers[room_id] = [
+                    name for name, touched, live, disk in (
+                        ("elements", self.get_board_revision(room_id), self._snapshots.get(room_id, []), elements),
+                        ("equations", self._equation_revisions.get(room_id, 0), self._equations.get(room_id, []), equations or []),
+                        ("graphs", self.get_graph_revision(room_id), self._graphs.get(room_id, []), graphs or []),
+                        ("graphAnnotations", self.get_graph_annotation_revision(room_id), self._graph_annotations.get(room_id, []), annotations or []),
+                    ) if touched and live != disk
+                ]
 
     def durable_board_signature(self, room_id: str) -> str | None:
         with self._durable_boards_lock:
@@ -561,11 +576,36 @@ class RoomConnectionManager:
     def get_equations(self, room_id: str) -> list[dict[str, Any]]:
         return [dict(eq) for eq in self._equations.get(room_id, [])]
 
+    def hydrated_lesson_revision(self, room_id: str) -> int | None:
+        return self._hydrated_revision.get(room_id)
+
+    def mark_lesson_hydrated(self, room_id: str, revision: int) -> None:
+        self._hydrated_revision[room_id] = revision
+
+    def lesson_recovery_evidence(self, room_id: str) -> dict[str, Any]:
+        """Per-process mutation receipts. Zero means this layer has not been written."""
+        return {
+            "revisions": {
+                "elements": self.get_board_revision(room_id),
+                "equations": self._equation_revisions.get(room_id, 0),
+                "graphs": self.get_graph_revision(room_id),
+                "graphAnnotations": self.get_graph_annotation_revision(room_id),
+            },
+            "lastClearRevision": self._last_clear_revision.get(room_id),
+            "uncertainLayers": list(self._unreconciled_layers.get(room_id, [])),
+            "deleted": {
+                "equations": list(self._deleted_equation_ids.get(room_id, [])),
+                "graphs": list(self._deleted_graph_ids.get(room_id, [])),
+                "graphAnnotations": list(self._removed_graph_annotations.get(room_id, {})),
+            },
+        }
+
     def add_equation(self, room_id: str, equation: dict[str, Any]) -> dict[str, Any]:
         items = self._equations[room_id]
         items = [item for item in items if item.get("id") != equation.get("id")]
         items.append(equation)
         self._equations[room_id] = items
+        self._equation_revisions[room_id] += 1
         return equation
 
     def update_equation(
@@ -580,6 +620,7 @@ class RoomConnectionManager:
                 for key in ("x", "y", "scale", "rotation", "latex"):
                     if key in patch and patch[key] is not None:
                         item[key] = patch[key]
+                self._equation_revisions[room_id] += 1
                 return dict(item)
         return None
 
@@ -590,6 +631,7 @@ class RoomConnectionManager:
         next_items = [item for item in items if item.get("id") != equation_id]
         if len(next_items) == len(items):
             return False
+        self._equation_revisions[room_id] += 1
         self._equations[room_id] = next_items
         self._remember_deletion(self._deleted_equation_ids, room_id, equation_id)
         if actor_id is not None:
@@ -946,7 +988,7 @@ class RoomConnectionManager:
         )
         return self._graph_annotation_revisions[room_id]
 
-    def clear_collaboration_state(self, room_id: str) -> dict[str, int]:
+    def clear_collaboration_state(self, room_id: str, *, lesson_revision: int | None = None) -> dict[str, int]:
         """Host-authoritative clear of every collaboration layer for one room.
 
         The board revision advances once so the clear has a well-defined
@@ -956,6 +998,9 @@ class RoomConnectionManager:
         """
         self._snapshots[room_id] = []
         self._versions[room_id] = self._versions.get(room_id, 0) + 1
+        self._equation_revisions[room_id] += 1
+        if lesson_revision is not None:
+            self._last_clear_revision[room_id] = lesson_revision
         self._equations[room_id] = []
         self._graphs[room_id] = []
         self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
@@ -994,6 +1039,8 @@ class RoomConnectionManager:
         self._snapshots.pop(room_id, None)
         self._versions.pop(room_id, None)
         self._equations.pop(room_id, None)
+        self._equation_revisions.pop(room_id, None)
+        self._last_clear_revision.pop(room_id, None)
         self._graphs.pop(room_id, None)
         self._graph_revisions.pop(room_id, None)
         self._deleted_graph_ids.pop(room_id, None)
@@ -1016,6 +1063,8 @@ class RoomConnectionManager:
         # recovery bookkeeping: nothing in-process survives ``clear_room``.
         with self._durable_boards_lock:
             self._durable_boards.pop(room_id, None)
+            self._unreconciled_layers.pop(room_id, None)
+        self._hydrated_revision.pop(room_id, None)
         self._abandoned_since.pop(room_id, None)
         self._closed_rooms.pop(room_id, None)
 

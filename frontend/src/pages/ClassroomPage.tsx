@@ -1,3 +1,9 @@
+import { equationContent } from '../store/equationContent.ts'
+import { lessonWireBody } from '../store/lessonWire.ts'
+import {PrivateDraftReview} from '../components/Classroom/PrivateDraftReview.tsx'
+import {exportPrivateLesson} from '../store/privateLessonExport.ts'
+import {layerNames,type RecoveryEvidence,type LayerName} from '../store/lessonRecoveryPlan.ts'
+import type {LessonRecord} from '../types/lesson.ts'
 import { createLessonIdentity } from '../store/lessonIdentity.ts'
 import { LASER_TTL_MS, type ScenePointer } from '../graph3d/annotations3d.ts'
 import { AnnotationHistory, type AnnotationOperation } from '../graph/annotationHistory.ts'
@@ -51,6 +57,7 @@ import {
 import { RouterLink } from '../router/Link.tsx'
 import { ROUTE_PATHS, navigateTo } from '../router/routes.ts'
 import { ApiError, SessionChangedError, clearStoredAuthToken, getStoredAuthToken } from '../services/api.ts'
+import { getSessionSnapshot, isSessionCurrent } from '../services/session.ts'
 import {
   ClassroomWebSocketClient,
   type BoardSnapshotEvent,
@@ -466,6 +473,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [socketAuthRequired, setSocketAuthRequired] = useState(false)
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false)
   const [leaveBusy, setLeaveBusy] = useState(false)
+  const [draftUnavailable,setDraftUnavailable]=useState(false)
   const [leaveError, setLeaveError] = useState('')
 
 
@@ -784,6 +792,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const excalidrawApiRef = useRef<ExcalidrawImperativeAPI | null>(null)
   const [syncController] = useState(() => new WhiteboardSyncController())
   const wsClientRef = useRef<ClassroomWebSocketClient | null>(null)
+  const recoveryEvidenceRef=useRef<RecoveryEvidence|undefined>(undefined)
   const pendingSnapshotRef = useRef<unknown[] | null>(null)
   const pendingSnapshotMetaRef = useRef<{
     stateLost: boolean
@@ -828,16 +837,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * Wait for the live board before deciding whether to restore the saved copy.
    *
    * The server sends BOARD_SNAPSHOT as the first frame, so this settles almost
-   * immediately. Restoring earlier would mean pushing a possibly older saved
-   * board over a live room that another tab is still drawing on. The timer is
-   * only a fallback for a socket that never delivers a snapshot.
+   * immediately. A timeout is not evidence that the room is empty.
    */
-  const [liveStateSettled, setLiveStateSettled] = useState(false)
-  useEffect(() => {
-    if (liveStateSettled) return
-    const timer = window.setTimeout(() => setLiveStateSettled(true), 5000)
-    return () => window.clearTimeout(timer)
-  }, [liveStateSettled])
+  const [settledScope, setSettledScope] = useState<string | null>(null)
+  const liveStateSettled = settledScope === JSON.stringify([currentUser.id, activeRoomCode])
 
   // Equations are React state but autosave runs from timers, so the latest value
   // has to be readable outside the render that produced it.
@@ -872,7 +875,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * does not immediately re-upload what it just downloaded.
    */
   const storedLessonFilesRef = useRef<Set<string>>(new Set())
-  const pendingLessonRestoreRef = useRef<LessonScene | null>(null)
+  const pendingLessonRestoreRef = useRef<{scene:LessonScene;layers:readonly LayerName[]}|null>(null)
   const pendingClearRef = useRef<{
     operationId: string
     resolve: () => void
@@ -1090,7 +1093,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }, [refreshAnnotationHistory])
 
   const applyRestoredSceneToBoard = useCallback(
-    (api: ExcalidrawImperativeAPI, scene: LessonScene) => {
+    (api: ExcalidrawImperativeAPI, scene: LessonScene, layers:readonly LayerName[]=layerNames) => {
       // Every mirror is updated *before* the scene. `forceApply` fires
       // Excalidraw's onChange synchronously, and a signature computed from a
       // pre-restore mirror would schedule a save that drops the restored part
@@ -1110,7 +1113,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // Push the recovered board to the live room: students see it, and the
       // server stops reporting an empty board, which would otherwise look like
       // state loss on the next snapshot.
-      if (wsClientRef.current) {
+      if (wsClientRef.current && layers.includes('elements')) {
         syncController.requestReplacement(
           [...scene.elements] as unknown as SceneElements,
           syncController.getSnapshotRevision(),
@@ -1123,16 +1126,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // Equations live in their own server-side list, so elements alone leave
       // the live room equation-less. A client that later "keeps the live board"
       // would then save a copy with no equations and destroy the saved ones.
-      for (const equation of scene.equations) {
+      if (layers.includes('equations')) for (const equation of scene.equations) {
         wsClientRef.current?.sendEquationCreated(equation)
       }
       // Graphs are process-local on the room for the same reason: the live
       // collection must be re-published or a later "keep the live board" save
       // would write a copy with no graphs.
       setGraphs([...scene.graphs])
-      publishGraphs(scene.graphs)
+      if(layers.includes('graphs'))publishGraphs(scene.graphs)
       // And their marks, which are process-local for the same reason again.
-      publishAnnotations(scene.graphAnnotations)
+      if(layers.includes('graphAnnotations'))publishAnnotations(scene.graphAnnotations)
     },
     [
       syncController,
@@ -1146,72 +1149,36 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   )
 
   const handleRestoredLesson = useCallback(
-    (scene: LessonScene) => {
+    (scene: LessonScene, _lesson:LessonRecord,layers:readonly LayerName[]=layerNames) => {
       const api = excalidrawApiRef.current
       if (!api) {
         // Excalidraw has not mounted yet; `handleExcalidrawAPI` applies it.
-        pendingLessonRestoreRef.current = scene
+        pendingLessonRestoreRef.current = {scene,layers}
         return
       }
-      applyRestoredSceneToBoard(api, scene)
+      applyRestoredSceneToBoard(api, scene,layers)
     },
     [applyRestoredSceneToBoard],
-  )
-
-  const handleRestoredEquations = useCallback(
-    (equations: readonly EquationObject[]) => {
-      // Same ordering rule as a full restore: the mirror first, so the onChange
-      // triggered by the state update cannot compute a stale signature.
-      equationsRef.current = [...equations]
-      setEquations([...equations])
-      for (const equation of equations) {
-        wsClientRef.current?.sendEquationCreated(equation)
-      }
-    },
-    [setEquations],
-  )
-
-  const handleRestoredGraphs = useCallback(
-    (restored: readonly AnyGraphSpec[]) => {
-      graphsRef.current = [...restored]
-      setGraphs([...restored])
-      // A reopened lesson is a new starting point: undoing into the previous
-      // lesson's history would apply an edit the teacher never made here.
-      graphHistoryRef.current = clearHistory()
-      lastCommittedGraphRef.current = new Map(restored.map((graph) => [graph.id, graph]))
-      syncGraphHistoryView()
-      publishGraphs(restored)
-    },
-    [setGraphs, publishGraphs],
-  )
-
-  const handleRestoredAnnotations = useCallback(
-    (restored: readonly AnyGraphAnnotation[]) => {
-      adoptAnnotations([...restored])
-      publishAnnotations(restored)
-    },
-    [adoptAnnotations, publishAnnotations],
   )
 
   const [signatureOfLesson] = useState(createLessonIdentity)
   const lessonSync = useLessonSync({
     roomCode: activeRoomCode,
     draftOwnerId: currentUser.id || null,
+    canKeepPrivateDraft: canPersist,
     // Wait for the board to exist as well as the live snapshot: restoring into a
     // page whose Excalidraw has not mounted yet leaves the restore queued, and a
     // save taken before it lands would write an empty board over the lesson.
     enabled: canPersist && liveStateSettled && excalidrawAPI !== null,
     getScene: () => ({
-      elements: excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? [],
+      elements: pendingSnapshotRef.current ?? excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? [],
       equations: equationsRef.current,
       graphs: graphsRef.current,
       graphAnnotations: graphAnnotationsRef.current,
     }),
     signatureOf: signatureOfLesson,
     onRestore: handleRestoredLesson,
-    onRestoreEquations: handleRestoredEquations,
-    onRestoreGraphs: handleRestoredGraphs,
-    onRestoreAnnotations: handleRestoredAnnotations,
+    recoveryEvidence:()=>recoveryEvidenceRef.current,
     hasLiveContent: () => {
       const live =
         excalidrawApiRef.current?.getSceneElementsIncludingDeleted().length ?? 0
@@ -1251,6 +1218,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const applyClearedCollaborationState = useCallback(
     (revision: number, lessonRevision?: number | null, graphRevision?: number) => {
       if (!graphCollectionOrder.current.acceptClear(graphRevision)) return
+      if(recoveryEvidenceRef.current && typeof lessonRevision==='number')recoveryEvidenceRef.current={...recoveryEvidenceRef.current,lastClearRevision:lessonRevision,observedRevision:lessonRevision}
       const api = excalidrawApiRef.current
       equationsRef.current = []
       graphsRef.current = []
@@ -1346,15 +1314,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const payload = currentLessonPayload(outcome.revision)
       try {
         await confirmEndBackendRoom(room.id, {
-          finalLesson: {
-            elements: payload.elements,
-            equations: payload.equations,
-            graphs: payload.graphs,
-            graph_annotations: payload.graphAnnotations,
-            notes: payload.notes,
-            schema_version: 3,
-            base_revision: payload.baseRevision,
-          },
+          finalLesson: lessonWireBody(payload),
         })
       } catch (error) {
         const status = error instanceof ApiError ? error.status : 0
@@ -1547,7 +1507,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             applyViewerSnapshot(roomCode, event.payload.viewer)
           }
           // The live board is now known, so the saved-copy decision is safe.
-          setLiveStateSettled(true)
+          // Adopt evidence only after the complete snapshot has passed validation.
           if (event.payload.highlights) {
             setHighlightMap(event.payload.highlights)
           }
@@ -1556,7 +1516,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           // the work that was just recovered, so it is ignored while the
           // restore is still unacknowledged. Bounded by a timer in the hook.
           if (
-            event.payload.elements.length === 0 &&
+            event.payload.elements.length === 0 && !event.payload.recovery &&
             lessonSyncRef.current.shouldIgnoreEmptySnapshot()
           ) {
             return
@@ -1595,7 +1555,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             return
           }
           if (decision === 'stale') return
-          if (event.payload.equations) setEquations(event.payload.equations)
+          if (event.payload.equations) {equationsRef.current=event.payload.equations;setEquations(event.payload.equations)}
           if (epoch !== roomEpochRef.current) {
             // The server started a new room epoch: it no longer remembers what we
             // published, so allow every graph and every mark to be published
@@ -1629,8 +1589,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               local,
               // A same-epoch empty collection is the room's answer to a
               // deletion this tab missed while disconnected, not state loss.
-              sameEpoch,
-              justRestored,
+              sameEpoch: sameEpoch || !!(event.payload.recovery && (event.payload.recovery.revisions.graphs > 0 || event.payload.recovery.lastClearRevision !== null)),
+              justRestored:event.payload.recovery?false:justRestored,
             })
             if (decision.action === 'publish') {
               // The epoch changed: the server forgot the room (a restart), so
@@ -1668,6 +1628,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               serverVersion: event.payload.version,
             }
           }
+          recoveryEvidenceRef.current = event.payload.recovery
+          setSettledScope(JSON.stringify([currentUser.id, roomCode]))
           return
         }
 
@@ -1883,7 +1845,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'OBJECT_MOVED') {
-          const updated = event.payload
+          const updated = equationContent(event.payload)
           setEquations((prev) =>
             prev.map((eq) => (eq.id === updated.id ? updated : eq)),
           )
@@ -2533,7 +2495,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       if (pendingLessonRestoreRef.current) {
         const scene = pendingLessonRestoreRef.current
         pendingLessonRestoreRef.current = null
-        applyRestoredSceneToBoard(api, scene)
+        applyRestoredSceneToBoard(api, scene.scene,scene.layers)
       }
     },
     [applyRestoredSceneToBoard, syncController, setExcalidrawAPI, setDesync],
@@ -3972,18 +3934,29 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * before the board is torn down. Waiting forever would trap the teacher on a
    * dead server, so the wait is capped.
    */
-  const handleLeaveRoom = useCallback(async () => {
+  const handleLeaveRoom = async () => {
     const settled = await Promise.race([
       flushLesson(),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
     ])
-    if (!settled || !lessonMatchesSavedCopy(settled)) {
-      setLeaveError('')
+    // A viewing participant cannot save the host's lesson. Do not make them
+    // discard someone else's board just to leave a settled, read-only view.
+    const pendingLocal = syncController.getPendingMutation() != null ||
+      pendingGraphAcksRef.current.size > 0 || pendingAnnotationActions.current.size > 0 ||
+      pendingWritesRef.current.size > 0 || uploadPromisesRef.current.size > 0
+    const reviewingOnly = currentMember && !isHostView && !canViewerWrite &&
+      connectionStatus === 'connected' && !pendingLocal && !desync
+    const cleanEmpty = canPersist && liveStateSettled && lessonSyncRef.current.loadStatus === 'ready' &&
+      settled?.status === 'idle' && !pendingLocal && !desync && excalidrawApiRef.current &&
+      !(pendingSnapshotRef.current?.length || excalidrawApiRef.current.getSceneElementsIncludingDeleted().length ||
+        equationsRef.current.length || graphsRef.current.length || graphAnnotationsRef.current.length)
+    if (!reviewingOnly && !cleanEmpty && (!settled || !lessonMatchesSavedCopy(settled))) {
+      setLeaveError('');setDraftUnavailable(false)
       setLeaveDialogOpen(true)
       return
     }
     navigateTo(ROUTE_PATHS.dashboard)
-  }, [flushLesson])
+  }
 
   const handleSaveAndLeave = useCallback(async () => {
     setLeaveBusy(true)
@@ -4010,12 +3983,27 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
   }, [lessonSync])
 
-  const handleLeaveWithoutSaving = useCallback(() => {
-    lessonSync.persistDraftNow()
+  const privateExportMounted = useRef(false)
+  useEffect(() => {
+    privateExportMounted.current = true
+    return () => { privateExportMounted.current = false }
+  }, [])
+  const privateExport = async (scene: LessonScene) => {
+    if (!activeRoomCode) throw new Error('No active room')
+    const identity = roomIdentityRef.current
+    const { generation } = getSessionSnapshot()
+    return exportPrivateLesson(scene, activeRoomCode, excalidrawApiRef.current?.getFiles() ?? {},
+      () => privateExportMounted.current && roomIdentityRef.current === identity && isSessionCurrent(generation))
+  }
+  const handleLeaveWithoutSaving = () => {
+    if(!lessonSync.persistDraftNow()){
+      setDraftUnavailable(true)
+      setLeaveError('This browser could not keep a recovery draft. Your board is still open. Retry, download a private copy, or explicitly leave without a draft.')
+      return
+    }
     setLeaveDialogOpen(false)
     navigateTo(ROUTE_PATHS.dashboard)
-  }, [lessonSync])
-
+  }
   // Read at render time and carried into the export callback as a dependency:
   // reading `lessonSync.state` inside the callback without listing it would
   // capture the status of the first render (idle) for the life of the page.
@@ -4822,7 +4810,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         ) : null}
       </div>
 
+      {lessonSync.recoveryChoices[0] && <PrivateDraftReview key={lessonSync.recoveryChoices[0].recordId} draft={lessonSync.recoveryChoices[0]}
+        saved={lessonSync.comparisonScene()} onDismiss={discard=>lessonSync.dismissDraft(lessonSync.recoveryChoices[0],discard)}
+        onExport={()=>privateExport(lessonSync.recoveryChoices[0].scene)}/>}
       <LeaveBoardDialog
+        noDraft={draftUnavailable}
+        onExport={()=>{setLeaveBusy(true);void privateExport({elements:excalidrawApiRef.current?.getSceneElementsIncludingDeleted()??[],equations:equationsRef.current,graphs:graphsRef.current,graphAnnotations:graphAnnotationsRef.current}).then(setLeaveError,()=>setLeaveError('Export failed. Stay here or retry.')).finally(()=>setLeaveBusy(false))}}
+        onExplicitLeave={()=>{lessonSync.abandonWithoutDraft();navigateTo(ROUTE_PATHS.dashboard)}}
         open={leaveDialogOpen}
         busy={leaveBusy}
         error={leaveError}

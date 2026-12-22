@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.ws_tickets import TicketGrant, ticket_store
 from app.core import limits
-from app.database.models import Room, RoomMember, User
+from app.database.models import Lesson, Room, RoomMember, User
 from app.database.session import get_db
 from app.equations.router import validate_latex_expression
 from app.rooms import lifecycle as room_lifecycle
@@ -83,6 +83,61 @@ _HIGHLIGHT_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 # Identifies this server process. A client that sees the epoch change knows the
 # server restarted and that any in-memory board state is gone.
 SERVER_EPOCH = uuid.uuid4().hex
+
+
+def _restore_virgin_lesson_layers(db: Session, room: Room) -> None:
+    """An admitted peer can arrive first after restart. Restore one coherent
+    canonical collection before sending its snapshot. Never hydrate a touched
+    layer, including an intentionally empty one; never broadcast a local draft.
+    """
+    from app.lessons.service import load_lesson, to_response
+
+    room_id = room.id
+    evidence = room_manager.lesson_recovery_evidence(room_id)
+    revisions = evidence["revisions"]
+    if evidence["lastClearRevision"] is not None or all(revisions.values()):
+        return
+    revision = db.scalar(select(Lesson.revision).where(Lesson.room_id == room_id))
+    if not revision or room_manager.hydrated_lesson_revision(room_id) == revision:
+        return
+    lesson = load_lesson(db, room_id)
+    if lesson is None or lesson.revision == 0:
+        return
+    saved = to_response(lesson, room)
+    current_native, _ = room_manager.get_snapshot(room_id)
+    restored = {
+        "elements": current_native if revisions["elements"] else saved["elements"],
+        "equations": room_manager.get_equations(room_id) if revisions["equations"] else saved["equations"],
+        "graphs": room_manager.get_graphs(room_id) if revisions["graphs"] else saved["graphs"],
+        "graph_annotations": room_manager.get_graph_annotations(room_id) if revisions["graphAnnotations"] else saved["graph_annotations"],
+    }
+    ids = {g["id"]: g for g in restored["graphs"] if isinstance(g, dict) and isinstance(g.get("id"), str)}
+    marks = [raw for raw in restored["graph_annotations"] if isinstance(raw, dict)
+             and not validate_annotation(raw)
+             and annotation_target_error(parse_annotation(raw), ids.get(raw.get("graphId"))) is None]
+    restored["graph_annotations"] = marks
+    if room_manager.serialized_size(restored) + room_manager.serialized_size(room_manager.get_highlights(room_id)) > limits.ROOM_SNAPSHOT_MAX_BYTES:
+        return  # Retain the durable copy; the room's live-state budget is still enforced.
+    if not revisions["elements"] and restored["elements"]:
+        room_manager.update_snapshot(room_id, restored["elements"])
+    if not revisions["equations"]:
+        for equation in restored["equations"]:
+            room_manager.add_equation(room_id, equation)
+    if not revisions["graphs"]:
+        for graph in ids.values():
+            room_manager.put_graph(room_id, graph, created=True)
+    if not revisions["graphAnnotations"] and marks:
+        room_manager.set_graph_annotations(room_id, marks)
+    room_manager.mark_lesson_hydrated(room_id, lesson.revision)
+
+
+def _lesson_recovery_evidence(websocket: WebSocket, room_id: str) -> dict[str, Any]:
+    # A revision, not a copy of a private lesson or its notes. The live snapshot
+    # is constructed on this event-loop turn; no await separates its layers.
+    with _open_db(websocket) as db:
+        revision = db.scalar(select(Lesson.revision).where(Lesson.room_id == room_id))
+    return {"epoch": SERVER_EPOCH, "observedRevision": revision or 0,
+            **room_manager.lesson_recovery_evidence(room_id)}
 
 
 def _snapshot_metadata(had_content: bool, elements: list[Any]) -> dict[str, Any]:
@@ -909,26 +964,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
         viewer_can_write = can_member_write(room, member)
         viewer_can_highlight = can_member_highlight(room, member)
         had_content = bool(room.board_had_content)
-        if admission_status == "ADMITTED" and room_manager.get_graph_revision(canonical_room_id) == 0:
-            from app.lessons.service import load_lesson, to_response
-
-            lesson = load_lesson(db, canonical_room_id)
-            if lesson is not None:
-                saved = to_response(lesson, room)
-                if saved["graph_annotations"]:
-                    graphs = {
-                        graph["id"]: graph for graph in saved["graphs"]
-                        if isinstance(graph, dict) and isinstance(graph.get("id"), str)
-                    }
-                    annotations = [
-                        raw for raw in saved["graph_annotations"]
-                        if not validate_annotation(raw)
-                        and annotation_target_error(parse_annotation(raw), graphs.get(raw.get("graphId"))) is None
-                    ]
-                    if annotations:
-                        for graph in graphs.values():
-                            room_manager.put_graph(canonical_room_id, graph, created=True)
-                        room_manager.set_graph_annotations(canonical_room_id, annotations)
+        if admission_status == "ADMITTED":
+            _restore_virgin_lesson_layers(db, room)
         # Re-checked on every (re)connection, but only for someone who is not
         # already admitted. An admitted participant keeps their access when the
         # host changes the policy - a setting change must not end a lesson - while
@@ -993,6 +1030,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     "canWrite": viewer_can_write,
                     "canHighlight": viewer_can_highlight,
                 },
+                "recovery": _lesson_recovery_evidence(websocket, canonical_room_id),
                 **_snapshot_metadata(had_content, snapshot_elements),
             },
         }
@@ -1184,6 +1222,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             ),
                             "version": version,
                             "onlineUserIds": room_manager.get_online_user_ids(canonical_room_id),
+                            "recovery": _lesson_recovery_evidence(websocket, canonical_room_id),
                             **_snapshot_metadata(
                                 _room_had_content(websocket, canonical_room_id), elements
                             ),
@@ -1756,7 +1795,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
-                cleared = room_manager.clear_collaboration_state(canonical_room_id)
+                cleared = room_manager.clear_collaboration_state(canonical_room_id, lesson_revision=lesson_revision)
                 version = cleared["boardRevision"]
                 room_manager.remember_board_operation(
                     canonical_room_id,

@@ -324,19 +324,11 @@ until it succeeds.
 
 ### Restoring on open
 
-1. Wait for the live `BOARD_SNAPSHOT` (the server's first frame) before deciding.
-2. If the live board has content, keep it — it is newer than the stored copy —
-   and save it instead of replacing it.
-3. If the live board is empty and the stored copy has content, apply the stored
-   copy with `forceApply` (which also adopts the scene version, so the restore is
-   neither echoed nor re-saved) and push it to the live room so students see it.
-4. For 10 s after a restore, an *empty* live snapshot is ignored: the live room
-   has not caught up yet, and applying it would erase the board that was just
-   recovered. A snapshot with content ends the window immediately.
-
-`store/lessonPersistence.ts` owns rules 2–4 (`decideLessonRestore`,
-`shouldIgnoreSnapshot`) so they are unit-tested rather than inferred from
-component behaviour.
+1. Wait for an actual room snapshot and the mounted board. A slow connection is not proof that a room is empty.
+2. The server restores untouched layers from the positive-revision lesson before sending the first admitted peer its snapshot. Native objects, equations, graphs and graph marks form one scene. Same-epoch edits, deletes, tombstones and Clear take precedence over older data. Newly staged files (revision zero) are not a saved board.
+3. The owner compares the live and saved documents using epoch, observed lesson revision and per-layer receipts. If the order of different copies cannot be established, stop automatic writes and offer the existing explicit choice. A receipt from a WebSocket move is not part of an editable equation.
+4. An interrupted save may also have left a private draft in this browser. The owner sees a per-layer comparison with the saved board and may **Keep saved**, **Recover as separate copy** (download JSON, including available image data and a list of missing file IDs), or deliberately discard that exact draft. A draft never automatically replaces or broadcasts to the room; two owner tabs keep distinct records. These are browser-local, account-scoped records, not encrypted backups. Retention: 24 hours, most recent five per account, at most 400,000 UTF-8 bytes per serialized record. Leaving without saving first verifies the browser write. If storage refuses, stay, retry, export, or explicitly leave without a draft.
+5. Missing attachment IDs on a fresh GET are recomputed using one query over committed file IDs. Staged or missing bytes do not count as durable. Re-upload or retry to clear the warning. PDF export reports images it could not include. Automatic, manual and End saves preserve existing notes unless notes are explicitly changed.
 
 ### Failures and conflicts
 

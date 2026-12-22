@@ -232,9 +232,11 @@ def test_confirm_without_final_or_explicit_discard_is_refused_then_cancel_restor
     # After cancel the participant can mutate again: a peer socket receives the
     # update instead of a ROOM_ENDING refusal.
     with room_socket(client, code, owner["access_token"]) as owner_ws:
-        receive_until_type(owner_ws, "BOARD_SNAPSHOT")
+        owner_scene = receive_until_type(owner_ws, "BOARD_SNAPSHOT")["payload"]["elements"]
+        assert [el["id"] for el in owner_scene] == ["saved"]
         with room_socket(client, code, student["access_token"]) as student_ws:
-            receive_until_type(student_ws, "BOARD_SNAPSHOT")
+            writer_scene = receive_until_type(student_ws, "BOARD_SNAPSHOT")["payload"]["elements"]
+            assert [el["id"] for el in writer_scene] == ["saved"]
             student_ws.send_json(
                 {
                     "type": "BOARD_UPDATE",
@@ -243,7 +245,7 @@ def test_confirm_without_final_or_explicit_discard_is_refused_then_cancel_restor
                 }
             )
             update = receive_until_type(owner_ws, "BOARD_UPDATE")
-            assert [el["id"] for el in update["payload"]["elements"]] == ["resumed"]
+            assert [el["id"] for el in update["payload"]["elements"]] == ["saved", "resumed"]
 
 
 def test_stale_final_lesson_keeps_room_ending_and_retry_succeeds(client: TestClient) -> None:

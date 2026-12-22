@@ -1,3 +1,4 @@
+import {emptyScene, hasStoredContent, planLessonRecovery, type LayerName, type RecoveryEvidence} from './lessonRecoveryPlan.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   fetchRoomLesson,
@@ -10,15 +11,13 @@ import type { LessonRecord } from '../types/lesson.ts'
 import { SessionChangedError } from '../services/api.ts'
 import { LessonAutosave } from './lessonAutosave.ts'
 import {
-  clearRecoveryDraft,
-  loadRecoveryDraft,
+  discardExactDraft, draftWriter, listRecoveryDrafts, type RecoveryDraft,
   saveRecoveryDraft,
 } from './recoveryDrafts.ts'
 import {
   buildLessonPayload,
   canSendKeepalive,
   classifySaveAnswer,
-  decideLessonRestore,
   initialLessonSaveState,
   markLessonConflict,
   markLessonFailed,
@@ -61,6 +60,8 @@ export interface UseLessonSyncOptions {
   draftOwnerId?: string | null
   /** Only an authenticated educator who owns the room may persist. */
   enabled: boolean
+  /** Saving must wait for live authority; private retention does not. */
+  canKeepPrivateDraft?: boolean
   getScene: () => LessonScene
   /**
    * Content signature of a scene. Injected so this hook stays free of the
@@ -68,31 +69,8 @@ export interface UseLessonSyncOptions {
    */
   signatureOf: (scene: LessonScene) => string
   /** Apply a saved copy to the board. Must be synchronous. */
-  onRestore: (scene: LessonScene, lesson: LessonRecord) => void
-  /**
-   * Adopt the stored equations without touching the scene.
-   *
-   * The live board can outlive the equation layer (equations are process-local),
-   * so "keep the live board" must still take the stored equations rather than
-   * saving a copy that silently drops them.
-   */
-  onRestoreEquations: (equations: readonly EquationObject[]) => void
-  /**
-   * Adopt the stored graphs without touching the board.
-   *
-   * Same reason as equations: the live room's graph collection is process-local,
-   * so "keep the live board" must still take the stored graphs or the next save
-   * would erase them.
-   */
-  onRestoreGraphs: (graphs: readonly AnyGraphSpec[]) => void
-  /**
-   * Adopt the stored annotations without touching the board or the specs.
-   *
-   * Same reason as graphs: the live room's annotation collection is
-   * process-local, so "keep the live board" must still take the stored marks or
-   * the next save would erase them.
-   */
-  onRestoreAnnotations: (annotations: readonly AnyGraphAnnotation[]) => void
+  onRestore: (scene: LessonScene, lesson: LessonRecord, layers?: readonly LayerName[]) => void
+  recoveryEvidence?: () => RecoveryEvidence | undefined
   /**
    * Whether the live board (or a snapshot that has not been applied yet)
    * already holds content. Used to avoid replacing newer live work.
@@ -131,6 +109,10 @@ export interface LessonSync {
   /** Best-effort flush during page unload. */
   flushForExit: () => void
   /** Persist a bounded user+room scoped recovery draft right now. */
+  comparisonScene:()=>LessonScene|null
+  recoveryChoices: RecoveryDraft[]
+  dismissDraft: (draft: RecoveryDraft, discard: boolean) => boolean
+  abandonWithoutDraft: () => void
   persistDraftNow: () => boolean
   /** True while a just-restored board has not reached the live server yet. */
   shouldIgnoreEmptySnapshot: () => boolean
@@ -167,16 +149,23 @@ export function useLessonSync({
   roomCode,
   draftOwnerId = null,
   enabled,
+  canKeepPrivateDraft = enabled,
   getScene,
   signatureOf,
   onRestore,
-  onRestoreEquations,
-  onRestoreGraphs,
-  onRestoreAnnotations,
+  recoveryEvidence,
   hasLiveContent,
   onNotice,
   onMissingFiles,
 }: UseLessonSyncOptions): LessonSync {
+  const [choices, setChoices] = useState<RecoveryDraft[]>([])
+  const dismissed = useRef(new Set<string>())
+  const comparisonScene=useRef<LessonScene|null>(null)
+  const intentionallyLeft = useRef(false)
+  const ownerRecoveryAllowed = useRef(canKeepPrivateDraft)
+  ownerRecoveryAllowed.current = canKeepPrivateDraft
+  const evidenceRef = useRef(recoveryEvidence)
+  evidenceRef.current = recoveryEvidence
   const [state, setState] = useState<LessonSaveState>(initialLessonSaveState)
   const [loadStatus, setLoadStatus] = useState<LessonLoadStatus>('idle')
   const [loadError, setLoadError] = useState('')
@@ -198,7 +187,7 @@ export function useLessonSync({
   const durableStateRef = useRef(initialLessonSaveState())
   const inFlightRef = useRef<SaveSnapshot | null>(null)
   const failedSignatureRef = useRef<string | null>(null)
-  const latestObservedRef = useRef<{ owner: string | null; room: string | null; scene: LessonScene } | null>(null)
+  const latestObservedRef = useRef<{ owner: string | null; room: string | null; scene: LessonScene; evidence: RecoveryEvidence | undefined; baseRevision:number; savedSignature:string|null } | null>(null)
   const disposedRef = useRef(false)
   /** Bumped whenever the stored copy changes hands: room switch, reload, unmount. */
   const saveEpochRef = useRef(0)
@@ -207,9 +196,6 @@ export function useLessonSync({
   const getSceneRef = useRef(getScene)
   const signatureOfRef = useRef(signatureOf)
   const onRestoreRef = useRef(onRestore)
-  const onRestoreEquationsRef = useRef(onRestoreEquations)
-  const onRestoreGraphsRef = useRef(onRestoreGraphs)
-  const onRestoreAnnotationsRef = useRef(onRestoreAnnotations)
   const hasLiveContentRef = useRef(hasLiveContent)
   const onNoticeRef = useRef(onNotice)
   const onMissingFilesRef = useRef(onMissingFiles)
@@ -220,12 +206,9 @@ export function useLessonSync({
   getSceneRef.current = getScene
   signatureOfRef.current = signatureOf
   onRestoreRef.current = onRestore
-  onRestoreEquationsRef.current = onRestoreEquations
   // These two were never re-assigned, so the hook kept the first render's
   // closure forever. It happened to work only because the page memoises both
   // callbacks, which is an accident rather than a guarantee.
-  onRestoreGraphsRef.current = onRestoreGraphs
-  onRestoreAnnotationsRef.current = onRestoreAnnotations
   hasLiveContentRef.current = hasLiveContent
   onNoticeRef.current = onNotice
   onMissingFilesRef.current = onMissingFiles
@@ -233,20 +216,42 @@ export function useLessonSync({
   roomCodeRef.current = roomCode
   draftOwnerIdRef.current = draftOwnerId
 
+  const refreshChoices = useCallback(() => {
+    const owner=draftOwnerIdRef.current, code=roomCodeRef.current
+    if(!owner||!code||!enabledRef.current){setChoices([]);return}
+    const stored=lastSignatureRef.current
+    setChoices(listRecoveryDrafts(owner,code).filter(d=>!dismissed.current.has(d.recordId)&&
+      (stored===null||signatureOfRef.current(d.scene)!==stored)))
+  },[])
+  const dismissDraft = useCallback((draft:RecoveryDraft,discard:boolean)=>{
+    if(draft.ownerId!==draftOwnerIdRef.current||draft.roomCode!==roomCodeRef.current)return false
+    if(discard&&!discardExactDraft(draft)){refreshChoices();return false}
+    dismissed.current.add(draft.recordId);refreshChoices();return true
+  },[refreshChoices])
+  const clearConfirmedDraft = useCallback((code:string, signature:string)=>{
+    const owner=draftOwnerIdRef.current
+    if(!owner)return
+    for(const d of listRecoveryDrafts(owner,code)){
+      if(d.writer===draftWriter() && signatureOfRef.current(d.scene)===signature)discardExactDraft(d)
+    }
+  },[])
   const persistDraftFor = useCallback((ownerId: string | null, code: string | null): boolean => {
-    if (!ownerId || !code) return false
-    if (loadStatusRef.current !== 'ready') return false
+    if (!ownerId || !code || intentionallyLeft.current) return false
+    const ready = loadStatusRef.current === 'ready'
     const status = stateRef.current.status
-    if (status === 'saved' || status === 'loaded' || status === 'idle') return false
+    if (ready && (status === 'saved' || status === 'loaded' || status === 'idle')) return false
     // A new render can replace getScene/owner before React unmounts the
     // previous scope's effects. Do not store the new user's scene in its key.
-    if (ownerId === draftOwnerIdRef.current && code === roomCodeRef.current && enabledRef.current) {
-      return saveRecoveryDraft(ownerId, code, getSceneRef.current())
-    }
-    const observed = latestObservedRef.current
-    return observed?.owner === ownerId && observed.room === code
-      ? saveRecoveryDraft(ownerId, code, observed.scene)
-      : false
+    const observed=latestObservedRef.current
+    const scene=ownerId===draftOwnerIdRef.current && code===roomCodeRef.current && ownerRecoveryAllowed.current
+      ? getSceneRef.current()
+      : observed?.owner===ownerId && observed.room===code ? observed.scene : null
+    if(!scene || (!ready && !hasStoredContent(scene)))return false
+    const current=ownerId===draftOwnerIdRef.current && code===roomCodeRef.current
+    const evidence=current?evidenceRef.current?.():observed?.evidence
+    return saveRecoveryDraft(ownerId,code,scene,undefined,Date.now(),{writer:draftWriter(),
+      baseRevision:current?(ready?baseRevisionRef.current:undefined):observed?.baseRevision,epoch:evidence?.epoch,lastClearRevision:evidence?.lastClearRevision,
+      savedSignature:current?(ready?lastSignatureRef.current:null):observed?.savedSignature,liveSignature:signatureOfRef.current(scene)})
   }, [])
 
   const updateState = useCallback(
@@ -287,7 +292,7 @@ export function useLessonSync({
     scheduledSignatureRef.current = signature
     queuedForceRef.current = force
     const owner = draftOwnerIdRef.current
-    latestObservedRef.current = { owner, room, scene }
+    latestObservedRef.current = { owner, room, scene, evidence:evidenceRef.current?.(), baseRevision:baseRevisionRef.current, savedSignature:lastSignatureRef.current }
     autosave.schedule({ scene, signature, force, imageRetry, owner, room, epoch: saveEpochRef.current })
   }, [autosave])
 
@@ -330,6 +335,7 @@ export function useLessonSync({
         // claim a revision it never had.
         return
       }
+      comparisonScene.current=snapshot.scene
       baseRevisionRef.current = saved.revision
       lastSignatureRef.current = snapshot.signature
       durableStateRef.current = markLessonSaved(stateRef.current, saved.revision, saved.updatedAt, saved.missingFileIds)
@@ -368,8 +374,7 @@ export function useLessonSync({
       updateState((previous) =>
         markLessonSaved(previous, saved.revision, saved.updatedAt),
       )
-      const owner = draftOwnerIdRef.current
-      if (owner) clearRecoveryDraft(owner, code)
+      clearConfirmedDraft(code,snapshot.signature)
     } catch (error) {
       if (!currentScope()) return
       failedSignatureRef.current = snapshot.signature
@@ -449,6 +454,9 @@ export function useLessonSync({
     durableStateRef.current = initialLessonSaveState()
     latestObservedRef.current = null
     queuedForceRef.current = false
+    intentionallyLeft.current=false
+    dismissed.current.clear()
+    setChoices([])
     if (!enabled || !roomCode) {
       loadStatusRef.current = 'idle'
       setLoadStatus('idle')
@@ -474,164 +482,34 @@ export function useLessonSync({
         const lesson = await fetchRoomLesson(roomCode)
         if (!currentLoad()) return
 
-        if (!lesson) {
-          // No saved copy yet: the first change creates one from revision 0.
-          baseRevisionRef.current = 0
-          const liveScene = getSceneRef.current()
-          const owner = draftOwnerIdRef.current
-          const draft =
-            !hasLiveContentRef.current() && liveScene.graphs.length === 0 && owner
-              ? loadRecoveryDraft(owner, roomCode)
-              : null
-          if (draft) {
-            const recovered: LessonRecord = {
-              id: '',
-              roomId: '',
-              roomCode,
-              title: '',
-              schemaVersion: 1,
-              revision: 0,
-              archived: false,
-              elements: [...draft.scene.elements],
-              equations: [...draft.scene.equations],
-              graphs: [...draft.scene.graphs],
-              graphAnnotations: [...draft.scene.graphAnnotations],
-              notes: '',
-              missingFileIds: [],
-              createdAt: new Date(draft.savedAt).toISOString(),
-              updatedAt: null,
-            }
-            onRestoreRef.current(draft.scene, recovered)
-            updateState(markLessonPending)
-            enqueue(draft.scene, signatureOfRef.current(draft.scene))
-            onNoticeRef.current?.('Recovered unsaved changes kept in this browser.')
-            loadStatusRef.current = 'ready'
-            setLoadStatus('ready')
-            return
+        const liveScene=getSceneRef.current()
+        const signature=signatureOfRef.current
+        const evidence=evidenceRef.current?.()
+        const stored=lesson&&lesson.revision>0?lesson:null
+        baseRevisionRef.current=lesson?.revision??0
+        const disk:LessonScene=stored?{elements:stored.elements,equations:stored.equations,
+          graphs:stored.graphs,graphAnnotations:stored.graphAnnotations}:emptyScene()
+        comparisonScene.current=disk
+        lastSignatureRef.current=signature(disk)
+        const plan=planLessonRecovery(liveScene,stored?disk:null,baseRevisionRef.current,evidence,
+          (a,b)=>signature(a)===signature(b))
+        if(plan.conflict){
+          updateState(prev=>markLessonConflict(prev,baseRevisionRef.current,
+            'The live and saved boards differ and their order is unknown. Compare your private copy before choosing which to keep.'))
+        }else{
+          if(stored)updateState(prev=>stored.missingFileIds.length
+            ?markLessonSaved(prev,stored.revision,stored.updatedAt,stored.missingFileIds)
+            :markLessonLoaded(prev,stored.revision,stored.updatedAt))
+          if(stored&&plan.restore.length){
+            // Every mirror is updated before any component observes the result.
+            onRestoreRef.current(plan.scene,stored,plan.restore)
+            restoreGuardUntilRef.current=Date.now()+RESTORE_GUARD_MS
           }
-          if (hasLiveContentRef.current() || liveScene.graphs.length > 0) {
-            // The board already has content but nothing was ever saved: a
-            // student drew before this page opened, or the first autosave never
-            // landed. Recording the current signature as "saved" would strand
-            // that content until someone happened to edit again, so queue the
-            // write instead and let the status show it is unsaved.
-            updateState(markLessonPending)
-            enqueue(liveScene, signatureOfRef.current(liveScene))
-          } else {
-            lastSignatureRef.current = signatureOfRef.current(liveScene)
+          if(signature(plan.scene)!==lastSignatureRef.current && (stored||hasStoredContent(plan.scene)||hasLiveContentRef.current())){
+            updateState(markLessonPending);enqueue(plan.scene,signature(plan.scene))
           }
-          loadStatusRef.current = 'ready'
-          setLoadStatus('ready')
-          return
         }
-
-        baseRevisionRef.current = lesson.revision
-        const lessonScene: LessonScene = {
-          elements: lesson.elements,
-          equations: lesson.equations,
-          graphs: lesson.graphs,
-          graphAnnotations: lesson.graphAnnotations,
-        }
-        const decision = decideLessonRestore({
-          liveItemCount: hasLiveContentRef.current() ? 1 : 0,
-          // Graphs count as content: a lesson whose only content is a graph must
-          // still be restored rather than treated as empty. Annotations always
-          // come with a graph, so counting them changes nothing — it is written
-          // out anyway so a future annotation-only kind cannot slip through.
-          lessonItemCount:
-            lesson.elements.length +
-            lesson.equations.length +
-            lesson.graphs.length +
-            lesson.graphAnnotations.length,
-        })
-
-        if (decision === 'restore') {
-          if (draftOwnerIdRef.current) clearRecoveryDraft(draftOwnerIdRef.current, roomCode)
-          // Adopt the signature before applying the scene: `onRestore` sets
-          // React state, and the resulting render must not queue a save for
-          // content the server already has.
-          lastSignatureRef.current = signatureOfRef.current(lessonScene)
-          scheduledSignatureRef.current = null
-          onRestoreRef.current(lessonScene, lesson)
-          restoreGuardUntilRef.current = Date.now() + RESTORE_GUARD_MS
-          updateState((previous) =>
-            markLessonLoaded(previous, lesson.revision, lesson.updatedAt),
-          )
-          onNoticeRef.current?.('Restored your saved lesson for this classroom.')
-          loadStatusRef.current = 'ready'
-          setLoadStatus('ready')
-          return
-        }
-
-        // The live board already has content and is therefore newer than the
-        // stored copy. Keep it, and save it rather than leaving it unsaved.
-        const liveScene = getSceneRef.current()
-        updateState((previous) =>
-          markLessonLoaded(previous, lesson.revision, lesson.updatedAt),
-        )
-
-        if (liveScene.equations.length === 0 && lesson.equations.length > 0) {
-          // The board survived a process restart but the equation layer did not:
-          // the live room never had them. Adopting the stored equations is safer
-          // than saving a board that erases them.
-          onRestoreEquationsRef.current(lesson.equations)
-          lastSignatureRef.current = signatureOfRef.current({
-            elements: liveScene.elements,
-            equations: lesson.equations,
-            graphs: liveScene.graphs,
-            graphAnnotations: liveScene.graphAnnotations,
-          })
-          loadStatusRef.current = 'ready'
-          setLoadStatus('ready')
-          return
-        }
-
-        if (liveScene.graphs.length === 0 && lesson.graphs.length > 0) {
-          // Same reasoning for graphs, which are also process-local on the room.
-          // Their marks travel with them: a mark is keyed by `graphId`, so a live
-          // room with no graphs cannot be holding any, and adopting the specs
-          // without the marks would leave them permanently orphaned.
-          onRestoreGraphsRef.current(lesson.graphs)
-          onRestoreAnnotationsRef.current(lesson.graphAnnotations)
-          lastSignatureRef.current = signatureOfRef.current({
-            elements: liveScene.elements,
-            equations: liveScene.equations,
-            graphs: lesson.graphs,
-            graphAnnotations: lesson.graphAnnotations,
-          })
-          loadStatusRef.current = 'ready'
-          setLoadStatus('ready')
-          return
-        }
-
-        if (
-          liveScene.graphAnnotations.length === 0 &&
-          lesson.graphAnnotations.length > 0
-        ) {
-          // The graphs survived but their marks did not — a reconnect after a
-          // server restart, or a client that predates annotations. Adopting them
-          // is what stops the next save from writing an annotation-less lesson.
-          onRestoreAnnotationsRef.current(lesson.graphAnnotations)
-          lastSignatureRef.current = signatureOfRef.current({
-            elements: liveScene.elements,
-            equations: liveScene.equations,
-            graphs: liveScene.graphs,
-            graphAnnotations: lesson.graphAnnotations,
-          })
-          loadStatusRef.current = 'ready'
-          setLoadStatus('ready')
-          return
-        }
-
-        const liveSignature = signatureOfRef.current(liveScene)
-        const lessonSignature = signatureOfRef.current(lessonScene)
-        if (hasLiveContentRef.current() && liveSignature !== lessonSignature) {
-          lastSignatureRef.current = lessonSignature
-          updateState(markLessonPending)
-          enqueue(liveScene, liveSignature)
-        } else {
-          lastSignatureRef.current = liveSignature
-        }
+        refreshChoices()
         loadStatusRef.current = 'ready'
         setLoadStatus('ready')
       } catch (error) {
@@ -646,7 +524,7 @@ export function useLessonSync({
     return () => {
       active = false
     }
-  }, [autosave, enabled, roomCode, draftOwnerId, reloadToken, updateState, enqueue])
+  }, [autosave, enabled, roomCode, draftOwnerId, reloadToken, updateState, enqueue, refreshChoices])
 
   const notifyChange = useCallback(() => {
     if (!enabledRef.current || !roomCodeRef.current) return
@@ -657,7 +535,7 @@ export function useLessonSync({
 
     const scene = getSceneRef.current()
     const signature = signatureOfRef.current(scene)
-    latestObservedRef.current = { owner: draftOwnerIdRef.current, room: roomCodeRef.current, scene }
+    latestObservedRef.current = { owner: draftOwnerIdRef.current, room: roomCodeRef.current, scene, evidence:evidenceRef.current?.(), baseRevision:baseRevisionRef.current, savedSignature:lastSignatureRef.current }
     const flight = inFlightRef.current
     if (queuedForceRef.current && signature === scheduledSignatureRef.current) return
     if (flight?.room === roomCodeRef.current && flight.epoch === saveEpochRef.current && signature === flight.signature) {
@@ -693,7 +571,8 @@ export function useLessonSync({
     baseRevisionRef.current = revision
     lastSignatureRef.current = signatureOfRef.current(getSceneRef.current())
     scheduledSignatureRef.current = null
-    if (draftOwnerIdRef.current) clearRecoveryDraft(draftOwnerIdRef.current, roomCodeRef.current)
+    comparisonScene.current = getSceneRef.current()
+    // A clear of the shared room must not erase a distinct private draft.
     updateState((previous) => markLessonSaved(previous, revision, null))
     loadStatusRef.current = 'ready'
     setLoadStatus('ready')
@@ -750,17 +629,17 @@ export function useLessonSync({
       graphs: lesson.graphs,
       graphAnnotations: lesson.graphAnnotations,
     }
-    if (draftOwnerIdRef.current) clearRecoveryDraft(draftOwnerIdRef.current, code)
+    comparisonScene.current = scene
+    // Preserve different tab drafts across explicit reload.
     autosave.cancel()
     lastSignatureRef.current = signatureOfRef.current(scene)
     scheduledSignatureRef.current = null
     onRestoreRef.current(scene, lesson)
     baseRevisionRef.current = lesson.revision
     restoreGuardUntilRef.current = Date.now() + RESTORE_GUARD_MS
-    updateState((previous) =>
-      markLessonLoaded(previous, lesson.revision, lesson.updatedAt),
-    )
-  }, [autosave, updateState])
+    updateState(previous=>lesson.missingFileIds.length ? markLessonSaved(previous,lesson.revision,lesson.updatedAt,lesson.missingFileIds) : markLessonLoaded(previous,lesson.revision,lesson.updatedAt))
+    refreshChoices()
+  }, [autosave, updateState,refreshChoices])
 
   const overwriteSaved = useCallback(async () => {
     const revision = stateRef.current.conflictRevision
@@ -783,9 +662,11 @@ export function useLessonSync({
 
   const flushForExit = useCallback(() => {
     const code = roomCodeRef.current
-    if (!code || !enabledRef.current) return
-    if (loadStatusRef.current !== 'ready') return
-    if (stateRef.current.status === 'conflict') return
+    if (!code || !ownerRecoveryAllowed.current) return
+    if (!enabledRef.current || loadStatusRef.current !== 'ready' || stateRef.current.status === 'conflict') {
+      persistDraftFor(draftOwnerIdRef.current, code)
+      return
+    }
     const scene = getSceneRef.current()
     const signature = signatureOfRef.current(scene)
     if (inFlightRef.current) {
@@ -816,21 +697,21 @@ export function useLessonSync({
   }, [persistDraftFor])
 
   useEffect(() => {
-    if (!enabled) return
-    const onPageHide = () => flushForExit()
+    if (!canKeepPrivateDraft) return
+    const onPageHide = () => { if(!intentionallyLeft.current)flushForExit() }
     window.addEventListener('pagehide', onPageHide)
     return () => window.removeEventListener('pagehide', onPageHide)
-  }, [enabled, flushForExit])
+  }, [canKeepPrivateDraft, flushForExit])
 
   useEffect(() => {
-    if (!enabled) return
+    if (!canKeepPrivateDraft) return
     // A board too large for a keepalive request cannot be rescued during
     // unload, so navigation away while it has unsaved work must ask first
     // instead of silently dropping it (H-09).
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       const status = stateRef.current.status
-      if (status === 'idle' || status === 'loaded' || status === 'saved') return
-      if (loadStatusRef.current !== 'ready') return
+      if (intentionallyLeft.current) return
+      if (loadStatusRef.current === 'ready' ? (status === 'idle' || status === 'loaded' || status === 'saved') : !hasStoredContent(getSceneRef.current())) return
       persistDraftFor(draftOwnerIdRef.current, roomCodeRef.current)
       // Even when a keepalive request is attempted, the browser can cancel it;
       // ask before leaving while any change is unconfirmed.
@@ -839,7 +720,7 @@ export function useLessonSync({
     }
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
-  }, [enabled, persistDraftFor])
+  }, [canKeepPrivateDraft, persistDraftFor])
 
   useEffect(() => {
     if (!enabled || !roomCode || !draftOwnerId) return
@@ -875,7 +756,18 @@ export function useLessonSync({
     [persistDraftFor],
   )
 
+  useEffect(()=>{
+    // Do not interrupt a live class every time a different tab retains a draft.
+    // A visible comparison still reflects exact-record changes from other tabs.
+    if(!enabled || !choices.length)return
+    window.addEventListener('storage',refreshChoices)
+    return ()=>window.removeEventListener('storage',refreshChoices)
+  },[enabled,refreshChoices,choices.length])
   return {
+    comparisonScene:()=>comparisonScene.current,
+    recoveryChoices:choices.filter(d=>d.ownerId===draftOwnerId && d.roomCode===roomCode && enabled),
+    dismissDraft,
+    abandonWithoutDraft:()=>{intentionallyLeft.current=true;autosave.cancel()},
     state,
     loadStatus,
     loadError,

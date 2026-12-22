@@ -159,7 +159,13 @@ def get_lesson(
     room = _find_room(db, room_id)
     _require_owner(db, room, current_user)
     lesson = service.require_lesson(db, room)
-    return LessonResponse(**service.to_response(lesson, room))
+    view = service.to_response(lesson, room)
+    # GET is read-only. Staged bytes may become durable on a later save; they
+    # are not committed now. One indexed query, no blobs/N+1 reads.
+    view["missing_file_ids"] = files.missing_file_ids(
+        db, lesson.id, files.referenced_file_ids(view["elements"]), committed_only=True
+    )
+    return LessonResponse(**view)
 
 
 @router.put("/rooms/{room_id}/lesson", response_model=LessonResponse)

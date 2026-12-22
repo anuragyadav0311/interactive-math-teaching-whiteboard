@@ -96,6 +96,12 @@ def require_lesson(db: Session, room: Room) -> Lesson:
     return lesson
 
 
+def _equation_content(equation: dict[str, Any]) -> dict[str, Any]:
+    # An older mobile/browser bundle may have persisted the OBJECT_MOVED
+    # acknowledgement as if it were an editable field. Preserve other data.
+    return {k: v for k, v in equation.items() if k not in {"acknowledged", "duplicate", "operationId"}}
+
+
 def _dump_items(items) -> str:
     """Serialise scene items exactly as they are stored.
 
@@ -214,14 +220,14 @@ def canonicalise_annotations(
     return result
 
 
-def _payload_bytes(payload: LessonSaveRequest) -> int:
+def _payload_bytes(payload: LessonSaveRequest, prior_notes: str = "") -> int:
     """Size of the payload exactly as it will be stored."""
     body = {
         "elements": [item.model_dump() for item in payload.elements],
         "equations": [item.model_dump() for item in payload.equations],
         "graphs": payload.graphs,
         "graph_annotations": payload.graph_annotations,
-        "notes": payload.notes,
+        "notes": payload.notes if "notes" in payload.model_fields_set else prior_notes,
     }
     return len(json.dumps(body, separators=(",", ":"), allow_nan=False).encode("utf-8"))
 
@@ -241,6 +247,7 @@ def validate_payload(
     payload: LessonSaveRequest,
     *,
     stored_graphs: list[dict[str, Any]] | None = None,
+    prior_notes: str = "",
 ) -> None:
     """Bound the payload before anything is written.
 
@@ -296,7 +303,7 @@ def validate_payload(
     if graph_errors:
         raise _graph_validation_error(graph_errors)
 
-    size = _payload_bytes(payload)
+    size = _payload_bytes(payload, prior_notes)
     if size > MAX_PAYLOAD_BYTES:
         raise HTTPException(
             status_code=413,
@@ -339,13 +346,14 @@ def save_lesson(
     # understand may only be preserved if it is already stored, unchanged.
     lesson = load_lesson(db, room.id)
     stored_graphs = _json_list(lesson.graphs_json) if lesson is not None else []
-    validate_payload(payload, stored_graphs=stored_graphs)
+    validate_payload(payload, stored_graphs=stored_graphs, prior_notes=lesson.notes if lesson else "")
 
     board_items = [item.model_dump() for item in payload.elements]
     referenced_file_ids = lesson_files.referenced_file_ids(board_items)
 
     board_json = _dump_items(payload.elements)
-    equations_json = _dump_items(payload.equations)
+    equations_json = json.dumps([_equation_content(item.model_dump()) for item in payload.equations],
+                                separators=(",", ":"), allow_nan=False)
     graphs_json = _dump_graphs(
         canonicalise_graphs(payload.graphs, actor_id=user_id, stored=stored_graphs)
     )
@@ -418,7 +426,7 @@ def save_lesson(
         # Never downgrade the row: if it already holds annotations, it is a
         # version-3 record even when an older client wrote the rest of it.
         "schema_version": max(payload.schema_version, lesson.schema_version),
-        "notes": payload.notes,
+        "notes": payload.notes if "notes" in payload.model_fields_set else lesson.notes,
         "revision": Lesson.revision + 1,
         "updated_at": now,
     }
@@ -633,7 +641,7 @@ def to_response(lesson: Lesson, room: Room) -> dict[str, Any]:
         "revision": lesson.revision,
         "archived": lesson.archived,
         "elements": _json_list(lesson.board_state_json),
-        "equations": _json_list(lesson.equations_json),
+        "equations": [_equation_content(eq) for eq in _json_list(lesson.equations_json) if isinstance(eq, dict)],
         "graphs": _json_list(lesson.graphs_json),
         "graph_annotations": _json_list(lesson.graph_annotations_json),
         "notes": lesson.notes,

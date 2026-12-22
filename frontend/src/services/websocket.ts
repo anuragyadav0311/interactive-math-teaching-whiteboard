@@ -51,6 +51,7 @@ export interface BoardSnapshotEvent {
      */
     graphAnnotations?: AnyGraphAnnotation[]
     graphAnnotationRevision?: number
+    recovery?: import('../store/lessonRecoveryPlan.ts').RecoveryEvidence
     annotationLease?: string
     version: number
     onlineUserIds: string[]

@@ -1,3 +1,4 @@
+import { equationContent } from './equationContent.ts'
 /** Exact equality for stored editable content, independent of transport revisions. */
 import {
   isGraphSpec, isScene3DSpec, type AnyGraphSpec, type AnyGraphAnnotation,
@@ -99,7 +100,7 @@ function layer<T>(project: (value: T) => string, native = false) {
 
 export function createLessonIdentity() {
   const elements = layer(nativeIdentity, true)
-  const equations = layer<EquationObject>(canonicalData)
+  const equations = layer<EquationObject>((equation) => canonicalData(equationContent(equation)))
   const graphs = layer(graphIdentity)
   const marks = layer(markIdentity)
   let previous: string[] = []

@@ -47,6 +47,6 @@ export interface LessonSavePayload {
   graphs: readonly AnyGraphSpec[]
   /** Canonical marks, in graph data coordinates — never a screenshot. */
   graphAnnotations: readonly AnyGraphAnnotation[]
-  notes: string
+  notes?: string
   baseRevision: number
 }

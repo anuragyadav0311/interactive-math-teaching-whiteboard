@@ -4,6 +4,9 @@ interface LeaveBoardDialogProps {
   open: boolean
   busy: boolean
   error: string
+  noDraft:boolean
+  onExport:()=>void
+  onExplicitLeave:()=>void
   onStay: () => void
   onSaveAndLeave: () => void
   onLeaveWithoutSaving: () => void
@@ -13,6 +16,7 @@ export function LeaveBoardDialog({
   open,
   busy,
   error,
+  noDraft,onExport,onExplicitLeave,
   onStay,
   onSaveAndLeave,
   onLeaveWithoutSaving,
@@ -54,7 +58,7 @@ export function LeaveBoardDialog({
 
         <div className="dialog-body">
           <p className="export-dialog-note">
-            If you leave anyway, a recovery draft is kept only for your account and this
+            Leaving without saving first tries to keep a recovery draft for your account and this
             room for 24 hours. Other accounts cannot see it.
           </p>
           {error ? (
@@ -65,6 +69,8 @@ export function LeaveBoardDialog({
         </div>
 
         <div className="dialog-actions">
+          {noDraft && <><button type="button" className="btn btn-secondary" disabled={busy} onClick={onExport}>Download private copy</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={onExplicitLeave}>Leave without a draft</button></>}
           <button
             type="button"
             className="btn btn-secondary"
@@ -79,7 +85,7 @@ export function LeaveBoardDialog({
             disabled={busy}
             onClick={onLeaveWithoutSaving}
           >
-            Leave without saving
+            {noDraft?'Retry keeping a draft':'Leave without saving'}
           </button>
           <button
             type="button"

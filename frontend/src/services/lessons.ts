@@ -1,3 +1,5 @@
+import { equationContent } from '../store/equationContent.ts'
+import {lessonWireBody} from '../store/lessonWire.ts'
 import type {
   LessonRecord,
   LessonSavePayload,
@@ -79,7 +81,7 @@ function mapLesson(lesson: BackendLesson): LessonRecord {
     revision: lesson.revision,
     archived: lesson.archived,
     elements: Array.isArray(lesson.elements) ? lesson.elements : [],
-    equations: Array.isArray(lesson.equations) ? lesson.equations : [],
+    equations: Array.isArray(lesson.equations) ? lesson.equations.map(equationContent) : [],
     graphs: Array.isArray(lesson.graphs) ? lesson.graphs : [],
     graphAnnotations: Array.isArray(lesson.graph_annotations)
       ? lesson.graph_annotations
@@ -181,19 +183,7 @@ export async function saveRoomLesson(
     )
   }
 
-  const body = {
-    elements: payload.elements,
-    equations: payload.equations,
-    // Version 2 is what says "this client understands graphs" and version 3 adds
-    // annotations. Each is sent only because its collection is sent with it: a
-    // save at that version replaces the stored collection, so the two must always
-    // travel together. See docs/graphs.md §7.
-    graphs: payload.graphs,
-    graph_annotations: payload.graphAnnotations,
-    notes: payload.notes,
-    schema_version: 3,
-    base_revision: payload.baseRevision,
-  }
+  const body = lessonWireBody(payload)
 
   try {
     const data = await apiRequest<BackendLesson>(

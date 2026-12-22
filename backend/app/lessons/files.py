@@ -373,18 +373,18 @@ def sync_attachments(db: Session, lesson_id: str, referenced: set[str]) -> list[
     return sorted(referenced - present)
 
 
-def missing_file_ids(db: Session, lesson_id: str, referenced: set[str]) -> list[str]:
-    """Referenced file ids with no stored row (committed or staged) for a lesson."""
+def missing_file_ids(db: Session, lesson_id: str, referenced: set[str], *, committed_only: bool = False) -> list[str]:
+    """Return ids lacking bytes, optionally requiring the bytes to be committed.
+
+    Only identifiers are selected, in one query regardless of image count."""
     if not referenced:
         return []
-    present = set(
-        db.scalars(
-            select(LessonFile.file_id).where(
-                LessonFile.lesson_id == lesson_id,
-                LessonFile.file_id.in_(referenced),
-            )
-        ).all()
+    query = select(LessonFile.file_id).where(
+        LessonFile.lesson_id == lesson_id, LessonFile.file_id.in_(referenced)
     )
+    if committed_only:
+        query = query.where(LessonFile.committed.is_(True))
+    present = set(db.scalars(query).all())
     return sorted(set(referenced) - present)
 
 
