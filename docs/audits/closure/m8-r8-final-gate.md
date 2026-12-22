@@ -31,3 +31,9 @@ The owner requested M8 remain on main only after final acceptance and M9 only on
 ### Additional product regression found by the full gate
 
 With a 2D slider change awaiting its authoritative acknowledgement, immediate Undo stepped the **previous** entry. The slider receipt then wrote a history entry that discarded Redo. The complete development Chromium run surfaced this; a compiled two-browser test that deliberately holds the genuine acknowledgement reproduced it. The repair binds Undo to the exact outstanding gesture and only replays after that gesture was accepted and history remained valid. Newer edits or invalidated operations cannot replay an obsolete request. The focused gate checks each client's actual numeric parameter, prior curve label, durable lesson and delayed acknowledgement after Clear.
+
+### Saved graph order on ordinary reload
+
+The complete Chromium run exposed two symptoms with one real state bug underneath. A host created a 2D card and a 3D card, moved the first, saved revision 3 successfully and reopened it. The WebSocket snapshot appended the moved card to the end, while the durable lesson kept its original slot. With two different lists at the **same** revision, recovery correctly protected the user's work but misleadingly offered a newer copy. The server now updates an existing card in place. A genuinely different saved list or stale placement still requires a decision; explicit `placement.zIndex`, deletion and creation retain their meanings.
+
+The displaced floating toolbar covered the fixture's guessed return coordinates, and its wheel events landed on the save banner instead of the board. The navigation gate now hits the real canvas and grip, confirms requested zoom independently of apparent movement, and compares both card IDs with the durable lesson after a real reload. No banner was hidden, nor was the conflict handling or card UI relaxed.

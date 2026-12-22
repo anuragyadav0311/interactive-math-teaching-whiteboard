@@ -229,3 +229,28 @@ def test_ended_room_with_waiting_sockets_is_cleaned_too() -> None:
         assert not manager._rooms.get("room-w")
 
     asyncio.run(scenario())
+
+
+def test_editing_one_graph_keeps_the_saved_order_and_an_honest_recovery_receipt() -> None:
+    manager = RoomConnectionManager()
+    room = "two-cards"
+    first = {"id": "2d", "kind": "cartesian", "placement": {"x": 100, "zIndex": 10}}
+    second = {"id": "3d", "kind": "scene3d", "placement": {"x": 300, "zIndex": 11}}
+    assert manager.put_graph(room, first, created=True) == 1
+    assert manager.put_graph(room, second, created=True) == 2
+    # Move the first card and explicitly put it in front. Stack position is a
+    # persisted value, not permission to reorder the room's collection.
+    moved = {**first, "placement": {"x": 175, "zIndex": 13}}
+    assert manager.put_graph(room, moved, created=False) == 2
+    assert manager.get_graphs(room) == [moved, second]
+    manager.record_durable_board(room, [], graphs=[moved, second], revision=1)
+    assert manager.lesson_recovery_evidence(room)["uncertainLayers"] == []
+    # Do not conceal a genuinely different saved order or stale geometry.
+    for revision, other in enumerate(([second, moved], [first, second]), start=2):
+        manager.record_durable_board(room, [], graphs=other, revision=revision)
+        assert manager.lesson_recovery_evidence(room)["uncertainLayers"] == ["graphs"]
+    manager.delete_graph(room, moved["id"])
+    assert manager.put_graph(room, moved, created=True) == 4
+    assert manager.get_graphs(room) == [second, moved]
+    manager.record_durable_board(room, [], graphs=[second, moved], revision=4)
+    assert manager.lesson_recovery_evidence(room)["uncertainLayers"] == []

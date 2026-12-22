@@ -473,3 +473,5 @@ Audit baseline: `e7202b74a4ce49f428aee70e546db7eee83ec3f5`. See the [focused har
 ## Addendum · 2026-12-22 repair candidate
 
 The eleven newly reported issues A1–A11 (distinct from the historical A-01–A-15 labels) are individually mapped to source changes and regression checks in the [final repair audit](closure/m8-r8-final-gate.md). Previous findings and evidence remain historical. Pending exact-candidate hosted production ingress and real owner Safari/trackpad acceptance must not be inferred from earlier runs or managed WebKit.
+
+**2026-12-22, R8 normal reload:** updating a card incorrectly reordered the server collection and produced a false recovery conflict for a single host. Slot-preserving replacement restores agreement without forgiving real order/placement differences. The ordered saved IDs, actual reload and gesture gates are in [the R8 report](closure/m8-r8-final-gate.md#saved-graph-order-on-ordinary-reload).

@@ -756,8 +756,16 @@ class RoomConnectionManager:
 
         Replacement is by id, so an update can never duplicate a spec.
         """
-        items = [item for item in self._graphs.get(room_id, []) if item.get("id") != graph.get("id")]
-        items.append(graph)
+        # Clients replace an accepted card in its existing slot. Appending an
+        # edited card here would make an ordinary move look like a different
+        # saved layer on the next join. Stacking is explicit in placement.
+        items = list(self._graphs.get(room_id, []))
+        for index, item in enumerate(items):
+            if item.get("id") == graph.get("id"):
+                items[index] = graph
+                break
+        else:
+            items.append(graph)
         self._graphs[room_id] = items
         if created:
             self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1

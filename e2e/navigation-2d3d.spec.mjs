@@ -423,7 +423,14 @@ export async function runNavigationSuite({ stack, report }) {
         const three = document.querySelector(${JSON.stringify(threeSelector)}).getBoundingClientRect()
         return { x: two.x - three.x, y: two.y - three.y }
       })()`)
+      const graphOrder = session => session.evaluate(`Array.from(document.querySelectorAll('[data-graph-id],[data-graph3d-card]')).map(el=>el.getAttribute('data-graph-id') ?? el.getAttribute('data-graph3d-card'))`)
+      const expectedOrder = await graphOrder(page)
       await waitForConfirmedLesson(page, 'the moved graph placement is confirmed saved before reload')
+      const diskBeforeReload = await apiRequest(stack.apiUrl, 'GET', '/rooms/' + room.id + '/lesson', { token })
+      report.check('moving the first card preserves both card IDs in the durable layer order',
+        expectedOrder.length === 2 && diskBeforeReload.revision > 0 &&
+          JSON.stringify(diskBeforeReload.graphs.map(g=>g.id)) === JSON.stringify(expectedOrder),
+        `saved revision ${diskBeforeReload.revision}; ${diskBeforeReload.graphs.length} cards`)
       await page.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
       await page.waitFor('document.querySelector("[data-graph-id]") !== null', { label: 'the 2D card after reload' })
       await page.waitFor('document.querySelector("[data-graph3d-card]") !== null', { label: 'the 3D card after reload' })
@@ -443,6 +450,13 @@ export async function runNavigationSuite({ stack, report }) {
         const three = document.querySelector(${JSON.stringify(threeSelector)}).getBoundingClientRect()
         return { x: two.x - three.x, y: two.y - three.y }
       })()`)
+      await page.waitFor("document.querySelector('.lesson-save-dot.dot-loaded,.lesson-save-dot.dot-saved,.lesson-save-banner.tone-danger') !== null",
+        { label: 'saved or conflicting lesson state after reload' })
+      const reloadedOrder = await graphOrder(page)
+      const disposition = await page.evaluate("document.querySelector('.lesson-save-banner.tone-danger strong')?.textContent || 'no save conflict'")
+      report.check('one host can move a card, save, and reload the same ordered graphs without a false conflict',
+        JSON.stringify(reloadedOrder) === JSON.stringify(expectedOrder) && disposition === 'no save conflict',
+        `order matches durable revision ${diskBeforeReload.revision}: ${JSON.stringify(reloadedOrder)===JSON.stringify(expectedOrder)}; ${disposition}`)
       const onAnchor = Math.hypot(reloaded.x - reloaded.anchorX, reloaded.y - reloaded.anchorY) < 1
       report.check(
         'the moved 2D card is rendered where it was saved, after reload',
@@ -564,36 +578,27 @@ export async function runNavigationSuite({ stack, report }) {
           }
           return null
         })()`)
-      // Excalidraw's ctrl+wheel zoom is delta/100 plus a small log term, so a
-      // few converged notches reach the requested value instead of landing on
-      // its 10%-step presets.
-      const setBoardZoom = async (target) => {
-        for (let attempt = 0; attempt < 16; attempt += 1) {
+      // A real user points at the board before rolling the wheel; Excalidraw
+      // anchors zoom at its last pointermove, not at the wheel event coordinates.
+      // Feedback is damped so the extra gain above 100% cannot oscillate around
+      // the request. The assertions below check the requested zoom explicitly.
+      const zoomAt = async (target, choosePoint) => {
+        for (let attempt = 0; attempt < 40; attempt += 1) {
           const current = await readZoom()
-          if (current === null) return null
-          if (Math.abs(current - target) < 0.008) return current
-          const point = await emptyBoardPoint()
+          if (current === null || Math.abs(current - target) < 0.008) return current
+          const point = await choosePoint()
           if (!point) return current
-          const delta = Math.max(-8, Math.min(8, -(target - current) * 100))
+          const onCanvas = await page.evaluate(`document.elementFromPoint(${point.x},${point.y})?.matches('canvas.excalidraw__canvas.interactive') === true`)
+          if (!onCanvas) return current
+          await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y, buttons: 0 })
+          const delta = Math.max(-8, Math.min(8, (current - target) * 30))
           await page.wheel(point.x, point.y, delta, { modifiers: 2 })
           await sleep(110)
         }
         return readZoom()
       }
-
-      // Zoom anchored at a chosen point, so a card placed either side of it
-      // scales away from it instead of leaving the window.
-      const setBoardZoomAt = async (target, point) => {
-        for (let attempt = 0; attempt < 18; attempt += 1) {
-          const current = await readZoom()
-          if (current === null) return null
-          if (Math.abs(current - target) < 0.008) return current
-          const delta = Math.max(-8, Math.min(8, -(target - current) * 100))
-          await page.wheel(point.x, point.y, delta, { modifiers: 2 })
-          await sleep(110)
-        }
-        return readZoom()
-      }
+      const setBoardZoom = target => zoomAt(target, emptyBoardPoint)
+      const setBoardZoomAt = (target, point) => zoomAt(target, () => point)
       // Measure the actual draggable control. A header, graph action button or
       // properties overlay is not a valid starting point for a move.
       const ownPoint = (selector) => page.evaluate(`(() => {
@@ -637,7 +642,6 @@ export async function runNavigationSuite({ stack, report }) {
       // applied at that anchor, so they scale away from each other and cannot
       // overlap at any board zoom — the failure mode the first attempt hit at
       // 190%, where two 980 px cards cover a 1440 px window.
-      const anchor = { x: 1300, y: 160 }
       await page.setViewport(2600, 1200)
       // The user can deliberately clear the canvas chrome while performing
       // board transforms. This keeps the actual grip exposed at high zoom.
@@ -645,10 +649,17 @@ export async function runNavigationSuite({ stack, report }) {
       await sleep(700)
       await setBoardZoom(1)
       await sleep(400)
+      // The room's save/recovery notice and the floating toolbar change the
+      // usable board origin. Keep the controls visible; place the rehearsal
+      // inside the actual canvas rather than assuming a fixed window y.
+      const anchor = await page.evaluate(`(() => {
+        const b = document.querySelector('.excalidraw').getBoundingClientRect()
+        return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + Math.min(260, b.height / 3)) }
+      })()`)
       // The 3D card is moved first: it can sit over the 2D header, and a drag
       // that starts on the wrong card leaves the 2D where it was — silently,
       // until the zoom drives it off the window.
-      await placeCard(threeSelector, anchor.x + 40, anchor.y)
+      const placedThreeAtAnchor = await placeCard(threeSelector, anchor.x + 40, anchor.y)
       const twoWidth = Math.round((await readCard(twoSelector)).w)
       const wantedTwo = anchor.x - 40 - twoWidth
       const placedTwo = await placeCard(twoSelector, wantedTwo, anchor.y)
@@ -657,7 +668,7 @@ export async function runNavigationSuite({ stack, report }) {
       const placedThree = await readCard(threeSelector)
       report.check(
         'the two cards sit either side of the zoom anchor',
-        placedTwo &&
+        placedTwo && placedThreeAtAnchor &&
           Math.abs(placedState.x - wantedTwo) < 2 &&
           Math.abs(placedState.y - anchor.y) < 2 &&
           Math.abs(placedThree.x - (anchor.x + 40)) < 2,
@@ -665,6 +676,8 @@ export async function runNavigationSuite({ stack, report }) {
       )
       for (const target of [1, 0.5, 1.06, 1.34, 2]) {
         const zoom = await setBoardZoomAt(target, anchor)
+        report.check(`the board reaches the requested ${(target*100).toFixed(0)}% zoom`,
+          zoom !== null && Math.abs(zoom-target) < 0.008, `requested ${target}, measured ${zoom}`)
         await settleCards()
         for (const [label, selector, dx] of [
           ['2D', twoSelector, -100],
@@ -689,13 +702,15 @@ export async function runNavigationSuite({ stack, report }) {
           // Put the card back where it started: each zoom multiplies the card's
           // distance from the anchor, so a card that keeps being pushed outward
           // walks off the window by the third step.
-          await dragFrom({ x: Math.round(start.x + dx), y: Math.round(start.y + 45) }, -dx, -45)
+          await settleCards()
+          const returnGrip = await ownPoint(selector)
+          if (returnGrip) await dragFrom(returnGrip, -dx, -45)
           const restored = await readCard(selector)
           const movedX = after.x - before.x
           const movedY = after.y - before.y
           report.check(
             `at ${(zoom ?? target).toFixed(3)}× board zoom a 100×45 px drag moves the ${label} card the same distance`,
-            Math.abs(movedX - dx) < 2 &&
+            Boolean(returnGrip) && Math.abs(movedX - dx) < 2 &&
               Math.abs(movedY - 45) < 2 &&
               Math.abs(restored.x - before.x) < 2 &&
               Math.abs(restored.y - before.y) < 2,
@@ -714,9 +729,12 @@ export async function runNavigationSuite({ stack, report }) {
       // both bottom-right handles clear of each other and of the window edge.
       await page.setViewport(2200, 1000)
       await sleep(500)
-      await setBoardZoom(1.34)
-      await placeCard(threeSelector, 1060, 150)
-      await placeCard(twoSelector, 260, 150)
+      const resizeZoom = await setBoardZoom(1.34)
+      report.check('both resize gestures start at the requested 134% board zoom',
+        resizeZoom !== null && Math.abs(resizeZoom - 1.34) < 0.008, `measured ${resizeZoom}`)
+      const resizeY = await page.evaluate("Math.round(document.querySelector('.excalidraw').getBoundingClientRect().top + 90)")
+      await placeCard(threeSelector, 1060, resizeY)
+      await placeCard(twoSelector, 260, resizeY)
       await settleCards()
       for (const [label, selector] of [
         ['2D', twoSelector],
