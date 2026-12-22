@@ -12,6 +12,7 @@ import { curveDisplayName, independentVariable } from '../graph/orientation.ts'
  */
 
 import { buildScene } from '../graph/scene.ts'
+import { formatNumber } from '../graph/calculus.ts'
 import { buildConstructionOverlay, constructionsOf, describeConstruction } from '../graph/constructions.ts'
 import { annotationSvg } from './annotationRaster.ts'
 import { toLocal } from '../graph/annotations.ts'
@@ -49,7 +50,7 @@ function escapeText(value: string): string {
 /** Same rounding rule the axis uses, so `1.5000000000000002` prints as `1.5`. */
 function formatParameter(value: number): string {
   if (!Number.isFinite(value)) return '—'
-  if (Math.abs(value) < 1e-9) return '0'
+  if (Math.abs(value) < 1e-4) return formatNumber(value)
   return String(Number(value.toFixed(4)))
 }
 
@@ -71,11 +72,23 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   const paramsHeight = parameters.length > 0 ? PARAM_HEIGHT : 0
   // M8.U5.1: the printed page states each construction and its numeric result,
   // under the plot, so a shaded region is never left without its bounds.
-  const constructionReadouts = buildConstructionOverlay(spec).readouts
+  const overlay = buildConstructionOverlay(spec)
+  const constructionReadouts = overlay.readouts
   const constructionLines = constructionsOf(spec)
     .filter((construction) => construction.visible)
     .map((construction) => {
       const readout = constructionReadouts.find((item) => item.id === construction.id)
+      if (readout?.result && ['integral','area-between','intersections'].includes(construction.kind)) {
+        // Put the outcome and bounds before a possibly long curve name. A
+        // narrow printed legend must not truncate the answer itself first.
+        const values = readout.result.values ?? []
+        const outcome = values.map(v =>
+          `${v.label === 'Signed integral' ? 'signed' : v.label === 'Geometric area' ? 'area' : v.label} ${v.approximate ? '≈ ' : ''}${v.value}`).join(' · ')
+        const context = readout.result.compactContext?.split(' · ')[0]
+        const orientation = construction.kind === 'integral' && context?.startsWith('y:') ? 'with respect to y' : null
+        return [outcome || readout.result.status || readout.text, context, orientation,
+          describeConstruction(construction,spec)].filter(Boolean).join(' · ')
+      }
       const text = readout ? `${describeConstruction(construction, spec)} — ${readout.text}` : null
       return text
     })
@@ -86,10 +99,10 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   const height = spec.placement.height
   const availableHeight = height - legendHeight - paramsHeight - constructionsHeight
   const sampled = sampleGraph(spec, width, Math.max(80, availableHeight))
-  const initialScene = buildScene(spec, sampled, { width, height: Math.max(80, availableHeight) })
+  const initialScene = buildScene(spec, sampled, { width, height: Math.max(80, availableHeight) }, undefined, overlay, 'plot')
   const status = plotStatus(sampled, initialScene.hasContent)
   const plotHeight = Math.max(80, availableHeight - (status ? 17 : 0))
-  const scene = status ? buildScene(spec, sampled, { width, height: plotHeight }) : initialScene
+  const scene = status ? buildScene(spec, sampled, { width, height: plotHeight }, undefined, overlay, 'plot') : initialScene
 
   const parts: string[] = []
   parts.push(

@@ -16,7 +16,7 @@
 
 import { evaluate, type Node } from './expr.ts'
 import { parseScalarCurve } from './orientation.ts'
-import { inspectInterval } from './interval.ts'
+import { inspectInterval, harmonicSpan, type Range } from './interval.ts'
 import type { GraphInterval, IndependentVariable } from '../types/graph.ts'
 
 /** Documented budgets. A construction is refused rather than left running. */
@@ -72,10 +72,19 @@ export function evaluateMathFunction(fn: MathFunction, x: number): number {
 }
 
 export function differenceOf(a: MathFunction, b: MathFunction): MathFunction {
+  // A direct caller can bind the same parameter name differently on the two
+  // curves. Freeze just those colliding names before composing their ASTs.
+  const conflicts = new Set(Object.keys(a.bindings).filter(k =>
+    k in b.bindings && !Object.is(a.bindings[k],b.bindings[k])))
+  const bind = (node: Node, values: Readonly<Record<string,number>>): Node => {
+    if (node.t === 'param' && conflicts.has(node.name)) return {t:'num',v:values[node.name]!}
+    if (node.t === 'bin') return {...node,a:bind(node.a,values),b:bind(node.b,values)}
+    if (node.t === 'call' || node.t === 'neg') return {...node,a:bind(node.a,values)}
+    return node
+  }
   return {
-    ast: { t: 'bin', op: '-', a: a.ast, b: b.ast },
-    bindings: { ...b.bindings, ...a.bindings },
-    restriction: overlap(a.restriction, b.restriction),
+    ast: {t:'bin',op:'-',a:conflicts.size?bind(a.ast,a.bindings):a.ast,b:conflicts.size?bind(b.ast,b.bindings):b.ast},
+    bindings: {...b.bindings,...a.bindings}, restriction: overlap(a.restriction,b.restriction),
   }
 }
 
@@ -105,8 +114,9 @@ export class Budget {
     return this.used >= this.limit
   }
   spend(): boolean {
+    if (this.exhausted) return false
     this.used += 1
-    return this.used <= this.limit
+    return true
   }
 }
 
@@ -206,6 +216,7 @@ export function planInterval(fn: MathFunction, a: number, b: number, budget = ne
 
   const visit = (lo: number, hi: number, depth: number): void => {
     if (!(hi > lo)) return
+    if (!budget.spend()) { unresolved = true; return }
     cellCount += 1
     if (cellCount > 4096) {
       unresolved = true
@@ -230,7 +241,10 @@ export function planInterval(fn: MathFunction, a: number, b: number, budget = ne
     }
     if (depth >= 40 || width <= 1e-10 * Math.max(1, Math.abs(lo), Math.abs(hi))) {
       if (defined.length === 0) gaps += 1
-      else classify(middle)
+      // If an actual endpoint evaluates to infinity, report that measured
+      // location rather than the centre of the final uncertainty cell.
+      else classify(!Number.isNaN(atLo) && !Number.isFinite(atLo) ? lo :
+        !Number.isNaN(atHi) && !Number.isFinite(atHi) ? hi : middle)
       return
     }
     visit(lo, middle, depth + 1)
@@ -279,6 +293,7 @@ export function integrateSmoothly(
   tolerance: number,
   budget: Budget,
   maxDepth = 40,
+  inspect?: (lo: number, hi: number) => { range: Range | null; phase: number },
 ): number | null {
   if (!(b > a)) return 0
   const evaluateF = (x: number): number => {
@@ -315,7 +330,50 @@ export function integrateSmoothly(
     const right = simpson(middle, x1, ym, yrm, y1)
     const refined = left + right
     if (!Number.isFinite(refined)) return null
-    if (Math.abs(refined - estimate) <= 15 * epsilon) return refined + (refined - estimate) / 15
+    const half = (x1 - x0) / 2
+    let inspected: ReturnType<NonNullable<typeof inspect>> | undefined
+    const coverage = (lo: number, hi: number) => {
+      const roundoff = 32 * Number.EPSILON * half * Math.max(Math.abs(lo),Math.abs(hi))
+      if (!inspect) return true
+      if (!inspected) {
+        if (!budget.spend()) return false
+        inspected = inspect(x0,x1)
+      }
+      const { range, phase } = inspected
+      if (!range || !range.every(Number.isFinite) || phase > Math.PI) return false
+      // Even two quadratures can both miss a narrow off-grid feature.
+      // Subdivide if the range permits a sizeable excursion scarcely sampled.
+      const extent = Math.max(0,hi-range[0],range[1]-lo)
+      return extent <= 16*(hi-lo) || extent*half <= Math.max(epsilon,roundoff)
+    }
+    const corrected = refined + (refined-estimate)/15
+    let low=Math.min(y0,ym,y1,ylm,yrm), high=Math.max(y0,ym,y1,ylm,yrm)
+    if (Math.abs(refined-estimate) <= 15*epsilon) {
+      const offset=half*Math.sqrt(3/5)
+      const g0=evaluateF(middle-offset),g1=evaluateF(middle+offset)
+      if (!Number.isFinite(g0)||!Number.isFinite(g1)) return null
+      const gauss=half*((5/9)*(g0+g1)+(8/9)*ym)
+      low=Math.min(low,g0,g1);high=Math.max(high,g0,g1)
+      const tolerance=Math.max(epsilon,32*Number.EPSILON*half*Math.max(Math.abs(low),Math.abs(high)))
+      if (Math.abs(gauss-corrected)<=tolerance && coverage(low,high)) return corrected
+    }
+    if (inspect && depth>0 && !budget.exhausted && coverage(low,high)) {
+      // If Simpson cannot certify a smooth panel cheaply, compare independent
+      // five- and eight-point Gauss–Legendre rules. They share no nodes. The
+      // same phase/coverage/absolute-area safeguards and budget still apply.
+      const pair = (u: number) => {
+        const l=evaluateF(middle-half*u), r=evaluateF(middle+half*u)
+        low=Math.min(low,l,r);high=Math.max(high,l,r)
+        return l+r
+      }
+      const g5=half*((128/225)*ym+.4786286704993665*pair(.5384693101056831)
+        +.2369268850561891*pair(.9061798459386640))
+      const g8=half*(.3626837833783620*pair(.1834346424956498)+.3137066458778873*pair(.5255324099163290)
+        +.2223810344533745*pair(.7966664774136267)+.1012285362903763*pair(.9602898564975363))
+      if (!Number.isFinite(g5)||!Number.isFinite(g8))return null
+      const tolerance=Math.max(epsilon,32*Number.EPSILON*half*Math.max(Math.abs(low),Math.abs(high)))
+      if(Math.abs(g5-g8)<=tolerance && coverage(low,high))return g8
+    }
     if (depth <= 0 || middle <= x0 || middle >= x1) return null
     const leftValue = recurse(x0, middle, y0, ylm, ym, left, epsilon / 2, depth - 1)
     if (leftValue === null) return null
@@ -331,7 +389,7 @@ export function integrateSmoothly(
   return value
 }
 
-export function integrate(fn: MathFunction, a: number, b: number): IntegralResult {
+export function integrate(fn: MathFunction, a: number, b: number, budget = new Budget()): IntegralResult {
   const tolerance = CALCULUS_LIMITS.tolerance
   const singularities: Singularity[] = []
   const empty = (status: IntegralStatus, note: string, evaluations = 0): IntegralResult => ({
@@ -349,7 +407,7 @@ export function integrate(fn: MathFunction, a: number, b: number): IntegralResul
     // Orientation is part of the answer: ∫₂⁰ = −∫₀². The geometric area does not
     // change sign. Every caller that validates bounds rejects this order, so the
     // swap here only defends direct calls — it must not invent a positive value.
-    const forward = integrate(fn, b, a)
+    const forward = integrate(fn, b, a, budget)
     return {
       ...forward,
       signed: forward.signed === null ? null : -forward.signed,
@@ -368,7 +426,21 @@ export function integrate(fn: MathFunction, a: number, b: number): IntegralResul
     }
   }
 
-  const budget = new Budget()
+  // Every accepted panel requires phase span ≤ π. An affine harmonic's span
+  // is known from its AST: if even the minimum number of panels cannot fit in
+  // the remaining budget, decline now rather than freezing all 12 card tools.
+  const phaseTooWide = (node: Node): boolean => {
+    if (node.t === 'call') {
+      const span = harmonicSpan(node, a, b, fn.bindings)
+      return (span !== null && Math.ceil(span / Math.PI) * 3 > budget.limit-budget.used) ||
+        phaseTooWide(node.a)
+    }
+    if (node.t === 'neg') return phaseTooWide(node.a)
+    if (node.t === 'bin') return phaseTooWide(node.a) || phaseTooWide(node.b)
+    return false
+  }
+  if (!budget.spend() || phaseTooWide(fn.ast))
+    return empty('unresolved','The oscillations exceed this query’s resolution budget.',budget.used)
   const plan = planInterval(fn, a, b, budget)
   singularities.push(...plan.singularities)
   const blocked = statusFromPlan(plan)
@@ -383,22 +455,37 @@ export function integrate(fn: MathFunction, a: number, b: number): IntegralResul
   let signed = 0
   let geometric = 0
   for (const cell of plan.cells) {
-    const resolved = (f: (x: number) => number): number | null => {
-      const direct = integrateSmoothly(f, cell.a, cell.b, tolerance, budget)
+    const resolved = (curve: MathFunction): number | null => {
+      const f = (x: number) => evaluateMathFunction(curve, x)
+      const inspect = (lo: number, hi: number) => {
+        const bounds = inspectInterval(curve.ast, lo, hi, curve.bindings)
+        return { range: bounds.enclosure, phase: bounds.phaseSpan }
+      }
+      const direct = integrateSmoothly(f, cell.a, cell.b, tolerance, budget, 40, inspect)
       if (direct !== null || budget.exhausted) return direct
       if (!budget.spend() || !budget.spend() || ![f(cell.a), f(cell.b)].every(Number.isFinite)) return null
       // A finite endpoint can still have an infinite derivative (sqrt is
       // ordinary). A cosine change of variable has zero slope at both ends
       // and smooths it without guessing a value for an undefined endpoint.
       const width = cell.b - cell.a
-      return integrateSmoothly((t) => {
-        if (t === 0 || t === 1) return 0
-        return f(cell.a + width * Math.sin(Math.PI * t / 2) ** 2) *
-          (width * Math.PI / 2) * Math.sin(Math.PI * t)
-      }, 0, 1, tolerance * width, budget)
+      const x = (t: number) => t === 1 ? cell.b : cell.a + width * Math.sin(Math.PI * t / 2) ** 2
+      const jac = (t: number) => t === 0 || t === 1 ? 0 : width * Math.PI / 2 * Math.sin(Math.PI * t)
+      return integrateSmoothly(t => t === 0 || t === 1 ? 0 : f(x(t)) * jac(t),
+        0, 1, tolerance * width, budget, 40, (lo, hi) => {
+          const box = inspect(x(lo), x(hi))
+          if (!box.range) return box
+          const minJ = Math.min(jac(lo), jac(hi))
+          const maxJ = lo <= .5 && hi >= .5 ? width * Math.PI / 2 : Math.max(jac(lo), jac(hi))
+          const products = box.range.flatMap(z => [z * minJ, z * maxJ])
+          return { range: [Math.min(...products), Math.max(...products)], phase: box.phase }
+        })
     }
-    const signedPart = resolved(x => evaluateMathFunction(fn, x))
-    const geometricPart = resolved(x => Math.abs(evaluateMathFunction(fn, x)))
+    const signedPart = resolved(fn)
+    if (!budget.spend()) return empty('unresolved', 'The integration budget was exhausted.', budget.used)
+    const enclosure = inspectInterval(fn.ast, cell.a, cell.b, fn.bindings).enclosure
+    const geometricPart = signedPart === null ? null :
+      enclosure && enclosure[0] >= 0 ? Math.abs(signedPart) :
+      enclosure && enclosure[1] <= 0 ? Math.abs(signedPart) : resolved(absoluteOf(fn))
     if (signedPart === null || geometricPart === null || budget.exhausted) {
       return {
         status: 'unresolved', signed: null, geometric: null, tolerance,
@@ -430,197 +517,169 @@ export interface Root {
   residual: number
   kind: 'crossing' | 'touching'
 }
-
 export interface RootResult {
   roots: Root[]
-  /** Always unproven: a finite grid cannot certify that no root was skipped. */
   completeness: 'unproven'
   evaluations: number
+  unresolved: boolean
 }
+type InspectRoot = (lo: number, hi: number) => { possible: boolean; continuous: boolean }
+const hasZero = (box: Range | null) => !!box && box[0] <= 0 && box[1] >= 0
+const rootUlp = (x: number) => 4 * Number.EPSILON * Math.max(1,Math.abs(x))
 
-/**
- * Roots of `fn` on `[a, b]`.
- *
- * Sign changes are bisected, and grid samples that sit on (or very near) zero
- * are accepted as touching roots after a local refinement. The result is never
- * described as complete: a grid can always miss a pair of roots closer than one
- * cell, and the UI says so.
- */
-export function findRoots(fn: MathFunction, a: number, b: number): RootResult {
-  return findRootsOf(x => evaluateMathFunction(fn, x), a, b)
-}
-
-function findRootsOf(evaluateAt: (value: number) => number, a: number, b: number, budget = new Budget()): RootResult {
-  const roots: Root[] = []
-  const value = (x: number): number => {
-    if (budget.exhausted || !budget.spend()) return NaN
-    return evaluateAt(x)
-  }
-  const accept = (x: number, residual: number, kind: Root['kind']) => {
+/** A finite search is not a root-count proof. Accept only continuous sign
+ * brackets or isolated contacts with independent local variation/enclosure.
+ * Never promote a merely small residual to an intersection. */
+function findRootsOf(
+  evaluateAt: (x: number) => number, inspect: InspectRoot, a: number, b: number, budget: Budget,
+): RootResult {
+  const hits: {root: Root; error: number}[] = []
+  let unresolved = false
+  const value = (x: number) => budget.spend() ? evaluateAt(x) : NaN
+  const box = (lo: number, hi: number) => budget.spend()
+    ? inspect(lo,hi) : { possible: true, continuous: false }
+  const accept = (x: number, residual: number, kind: Root['kind'], error: number) => {
     if (!Number.isFinite(x) || !Number.isFinite(residual)) return
-    if (residual > CALCULUS_LIMITS.rootResidual) return
-    if (roots.some((root) => Math.abs(root.x - x) <= 1e-6 * Math.max(1, Math.abs(x)))) return
-    roots.push({ x, residual, kind })
+    error = Math.max(error,rootUlp(x))
+    const existing = hits.find(h => Math.abs(h.root.x-x) <= error+h.error)
+    if (!existing) hits.push({root:{x,residual,kind},error})
+    else if (error < existing.error || (error === existing.error && residual < existing.root.residual)) {
+      existing.root={x,residual,kind};existing.error=error
+    }
   }
-
-  const refineCrossing = (lo: number, hi: number, fLo: number, fHi: number) => {
-    let left = lo
-    let right = hi
-    let leftValue = fLo
-    let rightValue = fHi
-    for (let step = 0; step < 80; step += 1) {
-      const middle = left + (right - left) / 2
-      const value_ = value(middle)
-      if (!Number.isFinite(value_)) return
-      if (value_ === 0 || right - left <= CALCULUS_LIMITS.rootTolerance * Math.max(1, Math.abs(middle))) {
-        accept(middle, Math.abs(value_), 'crossing')
-        return
+  const crossing = (lo: number, hi: number, fl: number, fh: number) => {
+    if (!Number.isFinite(fl) || !Number.isFinite(fh) || fl===0 || fh===0 || (fl<0)===(fh<0)) return
+    const certified = box(lo,hi)
+    if (!certified.continuous || !certified.possible) { unresolved = true; return }
+    for (let i=0;i<90;i++) {
+      const mid=lo+(hi-lo)/2
+      if (hi-lo <= rootUlp(mid) || mid===lo || mid===hi) {
+        const x=Math.abs(fl)<Math.abs(fh)?lo:hi
+        accept(x,Math.min(Math.abs(fl),Math.abs(fh)),'crossing',hi-lo);return
       }
-      if ((leftValue < 0) !== (value_ < 0)) {
-        right = middle
-        rightValue = value_
-      } else {
-        left = middle
-        leftValue = value_
+      const fm=value(mid)
+      if(!Number.isFinite(fm)){unresolved=true;return}
+      if(fm===0){accept(mid,0,'crossing',rootUlp(mid));return}
+      if ((fm<0)===(fl<0)){lo=mid;fl=fm}else{hi=mid;fh=fm}
+    }
+    unresolved=true
+  }
+  const extremum = (left: number, centre: number, right: number, vl: number, vc: number, vr: number) => {
+    const minimum = vc < vl && vc <= vr, maximum = vc > vl && vc >= vr
+    if ((!minimum && !maximum) || vl===0 || vr===0 || (vl<0)!==(vr<0) || vc===0) return
+    const enclosure=box(left,right)
+    if(!enclosure.possible || !enclosure.continuous)return
+    let lo=left,hi=right
+    const ratio=(Math.sqrt(5)-1)/2, sign=minimum?1:-1
+    let best=centre, vb=vc
+    for (let i=0;i<80 && hi-lo>rootUlp(best);i++) {
+      const x=hi-ratio*(hi-lo),y=lo+ratio*(hi-lo),vx=value(x),vy=value(y)
+      if(!Number.isFinite(vx)||!Number.isFinite(vy)){unresolved=true;return}
+      if(sign*vx<sign*vb){best=x;vb=vx}
+      if(sign*vy<sign*vb){best=y;vb=vy}
+      if(sign*vx <= sign*vy)hi=y;else lo=x
+    }
+    if ((vb<0)!==(vl<0) && vb!==0){
+      crossing(left,best,vl,vb);crossing(best,right,vb,vr);return
+    }
+    // A residual near zero is insufficient. At the refined position the
+    // enclosure must still contain zero, and both sides must be distinguishable.
+    const err=Math.max(rootUlp(best),hi-lo)
+    const local=box(Math.max(left,best-err),Math.min(right,best+err))
+    if(!local.possible)return
+    const variation=Math.min(Math.abs(vl-vb),Math.abs(vr-vb))
+    if(local.continuous && variation>0 && Math.abs(vb)<=32*Number.EPSILON*variation)
+      accept(best,Math.abs(vb),'touching',err)
+    else unresolved=true
+  }
+  const cells=CALCULUS_LIMITS.rootCells, step=(b-a)/cells
+  const sample:{x:number;v:number}[]=[]
+  if (step>0 && Number.isFinite(step)){
+    for(let i=0;i<=cells&&!budget.exhausted;i++){const x=i===cells?b:a+i*step;sample.push({x,v:value(x)})}
+    for(let i=0;i<sample.length&&!budget.exhausted;i++){
+      const p=sample[i]!, prev=sample[i-1], next=sample[i+1]
+      if(!Number.isFinite(p.v))continue
+      if (p.v===0){
+        const peers=[prev,next].filter((v):v is {x:number;v:number}=>!!v)
+        // A plateau of exact floating zeros is not evidence of isolated points.
+        if(!peers.length||peers.some(q=>q.v===0)){unresolved=true;continue}
+        if(peers.some(q=>!Number.isFinite(q.v)))continue
+        const local=box(Math.max(a,p.x-rootUlp(p.x)),Math.min(b,p.x+rootUlp(p.x)))
+        if(local.possible&&local.continuous)accept(p.x,0,prev&&next&&(prev.v<0)!==(next.v<0)?'crossing':'touching',rootUlp(p.x))
+        else unresolved=true
       }
-      void rightValue
-    }
-    accept(left + (right - left) / 2, Math.abs(value(left + (right - left) / 2)), 'crossing')
-  }
-
-  // A local minimum of |f| that is this close to zero is a tangent root.
-  const refineTouching = (centre: number, halfWidth: number) => {
-    let lo = Math.max(a, centre - halfWidth)
-    let hi = Math.min(b, centre + halfWidth)
-    const ratio = (Math.sqrt(5) - 1) / 2
-    for (let step = 0; step < 90; step += 1) {
-      const m1 = hi - ratio * (hi - lo)
-      const m2 = lo + ratio * (hi - lo)
-      const v1 = Math.abs(value(m1))
-      const v2 = Math.abs(value(m2))
-      if (!Number.isFinite(v1) || !Number.isFinite(v2)) return
-      if (v1 <= v2) hi = m2
-      else lo = m1
-      if (hi - lo <= CALCULUS_LIMITS.rootTolerance * Math.max(1, Math.abs(centre))) break
-    }
-    const x = lo + (hi - lo) / 2
-    accept(x, Math.abs(value(x)), 'touching')
-  }
-
-  const cells = CALCULUS_LIMITS.rootCells
-  const step = (b - a) / cells
-  if (!(step > 0)) return { roots, completeness: 'unproven', evaluations: budget.used }
-
-  const atStart = value(a)
-  if (Number.isFinite(atStart) && Math.abs(atStart) <= CALCULUS_LIMITS.rootResidual) {
-    accept(a, Math.abs(atStart), atStart === 0 ? 'touching' : 'crossing')
-  }
-
-  let previousX = a
-  let previousValue = atStart
-  for (let index = 1; index <= cells; index += 1) {
-    const x = index === cells ? b : a + index * step
-    const current = value(x)
-    if (!Number.isFinite(previousValue) || !Number.isFinite(current)) {
-      previousX = x
-      previousValue = current
-      continue
-    }
-    if (previousValue === 0) accept(previousX, 0, 'touching')
-    else if (current === 0) accept(x, 0, 'touching')
-    else if ((previousValue < 0) !== (current < 0)) {
-      refineCrossing(previousX, x, previousValue, current)
-    }
-    previousX = x
-    previousValue = current
-    if (budget.exhausted) break
-  }
-
-  // Tangent roots: a cell whose midpoint is a local minimum of |f| near zero.
-  if (!budget.exhausted) {
-    const sample = Math.max(32, Math.min(128, Math.ceil(cells / 8)))
-    const inner = (b - a) / sample
-    let leftMagnitude = Math.abs(value(a))
-    let middleMagnitude = Math.abs(value(a + inner / 2))
-    for (let index = 1; index <= sample; index += 1) {
-      const x = a + index * inner
-      const rightMagnitude = Math.abs(value(x))
-      if (
-        Number.isFinite(leftMagnitude) && Number.isFinite(middleMagnitude) && Number.isFinite(rightMagnitude)
-        && middleMagnitude < leftMagnitude && middleMagnitude <= rightMagnitude
-        && middleMagnitude <= 1e-3
-      ) {
-        refineTouching(x - inner / 2, inner)
-      }
-      leftMagnitude = middleMagnitude
-      middleMagnitude = rightMagnitude
+      if(next)crossing(p.x,next.x,p.v,next.v)
+      if(prev && next && [prev.v,next.v].every(Number.isFinite))extremum(prev.x,p.x,next.x,prev.v,p.v,next.v)
     }
   }
-
-  roots.sort((left, right) => left.x - right.x)
-  return { roots, completeness: 'unproven', evaluations: budget.used }
+  return {roots:hits.map(v=>v.root).sort((l,r)=>l.x-r.x),completeness:'unproven',evaluations:budget.used,unresolved:unresolved||budget.exhausted}
 }
-
+function rootInspection(fn: MathFunction,lo:number,hi:number) {
+  const b=inspectInterval(fn.ast,lo,hi,fn.bindings)
+  return {possible:hasZero(b.enclosure),continuous:!!b.enclosure&&!b.boundary&&!b.numeric&&b.enclosure.every(Number.isFinite)}
+}
+export function findRoots(fn:MathFunction,a:number,b:number,budget=new Budget()):RootResult{
+  return findRootsOf(x=>evaluateMathFunction(fn,x),(lo,hi)=>rootInspection(fn,lo,hi),
+    Math.max(a,fn.restriction?.min??a),Math.min(b,fn.restriction?.max??b),budget)
+}
 export interface IntersectionResult {
-  points: { x: number; y: number }[]
-  completeness: 'unproven'
-  evaluations: number
+  points: {x:number;y:number}[]
+  completeness:'unproven'
+  evaluations:number
+  unresolved:boolean
+  overlap?:GraphInterval
+}
+const emptyIntersection=(budget:Budget,unresolved=false):IntersectionResult=>({points:[],completeness:'unproven',evaluations:budget.used,unresolved})
+function sameExpression(a:MathFunction,b:MathFunction):boolean{
+  return JSON.stringify(a.ast)===JSON.stringify(b.ast) &&
+    Object.keys({...a.bindings,...b.bindings}).every(k=>Object.is(a.bindings[k],b.bindings[k]))
+}
+export function intersections(first:MathFunction,second:MathFunction,a:number,b:number,budget=new Budget()):IntersectionResult{
+  const lo=Math.max(a,first.restriction?.min??a,second.restriction?.min??a)
+  const hi=Math.min(b,first.restriction?.max??b,second.restriction?.max??b)
+  if (hi===lo && Number.isFinite(lo) && budget.spend() && budget.spend()) {
+    const y=evaluateMathFunction(first,lo), other=evaluateMathFunction(second,lo)
+    return {...emptyIntersection(budget), points:Number.isFinite(y) && y===other ? [{x:lo,y}] : []}
+  }
+  if (!(hi>lo))return emptyIntersection(budget)
+  if(sameExpression(first,second)) {
+    if(!budget.spend())return emptyIntersection(budget,true)
+    const defined=rootInspection(first,lo,hi).continuous
+    return {...emptyIntersection(budget,!defined),...(defined?{overlap:{min:lo,max:hi}}:{})}
+  }
+  const d=differenceOf(first,second), found=findRoots(d,lo,hi,budget)
+  const points=found.roots.flatMap(({x})=>{const y=budget.spend()?evaluateMathFunction(first,x):NaN;return Number.isFinite(y)?[{x,y}]:[]})
+  return {points,completeness:'unproven',evaluations:budget.used,unresolved:found.unresolved||budget.exhausted}
 }
 
-export function intersections(
-  first: MathFunction,
-  second: MathFunction,
-  a: number,
-  b: number,
-): IntersectionResult {
-  const difference = differenceOf(first, second)
-  const start = Math.max(a, first.restriction?.min ?? a, second.restriction?.min ?? a)
-  const end = Math.min(b, first.restriction?.max ?? b, second.restriction?.max ?? b)
-  if (!(end > start)) return { points: [], completeness: 'unproven', evaluations: 0 }
-  const found = findRoots(difference, start, end)
-  return {
-    points: found.roots
-      .filter((root) => Number.isFinite(evaluateMathFunction(first, root.x)))
-      .map((root) => ({ x: root.x, y: evaluateMathFunction(first, root.x) })),
-    completeness: 'unproven',
-    evaluations: found.evaluations,
+/** Opposite orientations use g(f(t))-t, with each curve's own restrictions
+ * and interval evidence for the whole composition, not just point residuals. */
+export function mixedIntersections(first:MathFunction,second:MathFunction,a:number,b:number,budget=new Budget()):IntersectionResult{
+  const start=Math.max(a,first.restriction?.min??a),end=Math.min(b,first.restriction?.max??b)
+  const atOnlyPoint = (x: number) => {
+    if (!Number.isFinite(x) || !budget.spend() || !budget.spend()) return emptyIntersection(budget,true)
+    const y = evaluateMathFunction(first,x)
+    const other = Number.isFinite(y) ? evaluateMathFunction(second,y) : NaN
+    return {...emptyIntersection(budget), points: other === x ? [{x,y}] : []}
   }
-}
-
-/** Solve the composition residual for opposite function orientations. The
- * first curve's independent coordinate is the search variable; evaluate both
- * restrictions and never invert either expression. Returned points are in the
- * first curve's independent/dependent coordinates. */
-export function mixedIntersections(first: MathFunction, second: MathFunction, a: number, b: number): IntersectionResult {
-  const start = Math.max(a, first.restriction?.min ?? a)
-  const end = Math.min(b, first.restriction?.max ?? b)
-  const residual = (t: number) => {
-    const value = evaluateMathFunction(first, t)
-    return Number.isFinite(value) ? evaluateMathFunction(second, value) - t : NaN
+  if (end === start) return atOnlyPoint(start)
+  if (!(end > start)) return emptyIntersection(budget)
+  if(first.ast.t==='var' && second.ast.t==='var'){
+    const lo=Math.max(start,second.restriction?.min??start),hi=Math.min(end,second.restriction?.max??end)
+    if (hi === lo) return atOnlyPoint(lo)
+    return {...emptyIntersection(budget),...(hi>lo?{overlap:{min:lo,max:hi}}:{})}
   }
-  if (!(end > start)) return { points: [], completeness: 'unproven', evaluations: 0 }
-  // Coincident or unresolved continuous overlap is not a finite set of crossings.
-  const budget = new Budget()
-  const probes = Array.from({ length: 17 }, (_, index) => {
-    budget.spend()
-    // Stagger the probes to avoid the obvious uniform-grid alias of a periodic residual.
-    const fraction = index === 16 ? 1 : (index + (index % 2 ? 0.381966 : 0)) / 16
-    return residual(start + (end - start) * fraction)
-  })
-  if (probes.every(value => Number.isFinite(value) && Math.abs(value) < 1e-10)) {
-    return { points: [], completeness: 'unproven', evaluations: budget.used }
+  const inspect=(lo:number,hi:number)=>{
+    const outer=inspectInterval(first.ast,lo,hi,first.bindings), r=outer.enclosure
+    if(!r||outer.boundary||outer.numeric||!r.every(Number.isFinite)||
+       (second.restriction&&(r[0]<second.restriction.min||r[1]>second.restriction.max))||!budget.spend())return {possible:true,continuous:false}
+    const inner=inspectInterval(second.ast,r[0],r[1],second.bindings),s=inner.enclosure
+    return {possible:!!s&&s[0]<=hi&&s[1]>=lo,continuous:!!s&&!inner.boundary&&!inner.numeric&&s.every(Number.isFinite)}
   }
-  const found = findRootsOf(residual, start, end, budget)
-  return {
-    points: found.roots.flatMap(({ x }) => {
-      if (budget.exhausted || !budget.spend()) return []
-      const y = evaluateMathFunction(first, x)
-      return Number.isFinite(y) && Math.abs(evaluateMathFunction(second, y) - x) <= CALCULUS_LIMITS.rootResidual
-        ? [{ x, y }] : []
-    }),
-    completeness: 'unproven',
-    evaluations: budget.used,
-  }
+  const found=findRootsOf(t=>{const v=evaluateMathFunction(first,t)
+    return Number.isFinite(v)&&budget.spend()?evaluateMathFunction(second,v)-t:NaN},inspect,start,end,budget)
+  const points=found.roots.flatMap(({x})=>{const y=budget.spend()?evaluateMathFunction(first,x):NaN;return Number.isFinite(y)?[{x,y}]:[]})
+  return {points,completeness:'unproven',evaluations:budget.used,unresolved:found.unresolved||budget.exhausted}
 }
 
 export type DerivativeStatus = 'exact' | 'numeric' | 'none' | 'undefined' | 'unresolved'
@@ -796,11 +855,12 @@ export function riemannSum(
   method: RiemannMethod,
 ): RiemannResult {
   const clamped = Math.max(1, Math.min(CALCULUS_LIMITS.maxRiemannCount, Math.round(count)))
-  const integral = integrate(fn, a, b)
+  const budget = new Budget()
+  const integral = integrate(fn, a, b, budget)
   const result = (status: IntegralStatus, sum: number | null, note?: string): RiemannResult => ({
     status, sum, count: clamped, method, width: (b - a) / clamped,
     integral: integral.status === 'ordinary' ? integral.signed : null,
-    evaluations: integral.evaluations,
+    evaluations: budget.used,
     ...(note ? { note } : {}),
   })
 
@@ -817,6 +877,7 @@ export function riemannSum(
     const left = a + index * width
     const right = left + width
     const sample = method === 'left' ? left : method === 'right' ? right : left + width / 2
+    if (!budget.spend()) return result('unresolved', null, 'The work limit was reached.')
     const value = evaluateMathFunction(fn, sample)
     if (Number.isNaN(value)) return result('undefined', null, 'The function is not defined at a sample point.')
     if (!Number.isFinite(value)) return result('divergent', null, 'The function is unbounded at a sample point.')
@@ -836,30 +897,33 @@ export interface AreaBetweenResult {
 }
 
 export function areaBetween(first: MathFunction, second: MathFunction, a: number, b: number): AreaBetweenResult {
+  const budget = new Budget()
+  if (!Number.isFinite(a) || !Number.isFinite(b)) {
+    return { status: 'undefined', signed: null, area: null, crossings: 0, evaluations: 0, note: 'Bounds must be finite.' }
+  }
+  const low = Math.min(a,b), high = Math.max(a,b)
+  if ([first, second].some(f => f.restriction && (low < f.restriction.min || high > f.restriction.max))) {
+    return { status: 'undefined', signed: null, area: null, crossings: 0, evaluations: 0,
+      note: 'The whole interval must be shared by both curves.' }
+  }
+  if (sameExpression(first,second) && budget.spend() && rootInspection(first,low,high).continuous) {
+    return {status:'ordinary',area:0,signed:0,crossings:0,evaluations:budget.used,note:'The curves coincide on this interval.'}
+  }
   const difference = differenceOf(first, second)
-  if (difference.restriction && !(Math.min(b, difference.restriction.max) > Math.max(a, difference.restriction.min))) {
-    return {
-      status: 'undefined', area: null, signed: null, crossings: 0, evaluations: 0,
-      note: 'The curves have no shared interval.',
-    }
-  }
-  const points = intersections(first, second, a, b).points
-  const area = integrate(absoluteOf(difference), a, b)
-  const signed = integrate(difference, a, b)
-  return {
-    status: area.status,
-    area: area.status === 'ordinary' ? area.geometric ?? area.signed : null,
-    signed: signed.status === 'ordinary' ? signed.signed : null,
-    crossings: points.length,
-    evaluations: area.evaluations + signed.evaluations,
-    ...(area.note ? { note: area.note } : {}),
-  }
+  // One quadrature already computes both signed and geometric measures. Root
+  // search is supplementary; it cannot spend a second full query budget.
+  const integral = integrate(difference, a, b, budget)
+  const crossings = integral.status === 'ordinary' && !budget.exhausted
+    ? intersections(first, second, low, high, budget).points.length : 0
+  return { status: integral.status, area: integral.geometric, signed: integral.signed,
+    crossings, evaluations: budget.used, ...(integral.note ? { note: integral.note } : {}) }
+
 }
 
 /** Six significant decimals, plus an exponent only when it is genuinely large. */
 export function formatNumber(value: number): string {
   if (!Number.isFinite(value)) return '—'
-  if (Math.abs(value) < 1e-9) return '0'
+  if (value === 0) return '0'
   const magnitude = Math.abs(value)
   if (magnitude >= 1e6 || magnitude < 1e-4) return value.toExponential(6).replace('e+', 'e')
   return String(Number(value.toPrecision(6)))

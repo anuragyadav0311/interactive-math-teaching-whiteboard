@@ -158,7 +158,8 @@ export function buildScene(
   sampled: SampledGraph,
   size: { width: number; height: number },
   palette: PlotPalette = PRINT_PLOT_PALETTE,
-  liveConstructionOverlay?: ConstructionOverlay,
+  cachedOverlay?: ConstructionOverlay,
+  resultPlacement: 'strip' | 'plot' = cachedOverlay ? 'strip' : 'plot',
 ): GraphScene {
   const plot = plotBoxFor(size)
   const view = spec.view
@@ -252,10 +253,10 @@ export function buildScene(
   const dots: DotPrim[] = []
   const labels: TextPrim[] = []
 
-  const overlay = liveConstructionOverlay ?? buildConstructionOverlay(spec)
+  const overlay = cachedOverlay ?? buildConstructionOverlay(spec)
   // The live card gives numeric answers their own strip. Keep annotations
   // that identify points and all existing labels on the print/export scene.
-  const stripLabels = liveConstructionOverlay && new Set(overlay.readouts
+  const stripLabels = resultPlacement === 'strip' && new Set(overlay.readouts
     .filter(readout => readout.kind !== 'intersections' && readout.result?.values?.length)
     .map(readout => readout.id))
   const inView = (x: number, y: number) =>

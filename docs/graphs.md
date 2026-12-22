@@ -644,7 +644,7 @@ Two things worth knowing from here:
 
 For `x=f(y)`, the integral and Riemann sum are horizontal signed measurements relative to the y-axis, with bounds in y and `dy` in labels. Tangents and secants use `dx/dy` and `Δx/Δy`. A constant `x=3` has a vertical tangent with `dx/dy=0`. The derivative curve uses the same independent axis. Undefined or unresolved derivatives display their existing numerical diagnostic. Above/below inequalities become `x ≥ f(y)` or `x ≤ f(y)`; draggable interval handles are horizontal.
 
-Intersection searches between opposite orientations evaluate the composition residual using the first curve's independent coordinate, then report actual Cartesian `(x,y)` points. Both curve restrictions are applied. The finite numerical search cannot establish completeness or enumerate coincident curves. Area between curves and between-curve inequality bands require matching orientations; incompatible pairs are disabled in the selector and retained old constructions show a warning without drawing misleading regions. Annotations remain in actual Cartesian coordinates regardless of orientation. The PDF uses the same sampled curves and construction geometry.
+Intersection searches between opposite orientations evaluate the composition residual using the first curve's independent coordinate, then report actual Cartesian `(x,y)` points. Both curve restrictions are applied. The finite numerical search cannot establish completeness. When identical continuous expressions (including parameter values) share an interval, the tool identifies that interval as coincident instead of drawing arbitrary dots. A small residual alone is not evidence of an intersection. Area between curves and between-curve inequality bands require matching orientations; incompatible pairs are disabled in the selector and retained old constructions show a warning without drawing misleading regions. Annotations remain in actual Cartesian coordinates regardless of orientation. The PDF uses the same sampled curves and construction geometry.
 
 
 ### Construction colors
@@ -653,7 +653,7 @@ Select a construction in the side panel, open **Settings**, and choose its line,
 
 ### S8 bounded numerical results
 
-2D adaptive Simpson must meet tolerance even at its final recursion depth.
+2D quadrature compares Simpson panels with independent Gaussian samples; smooth panels may instead be accepted by two independent higher-order rules. Expression ranges and phase span check for under-sampled features. Signed and geometric areas share a bounded work budget, as do area-between and its optional crossing search. If evidence disagrees or the cap is reached, the card and PDF report the limitation without shading an ordinary area. Tiny finite results use scientific notation instead of being rounded to zero. Riemann sums remain finite approximations, separate from the comparison integral.
 Finite endpoint cusps can be smoothed by a bounded coordinate change. Both
 Cartesian orientations use the same kernel. In 3D, independent refinements
 must agree on both signed and absolute volume, with independent point and

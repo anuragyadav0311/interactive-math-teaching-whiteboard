@@ -1051,6 +1051,13 @@ function intersectionsOverlay(
   const opposite = first && secondCurve && independentVariable(first) !== independentVariable(secondCurve)
   const result = opposite ? mixedIntersections(firstFn, secondFn, construction.from, construction.to)
     : intersections(firstFn, secondFn, construction.from, construction.to)
+  if (result.overlap) {
+    const range = resultInterval(first, result.overlap.min, result.overlap.max)
+    const text = `The curves coincide on ${range}.`
+    return { overlay, readout: { id: construction.id, kind: construction.kind, tone: 'ok', text,
+      detail: 'A shared curve interval is not a collection of isolated points.',
+      result: { status: 'Coincident curves', context: range, values: [] } } }
+  }
   const coordsOf = (point: DataPoint) => first?.independentVariable === 'y' ? `(${formatNumber(point.y)}, ${formatNumber(point.x)})` : `(${formatNumber(point.x)}, ${formatNumber(point.y)})`
   result.points.forEach((point, index) => {
     overlay.dots.push({
@@ -1075,7 +1082,7 @@ function intersectionsOverlay(
       text: result.points.length === 0
         ? `No resolved intersections of ${curveName(first)} and ${curveName(secondCurve)}`
         : `${result.points.length} intersection${result.points.length === 1 ? '' : 's'} of ${curveName(first)} and ${curveName(secondCurve)}: ${coords.join(', ')}`,
-      detail: 'Resolved numerically. Completeness is unproven: a finite search can miss a pair of crossings.',
+      detail: result.unresolved ? 'Some candidates could not be resolved. Completeness is unproven.' : 'Resolved numerically. Completeness is unproven: a finite search can miss a pair of crossings.',
       result: {
         values: result.points.length ? [{ label: 'Resolved intersections', value: String(result.points.length) }] : [],
         status: result.points.length ? undefined : 'No resolved intersections',

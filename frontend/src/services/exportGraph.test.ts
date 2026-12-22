@@ -228,6 +228,11 @@ describe('parameter values in the export', () => {
     expect(group).toContain('b = -0.5')
   })
 
+  it('retains a tiny nonzero parameter rather than labelling its curve as zero', () => {
+    const group = buildGraphGroup(withParameters([{ name: 'a', value: 1e-10 }]), 'clip-tiny')
+    expect(group).toContain('a = 1.000000e-10')
+  })
+
   it('rounds away floating-point noise instead of printing it', () => {
     const group = buildGraphGroup(withParameters([{ name: 'a', value: 0.30000000000000004 }]), 'clip-noise')
     expect(group).toContain('a = 0.3')
@@ -340,6 +345,7 @@ describe('mathematical constructions in the printed PDF', () => {
     // ...and the strip states the bounds and the value the region carries.
     expect(group).toContain('∫ y = x^2 dx on [0, 2]')
     expect(group).toContain('≈ 2.66667')
+    expect(group).toContain('∫ ≈ 2.66667</text>')
   })
 
   it('refuses to shade a divergent integral and says why', () => {
