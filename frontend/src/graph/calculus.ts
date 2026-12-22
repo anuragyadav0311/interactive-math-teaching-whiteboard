@@ -15,6 +15,7 @@
  */
 
 import { evaluate, type Node } from './expr.ts'
+import { constantOnBox, LINE_DIRECTIONS, localSlopeWitness } from './directionalSlope.ts'
 import { parseScalarCurve } from './orientation.ts'
 import { inspectInterval, harmonicSpan, type Range } from './interval.ts'
 import type { GraphInterval, IndependentVariable } from '../types/graph.ts'
@@ -770,67 +771,48 @@ export function differentiateAst(node: Node): Node | null {
   }
 }
 
+/** A derivative is an ordinary two-sided derivative of the original curve, not
+ * just a finite value of a separately simplified expression. */
+function derivativeWith(fn: MathFunction, x: number, symbolic: Node | null): DerivativeResult {
+  const unavailable = (status: DerivativeStatus, note: string): DerivativeResult =>
+    ({status, slope: null, method:'numeric', note})
+  const centre = evaluateMathFunction(fn,x)
+  if (!Number.isFinite(x) || !Number.isFinite(centre))
+    return unavailable('undefined','The curve is not defined at this point.')
+  let radius = Math.max(.001, 512 * Number.EPSILON * Math.abs(x))
+  if (fn.restriction) {
+    const margin = Math.min(x - fn.restriction.min, fn.restriction.max - x)
+    if (!(margin > 0)) return unavailable('unresolved','A two-sided derivative is not defined at this endpoint.')
+    radius = Math.min(radius,margin / 2)
+  }
+  const candidate = symbolic ? evaluate(symbolic,x,fn.bindings) : NaN
+  const witness = localSlopeWitness({
+    centre, radius, directions: LINE_DIRECTIONS, exhausted: () => false,
+    exactSlope: Number.isFinite(candidate) ? candidate : undefined,
+    establishedFlat: h => constantOnBox(fn.ast,{x:[x-h,x+h]},fn.bindings),
+    admissible(h) {
+      if (x-h===x || x+h===x) return false
+      const range = inspectInterval(fn.ast,x-h,x+h,fn.bindings)
+      return !!range.enclosure && !range.boundary && !range.numeric && range.phaseSpan <= Math.PI
+    },
+    sample: (_,offset) => evaluateMathFunction(fn,x+offset),
+  })
+  if (witness.status === 'settled') return Number.isFinite(candidate)
+    ? {status:'exact', slope:candidate, method:'symbolic'}
+    : {status:'numeric', slope:witness.slopes[0]!, method:'numeric'}
+  if (witness.status === 'corner')
+    return unavailable('none','The one-sided slopes remain distinct across multiple local scales; no ordinary derivative is supported.')
+  return unavailable('unresolved','A two-sided slope did not settle. This may be a boundary, vertical tangent, or insufficient numerical resolution.')
+}
 export function derivativeAt(fn: MathFunction, x: number): DerivativeResult {
-  if (fn.restriction && (x < fn.restriction.min || x > fn.restriction.max)) {
-    return { status: 'undefined', slope: null, method: 'numeric', note: 'Outside this curve’s restriction.' }
-  }
-  const value = evaluateMathFunction(fn, x)
-  if (!Number.isFinite(value)) {
-    return { status: 'undefined', slope: null, method: 'numeric', note: 'The function is not defined here.' }
-  }
-
-  const h = 1e-6 * Math.max(1, Math.abs(x))
-  const leftValue = evaluateMathFunction(fn, x - h)
-  const rightValue = evaluateMathFunction(fn, x + h)
-  const leftSlope = Number.isFinite(leftValue) ? (value - leftValue) / h : NaN
-  const rightSlope = Number.isFinite(rightValue) ? (rightValue - value) / h : NaN
-
-  if (!Number.isFinite(leftSlope) || !Number.isFinite(rightSlope)) {
-    return {
-      status: 'unresolved', slope: null, method: 'numeric',
-      note: 'A one-sided or vertical tangent: no ordinary derivative here.',
-    }
-  }
-  const average = (leftSlope + rightSlope) / 2
-  const spread = Math.abs(leftSlope - rightSlope)
-  if (spread > 1e-4 * Math.max(1, Math.abs(average))) {
-    return {
-      status: 'none', slope: null, method: 'numeric',
-      note: 'The one-sided slopes differ: no ordinary derivative here.',
-    }
-  }
-
-  const symbolic = differentiateAst(fn.ast)
-  if (symbolic) {
-    const exact = evaluate(symbolic, x, fn.bindings)
-    if (Number.isFinite(exact)) {
-      return { status: 'exact', slope: exact, method: 'symbolic' }
-    }
-  }
-  return { status: 'numeric', slope: average, method: 'numeric' }
+  return derivativeWith(fn,x,differentiateAst(fn.ast))
 }
 
-/** A pointwise derivative for a derivative curve, symbolic where available. */
+/** A derivative curve uses the same original-domain and two-sided gate as the
+ * point marker. Compile the symbolic candidate only once per drawn curve. */
 export function derivativeFunction(fn: MathFunction): { value: (x: number) => number; method: 'symbolic' | 'numeric' } {
   const symbolic = differentiateAst(fn.ast)
-  if (symbolic) {
-    return {
-      method: 'symbolic',
-      value: (x) => {
-        if (fn.restriction && (x < fn.restriction.min || x > fn.restriction.max)) return NaN
-        return evaluate(symbolic, x, fn.bindings)
-      },
-    }
-  }
-  return {
-    method: 'numeric',
-    value: (x) => {
-      const h = 1e-6 * Math.max(1, Math.abs(x))
-      const left = evaluateMathFunction(fn, x - h)
-      const right = evaluateMathFunction(fn, x + h)
-      return Number.isFinite(left) && Number.isFinite(right) ? (right - left) / (2 * h) : NaN
-    },
-  }
+  return {method:symbolic?'symbolic':'numeric', value:x => derivativeWith(fn,x,symbolic).slope ?? NaN}
 }
 
 export type RiemannMethod = 'left' | 'right' | 'midpoint'

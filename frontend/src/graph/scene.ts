@@ -306,6 +306,27 @@ export function buildScene(
     })
   }
 
+  if (labels.length > 1) {
+    // Multiple constructions can touch the same point. Stack their captions,
+    // not the mathematical points. Live and printed scenes share this rule.
+    const atPixel = new Map<string, TextPrim[]>()
+    for (const label of labels) {
+      const key = Math.round(label.x) + ':' + Math.round(label.y)
+      const group = atPixel.get(key)
+      if (group) group.push(label)
+      else atPixel.set(key, [label])
+    }
+    for (const group of atPixel.values()) {
+      if (group.length < 2) continue
+      const first = group[0]!
+      const top = plot.y + first.size, bottom = plot.y + plot.height
+      const line = Math.min(first.size + 4, Math.max(0, bottom - top) / (group.length - 1))
+      const span = line * (group.length - 1)
+      const start = Math.max(top, Math.min(first.y - span, bottom - span))
+      group.forEach((label, index) => { label.y = start + index * line })
+    }
+  }
+
   for (const series of sampled.curves) {
     const curve = spec.definition.curves.find((item) => item.id === series.curveId)
     if (!curve) continue

@@ -166,3 +166,7 @@ Camera state uses a finite position, target, and independent up vector, with
 1°–120° field of view. Exactly vertical older shared views receive a stable
 up vector; unusable distances and out-of-range positions are rejected. A camera
 change is not a graph revision.
+
+### What a tangent plane establishes
+
+The displayed plane is a numerical estimate through a finite surface point. Its axial gradient must predict centered differences in three independent oblique directions; one-sided trends must also agree across a sequence of noncommensurate radii. Height affects only the estimated subtraction error, not the admissible local shape. A boundary, persistent cusp, depleted work budget or insufficient precision shows no settled plane. A finite test cannot prove differentiability in every direction.

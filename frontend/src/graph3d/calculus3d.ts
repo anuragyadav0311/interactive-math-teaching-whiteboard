@@ -1,3 +1,4 @@
+import { localSlopeWitness, PLANE_DIRECTIONS } from '../graph/directionalSlope.ts'
 /**
  * Numerical calculus in 3D — bounded double integrals, volumes of revolution and
  * tangent planes (M8.U5.2).
@@ -16,9 +17,9 @@
  * - Volumes of revolution integrate disk sections or the union of radial shell
  *   bands. Different sample phases must agree; profiles whose x coordinate folds
  *   back or that leave the z = 0 plane are not supported.
- * - Tangent planes are a least-squares plane fit over a small symmetric stencil;
- *   the plane is only reported when the fit residual and a halved-step stability
- *   check both pass.
+ * - Tangent planes compare centred and one-sided slopes across independent directions;
+ *   the plane is only reported when successive noncommensurate scales agree
+ *   and the oblique slopes match the axial gradient within local uncertainty.
  */
 
 import { GRAPH3D_LIMITS } from './limits.ts'
@@ -466,123 +467,48 @@ export interface TangentPlaneResult {
   /** Approximate ∂z/∂x and ∂z/∂y at the point. */
   fx: number
   fy: number
-  /** RMS height above the fitted plane over the stencil, relative to 1 + |z|. */
+  /** Largest remaining local slope disagreement at the accepted scale. */
   residual: number
 }
 
 /**
- * A least-squares plane fit at (x0, y0) over a symmetric 3×3 stencil.
- *
- * A plane is reported only when every stencil point is defined, the fit residual is
- * small relative to the height, and halving the stencil leaves the slopes unchanged
- * — a cone or a cusp fails the residual test, so no tangent plane is drawn there.
+ * Estimate the gradient from axial centred differences. An independent set of
+ * oblique directions must agree with the same plane, and each direction's two
+ * one-sided trends must settle across noncommensurate scales. Height is used
+ * only to recognize floating-point cancellation, never to excuse bad shape.
  */
 export function tangentPlane(
-  field: (x: number, y: number) => number,
-  x0: number,
-  y0: number,
-  budget: EvaluationBudget,
-  options: { halfWidth?: number } = {},
+  field: (x:number,y:number)=>number,
+  x0: number, y0: number, budget: EvaluationBudget,
+  options: {halfWidth?: number; domain?: Rectangle3; establishedFlat?: boolean | ((h:number)=>boolean)} = {},
 ): TangentPlaneResult {
-  const undefinedResult = (reason: string, status: TangentPlaneResult['status']): TangentPlaneResult => ({
-    status,
-    reason,
-    z0: NaN,
-    fx: NaN,
-    fy: NaN,
-    residual: NaN,
+  const decline = (reason:string, status:'undefined'|'unresolved'):TangentPlaneResult =>
+    ({status,reason,z0:NaN,fx:NaN,fy:NaN,residual:NaN})
+  if (![x0,y0].every(Number.isFinite)) return decline('The tangent point needs finite coordinates.','undefined')
+  let radius = options.halfWidth ?? Math.max(.001,512 * Number.EPSILON * Math.max(Math.abs(x0),Math.abs(y0)))
+  if (!(radius > 0) || !Number.isFinite(radius)) return decline('The tangent neighbourhood has no size.','undefined')
+  if (options.domain) {
+    const {x,y} = options.domain
+    const margin = Math.min(x0-x.min,x.max-x0,y0-y.min,y.max-y0)
+    if (margin < 0) return decline('The point is outside this surface’s domain.','undefined')
+    if (margin === 0) return decline('A two-sided tangent plane is not established at this domain boundary.','unresolved')
+    radius = Math.min(radius,margin / 2)
+  }
+  if (!budget.spend()) return decline('The evaluation budget was exhausted; no tangent plane is shown.','unresolved')
+  const z0 = field(x0,y0)
+  if (!Number.isFinite(z0)) return decline('The surface is not defined at this point.','undefined')
+  const answer = localSlopeWitness({
+    centre:z0, radius, directions:PLANE_DIRECTIONS, establishedFlat:options.establishedFlat,
+    exhausted:()=>budget.exceeded,
+    sample([dx,dy],d) {
+      const x=x0+dx*d,y=y0+dy*d
+      if ((dx!==0 && x===x0) || (dy!==0 && y===y0) || !budget.spend()) return NaN
+      return field(x,y)
+    },
   })
-  if (!Number.isFinite(x0) || !Number.isFinite(y0)) {
-    return undefinedResult('The tangent point needs finite coordinates.', 'undefined')
-  }
-  const scale = Math.max(1, Math.abs(x0), Math.abs(y0))
-  const halfWidth = options.halfWidth ?? 1e-3 * scale
-  if (!(halfWidth > 0) || !Number.isFinite(halfWidth)) {
-    return undefinedResult('The tangent stencil has no size.', 'undefined')
-  }
-
-  const fit = (h: number): { z0: number; fx: number; fy: number; residual: number } | null => {
-    const offsets = [-h, 0, h]
-    const values: number[] = []
-    for (const dx of offsets) {
-      if (!budget.spend()) return null
-      for (const dy of offsets) {
-        if (!budget.spend()) return null
-        const value = field(x0 + dx, y0 + dy)
-        if (!Number.isFinite(value)) return null
-        values.push(value)
-      }
-    }
-    let sum = 0
-    let sumDx = 0
-    let sumDy = 0
-    let sumDx2 = 0
-    let sumDy2 = 0
-    let index = 0
-    for (const dx of offsets) {
-      for (const dy of offsets) {
-        const value = values[index]
-        index += 1
-        sum += value
-        sumDx += dx * value
-        sumDy += dy * value
-        sumDx2 += dx * dx
-        sumDy2 += dy * dy
-      }
-    }
-    // The plane passes through f(x0, y0) itself, not the stencil mean: the mean of
-    // a curved field sits 2/3·h²·f″ above the surface, which would lift the plane
-    // off the point it is supposed to touch.
-    if (!budget.spend()) return null
-    const center = field(x0, y0)
-    if (!Number.isFinite(center)) return null
-    const fx = sumDx2 > 0 ? sumDx / sumDx2 : NaN
-    const fy = sumDy2 > 0 ? sumDy / sumDy2 : NaN
-    let squares = 0
-    index = 0
-    for (const dx of offsets) {
-      for (const dy of offsets) {
-        const value = values[index]
-        index += 1
-        const residual = value - (center + fx * dx + fy * dy)
-        squares += residual * residual
-      }
-    }
-    return { z0: center, fx, fy, residual: Math.sqrt(squares / 9) }
-  }
-
-  const coarse = fit(halfWidth)
-  if (!coarse) return undefinedResult('The surface is undefined too close to this point.', 'undefined')
-  const fine = fit(halfWidth / 2)
-  if (!fine) return undefinedResult('The surface is undefined too close to this point.', 'undefined')
-
-  const heightScale = 1 + Math.abs(coarse.z0) + Math.abs(coarse.fx * halfWidth) + Math.abs(coarse.fy * halfWidth)
-  const residual = Math.max(coarse.residual, fine.residual)
-  if (!(residual <= 1e-4 * heightScale)) {
-    return {
-      status: 'unresolved',
-      reason: 'The surface is not smooth enough here for a reliable tangent plane.',
-      z0: coarse.z0,
-      fx: coarse.fx,
-      fy: coarse.fy,
-      residual,
-    }
-  }
-  const slopeScale = 1 + Math.max(Math.abs(coarse.fx), Math.abs(coarse.fy))
-  if (
-    !(Math.abs(coarse.fx - fine.fx) <= 1e-3 * slopeScale) ||
-    !(Math.abs(coarse.fy - fine.fy) <= 1e-3 * slopeScale)
-  ) {
-    return {
-      status: 'unresolved',
-      reason: 'The partial derivatives did not settle; no tangent plane is shown.',
-      z0: coarse.z0,
-      fx: coarse.fx,
-      fy: coarse.fy,
-      residual,
-    }
-  }
-  return { status: 'ok', reason: null, z0: coarse.z0, fx: coarse.fx, fy: coarse.fy, residual }
+  if (answer.status === 'budget') return decline('The evaluation budget was exhausted; no tangent plane is shown.','unresolved')
+  if (answer.status !== 'settled') return decline('No reliable two-sided tangent plane was found across independent directions and scales.','unresolved')
+  return {status:'ok',reason:null,z0,fx:answer.slopes[0]!,fy:answer.slopes[1]!,residual:answer.error}
 }
 
 /**

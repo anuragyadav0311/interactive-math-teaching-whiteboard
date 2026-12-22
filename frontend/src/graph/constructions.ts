@@ -879,7 +879,8 @@ function tangentOverlay(
       overlay,
       readout: {
         id: construction.id, kind: construction.kind, tone: 'error',
-        text: 'The slope could not be resolved here.',
+        text: derivative.note ?? 'The slope could not be resolved here.',
+        result: {status:'No tangent', context:curveName(curve)},
       },
     }
   }
@@ -908,7 +909,7 @@ function tangentOverlay(
       text: `${curve?.independentVariable === 'y' ? 'dx/dy' : 'dy/dx'} ≈ ${formatNumber(slope)} at ${curve ? independentVariable(curve) : 'x'} = ${formatNumber(x0)} on ${curveName(curve)}`,
       detail: derivative.method === 'symbolic'
         ? 'Symbolic derivative of the supported grammar, evaluated numerically.'
-        : 'Numerical derivative from a two-sided difference.',
+        : 'Numerical estimate from one-sided and centered slopes at multiple local scales.',
       result: {
         values: mathEstimate('Tangent slope', slope, formatNumber),
         context: `${curve?.independentVariable === 'y' ? 'dx/dy' : 'dy/dx'} · ${independentVariable(curve ?? undefined)} = ${formatNumber(x0)}`,
@@ -924,6 +925,7 @@ function derivativeOverlay(
   curve: GraphCurve | null,
   fn: MathFunction | null,
   color: string,
+  cachedRuns: Map<string, DataPoint[][]>,
 ): { overlay: ConstructionOverlay; readout: ConstructionReadout } {
   const overlay: ConstructionOverlay = { ...EMPTY_OVERLAY, polygons: [], segments: [], dots: [], labels: [], readouts: [] }
   if (!fn) {
@@ -938,7 +940,14 @@ function derivativeOverlay(
   const derivative = derivativeFunction(fn)
   const from = curve?.restriction?.min ?? spec.view.xMin
   const to = curve?.restriction?.max ?? spec.view.xMax
-  const runs = finiteRuns(from, to, derivative.value)
+  // Repeated tools on one curve can differ in colour/id, not in derivative
+  // sample positions. Reuse only within this render; never cache across edits.
+  const key = construction.curveId
+  let runs = cachedRuns.get(key)
+  if (!runs) {
+    runs = finiteRuns(from, to, derivative.value)
+    cachedRuns.set(key, runs)
+  }
   const pathId = `${construction.id}-curve`
   for (const [index, run] of runs.entries()) {
     // Paint the sampled derivative only. Joining the two endpoints would
@@ -953,7 +962,7 @@ function derivativeOverlay(
       tone: runs.length > 0 ? 'ok' : 'warn',
       text: `${curveName(curve)}′ ${curve?.independentVariable === 'y' ? '(dx/dy) ' : '(dy/dx) '}drawn ${derivative.method === 'symbolic' ? '(symbolic)' : '(numerical)'}`,
       detail: derivative.method === 'symbolic'
-        ? 'The derivative curve is the exact derivative of the supported grammar.'
+        ? 'The supported symbolic derivative is drawn where its original domain and two-sided slope checks agree.'
         : 'The derivative curve is a numerical two-sided difference, not a symbolic result.',
     },
   }
@@ -1108,6 +1117,7 @@ export function buildConstructionOverlay(spec: Pick<GraphSpec, 'definition' | 'v
     polygons: [], segments: [], dots: [], labels: [], readouts: [],
   }
 
+  const derivativeRuns = new Map<string, DataPoint[][]>()
   for (const construction of constructions) {
     if (!construction.visible) continue
     const first = curveById(definition.curves, construction.curveId)
@@ -1139,7 +1149,7 @@ export function buildConstructionOverlay(spec: Pick<GraphSpec, 'definition' | 'v
         built = tangentOverlay(construction, scalarSpec, first, firstFn, color)
         break
       case 'derivative':
-        built = derivativeOverlay(construction, scalarSpec, first, firstFn, color)
+        built = derivativeOverlay(construction, scalarSpec, first, firstFn, color, derivativeRuns)
         break
       case 'riemann':
         built = riemannOverlay(construction, scalarSpec, first, firstFn, color)

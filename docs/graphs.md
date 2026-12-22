@@ -665,3 +665,7 @@ overflow, and the drawing range are distinct. If an answer is unresolved,
 narrow the interval instead of relying on a misleading value. See
 [the numerical audit](audits/closure/m8-s8-technical-hardening.md) and
 [the independent double-integral repair](audits/closure/m8-s9-repair-04-double-integrals.md).
+
+### Point tangents and derivative curves
+
+Both Cartesian orientations require a finite value on the original curve and an interior, two-sided neighbourhood. Tangent lines are shown only when independent scales support the candidate slope. A supported symbolic expression supplies the value when it agrees with the local evidence. Other derivatives are numerical estimates, not proofs. A finite corner can keep its point marker without a tangent line. A hole has neither. The derivative-curve tool uses the same domain checks; it does not extend the derivative onto the forbidden side of a logarithm or across a restriction endpoint.

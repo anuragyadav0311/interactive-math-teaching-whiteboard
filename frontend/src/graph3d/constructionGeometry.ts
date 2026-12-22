@@ -8,6 +8,7 @@
  * collaboration echo and the PDF raster without a second path.
  */
 
+import { constantOnBox } from '../graph/directionalSlope.ts'
 import { evaluateIn, type Node } from '../graph/expr.ts'
 import { inspectBox } from '../graph/interval.ts'
 import { compileExpression, isRenderCoordinate, type EvaluationBudget } from './evaluate.ts'
@@ -123,12 +124,6 @@ function curveAsts(
     ]
   } catch {
     return null
-  }
-}
-function fieldOf(ast: Node, bindings: Record<string, number>): (x: number, y: number) => number {
-  return (x, y) => {
-    const value = evaluateIn(ast, { x, y }, bindings)
-    return isRenderCoordinate(value) ? value : NaN
   }
 }
 
@@ -617,8 +612,12 @@ export function buildConstructionGeometry(
       })
       continue
     }
-    const field = fieldOf(ast, context.bindings)
-    const plane = tangentPlane(field, construction.at.x, construction.at.y, context.budget)
+    const field = (x:number,y:number) => evaluateIn(ast,{x,y},context.bindings)
+    const plane = tangentPlane(field, construction.at.x, construction.at.y, context.budget, {
+      domain: source.domain, establishedFlat: h => constantOnBox(ast, {
+        x:[construction.at.x-h,construction.at.x+h], y:[construction.at.y-h,construction.at.y+h],
+      }, context.bindings),
+    })
     if (plane.status === 'ok') {
       const span = Math.min(
         source.domain.x.max - source.domain.x.min,
@@ -636,28 +635,34 @@ export function buildConstructionGeometry(
       for (const [x, y] of corners) {
         positions.push(x, y, plane.z0 + plane.fx * (x - x0) + plane.fy * (y - y0))
       }
-      if (roomFor(context, 5, 2)) {
-        objects.push({
-          kind: 'surface',
-          id: `con:${construction.id}:plane`,
-          positions: new Float32Array(positions),
-          indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
-          style: { color, opacity: 0.6, wireframe: false },
-          resolution: 2,
-        })
-        objects.push({
-          kind: 'point',
-          id: `con:${construction.id}:point`,
-          position: { x: x0, y: y0, z: plane.z0 },
-          style: { color, opacity: 1, wireframe: false },
-        })
+      const drawable = positions.every(isRenderCoordinate)
+      if (!drawable || !roomFor(context, 5, 2)) {
+        if (drawable) budgetExceeded = true
+        const status = drawable ? 'Drawing budget reached' : 'Outside the supported drawing range'
+        readouts.push({id:construction.id, kind:construction.kind, tone:'warn',
+          text:status + '; no tangent plane is drawn.', result:{status}})
+        continue
       }
+      objects.push({
+        kind: 'surface',
+        id: `con:${construction.id}:plane`,
+        positions: new Float32Array(positions),
+        indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+        style: { color, opacity: 0.6, wireframe: false },
+        resolution: 2,
+      })
+      objects.push({
+        kind: 'point',
+        id: `con:${construction.id}:point`,
+        position: { x: x0, y: y0, z: plane.z0 },
+        style: { color, opacity: 1, wireframe: false },
+      })
       const equation = `z ≈ ${formatNumber(plane.z0)} + ${formatNumber(plane.fx)}(x − ${formatNumber(x0)}) + ${formatNumber(plane.fy)}(y − ${formatNumber(y0)})`
       readouts.push({
         id: construction.id,
         kind: construction.kind,
         text: equation,
-        detail: `∂z/∂x ≈ ${formatNumber(plane.fx)}, ∂z/∂y ≈ ${formatNumber(plane.fy)} — a least-squares plane fit over a small stencil.`,
+        detail: `∂z/∂x ≈ ${formatNumber(plane.fx)}, ∂z/∂y ≈ ${formatNumber(plane.fy)} — a numerical estimate checked across local scales and directions, not a proof.`,
         tone: 'ok',
         result: {
           values: [...mathEstimate('Slope ∂z/∂x', plane.fx, formatNumber), ...mathEstimate('Slope ∂z/∂y', plane.fy, formatNumber)],
@@ -672,6 +677,7 @@ export function buildConstructionGeometry(
         id: construction.id,
         kind: construction.kind,
         text: plane.reason ?? 'No tangent plane is shown here.',
+        result: {status: plane.reason ?? 'No tangent plane is shown here.', context: `At (${formatNumber(construction.at.x)}, ${formatNumber(construction.at.y)})`},
         detail: 'Partial derivatives are only reported where they resolve reliably.',
         tone: plane.status === 'undefined' ? 'error' : 'warn',
       })
