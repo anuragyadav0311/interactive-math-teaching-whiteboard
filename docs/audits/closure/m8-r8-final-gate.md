@@ -27,3 +27,7 @@ The development Chromium runner, compiled FastAPI production Chromium job and di
 - **Public launch: HOLD**; private evidence is not an external deployment, authentication/TLS configuration sign-off, operational restoration rehearsal or general capacity guarantee.
 
 The owner requested M8 remain on main only after final acceptance and M9 only on its own local branch based on that verified M8. No history rewrite, merge to main, public push, external provider, or automatic promotion is part of this gate.
+
+### Additional product regression found by the full gate
+
+With a 2D slider change awaiting its authoritative acknowledgement, immediate Undo stepped the **previous** entry. The slider receipt then wrote a history entry that discarded Redo. The complete development Chromium run surfaced this; a compiled two-browser test that deliberately holds the genuine acknowledgement reproduced it. The repair binds Undo to the exact outstanding gesture and only replays after that gesture was accepted and history remained valid. Newer edits or invalidated operations cannot replay an obsolete request. The focused gate checks each client's actual numeric parameter, prior curve label, durable lesson and delayed acknowledgement after Clear.

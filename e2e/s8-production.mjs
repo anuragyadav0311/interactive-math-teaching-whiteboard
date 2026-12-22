@@ -1,4 +1,5 @@
 /** Browser gate against the released Vite bundle mounted by the production FastAPI app. */
+import { runPendingParameterHistory } from './r8-parameter-history.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFile, mkdir } from 'node:fs/promises'
@@ -458,6 +459,7 @@ try {
   await runDrawingDelivery({ stack, browser })
   // Reuse the same built stack/browser serially. Graph chrome also exercises the inspector focus handoff.
   await runSceneCommitConvergence({stack, browser, label:'production Chromium'})
+  await runPendingParameterHistory({stack,browser})
   await runGraphChrome({stack, browser, evidence:evidence && join(evidence,'graph-chrome')})
   await runMarksMath({stack, browser, evidence:evidence && join(evidence,'marks-math')})
 } finally {

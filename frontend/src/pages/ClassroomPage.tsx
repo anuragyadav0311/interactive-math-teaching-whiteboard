@@ -600,6 +600,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // One outstanding Cartesian full-spec write per card; an unconfirmed
   // revision could instead belong to somebody else's simultaneous edit.
   const pendingWritesRef = useRef(new Map<string, CartesianWrite>())
+  // A request follows only this exact local gesture. Dropping its write on
+  // stale/conflict, timeout, room change, deletion or Clear also cancels Undo.
+  // Never serialize history or introduce a cycle into a recoverable draft.
+  const undoOnCartesianAck = useRef(new WeakMap<CartesianIntent, GraphHistory>())
 
   /**
    * GRAPH_UPDATED writes awaiting the room's acknowledgement, oldest first and
@@ -2943,13 +2947,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!write || receipt.operationId !== write.operationId || !cartesianIsLive(id)) return
     pendingWritesRef.current.delete(id)
     const confirmed = lastServerGraphRef.current.get(id), revision = graphRevisionOf(write.base)
+    const target = write.queued ?? write
+    const eligible = undoOnCartesianAck.current.get(target) === graphHistoryRef.current
+    undoOnCartesianAck.current.delete(target)
+    let undoAccepted = false
     let room = confirmed && isGraphSpec(confirmed) ? confirmed : write.base
     if (receipt.revision === revision + 1 && graphRevisionOf(room) < receipt.revision) {
       // The room accepted this exact mutation. Undo starts at this attempt's
       // real base, not at the older draft rejected before a disjoint rebase.
       room = { ...write.mine, meta: { createdBy: '', createdAt: '', ...write.base.meta, revision: receipt.revision } }
       if (write.label) {
-        graphHistoryRef.current = recordEntry(graphHistoryRef.current, { graphId: id, before: write.base, after: room, label: write.label })
+        const previous = graphHistoryRef.current
+        graphHistoryRef.current = recordEntry(previous, { graphId: id, before: write.base, after: room, label: write.label })
+        undoAccepted = eligible && target === write && previous !== graphHistoryRef.current
         syncGraphHistoryView()
       }
     } else if (receipt.revision > graphRevisionOf(room)) {
@@ -2961,9 +2971,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
     lastServerGraphRef.current.set(id, room)
     lastCommittedGraphRef.current.set(id, room)
-    if (write.queued) { reconcileCartesian(write.queued, room); return }
+    if (write.queued) {
+      reconcileCartesian(write.queued, room)
+      const next = pendingWritesRef.current.get(id)
+      if (eligible && next?.label) {
+        // A queued gesture is now an actual operation against the accepted
+        // base. Never carry the request into a conflict or an unrelated edit.
+        undoOnCartesianAck.current.set(next, graphHistoryRef.current)
+      }
+      return
+    }
     const shown = findGraph(graphsRef.current, id)
-    if (shown && (sameGraphContent(shown, write.mine) || sameGraphContent(shown, write.base))) showCartesian(room)
+    if (shown && (sameGraphContent(shown, write.mine) || sameGraphContent(shown, write.base))) {
+      showCartesian(room)
+      if (undoAccepted && pendingWritesRef.current.size === 0 && coalescedGraphWritesRef.current.size === 0) {
+        replayGraphHistory('undo')
+      }
+    }
   }
 
   const sendGraphUpdate = (
@@ -3163,6 +3187,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const replayGraphHistory = (direction: 'undo' | 'redo') => {
     if (!canEditGraphObjects || hasPendingGraphHistory()) return
     flushAllCoalescedGraphWrites()
+    const writes = [...pendingWritesRef.current.values()]
+    if (writes.some(write => (write.queued ?? write).label)) {
+      // The UI is showing the new gesture; the history stack is still showing
+      // the one before it. An early Undo must not remove that older edit.
+      if (direction === 'undo' && writes.length === 1) {
+        const write = writes[0]
+        undoOnCartesianAck.current.set(write.queued ?? write, graphHistoryRef.current)
+      } else {
+        notify('Wait for the current graph changes to save, then try again.', 'status', 'graph-history-pending')
+      }
+      return
+    }
     const prior = graphHistoryRef.current
     const result = direction === 'undo' ? undoGraph(prior) : redoGraph(prior)
     if (!result) return
