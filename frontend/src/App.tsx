@@ -101,7 +101,8 @@ function AppRoutes({ route }: { route: ReturnType<typeof useRouter> }) {
             </div>
           }
         >
-          <LazyClassroom roomId={route.roomId} />
+          {/* Do not carry the previous account's live board across a session change. */}
+          <LazyClassroom key={currentUser.id} roomId={route.roomId} />
         </Suspense>
       </>
     )

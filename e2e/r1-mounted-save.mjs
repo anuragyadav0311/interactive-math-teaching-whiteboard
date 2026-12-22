@@ -15,6 +15,15 @@ const server=await createServer({root:FRONTEND_DIR,configFile:false,server:{host
  plugins:[{name:'ephemeral-mounted-test',configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url!=='/r1.html')return next();res.setHeader('Content-Type','text/html');res.end('<div id="root"></div><script type="module" src="/__r1_hook.js"></script>')})},resolveId(id){if(id==='/__r1_hook.js')return virtual},async load(id){if(id===virtual)return readFile(new URL('./fixtures/r1-hook-driver.js',import.meta.url),'utf8')}}]})
 let browser, page
 const results=[]
+async function replaceAccountDuringSave(c,answer){
+ await c.edit('B');await c.start('force1');await c.countIs(1);await c.edit('C')
+ await c.cmd('account');await c.ready('R');await c.answer(answer);await c.result(false,'force1')
+ await page.clock.runFor(1800)
+ assert.deepEqual(await c.cmd('writeOwners'),['u'])
+ assert.equal(await c.cmd('scopedDraft','u'),'C')
+ assert.equal(await c.cmd('scopedDraft','v'),null)
+ assert.equal(await c.flush(),'loaded')
+}
 try {
  await server.listen()
  const {port}=server.httpServer.address()
@@ -24,7 +33,7 @@ try {
    debounceUndo:async(c)=>{await c.edit('B');await c.edit('A');await page.clock.runFor(1500);assert.equal(await c.count(),0);assert.equal(await c.flush(),'loaded')},
    undoInflight:async(c)=>{await c.edit('B');await c.tick();await c.edit('A');await c.answer();await c.start('flush');await c.countIs(2);assert.deepEqual(await c.rows(),[['R','B',1],['R','A',2]]);await c.answer();await c.result('saved')},
    coalesceForces:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.start('force2');await c.edit('C');await c.edit('B');await c.answer();await c.result(true,'force1');await c.result(true,'force2');assert.equal(await c.count(),1)},
-   forceWhileEditing:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.edit('C');await c.answer();await c.countIs(2);assert.deepEqual(await c.rows(),[['R','B',1],['R','C',2]]);await c.answer();await c.result(true,'force1')},
+   forceWhileEditing:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);assert.equal(await c.cmd('read','force1'),null);assert.equal(await c.cmd('status'),'saving');await c.edit('C');await c.answer();await c.countIs(2);assert.deepEqual(await c.rows(),[['R','B',1],['R','C',2]]);assert.equal(await c.cmd('read','force1'),null);assert.equal(await c.cmd('status'),'saving');await c.answer();await c.result(true,'force1')},
    rejectUndo:async(c)=>{await c.edit('B');await c.tick();await c.edit('A');await c.answer('reject');assert.ok(['loaded','saved'].includes(await c.flush()));assert.equal(await c.count(),1)},
    committedButReplyLost:async(c)=>{await c.edit('B');await c.tick();await c.edit('A');await c.answer('lost');await c.start('flush');await c.countIs(2);assert.deepEqual(await c.rows(),[['R','B',1],['R','A',2]]);await c.answer();await c.result('saved')},
    lateSuccessfulWrite:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('lost');await c.result(true,'force1');assert.equal(await c.count(),1);assert.equal(await c.flush(),'saved')},
@@ -36,6 +45,9 @@ try {
    image:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('missing');await c.countIs(2);await c.answer();await c.result(true,'force1');assert.deepEqual(await c.rows(),[['R','B',1],['R','B',2]])},
    missingAgain:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('missing');await c.countIs(2);await c.answer('missing');await c.result(false,'force1');assert.equal(await c.flush(),'incomplete');assert.equal(await c.count(),2)},
    clear:async(c)=>{await c.edit('B');await c.tick();await c.edit('C');await c.cmd('clear');await c.answer();assert.equal(await c.flush(),'saved');assert.equal(await c.count(),1)},
+   accountWhileQueued:async(c)=>{await c.edit('B');await c.cmd('account');await c.ready('R');assert.equal(await c.cmd('readCount'),2);await page.clock.runFor(1800);assert.equal(await c.count(),0);assert.equal(await c.cmd('scopedDraft','u'),'B');assert.equal(await c.cmd('scopedDraft','v'),null);assert.equal(await c.flush(),'loaded')},
+   accountAfterRejectedWrite:c=>replaceAccountDuringSave(c,'reject'),
+   accountAfterSuccessfulWrite:c=>replaceAccountDuringSave(c,'ok'),
    roomSwitch:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.edit('C');await c.cmd('switch');await c.ready('S');await c.answer();await c.result(false,'force1');await page.clock.runFor(1800);assert.equal(await c.count(),1);assert.equal(await c.flush(),'loaded')},
  })){
   const ctx=await browser.newContext()
@@ -54,4 +66,4 @@ try {
   }catch(e){console.log('FAIL mounted '+name+': '+e.message);results.push(false)}finally{await ctx.close()}
  }
 }finally {await browser?.close();await server.close()}
-assert.ok(results.length===17&&results.every(Boolean),'mounted lesson-save invariants')
+assert.ok(results.length===20&&results.every(Boolean),'mounted lesson-save invariants')

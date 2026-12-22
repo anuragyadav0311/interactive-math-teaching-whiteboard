@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createGraphSpec, createCurve, validateGraphSpec } from '../graph/spec.ts'
 import { createConstruction } from '../graph/constructions.ts'
-import { createDefaultScene3D } from '../graph3d/spec.ts'
+import { createDefaultScene3D, validateScene } from '../graph3d/spec.ts'
 import type { GraphSpec, AnyGraphAnnotation } from '../types/graph.ts'
 import { graphSignature } from './graphs.ts'
 import { sameGraphContent } from './graphHistory.ts'
@@ -47,6 +47,16 @@ describe('persisted editable projection',()=>{
   const c=createDefaultScene3D(), d=structuredClone(c);d.definition.axes.grid=!c.definition.axes.grid
   expect(graphSignature([c])).not.toBe(graphSignature([d])); expect(graphSignature([b])).not.toBe(graphSignature([]))
  })
+ it('includes real 3D surface expression and shared camera, independently from axes and receipt metadata',()=>{
+  const base=createDefaultScene3D()
+  const surface=structuredClone(base), camera=structuredClone(base), ack=structuredClone(base)
+  const obj=surface.definition.objects[0]; if(obj.kind!=='surface')throw Error('expected default surface')
+  obj.expression='x^2 - y^2';camera.definition.camera.position=[7,-8,6]
+  ack.meta={createdBy:'teacher',createdAt:'2026-12-20',revision:77}
+  for(const g of [base,surface,camera,ack])expect(validateScene(g)).toEqual([])
+  for(const g of [surface,camera]){expect(graphSignature([base])).not.toBe(graphSignature([g]));expect(sameGraphContent(base,g)).toBe(false)}
+  expect(graphSignature([base])).toBe(graphSignature([ack]))
+ })
  it('detects interior annotation edits even at the same revision and ignores server-only receipt metadata',()=>{
   const a:AnyGraphAnnotation={id:'mark',graphId:'g',kind:'pen',schemaVersion:2,coordinateSpace:'graph-data',revision:2,createdAt:'2026-01-01',authorId:'u',authorName:'User',color:'#123456',width:2,points:[[0,0],[1,2],[2,2]]}
   const b=structuredClone(a); b.points[1]=[5,2];expect(annotationSignature([a])).not.toBe(annotationSignature([b]))
@@ -67,6 +77,18 @@ describe('live scene identity and pointer fast path',()=>{
   const native=identity(base);element.versionNonce++;element.text='xy';expect(identity(base)).not.toBe(native)
   const changed=identity({...base,equations:[{...eq,latex:'z'}],graphs:[]});expect(changed).not.toBe(identity(base))
   expect(identity({elements:[],equations:[],graphs:[],graphAnnotations:[]})).not.toBe(changed)
+ })
+ it('keeps each native, equation, graph and annotation edit when all four change together',()=>{
+  const identity=createLessonIdentity()
+  const g=fixture(), g2=structuredClone(g);g2.definition.curves[0].label='edited'
+  const eq={id:'e',type:'equation' as const,latex:'a',x:1,y:2,scale:1,rotation:0}
+  const mark:AnyGraphAnnotation={id:'m',graphId:g.id,kind:'pen',schemaVersion:2,coordinateSpace:'graph-data',revision:1,createdAt:'2026-01-01',authorId:'u',authorName:'U',color:'#123456',width:2,points:[[0,0],[1,1]]}
+  const base={elements:[{id:'n',type:'text',version:1,text:'x'}],equations:[eq],graphs:[g],graphAnnotations:[mark]}
+  const next={elements:[{...base.elements[0],version:2,text:'y'}],equations:[{...eq,latex:'b'}],graphs:[g2],graphAnnotations:[{...mark,color:'#998877'}]}
+  const all=identity(next)
+  for(const key of ['elements','equations','graphs','graphAnnotations'] as const){
+   expect(identity({...next,[key]:base[key]}),key+' edit must contribute independently').not.toBe(all)
+  }
  })
  it('does not reserialize native points or a shared spec on pointer-only notifications; personal previews stay out',()=>{
   const identity=createLessonIdentity();let reads=0
