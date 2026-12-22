@@ -147,6 +147,14 @@ Synchronizes the list of currently online `userId`s (and optionally triggers ros
 }
 ```
 
+**Initial join completion.** Only on the newly admitted socket's own final
+presence message, `payload.joinReady` carries the initial `annotationLease`
+as `lease` and fresh `recovery` evidence (server epoch, observed lesson and
+last Clear revisions, all four content-layer revisions and deletion receipts).
+This private field is not broadcast to other sockets, including other tabs of
+the same user. The client uses it after replay rather than assuming that an
+unchanged native-board counter means no mathematics changed.
+
 ### 4. `BOARD_SNAPSHOT` (Server → Client)
 Sent immediately upon WebSocket connection and in response to `BOARD_REQUEST`. Includes both Layer 1 (`elements`) and Layer 2 (`highlights` keyed by `userId`).
 
@@ -174,6 +182,21 @@ Sent immediately upon WebSocket connection and in response to `BOARD_REQUEST`. I
 collection counter (see §17). Both are present on every snapshot, including the
 empty one sent by a freshly restarted process — the lesson is the durable copy, not
 this.
+
+**Snapshot-to-live handoff.** For a new admitted socket the first snapshot has
+`joining: true`. A capacity slot is reserved before the board and hand queue
+are read on one event-loop turn. The server sends the frozen snapshot, the
+frozen hand state, and then only broadcasts made after those reads, in order.
+Joining sockets do not count as online until they drain their pending events;
+the server then recomputes presence and privately confirms the recovery evidence.
+A subsequent explicit board request is an ordinary snapshot, not a second join.
+
+Each joining socket's FIFO is limited to 32 waiting frames or 1,250,000
+serialized bytes, with a 12-second initial-delivery deadline. On overflow or
+timeout, the server closes that socket with 1013: reconnect for a fresh snapshot
+instead of continuing an incomplete stream. Other participants continue
+normally. A waiting-room socket neither receives room content nor enters this
+queue until admitted.
 
 **Authority metadata.** Board state is held in memory only, so every snapshot
 declares how much it can be trusted:

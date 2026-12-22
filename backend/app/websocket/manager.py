@@ -1,5 +1,6 @@
 import asyncio
-from collections import OrderedDict, defaultdict
+from collections import OrderedDict, defaultdict, deque
+from dataclasses import dataclass, field
 from collections.abc import Callable
 from datetime import datetime, timezone
 import hashlib
@@ -9,7 +10,7 @@ from threading import Lock
 import time
 from typing import Any
 
-from fastapi import WebSocket, status
+from fastapi import WebSocket, WebSocketDisconnect, status
 
 from app.core import limits
 
@@ -60,15 +61,33 @@ def _utc_iso_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+@dataclass
+class _Joining:
+    """One capacity slot and a bounded FIFO, owned by the room event loop."""
+    user_id: str
+    frames: deque[str] = field(default_factory=deque)
+    bytes: int = 0
+    delivery: asyncio.Task | None = None
+    aborted: bool = False
+    closing_elsewhere: bool = False
+
+
 class RoomConnectionManager:
     def __init__(
         self,
         *,
         send_timeout: float | None = None,
         close_timeout: float | None = None,
+        join_timeout: float = 12.0,
+        join_max_frames: int = 32,
+        join_max_bytes: int = 1_250_000,
     ) -> None:
         # One lock per socket, so two broadcasts cannot interleave a half-written
         # frame on the same connection. Removed when the socket is.
+        self._joining: dict[str, dict[WebSocket, _Joining]] = {}
+        self._join_max_frames = join_max_frames
+        self._join_max_bytes = join_max_bytes
+        self._join_timeout = join_timeout
         self._send_locks: dict[WebSocket, asyncio.Lock] = {}
         self._revoked_websockets: set[WebSocket] = set()
         self._send_timeout = send_timeout if send_timeout is not None else _send_timeout_seconds()
@@ -179,6 +198,76 @@ class RoomConnectionManager:
         self._rooms[room_id][user_id].add(websocket)
         self._abandoned_since.pop(room_id, None)
 
+    def reserve_join(self, room_id: str, user_id: str, websocket: WebSocket) -> tuple[_Joining | None, str | None]:
+        """Check and enroll with no await before the router captures the snapshot."""
+        refusal = self.connection_refusal_reason(room_id, user_id)
+        if refusal:
+            return None, refusal
+        entry = _Joining(user_id)
+        self._joining.setdefault(room_id, {})[websocket] = entry
+        self._abandoned_since.pop(room_id, None)
+        return entry, None
+
+    def join_reserved(self, room_id: str, websocket: WebSocket, entry: _Joining) -> bool:
+        return self._joining.get(room_id, {}).get(websocket) is entry
+
+    def _release_join(self, room_id: str, websocket: WebSocket, entry: _Joining) -> None:
+        joins = self._joining.get(room_id)
+        if joins is not None and joins.get(websocket) is entry:
+            del joins[websocket]
+            if not joins:
+                del self._joining[room_id]
+            self._note_room_emptied(room_id)
+        entry.frames.clear()
+        entry.bytes = 0
+
+    def abort_join(self, room_id: str, websocket: WebSocket, entry: _Joining, *, closing_elsewhere: bool = False) -> None:
+        entry.aborted = True
+        entry.closing_elsewhere |= closing_elsewhere
+        self._release_join(room_id, websocket, entry)
+        if entry.delivery is not None and not entry.delivery.done():
+            entry.delivery.cancel()
+
+    async def finish_join(self, room_id: str, websocket: WebSocket, entry: _Joining, initial: tuple[dict, dict]) -> bool:
+        # Freeze both reads together before yielding. Mutating an object still in
+        # an initial frame must not change the snapshot/queue boundary.
+        frozen = tuple(json.dumps(message, separators=(",", ":")) for message in initial)
+
+        async def pump() -> bool:
+            for frame in frozen:
+                if entry.aborted:
+                    return False
+                await websocket.send_text(frame)
+            while entry.frames and not entry.aborted:
+                frame = entry.frames.popleft()
+                entry.bytes -= len(frame)
+                await websocket.send_text(frame)
+            if entry.aborted or self.room_closed_state(room_id):
+                return False
+            # No await between an empty FIFO and switching to regular fan-out.
+            self._rooms[room_id][entry.user_id].add(websocket)
+            self._release_join(room_id, websocket, entry)
+            return True
+
+        try:
+            entry.delivery = asyncio.create_task(pump())
+            if await asyncio.wait_for(entry.delivery, timeout=self._join_timeout):
+                return True
+        except asyncio.CancelledError:
+            # External handler cancellation is not a controlled overflow/remove.
+            if not entry.aborted or asyncio.current_task().cancelling():
+                raise
+        except (TimeoutError, RuntimeError, OSError, WebSocketDisconnect):
+            pass
+        finally:
+            self._release_join(room_id, websocket, entry)
+        if not entry.closing_elsewhere:
+            try:
+                await asyncio.wait_for(websocket.close(code=1013, reason="Please reconnect for a fresh board."), self._close_timeout)
+            except (TimeoutError, RuntimeError, OSError, WebSocketDisconnect):
+                pass
+        return False
+
     # --- Capacity -----------------------------------------------------------
     #
     # Resource-based limits (M8.S2 C-14/C-18). They gate new connections only:
@@ -192,10 +281,11 @@ class RoomConnectionManager:
         waiting = sum(
             len(sockets) for sockets in self._waiting.get(room_id, {}).values()
         )
-        return admitted + waiting
+        return admitted + waiting + len(self._joining.get(room_id, {}))
 
     def account_socket_count(self, room_id: str, user_id: str) -> int:
-        return len(self._rooms.get(room_id, {}).get(user_id, ())) + len(
+        joining = sum(entry.user_id == user_id for entry in self._joining.get(room_id, {}).values())
+        return joining + len(self._rooms.get(room_id, {}).get(user_id, ())) + len(
             self._waiting.get(room_id, {}).get(user_id, ())
         )
 
@@ -264,7 +354,7 @@ class RoomConnectionManager:
 
     def _note_room_emptied(self, room_id: str) -> None:
         """Start the idle clock once a room has no admitted or waiting socket."""
-        if self._rooms.get(room_id) or self._waiting.get(room_id):
+        if self._rooms.get(room_id) or self._waiting.get(room_id) or self._joining.get(room_id):
             return
         self._abandoned_since.setdefault(room_id, time.monotonic())
         self._schedule_eviction_sweep()
@@ -359,7 +449,7 @@ class RoomConnectionManager:
 
     def room_can_be_evicted(self, room_id: str) -> bool:
         """Drop an empty room only if its entire scene is recoverable."""
-        if self._rooms.get(room_id) or self._waiting.get(room_id):
+        if self._rooms.get(room_id) or self._waiting.get(room_id) or self._joining.get(room_id):
             return False
         layers = (
             self._snapshots.get(room_id) or [],
@@ -1091,6 +1181,10 @@ class RoomConnectionManager:
         """
         bound = self._close_timeout if timeout is None else timeout
         targets: list[tuple[str, WebSocket, bool]] = []
+        for ws, entry in list(self._joining.get(room_id, {}).items()):
+            targets.append((entry.user_id, ws, False))
+            self.abort_join(room_id, ws, entry, closing_elsewhere=True)
+
         for bucket, is_waiting in ((self._rooms, False), (self._waiting, True)):
             for user_id, sockets in list((bucket.get(room_id) or {}).items()):
                 for websocket in list(sockets):
@@ -1129,6 +1223,8 @@ class RoomConnectionManager:
             if pending:
                 await asyncio.gather(*pending, return_exceptions=True)
 
+        for _, ws, _ in targets:
+            self._send_locks.pop(ws, None)
         self.clear_room(room_id)
 
     async def _locked_send(self, websocket: WebSocket, message: dict[str, Any]) -> None:
@@ -1260,12 +1356,25 @@ class RoomConnectionManager:
         except Exception:
             on_failure()
             try:
-                await websocket.close(
+                await asyncio.wait_for(websocket.close(
                     code=status.WS_1013_TRY_AGAIN_LATER, reason="Slow consumer"
-                )
+                ), self._close_timeout)
             except Exception:
                 # The socket is already gone; nothing left to close.
                 pass
+
+    async def send_join_receipt(self, room_id: str, user_id: str, websocket: WebSocket, message: dict[str, Any]) -> bool:
+        """A private completion receipt, serialized with all regular live output."""
+        if websocket not in self._rooms.get(room_id, {}).get(user_id, ()):
+            return False
+        failed = False
+
+        def mark_failed() -> None:
+            nonlocal failed
+            failed = True
+
+        await self._deliver(websocket, message, mark_failed)
+        return not failed and websocket in self._rooms.get(room_id, {}).get(user_id, ())
 
     async def broadcast_to_room(
         self,
@@ -1274,20 +1383,25 @@ class RoomConnectionManager:
         exclude_websocket: WebSocket | None = None,
     ) -> None:
         """Fan out concurrently, so one participant's latency stays their own."""
-        room_users = self._rooms.get(room_id)
-        if not room_users:
+        room_users = self._rooms.get(room_id, {})
+        joining = self._joining.get(room_id, {})
+        targets = [(uid, ws) for uid, sockets in room_users.items() for ws in sockets if ws is not exclude_websocket]
+        if not targets and not joining:
             return
-
-        targets: list[tuple[str, WebSocket]] = [
-            (uid, ws)
-            for uid, sockets in room_users.items()
-            for ws in list(sockets)
-            if ws is not exclude_websocket
-        ]
+        serialized = json.dumps(message, separators=(",", ":"))
+        # ensure_ascii is the default, so len(serialized) is the UTF-8 byte size.
+        # Append in invocation order before the first await; share immutable
+        # strings. A stalled join never blocks an already-live peer.
+        for ws, entry in list(joining.items()):
+            if ws is exclude_websocket:
+                continue
+            if len(entry.frames) >= self._join_max_frames or entry.bytes + len(serialized) > self._join_max_bytes:
+                self.abort_join(room_id, ws, entry)
+            else:
+                entry.frames.append(serialized)
+                entry.bytes += len(serialized)
         if not targets:
             return
-
-        serialized = json.dumps(message, separators=(",", ":"))
         await asyncio.gather(
             *(
                 self._deliver(
@@ -1334,6 +1448,12 @@ class RoomConnectionManager:
         an in-flight ``_deliver`` from writing to it.
         """
         revoked: list[WebSocket] = []
+        for room_id, joins in list(self._joining.items()):
+            for ws, entry in list(joins.items()):
+                if entry.user_id == user_id:
+                    self.abort_join(room_id, ws, entry, closing_elsewhere=True)
+                    revoked.append(ws)
+
         for bucket in (self._rooms, self._waiting):
             for room_id in list(bucket.keys()):
                 room_users = bucket.get(room_id)
@@ -1350,9 +1470,9 @@ class RoomConnectionManager:
                     bucket.pop(room_id, None)
         for websocket in revoked:
             try:
-                await websocket.close(
+                await asyncio.wait_for(websocket.close(
                     code=status.WS_1008_POLICY_VIOLATION, reason="Session revoked"
-                )
+                ), self._close_timeout)
             except Exception:
                 pass
         return len(revoked)
@@ -1364,6 +1484,14 @@ class RoomConnectionManager:
         message: dict[str, Any],
     ) -> None:
         """Notify and close both admitted and waiting sockets for a removed user."""
+        for ws, entry in list(self._joining.get(room_id, {}).items()):
+            if entry.user_id != user_id:
+                continue
+            self.abort_join(room_id, ws, entry, closing_elsewhere=True)
+            try:
+                await asyncio.wait_for(ws.close(code=1008, reason="Removed by host"), self._close_timeout)
+            except (RuntimeError, TimeoutError, OSError, WebSocketDisconnect):
+                pass
         room_users = self._rooms.get(room_id)
         if room_users and user_id in room_users:
             for ws in list(room_users[user_id]):

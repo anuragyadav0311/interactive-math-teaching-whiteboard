@@ -1,3 +1,4 @@
+import {createJoinRecoveryGate} from '../store/joinRecoveryGate.ts'
 import { equationContent } from '../store/equationContent.ts'
 import { lessonWireBody } from '../store/lessonWire.ts'
 import {PrivateDraftReview} from '../components/Classroom/PrivateDraftReview.tsx'
@@ -834,8 +835,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   /**
    * Wait for the live board before deciding whether to restore the saved copy.
    *
-   * The server sends BOARD_SNAPSHOT as the first frame, so this settles almost
-   * immediately. A timeout is not evidence that the room is empty.
+   * The server sends a snapshot first, then changes observed during initial
+   * delivery, then confirms their revisions. A timeout does not prove emptiness.
    */
   const [settledScope, setSettledScope] = useState<string | null>(null)
   const liveStateSettled = settledScope === JSON.stringify([currentUser.id, activeRoomCode])
@@ -1488,6 +1489,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
 
     const roomCode = activeRoomCode
+    const scope = JSON.stringify([currentUser.id, roomCode])
+    const joinGate = createJoinRecoveryGate()
+    const applyEvidence = (result: {settled: boolean; proof?: RecoveryEvidence} | undefined) => {
+      if (!result) return
+      recoveryEvidenceRef.current = result.proof
+      setSettledScope(result.settled ? scope : null)
+    }
 
     const client = new ClassroomWebSocketClient(roomCode, token, {
       onStatusChange: (nextStatus) => {
@@ -1675,8 +1683,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               serverVersion: event.payload.version,
             }
           }
-          recoveryEvidenceRef.current = event.payload.recovery
-          setSettledScope(JSON.stringify([currentUser.id, roomCode]))
+          applyEvidence(joinGate.snapshot(event.payload))
           return
         }
 
@@ -2127,6 +2134,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'USER_PRESENCE') {
+          if (event.payload.joinReady) applyEvidence(joinGate.receipt(event.payload.joinReady))
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
           // Someone who left should not leave a cursor frozen on the board.
           setCursors((prev) => retainOnlineCursors(prev, event.payload.onlineUserIds))

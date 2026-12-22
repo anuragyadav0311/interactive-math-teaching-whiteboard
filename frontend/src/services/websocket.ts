@@ -52,6 +52,7 @@ export interface BoardSnapshotEvent {
     graphAnnotations?: AnyGraphAnnotation[]
     graphAnnotationRevision?: number
     recovery?: import('../store/lessonRecoveryPlan.ts').RecoveryEvidence
+    joining?: boolean
     annotationLease?: string
     version: number
     onlineUserIds: string[]
@@ -130,6 +131,7 @@ export interface UserPresenceEvent {
   senderId: string
   payload: {
     onlineUserIds: string[]
+    joinReady?: {lease: string; recovery: NonNullable<BoardSnapshotEvent['payload']['recovery']>}
     refreshMembers?: boolean
   }
 }

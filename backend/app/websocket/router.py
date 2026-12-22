@@ -826,16 +826,16 @@ async def _handle_waiting_socket(
         await websocket.close(code=1013, reason=refusal[:120])
         return
     await room_manager.connect_waiting(canonical_room_id, user_id, websocket)
-    await websocket.send_json(
-        {
-            "type": "WAITING_STATUS",
-            "roomId": room_code,
-            "senderId": "server",
-            "payload": {"status": "WAITING"},
-        }
-    )
-
     try:
+        await websocket.send_json(
+            {
+                "type": "WAITING_STATUS",
+                "roomId": room_code,
+                "senderId": "server",
+                "payload": {"status": "WAITING"},
+            }
+        )
+
         while True:
             try:
                 raw_text = await _receive_text_or_expire(websocket, grant)
@@ -984,7 +984,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
         await _handle_waiting_socket(websocket, canonical_room_id, room_code, user_id)
         return
 
-    refusal = room_manager.connection_refusal_reason(canonical_room_id, user_id)
+    joining, refusal = room_manager.reserve_join(canonical_room_id, user_id, websocket)
     if refusal:
         await websocket.send_json(
             {
@@ -997,17 +997,30 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
         await websocket.close(code=1013, reason=refusal[:120])
         return
 
-    # The snapshot goes out *before* the socket joins the broadcast set. That
-    # ordering is the whole point: a permission change committed after the read
-    # above reaches the client as a PERMISSION_CHANGED frame that arrives after
-    # this snapshot, so the later frame always wins. Registering first would let
-    # a frame overtake the snapshot and be overwritten by stale data.
-    annotation_lease = uuid.uuid4().hex
-    last_annotation_sequence = 0
-    snapshot_elements, snapshot_version = room_manager.get_snapshot(canonical_room_id)
-    online_ids = sorted({*room_manager.get_online_user_ids(canonical_room_id), user_id})
-    await websocket.send_json(
-        {
+    assert joining is not None
+    # Reservation, state capture and frozen serialization have no intervening
+    # await. All later room broadcasts enter that socket’s ordered FIFO.
+    prefetched: asyncio.Task[str] | None = None
+
+    async def release_first_read() -> None:
+        if prefetched is not None:
+            prefetched.cancel()
+            await asyncio.gather(prefetched, return_exceptions=True)
+
+    # Listen for a disconnected peer while a transport stalls. If it sends a
+    # normal first frame instead, retain at most that one frame and process it
+    # after enrollment through the usual auth, pacing and validation path.
+    def early_input(done: asyncio.Task[str]) -> None:
+        if not done.cancelled() and done.exception() is not None and room_manager.join_reserved(canonical_room_id, websocket, joining):
+            room_manager.abort_join(canonical_room_id, websocket, joining,
+                                    closing_elsewhere=isinstance(done.exception(), (WebSocketDisconnect, _SessionExpired)))
+
+    try:
+        annotation_lease = uuid.uuid4().hex
+        last_annotation_sequence = 0
+        snapshot_elements, snapshot_version = room_manager.get_snapshot(canonical_room_id)
+        online_ids = sorted({*room_manager.get_online_user_ids(canonical_room_id), user_id})
+        snapshot = {
             "type": "BOARD_SNAPSHOT",
             "roomId": room_code,
             "senderId": "server",
@@ -1018,6 +1031,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 "graphs": room_manager.get_graphs(canonical_room_id),
                 "graphRevision": room_manager.get_graph_revision(canonical_room_id),
                 "annotationLease": annotation_lease,
+                "joining": True,
                 "graphAnnotations": room_manager.get_graph_annotations(canonical_room_id),
                 "graphAnnotationRevision": room_manager.get_graph_annotation_revision(
                     canonical_room_id
@@ -1034,59 +1048,68 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 **_snapshot_metadata(had_content, snapshot_elements),
             },
         }
-    )
 
-    # Converge a reconnecting client on the current request list. A student who
-    # raised a hand and dropped must still see it pending; a teacher who reloads
-    # must still see the queue.
-    await websocket.send_json(
-        {
+        hands = {
             "type": "HAND_STATE",
             "roomId": room_code,
             "senderId": "server",
             "payload": {"requests": room_manager.get_hands(canonical_room_id)},
         }
-    )
 
-    # Only now does this socket join the broadcast set, so everything below
-    # reaches it in order and nothing it has already been told can be reordered
-    # ahead of the snapshot above.
-    await room_manager.connect(canonical_room_id, user_id, websocket)
-
-    await room_manager.broadcast_to_room(
-        canonical_room_id,
-        {
-            "type": "JOIN_ROOM",
-            "roomId": room_code,
-            "senderId": user_id,
-            "payload": {
-                "userId": user_id,
-                "onlineUserIds": online_ids,
-            },
-        },
-        exclude_websocket=websocket,
-    )
-    await room_manager.broadcast_to_room(
-        canonical_room_id,
-        {
-            "type": "USER_PRESENCE",
-            "roomId": room_code,
-            "senderId": "server",
-            "payload": {
-                "onlineUserIds": online_ids,
-                "refreshMembers": False,
-            },
-        },
-    )
+        prefetched = asyncio.create_task(_receive_text_or_expire(websocket, grant))
+        prefetched.add_done_callback(early_input)
+        if not await room_manager.finish_join(canonical_room_id, websocket, joining, (snapshot, hands)):
+            if prefetched.done() and not prefetched.cancelled() and isinstance(prefetched.exception(), _SessionExpired):
+                await _close_revoked_connection(websocket)
+            await release_first_read()
+            return
+    except BaseException:
+        room_manager.abort_join(canonical_room_id, websocket, joining)
+        # Cancellation can land exactly as the delivery task moves to active.
+        with anyio.CancelScope(shield=True):
+            await release_first_read()
+            await _cleanup_admitted_connection(canonical_room_id, room_code, user_id, websocket)
+        raise
 
     try:
+        online_ids = room_manager.get_online_user_ids(canonical_room_id)
+        await room_manager.broadcast_to_room(
+            canonical_room_id,
+            {
+                "type": "JOIN_ROOM",
+                "roomId": room_code,
+                "senderId": user_id,
+                "payload": {
+                    "userId": user_id,
+                    "onlineUserIds": online_ids,
+                },
+            },
+            exclude_websocket=websocket,
+        )
+        def presence(**extra: Any) -> dict[str, Any]:
+            return {"type": "USER_PRESENCE", "roomId": room_code, "senderId": "server",
+                    "payload": {"onlineUserIds": room_manager.get_online_user_ids(canonical_room_id),
+                                "refreshMembers": False, **extra}}
+
+        await room_manager.broadcast_to_room(canonical_room_id, presence(), exclude_websocket=websocket)
+        # Keep lease-specific state private to this socket. The last receipt
+        # includes equation/annotation/deletion-only progress even if the
+        # native board version did not move during the handshake.
+        ready = {"lease": annotation_lease, "recovery": _lesson_recovery_evidence(websocket, canonical_room_id)}
+        if not await room_manager.send_join_receipt(canonical_room_id, user_id, websocket, presence(joinReady=ready)):
+            return
+
         # Per-socket cursor pacing. Cursors are ephemeral, so this is the only
         # state the relay keeps, and it dies with the connection.
         last_cursor_at = 0.0
         grant = websocket.state.session_grant
         while True:
             try:
-                raw_text = await _receive_text_or_expire(websocket, grant)
+                if prefetched is not None:
+                    raw_text = await prefetched
+                    prefetched = None
+                else:
+                    raw_text = await _receive_text_or_expire(websocket, grant)
             except _SessionExpired:
                 await _close_revoked_connection(websocket)
                 break
@@ -4292,6 +4315,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
         # task, and an unshielded await here would be aborted mid-cleanup,
         # leaving the user permanently "online" and never sending LEAVE_ROOM.
         with anyio.CancelScope(shield=True):
+            await release_first_read()
             await _cleanup_admitted_connection(
                 canonical_room_id, room_code, user_id, websocket
             )

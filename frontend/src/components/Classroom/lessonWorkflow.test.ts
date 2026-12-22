@@ -1,3 +1,4 @@
+import {createJoinRecoveryGate} from '../../store/joinRecoveryGate.ts'
 import {emptyScene,planLessonRecovery} from '../../store/lessonRecoveryPlan.ts'
 import {createLessonIdentity} from '../../store/lessonIdentity.ts'
 import { readFileSync } from 'node:fs'
@@ -37,8 +38,27 @@ describe('durable lessons are owner-only in the UI', () => {
     // Otherwise a second tab could push an older saved copy over a live room.
     expect(classroomPage).toContain('liveStateSettled')
     expect(classroomPage).toContain('enabled: canPersist && liveStateSettled')
-    expect(classroomPage.indexOf('setSettledScope(JSON.stringify')).toBeGreaterThan(classroomPage.indexOf('pendingSnapshotMetaRef.current = {',classroomPage.indexOf('const lossOfMath')))
+    const pendingMeta = classroomPage.indexOf('pendingSnapshotMetaRef.current = {', classroomPage.indexOf('const lossOfMath'))
+    expect(pendingMeta).toBeGreaterThan(0)
+    expect(classroomPage.indexOf('applyEvidence(joinGate.snapshot(event.payload))')).toBeGreaterThan(pendingMeta)
+    const gate = createJoinRecoveryGate()
+    expect(gate.snapshot({joining:true, annotationLease:'this-tab', recovery:fresh})).toEqual({settled:false, proof:fresh})
+    expect(gate.receipt({lease:'other-tab', recovery:fresh})).toBeUndefined()
+    const changed = {...fresh, revisions:{...fresh.revisions, equations:1}}
+    expect(gate.receipt({lease:'this-tab', recovery:changed})).toEqual({settled:true, proof:changed})
+    expect(gate.receipt({lease:'this-tab', recovery:fresh})).toBeUndefined() // cannot revert the proof
     expect(classroomPage).not.toMatch(/setTimeout\([^)]*setSettledScope/)
+  })
+
+  it('handles an early matching receipt and preserves explicit/legacy snapshot semantics', () => {
+    const gate = createJoinRecoveryGate()
+    const changed = {...fresh, revisions:{...fresh.revisions, graphs:2}}
+    expect(gate.receipt({lease:'second', recovery:changed})).toBeUndefined()
+    expect(gate.snapshot({joining:true, annotationLease:'second', recovery:fresh})).toEqual({settled:true, proof:changed})
+    expect(gate.snapshot({recovery:fresh})).toEqual({settled:true, proof:fresh})
+    expect(gate.snapshot({annotationLease:'legacy', recovery:fresh})).toEqual({settled:true, proof:fresh})
+    expect(gate.receipt({lease:'different', recovery:changed})).toBeUndefined()
+    expect(gate.snapshot({joining:true, annotationLease:'third', recovery:fresh})).toEqual({settled:false, proof:fresh})
   })
 
   it('offers the own-board list only to signed-in accounts', () => {
