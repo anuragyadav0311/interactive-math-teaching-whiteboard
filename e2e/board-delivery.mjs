@@ -158,6 +158,19 @@ async function verify({ stack, browser, owner, peer, mode }) {
       console.log('PASS one missing live drawing ack retries the same operation and drains the queued erasure to peer and storage')
     } else {
       await writer.getByText('Live', { exact: true }).waitFor()
+      // The lost ACK may describe the middle of this gesture. Check the
+      // longest actual stroke that left the writer (resending an earlier
+      // operation cannot shorten it) against both true peer and durable data.
+      const points = el => JSON.stringify(el?.points)
+      await waitLesson(writer, stack, room, owner, data => {
+        const sent = delivery.sent.flatMap(f => f.payload.elements).filter(el => el.id === id && !el.isDeleted)
+        const longest = sent.reduce((a,b) => a.points.length >= b.points.length ? a : b)
+        const latestPeer = peerBoards.flatMap(board => board ?? []).findLast(el => el.id === id)
+        const stored = data.elements.find(el => el.id === id)
+        return longest.points.length > 1 && stored && !stored.isDeleted && latestPeer && !latestPeer.isDeleted &&
+          points(latestPeer) === points(longest) && points(stored) === points(longest)
+      }, 'completed stroke matches the writer, peer, and durable lesson')
+      await writer.getByRole('dialog', { name: 'Compare private recovery draft' }).waitFor({ state: 'hidden' })
       await pen(writer)
       await drag(writer, { x: 610, y: 530 }, { x: 800, y: 570 })
       await until(() => peerBoards.some(board => board?.filter(element => element.type === 'freedraw' && !element.isDeleted).length === 2),

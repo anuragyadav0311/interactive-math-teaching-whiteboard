@@ -1,4 +1,4 @@
-import {loadRecoveryDraft} from '/src/store/recoveryDrafts.ts'
+import {draftWriter, listRecoveryDrafts, loadRecoveryDraft, saveRecoveryDraft} from '/src/store/recoveryDrafts.ts'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
@@ -25,5 +25,12 @@ window.fetch=(url,o)=>{
 }
 function App(){sync=useLessonSync({roomCode:room,draftOwnerId:owner,enabled:true,getScene:()=>scene,signatureOf:sig,onRestore:s=>{scene=s},recoveryEvidence:()=>({epoch:'fixture',observedRevision:rev[room],lastClearRevision:null,revisions:{elements:0,equations:0,graphs:0,graphAnnotations:0},deleted:{equations:[],graphs:[],graphAnnotations:[]}}),hasLiveContent:()=>scene.elements.length>0,onMissingFiles:async()=>true});return React.createElement('output',null,sync.state.status)}
 function render(){flushSync(()=>root.render(React.createElement(App)))}
-globalThis.r1={ready:r=>room===r&&sync?.loadStatus==='ready'&&sync.state.status==='loaded',status:()=>sync.state.status,count:()=>writes.length,readCount:()=>reads,writeOwners:()=>writers,account:()=>{owner='v';scene=data('');render()},scopedDraft:id=>loadRecoveryDraft(id,'R')?.scene.equations[0]?.latex??null,rows:()=>writes,failReads:()=>{readFailed=true},persist:()=>sync.persistDraftNow(),exit:()=>sync.flushForExit(),newLive:()=>{room='N';scene={...data('live'),elements:[{id:'native',type:'rectangle',version:1}]};render()},draft:()=>loadRecoveryDraft('u','R')?.scene.equations[0]?.latex??null,edit:v=>{scene=data(v);sync.notifyChange()},answer:k=>pending.shift()(k),start:k=>{delete results[k];const p=k==='flush'?sync.flush().then(s=>s.status):sync.saveNow();p.then(v=>results[k]=v)},read:k=>results[k]??null,clear:()=>{scene=data('');sync.acceptDurableClear(8)},switch:()=>{room='S';scene=data('');render()}}
+function seedComparisons(){
+ for(const [value,writer] of [['B',draftWriter()],['C','synthetic-other-tab']]){
+   if(!saveRecoveryDraft(owner,room,data(value),undefined,Date.now(),{writer,baseRevision:rev[room]}))throw Error('Cannot seed private fixture draft')
+ }
+ sync.retryLoad()
+}
+const draftRows=rows=>rows.map(d=>[d.scene.equations[0]?.latex,d.recordId]).sort((a,b)=>a[0].localeCompare(b[0]))
+globalThis.r1={seedComparisons,review:()=>draftRows(sync.recoveryChoices),records:()=>draftRows(listRecoveryDrafts(owner,room)),ready:r=>room===r&&sync?.loadStatus==='ready'&&sync.state.status==='loaded',status:()=>sync.state.status,count:()=>writes.length,readCount:()=>reads,writeOwners:()=>writers,account:()=>{owner='v';scene=data('');render()},scopedDraft:id=>loadRecoveryDraft(id,'R')?.scene.equations[0]?.latex??null,rows:()=>writes,failReads:()=>{readFailed=true},persist:()=>sync.persistDraftNow(),exit:()=>sync.flushForExit(),newLive:()=>{room='N';scene={...data('live'),elements:[{id:'native',type:'rectangle',version:1}]};render()},draft:()=>loadRecoveryDraft('u','R')?.scene.equations[0]?.latex??null,edit:v=>{scene=data(v);sync.notifyChange()},answer:k=>pending.shift()(k),start:k=>{delete results[k];const p=k==='flush'?sync.flush().then(s=>s.status):sync.saveNow();p.then(v=>results[k]=v)},read:k=>results[k]??null,clear:()=>{scene=data('');sync.acceptDurableClear(8)},switch:()=>{room='S';scene=data('');render()}}
 render()

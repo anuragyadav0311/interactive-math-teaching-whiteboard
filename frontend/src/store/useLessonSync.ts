@@ -234,13 +234,22 @@ export function useLessonSync({
     if(discard&&!discardExactDraft(draft)){refreshChoices();return false}
     dismissed.current.add(draft.recordId);refreshChoices();return true
   },[refreshChoices])
-  const clearConfirmedDraft = useCallback((code:string, signature:string)=>{
-    const owner=draftOwnerIdRef.current
-    if(!owner)return
-    for(const d of listRecoveryDrafts(owner,code)){
-      if(d.writer===draftWriter() && signatureOfRef.current(d.scene)===signature)discardExactDraft(d)
+  // A same-tab localStorage deletion does not fire a storage event. If a
+  // reconnect opened a comparison before this receipt arrived, reconcile its
+  // displayed row as well. Do not open unrelated drafts during a live class.
+  const clearConfirmedDraft = useCallback((code: string, signature: string) => {
+    const owner = draftOwnerIdRef.current
+    if (!owner || roomCodeRef.current !== code || !enabledRef.current) return
+    const matches = (draft: RecoveryDraft) =>
+      draft.ownerId === owner && draft.roomCode === code && signatureOfRef.current(draft.scene) === signature
+    for (const draft of listRecoveryDrafts(owner, code)) {
+      if (draft.writer === draftWriter() && matches(draft)) discardExactDraft(draft)
     }
-  },[])
+    setChoices(previous => {
+      const next = previous.filter(draft => !matches(draft))
+      return next.length === previous.length ? previous : next
+    })
+  }, [])
   const persistDraftFor = useCallback((ownerId: string | null, code: string | null): boolean => {
     if (!ownerId || !code || intentionallyLeft.current) return false
     const ready = loadStatusRef.current === 'ready'
@@ -429,7 +438,9 @@ export function useLessonSync({
           if (current === verified) {
             autosave.cancel()
             scheduledSignatureRef.current = null
+            comparisonScene.current = record
             updateState(() => durableStateRef.current)
+            if (record.missingFileIds.length === 0) clearConfirmedDraft(code, verified)
           } else if (current !== snapshot.signature) {
             enqueue(currentScene, current)
             updateState(() => markLessonPending(durableStateRef.current))

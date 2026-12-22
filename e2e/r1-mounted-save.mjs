@@ -24,6 +24,18 @@ async function replaceAccountDuringSave(c,answer){
  assert.equal(await c.cmd('scopedDraft','v'),null)
  assert.equal(await c.flush(),'loaded')
 }
+async function reconcileVisibleComparison(c,reply){
+ await c.cmd('seedComparisons')
+ await c.wait(async()=>(await c.cmd('review')).length===2)
+ const rows=await c.cmd('records')
+ assert.deepEqual(await c.cmd('review'),rows)
+ assert.deepEqual(rows.map(([value])=>value),['B','C'])
+ await c.edit('B');await c.start('force1');await c.countIs(1)
+ assert.deepEqual(await c.cmd('review'),rows,'an unacknowledged write is not reason to dismiss a private draft')
+ await c.answer(reply);await c.result(true,'force1')
+ assert.deepEqual(await c.cmd('review'),[rows[1]],'remove only an exactly confirmed comparison from the screen')
+ assert.deepEqual(await c.cmd('records'),[rows[1]],'keep the genuinely different other-tab record and its exact ID')
+}
 try {
  await server.listen()
  const {port}=server.httpServer.address()
@@ -39,6 +51,8 @@ try {
    lateSuccessfulWrite:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('lost');await c.result(true,'force1');assert.equal(await c.count(),1);assert.equal(await c.flush(),'saved')},
    externalReadback:async(c)=>{await c.edit('B');await c.tick();await c.edit('A');await c.answer('external');await page.clock.runFor(1600);assert.equal(await c.count(),1);assert.equal(await c.flush(),'conflict')},
    readbackUnavailable:async(c)=>{await c.edit('B');await c.tick();await c.edit('A');await c.cmd('failReads');await c.answer('reject');assert.equal(await c.flush(),'failed');assert.equal(await c.count(),1)},
+   reconcileConfirmedReview:c=>reconcileVisibleComparison(c,'ok'),
+   reconcileReadbackReview:c=>reconcileVisibleComparison(c,'lost'),
    protectNewerDraft:async(c)=>{await c.edit('B');await c.tick();await c.edit('C');await c.cmd('exit');assert.equal(await c.cmd('draft'),'C');await c.answer();await c.start('flush');await c.countIs(2);assert.equal(await c.cmd('draft'),'C');await c.answer();await c.result('saved');assert.equal(await c.cmd('draft'),null)},
    rejectNewer:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('reject');await c.result(false,'force1');await page.clock.runFor(1600);assert.equal(await c.count(),1);assert.equal(await c.flush(),'failed')},
    conflict:async(c)=>{await c.edit('B');await c.start('force1');await c.countIs(1);await c.answer('conflict');await c.result(false,'force1');assert.equal(await c.flush(),'conflict');await page.clock.runFor(1600);assert.equal(await c.count(),1)},
@@ -59,11 +73,11 @@ try {
    const ready=room=>wait(()=>page.evaluate(r=>globalThis.r1?.ready(r)??false,room))
    await ready('R')
    const count=()=>cmd('count'), countIs=n=>wait(async()=>await count()===n)
-   const c={cmd,ready,count,countIs,rows:()=>cmd('rows'),edit:v=>cmd('edit',v),answer:(kind='ok')=>cmd('answer',kind),start:k=>cmd('start',k),
+   const c={cmd,ready,count,wait,countIs,rows:()=>cmd('rows'),edit:v=>cmd('edit',v),answer:(kind='ok')=>cmd('answer',kind),start:k=>cmd('start',k),
     flush:async()=>{await cmd('start','flush');await wait(async()=>await cmd('read','flush')!==null);return cmd('read','flush')},
     result:(v,k='flush')=>wait(async()=>await cmd('read',k)===v),tick:async()=>{await page.clock.runFor(1300);await countIs(1)}}
    await run(c);console.log('PASS mounted '+name);results.push(true)
   }catch(e){console.log('FAIL mounted '+name+': '+e.message);results.push(false)}finally{await ctx.close()}
  }
 }finally {await browser?.close();await server.close()}
-assert.ok(results.length===20&&results.every(Boolean),'mounted lesson-save invariants')
+assert.ok(results.length===22&&results.every(Boolean),'mounted lesson-save invariants')
