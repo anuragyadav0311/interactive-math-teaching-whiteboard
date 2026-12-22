@@ -122,109 +122,113 @@ export function ClassroomHeader({
         {/* Save state and socket state are two halves of one question — "is my
             work safe and is everyone seeing it?" — so they share one compact
             cluster instead of two competing pills. */}
-        <div className="header-status" role="group" aria-label="Save and sync status">
-          {lessonSave ? (
-            <LessonSaveStatus
-              state={lessonSave.state}
-              onSaveNow={lessonSave.onSaveNow}
-            />
-          ) : null}
+        <div className="classroom-header-state">
+          <div className="header-status" role="group" aria-label="Save and sync status">
+            {lessonSave ? (
+              <LessonSaveStatus
+                state={lessonSave.state}
+                onSaveNow={lessonSave.onSaveNow}
+              />
+            ) : null}
 
-          <span className="sync-status-pill" role="status">
-            <span className={`status-dot ${syncMeta.dotClass}`} aria-hidden="true" />
-            {syncMeta.text}
+            <span className="sync-status-pill" role="status">
+              <span className={`status-dot ${syncMeta.dotClass}`} aria-hidden="true" />
+              {syncMeta.text}
+            </span>
+            {isAuthenticated && connectionStatus !== 'connected' ? (
+              authRequired ? (
+                <RouterLink
+                  to={ROUTE_PATHS.login}
+                  className="btn btn-secondary btn-sm sync-reconnect-btn"
+                  onClick={onSignInAgain}
+                >
+                  Sign in again
+                </RouterLink>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm sync-reconnect-btn"
+                  onClick={onReconnect}
+                >
+                  Reconnect
+                </button>
+              )
+            ) : null}
+          </div>
+
+          <span
+            className={
+              canViewerWrite ? 'access-badge access-badge-write' : 'access-badge access-badge-view'
+            }
+          >
+            {isHostViewer
+              ? 'Host'
+              : canViewerWrite
+                ? 'Can edit'
+                : canViewerHighlight ? 'Can highlight' : 'View only'}
           </span>
-          {isAuthenticated && connectionStatus !== 'connected' ? (
-            authRequired ? (
-              <RouterLink
-                to={ROUTE_PATHS.login}
-                className="btn btn-secondary btn-sm sync-reconnect-btn"
-                onClick={onSignInAgain}
-              >
-                Sign in again
-              </RouterLink>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm sync-reconnect-btn"
-                onClick={onReconnect}
-              >
-                Reconnect
-              </button>
-            )
-          ) : null}
         </div>
 
-        <span
-          className={
-            canViewerWrite ? 'access-badge access-badge-write' : 'access-badge access-badge-view'
-          }
-        >
-          {isHostViewer
-            ? 'Host'
-            : canViewerWrite
-              ? 'Can edit'
-              : canViewerHighlight ? 'Can highlight' : 'View only'}
-        </span>
+        <div className="classroom-room-actions">
+          {canRaiseHand ? (
+            <button
+              type="button"
+              className={
+                myRequestPending
+                  ? 'btn btn-request is-pending btn-sm'
+                  : 'btn btn-secondary btn-sm'
+              }
+              aria-pressed={myRequestPending}
+              onClick={myRequestPending ? onLowerHand : onRaiseHand}
+            >
+              <Icon name="hand" size={14} />
+              <span className="compact-action-label">{myRequestPending ? 'Hand raised · Cancel' : 'Raise hand'}</span>
+            </button>
+          ) : null}
 
-        {canRaiseHand ? (
           <button
+            ref={sidebarToggleRef}
             type="button"
-            className={
-              myRequestPending
-                ? 'btn btn-request is-pending btn-sm'
-                : 'btn btn-secondary btn-sm'
-            }
-            aria-pressed={myRequestPending}
-            onClick={myRequestPending ? onLowerHand : onRaiseHand}
+            className={isSidebarOpen ? 'btn btn-secondary btn-sm is-open' : 'btn btn-secondary btn-sm'}
+            aria-expanded={isSidebarOpen}
+            aria-controls={sidebarId}
+            onClick={onToggleSidebar}
           >
-            <Icon name="hand" size={14} />
-            <span className="compact-action-label">{myRequestPending ? 'Hand raised · Cancel' : 'Raise hand'}</span>
-          </button>
-        ) : null}
-
-        <button
-          ref={sidebarToggleRef}
-          type="button"
-          className={isSidebarOpen ? 'btn btn-secondary btn-sm is-open' : 'btn btn-secondary btn-sm'}
-          aria-expanded={isSidebarOpen}
-          aria-controls={sidebarId}
-          onClick={onToggleSidebar}
-        >
-          <Icon name="people" size={14} />
-          <span className="roster-toggle-label">
-            People ({onlineCount}/{admittedMembers.length})
-          </span>
-          {isHostViewer && pendingRequestCount > 0 ? (
-            <span className="request-alert-chip">
-              {pendingRequestCount} request{pendingRequestCount === 1 ? '' : 's'}
+            <Icon name="people" size={14} />
+            <span className="roster-toggle-label">
+              People ({onlineCount}/{admittedMembers.length})
             </span>
-          ) : null}
-          {isHostViewer && waitingCount > 0 ? (
-            <span className="waiting-alert-chip">{waitingCount} waiting</span>
-          ) : null}
-          <Icon name="chevronDown" size={14} className="roster-toggle-chevron" />
-        </button>
+            {isHostViewer && pendingRequestCount > 0 ? (
+              <span className="request-alert-chip">
+                {pendingRequestCount} request{pendingRequestCount === 1 ? '' : 's'}
+              </span>
+            ) : null}
+            {isHostViewer && waitingCount > 0 ? (
+              <span className="waiting-alert-chip">{waitingCount} waiting</span>
+            ) : null}
+            <Icon name="chevronDown" size={14} className="roster-toggle-chevron" />
+          </button>
 
-        {isHostViewer ? <button
-          type="button"
-          className="btn btn-secondary btn-sm header-invite-btn"
-          onClick={onInvite}
-          aria-label={`Invite people to ${room.name}`}
-        >
-          <Icon name="share" size={14} />
-          <span className="compact-action-label">Invite</span>
-        </button> : null}
+          {isHostViewer ? <button
+            type="button"
+            className="btn btn-secondary btn-sm header-invite-btn"
+            onClick={onInvite}
+            aria-label={`Invite people to ${room.name}`}
+          >
+            <Icon name="share" size={14} />
+            <span className="compact-action-label">Invite</span>
+          </button> : null}
 
-        <details ref={optionsRef} className="classroom-header-menu" onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus() } }}>
-          <summary role="button" className="btn btn-secondary btn-sm" aria-label="Classroom options" title="Classroom options"><Icon name="more" size={16} /></summary>
-          <div className="classroom-header-menu-content">
-            <ThemeToggle />
-            <button type="button" className="btn btn-ghost btn-sm compact-header-leave" onClick={onLeaveRoom}>Leave</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { if (!isSidebarOpen) onToggleSidebar(); event.currentTarget.closest('details')?.removeAttribute('open') }}>Room access and people</button>
-          </div>
-        </details>
-        <button type="button" className="btn btn-ghost btn-sm header-leave" onClick={onLeaveRoom}>Leave</button>
+          <details ref={optionsRef} className="classroom-header-menu" onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus() } }}>
+            <summary role="button" className="btn btn-secondary btn-sm" aria-label="Classroom options" title="Classroom options"><Icon name="more" size={16} /></summary>
+            <div className="classroom-header-menu-content">
+              <ThemeToggle />
+              <button type="button" className="btn btn-ghost btn-sm compact-header-leave" onClick={onLeaveRoom}>Leave</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { if (!isSidebarOpen) onToggleSidebar(); event.currentTarget.closest('details')?.removeAttribute('open') }}>Room access and people</button>
+            </div>
+          </details>
+          <button type="button" className="btn btn-ghost btn-sm header-leave" onClick={onLeaveRoom}>Leave</button>
+        </div>
       </div>
     </header>
   )

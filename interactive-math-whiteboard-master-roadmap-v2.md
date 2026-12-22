@@ -1145,3 +1145,5 @@ The [second independent audit](docs/audits/closure/m8-s9-ultra-audit.md) on that
 ## M8 repair candidate / M9 gate · 2026-12-22
 
 R0–R7 were reviewed sequentially; the [R8 candidate and decision](docs/audits/closure/m8-r8-final-gate.md) separates offline M9 design from production work, private classroom trial and public launch. No M9 application code is authorized by earlier green snapshots. Integrate the exact repaired M8 base only after the remaining candidate checks and native owner sign-off.
+
+**2026-12-22, M8 R8 phone save:** resolving a lesson save no longer shifts the board out from under a drawing finger on compact screens. The [R8 report](docs/audits/closure/m8-r8-final-gate.md#a-phone-save-must-not-move-the-board-under-a-drawing-finger) records real touch-path, peer-paint, responsive and keyboard checks. M9 production implementation remains on hold pending final acceptance.

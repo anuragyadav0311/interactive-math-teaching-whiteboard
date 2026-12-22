@@ -1,7 +1,7 @@
 /** Ordinary highlighter gestures over opaque plots and the board, in two real sessions. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Stack, apiRequest, FRONTEND_DIR } from './lib/stack.mjs'
@@ -72,6 +72,55 @@ async function setTheme(page, theme) {
   if (await open.count()) await open.click()
 }
 
+// Check the actual room header at each CSS breakpoint, not a screenshot mock.
+async function verifyHeaderWidths(page) {
+  const sizes = [320, 390, 600, 768, 900, 901, 1024, 1280]
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    const metrics = []
+    for (const width of sizes) {
+      await page.setViewportSize({width,height:844})
+      await settle(page)
+      const row = await page.locator('.classroom-header').evaluate(header => {
+        const title = header.querySelector('h1'), box = title.getBoundingClientRect()
+        const targets = [...header.querySelectorAll('.classroom-header-left .brand-link, .classroom-room-actions > button, .classroom-header-menu > summary')].filter(el=>el.getClientRects().length).map(el=>{
+          const rect=el.getBoundingClientRect(), hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)
+          return {label:el.getAttribute('aria-label')||el.textContent.trim(), hit:el.contains(hit), inside:rect.left>=0 && rect.right<=innerWidth+1}
+        })
+        return {width:innerWidth, document:document.documentElement.scrollWidth, header:header.offsetHeight, title:box.width, targets}
+      })
+      assert.ok(row.document<=width && row.title>0, 'room name and controls fit '+JSON.stringify(row))
+      assert.ok(row.targets.every(t=>t.hit && t.inside), 'header actions reachable without overlap: '+JSON.stringify(row))
+      metrics.push([width,row.header])
+    }
+    console.log('PASS actual header reachability and width/height',theme,JSON.stringify(metrics))
+  }
+  await page.setViewportSize({width:390,height:844})
+  await settle(page)
+  const brand=page.locator('.classroom-header .brand-link')
+  await brand.focus()
+  const order=[]
+  for(let i=0;i<7;i++) {
+    await page.keyboard.press('Tab')
+    const label=await page.evaluate(()=>{
+      const el=document.activeElement
+      if(!el?.closest('.classroom-header')) return 'outside'
+      return el.getAttribute('aria-label')||el.textContent.trim()
+    })
+    order.push(label)
+    if(label==='Classroom options') break
+  }
+  assert.ok(order.some(s=>s.startsWith('People')) && order.some(s=>s.startsWith('Invite people')) && order.at(-1)==='Classroom options','reachable by real Tab: '+JSON.stringify(order))
+  await page.keyboard.press('Enter')
+  await page.locator('.classroom-header-menu[open]').waitFor()
+  await page.keyboard.press('Tab')
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Switch to light theme')
+  await page.keyboard.press('Escape')
+  await page.locator('.classroom-header-menu:not([open])').waitFor()
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Classroom options')
+  console.log('PASS phone header keyboard controls and Escape focus restoration',JSON.stringify(order))
+}
+
 async function addGraph(page, kind) {
   await page.getByRole('button', { name: 'Add graph', exact: true }).click()
   await page.locator('.add-graph-option').filter({ hasText: kind === '3D' ? '3D scene' : '2D graph' }).click()
@@ -137,8 +186,8 @@ async function positions(page, selector, mode) {
 
 // Sample the comped browser image at intended locations on the clip, not
 // just an SVG node that could be behind the graph or outside its surface.
-async function paintedDelta(page, prior, samples) {
-  const current = await page.screenshot({ scale: 'css' })
+async function paintedDelta(page, prior, samples, captured) {
+  const current = captured ?? await page.screenshot({ scale: 'css' })
   return page.evaluate(async ({ before, after, samples }) => {
     async function pixels(value) {
       const image = new Image()
@@ -185,7 +234,95 @@ async function paintPoints(page, restrict) {
   }, restrict)
 }
 
-async function gesture(page, line, touch, whileDrawing = async () => {}) {
+// Compare the composited image with and without only the live path while the
+// same trusted pointer is held. The pre-gesture image can have a different
+// camera load, focus, or viewport position. A second hidden image is a real
+// negative control for other changes under the samples.
+async function measureLiveViewHighlight(page, selector, mode, preGesture, evidence, label) {
+  const params = { selector, mode, preview: true }
+  const mask = { scale: 'css', style: selector + ' [data-scene-pointer="highlight"] {visibility:hidden!important}' }
+  const samples = () => paintPoints(page, params)
+  const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const start = await samples()
+    const actual = await page.screenshot({ scale: 'css' })
+    const afterActual = await samples()
+    const negative = await page.screenshot(mask)
+    const afterNegative = await samples()
+    const negativeControl = await page.screenshot(mask)
+    const finish = await samples()
+    // Retry only demonstrable movement during capture, never a paint failure.
+    if (!start.length || ![afterActual,afterNegative,finish].every(points => equal(start,points))) {
+      console.log('LIVE sample geometry changed', label, attempt+1, [start,afterActual,afterNegative,finish].map(p=>[p.length,p[0],p.at(-1)]))
+      continue
+    }
+    const painted = await paintedDelta(page, negative, start, actual)
+    const control = await paintedDelta(page, negative, start, negativeControl)
+    const priorScreen = await paintedDelta(page, preGesture, start, actual)
+    console.log('LIVE composited actual/hidden/previous', label, JSON.stringify({painted,control,priorScreen,samples:start.length,from:start[0],to:start.at(-1),geometryAttempts:attempt+1}))
+    if ((control >= 5 || painted < 5 || priorScreen < 5) && evidence) {
+      for (const [kind,buffer] of Object.entries({actual,negative,negativeControl,preGesture})) {
+        await writeFile(join(evidence,label+'-'+kind+'.png'),buffer)
+      }
+    }
+    assert.ok(control < 5, 'the same pixels with the live path hidden must not pass the paint check')
+    return painted
+  }
+  assert.fail(label+' could not capture stable on-screen path coordinates while the real pointer was held')
+}
+
+// Hold only the first real lesson PUT reply in this disposable classroom.
+// The real body is already committed; letting its reply through halfway
+// through touch proves normal autosave cannot move the canvas under a finger.
+async function guardTouchSave(page) {
+  let release, received=false, released=false
+  const pause = new Promise(resolve => { release = () => { released=true; resolve() } })
+  await page.evaluate(() => {
+    const header = document.querySelector('.classroom-header')
+    const measure = () => {
+      const label = header.querySelector('.lesson-save-label')
+      const button = header.querySelector('.lesson-save-now')
+      const r = button?.getBoundingClientRect()
+      return { save:label?.textContent, top:document.querySelector('.whiteboard')?.getBoundingClientRect().top,
+        header:header.getBoundingClientRect().height, scroll:document.documentElement.scrollWidth,
+        width:innerWidth, saveAction:r ? [r.width,r.height,button.textContent.trim(),!button.disabled] : null }
+    }
+    window.inkplotTouchSaveStates = []
+    const observer = new MutationObserver(()=>{
+      const row=measure(), prev=window.inkplotTouchSaveStates.at(-1)
+      if (row.save!==prev?.save || row.top!==prev?.top) window.inkplotTouchSaveStates.push(row)
+    })
+    observer.observe(header,{subtree:true,childList:true,attributes:true,characterData:true})
+  })
+  await page.route(url=>/\/rooms\/[^/]+\/lesson$/.test(url.pathname), async route=>{
+    if (received || released || route.request().method()!=='PUT') return route.continue()
+    const response=await route.fetch()
+    received=true
+    await pause
+    await route.fulfill({response})
+  })
+  return {release, async midpoint(){
+    const end=Date.now()+7000
+    while(!received && Date.now()<end) await new Promise(r=>setTimeout(r,20))
+    assert.ok(received,'real graph save reached the API before touch ended')
+    release()
+    await page.locator('.lesson-save-dot.dot-saved').waitFor()
+    const rows=await page.evaluate(()=>window.inkplotTouchSaveStates)
+    const pending=rows.find(r=>r.save==='Unsaved changes')
+    const saved=rows.findLast(r=>r.save==='Saved')
+    assert.ok(pending && saved,'saw pending and confirmed status on the real compact header')
+    assert.ok(pending.saveAction?.[0]>=44 && pending.saveAction?.[1]>=44 && pending.saveAction[2]==='Save now' && pending.saveAction[3],
+      'Save now stays visible, enabled and touch-sized while work is pending')
+    assert.ok(rows.every(r=>r.scroll<=r.width),'no page overflow during save')
+    for(const row of rows.filter(r=>['Unsaved changes','Saving…','Saved'].includes(r.save))) {
+      assert.ok(Math.abs(row.top-pending.top)<=1 && Math.abs(row.header-pending.header)<=1,
+        'save status must not displace a real in-progress gesture: '+JSON.stringify(rows))
+    }
+    console.log('PASS compact save with pointer held',JSON.stringify({header:pending.header,boardTop:pending.top,states:rows.map(r=>r.save),saveAction:pending.saveAction}))
+  }}
+}
+
+async function gesture(page, line, touch, whileDrawing = async () => {}, midpoint) {
   const {from, to} = line
   if (!touch) {
     await page.mouse.move(from.x, from.y)
@@ -198,9 +335,10 @@ async function gesture(page, line, touch, whileDrawing = async () => {}) {
     const move = (type, point) => session.send('Input.dispatchTouchEvent', {type, touchPoints: point ? [{ ...point, id: 0 }] : []})
     await move('touchStart', from)
     try {
-      for (let i = 1; i <= 14; i++) await move('touchMove', {
-        x: from.x + (to.x - from.x) * i / 14, y: from.y + (to.y - from.y) * i / 14,
-      })
+      for (let i = 1; i <= 14; i++) {
+        await move('touchMove', {x:from.x+(to.x-from.x)*i/14,y:from.y+(to.y-from.y)*i/14})
+        if (i===7 && midpoint) await midpoint()
+      }
       await whileDrawing()
     } finally { await move('touchEnd'); await session.detach() }
   }
@@ -215,7 +353,7 @@ async function observeFinish(observer, startIndex) {
   return observer.seen.incoming[startIndex] ?? null
 }
 
-async function exercise({actor, observer, kind, touch, mode, evidence, label}) {
+async function exercise({actor, observer, kind, touch, mode, evidence, label, saveGate}) {
   const selector = plotFor[kind]
   await selectHighlighter(actor.page)
   if (touch) {
@@ -253,10 +391,10 @@ async function exercise({actor, observer, kind, touch, mode, evidence, label}) {
       await actor.page.locator(selector + ' [data-scene-pointer="highlight"]').waitFor({ state: 'attached' })
     }
     await settle(actor.page)
-    const points = viewDraft ? await paintPoints(actor.page, {selector, mode, preview: true}) : sampleInside
-    if (points.length) live = await paintedDelta(actor.page, before, points)
+    if (viewDraft) live = await measureLiveViewHighlight(actor.page, selector, mode, before, evidence, label)
+    else if (sampleInside.length) live = await paintedDelta(actor.page, before, sampleInside)
     if (live < 5 && evidence) await actor.page.screenshot({ path: join(evidence, label + '-live.png'), scale: 'css' })
-  })
+  }, saveGate ? () => saveGate.midpoint() : undefined)
   const heard = await observeFinish(observer, count)
   const sent = actor.seen.outgoing[sentCount]
   if (sent && mode !== 'blank') {
@@ -273,6 +411,13 @@ async function exercise({actor, observer, kind, touch, mode, evidence, label}) {
   const start = await actor.page.evaluate(() => window.lastHighlightFixtureStart)
   const peerSamples = mode === 'blank' ? [] : await paintPoints(observer.page, {selector, mode, id: heard?.id})
   const localSamples = mode === 'blank' ? sampleInside : await paintPoints(actor.page, {selector, mode, id: sent?.id})
+  if (saveGate) {
+    const dx=line.to.x-line.from.x, dy=line.to.y-line.from.y, len=Math.hypot(dx,dy)
+    assert.ok(localSamples.length>=5,'completed actual path remains inside the graph')
+    const error=Math.max(...localSamples.map(p=>Math.abs(dy*(p.x-line.from.x)-dx*(p.y-line.from.y))/len))
+    assert.ok(error<=3,'the stored live-room stroke follows the actual finger path across a save; max error '+error)
+    console.log('PASS real touch shape across receipt',label,'maximum deviation',error.toFixed(2),'CSS pixels')
+  }
   const remotePaint = peerSamples.length ? await paintedDelta(observer.page, peerBefore, peerSamples) : 0
   const localPaint = localSamples.length ? await paintedDelta(actor.page, before, localSamples) : 0
   const result = {
@@ -307,9 +452,10 @@ export async function runGraphHighlighter({stack, browser, evidence, diagnostic 
       beginPage(browser, stack, room, owner, viewport, touch),
       beginPage(browser, stack, room, peer, viewport, touch),
     ])
+    let saveGate
     const check = async (actor, observer, mode, label) => {
       try {
-        const result = await exercise({actor,observer,kind,touch,mode,evidence,label})
+        const result = await exercise({actor,observer,kind,touch,mode,evidence,label,saveGate:touch && actor===host && mode==='inside' ? saveGate : undefined})
         console.log((diagnostic ? 'TRACE' : 'CHECK'), label, JSON.stringify(result))
         assert.equal(result.start.type, touch ? 'touch' : 'mouse')
         assert.equal(result.start.target, ['inside', 'leave'].includes(mode) ? kind + ' plot' : 'board')
@@ -331,6 +477,7 @@ export async function runGraphHighlighter({stack, browser, evidence, diagnostic 
     }
     try {
       await Promise.all([setTheme(host.page, touch ? 'light' : 'dark'), setTheme(guest.page, touch ? 'dark' : 'light')])
+      if(touch) saveGate = await guardTouchSave(host.page)
       await addGraph(host.page, kind)
       await Promise.all([host.page.locator(plotFor[kind]).waitFor(), guest.page.locator(plotFor[kind]).waitFor()])
       await check(host, guest, 'inside', device + '-' + kind + '-instructor')
@@ -412,7 +559,9 @@ export async function runGraphHighlighter({stack, browser, evidence, diagnostic 
       assert.deepEqual(host.seen.errors, [])
       assert.deepEqual(guest.seen.errors, [])
       console.log('PASS graph controls and live highlight revocation remain independent:', device, kind)
+      if (!diagnostic && touch && kind==='2D') await verifyHeaderWidths(host.page)
     } finally {
+      saveGate?.release()
       await Promise.all([host.page.close(), guest.page.close()])
     }
   }

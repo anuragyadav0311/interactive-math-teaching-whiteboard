@@ -6957,6 +6957,51 @@ body .welcome-screen-decor-hint {
   }
 }
 
+/* Keep the classroom coordinate system stationary while a normal save changes
+   label and adds/removes Save now. Status and room actions get separate rows
+   on compact screens; the action stays readable, focusable and touchable. */
+.classroom-header-state,
+.classroom-room-actions { display: contents; }
+
+@media (max-width: 900px) {
+  .classroom-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 6px;
+    padding: 4px 10px;
+  }
+  .classroom-header-right { display: contents; }
+  .classroom-header-left {
+    grid-area: 1 / 1;
+    flex-wrap: nowrap;
+    min-inline-size: 0;
+  }
+  .classroom-header-left .brand-link { flex: none; }
+  .classroom-header-left .room-title-meta { flex: 1 1 auto; }
+  .classroom-room-actions {
+    grid-area: 1 / 2;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .classroom-header-state {
+    grid-area: 2 / 1 / 3 / -1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    min-block-size: 50px;
+    min-inline-size: 0;
+  }
+  .classroom-header-state .header-status { min-inline-size: 0; flex-wrap: wrap; }
+  .classroom-header-state .lesson-save-now {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+}
+
 /* Classroom secondary controls keep the board header compact and preserve the
    room title when the status changes. The separator has a finite hit target. */
 .classroom-header-menu {
