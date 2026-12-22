@@ -6961,7 +6961,9 @@ body .welcome-screen-decor-hint {
    label and adds/removes Save now. Status and room actions get separate rows
    on compact screens; the action stays readable, focusable and touchable. */
 .classroom-header-state,
-.classroom-room-actions { display: contents; }
+.classroom-room-actions {
+  display: contents;
+}
 
 @media (max-width: 900px) {
   .classroom-header {
