@@ -385,5 +385,96 @@
     "parameters": [],
     "expect": "reject",
     "code": "UNDECLARED_PARAMETER"
+  },
+  {
+    "expr": "0.00001",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "0.00001",
+    "rawNumerals": [
+      "0.00001"
+    ]
+  },
+  {
+    "expr": "0.000001",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "0.000001",
+    "rawNumerals": [
+      "0.000001"
+    ]
+  },
+  {
+    "expr": "0.0000001",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "1e-7",
+    "rawNumerals": [
+      "0.0000001"
+    ]
+  },
+  {
+    "expr": "0.00000001",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "1e-8",
+    "rawNumerals": [
+      "0.00000001"
+    ]
+  },
+  {
+    "expr": "0.10000000000000001",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "0.1",
+    "rawNumerals": [
+      "0.10000000000000001"
+    ]
+  },
+  {
+    "expr": "1.000E-05+1e-8",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(+ 0.00001 1e-8)",
+    "rawNumerals": [
+      "1.000E-05",
+      "1e-8"
+    ]
+  },
+  {
+    "expr": "-0.0000000100",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "(- 1e-8)",
+    "rawNumerals": [
+      "0.0000000100"
+    ]
+  },
+  {
+    "expr": "0.0000009999999999999",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "9.999999999999e-7",
+    "rawNumerals": [
+      "0.0000009999999999999"
+    ]
+  },
+  {
+    "expr": "1e-400",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "0",
+    "rawNumerals": [
+      "1e-400"
+    ]
+  },
+  {
+    "expr": "5e-324",
+    "parameters": [],
+    "expect": "accept",
+    "sexpr": "5e-324",
+    "rawNumerals": [
+      "5e-324"
+    ]
   }
 ]

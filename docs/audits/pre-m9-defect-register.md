@@ -468,3 +468,8 @@ Audit baseline: `e7202b74a4ce49f428aee70e546db7eee83ec3f5`. See the [focused har
 | PM9-05 | Medium | Completed Create/Join cannot navigate after the user leaves the form; legitimately created rooms remain available. |
 | PM9-06 | Medium, harness | Managed WebKit launch/setup and browser-close failures now clean up the runner's owned services rather than leaving listeners. |
 | PM9-07 | Acceptance blocker | Installed Safari with real trackpad and owner visual approval still unverified; managed WebKit is not a substitute. Consider readiness with latest exact hosted CI, intended ingress/HTTPS/SMTP, and the prior room-capacity policy. |
+
+
+## Addendum · 2026-12-22 repair candidate
+
+The eleven newly reported issues A1–A11 (distinct from the historical A-01–A-15 labels) are individually mapped to source changes and regression checks in the [final repair audit](closure/m8-r8-final-gate.md). Previous findings and evidence remain historical. Pending exact-candidate hosted production ingress and real owner Safari/trackpad acceptance must not be inferred from earlier runs or managed WebKit.

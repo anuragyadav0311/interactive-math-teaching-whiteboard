@@ -669,3 +669,7 @@ narrow the interval instead of relying on a misleading value. See
 ### Point tangents and derivative curves
 
 Both Cartesian orientations require a finite value on the original curve and an interior, two-sided neighbourhood. Tangent lines are shown only when independent scales support the candidate slope. A supported symbolic expression supplies the value when it agrees with the local evidence. Other derivatives are numerical estimates, not proofs. A finite corner can keep its point marker without a tangent line. A hole has neither. The derivative-curve tool uses the same domain checks; it does not extend the derivative onto the forbidden side of a logarithm or across a restriction endpoint.
+
+### Numeric canonicalization and original input
+
+Graph evaluation uses binary64, not exact decimal algebra. Accepted numerals in the shared TypeScript/Python S-expression have the same canonical text (for example `0.00001` and `1e-8`). Original input is kept separately as `source`; exact decimal token spellings are also available before conversion as `numeralLexemes` / `numeral_lexemes`. The tokenizer normalizes keyboard typography: in `x²` the source contains the original superscript, while the normalized numeral token is `2`. `0.1` and `0.10000000000000001` can share a binary64 result without having identical source. Future exact mathematics should consult the original validated input, not reconstruct decimals from a plotted float. No stored graph expression or evaluation rule is migrated.

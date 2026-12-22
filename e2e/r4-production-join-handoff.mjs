@@ -53,6 +53,7 @@ try {
   }
   await apiRequest(stack.apiUrl,'PATCH','/rooms/'+room.id+'/members/'+w.user.id+'/permissions',{token:h.access_token,body:{can_write:true}})
   const host=await page(h),writer=await page(w);await ready(host);await ready(writer)
+  const hostTab2=await page(h);await ready(hostTab2)
   const path=n=>join(stack.runDir,n)
   for(const [index,kind] of ['BOARD_SNAPSHOT','HAND_STATE'].entries()){
     for(const file of ['arm','claimed','arrived','release'])if(existsSync(path(file)))unlinkSync(path(file))
@@ -78,18 +79,18 @@ try {
     await until(async()=>(await ids(viewer)).join()===expected.join(),'viewer rendered unsignalled graph')
     // No subsequent gesture, no refresh, no client request for a second snapshot.
     await sleep(850)
-    for(const tab of [host,writer,viewer])assert.deepEqual(await ids(tab),expected)
+    for(const tab of [host,hostTab2,writer,viewer])assert.deepEqual(await ids(tab),expected)
     const found=viewer.frames.filter(f=>f.type==='GRAPH_CREATED'&&f.payload.graph.id===accepted.graph.id)
     assert.equal(found.length,1);assert.deepEqual(found[0].payload,accepted)
     assert.equal(viewer.frames.filter(f=>f.type==='BOARD_SNAPSHOT').length,1)
     assert.deepEqual(receipt.payload.onlineUserIds.sort(),[h.user.id,w.user.id,v.user.id].sort())
     assert.equal(host.frames.some(f=>f.payload?.joinReady?.lease===receipt.payload.joinReady.lease),false)
-    console.log('PASS '+kind+'; three rendered boards agree after 850ms silence; graph '+accepted.graph.id+
+    console.log('PASS '+kind+'; four rendered boards (including second host tab) agree after 850ms silence; graph '+accepted.graph.id+
       ', graph record revision '+accepted.graph.meta.revision+', collection '+accepted.graphRevision+
       ', native '+receipt.payload.joinReady.recovery.revisions.elements+'; writer UI-to-host while blocked '+elapsed+'ms')
     await viewer.p.close()
     await until(()=>host.frames.slice(offset).some(f=>f.type==='LEAVE_ROOM'&&f.senderId===v.user.id),'viewer disconnected after case '+index)
   }
-  assert.deepEqual(errors,[]);console.log('PASS normal host, writer and viewer; zero page exceptions')
+  assert.deepEqual(errors,[]);console.log('PASS normal host, second host tab, writer and viewer; zero page exceptions')
 }catch(e){console.error(e);process.exitCode=1}
 finally{clearTimeout(timer);await stop()}

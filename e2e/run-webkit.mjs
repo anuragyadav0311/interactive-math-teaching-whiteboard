@@ -17,6 +17,7 @@
 import { createRequire } from 'node:module'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runGraphInspectorFocus } from './s9-graph-chrome.mjs'
 import { Stack, apiRequest } from './lib/stack.mjs'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -249,6 +250,9 @@ async function main() {
     }))
     report.check('the landing page does not scroll sideways at 390px', overflow.width <= overflow.viewport + 1, `${overflow.width}px`)
     await phone.close()
+
+    await runGraphInspectorFocus({stack,browser})
+    report.check('managed WebKit returns inspector focus and scrolls a real overflowing graph result', true)
 
     report.check('no uncaught script error during the WebKit pass', errors.length === 0, errors[0] ?? '')
   } finally {

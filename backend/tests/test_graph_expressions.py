@@ -37,10 +37,22 @@ def test_corpus_matches_the_contract(case: dict) -> None:
     if case["expect"] == "accept":
         parsed = _parse(case["expr"], case["parameters"])
         assert parsed.sexpr == case["sexpr"]
+        if "rawNumerals" in case:
+            assert parsed.source == case["expr"]
+            assert list(parsed.numeral_lexemes) == case["rawNumerals"]
     else:
         with pytest.raises(ExpressionError) as caught:
             _parse(case["expr"], case["parameters"])
         assert caught.value.error.code == case["code"]
+
+
+def test_raw_evidence_and_binary64_rendering_remain_distinct() -> None:
+    first = _parse("0.1*x²")
+    longer = _parse("0.10000000000000001*x²")
+    assert first.ast == longer.ast
+    assert first.sexpr == longer.sexpr
+    assert longer.source == "0.10000000000000001*x²"
+    assert longer.numeral_lexemes == ("0.10000000000000001", "2")
 
 
 def test_the_corpus_covers_every_documented_error_code() -> None:

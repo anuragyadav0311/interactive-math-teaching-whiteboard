@@ -131,7 +131,10 @@ jobs:
         run: npx vitest run --config ../docs/audits/diagnostics/vitest.audit.config.ts
 
       - name: Mathematical regression probes (real modules, no fixtures)
-        run: node docs/audits/m8-math-regressions.mjs
+        run: |
+          node docs/audits/m8-math-regressions.mjs
+          node docs/audits/m8-r6-numerical-controls.mjs
+          node docs/audits/m8-r7-tangent-controls.mjs
 
       - name: Type-check and production build
         working-directory: frontend
@@ -190,7 +193,7 @@ jobs:
     name: Production browser (FastAPI-served bundle)
     # Match the browser job image so the Poppler package source is known-good.
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -221,6 +224,17 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: node e2e/s8-production.mjs
+
+      - name: Install the lockfile-selected managed WebKit
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/inkplot-playwright
+        run: npx --no-install playwright install --with-deps webkit
+      - name: Verify the production preview in managed WebKit (not physical Safari)
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/inkplot-playwright
+          M8_E2E_FRONTEND: preview
+        run: node e2e/run-webkit.mjs
 
   production-proxy:
     name: Production proxy (Nginx, FastAPI, PostgreSQL)

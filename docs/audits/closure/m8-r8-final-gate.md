@@ -1,0 +1,29 @@
+# Final M8 repair audit · 2026-12-22
+
+The candidate is the clean repair branch integrating R0–R8 on top of `9d928a1ff131184db4d90390950d403b66ffb09c`. Read the exact tested SHA and full command/exit receipts in the indexed owner transcript, not a floating branch name. Historical evidence for a parent commit is not evidence for its child.
+
+| December audit item (not the historical A-series) | Disposition and independent regression |
+| --- | --- |
+| A1/A2, missed stored fields and Undo during save | R1: typed canonical persisted projection, queued/reverted/in-flight writes including room/auth epoch; mounted timers, durable API, two browsers. |
+| A3/A7, mixed-generation restoration, local drafts, notes and files | R2: coherent revision/lease, exact private draft handling, retained notes, fresh file readback; restart/leave/end browser and data checks. |
+| A4, stale 2D graph edits | R3: three-way persisted field/ID merge, same-field conflict and revision-aware history; held normal peer operations, stored state and restart. |
+| A5, snapshot/live gap | R4: bounded per-connection pending events, serialized snapshot/hand state, ordered drain; ordinary edits under both barriers without a second mutation. R8 also observes the quiet interval from a second host tab. |
+| A6, transaction attribution | R5: frozen write receipt and atomic End conditional on saved revision; two DB sessions, actual delayed HTTP and conflicting autosave. |
+| A8/A9, integrals/area/intersections | R6: independent signed and absolute estimates, conservative root evidence and shared work ceiling; seeded cases, actual geometry/UI/PDF; an estimate or unresolved is not a symbolic guarantee. |
+| A10, smooth/not-smooth tangent decisions | R7: independent scales/directions and one-sided slopes, affine invariance within numerical range; reject unsupported planes/markers, never claim arbitrary finite sampling proves smoothness. |
+| A11, cross-runtime decimal spellings/raw evidence | R8: shared corpus on both actual parsers; exact canonical S-expression required on accepted cases; original source and pre-conversion token spellings separately retained. No change to saved graph inputs or binary64 evaluation. |
+
+The historical H-01–15/A-01–15/B-01–24/C-01–20 dispositions remain in the [S9 trace](m8-s9-final-acceptance.md), [independent follow-up](m8-s9-ultra-audit.md) and [register](../pre-m9-defect-register.md). Corrections to those findings are in individual S9 repair reports, not retroactive changes to original evidence. The synchronous join, graph conflict, autosave and numerical counterexamples above supersede earlier green checks for those precise behaviors. Actual Safari and a physical trackpad remain distinct from any synthetic browser evidence. Existing limits including resource/participant budgets, single-instance collaboration backend and release operations still apply.
+
+### What the gate actually runs
+
+The development Chromium runner, compiled FastAPI production Chromium job and distinct production Compose/Nginx/TLS job remain separate. The compiled gate now calls scene-commit convergence, graph chrome (including inspector keyboard focus) and marks/math. The same existing CI job also runs managed WebKit with the lockfile-selected browser and a real inspector focus transfer. SQLite, Postgres 16, npm ci/lint/unit/diagnostics/TS/build, independent 23-check math plus R6/R7 suites, Docker startup, PDF and dependency review are not replaced by shell-page checks. Individual repaired scenarios are also replayed on the final local application; external results must name their commit and the distinction between whole run/retry. A host's T7 local verification does not equal a hosted Ubuntu or Docker receipt.
+
+### Acceptance
+
+- **M9 design: GO for offline planning only.** Scope and invariants may be reviewed; no application changes or paid infrastructure.
+- **M9 production implementation: HOLD** until exact repaired base is fully accepted; no AI branch starts as part of this audit.
+- **Private trial: HOLD for a real class**; isolated owner acceptance with disposable data is appropriate. Physical native Safari/trackpad and exact integration receipts remain release gates. Follow [the owner rehearsal](m8-r8-safari.md).
+- **Public launch: HOLD**; private evidence is not an external deployment, authentication/TLS configuration sign-off, operational restoration rehearsal or general capacity guarantee.
+
+The owner requested M8 remain on main only after final acceptance and M9 only on its own local branch based on that verified M8. No history rewrite, merge to main, public push, external provider, or automatic promotion is part of this gate.

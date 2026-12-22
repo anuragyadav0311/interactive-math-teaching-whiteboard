@@ -104,6 +104,9 @@ export interface ParsedExpression {
   nodeCount: number
   depth: number
   normalised: string
+  /** Original input and exact numeral tokens before binary64 conversion. */
+  source: string
+  numeralLexemes: readonly string[]
   /** The variable names this parse was allowed to use, in declaration order. */
   variables: readonly string[]
 }
@@ -234,7 +237,7 @@ function tokenize(text: string): Token[] {
 }
 
 function formatNumber(value: number): string {
-  if (Number.isInteger(value) && Math.abs(value) < 1e15) return String(value)
+  // Canonical display/transport text for the bounded binary64 AST, not exact decimal evidence.
   return String(value)
 }
 
@@ -536,7 +539,8 @@ export function parseExpression(
   }
 
   const variables = options.variables ?? DEFAULT_VARIABLES
-  const parser = new Parser(tokenize(text), new Set(parameters), new Set(variables))
+  const tokens = tokenize(text)
+  const parser = new Parser(tokens, new Set(parameters), new Set(variables))
   const ast = parser.parse()
   return {
     ast,
@@ -544,6 +548,8 @@ export function parseExpression(
     nodeCount: parser.nodeCount,
     depth: parser.depth,
     normalised: text,
+    source: raw,
+    numeralLexemes: tokens.filter(token => token.k === 'num').map(token => token.v),
     variables,
   }
 }

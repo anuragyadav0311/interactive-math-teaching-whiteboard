@@ -49,6 +49,8 @@ class ParsedExpression:
     depth: int
     normalised: str
     variables: tuple[str, ...] = DEFAULT_VARIABLES
+    source: str = ""
+    numeral_lexemes: tuple[str, ...] = ()
 
 
 def _fail(code: str, message: str, position: int | None = None, length: int | None = None) -> None:
@@ -133,9 +135,20 @@ def _tokenize(text: str) -> list[_Token]:
 
 def _format_number(value: float) -> str:
     """Canonical text for a literal, so two languages agree on the S-expression."""
-    if value == int(value) and abs(value) < 1e15:
+    # ECMAScript's shortest round-trippable binary64 spelling. All literals
+    # are already finite and bounded. Only presentation changes, never the AST.
+    if value < 0:
+        return "-" + _format_number(-value)
+    if float(value).is_integer():
         return str(int(value))
-    return repr(value)
+    shortest = repr(value)
+    if "e" not in shortest:
+        return shortest
+    mantissa, exponent_text = shortest.split("e")
+    exponent = int(exponent_text)
+    if -6 <= exponent < 0:
+        return "0." + "0" * (-exponent - 1) + mantissa.replace(".", "")
+    return f"{mantissa}e{exponent:+d}"
 
 
 class _Parser:
@@ -459,5 +472,7 @@ def parse_expression(
         node_count=parser._nodes,
         depth=parser._max_depth,
         normalised=text,
+        source=raw,
+        numeral_lexemes=tuple(token.value for token in tokens if token.kind == "num"),
         variables=variables,
     )

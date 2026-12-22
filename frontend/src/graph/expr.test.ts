@@ -22,6 +22,7 @@ const corpus = JSON.parse(
   parameters: string[]
   expect: 'accept' | 'reject'
   sexpr?: string
+  rawNumerals?: readonly string[]
   code?: string
 }>
 
@@ -35,7 +36,12 @@ describe('shared corpus', () => {
 
     it(label, () => {
       if (testCase.expect === 'accept') {
-        expect(parse(testCase.expr, testCase.parameters).sexpr).toBe(testCase.sexpr)
+        const result = parse(testCase.expr, testCase.parameters)
+        expect(result.sexpr).toBe(testCase.sexpr)
+        if (testCase.rawNumerals) {
+          expect(result.source).toBe(testCase.expr)
+          expect(result.numeralLexemes).toEqual(testCase.rawNumerals)
+        }
         return
       }
       let caught: GraphError | null = null
@@ -49,6 +55,14 @@ describe('shared corpus', () => {
       expect(caught!.code).toBe(testCase.code)
     })
   }
+})
+
+it('retains exact source separately from normalized tokens and binary64 graph evaluation', () => {
+  const a = parse('0.1*x²'), b = parse('0.10000000000000001*x²')
+  expect(b.source).toBe('0.10000000000000001*x²')
+  expect(b.numeralLexemes).toEqual(['0.10000000000000001','2'])
+  expect(a.sexpr).toBe(b.sexpr)
+  expect(evaluate(a.ast, 2, {})).toBe(evaluate(b.ast, 2, {}))
 })
 
 describe('precedence', () => {

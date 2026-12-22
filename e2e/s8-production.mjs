@@ -5,6 +5,9 @@ import { readFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { eulerEquation, inspectEulerPdf, inspectRenderedEquation } from './lib/pdfRaster.mjs'
 import { Stack, apiRequest, FRONTEND_DIR, REPO_ROOT } from './lib/stack.mjs'
+import { runSceneCommitConvergence } from './s9-scene-commit-convergence.mjs'
+import { runGraphChrome } from './s9-graph-chrome.mjs'
+import { runMarksMath } from './s9-marks-math.mjs'
 import { checkBrandFavicon } from './s9-brand-mark.mjs'
 import { runBoardMenuOverlap } from './s9-board-menu.mjs'
 import { runWorkspaceRail } from './s9-workspace-rail.mjs'
@@ -453,6 +456,10 @@ try {
   await runGraphHighlighter({ stack, browser, evidence:evidence && join(evidence,'graph-highlighter') })
   await runWhiteGraphInk({ stack, browser, evidence:evidence && join(evidence,'graph-ink') })
   await runDrawingDelivery({ stack, browser })
+  // Reuse the same built stack/browser serially. Graph chrome also exercises the inspector focus handoff.
+  await runSceneCommitConvergence({stack, browser, label:'production Chromium'})
+  await runGraphChrome({stack, browser, evidence:evidence && join(evidence,'graph-chrome')})
+  await runMarksMath({stack, browser, evidence:evidence && join(evidence,'marks-math')})
 } finally {
   clearTimeout(watchdog)
   await browser?.close()

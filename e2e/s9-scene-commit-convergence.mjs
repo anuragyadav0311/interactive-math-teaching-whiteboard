@@ -256,7 +256,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   try{
     await stack.start({frontendMode:'fastapi'})
     browser=label==='WebKit'?await webkit.launch({headless:true}):await chromium.launch({
-      channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader'],
+      executablePath:process.env.CHROME_PATH||undefined,channel:process.env.CHROME_PATH?undefined:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader'],
     })
     await runSceneCommitConvergence({stack,browser,label})
   }finally{await browser?.close();await stack.stop()}
