@@ -27,7 +27,6 @@ import {
   markLessonSaved,
   markLessonSaving,
   shouldIgnoreSnapshot,
-  shouldQueueSave,
   type LessonSaveState,
 } from './lessonPersistence.ts'
 
@@ -140,6 +139,9 @@ export interface LessonSync {
 }
 
 interface SaveSnapshot {
+  epoch: number
+  room: string
+  imageRetry?: boolean
   force?: boolean
   scene: LessonScene
   signature: string
@@ -184,12 +186,17 @@ export function useLessonSync({
   const lastSignatureRef = useRef<string | null>(null)
   /** Signature already queued for autosave, to keep notifications idempotent. */
   const scheduledSignatureRef = useRef<string | null>(null)
+  const queuedForceRef = useRef(false)
   const loadStatusRef = useRef<LessonLoadStatus>('idle')
   const restoreGuardUntilRef = useRef(0)
   const enabledRef = useRef(enabled)
   const roomCodeRef = useRef(roomCode)
   const draftOwnerIdRef = useRef(draftOwnerId)
-  const lastSaveConfirmedRef = useRef(false)
+  // Separate facts: the last durable receipt, the one request on the wire,
+  // latest queued intent, and the content whose attempt failed.
+  const durableStateRef = useRef(initialLessonSaveState())
+  const inFlightRef = useRef<SaveSnapshot | null>(null)
+  const failedSignatureRef = useRef<string | null>(null)
   const disposedRef = useRef(false)
   /** Bumped whenever the stored copy changes hands: room switch, reload, unmount. */
   const saveEpochRef = useRef(0)
@@ -234,11 +241,11 @@ export function useLessonSync({
 
   const updateState = useCallback(
     (updater: (previous: LessonSaveState) => LessonSaveState) => {
-      setState((previous) => {
-        const next = updater(previous)
-        stateRef.current = next
-        return next
-      })
+      const next = updater(stateRef.current)
+      if (next === stateRef.current) return
+      stateRef.current = next
+      if (['loaded', 'saved', 'incomplete', 'idle'].includes(next.status)) durableStateRef.current = next
+      setState(next)
     },
     [],
   )
@@ -264,12 +271,27 @@ export function useLessonSync({
     }
   }, [autosave])
 
+  const enqueue = useCallback((scene: LessonScene, signature: string, force = false, imageRetry = false) => {
+    const room = roomCodeRef.current
+    if (!room) return
+    scheduledSignatureRef.current = signature
+    queuedForceRef.current = force
+    autosave.schedule({ scene, signature, force, imageRetry, room, epoch: saveEpochRef.current })
+  }, [autosave])
+
   performSaveRef.current = async (snapshot, force) => {
     const code = roomCodeRef.current
-    if (!code || !enabledRef.current || disposedRef.current) return
-    if (!force && snapshot.signature === lastSignatureRef.current) return
+    if (!code || code !== snapshot.room || snapshot.epoch !== saveEpochRef.current ||
+      !enabledRef.current || disposedRef.current) return
+    scheduledSignatureRef.current = null
+    queuedForceRef.current = false
+    if (!force && snapshot.signature === lastSignatureRef.current) {
+      updateState(() => durableStateRef.current)
+      return
+    }
     const epoch = saveEpochRef.current
-
+    inFlightRef.current = snapshot
+    failedSignatureRef.current = null
     updateState(markLessonSaving)
     try {
       const saved = await saveRoomLesson(
@@ -297,13 +319,19 @@ export function useLessonSync({
       }
       baseRevisionRef.current = saved.revision
       lastSignatureRef.current = snapshot.signature
+      durableStateRef.current = markLessonSaved(stateRef.current, saved.revision, saved.updatedAt, saved.missingFileIds)
       if (disposition === 'still-pending') {
         // The room holds what was sent, but the board moved on while the request
         // was in flight. Labeling that "Saved" would tell the author their newer
         // work is stored when it is not; the queued save still has to run.
-        updateState(markLessonPending)
+        const latest = getSceneRef.current()
+        enqueue(latest, signatureOfRef.current(latest))
+        updateState(() => markLessonPending(durableStateRef.current))
         return
       }
+      // A→B→C→B: the B receipt already covers the latest B; stale C must not run.
+      autosave.cancel()
+      scheduledSignatureRef.current = null
       if (saved.missingFileIds.length > 0) {
         // The manifest is stored, but referenced image bytes are not: never
         // label this Saved. Ask for the bytes, then write the manifest again so
@@ -317,7 +345,7 @@ export function useLessonSync({
           ),
         )
         const uploader = onMissingFilesRef.current
-        if (!uploader) return
+        if (!uploader || snapshot.imageRetry) return
         const uploaded = await uploader(saved.missingFileIds).catch(() => false)
         if (
           !uploaded ||
@@ -328,11 +356,7 @@ export function useLessonSync({
           return
         }
         const scene = getSceneRef.current()
-        autosave.schedule({
-          scene,
-          signature: signatureOfRef.current(scene),
-          force: true,
-        })
+        enqueue(scene, signatureOfRef.current(scene), true, true)
         return
       }
       updateState((previous) =>
@@ -340,11 +364,15 @@ export function useLessonSync({
       )
       const owner = draftOwnerIdRef.current
       if (owner) clearRecoveryDraft(owner, code)
-      lastSaveConfirmedRef.current = true
     } catch (error) {
       if (disposedRef.current || roomCodeRef.current !== code || saveEpochRef.current !== epoch) return
-      lastSaveConfirmedRef.current = false
-      if (error instanceof SessionChangedError) return
+      failedSignatureRef.current = snapshot.signature
+      if (error instanceof SessionChangedError) {
+        autosave.cancel()
+        scheduledSignatureRef.current = null
+        updateState(previous => markLessonFailed(previous, 'Your sign-in changed. The save was not confirmed.'))
+        return
+      }
       persistDraftFor(draftOwnerIdRef.current, code)
       if (isLessonConflict(error)) {
         // Retrying the same payload can only produce another 409. Stop the
@@ -355,7 +383,53 @@ export function useLessonSync({
         )
         return
       }
+      // A lost response cannot distinguish a rejected write from a committed
+      // one. Re-read once; never retry a failed signature on a timer and never
+      // adopt a competing writer's revision as permission to overwrite it.
+      const previousConfirmed = lastSignatureRef.current
+      try {
+        const record = await fetchRoomLesson(code)
+        if (disposedRef.current || roomCodeRef.current !== code || saveEpochRef.current !== epoch) return
+        if (record) {
+          const verified = signatureOfRef.current(record)
+          const currentScene = getSceneRef.current()
+          const current = signatureOfRef.current(currentScene)
+          if (verified !== current && verified !== previousConfirmed && verified !== snapshot.signature) {
+            autosave.cancel()
+            scheduledSignatureRef.current = null
+            updateState(previous => markLessonConflict(previous, record.revision,
+              'Another client changed the saved board. Reload it or explicitly keep your version.'))
+            return
+          }
+          baseRevisionRef.current = record.revision
+          lastSignatureRef.current = verified
+          durableStateRef.current = markLessonSaved(stateRef.current, record.revision, record.updatedAt, record.missingFileIds)
+          if (current === verified) {
+            autosave.cancel()
+            scheduledSignatureRef.current = null
+            updateState(() => durableStateRef.current)
+          } else if (current !== snapshot.signature) {
+            enqueue(currentScene, current)
+            updateState(() => markLessonPending(durableStateRef.current))
+          } else {
+            autosave.cancel()
+            scheduledSignatureRef.current = null
+            updateState(previous => markLessonFailed(previous, describeError(error)))
+          }
+          return
+        }
+      } catch {
+        if (disposedRef.current || roomCodeRef.current !== code || saveEpochRef.current !== epoch) return
+      }
+      // Even the read failed (or no record exists). Preserve the draft and
+      // require a deliberate retry. Do not infer that historic A is still safe.
+      lastSignatureRef.current = null
+      autosave.cancel()
+      scheduledSignatureRef.current = null
+      failedSignatureRef.current = signatureOfRef.current(getSceneRef.current())
       updateState((previous) => markLessonFailed(previous, describeError(error)))
+    } finally {
+      if (inFlightRef.current === snapshot) inFlightRef.current = null
     }
   }
 
@@ -363,6 +437,10 @@ export function useLessonSync({
   useEffect(() => {
     // Any save still in flight belongs to the previous room or stored copy.
     saveEpochRef.current += 1
+    inFlightRef.current = null
+    failedSignatureRef.current = null
+    autosave.cancel()
+    durableStateRef.current = initialLessonSaveState()
     if (!enabled || !roomCode) {
       loadStatusRef.current = 'idle'
       setLoadStatus('idle')
@@ -415,10 +493,7 @@ export function useLessonSync({
             }
             onRestoreRef.current(draft.scene, recovered)
             updateState(markLessonPending)
-            autosave.schedule({
-              scene: draft.scene,
-              signature: signatureOfRef.current(draft.scene),
-            })
+            enqueue(draft.scene, signatureOfRef.current(draft.scene))
             onNoticeRef.current?.('Recovered unsaved changes kept in this browser.')
             loadStatusRef.current = 'ready'
             setLoadStatus('ready')
@@ -431,10 +506,7 @@ export function useLessonSync({
             // that content until someone happened to edit again, so queue the
             // write instead and let the status show it is unsaved.
             updateState(markLessonPending)
-            autosave.schedule({
-              scene: liveScene,
-              signature: signatureOfRef.current(liveScene),
-            })
+            enqueue(liveScene, signatureOfRef.current(liveScene))
           } else {
             lastSignatureRef.current = signatureOfRef.current(liveScene)
           }
@@ -546,7 +618,7 @@ export function useLessonSync({
         if (hasLiveContentRef.current() && liveSignature !== lessonSignature) {
           lastSignatureRef.current = lessonSignature
           updateState(markLessonPending)
-          autosave.schedule({ scene: liveScene, signature: liveSignature })
+          enqueue(liveScene, liveSignature)
         } else {
           lastSignatureRef.current = liveSignature
         }
@@ -564,7 +636,7 @@ export function useLessonSync({
     return () => {
       active = false
     }
-  }, [autosave, enabled, roomCode, reloadToken, updateState])
+  }, [autosave, enabled, roomCode, reloadToken, updateState, enqueue])
 
   const notifyChange = useCallback(() => {
     if (!enabledRef.current || !roomCodeRef.current) return
@@ -575,23 +647,37 @@ export function useLessonSync({
 
     const scene = getSceneRef.current()
     const signature = signatureOfRef.current(scene)
-    if (
-      !shouldQueueSave({
-        signature,
-        lastSavedSignature: lastSignatureRef.current,
-        queuedSignature: scheduledSignatureRef.current,
-      })
-    ) {
+    const flight = inFlightRef.current
+    if (queuedForceRef.current && signature === scheduledSignatureRef.current) return
+    if (flight?.room === roomCodeRef.current && flight.epoch === saveEpochRef.current && signature === flight.signature) {
+      if (scheduledSignatureRef.current !== null) {
+        autosave.cancel()
+        scheduledSignatureRef.current = null
+        updateState(markLessonSaving)
+      }
       return
     }
-    scheduledSignatureRef.current = signature
+    if (!flight && signature === lastSignatureRef.current) {
+      // Undo before debounce should leave the *existing* confirmed outcome.
+      if (scheduledSignatureRef.current !== null || stateRef.current.status === 'pending') {
+        autosave.cancel()
+        scheduledSignatureRef.current = null
+        updateState(() => durableStateRef.current)
+      }
+      return
+    }
+    if (signature === scheduledSignatureRef.current ||
+        (failedSignatureRef.current === signature && stateRef.current.status === 'failed')) return
+    failedSignatureRef.current = null
+    enqueue(scene, signature)
     updateState(markLessonPending)
-    autosave.schedule({ scene, signature })
-  }, [autosave, updateState])
+  }, [autosave, enqueue, updateState])
 
   const acceptDurableClear = useCallback((revision: number) => {
     if (!enabledRef.current || !roomCodeRef.current) return
     saveEpochRef.current += 1
+    inFlightRef.current = null
+    failedSignatureRef.current = null
     autosave.cancel()
     baseRevisionRef.current = revision
     lastSignatureRef.current = signatureOfRef.current(getSceneRef.current())
@@ -603,13 +689,22 @@ export function useLessonSync({
     setLoadError('')
   }, [autosave, updateState])
 
-  const saveNow = useCallback(async () => {
+  const forceLatest = useCallback(async (overwrite = false) => {
+    if (!enabledRef.current || !roomCodeRef.current || loadStatusRef.current !== 'ready' ||
+      (!overwrite && stateRef.current.status === 'conflict')) return false
+    const epoch = saveEpochRef.current
+    const code = roomCodeRef.current
     const scene = getSceneRef.current()
-    lastSaveConfirmedRef.current = false
-    autosave.schedule({ scene, signature: signatureOfRef.current(scene), force: true })
+    const signature = signatureOfRef.current(scene)
+    const flight = inFlightRef.current
+    if (flight?.signature === signature) notifyChange()
+    else enqueue(scene, signature, true)
     await autosave.flush()
-    return lastSaveConfirmedRef.current
-  }, [autosave])
+    return epoch === saveEpochRef.current && code === roomCodeRef.current &&
+      stateRef.current.status === 'saved' &&
+      lastSignatureRef.current === signatureOfRef.current(getSceneRef.current())
+  }, [autosave, enqueue, notifyChange])
+  const saveNow = useCallback(() => forceLatest(), [forceLatest])
 
   const reloadSaved = useCallback(async () => {
     const code = roomCodeRef.current
@@ -636,6 +731,8 @@ export function useLessonSync({
       return
     }
     saveEpochRef.current += 1
+    inFlightRef.current = null
+    failedSignatureRef.current = null
     const scene: LessonScene = {
       elements: lesson.elements,
       equations: lesson.equations,
@@ -659,13 +756,19 @@ export function useLessonSync({
     if (revision === null || revision < 0) return
     // Adopt the revision the server reported, then write this board over it.
     baseRevisionRef.current = revision
-    await saveNow()
-  }, [saveNow])
+    await forceLatest(true)
+  }, [forceLatest])
 
   const flush = useCallback(async (): Promise<LessonSaveState> => {
+    const epoch = saveEpochRef.current
+    if (enabledRef.current && loadStatusRef.current !== 'ready') {
+      return markLessonFailed(stateRef.current, 'The saved board has not finished loading.')
+    }
+    notifyChange()
     await autosave.flush()
+    if (epoch !== saveEpochRef.current) return markLessonFailed(initialLessonSaveState(), 'The active room changed.')
     return stateRef.current
-  }, [autosave])
+  }, [autosave, notifyChange])
 
   const flushForExit = useCallback(() => {
     const code = roomCodeRef.current
@@ -674,6 +777,13 @@ export function useLessonSync({
     if (stateRef.current.status === 'conflict') return
     const scene = getSceneRef.current()
     const signature = signatureOfRef.current(scene)
+    if (inFlightRef.current) {
+      // A save is already using the current base revision. A concurrent
+      // keepalive could race it, even if the user has returned to A. Preserve
+      // the newest local intent; the running writer serializes it if still live.
+      persistDraftFor(draftOwnerIdRef.current, code)
+      return
+    }
     if (signature === lastSignatureRef.current) return
 
     // Keep a bounded owner+room draft in case the unload request never lands.

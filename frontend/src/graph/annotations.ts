@@ -1,3 +1,4 @@
+import { markIdentity, ordered } from '../store/lessonIdentity.ts'
 /**
  * Graph annotations — the model, the coordinate transforms and the geometry.
  *
@@ -420,16 +421,9 @@ export function removeAnnotationsForGraph<T extends AnyGraphAnnotation>(
   return annotations.filter((annotation) => annotation.graphId !== graphId)
 }
 
-/** Revisioned content key for autosave. Legacy rows keep their endpoint signature. */
+/** All durable marks and their points, in order; server acknowledgements are not edits. */
 export function annotationSignature(annotations: readonly AnyGraphAnnotation[]): string {
-  return annotations
-    .map((annotation) => {
-      if (annotation.revision !== undefined) return `${annotation.id}:${annotation.revision}`
-      const first = annotation.points[0]
-      const last = annotation.points[annotation.points.length - 1]
-      return `${annotation.id}:${annotation.graphId}:${annotation.kind}:${annotation.color}:${annotation.width}:${annotation.points.length}:${first?.join(',') ?? ''}:${last?.join(',') ?? ''}:${annotation.text ?? ''}`
-    })
-    .join(';')
+  return ordered(annotations.map(markIdentity))
 }
 
 /** Is this view usable for annotation geometry? */

@@ -1,3 +1,4 @@
+import { canonicalData, ordered } from './lessonIdentity.ts'
 import type { EquationObject } from '../types/board.ts'
 import type { AnyGraphSpec, AnyGraphAnnotation } from '../types/graph.ts'
 import { graphSignature } from './graphs.ts'
@@ -331,10 +332,11 @@ export function decideLessonRestore(input: {
 }
 
 /**
- * Content identity of a board for "did anything change since the last save?".
+ * Compatibility helper for callers with an existing native scene version.
  *
  * `sceneVersion` comes from Excalidraw (the caller computes it), equations and
- * annotations are small enough to serialise directly. This is a change detector,
+ * annotations use the shared canonical projection. The live board uses the full,
+ * cached native projection in createLessonIdentity. This is a change detector,
  * not an ordering mechanism — the server's `revision` orders saves.
  */
 export function sceneSignature(
@@ -343,13 +345,7 @@ export function sceneSignature(
   graphs: readonly AnyGraphSpec[] = [],
   annotations: readonly AnyGraphAnnotation[] = [],
 ): string {
-  const equationKey = equations
-    .map(
-      (equation) =>
-        `${equation.id}:${equation.latex}:${equation.x}:${equation.y}:${equation.scale}:${equation.rotation}`,
-    )
-    .join(';')
-  return `${sceneVersion}|${equationKey}|${graphSignature(graphs)}|${annotationSignature(annotations)}`
+  return ordered([String(sceneVersion), canonicalData(equations), graphSignature(graphs), annotationSignature(annotations)])
 }
 
 /**

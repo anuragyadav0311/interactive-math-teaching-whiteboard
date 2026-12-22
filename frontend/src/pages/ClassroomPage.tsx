@@ -1,3 +1,4 @@
+import { createLessonIdentity } from '../store/lessonIdentity.ts'
 import { LASER_TTL_MS, type ScenePointer } from '../graph3d/annotations3d.ts'
 import { AnnotationHistory, type AnnotationOperation } from '../graph/annotationHistory.ts'
 import { useDrawingTools } from '../tools/useDrawingTools.ts'
@@ -44,7 +45,6 @@ import { InspectorDock, InspectorProvider } from '../components/Inspector/inspec
 import ExcalidrawWrapper from '../components/Whiteboard/ExcalidrawWrapper.tsx'
 import {
   WhiteboardSyncController,
-  sceneContentHash,
   sceneFingerprint,
   type SceneElements,
 } from '../components/Whiteboard/whiteboardSync.ts'
@@ -91,7 +91,6 @@ import {
   buildLessonPayload,
   canPersistLesson,
   lessonMatchesSavedCopy,
-  sceneSignature,
 } from '../store/lessonPersistence.ts'
 import { useLessonSync, type LessonScene } from '../store/useLessonSync.ts'
 import { roomHasRecoveryMath, type RecoveryMath } from '../store/recoveryMath.ts'
@@ -1194,6 +1193,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     [adoptAnnotations, publishAnnotations],
   )
 
+  const [signatureOfLesson] = useState(createLessonIdentity)
   const lessonSync = useLessonSync({
     roomCode: activeRoomCode,
     draftOwnerId: currentUser.id || null,
@@ -1207,13 +1207,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       graphs: graphsRef.current,
       graphAnnotations: graphAnnotationsRef.current,
     }),
-    signatureOf: (scene) =>
-      sceneSignature(
-        sceneContentHash(scene.elements),
-        scene.equations,
-        scene.graphs,
-        scene.graphAnnotations,
-      ),
+    signatureOf: signatureOfLesson,
     onRestore: handleRestoredLesson,
     onRestoreEquations: handleRestoredEquations,
     onRestoreGraphs: handleRestoredGraphs,
@@ -1323,6 +1317,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const handleConfirmEndSession = useCallback(async () => {
     if (!room) return
+    if (lessonSyncRef.current.loadStatus !== 'ready') {
+      throw endSessionFailure('The saved board has not finished loading. Keep the room open and retry.', false)
+    }
     try {
       await prepareEndBackendRoom(room.id)
     } catch (error) {
@@ -1332,6 +1329,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           : 'Could not start ending the session.',
         false,
       )
+    }
+    // This is an explicit Save and end / Retry action. Ordinary change
+    // notifications must not repeatedly retry a failed payload, but retrying
+    // here must issue an actual write and use the newly confirmed revision.
+    const sync = lessonSyncRef.current
+    if (sync.state.status === 'failed' || sync.state.status === 'incomplete') {
+      await sync.saveNow()
     }
     const outcome = await flushLesson()
     if (

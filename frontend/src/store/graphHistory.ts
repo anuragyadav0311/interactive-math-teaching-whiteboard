@@ -15,7 +15,8 @@
  * consistent. Nothing here touches React, the DOM or the network.
  */
 
-import { isGraphSpec, isScene3DSpec, type AnyGraphSpec } from '../types/graph.ts'
+import { graphIdentity } from './lessonIdentity.ts'
+import type { AnyGraphSpec } from '../types/graph.ts'
 
 export interface GraphHistoryEntry {
   graphId: string
@@ -179,40 +180,7 @@ function actionFor(
   }
 }
 
-// Server JSON equality does not depend on key insertion order. Preserve array
-// order (object and construction order are editable) and omit undefined keys
-// in the same way the wire encoder does.
-function sameJsonTree(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
-      a.every((item, index) => sameJsonTree(item, b[index]))
-  }
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
-  const left = a as Record<string, unknown>
-  const right = b as Record<string, unknown>
-  const keys = Object.keys(left).filter(key => left[key] !== undefined)
-  return keys.length === Object.keys(right).filter(key => right[key] !== undefined).length &&
-    keys.every(key => Object.hasOwn(right, key) && sameJsonTree(left[key], right[key]))
-}
-
-/**
- * Structural comparison of the parts an edit can change.
- *
- * `meta` is deliberately ignored: a save that only differs by revision or
- * timestamp is the same graph as far as the board, the server's no-op check and
- * the undo stack are concerned.
- */
+/** History and autosave compare the same content, not ACK metadata. */
 export function sameGraphContent(a: AnyGraphSpec | null, b: AnyGraphSpec | null): boolean {
-  if (a === null || b === null) return a === b
-  if (a.id !== b.id || a.schemaVersion !== b.schemaVersion || a.kind !== b.kind) return false
-  if (isGraphSpec(a) && isGraphSpec(b)) {
-    return JSON.stringify(a.definition) === JSON.stringify(b.definition) &&
-      JSON.stringify(a.placement) === JSON.stringify(b.placement) &&
-      JSON.stringify(a.view) === JSON.stringify(b.view)
-  }
-  if (isScene3DSpec(a) && isScene3DSpec(b)) {
-    return sameJsonTree(a.definition, b.definition) && sameJsonTree(a.placement, b.placement)
-  }
-  return true // An unsupported historical graph is not editable.
+  return a === b || (a !== null && b !== null && graphIdentity(a) === graphIdentity(b))
 }

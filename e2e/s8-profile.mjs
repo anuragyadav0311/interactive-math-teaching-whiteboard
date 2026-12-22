@@ -12,7 +12,8 @@ try{
   await page.close()
 }finally{await stack.stop()}
 async function profile() {
-  const { WhiteboardSyncController, sceneFingerprint } = await import('/src/components/Whiteboard/whiteboardSync.ts')
+  const { WhiteboardSyncController, sceneFingerprint, sceneContentHash } = await import('/src/components/Whiteboard/whiteboardSync.ts')
+  const { createLessonIdentity } = await import('/src/store/lessonIdentity.ts')
   const { createGraphSpec, createCurve } = await import('/src/graph/spec.ts')
   const { sampleGraph } = await import('/src/graph/sampler.ts')
   const { createDefaultScene3D } = await import('/src/graph3d/spec.ts')
@@ -42,10 +43,21 @@ const liveScan=stat(()=>assertEquals(sceneFingerprint(scene),fingerprint))
 const curves=createGraphSpec({curves:['x^2','sin(x)','cos(x)','x/2','sqrt(abs(x))','sin(8*x)'].map((s,i)=>createCurve(i,s))})
 const sampling=stat(()=>sampleGraph(curves,900),25)
 const spatial=createDefaultScene3D()
+const lessonIdentity=createLessonIdentity()
+const board={elements:scene,equations:[],graphs:[curves,spatial],graphAnnotations:[]}
+const start=performance.now();const baseline=lessonIdentity(board)
+const coldFullLessonMs=+(performance.now()-start).toFixed(2)
+const previousNativeOnly=stat(()=>sceneContentHash(scene))
+const unchangedCompleteLesson=stat(()=>assertEquals(lessonIdentity(board),baseline))
+let v=1
+const changedCompleteLesson=stat(()=>{
+  const edited=[...scene];edited[1]={...scene[1],x:++v,version:v}
+  if(lessonIdentity({...board,elements:edited})===baseline) throw Error('Missed a native edit')
+},25)
 const geometry=stat(()=>buildScene(spatial.definition),25)
 const strokes=Array.from({length:20},(_,i)=>({id:'fixt-'+i,strokes:Array.from({length:200},(_,j)=>({id:'s'+j,graphId:j%3===0?'graph':undefined}))}))
 const partition=()=>strokes.map(l=>l.strokes.filter(s=>!s.graphId))
 const overlayBefore=stat(partition,250)
 const projected=partition();const overlayUnchanged=stat(()=>projected,250)
-return {elements:scene.length,longStrokes:600,pointsPerStroke:150,rounds,acceptedBefore,acceptedAfter,liveScan,sampling,geometry,stableHighlightLayers:20,totalHighlights:4000,overlayBefore,overlayUnchanged}
+return {coldFullLessonMs,previousNativeOnly,unchangedCompleteLesson,changedCompleteLesson,elements:scene.length,longStrokes:600,pointsPerStroke:150,rounds,acceptedBefore,acceptedAfter,liveScan,sampling,geometry,stableHighlightLayers:20,totalHighlights:4000,overlayBefore,overlayUnchanged}
 }

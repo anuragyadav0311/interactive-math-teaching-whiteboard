@@ -1,3 +1,4 @@
+import { graphIdentity, ordered } from './lessonIdentity.ts'
 /**
  * Graph state transitions, kept pure so the rules can be tested without a socket.
  *
@@ -236,38 +237,7 @@ export function nextZIndex(graphs: readonly AnyGraphSpec[]): number {
  * mathematics.
  */
 export function graphSignature(graphs: readonly AnyGraphSpec[]): string {
-  return graphs
-    .map((graph) => {
-      if (isScene3DSpec(graph)) {
-        return JSON.stringify([graph.id, graph.kind, graph.schemaVersion, graph.definition, graph.placement])
-      }
-      if (!isGraphSpec(graph)) return `${graph.id}:opaque`
-      const curves = graph.definition.curves
-        .map(
-          (curve) =>
-            `${curve.id}:${curve.expression}:${curve.visible ? 1 : 0}:${curve.style.color}:${curve.style.dash}`,
-        )
-        .join(',')
-      const parameters = graph.definition.parameters
-        .map((parameter) => `${parameter.name}=${parameter.value}`)
-        .join(',')
-      // Mathematical constructions are part of the saved lesson: without them in
-      // the signature, adding, editing or hiding one left the lesson "Saved" and
-      // the change never reached the database.
-      const constructions = JSON.stringify(graph.definition.constructions ?? [])
-      const { x, y, width, height } = graph.placement
-      const { xMin, xMax, yMin, yMax, showAxes, showGrid } = graph.view
-      return [
-        graph.id,
-        curves,
-        parameters,
-        constructions,
-        `${graph.definition.domain.min}:${graph.definition.domain.max}`,
-        `${xMin}:${xMax}:${yMin}:${yMax}:${showAxes ? 1 : 0}:${showGrid ? 1 : 0}`,
-        `${x}:${y}:${width}:${height}`,
-      ].join('|')
-    })
-    .join(';')
+  return ordered(graphs.map(graphIdentity))
 }
 
 /** Graphs this build can draw; opaque ones are carried but not rendered. */

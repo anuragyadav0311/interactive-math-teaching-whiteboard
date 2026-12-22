@@ -63,7 +63,8 @@ describe('an unsaved live board is queued, not treated as saved', () => {
     // The queued branch must schedule, not just adopt the signature.
     const start = hook.indexOf('if (!lesson) {')
     const branch = hook.slice(start, hook.indexOf('baseRevisionRef.current = lesson.revision', start))
-    expect(branch).toContain('autosave.schedule')
+    expect(branch).toContain('enqueue(liveScene, signatureOfRef.current(liveScene))')
+    expect(hook).toContain('autosave.schedule({ scene, signature, force, imageRetry, room, epoch: saveEpochRef.current })')
     expect(branch).toContain('markLessonPending')
   })
 })
