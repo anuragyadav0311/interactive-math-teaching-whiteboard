@@ -1,0 +1,21 @@
+"""Independent fail-closed flags. None enables an unimplemented stage."""
+from dataclasses import dataclass
+import os
+
+
+@dataclass(frozen=True)
+class AssistanceFlags:
+    core: bool = False
+    hosted: bool = False
+    image: bool = False
+    ink: bool = False
+    practice: bool = False
+
+
+def load_assistance_flags() -> AssistanceFlags:
+    def enabled(name):
+        return os.getenv("ASSISTANCE_" + name, "").strip().lower() in {"1","on","true","yes"}
+
+    if not enabled("CORE"):
+        return AssistanceFlags()
+    return AssistanceFlags(True, enabled("HOSTED"), enabled("IMAGE"), enabled("INK"), enabled("PRACTICE"))

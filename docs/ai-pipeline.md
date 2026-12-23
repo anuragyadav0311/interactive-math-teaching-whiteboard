@@ -1,14 +1,15 @@
 # Verified math assistance — M9 design and acceptance contract
 
-**Status: S0 design review, not implemented, not release approval.** Base: M8
-`1f5b47d22848abf1427ffa1b831701dfcc8e3717`; local branch
-`ai-math-assistance`. Existing main stays unchanged by M9. M8 local gates
-passed at that SHA. Hosted GitHub Actions #123: seven jobs passed, including
-production FastAPI browser and actual Nginx/PostgreSQL proxy; the exact
-development browser gate aborted at backend-restart Page.navigate (job
-158958634325). This is an open acceptance condition, not a passed test. Fresh installed Safari/trackpad checks were deferred
-by the owner; prior actual owner feedback covered equation dragging and graph sync.
-**S1 may not begin until repaired M8 acceptance is explicitly established.**
+**Status: S0 design accepted, S1 private contracts/lifecycle implemented
+locally; all flags off.** Local branch `ai-math-assistance`; M8 engineering
+base `0d4f129537a2a1b1e84d91d148578306ead257fe`, exact hosted CI #125
+(51462224978) all eight jobs passed, including actual Nginx/PostgreSQL proxy
+and both ordinary browser gates. This resolves the historical #123 restart
+and #124 image/watchdog holds. Owner deferred the newest physical installed
+Safari/trackpad retest; not certified by managed WebKit. S0 commit b4720cfa
+preserved by normal merge b36624e of the verified base. Main remains
+unchanged by M9. See [S1 transport and privacy contract](assistance-v1.md).
+No mathematical computation, live provider, UI or release approval.
 
 ## 1. Authority, requirements and scope
 

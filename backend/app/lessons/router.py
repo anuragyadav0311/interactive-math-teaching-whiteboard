@@ -288,6 +288,8 @@ def delete_lesson(
 
     files.delete_files_for_lesson(db, lesson.id)
     service.delete_lesson(db, lesson)
+    from app.assistance.state import assistance_store
+    assistance_store.retire_room(room.id)
     audit("lesson_deleted", room_id=room.id, actor_id=current_user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

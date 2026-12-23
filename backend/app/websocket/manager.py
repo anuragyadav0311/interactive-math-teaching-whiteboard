@@ -382,6 +382,9 @@ class RoomConnectionManager:
 
     def mark_room_closed(self, room_id: str, state: str) -> None:
         self._closed_rooms[room_id] = state
+        # Retire private work on a committed End/freeze, even if later reopened.
+        from app.assistance.state import assistance_store
+        assistance_store.retire_room(room_id)
 
     def reopen_room(self, room_id: str) -> None:
         self._closed_rooms.pop(room_id, None)
@@ -1094,6 +1097,10 @@ class RoomConnectionManager:
         clients that reconnect see the cleared collection as newer. The board
         operation ledger is kept so a retransmitted clear stays idempotent.
         """
+        # This is the post-durable-clear boundary. No private data enters a
+        # room frame; the private store just retires jobs scoped to the room.
+        from app.assistance.state import assistance_store
+        assistance_store.retire_room(room_id)
         self._snapshots[room_id] = []
         self._versions[room_id] = self._versions.get(room_id, 0) + 1
         self._equation_revisions[room_id] += 1
@@ -1134,6 +1141,8 @@ class RoomConnectionManager:
         must close them first (``close_room`` does), otherwise presence
         bookkeeping would be dropped while the sockets stay open.
         """
+        from app.assistance.state import assistance_store
+        assistance_store.retire_room(room_id)
         self._snapshots.pop(room_id, None)
         self._versions.pop(room_id, None)
         self._equations.pop(room_id, None)
@@ -1455,6 +1464,8 @@ class RoomConnectionManager:
         logout cannot still deliver a room update; the revoked marker also stops
         an in-flight ``_deliver`` from writing to it.
         """
+        from app.assistance.state import assistance_store
+        assistance_store.retire_user(user_id)
         revoked: list[WebSocket] = []
         for room_id, joins in list(self._joining.items()):
             for ws, entry in list(joins.items()):

@@ -1,0 +1,2166 @@
+{
+  "valid_requests": [
+    {
+      "name": "typed",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "native_text",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "native_text",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "Find roots",
+          "reference": {
+            "object_id": "synthetic-object",
+            "object_version": 1,
+            "source_digest": "2222222222222222222222222222222222222222222222222222222222222222"
+          }
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "equation",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "equation",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0",
+          "reference": {
+            "object_id": "synthetic-object",
+            "object_version": 1,
+            "source_digest": "2222222222222222222222222222222222222222222222222222222222222222"
+          }
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "image_crop",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "image_crop",
+          "origin": "synthetic",
+          "source_version": 1,
+          "reference": {
+            "object_id": "synthetic-object",
+            "object_version": 1,
+            "source_digest": "2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "crop": {
+            "x": 0.1,
+            "y": 0.2,
+            "width": 0.5,
+            "height": 0.5
+          }
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "ink",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "ink",
+          "origin": "synthetic",
+          "source_version": 1,
+          "references": [
+            {
+              "object_id": "synthetic-object",
+              "object_version": 1,
+              "source_digest": "2222222222222222222222222222222222222222222222222222222222222222"
+            }
+          ]
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "verify",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "verify",
+        "target": {
+          "request_id": "request_fixture_1234",
+          "job_id": "job_fixture_123456",
+          "input_revision": 1
+        },
+        "confirmed_reading": {
+          "operation": "solve",
+          "variables": [
+            "x"
+          ],
+          "domain": {
+            "kind": "reals"
+          },
+          "assumptions": [],
+          "units": [],
+          "expressions": [
+            "x^2-5x+6=0"
+          ],
+          "uncertain_spans": []
+        }
+      }
+    },
+    {
+      "name": "recheck",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "recheck",
+        "target": {
+          "request_id": "request_fixture_1234",
+          "job_id": "job_fixture_123456",
+          "input_revision": 1
+        },
+        "reason": "graph"
+      }
+    },
+    {
+      "name": "status",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "kind": "status"
+      }
+    },
+    {
+      "name": "cancel",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "kind": "cancel"
+      }
+    },
+    {
+      "name": "place-graph",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "place",
+        "target": {
+          "request_id": "request_fixture_1234",
+          "job_id": "job_fixture_123456",
+          "input_revision": 1
+        },
+        "projection": {
+          "kind": "graph"
+        }
+      }
+    },
+    {
+      "name": "place-answer",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "place",
+        "target": {
+          "request_id": "request_fixture_1234",
+          "job_id": "job_fixture_123456",
+          "input_revision": 1
+        },
+        "projection": {
+          "kind": "answer"
+        }
+      }
+    },
+    {
+      "name": "place-steps",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "place",
+        "target": {
+          "request_id": "request_fixture_1234",
+          "job_id": "job_fixture_123456",
+          "input_revision": 1
+        },
+        "projection": {
+          "kind": "steps",
+          "claim_ids": [
+            "claim_fixture_1234"
+          ]
+        }
+      }
+    }
+  ],
+  "invalid_requests": [
+    {
+      "name": "unknown",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret",
+        "unknown": "PRIVATE_SYNTHETIC_CANARY"
+      }
+    },
+    {
+      "name": "version",
+      "value": {
+        "schema_version": 2,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "bool-version",
+      "value": {
+        "schema_version": true,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "bool-revision",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": true,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "scope",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "weak",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "scope-final-newline",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111\n",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "duplicate-variable",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x",
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "duplicate-unit",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [
+          {
+            "variable": "x",
+            "unit": "m"
+          },
+          {
+            "variable": "x",
+            "unit": "s"
+          }
+        ],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "unknown-domain",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "complex"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "duplicate-domain-variable",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "rectangle",
+          "first": {
+            "kind": "interval",
+            "variable": "x",
+            "lower": "-1",
+            "upper": "1",
+            "lower_closed": true,
+            "upper_closed": true
+          },
+          "second": {
+            "kind": "interval",
+            "variable": "x",
+            "lower": "-1",
+            "upper": "1",
+            "lower_closed": true,
+            "upper_closed": true
+          }
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "source-room",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0",
+          "room_id": "other"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "too-long",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "invalid-surrogate",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "\ud800"
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "image-outside",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "image_crop",
+          "origin": "synthetic",
+          "source_version": 1,
+          "reference": {
+            "object_id": "synthetic-object",
+            "object_version": 1,
+            "source_digest": "2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "crop": {
+            "x": 0.8,
+            "y": 0,
+            "width": 0.5,
+            "height": 0.5
+          }
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "duplicate-ink",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "ink",
+          "origin": "synthetic",
+          "source_version": 1,
+          "references": [
+            {
+              "object_id": "synthetic-object",
+              "object_version": 1,
+              "source_digest": "2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            {
+              "object_id": "synthetic-object",
+              "object_version": 1,
+              "source_digest": "2222222222222222222222222222222222222222222222222222222222222222"
+            }
+          ]
+        },
+        "kind": "interpret"
+      }
+    },
+    {
+      "name": "unknown-action",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "execute"
+      }
+    },
+    {
+      "name": "model-authority",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "verify",
+        "target": {
+          "request_id": "request_fixture_1234",
+          "job_id": "job_fixture_123456",
+          "input_revision": 1
+        },
+        "confirmed_reading": {
+          "operation": "solve",
+          "variables": [
+            "x"
+          ],
+          "domain": {
+            "kind": "reals"
+          },
+          "assumptions": [],
+          "units": [],
+          "expressions": [
+            "x^2-5x+6=0"
+          ],
+          "uncertain_spans": [],
+          "verified": true
+        }
+      }
+    },
+    {
+      "name": "span-order",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "operation": "solve",
+        "variables": [
+          "x"
+        ],
+        "domain": {
+          "kind": "reals"
+        },
+        "assumptions": [],
+        "units": [],
+        "input_revision": 1,
+        "source": {
+          "kind": "typed",
+          "origin": "synthetic",
+          "source_version": 1,
+          "text": "x^2-5x+6=0"
+        },
+        "kind": "verify",
+        "target": {
+          "request_id": "request_fixture_1234",
+          "job_id": "job_fixture_123456",
+          "input_revision": 1
+        },
+        "confirmed_reading": {
+          "operation": "solve",
+          "variables": [
+            "x"
+          ],
+          "domain": {
+            "kind": "reals"
+          },
+          "assumptions": [],
+          "units": [],
+          "expressions": [
+            "x^2-5x+6=0"
+          ],
+          "uncertain_spans": [
+            {
+              "start": 5,
+              "end": 4,
+              "alternatives": [
+                "x"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "place-board-id",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "place",
+        "target": {
+          "request_id": "request_fixture_1234",
+          "job_id": "job_fixture_123456",
+          "input_revision": 1
+        },
+        "projection": {
+          "kind": "graph"
+        },
+        "board_id": "attacker"
+      }
+    },
+    {
+      "name": "duplicate-steps",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "tab_scope": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "place",
+        "target": {
+          "request_id": "request_fixture_1234",
+          "job_id": "job_fixture_123456",
+          "input_revision": 1
+        },
+        "projection": {
+          "kind": "steps",
+          "claim_ids": [
+            "claim_fixture_1234",
+            "claim_fixture_1234"
+          ]
+        }
+      }
+    }
+  ],
+  "valid_responses": [
+    {
+      "name": "pending-0",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "pending"
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "reading_ready-1",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "reading_ready",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          }
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "clarification_needed-2",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "clarification_needed",
+          "reading": null,
+          "missing": [
+            "Specify real variable"
+          ]
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "unsupported-3",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "unsupported",
+          "reading": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "timeout-4",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "timeout",
+          "reading": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "provider_failure-5",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "provider_failure",
+          "reading": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "conflicting_checks-6",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "conflicting_checks",
+          "reading": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "error-7",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "error",
+          "reading": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "cancelled-8",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "cancelled"
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "stale-9",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "stale"
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "exact_checked-10",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "exact_checked",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "exact_set",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "exclusions": [],
+              "units": [],
+              "set_kind": "finite",
+              "roots": [
+                {
+                  "value": "2",
+                  "multiplicity": 1
+                },
+                {
+                  "value": "3",
+                  "multiplicity": 1
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "explanation": "Synthetic checked transform",
+              "before": "x^2-5x+6=0",
+              "after": "(x-2)(x-3)=0",
+              "claim_ids": [
+                "claim_fixture_1234"
+              ]
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "engine_version": "synthetic-v1"
+            }
+          ],
+          "plot": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "numerical_estimate-11",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "numerical_estimate",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "numerical",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "numerical_bound",
+              "units": [],
+              "exclusions": [],
+              "estimate": {
+                "value": 0.3333333,
+                "absolute_error": 4e-08
+              }
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "numerical_bound",
+              "engine_version": "synthetic-v1"
+            }
+          ]
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "plot_only-12",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "x^2-5x+6"
+            ],
+            "domain": {
+              "min": -2,
+              "max": 5
+            },
+            "exclusions": []
+          },
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "synthetic-v1"
+            }
+          ]
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "plot_only-13",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "kind": "3d",
+            "orientation": "z=f(x,y)",
+            "expression": "x^2+y^2",
+            "x_domain": {
+              "min": -1,
+              "max": 1
+            },
+            "y_domain": {
+              "min": -2,
+              "max": 2
+            },
+            "exclusions": []
+          },
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "synthetic-v1"
+            }
+          ]
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    }
+  ],
+  "invalid_responses": [
+    {
+      "name": "verified-flag",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "exact_checked",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "exact_set",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "exclusions": [],
+              "units": [],
+              "set_kind": "finite",
+              "roots": [
+                {
+                  "value": "2",
+                  "multiplicity": 1
+                },
+                {
+                  "value": "3",
+                  "multiplicity": 1
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "explanation": "Synthetic checked transform",
+              "before": "x^2-5x+6=0",
+              "after": "(x-2)(x-3)=0",
+              "claim_ids": [
+                "claim_fixture_1234"
+              ]
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "engine_version": "synthetic-v1"
+            }
+          ],
+          "plot": null,
+          "verified": true
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "no-receipt",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "exact_checked",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "exact_set",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "exclusions": [],
+              "units": [],
+              "set_kind": "finite",
+              "roots": [
+                {
+                  "value": "2",
+                  "multiplicity": 1
+                },
+                {
+                  "value": "3",
+                  "multiplicity": 1
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "explanation": "Synthetic checked transform",
+              "before": "x^2-5x+6=0",
+              "after": "(x-2)(x-3)=0",
+              "claim_ids": [
+                "claim_fixture_1234"
+              ]
+            }
+          ],
+          "receipts": [],
+          "plot": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "wrong-receipt",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "exact_checked",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "exact_set",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "exclusions": [],
+              "units": [],
+              "set_kind": "finite",
+              "roots": [
+                {
+                  "value": "2",
+                  "multiplicity": 1
+                },
+                {
+                  "value": "3",
+                  "multiplicity": 1
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "explanation": "Synthetic checked transform",
+              "before": "x^2-5x+6=0",
+              "after": "(x-2)(x-3)=0",
+              "claim_ids": [
+                "claim_fixture_1234"
+              ]
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "other_claim_123456",
+              "check_type": "completeness",
+              "engine_version": "synthetic-v1"
+            }
+          ],
+          "plot": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "wrong-type",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "exact_checked",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "exact_set",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "exclusions": [],
+              "units": [],
+              "set_kind": "finite",
+              "roots": [
+                {
+                  "value": "2",
+                  "multiplicity": 1
+                },
+                {
+                  "value": "3",
+                  "multiplicity": 1
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "explanation": "Synthetic checked transform",
+              "before": "x^2-5x+6=0",
+              "after": "(x-2)(x-3)=0",
+              "claim_ids": [
+                "claim_fixture_1234"
+              ]
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "plot_validation",
+              "engine_version": "synthetic-v1"
+            }
+          ],
+          "plot": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "empty-finite",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "exact_checked",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "exact_set",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "exclusions": [],
+              "units": [],
+              "set_kind": "finite",
+              "roots": []
+            }
+          ],
+          "steps": [
+            {
+              "explanation": "Synthetic checked transform",
+              "before": "x^2-5x+6=0",
+              "after": "(x-2)(x-3)=0",
+              "claim_ids": [
+                "claim_fixture_1234"
+              ]
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "engine_version": "synthetic-v1"
+            }
+          ],
+          "plot": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "duplicate-root",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "exact_checked",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "exact_set",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "exclusions": [],
+              "units": [],
+              "set_kind": "finite",
+              "roots": [
+                {
+                  "value": "2",
+                  "multiplicity": 1
+                },
+                {
+                  "value": "2",
+                  "multiplicity": 1
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "explanation": "Synthetic checked transform",
+              "before": "x^2-5x+6=0",
+              "after": "(x-2)(x-3)=0",
+              "claim_ids": [
+                "claim_fixture_1234"
+              ]
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "engine_version": "synthetic-v1"
+            }
+          ],
+          "plot": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "wrong-step",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "exact_checked",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "exact_set",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "exclusions": [],
+              "units": [],
+              "set_kind": "finite",
+              "roots": [
+                {
+                  "value": "2",
+                  "multiplicity": 1
+                },
+                {
+                  "value": "3",
+                  "multiplicity": 1
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "explanation": "Synthetic checked transform",
+              "before": "x^2-5x+6=0",
+              "after": "(x-2)(x-3)=0",
+              "claim_ids": [
+                "other_claim_123456"
+              ]
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "engine_version": "synthetic-v1"
+            }
+          ],
+          "plot": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "numeric-exact",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "exact_checked",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "exact_set",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "numerical_bound",
+              "exclusions": [],
+              "units": [],
+              "set_kind": "finite",
+              "roots": [
+                {
+                  "value": "2",
+                  "multiplicity": 1
+                },
+                {
+                  "value": "3",
+                  "multiplicity": 1
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "explanation": "Synthetic checked transform",
+              "before": "x^2-5x+6=0",
+              "after": "(x-2)(x-3)=0",
+              "claim_ids": [
+                "claim_fixture_1234"
+              ]
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "engine_version": "synthetic-v1"
+            }
+          ],
+          "plot": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "bad-error",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "numerical_estimate",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "numerical",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "numerical_bound",
+              "units": [],
+              "exclusions": [],
+              "estimate": {
+                "value": 2,
+                "absolute_error": -1
+              }
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "numerical_bound",
+              "engine_version": "synthetic-v1"
+            }
+          ]
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "reversed-plot",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "x^2-5x+6"
+            ],
+            "domain": {
+              "min": 5,
+              "max": 1
+            },
+            "exclusions": []
+          },
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "synthetic-v1"
+            }
+          ]
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "stale-content",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "stale",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          }
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "missing-version",
+      "value": {
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "exact_checked",
+          "reading": {
+            "operation": "solve",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "expressions": [
+              "x^2-5x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "claims": [
+            {
+              "kind": "exact_set",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "exclusions": [],
+              "units": [],
+              "set_kind": "finite",
+              "roots": [
+                {
+                  "value": "2",
+                  "multiplicity": 1
+                },
+                {
+                  "value": "3",
+                  "multiplicity": 1
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "explanation": "Synthetic checked transform",
+              "before": "x^2-5x+6=0",
+              "after": "(x-2)(x-3)=0",
+              "claim_ids": [
+                "claim_fixture_1234"
+              ]
+            }
+          ],
+          "receipts": [
+            {
+              "check_id": "receipt_fixture_1234",
+              "claim_id": "claim_fixture_1234",
+              "check_type": "completeness",
+              "engine_version": "synthetic-v1"
+            }
+          ],
+          "plot": null
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "expiry-naive",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00",
+        "outcome": {
+          "status": "pending"
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "expiry-overlong",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:01Z",
+        "outcome": {
+          "status": "pending"
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": null
+      }
+    },
+    {
+      "name": "provenance-raw",
+      "value": {
+        "schema_version": 1,
+        "request_id": "request_fixture_1234",
+        "job_id": "job_fixture_123456",
+        "input_revision": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "expires_at": "2026-12-24T00:00:00Z",
+        "outcome": {
+          "status": "pending"
+        },
+        "operation": "solve",
+        "created_at": "2026-12-23T23:45:00Z",
+        "provenance": {
+          "prompt": "PRIVATE_SYNTHETIC_CANARY"
+        }
+      }
+    }
+  ]
+}

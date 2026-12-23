@@ -1,0 +1,297 @@
+"""Bounded, process-private draft lifecycle; never a lesson or room broadcast.
+
+There is deliberately no public 'create pending' stub in S1. Future trusted
+executor code will call begin/finish after authorization; status and cancel
+only return real admitted records. There is no durable private storage.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import json
+import secrets
+from threading import RLock
+import time
+from uuid import uuid4
+
+from fastapi import HTTPException
+from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.assistance.access import AccessIdentity
+from app.assistance.contracts import (
+    ComputeRequest, DraftRef, DraftSnapshot, Failure, InterpretRequest, MAX_RESULT_BYTES,
+    Outcome, OutcomeAdapter, Pending, RequestEnvelope, RecheckRequest, Retired, TrustedProvenance, VerifyRequest,
+)
+from app.assistance.flags import AssistanceFlags, load_assistance_flags
+
+TTL_SECONDS = 15 * 60
+CLEANUP_INTERVAL_SECONDS = 30
+MAX_DRAFTS = 128
+MAX_DRAFTS_PER_OWNER_ROOM = 8
+
+
+class AssistanceError(Exception):
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(code)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+def unavailable() -> AssistanceError:
+    return AssistanceError(503, "ASSISTANCE_UNAVAILABLE", "Math assistance is unavailable.")
+
+
+def not_found() -> AssistanceError:
+    return AssistanceError(404, "ASSISTANCE_NOT_FOUND", "Private draft not found or expired.")
+
+
+def conflict() -> AssistanceError:
+    return AssistanceError(409, "ASSISTANCE_CONFLICT", "This request or draft revision is no longer current.")
+
+
+def busy() -> AssistanceError:
+    return AssistanceError(429, "ASSISTANCE_BUSY", "Private draft capacity reached. Cancel or try again later.")
+
+
+@dataclass(frozen=True)
+class PrivateScope:
+    access: AccessIdentity
+    tab_digest: bytes = field(repr=False)
+
+    @classmethod
+    def from_access(cls, access: AccessIdentity, tab_scope: str):
+        # tab_scope is random, validated 256-bit material from in-memory tab
+        # state, not a substitute for the normal authenticated owner check.
+        return cls(access, hashlib.sha256(tab_scope.encode("ascii")).digest())
+
+    def matches(self, other: PrivateScope | None) -> bool:
+        return other is not None and self.access == other.access and hmac.compare_digest(self.tab_digest, other.tab_digest)
+
+
+@dataclass
+class _Record:
+    scope: PrivateScope
+    snapshot: DraftSnapshot
+    fingerprint: bytes = field(repr=False)
+    source_fingerprint: bytes = field(repr=False)
+    deadline: float
+    uses_hosted: bool
+
+
+class AssistanceStore:
+    def __init__(self, *, clock=time.monotonic, utcnow=lambda: datetime.now(timezone.utc),
+                 capacity=MAX_DRAFTS, flags=load_assistance_flags):
+        if not 1 <= capacity <= MAX_DRAFTS:
+            raise ValueError("Invalid draft capacity.")
+        self._clock = clock
+        self._utcnow = utcnow
+        self._flags = flags
+        self._capacity = capacity
+        self._key = secrets.token_bytes(32)
+        self._entries: dict[tuple[str,str,str], _Record] = {}
+        self._lock = RLock()
+
+    @property
+    def count(self) -> int:
+        with self._lock:
+            return len(self._entries)
+
+    @staticmethod
+    def _id(scope: PrivateScope, request_id: str):
+        return scope.access.user_id, scope.access.room_id, request_id
+
+    @staticmethod
+    def _allowed(flags: AssistanceFlags, source: str, uses_hosted: bool) -> bool:
+        return (flags.core and (not uses_hosted or flags.hosted) and
+                (source != "image_crop" or flags.image) and (source != "ink" or flags.ink))
+
+    def _cleanup_locked(self, flags: AssistanceFlags):
+        now = self._clock()
+        for key, record in list(self._entries.items()):
+            if record.deadline <= now or not self._allowed(flags, record.snapshot.source_kind, record.uses_hosted):
+                del self._entries[key]
+
+    def cleanup(self):
+        with self._lock:
+            self._cleanup_locked(self._flags())
+
+    def clear(self):
+        with self._lock:
+            self._entries.clear()
+            self._key = secrets.token_bytes(32)
+
+    def retire_room(self, room_id: str):
+        # Ordinary board path only invokes existing lifecycle boundaries.
+        # Empty store means no scan, no DB/IO or other work.
+        if not self._entries:
+            return
+        with self._lock:
+            for key in list(self._entries):
+                if key[1] == room_id:
+                    del self._entries[key]
+
+    def retire_user(self, user_id: str):
+        if not self._entries:
+            return
+        with self._lock:
+            for key in list(self._entries):
+                if key[0] == user_id:
+                    del self._entries[key]
+
+    def _check_flags(self):
+        flags = self._flags()
+        self._cleanup_locked(flags)
+        if not flags.core:
+            raise unavailable()
+        return flags
+
+    def enforce_core(self):
+        with self._lock:
+            self._check_flags()
+
+    def _mac(self, value):
+        # Only process-ephemeral keyed digests; not raw prompts nor a retained
+        # searchable bare content hash. No source/credential stored in record.
+        content = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        return hmac.digest(self._key, content.encode("ascii"), "sha256")
+
+    def _find_locked(self, scope: PrivateScope, target: DraftRef) -> _Record:
+        record = self._entries.get(self._id(scope, target.request_id))
+        if record is None or not record.scope.matches(scope) or record.snapshot.target() != target:
+            raise not_found()
+        return record
+
+    @staticmethod
+    def _copy(record: _Record) -> DraftSnapshot:
+        return record.snapshot.model_copy(deep=True)
+
+    @staticmethod
+    def _retire(record: _Record, status: str):
+        record.snapshot = record.snapshot.model_copy(update={"outcome": Retired(status=status), "provenance": None})
+
+    def begin(self, scope: PrivateScope, request: ComputeRequest, *, uses_hosted=False) -> tuple[DraftSnapshot,bool]:
+        """Reserve a real executor job; S1 routes never call this yet.
+
+        Only authorized internal callers. One pending item per owner/room,
+        bounded completed/cancelled receipts, original TTL never renewed.
+        """
+        if not isinstance(request, (InterpretRequest, VerifyRequest, RecheckRequest)):
+            raise unavailable()
+        try:
+            request = RequestEnvelope.validate_python(request.model_dump(mode="python", warnings=False))
+        except ValidationError:
+            raise AssistanceError(422, "ASSISTANCE_INVALID_REQUEST", "Invalid private assistance request.") from None
+        if not PrivateScope.from_access(scope.access, request.tab_scope).matches(scope):
+            raise not_found()
+        with self._lock:
+            flags = self._check_flags()
+            if not self._allowed(flags, request.source.kind, uses_hosted):
+                raise unavailable()
+            if (uses_hosted or request.source.kind in ("image_crop", "ink")) and request.source.origin not in ("synthetic","teacher_authored"):
+                raise AssistanceError(403, "ASSISTANCE_SOURCE_DISALLOWED", "This source is not approved for private interpretation.")
+            key = self._id(scope, request.request_id)
+            fingerprint = self._mac({"request": request.model_dump(mode="json", exclude={"tab_scope"}),
+                                     "uses_hosted": uses_hosted})
+            source_fp = self._mac(request.source.model_dump(mode="json"))
+            old = self._entries.get(key)
+            if old is not None:
+                if not old.scope.matches(scope):
+                    raise not_found()
+                if not hmac.compare_digest(old.fingerprint, fingerprint):
+                    raise conflict()
+                return self._copy(old), False
+            siblings = [r for k,r in self._entries.items() if k[:2] == key[:2]]
+            if len(self._entries) >= self._capacity or len(siblings) >= MAX_DRAFTS_PER_OWNER_ROOM:
+                raise busy()
+            if any(r.snapshot.outcome.status == "pending" for r in siblings):
+                raise busy()
+            parent = None
+            if isinstance(request, (VerifyRequest, RecheckRequest)):
+                parent = self._find_locked(scope, request.target)
+                previous = parent.snapshot
+                if previous.outcome.status in ("pending", "cancelled", "stale"):
+                    raise conflict()
+                if request.input_revision < previous.input_revision:
+                    raise conflict()
+                if request.input_revision == previous.input_revision and not hmac.compare_digest(source_fp, parent.source_fingerprint):
+                    raise conflict()
+            created_at = self._utcnow()
+            snap = DraftSnapshot(schema_version=1, request_id=request.request_id, job_id=uuid4().hex,
+                                 input_revision=request.input_revision, source_kind=request.source.kind,
+                                 source_version=request.source.source_version, operation=request.operation,
+                                 created_at=created_at, expires_at=created_at+timedelta(seconds=TTL_SECONDS),
+                                 outcome=Pending(status="pending"))
+            if parent is not None:
+                self._retire(parent, "stale")
+            r = _Record(scope, snap, fingerprint, source_fp, self._clock()+TTL_SECONDS, uses_hosted)
+            self._entries[key] = r
+            return self._copy(r), True
+
+    def status(self, scope: PrivateScope, target: DraftRef) -> DraftSnapshot:
+        with self._lock:
+            self._check_flags()
+            return self._copy(self._find_locked(scope, target))
+
+    def cancel(self, scope: PrivateScope, target: DraftRef) -> DraftSnapshot:
+        with self._lock:
+            self._check_flags()
+            record = self._find_locked(scope, target)
+            self._retire(record, "cancelled")
+            return self._copy(record)
+
+    def finish(self, scope: PrivateScope, target: DraftRef, outcome: Outcome,
+               authorize_fresh: Callable[[], PrivateScope], *, provenance: TrustedProvenance | None = None) -> DraftSnapshot | None:
+        """Commit only a trusted outcome after fresh normal auth.
+
+        Caller supplies original request bearer via a short-lived closure,
+        never in a store/job record. On cancellation, ownership/preparation/
+        logout/deletion/expiry or replacement, never deliver the old result.
+        """
+        with self._lock:
+            try:
+                self._check_flags()
+                record = self._find_locked(scope, target)
+                if record.snapshot.outcome.status != "pending":
+                    return None
+            except AssistanceError:
+                return None
+        try:
+            latest = authorize_fresh()
+        except (HTTPException, AssistanceError, SQLAlchemyError):
+            latest = None
+        with self._lock:
+            try:
+                self._check_flags()
+                record = self._find_locked(scope, target)
+            except AssistanceError:
+                return None
+            if not scope.matches(latest):
+                del self._entries[self._id(scope, target.request_id)]
+                return None
+            if record.snapshot.outcome.status != "pending":
+                return None
+            try:
+                # Frozen model lists can still be mutated by a caller; validate
+                # a detached full copy and cap serialized result before attach.
+                checked = OutcomeAdapter.validate_python(outcome.model_dump(mode="python", warnings=False))
+                if checked.status in ("pending","cancelled","stale"):
+                    raise ValueError("Invalid completion state.")
+                details = None if provenance is None else TrustedProvenance.model_validate(provenance.model_dump(mode="python", warnings=False))
+                candidate = record.snapshot.model_copy(update={"outcome": checked,"provenance":details})
+                if len(candidate.model_dump_json().encode("utf-8")) > MAX_RESULT_BYTES:
+                    raise ValueError("Result too large.")
+            except (AttributeError, UnicodeError, ValueError, ValidationError):
+                # Terminal, sanitized error; an oversized/malformed outcome
+                # must not occupy the one-active-job slot until its TTL.
+                candidate = record.snapshot.model_copy(update={"outcome": Failure(status="error")})
+            record.snapshot = candidate.model_copy(deep=True)
+            return self._copy(record)
+
+
+# Process-local only, no background worker or provider imported here.
+assistance_store = AssistanceStore()

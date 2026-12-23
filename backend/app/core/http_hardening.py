@@ -68,6 +68,9 @@ def frontend_csp(origin: str = "") -> str:
     )
 
 _REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
+    # Assistance input belongs only in a bounded JSON body. Never copy an
+    # accidentally supplied or adversarial query on these private endpoints.
+    (re.compile(r"(?i)(/rooms/[^/\s?#]+/assistance/v1(?:/[A-Za-z0-9_-]+)?)\?[^\s]*"), r"\1?[REDACTED_PRIVATE_QUERY]"),
     # Authorization: Bearer <jwt>
     (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{8,}"), "Bearer [REDACTED]"),
     # Any JWT-shaped string, even outside a header.
@@ -120,6 +123,12 @@ class RedactionFilter(logging.Filter):
     """Scrub credentials from every record before it reaches a handler."""
 
     def filter(self, record: logging.LogRecord) -> bool:
+        # Uvicorn's AccessFormatter destructures five original arguments.
+        # Redact each string without flattening that record into an empty
+        # args tuple; otherwise formatting a redacted URL itself raises.
+        if record.name == "uvicorn.access" and isinstance(record.args, tuple) and len(record.args) == 5:
+            record.args = tuple(redact(arg) if isinstance(arg, str) else arg for arg in record.args)
+            return True
         try:
             message = record.getMessage()
         except Exception:  # pragma: no cover - defensive
@@ -143,7 +152,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Add security headers and a correlation id to every HTTP response."""
 
     async def dispatch(self, request: Request, call_next):
-        request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
+        # Private draft identifiers/content are never correlation headers.
+        private_assistance = "/assistance/v1/" in request.url.path and request.url.path.startswith("/rooms/")
+        request_id = (None if private_assistance else request.headers.get("x-request-id")) or uuid.uuid4().hex[:16]
         token = request_id_var.set(request_id)
         started = time.perf_counter()
         status_code = 500

@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+import asyncio
 import logging
 import os
 import secrets
@@ -13,6 +14,9 @@ from app.core.env_file import load_local_env
 
 load_local_env()
 
+from app.assistance.flags import load_assistance_flags
+from app.assistance.router import router as assistance_router
+from app.assistance.state import assistance_store, CLEANUP_INTERVAL_SECONDS
 from app.auth.router import router as auth_router
 from app.core.config import settings
 from app.core.http_hardening import SecurityHeadersMiddleware
@@ -44,7 +48,23 @@ async def lifespan(_app: FastAPI):
     from app.email import delivery as email_delivery
 
     logger.info("email delivery: %s", email_delivery.health_report()["detail"])
-    yield
+    # Empty/default-off: no private sweep task, provider or external access.
+    # On a configured process the bounded sweep removes even idle expired jobs.
+    assistance_store.clear()
+    _app.state.assistance_store = assistance_store
+    async def sweep_private_drafts():
+        while True:
+            await asyncio.sleep(CLEANUP_INTERVAL_SECONDS)
+            assistance_store.cleanup()
+    sweep = asyncio.create_task(sweep_private_drafts()) if load_assistance_flags().core else None
+    try:
+        yield
+    finally:
+        if sweep is not None:
+            sweep.cancel()
+            with suppress(asyncio.CancelledError):
+                await sweep
+        assistance_store.clear()
 
 
 # Interactive docs are a development convenience and an information leak in
@@ -76,6 +96,7 @@ app.include_router(rooms_router)
 app.include_router(equations_router)
 app.include_router(graphs_router)
 app.include_router(lessons_router)
+app.include_router(assistance_router)
 app.include_router(websocket_router)
 
 

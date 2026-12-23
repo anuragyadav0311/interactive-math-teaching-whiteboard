@@ -311,6 +311,11 @@ def ensure_current(engine: Engine) -> str:
     """
     config = config_for(engine.url)
     config.attributes["engine"] = engine
+    # In-process startup/CLI callers own their logging configuration. Alembic
+    # fileConfig would replace redacting handlers and reset the request log
+    # level on the first boot or upgrade. The standalone Alembic CLI retains
+    # its own console logging; only this programmatic path opts out.
+    config.attributes["configure_logger"] = False
     head = head_revision(config)
 
     detected = detect_revision(engine)
