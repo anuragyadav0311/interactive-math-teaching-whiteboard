@@ -1,3 +1,4 @@
+import { exportGraphInk } from './exportInk.ts'
 import { curveDisplayName, independentVariable } from '../graph/orientation.ts'
 /**
  * Rasterising graphs for the PDF export.
@@ -109,13 +110,14 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   const parts: string[] = []
   parts.push(
     `<rect x="0" y="0" width="${width}" height="${height}" rx="10" ry="10" ` +
-      `fill="${dark ? "#17191e" : CARD_BACKGROUND}" stroke="${dark ? "#4b505b" : CARD_BORDER}" stroke-width="1"/>`,
+      `fill="${dark ? "#20232a" : CARD_BACKGROUND}" stroke="${dark ? "#626a79" : CARD_BORDER}" stroke-width="1"/>`,
   )
 
   parts.push(`<defs><clipPath id="${clipId}">` +
     `<rect x="${scene.plot.x}" y="${scene.plot.y}" width="${scene.plot.width}" ` +
     `height="${scene.plot.height}"/></clipPath></defs>`)
 
+  parts.push(`<rect x="${scene.plot.x}" y="${scene.plot.y}" width="${scene.plot.width}" height="${scene.plot.height}" rx="3" fill="${dark?'#17191e':'#fff'}" stroke="${dark?'#41454f':'#e1e5eb'}" stroke-width="1"/>`)
   for (const line of scene.grid) {
     parts.push(
       `<line x1="${line.x1.toFixed(2)}" y1="${line.y1.toFixed(2)}" ` +
@@ -171,11 +173,11 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   for (const stroke of boardStrokes) {
     if (!strokeAboveGraph(stroke, spec)) continue
     const d = stroke.points.map((point, index) => `${index ? 'L' : 'M'} ${point.x - spec.placement.x} ${point.y - spec.placement.y}`).join(' ')
-    parts.push(`<path d="${d}" fill="none" stroke="${escapeText(stroke.color)}" stroke-width="${stroke.width}" stroke-opacity="${stroke.opacity}" stroke-linecap="round" stroke-linejoin="round"/>`)
+    parts.push(`<path d="${d}" fill="none" stroke="${escapeText(exportGraphInk(stroke.color,dark))}" stroke-width="${stroke.width}" stroke-opacity="${stroke.opacity}" stroke-linecap="round" stroke-linejoin="round"/>`)
   }
   for (const mark of annotations) {
     if (mark.graphId !== spec.id) continue
-    parts.push(annotationSvg(mark, mark.points.map(([x, y]) => {
+    parts.push(annotationSvg({...mark,color:exportGraphInk(mark.color,dark,mark.kind==='highlight')}, mark.points.map(([x, y]) => {
       const local = toLocal({ x, y }, spec.view, scene.plot)
       return { x: scene.plot.x + local.x, y: scene.plot.y + local.y }
     })))

@@ -1,3 +1,4 @@
+import type { InspectionPoint } from '../../store/classInspection.ts'
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 import { buildScene } from '../../graph3d/buildScene.ts'
@@ -66,6 +67,9 @@ interface Graph3DCanvasProps {
   interactive?: boolean
   camera: SceneCamera
   allowAutoFit?: boolean
+  canNavigate?: boolean
+  classHover?: InspectionPoint|null
+  onClassHover?: (point:InspectionPoint|null)=>void
   onCameraChange: (camera: SceneCamera, source?: 'auto-fit') => void
   onPick: (hit: PickHit | null) => void
   /** `null` while Three.js is still loading, so the card can show a placeholder. */
@@ -152,6 +156,8 @@ function Graph3DViewport({
   definition,
   interactive = false,
   allowAutoFit = true,
+  canNavigate = true,
+  classHover,onClassHover,
   camera,
   onCameraChange,
   onPick,
@@ -185,6 +191,16 @@ function Graph3DViewport({
   const [keyboardCursor, setKeyboardCursor] = useState<{ x: number; y: number } | null>(null)
   const hoverPoint = useRef<{ x: number; y: number } | null>(null)
   const hoverTimer = useRef<number | null>(null)
+  const hoverSender=useRef(onClassHover)
+  useEffect(()=>{if(!onClassHover)hoverSender.current?.(null);hoverSender.current=onClassHover},[onClassHover])
+  const clearHover = ()=>{
+    hoverPoint.current=null
+    if(hoverTimer.current!==null)window.clearTimeout(hoverTimer.current)
+    hoverTimer.current=null
+    hoverSender.current?.(null)
+    setReadout(current=>current?.pinned?current:null)
+  }
+  useEffect(()=>()=>{if(hoverTimer.current!==null)window.clearTimeout(hoverTimer.current);hoverSender.current?.(null)},[definition])
 
   // The camera is owned by the card. A ref mirrors it so the imperative handle can
   // answer `camera()` without re-creating itself on every orbit frame. Written in an
@@ -458,6 +474,10 @@ function Graph3DViewport({
 
   const pinchPointers = useRef(new Map<number, { x: number; y: number }>())
 
+  useEffect(()=>{
+    if(canNavigate)return
+    pinchRef.current=null;pinchPointers.current.clear();dragRef.current=null
+  },[canNavigate])
   const beginPinchIfTwo = () => {
     const pointers = pinchPointers.current
     if (pointers.size < 2) return
@@ -472,10 +492,11 @@ function Graph3DViewport({
   }
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    clearHover()
     // Never let a camera gesture reach Excalidraw.
     event.stopPropagation()
-    pinchPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    beginPinchIfTwo()
+    if (canNavigate) pinchPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if(canNavigate)beginPinchIfTwo()
     if (pinchRef.current) return
     const mode = event.shiftKey || event.button === 1 || event.button === 2 ? 'pan' : 'orbit'
     const rect = event.currentTarget.getBoundingClientRect()
@@ -533,6 +554,7 @@ function Graph3DViewport({
 
     const renderer = rendererRef.current
     if (!renderer) return
+    if (!canNavigate) return
     if (drag.mode === 'pan') renderer.pan(dx, dy)
     else {
       // A drag across the card turns the camera by the same angle whatever the
@@ -626,9 +648,11 @@ function Graph3DViewport({
     const hit = renderer.pick(at.x, at.y)
     const described = hit ? describeHit(hit) : null
     if (!hit || !described) {
+      hoverSender.current?.(null)
       setReadout((current) => (current?.pinned ? current : null))
       return
     }
+    hoverSender.current?.({kind:'scene',objectId:hit.objectId,...described.point})
     showReadout(renderer, described, described.point, false)
     // describeHit/showReadout read the current scene; the pointer handler is
     // re-created when the scene changes, so this closure is never stale by more
@@ -668,7 +692,7 @@ function Graph3DViewport({
     const handle = (event: WheelEvent) => {
       event.preventDefault()
       event.stopPropagation()
-      if (event.target instanceof Element && event.target.closest('.scene-annotation-layer.is-active')) return
+      if (!canNavigate || event.target instanceof Element && event.target.closest('.scene-annotation-layer.is-active')) return
       const renderer = rendererRef.current
       if (!renderer) return
       renderer.zoom(wheelZoomFactor(event.deltaY, event.deltaMode, window.innerHeight))
@@ -676,7 +700,7 @@ function Graph3DViewport({
     }
     host.addEventListener('wheel', handle, { passive: false })
     return () => host.removeEventListener('wheel', handle)
-  }, [commitCamera])
+  }, [commitCamera, canNavigate])
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const renderer = rendererRef.current
@@ -718,6 +742,7 @@ function Graph3DViewport({
         return
       }
     }
+    if (!canNavigate && event.key !== 'Escape') return
     switch (event.key) {
       case 'Escape':
         // A pinned inspection leaves with Escape before anything else does.
@@ -761,54 +786,61 @@ function Graph3DViewport({
       setNamedView: (view) => {
         const renderer = rendererRef.current
         if (!renderer) return
+        if(!canNavigate)return
         renderer.setNamedView(view)
         commitCamera(renderer)
       },
       setProjection: (projection) => {
         const renderer = rendererRef.current
         if (!renderer) return
+        if(!canNavigate)return
         renderer.setProjection(projection)
         commitCamera(renderer)
       },
       resetCamera: () => {
         const renderer = rendererRef.current
         if (!renderer) return
+        if(!canNavigate)return
         renderer.resetCamera(DEFAULT_CAMERA)
         commitCamera(renderer)
       },
       zoomBy: (factor) => {
         const renderer = rendererRef.current
         if (!renderer) return
+        if(!canNavigate)return
         renderer.zoom(factor)
         commitCamera(renderer)
       },
       fitToScene: () => {
         const renderer = rendererRef.current
         if (!renderer) return
+        if(!canNavigate)return
         renderer.fitToScene()
         commitCamera(renderer)
       },
       capture: (scale) => rendererRef.current?.capture(scale) ?? null,
       camera: () => cameraRef.current,
     }),
-    [commitCamera],
+    [commitCamera, canNavigate],
   )
 
   const activeView = classifyView(camera)
   const projection = camera.projection
-
+  const classProjection=classHover?.kind==='scene'&&annotationViewport
+    ? annotationViewport.project(classHover) : null
   return (
     <div
       className="graph3d-viewport"
       ref={hostRef}
       role="application"
-      aria-label="3D graph. Arrow keys rotate, plus and minus zoom, 0 resets, i inspects coordinates."
+      aria-label={canNavigate ? "3D graph. Arrow keys rotate, plus and minus zoom, 0 resets, i inspects coordinates." : "3D graph. Following class. Press i to inspect coordinates, or choose Explore privately to change view."}
       tabIndex={0}
       data-graph3d-status={status}
       data-graph3d-view={activeView ?? 'free'}
       data-graph3d-projection={projection}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
+      onPointerLeave={clearHover}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onKeyDown={onKeyDown}
@@ -825,6 +857,13 @@ function Graph3DViewport({
           }}>Retry 3D view</button>
         </div>
       )}
+      {classProjection?.visible && classHover?.kind==='scene' ? <>
+        <span className="graph-class-point" style={{left:classProjection.x,top:classProjection.y}} aria-hidden="true" />
+        <div data-class-inspection="scene"
+        className="graph3d-readout is-hover" aria-hidden="true"
+        style={{left:classProjection.x,top:classProjection.y,pointerEvents:'none', ...(annotationViewport && classProjection.x>annotationViewport.width*.6?{transform:'translate(calc(-100% - 10px), -50%)'}:{})}}>
+        Host · ({formatCoordinate(classHover.x)}, {formatCoordinate(classHover.y)}, {formatCoordinate(classHover.z)})
+      </div></>:null}
       {readout?.scene === built && (
         <div
           className={`graph3d-readout${readout.pinned ? '' : ' is-hover'}`}

@@ -63,8 +63,9 @@ export function buildEquationOverlaySvg(input: {
   height: number
   placements: readonly EquationPlacement[]
   css: string
+  dark?: boolean
 }): string {
-  const { width, height, placements, css } = input
+  const { width, height, placements, css, dark } = input
   if (placements.length === 0) return ''
 
   const cards = placements
@@ -82,7 +83,7 @@ export function buildEquationOverlaySvg(input: {
     `viewBox="0 0 ${width} ${height}">` +
     `<foreignObject x="0" y="0" width="${width}" height="${height}">` +
     `<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${width}px;height:${height}px;background:transparent">` +
-    `<style type="text/css">${css}${CARD_CSS}</style>` +
+    `<style type="text/css">${css}${CARD_CSS}${dark ? ".m6-equation {border-color:#8f98a9;color:#111827;background:#fff}" : ".m6-equation {color:#111827;background:#fff}"}</style>` +
     cards +
     `</div></foreignObject></svg>`
   )
@@ -244,6 +245,7 @@ export async function compositeEquations(
   equations: readonly EquationObject[],
   toRaster: (sceneX: number, sceneY: number) => { x: number; y: number },
   rasterScale: number,
+  dark = false,
 ): Promise<boolean> {
   if (equations.length === 0) return true
 
@@ -269,7 +271,7 @@ export async function compositeEquations(
       width: target.width,
       height: target.height,
       placements,
-      css,
+      css, dark,
     })
     const image = await loadSvgImage(svg, target.width, target.height)
     const context = target.getContext('2d')

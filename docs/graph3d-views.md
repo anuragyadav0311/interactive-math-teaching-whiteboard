@@ -1,7 +1,7 @@
 > Current M8 classroom behavior: the host presents ordinary 2D navigation and 3D
 > changes automatically. Settled views are retained for new arrivals and reconnects;
-> the authored 3D definition camera is not changed. Participants can navigate
-> independently and choose **Follow class**. In a detached view, camera-fixed marks
+> the authored 3D definition camera is not changed. Participants choose **Explore privately**
+> before changing their own camera, then **Follow class** to rejoin. In a detached view, camera-fixed marks
 > are not shown against unrelated geometry; surface-anchored marks still project
 > normally. These rules supersede older descriptions of an opt-in-only broadcast.
 

@@ -2555,72 +2555,85 @@ body .welcome-screen-decor-hint {
 /* Editing tools are local chrome, never board geometry. Keep the equation,
    overlapping graphs and export at the same bounds for every participant. */
 .equation-card.toolbar-below .equation-card-toolbar {
+  transform-origin: top left;
   inset-block-end: auto;
   inset-block-start: calc(100% + 2px);
 }
 .equation-card-toolbar {
   position: absolute;
   inset-inline-start: 0;
-  inset-block-end: calc(100% + 2px);
+  inset-block-end: calc(100% - 1px);
+  transform-origin: bottom left;
   inline-size: max-content;
-  padding: 2px;
-  border-radius: 6px;
-  background: var(--surface);
+  padding: 2px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px 9px 5px 5px;
+  background: #fff;
+  color: #334155;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.09);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 2px;
+}
+
+.equation-drag-handle,
+.equation-mini-btn {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
 }
 
 .equation-drag-handle {
-  appearance: none;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-muted);
-  color: var(--text-strong);
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
   cursor: grab;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
 }
 
+.equation-card.is-dragging .equation-drag-handle,
+.equation-drag-handle:hover,
+.equation-mini-btn:hover {
+  background: #eeedf8;
+  color: #4437ab;
+}
+
 .equation-card.is-dragging .equation-drag-handle {
   cursor: grabbing;
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent-ink);
 }
 
 .equation-card-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-
-.equation-mini-btn {
-  appearance: none;
-  border: 1px solid var(--border-soft);
-  background: var(--surface);
-  color: var(--text-strong);
-  border-radius: 6px;
-  padding: 2px 7px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.equation-mini-btn:hover {
-  background: var(--surface-muted-2);
+  gap: 2px;
+  padding-inline-start: 4px;
+  border-inline-start: 1px solid #e4e8ee;
 }
 
 .equation-mini-btn.is-danger:hover {
-  background: var(--danger-bg-strong);
-  border-color: var(--danger-border);
-  color: var(--danger-ink);
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.equation-drag-handle:focus-visible,
+.equation-mini-btn:focus-visible {
+  outline: 2px solid #5548c8;
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .equation-drag-handle,
+  .equation-mini-btn {
+    inline-size: 40px;
+    block-size: 40px;
+  }
 }
 
 .equation-card-body {
@@ -5416,6 +5429,18 @@ body .welcome-screen-decor-hint {
  * `pointer-events: none` matters: the readout must never intercept the next click,
  * or picking a second point would require clicking around it.
  */
+.graph-class-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 1px solid #fff;
+  pointer-events: none;
+  z-index: 2;
+}
+
 .graph3d-readout.is-hover {
   /* A hover readout follows the pointer, so it must look lighter than a pinned one:
      it is transient, it is not a live region, and it must not cover the surface. */

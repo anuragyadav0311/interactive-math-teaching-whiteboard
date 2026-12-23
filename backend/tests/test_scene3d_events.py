@@ -775,3 +775,37 @@ def test_teaching_pose_and_held_placement_are_distinct_authorities(client: TestC
         stored=next(graph for graph in snapshot["graphs"] if graph["id"] == spec["id"])
         assert stored["placement"] == created["placement"]
         assert stored["presentationCamera"] == pushed["camera"]
+
+
+def test_inspection_is_host_only_and_transient_on_both_graph_kinds(client: TestClient) -> None:
+    from graph_helpers import graph_spec
+    host, room, guest = _setup(client)
+    code = room["room_code"]
+    specs = (graph_spec(), scene_spec())
+    with _pair(client, code, host["access_token"], guest["access_token"]) as (h,g):
+        _grant_write(client, code, host["access_token"], guest["user"]["id"])
+        for spec in specs:
+            _create(h,g,code,spec)
+            point = ({"kind":"curve","objectId":spec["definition"]["curves"][0]["id"],"x":0,"y":3}
+                if spec["kind"]=="cartesian-function-2d" else
+                {"kind":"scene","objectId":spec["definition"]["objects"][0]["id"],"x":0,"y":0,"z":0})
+            sample={"graphId":spec["id"],"revision":1,"point":point}
+            event=lambda payload: {"type":"GRAPH_INSPECTION","roomId":code,"payload":payload}
+            g.send_json(event(sample))
+            assert _receive_until_type(g,"ERROR")["payload"]["code"]=="FORBIDDEN_ACTION"
+            # Invalid world coordinate, wrong object ID and stale content revision are not relayed.
+            h.send_json(event({**sample,"point":{**point,"x":2_000_000}}))
+            h.send_json(event({**sample,"point":{**point,"objectId":"unknown"}}))
+            h.send_json(event({**sample,"revision":0}))
+            h.send_json(event(sample))
+            received=_receive_until_type(g,"GRAPH_INSPECTION")
+            assert received["payload"]==sample
+            assert received["senderId"]==host["user"]["id"]
+            h.send_json(event({**sample,"point":None}))
+            assert _receive_until_type(g,"GRAPH_INSPECTION")["payload"]=={**sample,"point":None}
+            g.send_json({"type":"BOARD_REQUEST","roomId":code,"payload":{}})
+            snapshot=_receive_until_type(g,"BOARD_SNAPSHOT")["payload"]
+            assert not any(key.lower().find("inspection")>=0 for key in snapshot)
+            saved_graph=next(item for item in snapshot["graphs"] if item["id"]==spec["id"])
+            assert saved_graph["meta"]["revision"]==1
+            assert "presentationRevision" not in saved_graph

@@ -1,3 +1,5 @@
+import { useClassInspection } from '../../store/classInspection.ts'
+import { blendView, usePresentedValue } from '../../store/presentationMotion.ts'
 import { curveDisplayName } from '../../graph/orientation.ts'
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
 import type { StrokeGraphPlacement } from '../../types/board.ts'
@@ -86,6 +88,8 @@ interface GraphCardProps {
   onCommitView: (id: string, view: GraphView) => void
   /** True when this viewer has its own window while a shared one exists. */
   detachedFromSharedView?: boolean
+  animateSharedView?: boolean
+  onExploreView?: (id: string) => void
   canShareView?: boolean
   onShareView?: (id: string) => void
   onFollowView?: (id: string) => void
@@ -126,7 +130,7 @@ const MIN_HEIGHT = 180
  * and takes edits back up.
  */
 export function GraphCard({
-  spec,
+  spec: targetSpec,
   selected,
   canWrite,
   zoom,
@@ -159,6 +163,8 @@ export function GraphCard({
   onPreviewView,
   onCommitView,
   detachedFromSharedView = false,
+  animateSharedView = false,
+  onExploreView,
   canShareView = false,
   onShareView,
   onFollowView,
@@ -178,6 +184,10 @@ export function GraphCard({
   onResolveConflict,
   onDismissConflict,
 }: GraphCardProps) {
+  const animatedView = usePresentedValue(targetSpec.view, animateSharedView, blendView, Boolean(onExploreView && !canShareView && !detachedFromSharedView))
+  const spec = useMemo(()=>({...targetSpec,view:animatedView}),[targetSpec,animatedView])
+  const classInspection=useClassInspection()
+  const followingClass = Boolean(onExploreView && !canShareView && !detachedFromSharedView)
   const summary = summariseGraph(spec)
   const parameters = spec.definition.parameters
 
@@ -315,6 +325,7 @@ export function GraphCard({
 
   /** Zoom the window around its centre. Buttons, so it works without a wheel. */
   const zoomBy = (factor: number) => {
+    if (followingClass) return
     const { xMin, xMax, yMin, yMax } = spec.view
     const centerX = (xMin + xMax) / 2
     const centerY = (yMin + yMax) / 2
@@ -337,6 +348,7 @@ export function GraphCard({
    * and it needs no sampling in the renderer — it reuses the sampler.
    */
   const fitToCurves = () => {
+    if (followingClass) return
     const view = fitViewToSpec(spec, plot)
     if (!view) {
       onResetView(spec.id)
@@ -440,10 +452,10 @@ export function GraphCard({
               title={
                 viewRangeMode(spec.view) === 'fixed'
                   ? 'This card has a fixed range; edit the bounds in the graph editor to change it'
-                  : 'Fit the window to the curves'
+                  : followingClass ? 'Choose Explore privately to change your view' : 'Fit the window to the curves'
               }
               aria-label="Fit graph to its curves"
-              disabled={viewRangeMode(spec.view) === 'fixed'}
+              disabled={followingClass || viewRangeMode(spec.view) === 'fixed'}
               onClick={fitToCurves}
             >
               <Icon name="fit" size={15} />
@@ -516,6 +528,7 @@ export function GraphCard({
             ) : null}
           </div>
       </header>
+      {followingClass ? <button type="button" className="graph-follow-teacher" onClick={()=>onExploreView?.(spec.id)}>Following class · Explore privately</button> : null}
       {detachedFromSharedView && onFollowView ? <button type="button" className="graph-follow-teacher"
         onClick={() => onFollowView(spec.id)}>Private view · Follow class</button> : null}
 
@@ -550,7 +563,7 @@ export function GraphCard({
             className="graph-zoom-btn"
             aria-label="Zoom in"
             title="Zoom in"
-            onClick={() => zoomBy(0.8)}
+            disabled={followingClass} onClick={() => zoomBy(0.8)}
           >
             <Icon name="plus" size={14} />
           </button>
@@ -559,7 +572,7 @@ export function GraphCard({
             className="graph-zoom-btn"
             aria-label="Zoom out"
             title="Zoom out"
-            onClick={() => zoomBy(1.25)}
+            disabled={followingClass} onClick={() => zoomBy(1.25)}
           >
             <Icon name="minus" size={14} />
           </button>
@@ -648,18 +661,19 @@ export function GraphCard({
                   <p className="workspace-inspector-note">
                     {viewRangeMode(spec.view) === 'fixed'
                       ? 'This window is fixed by its bounds. Change them in the graph editor.'
-                      : 'The window follows the curves unless the graph pins it. Panning and pinching change it.'}
+                      : followingClass ? 'You are following the teacher. Explore privately to change your own view, then Follow class to return.' : 'Fit frames the plotted curves in the current view. Panning and pinching change this window.'}
                   </p>
                   <button
                     type="button"
                     className="workspace-inspector-action"
-                    disabled={viewRangeMode(spec.view) === 'fixed'}
+                    disabled={followingClass || viewRangeMode(spec.view) === 'fixed'}
                     onClick={fitToCurves}
                   >
                     <Icon name="fit" size={14} />
-                    Fit graph
+                    Fit to curves
                   </button>
                   {canShareView && onShareView ? <button type="button" className="workspace-inspector-action" onClick={() => onShareView(spec.id)}><Icon name="share" size={14} />Sync view with everyone</button> : null}
+                  {followingClass ? <button type="button" className="workspace-inspector-action" onClick={()=>onExploreView?.(spec.id)}><Icon name="eye" size={14} />Explore privately</button> : null}
                   {detachedFromSharedView && onFollowView ? <button type="button" className="workspace-inspector-action" onClick={() => onFollowView(spec.id)}><Icon name="follow" size={14} />Follow shared view</button> : null}
                 </div>
               ) : null}
@@ -682,14 +696,16 @@ export function GraphCard({
           width={spec.placement.width}
           height={spec.placement.height - 76}
           onSceneSize={setSceneSize}
-          interactive={interactiveCanvas}
+          interactive={interactiveCanvas && !followingClass}
           // Inspection is read-only, so a viewer keeps it: their card is
           // click-through, which leaves the keyboard as their only way to ask
           // "what is the value here?". Drawing mode takes the keys away.
           inspectable={!annotationMode && !boardDrawing}
+          classHover={followingClass && classInspection.marker?.graphId===spec.id && classInspection.marker.revision===(spec.meta?.revision??0) ? classInspection.marker.point : null}
+          onClassHover={classInspection.host && !annotationMode && !boardDrawing ? point=>classInspection.offer({graphId:spec.id,revision:spec.meta?.revision??0,point}) : undefined}
           boardZoom={zoom}
-          onViewPreview={interactiveCanvas ? handleViewPreview : undefined}
-          onViewCommit={interactiveCanvas ? handleViewCommit : undefined}
+          onViewPreview={interactiveCanvas && !followingClass ? handleViewPreview : undefined}
+          onViewCommit={interactiveCanvas && !followingClass ? handleViewCommit : undefined}
           overlay={({ width, height, scale }) => (
             <>
             <GraphAnnotationLayer

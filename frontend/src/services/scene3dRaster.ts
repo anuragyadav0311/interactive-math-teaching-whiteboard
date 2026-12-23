@@ -1,3 +1,5 @@
+import { exportGraphInk } from './exportInk.ts'
+import { strokeAboveGraph, type BoardStroke } from '../graph/boardStrokes.ts'
 import { scene3dPaletteFor } from '../graph3d/plotPalette.ts'
 /**
  * Rasterising 3D scenes for the PDF export.
@@ -246,6 +248,7 @@ export async function compositeScenes3D(
   supplements: ReadonlyMap<string, SupplementPlacement> = new Map(),
   viewportAspects: Readonly<Record<string, number>> = {},
   dark = false,
+  boardStrokes: readonly BoardStroke[] = [],
 ): Promise<Scene3DCompositeResult> {
   const scenes = graphs.filter(isScene3DSpec)
   if (scenes.length === 0) return { drawn: [], failed: [], unavailableMarks: 0 }
@@ -299,7 +302,7 @@ export async function compositeScenes3D(
       context.save()
       try {
         context.setTransform(1, 0, 0, 1, 0, 0)
-        context.fillStyle = dark ? '#17191e' : '#fff'
+        context.fillStyle = dark ? '#20232a' : '#fff'
         context.fillRect(origin.x, origin.y, spec.placement.width * rasterScale, spec.placement.height * rasterScale)
         const plotX = origin.x + (spec.placement.width - logicalWidth) * rasterScale / 2
         const plotY = origin.y + (spec.placement.height - logicalHeight) * rasterScale / 2
@@ -308,6 +311,19 @@ export async function compositeScenes3D(
         context.beginPath()
         context.rect(0, 0, logicalWidth, logicalHeight)
         context.clip()
+        for (const stroke of boardStrokes) {
+          if(!strokeAboveGraph(stroke,spec)||stroke.points.length<2)continue
+          context.save()
+          context.strokeStyle=exportGraphInk(stroke.color,dark)
+          context.lineWidth=stroke.width;context.globalAlpha=stroke.opacity
+          context.lineCap='round';context.lineJoin='round';context.beginPath()
+          const dx=(plotX-origin.x)/rasterScale,dy=(plotY-origin.y)/rasterScale
+          stroke.points.forEach((point,index)=>{
+            const x=point.x-spec.placement.x-dx,y=point.y-spec.placement.y-dy
+            if(index===0)context.moveTo(x,y);else context.lineTo(x,y)
+          })
+          context.stroke();context.restore()
+        }
         const markSurfaces = annotationSurfaces(spec.definition)
         const projector = {
           width: logicalWidth, height: logicalHeight,
@@ -319,12 +335,21 @@ export async function compositeScenes3D(
         for (const annotation of annotations) {
           if (annotation.graphId !== spec.id) continue
           const points = sceneAnnotationPath(annotation, projector, markSurfaces)
-          if (points) paintAnnotation(context, annotation, points)
+          if (points) paintAnnotation(context, {...annotation,color:exportGraphInk(annotation.color,dark,annotation.kind==='highlight')}, points)
           else unavailableMarks += 1
         }
       } finally {
         context.restore()
       }
+      context.save()
+      context.setTransform(1,0,0,1,0,0)
+      context.strokeStyle=dark?'#626a79':'#cbd5e1'
+      context.lineWidth=Math.max(1,rasterScale)
+      const edge=context.lineWidth/2
+      context.beginPath()
+      context.roundRect(origin.x+edge,origin.y+edge,spec.placement.width*rasterScale-2*edge,
+        spec.placement.height*rasterScale-2*edge,Math.min(10*rasterScale,6))
+      context.stroke();context.restore()
       const supplement = supplements.get(spec.id)
       if (supplement) paintSupplement(context, spec, camera, supplement, built.slices, rasterScale, toRaster, dark)
       drawn.push(spec.id)

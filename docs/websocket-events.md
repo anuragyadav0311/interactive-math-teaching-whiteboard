@@ -601,3 +601,31 @@ requires a shared store and must be revisited before scaling out.
   The final `GRAPH_UPDATED` remains revision checked. Clients discard previews
   on authoritative updates, removal, revocation, reconnect, expiry or cancellation.
   Participant camera exploration is local: it never broadcasts a teacher view.
+
+
+### Classroom inspection and follower presentation
+
+A host may point at the existing 2D curve hover or 3D surface/curve/section
+readout. `GRAPH_INSPECTION` travels on the admitted host socket as
+`{graphId, revision, point}`; a point contains its visible object ID and finite
+world coordinates (`kind: "curve", x, y` or `kind: "scene", x, y, z`).
+Null clears it. The server checks host authority, exact graph content revision,
+visible object, coordinates and its own bounded inspection bucket. It relays
+without persistence or a content/presentation receipt. The follower projects
+the point through its actual view; privately exploring participants do not
+display it or send theirs. Pointer leave, tool/scene retirement, hidden browser,
+disconnect and an expiring two-second receiver sample prevent lingering
+markers. A stationary pointer maintains a bounded heartbeat. Invalid samples,
+wrong rooms, unauthorized participants and stale graph revisions cannot
+publish a marker.
+
+The classroom viewport/camera follows the host by default. View-only pupils
+choose Explore privately to enable Fit, zoom and camera controls. Fit frames
+the current curves (not a content edit); Follow class immediately restores the
+host's current view. Reconnecting resumes the class camera rather than an old
+private one. Follower-only visual graph placement/camera/viewport animation
+interpolates the latest received preview for at most 145 ms, with no extra
+messages, no extrapolation and exact authoritative finals. It respects reduced
+motion and cancels on object/room/permission retirement. A camera projection
+change or singular/opposed basis jumps to the valid target instead of
+interpolating through invalid geometry.

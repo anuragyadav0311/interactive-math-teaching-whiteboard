@@ -14,7 +14,7 @@ const until=async(test,ms=4000)=>{const end=Date.now()+ms;do{if(await test())ret
 const check=(label,result,detail='')=>{checks.push(!!result);console.log((result?'PASS ':'FAIL ')+label,detail)}
 const btn=(scope,name)=>scope.getByRole('button',{name,exact:true})
 async function open(user) {
- const p=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'}),frames=[]
+ const p=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:process.env.R8_REDUCED_MOTION??'reduce'}),frames=[]
  p.setDefaultTimeout(9000);p.on('pageerror',e=>errors.push(e.message));p.on('websocket',s=>s.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(JSON.parse(payload))}))
  await p.addInitScript(t=>localStorage.setItem('math-classroom-auth-token-v1',t),user.access_token)
  await p.goto(stack.webUrl+'/classroom/'+room.room_code);assert.ok(await until(()=>frames.some(f=>f.payload?.joinReady),8000))
@@ -65,6 +65,13 @@ try {
   await dlg.locator('#equation-raw-latex').fill(eulerEquation);await btn(dlg,'Add to Board').click();await peq.waitFor()
   const near=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<2
   const before=await eq.boundingBox(),pBefore=await peq.boundingBox()
+  const gripBefore=await eq.locator('.equation-drag-handle').boundingBox()
+  await btn(eq,'Increase equation size').click()
+  const gripAfter=await eq.locator('.equation-drag-handle').boundingBox()
+  check('equation size changes math, but controls remain compact screen-size targets',Math.abs(gripBefore.width-gripAfter.width)<1&&gripAfter.width>=30&&gripAfter.width<=42)
+  await btn(eq,'Decrease equation size').click()
+  await until(async()=>near((await peq.boundingBox()).width,before.width))
+
   check('equation has identical content geometry for both role-specific toolbars',near(before.width,pBefore.width)&&near(before.height,pBefore.height),[before,pBefore])
   const dragHeld=async(card,other,handle,dx,dy,label)=>{
     const a=await card.boundingBox(),o=await other.boundingBox(),hit=await card.locator(handle).boundingBox()
@@ -176,11 +183,28 @@ try {
  await graph(host,'2D graph')
  await hoverPlot(host,viewer,'.graph-canvas-svg')
  const two=host.p.locator('[data-graph-view]').first(),peer2=vp.locator('[data-graph-view]').first()
+ const curvePoint=await two.locator('.graph-canvas-svg').evaluate(svg=>{
+  for(const path of svg.querySelectorAll('g[clip-path] path[fill="none"]')){
+    const length=path.getTotalLength()
+    for(const t of [.48,.35,.62,.25,.75]){
+      const local=path.getPointAtLength(length*t),pt=local.matrixTransform(path.getScreenCTM())
+      if(document.elementFromPoint(pt.x,pt.y)?.closest('.graph-canvas')) return {x:pt.x,y:pt.y}
+    }
+  }return null
+ })
+ assert.ok(curvePoint)
+ await host.p.mouse.move(curvePoint.x,curvePoint.y)
+ check('host actual 2D curve hit shows distinct world-coordinate marker on following peer',await until(async()=>await two.locator('.graph-probe.is-muted').count()&&await peer2.locator('[data-class-inspection="curve"]').count()))
+ await host.p.mouse.move(8,8)
+ check('leaving a curve clears its peer marker promptly',await until(async()=>!(await peer2.locator('[data-class-inspection]').count()),1000))
  const prev=await peer2.getAttribute('data-graph-view')
  await btn(two,'Zoom in').click()
  check('2D teacher zoom changes both real plots automatically', await until(async()=>{
   const view=await two.getAttribute('data-graph-view'); return view!==prev&&view===await peer2.getAttribute('data-graph-view')
  }))
+ check('following participant cannot Fit or zoom accidentally',await btn(peer2,'Fit graph to its curves').isDisabled()&&await btn(peer2,'Zoom out').isDisabled())
+ await btn(peer2,'Following class · Explore privately').click()
+ await btn(peer2,'Fit graph to its curves').click()
  await btn(peer2,'Zoom out').click()
  const private2=await peer2.getAttribute('data-graph-view')
  await btn(two,'Zoom in').click()
@@ -192,6 +216,19 @@ try {
  await graph(host,'3D scene')
  const card=host.p.locator('[data-graph3d-card]').first(),other=vp.locator('[data-graph3d-card]').first()
  await hoverPlot(host,viewer,'.graph3d-viewport')
+ const vpBox=await card.locator('.graph3d-viewport').boundingBox()
+ assert.ok(vpBox)
+ let surfaceHit=false
+ for(const u of [.48,.55,.42,.62]){
+   for(const v of [.52,.56,.46]){
+     await host.p.mouse.move(vpBox.x+vpBox.width*u,vpBox.y+vpBox.height*v)
+     if(await until(async()=>await card.locator('.graph3d-readout.is-hover').count(),300)){surfaceHit=true;break}
+   }
+   if(surfaceHit)break
+ }
+ check('actual 3D host surface hover shares mathematical point on follower',surfaceHit&&await until(async()=>await other.locator('[data-class-inspection="scene"]').count()))
+ await host.p.mouse.move(8,8)
+ check('leaving a 3D point clears its peer marker',await until(async()=>!(await other.locator('[data-class-inspection]').count()),1000))
  await btn(card,'Top view').click()
  assert.ok(await until(async()=>await card.getAttribute('data-graph3d-view')==='top'))
  check('host Top preset reaches peer without Share',await until(async()=>await other.getAttribute('data-graph3d-view')==='top'),await other.getAttribute('data-graph3d-view'))
@@ -221,6 +258,8 @@ try {
  const endpoints=async scope=>scope.locator('path').first().evaluate(path=>{const point=path.getPointAtLength(path.getTotalLength()), v=path.ownerSVGElement.viewBox.baseVal;return [(point.x-v.width/2)/v.height,point.y/v.height]})
  const [x1,y1]=await endpoints(card.locator(arrow).first()),[x2,y2]=await endpoints(peerArrow)
  check('identical arrow endpoint in camera plane on both actual graphs',Math.abs(x1-x2)<.01&&Math.abs(y1-y2)<.01,[x1,y1,x2,y2])
+ check('following participant cannot reset or change 3D camera accidentally',await btn(other,'Reset the 3D camera').isDisabled()&&await btn(other,'Front view').isDisabled())
+ await btn(other,'Following class · Explore privately').click()
  await btn(other,'Front view').click()
  check('different private camera hides view-fixed arrow without deleting it',await until(async()=>await other.getAttribute('data-graph3d-view')==='front'&&await peerArrow.count()===0)&&await card.locator(arrow).count()>0)
  await btn(card,'Side view').click()

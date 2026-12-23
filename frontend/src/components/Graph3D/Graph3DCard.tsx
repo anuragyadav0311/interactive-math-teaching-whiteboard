@@ -1,3 +1,5 @@
+import { useClassInspection } from '../../store/classInspection.ts'
+import { blendCamera, usePresentedValue } from '../../store/presentationMotion.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { ScenePointer } from '../../graph3d/annotations3d.ts'
 import type { SceneAnnotation, SceneAnnotationDraft } from '../../types/graph.ts'
@@ -84,7 +86,7 @@ interface Graph3DCardProps {
   onPreviewParameter: (id: string, name: string, value: number) => void
   onCommitParameter: (id: string, name: string, value: number) => void
   /** A camera the host shared, with a nonce so a repeat of the same pose still applies. */
-  remoteCamera?: { camera: SceneCamera; nonce: number } | null
+  remoteCamera?: { camera: SceneCamera; nonce: number; preview?: boolean } | null
   /** True for the host, who is the only one allowed to share a camera. */
   canShareView?: boolean
   onShareView?: (id: string, camera: SceneCamera) => void
@@ -203,7 +205,10 @@ export function Graph3DCard({
    * host's, and silently snapping them back would make the card unusable during a
    * demonstration. "Follow" re-attaches.
    */
-  const [detached, setDetached] = useState(false)
+  const classInspection=useClassInspection()
+  const [detachedAt,setDetachedAt]=useState<number|null>(null)
+  const detached=detachedAt===classInspection.epoch
+  const setDetached=(value:boolean)=>setDetachedAt(value?classInspection.epoch:null)
 
   const summary = summariseScene(spec)
   const previousSelection = useRef(false)
@@ -234,7 +239,11 @@ export function Graph3DCard({
    * the effect that applies them.
    */
   const teacherView = remoteCamera?.camera ?? spec.presentationCamera
-  const camera = !detached && teacherView ? teacherView : localCamera
+  const targetCamera = !detached && teacherView ? teacherView : localCamera
+  const camera = usePresentedValue(targetCamera, !canShareView && !detached && remoteCamera?.preview === true, blendCamera, !canShareView && !detached && Boolean(onShareView))
+  const followingClass = !canShareView && !detached && Boolean(onShareView)
+  const explore = () => { setLocalCamera(camera); setDetached(true) }
+  const follow = () => { setLocalCamera(teacherView ?? spec.definition.camera); setDetached(false) }
   const privateView = detached && !canShareView
   // PDF and overlays use the same presented camera even when it came from the host.
   useEffect(() => { onCameraChange?.(spec.id, camera, false) }, [camera, spec.id, onCameraChange])
@@ -277,10 +286,10 @@ export function Graph3DCard({
     onCommitPlacement(spec.id, placement)
   }
 
-  const view = (name: NamedView) => controls.current?.setNamedView(name)
+  const view = (name: NamedView) => { if(!followingClass)controls.current?.setNamedView(name) }
   const namedView = classifyView(camera)
-  const fit = () => controls.current?.fitToScene()
-  const reset = () => controls.current?.resetCamera()
+  const fit = () => { if(!followingClass)controls.current?.fitToScene() }
+  const reset = () => { if(!followingClass)controls.current?.resetCamera() }
   const projection = camera.projection
   const [expanded, setExpanded] = useState(false)
 
@@ -335,6 +344,7 @@ export function Graph3DCard({
                 <button key={preset.id} type="button" className="graph-mini-btn is-icon graph3d-view-button"
                   aria-label={preset.name + ' view'} aria-describedby={descriptionId}
                   aria-pressed={namedView === preset.id}
+                  disabled={followingClass}
                   title={preset.name + ' view · ' + description}
                   onClick={() => view(preset.id)}>
                   <Icon name={preset.icon} size={17} />
@@ -365,9 +375,10 @@ export function Graph3DCard({
                   icon: preset.icon,
                   checked: namedView === preset.id,
                   current: namedView === preset.id,
+                  disabled: followingClass,
                 })),
-                { id: 'fit', label: 'Fit the 3D scene to its range', icon: 'fit', separatorBefore: true },
-                { id: 'reset', label: 'Reset the 3D camera', icon: 'reset' },
+                { id: 'fit', label: 'Fit the 3D scene to its range', icon: 'fit', separatorBefore: true, disabled: followingClass },
+                { id: 'reset', label: 'Reset the 3D camera', icon: 'reset', disabled: followingClass },
               ]}
             />
           </div>
@@ -382,7 +393,7 @@ export function Graph3DCard({
             className="graph-mini-btn is-icon"
             aria-label="Zoom in"
             title="Zoom in (or press +)"
-            onClick={() => controls.current?.zoomBy(1 / 1.2)}
+            disabled={followingClass} onClick={() => controls.current?.zoomBy(1 / 1.2)}
           >
             <Icon name="zoomIn" size={15} />
           </button>
@@ -391,7 +402,7 @@ export function Graph3DCard({
             className="graph-mini-btn is-icon"
             aria-label="Zoom out"
             title="Zoom out (or press −)"
-            onClick={() => controls.current?.zoomBy(1.2)}
+            disabled={followingClass} onClick={() => controls.current?.zoomBy(1.2)}
           >
             <Icon name="zoomOut" size={15} />
           </button>
@@ -400,7 +411,7 @@ export function Graph3DCard({
             className="graph-mini-btn is-icon graph3d-wide-action"
             aria-label="Fit the 3D scene to its range"
             title="Frame the whole scene"
-            onClick={fit}
+            disabled={followingClass} onClick={fit}
           >
             <Icon name="fit" size={15} />
           </button>
@@ -409,7 +420,7 @@ export function Graph3DCard({
             className="graph-mini-btn is-icon graph3d-wide-action"
             aria-label="Reset the 3D camera"
             title="Reset to the starting camera (or press 0)"
-            onClick={reset}
+            disabled={followingClass} onClick={reset}
           >
             <Icon name="reset" size={15} />
           </button>
@@ -457,13 +468,15 @@ export function Graph3DCard({
         </div>
       </header>
 
-      {privateView ? <button type="button" className="graph-follow-teacher" onClick={() => {
-        setLocalCamera(spec.presentationCamera ?? spec.definition.camera); setDetached(false)
-      }}>Private view · Follow class</button> : null}
+      {followingClass ? <button type="button" className="graph-follow-teacher" onClick={explore}>Following class · Explore privately</button> : null}
+      {privateView ? <button type="button" className="graph-follow-teacher" onClick={follow}>Private view · Follow class</button> : null}
       <div className={`graph3d-body${!canWrite && slices.length > 0 ? ' has-cross' : ''}`} data-graph3d-body>
         <Graph3DCanvas
           priority={expanded}
           allowAutoFit={!teacherView}
+          canNavigate={!followingClass}
+          classHover={followingClass && classInspection.marker?.graphId===spec.id && classInspection.marker.revision===(spec.meta?.revision??0)?classInspection.marker.point:null}
+          onClassHover={classInspection.host && plotInputOwner==='canvas'?point=>classInspection.offer({graphId:spec.id,revision:spec.meta?.revision??0,point}):undefined}
           ref={controls}
           boardZoom={zoom}
           definition={spec.definition}
@@ -487,6 +500,7 @@ export function Graph3DCard({
           interactive={parameterPreview}
           camera={camera}
           onCameraChange={(next, source) => {
+            if(followingClass&&!source)return
             setLocalCamera(next)
             if (!source) setDetached(true)
             onCameraChange?.(spec.id, next, !source)
@@ -612,6 +626,7 @@ export function Graph3DCard({
               projection === 'perspective' ? 'Switch to orthographic' : 'Switch to perspective'
             }
             aria-pressed={projection === 'orthographic'}
+            disabled={followingClass}
             // The difference is not obvious from a picture, so it is stated where the
             // control is rather than left to a manual.
             title={
@@ -634,7 +649,8 @@ export function Graph3DCard({
             <span>{projection === 'perspective' ? 'Perspective projection' : 'Orthographic projection'}</span>
           </button>
               {canShareView && onShareView ? <button type="button" className="workspace-inspector-action" onClick={() => onShareView(spec.id, camera)}><Icon name="share" size={14} />Sync view with everyone</button> : null}
-              {privateView && teacherView ? <button type="button" className="workspace-inspector-action" onClick={() => setDetached(false)}><Icon name="follow" size={14} />Follow shared view</button> : null}
+              {followingClass ? <button type="button" className="workspace-inspector-action" onClick={explore}><Icon name="eye" size={14} />Explore privately</button> : null}
+              {privateView ? <button type="button" className="workspace-inspector-action" onClick={follow}><Icon name="follow" size={14} />Follow shared view</button> : null}
               {slices.length > 0 ? (
                 <CrossSectionPanel
                   slices={slices}

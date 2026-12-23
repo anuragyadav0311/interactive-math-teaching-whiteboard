@@ -1,3 +1,4 @@
+import type { ClassInspection } from '../store/classInspection.ts'
 import type { ScenePointer } from '../graph3d/annotations3d.ts'
 import type { LaserGestureBatch } from '../components/Whiteboard/laserCoordinates.ts'
 import type { Scene3DSpec, SceneCamera } from '../graph3d/spec.ts'
@@ -508,6 +509,7 @@ export type ClassroomSocketEvent =
         applied: boolean
       }
     }
+  | { type: 'GRAPH_INSPECTION'; roomId:string; senderId:string; payload:ClassInspection }
   | GraphPlacementPreview
   | GraphViewPreviewEvent
   | GraphViewChangedEvent
@@ -845,6 +847,10 @@ export class ClassroomWebSocketClient {
       roomId: this.roomCode,
       payload: { graphId, camera, ...(remember ? { remember: true } : preview ? { preview: true } : {}) },
     })
+  }
+
+  sendGraphInspection(payload:ClassInspection):void {
+    this.send({type:'GRAPH_INSPECTION',roomId:this.roomCode,payload})
   }
 
   sendPlacementPreview(payload: GraphPlacementPreview['payload']): void {

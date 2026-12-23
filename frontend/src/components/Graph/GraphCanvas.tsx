@@ -1,3 +1,4 @@
+import type { InspectionPoint } from '../../store/classInspection.ts'
 import type { ConstructionOverlay } from '../../graph/constructions.ts'
 import { independentVariable, curveDisplayName } from '../../graph/orientation.ts'
 import {
@@ -92,6 +93,8 @@ interface GraphCanvasProps {
    * mouse cannot reach it at all. Defaults to `interactive`.
    */
   inspectable?: boolean
+  onClassHover?: (point:InspectionPoint|null)=>void
+  classHover?: InspectionPoint|null
   /** Board zoom, so a pointer delta in screen pixels maps back to scene units. */
   boardZoom: number
   /**
@@ -151,6 +154,7 @@ export function GraphCanvas({
   onSceneSize,
   interactive,
   inspectable,
+  onClassHover, classHover,
   boardZoom,
   onViewPreview,
   onViewCommit,
@@ -159,6 +163,9 @@ export function GraphCanvas({
   // Reading a coordinate is not a write, so inspection survives a read-only card.
   const canInspect = inspectable ?? interactive
   const [hover, setHover] = useState<CurveHit | null>(null)
+  const hoverSender=useRef(onClassHover)
+  useEffect(()=>{if(!onClassHover)hoverSender.current?.(null);hoverSender.current=onClassHover},[onClassHover])
+  useEffect(()=>()=>hoverSender.current?.(null),[spec.id,spec.definition,canInspect])
   const [pin, setPin] = useState<PinnedPoint | null>(null)
   const pinFor = (hit: CurveHit): PinnedPoint => {
     const curve = spec.definition.curves.find(curve => curve.id === hit.curveId)
@@ -275,6 +282,11 @@ export function GraphCanvas({
     if (trailingRef.current !== null) window.clearTimeout(trailingRef.current)
   }, [])
 
+  useEffect(()=>{
+    if(interactive)return
+    if(trailingRef.current!==null)window.clearTimeout(trailingRef.current)
+    trailingRef.current=null;pendingRef.current=null;dragRef.current=null
+  },[interactive])
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     if (!interactive || !onViewPreview) return
     // Excalidraw zooms the board on wheel; a graph card that let the event
@@ -346,6 +358,7 @@ export function GraphCanvas({
     event.stopPropagation()
     event.preventDefault()
     setKeyboardCursor(null)
+    onClassHover?.(null)
     if (!interactive || !onViewPreview) return
     // Fixed range: the pointer still pins and inspects, it just cannot pan.
     if (viewRangeMode(spec.view) !== 'fixed') {
@@ -385,10 +398,11 @@ export function GraphCanvas({
 
     // Hover preview. Suppressed while a point is pinned: the pin is the answer,
     // and two badges competing for the same corner is noise.
-    if (pin) return
+    if (pin || !canInspect) {onClassHover?.(null);return}
     const point = toScenePoint(event, event.currentTarget)
     if (!point) return
     const next = hitAt(point.px, point.py)
+    onClassHover?.(next?{kind:'curve',objectId:next.curveId,x:next.x,y:next.y}:null)
     setHover((previous) => {
       if (!previous && !next) return previous
       if (previous && next && previous.curveId === next.curveId && previous.x === next.x) {
@@ -497,6 +511,7 @@ export function GraphCanvas({
       onPointerMove={handlePointerMove}
       onPointerLeave={() => {
         if (!dragRef.current) setHover(null)
+        onClassHover?.(null)
       }}
       onPointerUp={finishPointer}
       onPointerCancel={finishPointer}
@@ -640,6 +655,13 @@ export function GraphCanvas({
           />
         ) : null}
 
+        {classHover?.kind==='curve' && spec.definition.curves.some(c=>c.id===classHover.objectId&&c.visible)
+          && classHover.x>=view.xMin&&classHover.x<=view.xMax&&classHover.y>=view.yMin&&classHover.y<=view.yMax ? (
+          <g data-class-inspection="curve" pointerEvents="none">
+            <ProbeMarker {...toScenePixels(classHover.x,classHover.y)}
+              label={`Host · (${Number(classHover.x.toPrecision(5))}, ${Number(classHover.y.toPrecision(5))})`} plot={scene.plot} />
+          </g>
+        ):null}
         {pinnedPixels && pinned ? (
           <ProbeMarker
             px={pinnedPixels.px}

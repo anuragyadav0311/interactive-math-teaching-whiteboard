@@ -95,7 +95,7 @@ interface ExcalidrawWrapperProps {
   onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']> | null) => void
   onEditScene3D: (id: string) => void
-  remoteCameras: Record<string, { camera: SceneCamera; nonce: number }>
+  remoteCameras: Record<string, { camera: SceneCamera; nonce: number; preview?: boolean }>
   canShareScene3DView: boolean
   onShareScene3DView: (id: string, camera: SceneCamera) => void
   onScene3DCameraChange: (id: string, camera: SceneCamera, userGesture: boolean) => void

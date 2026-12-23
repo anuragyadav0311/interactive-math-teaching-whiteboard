@@ -194,6 +194,7 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "GRAPH_DELETED",
         "GRAPH_VIEW_PUSH",
         "GRAPH_PLACEMENT_PREVIEW",
+        "GRAPH_INSPECTION",
         "GRAPH_CAMERA_PUSH",
         "GRAPH_ANNOTATION_COMMAND",
         "GRAPH_ANNOTATION_ADDED",
@@ -493,6 +494,7 @@ async def _admit_graph_event(
     event: str,
     payload: dict[str, Any],
     max_bytes: int | None = None,
+    *, bucket: str = "wsgraph",
 ) -> bool:
     """Per-event size ceiling and a rate limit of its own.
 
@@ -521,7 +523,7 @@ async def _admit_graph_event(
         return False
 
     if not limits.limiter.check(
-        f"wsgraph:{room_id}:{user_id}",
+        f"{bucket}:{room_id}:{user_id}",
         capacity=limits.GRAPH_UPDATE_BURST,
         refill_per_second=limits.GRAPH_UPDATE_RATE_PER_SECOND,
     ):
@@ -2708,6 +2710,55 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     },
                     exclude_websocket=websocket,
                 )
+                continue
+
+            if event_type == "GRAPH_INSPECTION":
+                # Teaching-only world-coordinate hover. No board revision, save,
+                # ownership change or replay on reconnect; bounded by the
+                # existing graph message budget, with coalesced host sampling.
+                checked = _check_member_in_fresh_session(websocket, canonical_room_id, user_id)
+                if checked is None or checked.member.admission_status != "ADMITTED" or not is_host:
+                    await _reject_event(websocket, room_code, code="FORBIDDEN_ACTION",
+                        message="Only the host can share an inspection.", event=event_type,
+                        user_id=user_id, room_id=canonical_room_id)
+                    continue
+                if not await _admit_graph_event(websocket, room_code, canonical_room_id,
+                      user_id, event_type, payload, 512, bucket="wsinspection"):
+                    continue
+                graph_id, revision, point = payload.get("graphId"), payload.get("revision"), payload.get("point")
+                if not isinstance(graph_id, str) or not 0 < len(graph_id) <= 128 or type(revision) is not int or revision < 0 or "point" not in payload:
+                    continue
+                stored = room_manager.find_graph(canonical_room_id, graph_id)
+                if stored is None or int((stored.get("meta") or {}).get("revision", 0)) != revision:
+                    continue
+                if point is not None:
+                    if not isinstance(point, dict):
+                        continue
+                    kind = point.get("kind")
+                    coords = ("x", "y", "z") if kind == "scene" else ("x", "y")
+                    objid = point.get("objectId")
+                    if kind not in ("curve","scene") or set(point) != {"kind","objectId",*coords} or not isinstance(objid,str) or not 0 < len(objid) <= 128:
+                        continue
+                    if not all(type(point[k]) in (int,float) and -1_000_000 <= point[k] <= 1_000_000 for k in coords):
+                        continue
+                    definition = stored.get("definition") or {}
+                    if kind == "curve" and stored.get("kind") == "cartesian-function-2d":
+                        items = definition.get("curves") or []
+                    elif kind == "scene" and stored.get("kind") == "scene-3d":
+                        items = definition.get("objects") or []
+                    else:
+                        continue
+                    visible = any(item.get("id")==objid and item.get("visible") is True for item in items)
+                    if not visible and kind == "scene" and objid.startswith("slice:"):
+                        visible = any(f"slice:{item.get('id')}:{sl.get('id')}" == objid
+                            for item in items if item.get("visible") is True
+                            for sl in definition.get("slices") or [] if sl.get("visible") is True)
+                    if not visible:
+                        continue
+                await room_manager.broadcast_to_room(canonical_room_id,
+                    {"type":event_type,"roomId":room_code,"senderId":user_id,
+                     "payload":{"graphId":graph_id,"revision":revision,"point":point}},
+                    exclude_websocket=websocket)
                 continue
 
             if event_type == "GRAPH_PLACEMENT_PREVIEW":

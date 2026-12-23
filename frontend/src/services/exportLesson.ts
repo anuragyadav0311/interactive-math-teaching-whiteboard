@@ -1,3 +1,5 @@
+import logoUrl from '../assets/inkplot-mark.svg?no-inline'
+import { recolorNativeForDark, supportsNativeDarkFilter } from './exportInk.ts'
 import { exportToCanvas } from '@excalidraw/excalidraw'
 import type { AppState, BinaryFiles } from '@excalidraw/excalidraw/types'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
@@ -16,6 +18,7 @@ import {
   pagePlacement,
   pageTextLayout,
   PX_PER_PT,
+  PAGE_MARGIN_X_PX,
   selectPageIndices,
   type ExportLayout,
   type PageRange,
@@ -180,7 +183,7 @@ function pageTexts(
 
   return [
     {
-      text: truncate(meta.title, 64),
+      text: 'InkPlot  ·  ' + truncate(meta.title, 54),
       x: toPt(text.title.x),
       y: baseline(text.title.baselineFromTop),
       size: toPt(text.title.size),
@@ -255,6 +258,7 @@ export function snapshotLessonExport(input: LessonExportInput): LessonExportInpu
   const { appState, ...durable } = input
   return { ...structuredClone(durable), appState: {
     viewBackgroundColor: appState.viewBackgroundColor,
+    theme: appState.theme,
     frameRendering: appState.frameRendering ? { ...appState.frameRendering } : undefined,
   } }
 }
@@ -320,9 +324,10 @@ export async function exportLessonToPdf(
     let native: HTMLCanvasElement | undefined
     let sourceScale = rasterScale
     try {
+      const nativeDark = dark && supportsNativeDarkFilter()
       native = await exportToCanvas({
-        elements: nativeElements, files: input.files, exportPadding: EXPORT_PADDING,
-        appState: { ...input.appState, exportBackground: false, exportWithDarkMode: dark },
+        elements: dark && !nativeDark ? recolorNativeForDark(nativeElements) : nativeElements, files: input.files, exportPadding: EXPORT_PADDING,
+        appState: { ...input.appState, exportBackground: false, exportWithDarkMode: nativeDark },
         getDimensions: (width: number, height: number) => {
           sourceScale = Math.min(rasterScale, DEFAULT_MAX_RASTER_EDGE / Math.max(width, height),
             Math.sqrt(DEFAULT_MAX_RASTER_AREA / (width * height)))
@@ -350,7 +355,7 @@ export async function exportLessonToPdf(
   for (const item of content.equations) {
     if (!selected(item.bounds)) continue
     equationIds.add(item.equation.id)
-    if (await compositeEquations(sceneCanvas, [item.equation], toRaster, rasterScale)) {
+    if (await compositeEquations(sceneCanvas, [item.equation], toRaster, rasterScale, dark)) {
       equationsDrawn.add(item.equation.id)
     }
   }
@@ -371,7 +376,7 @@ export async function exportLessonToPdf(
     if (!cardSelected && !detailsSelected) continue
     if (isScene3DSpec(graph)) {
       const result = await compositeScenes3D(sceneCanvas, [graph], toRaster, rasterScale, input.sceneCameras,
-        spatial, content.supplements, input.sceneViewportAspects, dark)
+        spatial, content.supplements, input.sceneViewportAspects, dark, boardStrokes)
       graphsIncluded += cardSelected ? result.drawn.length : 0
       graphsSkipped += result.failed.length
       annotationsUnavailable += result.unavailableMarks
@@ -391,6 +396,9 @@ export async function exportLessonToPdf(
   }
 
   const pages: PdfPage[] = []
+  const brand = new Image()
+  brand.src = logoUrl
+  await brand.decode()
   try {
     for (const [position, index] of pageIndices.entries()) {
       const { source, destination } = pagePlacement(layout, index)
@@ -408,6 +416,13 @@ export async function exportLessonToPdf(
         destination.width,
         destination.height,
       )
+      context.drawImage(brand, PAGE_MARGIN_X_PX, 15, 50, 50)
+      context.strokeStyle = dark ? '#505560' : '#d9dde5'
+      context.lineWidth = 1
+      context.beginPath()
+      context.moveTo(PAGE_MARGIN_X_PX, 77)
+      context.lineTo(layout.pageWidthPx-PAGE_MARGIN_X_PX,77)
+      context.stroke()
       context.restore()
 
       const jpeg = await canvasToJpeg(pageCanvas, 0.92)

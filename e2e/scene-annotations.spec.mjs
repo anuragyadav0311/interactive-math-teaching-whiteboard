@@ -624,6 +624,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
       await host.evaluate(`${path(attachedPen)} === ${JSON.stringify(attachedOriginal)}`))
 
     // Explicitly opt out first: a participant now follows the class camera by default.
+    await button(viewer,'Following class · Explore privately',card)
     await button(viewer,'Front view',card)
     await button(viewer, 'Marks', card)
     // A read-only viewer cannot attach ink to the surface, so the attachment

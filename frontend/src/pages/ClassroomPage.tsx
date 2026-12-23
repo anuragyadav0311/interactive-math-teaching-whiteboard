@@ -1,3 +1,4 @@
+import { InspectionPublisher, InspectionContext, type ClassInspection } from '../store/classInspection.ts'
 import {createJoinRecoveryGate} from '../store/joinRecoveryGate.ts'
 import { equationContent } from '../store/equationContent.ts'
 import { lessonWireBody } from '../store/lessonWire.ts'
@@ -531,6 +532,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * Separate from `graphs` because a mark is append/remove-only and must not
    * compete with a spec's `baseRevision` — see `backend/app/graphs/annotations.py`.
    */
+  const [inspectionEpoch,setInspectionEpoch]=useState(0)
+  const [inspection,setInspection]=useState<ClassInspection|null>(null)
+  const [inspectionPublisher]=useState(()=>new InspectionPublisher())
+  const inspectionExpiry=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
+  useEffect(()=>{
+    const retire=()=>inspectionPublisher.clear(true)
+    const visibility=()=>{if(document.visibilityState==='hidden')retire()}
+    window.addEventListener('blur',retire)
+    document.addEventListener('visibilitychange',visibility)
+    return()=>{window.removeEventListener('blur',retire);document.removeEventListener('visibilitychange',visibility);inspectionPublisher.clear(false)}
+  },[inspectionPublisher])
   const [scenePointers, setScenePointers] = useState<Record<string, ScenePointer & { expires: number }>>({})
   const [graphAnnotations, setGraphAnnotations] = useState<AnyGraphAnnotation[]>([])
   const annotationHistory = useRef(new AnnotationHistory())
@@ -560,7 +572,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const liveSceneCameras = useRef<Record<string, SceneCamera>>({})
   const [remoteCameras, setRemoteCameras] = useState<
-    Record<string, { camera: SceneCamera; nonce: number }>
+    Record<string, { camera: SceneCamera; nonce: number; preview?: boolean }>
   >({})
   const [editingScene3DId, setEditingScene3DId] = useState<string | null>(null)
   const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null)
@@ -1293,12 +1305,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       liveSceneCameras.current = {}
       teachingViews.clear()
       placements.clear()
+      inspectionPublisher.clear(false);clearTimeout(inspectionExpiry.current);setInspection(null)
       if (typeof lessonRevision === 'number') lessonSyncRef.current.acceptDurableClear(lessonRevision)
       else notifyLessonChange()
     },
     [
       adoptAnnotations,
       placements,
+      inspectionPublisher,
       teachingViews,
       setSharedViews,
       setRemoteCameras,
@@ -1538,8 +1552,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       onStatusChange: (nextStatus) => {
         if (wsClientRef.current !== client) return
         if (nextStatus !== 'connected') {
+          setInspectionEpoch(epoch=>epoch+1)
           teachingViews.clear()
           placements.clear()
+          inspectionPublisher.clear(false);clearTimeout(inspectionExpiry.current);setInspection(null)
           clearTimeout(cursorTimer.current)
           setLocalViews({})
           liveSceneCameras.current = {}
@@ -1574,6 +1590,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'BOARD_SNAPSHOT') {
           placements.clear()
+          inspectionPublisher.clear(false);clearTimeout(inspectionExpiry.current);setInspection(null)
           const verification = pendingRecoverySnapshotRef.current
           if (event.payload.operationId && verification?.operationId === event.payload.operationId) {
             pendingRecoverySnapshotRef.current = null
@@ -1840,6 +1857,21 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               )
             }
           }
+          return
+        }
+
+        if (event.type === 'GRAPH_INSPECTION') {
+          const sample=event.payload
+          if(!sample||typeof sample.graphId!=='string'||!Number.isInteger(sample.revision))return
+          if(sample.point===null){
+            setInspection(previous=>previous?.graphId===sample.graphId?null:previous)
+            return
+          }
+          const graph=findGraph(graphsRef.current,sample.graphId)
+          if(!graph||graphRevisionOf(graph)!==sample.revision)return
+          clearTimeout(inspectionExpiry.current)
+          setInspection(sample)
+          inspectionExpiry.current=setTimeout(()=>setInspection(previous=>previous===sample?null:previous),2000)
           return
         }
 
@@ -2129,7 +2161,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             adoptPresentation(graphId, g => isScene3DSpec(g)
               ? {...g, presentationCamera: camera, presentationRevision} : g)
           }
-          setRemoteCameras((prev) => ({ ...prev, [graphId]: { camera, nonce: (prev[graphId]?.nonce ?? 0) + 1 } }))
+          setRemoteCameras((prev) => ({ ...prev, [graphId]: { camera, nonce: (prev[graphId]?.nonce ?? 0) + 1, preview: revision === undefined } }))
           return
         }
 
@@ -2457,6 +2489,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     return () => {
       teachingViews.clear()
       placements.clear()
+      inspectionPublisher.clear(false);clearTimeout(inspectionExpiry.current);setInspection(null)
       clearTimeout(cursorTimer.current)
       client.disconnect()
       wsClientRef.current = null
@@ -2469,6 +2502,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
   }, [
     placements,
+    inspectionPublisher,
     teachingViews,
     authReady,
     isAuthenticated,
@@ -4622,6 +4656,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             />
           ) : null}
 
+          <InspectionContext.Provider value={{
+            host: canShareGraphView,epoch:inspectionEpoch,marker:inspection,
+            offer: sample=>{
+              if(!canShareGraphView||connectionStatus!=='connected')return
+              const client=wsClientRef.current,identity=roomIdentityRef.current
+              inspectionPublisher.offer(sample,value=>{
+                if(!client||client!==wsClientRef.current||identity!==roomIdentityRef.current)return false
+                const graph=findGraph(graphsRef.current,value.graphId)
+                if(!graph||graphRevisionOf(graph)!==value.revision)return false
+                client.sendGraphInspection(value);return true
+              })
+            },
+          }}>
           <ExcalidrawWrapper
             // Excalidraw pans on every drag while `viewModeEnabled`, so the laser
             // tool can be selected but never drawn. A student who may point runs
@@ -4756,6 +4803,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             isSidebarOpen={isSidebarOpen}
             onToggleSidebar={toggleSidebar}
           />
+          </InspectionContext.Provider>
           <ToolInspector
             annotationColor={annotationColor}
             annotationWidth={annotationWidth}

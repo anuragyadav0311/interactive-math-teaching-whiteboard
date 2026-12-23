@@ -156,7 +156,8 @@ describe('page text layout', () => {
     expect(text.footer.baselineFromTop).toBeGreaterThan(
       layout.pageHeightPx - 44,
     )
-    expect(text.title.x).toBe(PAGE_MARGIN_X_PX)
+    expect(text.title.x).toBeGreaterThanOrEqual(PAGE_MARGIN_X_PX + 50 + 10)
+    expect(text.meta.x).toBe(text.title.x)
   })
 })
 

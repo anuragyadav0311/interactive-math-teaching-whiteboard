@@ -203,7 +203,7 @@ export function EquationBoardLayer({
         return (
           <div
             key={eq.id}
-            className={`equation-card ${pos.y < 36 * renderScale ? 'toolbar-below' : ''} ${canWrite ? 'is-editable' : 'is-readonly'} ${
+            className={`equation-card ${pos.y < 46 ? 'toolbar-below' : ''} ${canWrite ? 'is-editable' : 'is-readonly'} ${
               isDragging ? 'is-dragging' : ''
             } ${selectedId === eq.id ? 'is-selected' : ''}`}
             style={{
@@ -214,7 +214,7 @@ export function EquationBoardLayer({
             }}
           >
             {canWrite ? (
-              <div className="equation-card-toolbar">
+              <div className="equation-card-toolbar" style={{transform: `scale(${1 / renderScale})`}}>
                 <button
                   type="button"
                   className="equation-drag-handle"
@@ -226,7 +226,7 @@ export function EquationBoardLayer({
                   onLostPointerCapture={finishDrag}
                   onKeyDown={(e) => handleDragKeyDown(e, eq)}
                 >
-                  ⋮⋮ Move
+                  <Icon name="grip" size={17} />
                 </button>
                 <div className="equation-card-actions">
                   <button
@@ -236,7 +236,7 @@ export function EquationBoardLayer({
                     aria-label="Decrease equation size"
                     onClick={() => adjustScale(eq, -0.15)}
                   >
-                    −
+                    <Icon name="minus" size={16} />
                   </button>
                   <button
                     type="button"
@@ -245,7 +245,7 @@ export function EquationBoardLayer({
                     aria-label="Increase equation size"
                     onClick={() => adjustScale(eq, 0.15)}
                   >
-                    +
+                    <Icon name="plus" size={16} />
                   </button>
                   <button
                     type="button"
@@ -254,7 +254,7 @@ export function EquationBoardLayer({
                     aria-label="Edit equation"
                     onClick={() => onEditEquation(eq)}
                   >
-                    Edit
+                    <Icon name="pencil" size={16} />
                   </button>
                   <button
                     type="button"
@@ -263,7 +263,7 @@ export function EquationBoardLayer({
                     aria-label="Delete equation"
                     onClick={() => onDeleteEquation(eq.id)}
                   >
-                    ✕
+                    <Icon name="close" size={16} />
                   </button>
                 </div>
               </div>

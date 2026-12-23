@@ -16,7 +16,7 @@ export const EXPORT_DPI = 150
 export const PX_PER_PT = EXPORT_DPI / 72
 
 export const PAGE_MARGIN_X_PX = 40
-export const PAGE_HEADER_PX = 64
+export const PAGE_HEADER_PX = 88
 export const PAGE_FOOTER_PX = 44
 
 export const A4_PX = {
@@ -226,8 +226,8 @@ export interface PageTextLayout {
 /** Text positions in page pixels; the caller converts to PDF points. */
 export function pageTextLayout(pageHeightPx: number): PageTextLayout {
   return {
-    title: { x: PAGE_MARGIN_X_PX, baselineFromTop: 38, size: 30 },
-    meta: { x: PAGE_MARGIN_X_PX, baselineFromTop: 58, size: 18 },
+    title: { x: PAGE_MARGIN_X_PX + 64, baselineFromTop: 38, size: 27 },
+    meta: { x: PAGE_MARGIN_X_PX + 64, baselineFromTop: 62, size: 17 },
     footer: { x: PAGE_MARGIN_X_PX, baselineFromTop: pageHeightPx - 20, size: 16 },
   }
 }

@@ -616,3 +616,18 @@ deferred, and the evidence.
 - **Image (PNG/SVG) export** — the roadmap asks for "export/import or PDF/image export"; PDF satisfies it.
 - **Retention policy** — a deployment concern (M11), not a persistence gap.
 - **Student access to image bytes** — the lesson and its files are owner-only; sharing pixels with students is a product decision.
+
+
+### Branded, theme-faithful export
+
+Each page has the current InkPlot mark, classroom name, room/date and page number.
+Dark export reflects the chosen dark workspace, including the native neutral
+ink and opaque mathematical graph cards. The browser may expose a Canvas
+filter property without actually applying it (managed WebKit demonstrated this
+with RGB 30 rather than 211). A tiny pixel probe selects a non-mutating
+color-matrix fallback for the native layer where necessary. Explicitly selected
+graph annotation colors and actual image bytes are preserved; only the
+theme-adapting neutral swatch changes on graph overlays. Print on white remains
+the explicit alternate appearance. Equations have clean paper surfaces and no
+editor chrome. Multi-page output repeats the same header without consuming any
+content bounds; the standard page-cap and export warnings still apply.

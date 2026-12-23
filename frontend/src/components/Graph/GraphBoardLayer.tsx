@@ -69,7 +69,7 @@ interface GraphBoardLayerProps {
   onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']> | null) => void
   onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onEditScene3D: (id: string) => void
-  remoteCameras: Record<string, { camera: SceneCamera; nonce: number }>
+  remoteCameras: Record<string, { camera: SceneCamera; nonce: number; preview?: boolean }>
   canShareScene3DView: boolean
   onShareScene3DView: (id: string, camera: SceneCamera) => void
   onScene3DCameraChange: (id: string, camera: SceneCamera, userGesture: boolean) => void
@@ -385,6 +385,8 @@ export function GraphBoardLayer({
             <GraphCard
               spec={{ ...graph, view: localViews[graph.id] ?? teacherView }}
               detachedFromSharedView={privateView}
+              animateSharedView={!canShareView && !privateView && Boolean(sharedViews[graph.id] && sharedViews[graph.id] !== graph.presentationView)}
+              onExploreView={!canShareView && onFollowView ? ()=>onPreviewView(graph.id,teacherView) : undefined}
               canShareView={canShareView}
               onShareView={onShareView}
               onFollowView={onFollowView}

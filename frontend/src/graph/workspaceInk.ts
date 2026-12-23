@@ -7,3 +7,8 @@
 export function workspaceInk(color: string): string {
   return color.toLowerCase() === '#1e1e1e' ? 'var(--workspace-neutral-ink, #1e1e1e)' : color
 }
+
+/** The same neutral swatch outside CSS (raster export). Explicit colors remain exact. */
+export function resolvedWorkspaceInk(color: string, dark: boolean): string {
+  return dark && color.toLowerCase() === '#1e1e1e' ? '#dcdcdc' : color
+}
