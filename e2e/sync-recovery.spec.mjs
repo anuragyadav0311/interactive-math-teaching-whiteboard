@@ -123,20 +123,8 @@ async function waitForLessonWithout(stack, token, roomId, timeoutMs) {
 // stale tab holds a previous graph. Accept only a real beforeunload prompt,
 // just as the user would; do not wait for the deletion to become durable.
 async function navigateStaleTab(page, url) {
-  let confirm = Promise.resolve()
-  const unsubscribe = page.connection.on((message) => {
-    if (message.sessionId === page.sessionId && message.method === 'Page.javascriptDialogOpening' && message.params.type === 'beforeunload') {
-      confirm = page.send('Page.handleJavaScriptDialog', { accept: true })
-    }
-  })
-  try {
-    await page.navigate(url)
-    await confirm
-  } finally {
-    unsubscribe()
-  }
+  await page.navigate(url, { allowBeforeUnload: true })
 }
-
 async function openTab(stack, token, roomCode) {  const page = await PageSession.create(stack.browser)
   await page.setViewport(1440, 900)
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RECORDER })

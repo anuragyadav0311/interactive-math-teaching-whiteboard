@@ -1,5 +1,6 @@
 /** Browser gate against the released Vite bundle mounted by the production FastAPI app. */
 import { runPendingParameterHistory } from './r8-parameter-history.mjs'
+import { startProductionBrowserWatchdog } from './lib/production-browser-watchdog.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFile, mkdir } from 'node:fs/promises'
@@ -103,21 +104,28 @@ async function checkWarmDocument(page, path, ready, label) {
     await network.detach()
   }
 }
+let terminating = false
+let stopWatchdog = () => {}
 const term = async (code) => {
-  await browser?.close().catch(() => {})
-  await stack.stop()
-  process.exit(code)
+  if (terminating) return
+  terminating = true
+  stopWatchdog()
+  try {
+    await browser?.close().catch(() => {})
+    await stack.stop()
+  } finally {
+    process.exit(code)
+  }
 }
 process.once('SIGINT', () => void term(130))
 process.once('SIGTERM', () => void term(143))
-// Keep the normal seven-minute CI watchdog. A bounded whole-job budget on a
-// slow validation laptop changes no browser assertion or per-action timeout.
-const configuredBudget = Number(process.env.M8_E2E_BUDGET_MIN ?? 7)
-const budgetMinutes = Number.isFinite(configuredBudget) && configuredBudget > 0 ? Math.min(configuredBudget, 30) : 7
-const watchdog = setTimeout(() => {
-  console.error(`Production browser suite exceeded its ${budgetMinutes}-minute whole-job budget; stopped its disposable stack.`)
+// Bounded whole-suite wall budget only; all per-check timeouts and assertions
+// remain unchanged. See the measured #123/#124 receipt in e2e/README.md.
+const watchdog = startProductionBrowserWatchdog(process.env.M8_E2E_BUDGET_MIN, budgetMinutes => {
+  console.error(`Production browser suite exceeded its ${budgetMinutes}-minute whole-job budget; stopping its disposable stack.`)
   void term(1)
-}, budgetMinutes * 60 * 1000).unref()
+})
+stopWatchdog = watchdog.cancel
 try {
   await stack.start({ frontendMode:'fastapi' })
   assert.equal(stack.webUrl,stack.apiUrl)
@@ -494,7 +502,7 @@ try {
   await runGraphChrome({stack, browser, evidence:evidence && join(evidence,'graph-chrome')})
   await runMarksMath({stack, browser, evidence:evidence && join(evidence,'marks-math')})
 } finally {
-  clearTimeout(watchdog)
+  watchdog.cancel()
   await browser?.close()
   await stack.stop()
 }

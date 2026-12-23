@@ -93,6 +93,18 @@ class BrowserConnection {
       }
       return
     }
+    // A detached page session can no longer answer its commands. Retire only
+    // that session's pending entries; other browser contexts are unaffected.
+    const retiredSession = message.method === 'Target.detachedFromTarget'
+      ? message.params?.sessionId
+      : message.method === 'Inspector.targetCrashed' ? message.sessionId : undefined
+    if (retiredSession) {
+      for (const [id, entry] of this.pending) {
+        if (entry.sessionId !== retiredSession) continue
+        this.pending.delete(id)
+        entry.reject(new CdpError('CDP page session retired.', { method: entry.method }))
+      }
+    }
     for (const listener of this.listeners) listener(message)
   }
 
@@ -111,6 +123,7 @@ class BrowserConnection {
       }, timeoutMs)
       this.pending.set(id, {
         method,
+        sessionId,
         resolve: (value) => {
           clearTimeout(timer)
           resolve(value)
@@ -151,6 +164,8 @@ export class PageSession {
     this.targetId = targetId
     this.consoleErrors = []
     this.pageErrors = []
+    this.unsubscribe = null
+    this.navigation = null
   }
 
   send(method, params = {}, timeoutMs) {
@@ -172,7 +187,12 @@ export class PageSession {
     const session = new PageSession(connection, { sessionId, targetId })
     session.browserContextId = browserContextId
 
-    connection.on((message) => {
+    session.unsubscribe = connection.on((message) => {
+      if (message.method === 'Target.detachedFromTarget' && message.params?.sessionId === sessionId) {
+        session.unsubscribe?.()
+        session.unsubscribe = null
+        return
+      }
       if (message.sessionId !== sessionId) return
       if (message.method === 'Runtime.exceptionThrown') {
         session.pageErrors.push(
@@ -188,26 +208,137 @@ export class PageSession {
       }
     })
 
-    await session.send('Page.enable')
-    await session.send('Runtime.enable')
-    await session.send('DOM.enable')
-    return session
+    try {
+      await session.send('Page.enable')
+      await session.send('Page.setLifecycleEventsEnabled', { enabled: true })
+      await session.send('Runtime.enable')
+      await session.send('DOM.enable')
+      return session
+    } catch (error) {
+      await session.close()
+      throw error
+    }
   }
 
-  async navigate(url) {
-    const loaded = new Promise((resolve) => {
-      const off = this.connection.on((message) => {
-        if (
-          message.sessionId === this.sessionId &&
-          message.method === 'Page.loadEventFired'
-        ) {
-          off()
-          resolve()
+  /** A navigation is complete only for its own main-frame loader. Ordinary
+   * callers must not accept the app's real unsaved-work confirmation. Explicit
+   * leave-anyway scenarios can opt in to that particular dialog, never others.
+   * The existing 30s command and 15s load budgets remain unchanged.
+   */
+  async navigate(url, { allowBeforeUnload = false } = {}) {
+    if (this.navigation) throw new CdpError('A navigation is already pending for this page.')
+    const started = Date.now()
+    let stage = 'command reply'
+    let fail, markLoaded, expected, dialogTask, dialogError, loadTimer
+    const aborted = new Promise((_, reject) => { fail = reject })
+    const loaded = new Promise(resolve => { markLoaded = resolve })
+    const loads = new Set()
+    const commits = new Set()
+    const key = (frame, loader) => JSON.stringify([frame, loader])
+    const remember = (set, value) => {
+      set.add(value)
+      if (set.size > 64) set.delete(set.values().next().value)
+    }
+    const cancelled = new CdpError('CDP page session retired during navigation.', { method: 'Page.navigate' })
+    this.navigation = { cancel: () => fail(cancelled) }
+    // Subscribe before sending: a small cached document may emit load before
+    // Chrome's navigate response. The loader ID comes from that response, not
+    // from an arbitrary earlier load or a subframe.
+    const off = this.connection.on(message => {
+      if (message.method === 'Target.detachedFromTarget' && message.params?.sessionId === this.sessionId) {
+        fail(cancelled)
+        return
+      }
+      if (message.sessionId !== this.sessionId) return
+      if (message.method === 'Inspector.targetCrashed') { fail(cancelled); return }
+      if (message.method === 'Page.lifecycleEvent' && message.params?.name === 'load') {
+        const candidate = key(message.params.frameId, message.params.loaderId)
+        remember(loads, candidate)
+        if (candidate === expected) markLoaded()
+      } else if (message.method === 'Page.frameNavigated' && !message.params?.frame?.parentId) {
+        const frame = message.params?.frame
+        if (frame?.id && frame.loaderId) remember(commits, key(frame.id, frame.loaderId))
+      } else if (message.method === 'Page.javascriptDialogOpening') {
+        const type = ['beforeunload','alert','confirm','prompt'].includes(message.params?.type)
+          ? message.params.type : 'unknown'
+        const accept = allowBeforeUnload && type === 'beforeunload'
+        // This context belongs to the test only. Declining an unexpected
+        // dialog preserves the page/guard instead of silently losing work.
+        // No dialog text, URL, or source content is included in diagnostics.
+        if (dialogTask) {
+          fail(new CdpError('Multiple dialogs during Page.navigate.', { method: 'Page.navigate' }))
+          return
         }
-      })
+        dialogTask = this.send('Page.handleJavaScriptDialog', { accept }, 5_000).then(
+          () => {
+            if (!accept) {
+              dialogError = new CdpError(
+                `Unexpected ${type} dialog during Page.navigate; declined navigation (check confirmed lesson and live readiness).`,
+                { method: 'Page.navigate' },
+              )
+              fail(dialogError)
+            }
+          },
+          () => {
+            dialogError = new CdpError(
+              `Could not settle ${type} dialog during Page.navigate.`, { method: 'Page.navigate' },
+            )
+            fail(dialogError)
+          },
+        )
+      }
     })
-    await this.send('Page.navigate', { url })
-    await Promise.race([loaded, sleep(15_000)])
+    try {
+      const result = await Promise.race([this.send('Page.navigate', { url }), aborted])
+      // ErrorText can arrive as a successful protocol response. A declined
+      // dialog can race that response, so first surface its scoped diagnostic.
+      if (dialogTask) await Promise.race([dialogTask, aborted])
+      if (dialogError) throw dialogError
+      if (result?.errorText) {
+        const errorCode = /^net::ERR_[A-Z0-9_]+$/.test(result.errorText) ? result.errorText : 'navigation error'
+        throw new CdpError(`Page.navigate failed: ${errorCode}.`, { method: 'Page.navigate' })
+      }
+      if (!result?.frameId || result.isDownload) {
+        throw new CdpError('Page.navigate did not return a page frame.', { method: 'Page.navigate' })
+      }
+      // CDP deliberately omits loaderId for same-document navigations. There
+      // is no new load event to await; subsequent scenario readiness still
+      // verifies the expected application page.
+      if (!result.loaderId) return
+      expected = key(result.frameId, result.loaderId)
+      if (loads.has(expected)) return
+      stage = 'matching loader load'
+      const outcome = await Promise.race([
+        loaded.then(() => 'loaded'), aborted,
+        new Promise(resolve => { loadTimer = setTimeout(() => resolve('deadline'), 15_000) }),
+      ])
+      if (dialogTask) await Promise.race([dialogTask, aborted])
+      if (dialogError) throw dialogError
+      if (outcome === 'deadline') {
+        // On a slow development server the committed document can still be
+        // loading assets. Preserve the existing bounded handoff to the
+        // scenario's required readiness checks, but never treat an old
+        // document as that navigation. A frame-tree read resolves races
+        // where the frame event did not reach this listener.
+        if (!commits.has(expected)) {
+          stage = 'committed loader proof'
+          const tree = await Promise.race([this.send('Page.getFrameTree', {}, 5_000), aborted])
+          const frame = tree?.frameTree?.frame
+          if (!frame || key(frame.id, frame.loaderId) !== expected) {
+            throw new CdpError('Page.navigate did not commit its expected loader.', { method: 'Page.navigate' })
+          }
+        }
+        console.warn('CDP navigation committed but its own load event exceeded 15s; awaiting required scenario readiness.')
+      }
+    } catch (error) {
+      const elapsed = Date.now() - started
+      throw new CdpError(`${error.message} (navigation stage: ${stage}; elapsed ${elapsed}ms; received ${loads.size} loader load events; ${commits.size} main-frame commits)`,
+        { method: 'Page.navigate', code: error.code })
+    } finally {
+      clearTimeout(loadTimer)
+      off()
+      this.navigation = null
+    }
   }
 
   /** Evaluate an expression in the page and return its JSON value. */
@@ -366,6 +497,9 @@ export class PageSession {
   }
 
   async close() {
+    this.navigation?.cancel()
+    this.unsubscribe?.()
+    this.unsubscribe = null
     try {
       await this.connection.send('Target.disposeBrowserContext', {
         browserContextId: this.browserContextId,

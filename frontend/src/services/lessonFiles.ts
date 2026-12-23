@@ -3,16 +3,16 @@ import {
   API_BASE_URL,
   LONG_REQUEST_TIMEOUT_MS,
   apiRequest,
-  getStoredAuthToken,
 } from './api.ts'
-import { getSessionSnapshot, isSessionCurrent } from './session.ts'
+import { getSessionAbortSignal, getSessionSnapshot, isSessionCurrent } from './session.ts'
 
 /**
  * Lesson image files.
  *
  * The board references images by `fileId`; the bytes are stored once per lesson
  * instead of riding along in every autosave payload. Uploads and downloads are
- * owner-only, exactly like the lesson itself.
+ * authorized by the room: admitted readers may fetch, and current board
+ * writers may stage bytes. The lesson manifest remains owner-only.
  */
 
 /** Mirrors the server's per-file ceiling so the client fails fast. */
@@ -30,12 +30,22 @@ export async function uploadLessonFile(
   })
 }
 
-function blobToDataUrl(blob: Blob): Promise<string> {
+function blobToDataUrl(blob: Blob, signal: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(new Error('Could not read the stored image.'))
-    reader.readAsDataURL(blob)
+    const cleanup = () => signal.removeEventListener('abort', cancel)
+    const fail = () => { cleanup(); reject(new Error('Could not read the stored image.')) }
+    const cancel = () => {
+      cleanup()
+      if (reader.readyState === FileReader.LOADING) reader.abort()
+      reject(new Error('The image read was cancelled.'))
+    }
+    if (signal.aborted) { cancel(); return }
+    signal.addEventListener('abort', cancel, { once: true })
+    reader.onload = () => { cleanup(); resolve(String(reader.result)) }
+    reader.onerror = fail
+    reader.onabort = fail
+    try { reader.readAsDataURL(blob) } catch (error) { cleanup(); reject(error) }
   })
 }
 
@@ -49,12 +59,21 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 export async function fetchLessonFile(
   roomCode: string,
   fileId: string,
+  signal?: AbortSignal,
 ): Promise<BinaryFileData | null> {
   const session = getSessionSnapshot()
-  const token = getStoredAuthToken()
+  const token = session.token
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), LONG_REQUEST_TIMEOUT_MS)
+  const activeSession = getSessionAbortSignal(session.generation)
+  const cancel = () => controller.abort()
+  const signals = [activeSession, signal].filter((item): item is AbortSignal => Boolean(item))
+  for (const item of signals) {
+    if (item.aborted) cancel()
+    else item.addEventListener('abort', cancel, { once: true })
+  }
+  const timer = setTimeout(cancel, LONG_REQUEST_TIMEOUT_MS)
   try {
+    if (controller.signal.aborted) return null
     const response = await fetch(
       `${API_BASE_URL}/rooms/${encodeURIComponent(roomCode)}/lesson/files/${encodeURIComponent(
         fileId,
@@ -63,10 +82,12 @@ export async function fetchLessonFile(
     )
     if (!response.ok) return null
     const blob = await response.blob()
-    if (!isSessionCurrent(session.generation)) return null
+    if (controller.signal.aborted || !isSessionCurrent(session.generation)) return null
+    const dataURL = await blobToDataUrl(blob, controller.signal)
+    if (controller.signal.aborted || !isSessionCurrent(session.generation)) return null
     return {
       id: fileId as BinaryFileData['id'],
-      dataURL: (await blobToDataUrl(blob)) as BinaryFileData['dataURL'],
+      dataURL: dataURL as BinaryFileData['dataURL'],
       mimeType: (blob.type || 'image/png') as BinaryFileData['mimeType'],
       created: Date.now(),
     }
@@ -74,6 +95,7 @@ export async function fetchLessonFile(
     return null
   } finally {
     clearTimeout(timer)
+    for (const item of signals) item.removeEventListener('abort', cancel)
   }
 }
 
