@@ -64,15 +64,15 @@ interface GraphBoardLayerProps {
   onEdit: (id: string) => void
   onDelete: (id: string) => void
   onResetView: (id: string) => void
-  onPreviewPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
+  onPreviewPlacement: (id: string, placement: Partial<GraphSpec['placement']> | null) => void
   onCommitPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
-  onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+  onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']> | null) => void
   onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onEditScene3D: (id: string) => void
   remoteCameras: Record<string, { camera: SceneCamera; nonce: number }>
   canShareScene3DView: boolean
   onShareScene3DView: (id: string, camera: SceneCamera) => void
-  onScene3DCameraChange: (id: string, camera: SceneCamera) => void
+  onScene3DCameraChange: (id: string, camera: SceneCamera, userGesture: boolean) => void
   onPreviewScene3DParameter: (id: string, name: string, value: number) => void
   onCommitScene3DParameter: (id: string, name: string, value: number) => void
   onPreviewView: (id: string, view: GraphView) => void
@@ -371,6 +371,8 @@ export function GraphBoardLayer({
           )
         }
 
+        const teacherView = sharedViews[graph.id] ?? graph.presentationView ?? graph.view
+        const privateView = !canShareView && Boolean(localViews[graph.id])
         return (
           <div
             key={graph.id}
@@ -381,18 +383,8 @@ export function GraphBoardLayer({
             }}
           >
             <GraphCard
-              // The window this client is looking through, not the durable one:
-              // panning is local, so the shared spec's `view` is only what a
-              // newcomer or a shared view would start from.
-              spec={localViews[graph.id] ? { ...graph, view: localViews[graph.id] } : graph}
-              detachedFromSharedView={Boolean(
-                localViews[graph.id] &&
-                  sharedViews[graph.id] &&
-                  (localViews[graph.id].xMin !== sharedViews[graph.id].xMin ||
-                    localViews[graph.id].xMax !== sharedViews[graph.id].xMax ||
-                    localViews[graph.id].yMin !== sharedViews[graph.id].yMin ||
-                    localViews[graph.id].yMax !== sharedViews[graph.id].yMax),
-              )}
+              spec={{ ...graph, view: localViews[graph.id] ?? teacherView }}
+              detachedFromSharedView={privateView}
               canShareView={canShareView}
               onShareView={onShareView}
               onFollowView={onFollowView}
@@ -420,7 +412,7 @@ export function GraphBoardLayer({
               canEraseOthers={canEraseOthers}
               onErasePeerStroke={onErasePeerStroke}
               currentUserId={currentUserId}
-              boardStrokes={strokesAbove(graph)}
+              boardStrokes={privateView ? [] : strokesAbove(graph)}
               graphPlacements={placements}
               boardProjection={boardProjection}
               boardDrawing={boardDrawing}

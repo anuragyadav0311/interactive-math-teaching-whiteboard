@@ -789,7 +789,7 @@ def test_same_account_tabs_receive_each_others_events(client: TestClient) -> Non
     writer = students[0]
     response = client.patch(
         f"/rooms/{code}/members/{writer['user']['id']}/permissions",
-        json={"can_write": True},
+        json={"can_write": True, "can_highlight": True},
         headers=auth_headers(owner["access_token"]),
     )
     assert response.status_code == 200
@@ -877,7 +877,7 @@ def test_host_clear_board_is_authoritative_and_complete(client: TestClient) -> N
     writer, viewer = students[0], students[1]
     response = client.patch(
         f"/rooms/{code}/members/{writer['user']['id']}/permissions",
-        json={"can_write": True},
+        json={"can_write": True, "can_highlight": True},
         headers=auth_headers(owner["access_token"]),
     )
     assert response.status_code == 200

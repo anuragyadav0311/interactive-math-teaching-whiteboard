@@ -110,7 +110,7 @@ browser contexts so nothing is shared through the harness:
 6. the host sees the access request
 7. only the host can admit, and the roster reflects it
 8. admission opens the board for the participant, without a reload
-9. admission grants the laser but not writing
+9. admission enables navigation only; a separate grant is required for laser or writing
 10. the host can grant writing permission
 11. the participant receives the grant live
 12. the participant is not offered host controls

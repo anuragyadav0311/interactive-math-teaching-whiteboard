@@ -187,6 +187,9 @@ describe('versioned scene annotation projection', () => {
     const viewport = { width: 200, height: 100, project: () => { throw new Error('view mark should not project') } }
     expect(sceneAnnotationPath(mark, viewport, new Map())).toEqual([{ x: 50, y: 40 }, { x: 150, y: 50 }])
     expect(sceneAnnotationPath(mark, { ...viewport, width: 400 }, new Map())?.[0]?.x).toBe(100)
+    // A new mark at x=50 in a 200x100 authored frame hits x=150, not x=100,
+    // in a 400x100 viewport viewing the same camera and world point.
+    expect(sceneAnnotationPath({ ...mark, sourceAspect: 2 }, { ...viewport, width: 400 }, new Map())?.[0]?.x).toBe(150)
     const camera = scene.definition.camera
     const pointer = { sceneId: scene.id, viewKey: annotationViewKey(camera, 2), kind: 'laser' as const,
       points: mark.points, color: mark.color }

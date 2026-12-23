@@ -213,6 +213,8 @@ export interface GraphSpec {
   definition: GraphDefinition
   placement: GraphPlacement
   view: GraphView
+  presentationView?: GraphView
+  presentationRevision?: number
   meta?: GraphMeta
 }
 
@@ -308,7 +310,7 @@ export type AnnotationDraft = Omit<
 export type SceneAnnotation = Omit<GraphAnnotation, 'schemaVersion' | 'coordinateSpace'> & {
   schemaVersion: 2
 } & (
-  | { coordinateSpace: 'scene-screen'; surfaceId?: never }
+  | { coordinateSpace: 'scene-screen'; surfaceId?: never; sourceAspect?: number }
   | { coordinateSpace: 'scene-surface'; surfaceId: string }
 )
 

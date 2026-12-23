@@ -183,6 +183,9 @@ export interface Scene3DSpec {
   schemaVersion: number
   kind: string
   definition: SceneDefinition
+  /** Last host-presented pose. Private exploration never writes this. */
+  presentationCamera?: SceneCamera
+  presentationRevision?: number
   placement: ScenePlacement
   meta?: SceneMeta | null
 }
@@ -535,17 +538,20 @@ export function validateScene(raw: unknown): SceneValidationError[] {
   )
 
   // --- camera -----------------------------------------------------------
-  const camera = definition.camera
-  if (!camera || !cameraVector(camera.position) || !cameraVector(camera.target) || !cameraVector(camera.up)) {
-    errors.push(problem('NOT_FINITE', 'Camera vectors must be finite triples.', `${base}.camera`))
-  } else if ([camera.position, camera.target, camera.up].some(cameraCoordinateOutOfRange)) {
-    errors.push(problem('OUT_OF_RANGE', 'Camera vectors exceed the supported coordinate range.', `${base}.camera`))
-  } else {
-    const geometry = cameraGeometryIssue(camera.position, camera.target, camera.up)
-    if (geometry === 'distance') errors.push(problem('INVALID_CAMERA', 'Camera position is too close to its target.', `${base}.camera`))
-    if (geometry === 'up') errors.push(problem('INVALID_CAMERA', 'Camera up vector must be nonzero and not parallel to the view.', `${base}.camera.up`))
-    if (!cameraFovValid(camera.fov) || !['perspective', 'orthographic'].includes(camera.projection)) {
-      errors.push(problem('INVALID_CAMERA', 'Camera projection or field of view is outside the supported range (1° to 120°).', `${base}.camera`))
+  const cameras = [[definition.camera, base + '.camera']] as Array<[SceneCamera | undefined, string]>
+  if (spec.presentationCamera !== undefined) cameras.push([spec.presentationCamera, 'scene.presentationCamera'])
+  for (const [camera, path] of cameras) {
+    if (!camera || !cameraVector(camera.position) || !cameraVector(camera.target) || !cameraVector(camera.up)) {
+      errors.push(problem('NOT_FINITE', 'Camera vectors must be finite triples.', path))
+    } else if ([camera.position, camera.target, camera.up].some(cameraCoordinateOutOfRange)) {
+      errors.push(problem('OUT_OF_RANGE', 'Camera vectors exceed the supported coordinate range.', path))
+    } else {
+      const geometry = cameraGeometryIssue(camera.position, camera.target, camera.up)
+      if (geometry === 'distance') errors.push(problem('INVALID_CAMERA', 'Camera position is too close to its target.', path))
+      if (geometry === 'up') errors.push(problem('INVALID_CAMERA', 'Camera up vector must be nonzero and not parallel to the view.', `${path}.up`))
+      if (!cameraFovValid(camera.fov) || !['perspective', 'orthographic'].includes(camera.projection)) {
+        errors.push(problem('INVALID_CAMERA', 'Camera projection or field of view is outside the supported range (1° to 120°).', path))
+      }
     }
   }
 

@@ -716,3 +716,62 @@ class TestDelete:
             event = _receive_until_type(guest_ws, "GRAPH_DELETED")
 
         assert event["payload"]["graphId"] == spec["id"]
+
+
+def test_teaching_pose_and_held_placement_are_distinct_authorities(client: TestClient) -> None:
+    """One stored host pose, transient drag, and an independent writer's edit."""
+    host, room, guest = _setup(client)
+    code = room["room_code"]
+    guest_id = guest["user"]["id"]
+    spec = scene_spec()
+    camera = {**spec["definition"]["camera"], "position": [4, 6, 9]}
+    gesture = {"graphId": spec["id"], "baseRevision": 1, "operationId": "held-drag",
+               "box": {"x":145, "y":134, "width":520, "height":420}}
+
+    def send(ws, event, payload):
+        ws.send_json({"type":event,"roomId":code,"payload":payload})
+
+    with _pair(client, code, host["access_token"], guest["access_token"]) as (h, g):
+        created = _create(h, g, code, {**spec,"presentationCamera":camera})
+        assert "presentationCamera" not in created
+        send(g, "GRAPH_PLACEMENT_PREVIEW", gesture)
+        assert _receive_until_type(g,"ERROR")["payload"]["code"] == "FORBIDDEN_WRITE"
+        _grant_write(client, code, host["access_token"], guest_id)
+        send(g, "GRAPH_PLACEMENT_PREVIEW", gesture)
+        assert _receive_until_type(h,"GRAPH_PLACEMENT_PREVIEW")["payload"] == gesture
+        send(g, "GRAPH_PLACEMENT_PREVIEW", {**gesture, "box":None})
+        assert _receive_until_type(h,"GRAPH_PLACEMENT_PREVIEW")["payload"]["box"] is None
+        send(g, "GRAPH_CAMERA_PUSH", {"graphId":spec["id"], "camera":camera, "remember":True})
+        assert _receive_until_type(g,"ERROR")["payload"]["code"] == "FORBIDDEN_ACTION"
+        send(h, "GRAPH_CAMERA_PUSH", {"graphId":spec["id"], "camera":camera, "remember":True})
+        pushed = _receive_until_type(g,"GRAPH_CAMERA_CHANGED")["payload"]
+        assert pushed["revision"] == 1
+        assert pushed["presentationRevision"] == 1
+        assert _receive_until_type(h,"GRAPH_CAMERA_CHANGED")["payload"] == pushed
+        # An ordinary granted writer can edit the graph, but cannot author the host view.
+        edited={**spec, "presentationCamera":spec["definition"]["camera"]}
+        send(g,"GRAPH_UPDATED",{"graph":edited,"baseRevision":1})
+        updated=_receive_until_type(h,"GRAPH_UPDATED")["payload"]["graph"]
+        assert updated["meta"]["revision"] == 2
+        assert updated["definition"]["camera"] == created["definition"]["camera"]
+        assert updated["presentationCamera"] == pushed["camera"]
+        assert updated["placement"] == created["placement"]
+        old_scene = {**updated, "presentationCamera":created["definition"]["camera"], "presentationRevision":0}
+        saved = client.put(f"/rooms/{code}/lesson", headers=auth_headers(host["access_token"]), json={
+            "schema_version":3, "elements":[], "equations":[], "graphs":[old_scene], "notes":"", "base_revision":0,
+        })
+        assert saved.status_code == 200, saved.text
+        durable = saved.json()["graphs"][0]
+        assert durable["presentationRevision"] == pushed["presentationRevision"]
+        assert durable["presentationCamera"] == pushed["camera"]
+        assert durable["definition"] == updated["definition"]
+        response=client.patch(f"/rooms/{code}/members/{guest_id}/permissions",
+                              headers=auth_headers(host["access_token"]),json={"can_write":False})
+        assert response.status_code == 200
+        send(g,"GRAPH_PLACEMENT_PREVIEW",{**gesture,"baseRevision":3})
+        assert _receive_until_type(g,"ERROR")["payload"]["code"] == "FORBIDDEN_WRITE"
+    with room_socket(client, code, guest["access_token"]) as rejoined:
+        snapshot=_receive_until_type(rejoined,"BOARD_SNAPSHOT")["payload"]
+        stored=next(graph for graph in snapshot["graphs"] if graph["id"] == spec["id"])
+        assert stored["placement"] == created["placement"]
+        assert stored["presentationCamera"] == pushed["camera"]

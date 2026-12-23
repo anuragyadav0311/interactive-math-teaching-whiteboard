@@ -161,20 +161,18 @@ def clamp_view(spec: GraphSpec) -> GraphSpec:
     (zero or negative width) is still an error — there is nothing to clamp it to.
     """
     limit = limits.GRAPH_MAX_ABS_DOMAIN
-    view = spec.view
     y_limit = limits.GRAPH_MAX_ABS_Y_VIEW
-    return spec.model_copy(
-        update={
-            "view": view.model_copy(
-                update={
-                    "xMin": max(-limit, min(limit, view.xMin)),
-                    "xMax": max(-limit, min(limit, view.xMax)),
-                    "yMin": max(-y_limit, min(y_limit, view.yMin)),
-                    "yMax": max(-y_limit, min(y_limit, view.yMax)),
-                }
-            )
-        }
-    )
+    updates = {}
+    for field in ("view", "presentationView"):
+        view = getattr(spec, field)
+        if view is not None:
+            updates[field] = view.model_copy(update={
+                "xMin": max(-limit, min(limit, view.xMin)),
+                "xMax": max(-limit, min(limit, view.xMax)),
+                "yMin": max(-y_limit, min(y_limit, view.yMin)),
+                "yMax": max(-y_limit, min(y_limit, view.yMax)),
+            })
+    return spec.model_copy(update=updates)
 
 
 _CONSTRUCTION_KINDS = frozenset(
@@ -567,26 +565,28 @@ def validate_graph_spec(raw: Any, *, prefix: str = "graph") -> list[GraphError]:
     errors.extend(_validate_constructions(definition, definition_path))
 
     # --- view -------------------------------------------------------------
-    view = spec.view
-    if not all(
-        math.isfinite(value)
-        for value in (view.xMin, view.xMax, view.yMin, view.yMax)
-    ):
-        errors.append(
-            GraphError(
-                code="NOT_FINITE",
-                message="View bounds must be finite numbers.",
-                path=_path(prefix, ("view",)),
+    for field, view in (("view", spec.view), ("presentationView", spec.presentationView)):
+        if view is None:
+            continue
+        if not all(
+            math.isfinite(value)
+            for value in (view.xMin, view.xMax, view.yMin, view.yMax)
+        ):
+            errors.append(
+                GraphError(
+                    code="NOT_FINITE",
+                    message="View bounds must be finite numbers.",
+                    path=_path(prefix, (field,)),
+                )
             )
-        )
-    elif view.xMin >= view.xMax or view.yMin >= view.yMax:
-        errors.append(
-            GraphError(
-                code="INVALID_DOMAIN",
-                message="View bounds must satisfy xMin < xMax and yMin < yMax.",
-                path=_path(prefix, ("view",)),
+        elif view.xMin >= view.xMax or view.yMin >= view.yMax:
+            errors.append(
+                GraphError(
+                    code="INVALID_DOMAIN",
+                    message="View bounds must satisfy xMin < xMax and yMin < yMax.",
+                    path=_path(prefix, (field,)),
+                )
             )
-        )
 
     return errors
 

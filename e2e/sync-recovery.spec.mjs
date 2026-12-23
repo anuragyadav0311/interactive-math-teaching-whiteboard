@@ -17,7 +17,7 @@
  */
 
 import { PageSession } from './lib/cdp.mjs'
-import { PAGE_HELPERS, waitForConfirmedLesson } from './lib/pageHelpers.mjs'
+import { PAGE_HELPERS, waitForConfirmedLesson, BOARD_READY } from './lib/pageHelpers.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
 
 /**
@@ -145,7 +145,7 @@ async function openTab(stack, token, roomCode) {  const page = await PageSession
     `localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`,
   )
   await page.navigate(`${stack.webUrl}/classroom/${roomCode}`)
-  await page.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
+  await page.waitFor(BOARD_READY, {
     label: 'the classroom board',
   })
   await page.evaluate(PAGE_HELPERS)
@@ -574,7 +574,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
       // for the save instead would only test the save.
       await tabB.evaluate('window.__wsLog.length = 0')
       await navigateStaleTab(tabB, `${stack.webUrl}/classroom/${room.room_code}`)
-      await tabB.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
+      await tabB.waitFor(BOARD_READY, {
         label: 'the reconnected board',
       })
       await sleep(2_500)
@@ -612,7 +612,7 @@ export async function runSyncRecoverySuite({ stack, report }) {
       await waitForConfirmedLesson(tabB, 'the ordinary post-deletion reload has a confirmed lesson')
       await tabB.evaluate('window.__wsLog.length = 0')
       await tabB.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
-      await tabB.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
+      await tabB.waitFor(BOARD_READY, {
         label: 'the reconnected board',
       })
       await sleep(2_500)

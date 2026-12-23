@@ -46,12 +46,26 @@ interface CardDragOptions {
   minWidth: number
   minHeight: number
   onSelect: (id: string) => void
-  onPreview: (id: string, placement: Partial<CardPlacement>) => void
+  onPreview: (id: string, placement: Partial<CardPlacement> | null) => void
   onCommit: (id: string, placement: Partial<CardPlacement>) => void
+}
+
+// A selected graph also opens an inspector with an Escape shortcut. A captured
+// drag gets first refusal: closing the inspector must not commit its preview.
+let activeCancellation: (() => void) | null = null
+export function cancelActiveGraphDrag(): boolean {
+  if (!activeCancellation) return false
+  activeCancellation()
+  return true
 }
 
 export function useCardDrag(options: CardDragOptions) {
   const drag = useRef<DragState | null>(null)
+  const ownedCancel = useRef<(() => void) | null>(null)
+  const release = () => {
+    if (activeCancellation === ownedCancel.current) activeCancellation = null
+    ownedCancel.current = null
+  }
   const latest = useRef(options)
   latest.current = options
 
@@ -60,23 +74,34 @@ export function useCardDrag(options: CardDragOptions) {
     if (!state) return
     if (event && event.pointerId !== state.pointerId) return
     drag.current = null
+    release()
     const { id, onPreview } = latest.current
-    onPreview(id, state.origin)
+    onPreview(id, null)
   }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && drag.current) cancel()
+      if (event.key === 'Escape' && drag.current) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        cancel()
+      }
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [])
+
+  useEffect(() => { if (!options.canWrite) cancel() }, [options.canWrite])
+  useEffect(() => () => { if (drag.current) cancel() }, [])
 
   const start = (event: ReactPointerEvent<HTMLElement>, mode: CardDragMode) => {
     const { canWrite, placement, id, onSelect } = latest.current
     if (!canWrite || event.button !== 0 || !event.isPrimary) return
     event.preventDefault()
     event.stopPropagation()
+    cancelActiveGraphDrag()
+    ownedCancel.current = () => cancel()
+    activeCancellation = ownedCancel.current
     event.currentTarget.setPointerCapture?.(event.pointerId)
     onSelect(id)
     const origin: CardPlacement = { ...placement }
@@ -125,6 +150,7 @@ export function useCardDrag(options: CardDragOptions) {
     const state = drag.current
     if (!state || event.pointerId !== state.pointerId) return
     drag.current = null
+    release()
     const { id, onCommit } = latest.current
     onCommit(id, state.last)
   }

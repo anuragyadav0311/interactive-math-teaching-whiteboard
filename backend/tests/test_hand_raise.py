@@ -61,7 +61,7 @@ def test_student_raise_is_visible_to_the_teacher_and_grants_nothing(
             ).json()
             target = next(m for m in members if m["user_id"] == student["user"]["id"])
             assert target["can_write"] is False
-            assert target["can_highlight"] is True
+            assert target["can_highlight"] is False
 
 
 def test_duplicate_raises_collapse_to_one_request(client: TestClient) -> None:

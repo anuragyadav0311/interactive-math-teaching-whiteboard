@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database.models import Lesson, LessonFile, Room, RoomMember, User
+from app.graph3d.schemas import SCENE_3D_KIND, SCENE3D_SCHEMA_VERSION
 from app.graphs.annotations import annotation_target_error, canonical_annotation, parse_annotation, surface_geometry_error
 from app.websocket.manager import room_manager
 from app.graphs.schemas import (
@@ -127,6 +128,7 @@ def canonicalise_graphs(
     *,
     actor_id: str,
     stored: list[dict[str, Any]] | None = None,
+    live: list[dict[str, Any]] | None = None,
     now: str | None = None,
 ) -> list[dict[str, Any]]:
     """Give every stored graph the same complete metadata the socket assigns.
@@ -143,10 +145,24 @@ def canonicalise_graphs(
         if identifier is not None:
             stored_by_id[identifier] = item
 
+    live_by_id = {item.get("id"): item for item in live or []}
     canonical: list[dict[str, Any]] = []
     for raw in graphs:
         identifier, version, kind = spec_envelope(raw)
         known = version == GRAPH_SCHEMA_VERSION and kind in SUPPORTED_GRAPH_KINDS
+        scene = version == SCENE3D_SCHEMA_VERSION and kind == SCENE_3D_KIND
+        if (known or scene) and identifier is not None:
+            # The host may already have queued this HTTP save before its last
+            # independent WS presentation receipt. Store its intended content
+            # with the current class position, never an older cached window.
+            authority = live_by_id.get(identifier, stored_by_id.get(identifier))
+            if authority is not None and spec_envelope(authority) == (identifier, version, kind):
+                raw = dict(raw)
+                for key in ("presentationView", "presentationCamera", "presentationRevision"):
+                    if key in authority:
+                        raw[key] = authority[key]
+                    else:
+                        raw.pop(key, None)
         if not known or identifier is None:
             canonical.append(raw)
             continue
@@ -455,7 +471,8 @@ def _stage_lesson(
     equations_json = json.dumps([_equation_content(item.model_dump()) for item in payload.equations],
                                 separators=(",", ":"), allow_nan=False)
     graphs_json = _dump_graphs(
-        canonicalise_graphs(payload.graphs, actor_id=user_id, stored=stored_graphs)
+        canonicalise_graphs(payload.graphs, actor_id=user_id, stored=stored_graphs,
+                            live=room_manager.get_graphs(room.id))
     )
     annotations_json = "[]"
     if payload.schema_version >= ANNOTATIONS_SCHEMA_VERSION:

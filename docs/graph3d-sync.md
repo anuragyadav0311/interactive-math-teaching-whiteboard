@@ -39,20 +39,15 @@ protects a future graph kind from an older build.
 | `GRAPH_CREATED` | client → room | the scene | yes, revision 1 |
 | `GRAPH_UPDATED` | client → room | the scene + `baseRevision` | yes, revision + 1 |
 | `GRAPH_DELETED` | client → room | `graphId` + `baseRevision` | removed |
-| `GRAPH_CAMERA_PUSH` | host → room | `graphId` + camera | **no** |
-| `GRAPH_CAMERA_CHANGED` | server → room | `graphId` + camera | no |
+| `GRAPH_CAMERA_PUSH` | host → room | `graphId` + camera; optional `remember` | only a changed settled presentation pose |
+| `GRAPH_CAMERA_CHANGED` | server → room | live pose; settled changes also carry a revision | stored only when settled |
 | `GRAPH_ANNOTATION_ADDED` / `_REMOVED` | client → room | a mark | yes |
 
 Three properties worth stating because each is easy to get wrong:
 
-- **The sender never receives its own echo.** A client applies its own edit
-  optimistically, and an echo would make the revision look like a remote change.
-- **Every event is validated on the server**, with the validator that matches its
-  kind. The 3D path uses `validate_scene_spec`, not the 2D one.
-- **A camera is not a mutation.** It is relayed and dropped: no revision, no storage,
-  no conflict. Writing it into the scene would rewrite a scene two people may be
-  looking at from different angles, and revisioning it would bump the graph on every
-  orbit frame the host chose to share.
+- Content edits have explicit acknowledgements; settled teaching poses include the owner's receipt. Transient samples are broadcast to peers, not stored.
+- Every event is validated by its matching graph-kind schema. Only the room host can publish the classroom view, regardless of other members’ edit grants.
+- Intermediate camera frames are bounded and ephemeral. Only a changed settled teacher pose updates the graph's `presentationCamera` and independent `presentationRevision`, never its editable content revision. Other content updates preserve this server-owned field.
 
 ### Payload and rate limits
 
@@ -72,8 +67,7 @@ decides who may edit a scene.
 - **The host is the room owner.** `Room.owner_id`.
 - **`can_write` governs editing a shared scene.** Without it, `GRAPH_CREATED`,
   `GRAPH_UPDATED` and `GRAPH_DELETED` are refused with `FORBIDDEN_WRITE`.
-- **`can_highlight` still governs the laser and highlights**, and is enabled by
-  default for an admitted participant unless the host disables it.
+- **`can_highlight` governs laser and highlights.** Fresh admission grants neither; writing and highlighting are separate host grants.
 - **A camera push is host-only** even for a participant who holds `can_write`. Sharing
   a camera is a teaching action: a participant who could move everyone's camera could
   take the room's attention away from the board. Refused with `FORBIDDEN_ACTION`.
@@ -97,7 +91,7 @@ the client can rebase without a second round trip.
 | Two users edit **the same** graph | the first wins; the second gets `STALE_GRAPH` and the newer scene |
 | A stale update arrives | refused, never silently applied |
 | An update arrives during reconnection | the socket is not yet admitted; the snapshot decides the truth |
-| A camera update arrives out of order | harmless: a camera has no revision, and the last one to arrive wins |
+| A camera update arrives out of order | live previews are socket-scoped; settled poses use an independent presentation revision, guarded by graph lifetime |
 | Annotations from several participants | append-only per mark, so they do not conflict; removal is by id |
 
 The rule the brief asks for — *never silently overwrite a newer server state* — is
@@ -137,13 +131,10 @@ miss an event between the snapshot and the first broadcast.
 | Browser reload | the room snapshot on reconnect |
 | Backend restart | the same room state store the 2D graphs use |
 | Parameters and ranges | they are part of the stored spec |
-| Annotations | stored separately and keyed by graph id; a 3D scene has none yet |
+| Annotations | durable marks are stored separately and keyed by graph id; transient pointers are not persisted |
 | Existing 2D graphs | untouched: the 2D contract did not change |
 
-**Camera state does not survive a reload, by design.** It is per-client view state,
-so a reload returns to the scene's stored default camera. The agreed policy from
-M8.1 is that a camera is shared only when the host pushes one, and only for as long
-as a participant has not taken manual control of their own view. `Follow` re-attaches.
+**The class presentation survives a reload.** A new or reconnecting participant takes the settled `presentationCamera`, or the authored default when none exists. Deliberate private navigation stays local; **Follow class** returns to the teaching view. A privately detached camera does not reinterpret screen-fixed marks as if they still aligned. Surface-attached marks continue to project from their world coordinates.
 
 ---
 

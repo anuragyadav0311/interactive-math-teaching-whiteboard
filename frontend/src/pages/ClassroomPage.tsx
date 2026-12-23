@@ -107,7 +107,6 @@ import {
   applyCreatedGraph,
   applyLocalPatch,
   applyPlacement,
-  applyScene3DPlacement,
   applyServerGraph,
   canEditGraphs,
   findGraph,
@@ -173,10 +172,12 @@ import {
 import {
   pruneCursors,
   retainOnlineCursors,
-  shouldSendCursor,
+  CURSOR_SEND_INTERVAL_MS,
   upsertCursor,
   type CursorMap,
 } from '../store/cursors.ts'
+import { PlacementPreviews } from '../store/placementPreviews.ts'
+import { keepTeachingPose, TeachingViews } from '../store/teachingViews.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 import { useTheme } from '../store/useTheme.ts'
 import type {
@@ -653,7 +654,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   }, [graphs])
 
   /** Adopt a spec the server sent, and stop offering an undo that no longer applies. */
-  const adoptServerGraph = useCallback((incoming: AnyGraphSpec, force = false) => {
+  const adoptServerGraph = useCallback((update: AnyGraphSpec, force = false) => {
+    const incoming = keepTeachingPose(lastServerGraphRef.current.get(update.id), update)
     setGraphs((prev) => applyServerGraph(prev, incoming, { force }))
     // Somebody else changed this graph, so "undo my last edit to it" no longer
     // describes a state the teacher can meaningfully restore.
@@ -668,6 +670,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const sidebarToggleRef = useRef<HTMLButtonElement | null>(null)
   const lastCursorSentRef = useRef(0)
+  const cursorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [teachingViews] = useState(() => new TeachingViews())
+  const [, renderPlacement] = useState(0)
+  const [placements] = useState(() => new PlacementPreviews(() => renderPlacement(i => i+1)))
   const resizeStartRef = useRef<{ startX: number; startWidth: number } | null>(null)
 
   // Remember the roster width between visits.
@@ -736,12 +742,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * so the interval is visible next to the board code that drives it.
    */
   const handlePointerUpdate = (pointer: { x: number; y: number }) => {
-    if (!isAuthenticated || !wsClientRef.current) return
+    const client = wsClientRef.current
+    if (!isAuthenticated || !client || myAdmissionStatus !== 'ADMITTED' || connectionStatus !== 'connected') return
     if (!Number.isFinite(pointer.x) || !Number.isFinite(pointer.y)) return
-    const now = Date.now()
-    if (!shouldSendCursor(lastCursorSentRef.current, now)) return
-    lastCursorSentRef.current = now
-    wsClientRef.current.sendCursorMove(pointer.x, pointer.y)
+    clearTimeout(cursorTimer.current)
+    const send = () => {
+      if (wsClientRef.current !== client) return
+      lastCursorSentRef.current = Date.now()
+      client.sendCursorMove(pointer.x, pointer.y)
+    }
+    const wait = CURSOR_SEND_INTERVAL_MS - (Date.now() - lastCursorSentRef.current)
+    if (wait <= 0) send()
+    else cursorTimer.current = setTimeout(send, wait)
   }
 
   // Cursors go stale silently when someone closes their laptop, so idle entries
@@ -821,7 +833,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const isHostView = currentMember?.isHost ?? false
   const canViewerWrite = isHostView || Boolean(currentMember?.permissions.canWrite)
   const canViewerHighlight =
-    isHostView || (currentMember ? currentMember.permissions.canHighlight : true)
+    isHostView || Boolean(currentMember?.permissions.canHighlight)
   useEffect(() => {
     if ((tool === 'laser' || tool === 'highlighter') && !canViewerHighlight ||
         tool === 'eraser' && !canViewerHighlight && !canViewerWrite ||
@@ -1276,11 +1288,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       setIsScene3DEditorOpen(false)
       setEditingScene3DId(null)
       setLocalViews({})
+      setSharedViews({})
+      setRemoteCameras({})
+      liveSceneCameras.current = {}
+      teachingViews.clear()
+      placements.clear()
       if (typeof lessonRevision === 'number') lessonSyncRef.current.acceptDurableClear(lessonRevision)
       else notifyLessonChange()
     },
     [
       adoptAnnotations,
+      placements,
+      teachingViews,
+      setSharedViews,
+      setRemoteCameras,
       notifyLessonChange,
       refreshAnnotationHistory,
       setNotices,
@@ -1501,13 +1522,36 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       setSettledScope(result.settled ? scope : null)
     }
 
+    // A checkpoint modifies only its own presentation fields. Preserve concurrent
+    // editor drafts, the accepted content baseline, and undoable geometry.
+    const adoptPresentation = (id: string, transform: (graph: AnyGraphSpec) => AnyGraphSpec) => {
+      const update = (list: AnyGraphSpec[]) => list.map(graph => graph.id === id ? transform(graph) : graph)
+      for (const ref of [lastServerGraphRef, lastCommittedGraphRef]) {
+        const prior = ref.current.get(id)
+        if (prior) ref.current.set(id, transform(prior))
+      }
+      graphsRef.current = update(graphsRef.current)
+      setGraphs(update)
+    }
+
     const client = new ClassroomWebSocketClient(roomCode, token, {
       onStatusChange: (nextStatus) => {
+        if (wsClientRef.current !== client) return
+        if (nextStatus !== 'connected') {
+          teachingViews.clear()
+          placements.clear()
+          clearTimeout(cursorTimer.current)
+          setLocalViews({})
+          liveSceneCameras.current = {}
+          setSharedViews({})
+          setRemoteCameras({})
+        }
         setConnectionStatus(nextStatus)
         if (nextStatus === 'connected') setSocketAuthRequired(false)
       },
       onAuthRequired: () => setSocketAuthRequired(true),
       onEvent: (event) => {
+        if (wsClientRef.current !== client) return
         if (event.type === 'WAITING_STATUS') {
           return
         }
@@ -1529,6 +1573,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'BOARD_SNAPSHOT') {
+          placements.clear()
           const verification = pendingRecoverySnapshotRef.current
           if (event.payload.operationId && verification?.operationId === event.payload.operationId) {
             pendingRecoverySnapshotRef.current = null
@@ -1548,6 +1593,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             annotationHistory.current = new AnnotationHistory()
             refreshAnnotationHistory((value) => value + 1)
           }
+          placements.retain(event.payload.onlineUserIds)
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
           // The server states this connection's own standing in every snapshot.
           // Adopting it here is what makes a reconnect recover a permission
@@ -1951,7 +1997,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'GRAPH_PLACEMENT_PREVIEW') {
+          const g = findGraph(graphsRef.current, event.payload.graphId)
+          if (g && graphRevisionOf(g) === event.payload.baseRevision)
+            placements.receive(event.senderId, event.payload)
+          return
+        }
         if (event.type === 'GRAPH_UPDATED') {
+          placements.drop(event.payload.graph.id)
           const { graph, graphRevision } = event.payload
           // Content writes do not change membership. They can use the live
           // Create generation, but must never upsert a missing/deleted graph.
@@ -1964,7 +2017,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             if (pendingWritesRef.current.has(graph.id)) {
               // Keep the local draft on screen while remembering the peer's
               // authoritative copy to reconcile with the exact pending receipt.
-              lastServerGraphRef.current.set(graph.id, graph)
+              lastServerGraphRef.current.set(graph.id, keepTeachingPose(known, graph))
               lessonSyncRef.current.notifyChange()
               graphHistoryRef.current = dropGraphHistory(graphHistoryRef.current, graph.id)
               syncGraphHistoryView()
@@ -1976,6 +2029,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'GRAPH_DELETED') {
+          placements.drop(event.payload.graphId)
           const { graphId, acknowledged, operationId, graphRevision } = event.payload
           const pending = takeGraphAck(acknowledged ? operationId : undefined)
           if (!graphCollectionOrder.current.acceptLifecycle(graphId, graphRevision, false)) return
@@ -1989,6 +2043,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           // by an acknowledgement after that id is restored.
           forgetPendingGraphUpdates(graphId)
           deletedGraphIdsRef.current.add(graphId)
+          teachingViews.cancel(graphId)
+          const without = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([key]) => key !== graphId))
+          setLocalViews(without); setSharedViews(without); setRemoteCameras(without)
+          delete liveSceneCameras.current[graphId]
           lastServerGraphRef.current.delete(graphId)
           // Causal commit: persist the graph and marks as a single accepted
           // board change. No optimistic empty graph layer before confirmation.
@@ -2061,56 +2119,48 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'GRAPH_CAMERA_CHANGED') {
-          // Relayed, never stored: the camera is view state, so this touches no
-          // spec and bumps no revision. A card applies it only if its viewer has
-          // not taken manual control.
-          setRemoteCameras((prev) => ({
-            ...prev,
-            [event.payload.graphId]: {
-              camera: event.payload.camera,
-              nonce: (prev[event.payload.graphId]?.nonce ?? 0) + 1,
-            },
-          }))
+          const { graphId, camera, revision, graphRevision, presentationRevision } = event.payload
+          const graph = findGraph(graphsRef.current, graphId)
+          if (!graph || !isScene3DSpec(graph)) return
+          if (graphRevision !== undefined && !graphCollectionOrder.current.allowsContentChange(graphId, graphRevision, true)) return
+          if (event.payload.presentationBase !== undefined && event.payload.presentationBase < (graph.presentationRevision ?? 0)) return
+          if (revision !== undefined && graphRevision !== undefined) {
+            if (presentationRevision === undefined || presentationRevision <= (graph.presentationRevision ?? 0)) return
+            adoptPresentation(graphId, g => isScene3DSpec(g)
+              ? {...g, presentationCamera: camera, presentationRevision} : g)
+          }
+          setRemoteCameras((prev) => ({ ...prev, [graphId]: { camera, nonce: (prev[graphId]?.nonce ?? 0) + 1 } }))
+          return
+        }
+
+        if (event.type === 'GRAPH_VIEW_PREVIEW') {
+          const { graphId, view } = event.payload
+          const graph = findGraph(graphsRef.current, graphId)
+          if (graph && isGraphSpec(graph) &&
+              (event.payload.graphRevision === undefined || graphCollectionOrder.current.allowsContentChange(graphId, event.payload.graphRevision, true)) &&
+              (event.payload.presentationBase ?? 0) >= (graph.presentationRevision ?? 0)) {
+            setSharedViews(prev => ({ ...prev, [graphId]: view }))
+          }
           return
         }
 
         if (event.type === 'GRAPH_VIEW_CHANGED') {
-          const { graphId, graphRevision } = event.payload
+          const { graphId, graphRevision, view, revision, presentationRevision } = event.payload
           if (!graphCollectionOrder.current.allowsContentChange(
             graphId, graphRevision, Boolean(findGraph(graphsRef.current, graphId)),
           )) return
-          // A window the host chose to share. Sharing is an explicit teaching
-          // action whose whole point is that the room looks at the same thing,
-          // so it replaces this client's own window as well — otherwise a
-          // participant who had panned once would never follow another share.
-          setSharedViews((prev) => ({ ...prev, [event.payload.graphId]: event.payload.view }))
-          setLocalViews((prev) => {
-            if (!(event.payload.graphId in prev)) return prev
-            const next = { ...prev }
-            delete next[event.payload.graphId]
-            return next
-          })
-          setGraphs((prev) =>
-            prev.map((graph) =>
-              graph.id === event.payload.graphId && isGraphSpec(graph)
-                ? {
-                    ...graph,
-                    view: event.payload.view,
-                    meta: {
-                      ...(graph.meta ?? { createdBy: '', createdAt: '' }),
-                      revision: event.payload.revision,
-                    },
-                  }
-                : graph,
-            ),
-          )
-          // A window change from another tab is still a remote change to this
-          // graph, so an undo that predates it must not be offered.
-          graphHistoryRef.current = dropGraphHistory(
-            graphHistoryRef.current,
-            event.payload.graphId,
-          )
-          syncGraphHistoryView()
+          const graph = findGraph(graphsRef.current, graphId)
+          if (!graph || !isGraphSpec(graph)) return
+          if (presentationRevision !== undefined) {
+            if (presentationRevision <= (graph.presentationRevision ?? 0)) return
+            adoptPresentation(graphId, g => isGraphSpec(g) ? {...g, presentationView: view, presentationRevision} : g)
+            setSharedViews(prev => ({...prev, [graphId]:view}))
+            return
+          }
+          if (revision < graphRevisionOf(graph)) return
+          setSharedViews((prev) => ({ ...prev, [graphId]: view }))
+          adoptPresentation(graphId, (g) => isGraphSpec(g) && graphRevisionOf(g) <= revision
+            ? { ...g, view, meta: { ...(g.meta ?? { createdBy: '', createdAt: '' }), revision } } : g)
           return
         }
 
@@ -2139,6 +2189,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
         if (event.type === 'USER_PRESENCE') {
           if (event.payload.joinReady) applyEvidence(joinGate.receipt(event.payload.joinReady))
+          placements.retain(event.payload.onlineUserIds)
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
           // Someone who left should not leave a cursor frozen on the board.
           setCursors((prev) => retainOnlineCursors(prev, event.payload.onlineUserIds))
@@ -2182,6 +2233,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'PERMISSION_CHANGED') {
+          if(event.payload.revokeAll) placements.clear()
+          else if(event.payload.canWrite === false && event.payload.userId){
+            placements.clear(event.payload.userId)
+            if(event.payload.userId===currentUser.id) placements.end(false)
+          }
           if (event.payload.userId && event.payload.canHighlight === false) {
             const prefix = event.payload.userId + ':'
             setScenePointers((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(prefix))))
@@ -2213,7 +2269,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             if (deletedGraphIdsRef.current.has(receipt.graphId)) return
             const confirmed = reconcileAppliedSceneAck(write, receipt, visible, latest, known)
             if (confirmed) {
-              const { accepted, restoreFrom } = confirmed
+              const { restoreFrom } = confirmed
+              const accepted = keepTeachingPose(known, confirmed.accepted)
               lastServerGraphRef.current.set(receipt.graphId, accepted)
               if (restoreFrom) {
                 // Apply only over the exact copy our stale rollback exposed.
@@ -2398,6 +2455,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     client.connect()
 
     return () => {
+      teachingViews.clear()
+      placements.clear()
+      clearTimeout(cursorTimer.current)
       client.disconnect()
       wsClientRef.current = null
       syncController.dispose()
@@ -2408,6 +2468,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       pendingGraphAcks.clear()
     }
   }, [
+    placements,
+    teachingViews,
     authReady,
     isAuthenticated,
     activeRoomCode,
@@ -2673,6 +2735,17 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // it for the host only, even when a participant holds write permission. The
   // control is hidden rather than shown-then-refused.
   const canShareGraphView = isHostView && myAdmissionStatus === 'ADMITTED'
+  const teach = (id: string, deliver: (client: ClassroomWebSocketClient, settled: boolean) => void, now = false) => {
+    const client = wsClientRef.current
+    const identity = roomIdentityRef.current
+    if (!canShareGraphView || !client || connectionStatus !== 'connected') return
+    const send = (settled: boolean) => {
+      if (wsClientRef.current === client && roomIdentityRef.current === identity &&
+          graphsRef.current.some(g => g.id === id)) deliver(client, settled)
+    }
+    if (now) { teachingViews.cancel(id); send(true) }
+    else teachingViews.offer(id, send)
+  }
 
   // --- graph annotations ----------------------------------------------------
   //
@@ -2911,7 +2984,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     return !!graph && isGraphSpec(graph) && !deletedGraphIdsRef.current.has(id)
   }
 
-  function showCartesian(g: GraphSpec) {
+  function showCartesian(candidate: GraphSpec) {
+    const g = keepTeachingPose(lastServerGraphRef.current.get(candidate.id), candidate)
     // A content receipt may replace an existing card, never create a card.
     const replace = (xs: readonly AnyGraphSpec[]) => xs.map(x => x.id === g.id && isGraphSpec(x) ? g : x)
     graphsRef.current = replace(graphsRef.current)
@@ -2955,7 +3029,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (receipt.revision === revision + 1 && graphRevisionOf(room) < receipt.revision) {
       // The room accepted this exact mutation. Undo starts at this attempt's
       // real base, not at the older draft rejected before a disjoint rebase.
-      room = { ...write.mine, meta: { createdBy: '', createdAt: '', ...write.base.meta, revision: receipt.revision } }
+      room = keepTeachingPose(room, { ...write.mine, meta: { createdBy: '', createdAt: '', ...write.base.meta, revision: receipt.revision } })
       if (write.label) {
         const previous = graphHistoryRef.current
         graphHistoryRef.current = recordEntry(previous, { graphId: id, before: write.base, after: room, label: write.label })
@@ -3528,7 +3602,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   /** Share this card's camera with the room. Host only, enforced by the server. */
   const handleShareScene3DView = (id: string, camera: SceneCamera) => {
     if (!isHostView) return
-    wsClientRef.current?.sendCameraPush(id, camera)
+    teach(id, (client) => client.sendCameraPush(id, camera, true), true)
   }
 
   const handlePreviewScene3DParameter = (id: string, name: string, value: number) => {
@@ -3564,13 +3638,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }, 'change 3d parameter')
   }
 
-  const handlePreviewScene3DPlacement = (
-    id: string,
-    placement: Partial<Scene3DSpec['placement']>,
-  ) => {
-    setGraphs((prev) => applyScene3DPlacement(prev, id, placement))
+  const handlePreviewPlacement = (id:string, next:Partial<GraphSpec['placement']> | null) => {
+    if(!next){ placements.end(true); return }
+    const graph=anyGraphById(id)
+    if(!graph || (!isGraphSpec(graph) && !isScene3DSpec(graph)) || !canEditGraphObjects)return
+    const {x,y,width,height}={...graph.placement,...next}
+    const client=wsClientRef.current, identity=roomIdentityRef.current
+    placements.offer(id,graphRevisionOf(graph),{x,y,width,height},sample=>{
+      if(client && client===wsClientRef.current && identity===roomIdentityRef.current)client.sendPlacementPreview(sample)
+    })
   }
-
   /**
    * Constructions (M8.U5.2): the same preview/commit pair as a parameter or a
    * placement. Preview skips history and the socket so typing in a bounds field
@@ -3629,6 +3706,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     id: string,
     placement: Partial<Scene3DSpec['placement']>,
   ) => {
+    placements.end(false)
     if (!canEditGraphObjects) return
     const existing = anyGraphById(id)
     if (!existing || !isScene3DSpec(existing)) return
@@ -3647,28 +3725,14 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const handleResetGraphView = (id: string) => {
     const existing = graphById(id)
     if (!existing) return
-    setLocalViews((prev) => ({ ...prev, [id]: { ...DEFAULT_VIEW } }))
-  }
-
-  const handlePreviewGraphPlacement = (
-    id: string,
-    placement: Partial<GraphSpec['placement']>,
-  ) => {
-    // Preview only: no revision bump, no network. A drag would otherwise emit a
-    // write per pixel.
-    setGraphs((prev) =>
-      prev.map((graph) =>
-        graph.id === id && isGraphSpec(graph)
-          ? { ...graph, placement: { ...graph.placement, ...placement } }
-          : graph,
-      ),
-    )
+    handlePreviewGraphView(id, { ...DEFAULT_VIEW })
   }
 
   const handleCommitGraphPlacement = (
     id: string,
     placement: Partial<GraphSpec['placement']>,
   ) => {
+    placements.end(false)
     if (!canEditGraphObjects) return
     const existing = graphById(id)
     if (!existing) return
@@ -3680,24 +3744,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     if (!isAuthenticated) recordGraphEdit(id, next, label)
   }
 
-  /**
-   * Pan, zoom and Fit are this client's own window on the graph.
-   *
-   * They are recorded locally and never written to the room: the shared graph's
-   * revision is about its mathematics and its place on the board, and a teacher
-   * looking closer at a curve is not changing either. Before this, every wheel
-   * tick sent a full graph write with a new revision, which flooded undo
-   * history, forced an autosave per gesture, and made a colleague's unrelated
-   * edit collide with pure navigation.
-   */
+  // A host presents automatically; a participant navigating deliberately explores
+  // a private window until Follow class. Neither action is a graph-definition edit.
   const handlePreviewGraphView = (id: string, view: GraphView) => {
     setLocalViews((prev) => ({ ...prev, [id]: view }))
+    teach(id, (client, settled) => client.sendGraphViewPush(id, view, settled ? 'settled' : 'preview'))
   }
-
-  const handleCommitGraphView = (id: string, view: GraphView) => {
-    // A commit is the end of a gesture, not a write: same store, no network.
-    setLocalViews((prev) => ({ ...prev, [id]: view }))
-  }
+  const handleCommitGraphView = handlePreviewGraphView
 
   /** Show the graph's durable window again, dropping this client's own. */
   const handleFollowSharedGraphView = (id: string) => {
@@ -3712,33 +3765,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   /**
    * Publish this client's window to the room.
    *
-   * The only path from a 2D view to the shared state, and it is a deliberate
-   * action by the host — the same rule the 3D camera already followed.
+   * An explicit host sync settles immediately, in addition to automatic presentation.
    */
   const handleShareGraphView = (id: string) => {
     if (!canShareGraphView) return
     const view = localViews[id] ?? graphById(id)?.view
-    const existing = graphById(id)
-    if (!view || !existing) return
-    wsClientRef.current?.sendGraphViewPush(id, view)
-    // The server stores it at the next revision and does not echo to its
-    // sender, so this client records the same change locally. The next
-    // acknowledged write from anyone settles it either way.
-    setGraphs((prev) =>
-      prev.map((graph) =>
-        graph.id === id && isGraphSpec(graph)
-          ? {
-              ...graph,
-              view,
-              meta: {
-                ...(graph.meta ?? { createdBy: '', createdAt: '' }),
-                revision: (graph.meta?.revision ?? 0) + 1,
-              },
-            }
-          : graph,
-      ),
-    )
-    setSharedViews((prev) => ({ ...prev, [id]: view }))
+    if (!view) return
+    teach(id, (client) => client.sendGraphViewPush(id, view, 'settled'), true)
     notify('Shared this graph window with the room.', 'status', `shared-view:${id}`)
   }
 
@@ -4103,21 +4136,26 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   ])
 
   const handleExportLesson = useCallback(
-    async (scope: ExportScope, pageRange?: PageRange) => {
+    async (scope: ExportScope, pageRange?: PageRange, printLight = false) => {
       const api = excalidrawApiRef.current
       if (!api) {
         throw new LessonExportError('RENDER_FAILED', 'The board is still loading.')
       }
       const appState = api.getAppState()
       const zoom = appState.zoom?.value ?? 1
+      const detachedScenes = new Set([...document.querySelectorAll<HTMLElement>('[data-graph3d-private="true"]')]
+        .map(card=>card.dataset.graph3dCard))
       const result = await exportLessonToPdf({
         elements: api.getSceneElementsIncludingDeleted().filter((el) => !el.isDeleted),
-        appState,
+        appState: printLight ? { ...appState, viewBackgroundColor: "#ffffff" } : appState,
+        appearance: printLight ? "light" : theme,
         files: api.getFiles(),
         equations: equationsRef.current,
-        graphs: graphsRef.current,
+        graphs: graphsRef.current.map(g => isGraphSpec(g) && (localViews[g.id] || sharedViews[g.id] || g.presentationView)
+          ? {...g, view:localViews[g.id] ?? sharedViews[g.id] ?? g.presentationView ?? g.view} : g),
         sceneCameras: liveSceneCameras.current,
-        graphAnnotations: graphAnnotationsRef.current,
+        graphAnnotations: graphAnnotationsRef.current.filter(mark =>
+          mark.coordinateSpace !== 'scene-screen' || !detachedScenes.has(mark.graphId)),
         // The page only carries the unsaved-changes caveat when the board can
         // actually differ from the stored lesson. Printing it on a clean export
         // would tell the teacher the file is not what they saved.
@@ -4145,7 +4183,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       downloadPdf(result.bytes, result.fileName)
       return result
     },
-    [room?.name, room?.roomCode, boardMatchesSavedCopy],
+    [room?.name, room?.roomCode, boardMatchesSavedCopy, theme, localViews, sharedViews],
   )
 
   if (removedByName) {
@@ -4640,7 +4678,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               setIsEquationEditorOpen(true)
             }}
             onDeleteEquation={handleDeleteEquation}
-            graphs={graphs}
+            graphs={graphs.map(g => {
+              const live = placements.get(g.id,graphRevisionOf(g))
+              return live && (isGraphSpec(g) || isScene3DSpec(g)) ? {...g, placement:{...g.placement,...live}} : g
+            })}
             graphAnnotations={graphAnnotations}
             scenePointers={Object.values(scenePointers)}
             onScenePointer={(pointer) => { if (canViewerHighlight) wsClientRef.current?.sendScenePointer(pointer) }}
@@ -4653,12 +4694,13 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onEditGraph={handleEditGraph}
             onDeleteGraph={handleDeleteGraph}
             onResetGraphView={handleResetGraphView}
-            onPreviewGraphPlacement={handlePreviewGraphPlacement}
-            onPreviewScene3DPlacement={handlePreviewScene3DPlacement}
+            onPreviewGraphPlacement={handlePreviewPlacement}
+            onPreviewScene3DPlacement={handlePreviewPlacement}
             onCommitScene3DPlacement={handleCommitScene3DPlacement}
             onEditScene3D={handleEditScene3D}
-            onScene3DCameraChange={(id, camera) => {
+            onScene3DCameraChange={(id, camera, userGesture) => {
               liveSceneCameras.current[id] = camera
+              if (userGesture) teach(id, (client, settled) => client.sendCameraPush(id, camera, settled, !settled))
             }}
             remoteCameras={remoteCameras}
             canShareScene3DView={isHostView}

@@ -315,8 +315,25 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
   await student.waitFor(restrictedPlot, { label: 'participant receives the same independent bounds' })
   report.check('per-curve restriction reaches the participant', true, 'restricted curve ends inside the plot while the unrestricted curve spans it')
 
-  const currentHeight = `document.querySelector('[data-graph-id] .graph-canvas-svg g[clip-path] path').getBBox().height`
-  const beforeSlider = await student.evaluate(currentHeight)
+  // Fit can clip a sine into several paths. The first tiny visible tip is
+  // not the height of the curve. Measure the union of all runs of the
+  // restricted curve; use the unchanged full-width sine as a scale control.
+  const plotHeights = `(() => {
+    const svg = document.querySelector('[data-graph-id] .graph-canvas-svg')
+    const groups = new Map()
+    for (const path of svg.querySelectorAll('g[clip-path] path')) {
+      const r = path.getBBox(), key = path.getAttribute('stroke')
+      const box = groups.get(key) ?? {x1:Infinity,x2:-Infinity,y1:Infinity,y2:-Infinity}
+      box.x1=Math.min(box.x1,r.x); box.x2=Math.max(box.x2,r.x+r.width)
+      box.y1=Math.min(box.y1,r.y); box.y2=Math.max(box.y2,r.y+r.height)
+      groups.set(key,box)
+    }
+    const curves=[...groups.values()].sort((a,b)=>(a.x2-a.x1)-(b.x2-b.x1))
+    return curves.length === 2 ? curves.map(b=>b.y2-b.y1) : null
+  })()`
+  const beforeHeights = await student.evaluate(plotHeights)
+  if (!beforeHeights || beforeHeights.some(h=>!Number.isFinite(h)||h<=0))
+    throw Error('Expected two visible, non-degenerate complete sine curves before the parameter change.')
   // The page reloaded above, so the inspector is closed again and the slider
   // lives only behind the Math tools button.
   await openMathInspector(teacher)
@@ -331,10 +348,16 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
       slider.dispatchEvent(new Event('change', { bubbles: true }))
     })()
   `)
-  await student.waitFor(`(${currentHeight}) < ${beforeSlider * 0.8}`, {
-    label: 'participant displays the final slider geometry',
-  })
-  report.check('rapid parameter previews converge on the final plot', true)
+  const finalHeight = `(() => {
+    const heights=${plotHeights}
+    return heights && heights[0] < ${beforeHeights[0]*0.8}
+      && Math.abs(heights[1]-${beforeHeights[1]})<0.5 && Math.abs(heights[0]/heights[1]-2)<0.02
+  })()`
+  await student.waitFor(finalHeight,{label:'participant displays the final slider geometry across all visible curve runs'})
+  await teacher.waitFor(finalHeight,{label:'host displays the same complete parameter and control curves'})
+  const actualHeights = await student.evaluate(plotHeights)
+  report.check('rapid parameter previews converge on the final plot', true,
+    `whole restricted curve ${beforeHeights[0].toFixed(2)} → ${actualHeights[0].toFixed(2)}; unchanged unit sine ${actualHeights[1].toFixed(2)}`)
 
   // --------------------------------------------- save, reopen, restart, restore
   const beforeReload = await teacher.evaluate('window.__graphCards()')

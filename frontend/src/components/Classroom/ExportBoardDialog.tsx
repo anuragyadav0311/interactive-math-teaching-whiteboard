@@ -6,7 +6,7 @@ import { LessonExportError } from '../../services/exportLesson.ts'
 export interface ExportBoardDialogProps {
   open: boolean
   onClose: () => void
-  onExport: (scope: ExportScope, pageRange?: PageRange) => Promise<LessonExportResult>
+  onExport: (scope: ExportScope, pageRange?: PageRange, printLight?: boolean) => Promise<LessonExportResult>
   getBoardPageCount: () => number
 }
 
@@ -51,6 +51,7 @@ export function ExportBoardDialog({
   const fromId = useId()
   const toId = useId()
   const inFlight = useRef(false)
+  const [printLight,setPrintLight] = useState(false)
   const [scope, setScope] = useState<ExportScope>('board')
   const [from, setFrom] = useState('1')
   const [to, setTo] = useState('1')
@@ -62,6 +63,7 @@ export function ExportBoardDialog({
     const dialog = dialogRef.current
     if (!dialog) return
     if (open) {
+      setPrintLight(false)
       if (!dialog.open) dialog.showModal()
       try {
         const count = Math.max(0, getBoardPageCount())
@@ -115,6 +117,7 @@ export function ExportBoardDialog({
       const result = await onExport(
         scope,
         scope === 'pages' ? { from: fromNumber, to: toNumber } : undefined,
+        printLight,
       )
       setState({ status: 'done', result })
     } catch (error) {
@@ -164,6 +167,10 @@ export function ExportBoardDialog({
         </div>
 
         <div className="dialog-body">
+          <label className="export-scope-option">
+            <input type="checkbox" checked={printLight} disabled={busy} onChange={e=>setPrintLight(e.target.checked)} />
+            <span><strong>Print on white</strong><small>Off by default: the PDF uses your board theme.</small></span>
+          </label>
           <fieldset className="export-scope-group">
             <legend className="export-scope-legend">What to export</legend>
             <label className="export-scope-option">

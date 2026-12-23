@@ -80,7 +80,7 @@ interface GraphCardProps {
   onEdit: (id: string) => void
   onDelete: (id: string) => void
   onResetView: (id: string) => void
-  onPreviewPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
+  onPreviewPlacement: (id: string, placement: Partial<GraphSpec['placement']> | null) => void
   onCommitPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
   onPreviewView: (id: string, view: GraphView) => void
   onCommitView: (id: string, view: GraphView) => void
@@ -516,6 +516,8 @@ export function GraphCard({
             ) : null}
           </div>
       </header>
+      {detachedFromSharedView && onFollowView ? <button type="button" className="graph-follow-teacher"
+        onClick={() => onFollowView(spec.id)}>Private view · Follow class</button> : null}
 
       {/*
         A refused write is not a saved write. The strip stays until the teacher

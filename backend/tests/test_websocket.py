@@ -118,12 +118,12 @@ def test_realtime_board_sync_presence_and_permission_enforcement(
             stu_snapshot = _receive_until_type(stu_ws, "BOARD_SNAPSHOT")
             assert stu_id in stu_snapshot["payload"]["onlineUserIds"]
             assert edu_id in stu_snapshot["payload"]["onlineUserIds"]
-            # Admitted participants get the laser and not the pen by default.
+            # Admission grants neither highlight/laser nor writing.
             assert stu_snapshot["payload"]["viewer"] == {
                 "userId": stu_id,
                 "isHost": False,
                 "canWrite": False,
-                "canHighlight": True,
+                "canHighlight": False,
             }
 
             edu_presence = _receive_until_type(edu_ws, "USER_PRESENCE")
@@ -272,7 +272,7 @@ def test_reconnect_snapshot_recovers_a_permission_granted_while_offline(
                 "userId": guest_id,
                 "isHost": False,
                 "canWrite": True,
-                "canHighlight": True,
+                "canHighlight": False,
             }
 
             # And it is a real permission, not just a label on the snapshot.

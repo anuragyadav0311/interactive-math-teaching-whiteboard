@@ -231,7 +231,7 @@ class RoomMember(Base):
     admission_status: Mapped[str] = mapped_column(String(20), nullable=False, default="WAITING")
     can_view: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     can_write: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    can_highlight: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    can_highlight: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
 
     room: Mapped["Room"] = relationship(back_populates="members")

@@ -91,14 +91,14 @@ interface ExcalidrawWrapperProps {
   onEditGraph: (id: string) => void
   onDeleteGraph: (id: string) => void
   onResetGraphView: (id: string) => void
-  onPreviewGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
+  onPreviewGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']> | null) => void
   onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
-  onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+  onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']> | null) => void
   onEditScene3D: (id: string) => void
   remoteCameras: Record<string, { camera: SceneCamera; nonce: number }>
   canShareScene3DView: boolean
   onShareScene3DView: (id: string, camera: SceneCamera) => void
-  onScene3DCameraChange: (id: string, camera: SceneCamera) => void
+  onScene3DCameraChange: (id: string, camera: SceneCamera, userGesture: boolean) => void
   onPreviewScene3DParameter: (id: string, name: string, value: number) => void
   onCommitScene3DParameter: (id: string, name: string, value: number) => void
   onCommitGraphPlacement: (id: string, placement: Partial<GraphSpec['placement']>) => void
@@ -659,7 +659,19 @@ export default function ExcalidrawWrapper({
           ))}
         </div>
       ) : null}
-      <div className="whiteboard-canvas-host" ref={boardHostRef}>
+      <div className="whiteboard-canvas-host" ref={boardHostRef}
+        onPointerMoveCapture={event => {
+          // A graph or equation owns its plot input; it is not an Excalidraw
+          // canvas event. Observe it before the card stops bubbling without
+          // taking capture, scrolling, selecting, or generating a stroke.
+          if (!excalidrawAPI || !onPointerUpdate || !(event.target instanceof Element) ||
+              !event.currentTarget.contains(event.target) ||
+              !event.target.closest('.graph-card, .equation-card')) return
+          const state = excalidrawAPI.getAppState()
+          onPointerUpdate(viewportCoordsToSceneCoords(
+            { clientX: event.clientX, clientY: event.clientY }, state,
+          ))
+        }}>
         <div className="whiteboard-canvas-inner">
           <Excalidraw
             key={roomCode ?? 'default'}

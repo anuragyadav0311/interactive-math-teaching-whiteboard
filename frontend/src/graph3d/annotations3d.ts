@@ -184,7 +184,9 @@ export function sceneAnnotationPath(
   surfaces: ReadonlyMap<string, AnnotationSurface>,
 ): ScreenPoint[] | null {
   if (mark.coordinateSpace === 'scene-screen') {
-    return mark.points.map(([x, y]) => ({ x: x * viewport.width, y: y * viewport.height }))
+    // Legacy marks have no original framing; preserve their original scaling.
+    const span = mark.sourceAspect ? mark.sourceAspect * viewport.height : viewport.width
+    return mark.points.map(([x, y]) => ({ x: viewport.width / 2 + (x - 0.5) * span, y: y * viewport.height }))
   }
   const surface = surfaces.get(mark.surfaceId)
   if (!surface || mark.points.some((point, index) => index > 0 && !surface.connected(mark.points[index - 1], point))) {

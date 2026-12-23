@@ -363,6 +363,21 @@ export interface GraphDeletedEvent {
   }
 }
 
+export type PlacementBox = Pick<GraphSpec['placement'], 'x' | 'y' | 'width' | 'height'>
+export interface GraphPlacementPreview {
+  type: 'GRAPH_PLACEMENT_PREVIEW'
+  roomId: string
+  senderId: string
+  payload: { graphId: string; baseRevision: number; operationId: string; box: PlacementBox | null }
+}
+
+export interface GraphViewPreviewEvent {
+  type: 'GRAPH_VIEW_PREVIEW'
+  roomId: string
+  senderId: string
+  payload: { graphId: string; view: GraphView; graphRevision?: number; presentationBase?: number }
+}
+
 export interface GraphViewChangedEvent {
   type: 'GRAPH_VIEW_CHANGED'
   roomId: string
@@ -372,20 +387,21 @@ export interface GraphViewChangedEvent {
     view: GraphView
     revision: number
     graphRevision: number
+    presentationRevision?: number
   }
 }
 
 /**
  * A host shared a 3D camera.
  *
- * Relayed and dropped: no revision, no storage. A participant applies it unless
+ * Live samples are ephemeral; settled poses have a separate revision. A participant follows unless
  * they have taken manual control of their own camera.
  */
 export interface GraphCameraChangedEvent {
   type: 'GRAPH_CAMERA_CHANGED'
   roomId: string
   senderId: string
-  payload: { graphId: string; camera: SceneCamera }
+  payload: { graphId: string; camera: SceneCamera; revision?: number; graphRevision?: number; presentationRevision?: number; presentationBase?: number }
 }
 
 export interface GraphAnnotationAddedEvent {
@@ -492,6 +508,8 @@ export type ClassroomSocketEvent =
         applied: boolean
       }
     }
+  | GraphPlacementPreview
+  | GraphViewPreviewEvent
   | GraphViewChangedEvent
   | GraphCameraChangedEvent
   | GraphAnnotationAddedEvent
@@ -821,19 +839,23 @@ export class ClassroomWebSocketClient {
    * Not a graph mutation: the server relays it and stores nothing, so it carries no
    * base revision and cannot conflict with an edit. Only the host may send it.
    */
-  sendCameraPush(graphId: string, camera: SceneCamera): void {
+  sendCameraPush(graphId: string, camera: SceneCamera, remember = false, preview = false): void {
     this.send({
       type: 'GRAPH_CAMERA_PUSH',
       roomId: this.roomCode,
-      payload: { graphId, camera },
+      payload: { graphId, camera, ...(remember ? { remember: true } : preview ? { preview: true } : {}) },
     })
   }
 
-  sendGraphViewPush(graphId: string, view: GraphView): void {
+  sendPlacementPreview(payload: GraphPlacementPreview['payload']): void {
+    this.send({ type: 'GRAPH_PLACEMENT_PREVIEW', roomId: this.roomCode, payload })
+  }
+
+  sendGraphViewPush(graphId: string, view: GraphView, phase?: 'preview' | 'settled'): void {
     this.send({
       type: 'GRAPH_VIEW_PUSH',
       roomId: this.roomCode,
-      payload: { graphId, view },
+      payload: { graphId, view, ...(phase === 'preview' ? { preview: true } : phase === 'settled' ? { receipt: true } : {}) },
     })
   }
 

@@ -268,6 +268,9 @@ class Scene3DSpec(_Strict):
     schemaVersion: int = SCENE3D_SCHEMA_VERSION
     kind: str
     definition: SceneDefinition
+    # Last deliberately presented pose, distinct from the scene author's default.
+    presentationCamera: SceneCamera | None = None
+    presentationRevision: int | None = Field(default=None, ge=0, le=9007199254740991)
     placement: ScenePlacement
     meta: SceneMeta | None = None
 
@@ -275,6 +278,10 @@ class Scene3DSpec(_Strict):
 def dump_spec(spec: Scene3DSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
     """Canonical stored/broadcast form: the model plus server-authored metadata."""
     payload = spec.model_dump(mode="json", exclude={"meta"})
+    if payload.get("presentationRevision") is None:
+        payload.pop("presentationRevision", None)
+    if payload.get("presentationCamera") is None:
+        payload.pop("presentationCamera", None)
     if payload["definition"].get("rangeMode") is None:
         # A scene stored before M8.U2 has no range mode; absent still means "fixed",
         # so dropping the key keeps legacy payloads byte-identical on the wire.

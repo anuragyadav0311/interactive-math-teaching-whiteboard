@@ -180,7 +180,7 @@ function actionFor(
   }
 }
 
-/** History and autosave compare the same content, not ACK metadata. */
+/** History tracks editable graph content, not teaching poses or ACK metadata. */
 export function sameGraphContent(a: AnyGraphSpec | null, b: AnyGraphSpec | null): boolean {
-  return a === b || (a !== null && b !== null && graphIdentity(a) === graphIdentity(b))
+  return a === b || (a !== null && b !== null && graphIdentity(a, true) === graphIdentity(b, true))
 }

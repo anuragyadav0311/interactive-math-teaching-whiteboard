@@ -5,6 +5,7 @@ import { createDefaultScene3D, validateScene } from '../graph3d/spec.ts'
 import type { GraphSpec, AnyGraphAnnotation } from '../types/graph.ts'
 import { graphSignature } from './graphs.ts'
 import { sameGraphContent } from './graphHistory.ts'
+import { keepTeachingPose } from './teachingViews.ts'
 import { annotationSignature } from '../graph/annotations.ts'
 import { createLessonIdentity } from './lessonIdentity.ts'
 import { sceneSignature } from './lessonPersistence.ts'
@@ -98,4 +99,20 @@ describe('live scene identity and pointer fast path',()=>{
   for(let i=0;i<100;i++){fixtureScene.personalCamera.zoom++;fixtureScene.sliderPreview++;fixtureScene.pointer[0]++;expect(identity(fixtureScene)).toBe(a)}
   expect(n).toBeGreaterThan(0);expect(reads).toBe(n)
  })
+})
+
+it('teaching is persisted but never counts as an editable history action', () => {
+ const original=fixture(), changed={...original, presentationView:{...original.view,xMin:-34}, presentationRevision:7}
+ expect(sameGraphContent(original, changed)).toBe(true)
+ expect(graphSignature([original])).not.toEqual(graphSignature([changed]))
+ const edited={...original, definition:{...original.definition,parameters:[]}}
+ const reconciled=keepTeachingPose(changed, edited)
+ expect(reconciled.definition.parameters).toEqual([])
+ expect(reconciled.presentationView).toEqual(changed.presentationView)
+ expect(keepTeachingPose({...changed,id:'other-room-graph'},edited)).toBe(edited)
+ expect(keepTeachingPose(changed,{...edited,presentationRevision:8,presentationView:original.view}).presentationView).toEqual(original.view)
+ const scene=createDefaultScene3D()
+ const pose={...scene,presentationCamera:{...scene.definition.camera,zoom:2},presentationRevision:3}
+ expect(sameGraphContent(scene,pose)).toBe(true)
+ expect(keepTeachingPose(pose,scene).presentationCamera).toEqual(pose.presentationCamera)
 })

@@ -203,7 +203,7 @@ export function EquationBoardLayer({
         return (
           <div
             key={eq.id}
-            className={`equation-card ${canWrite ? 'is-editable' : 'is-readonly'} ${
+            className={`equation-card ${pos.y < 36 * renderScale ? 'toolbar-below' : ''} ${canWrite ? 'is-editable' : 'is-readonly'} ${
               isDragging ? 'is-dragging' : ''
             } ${selectedId === eq.id ? 'is-selected' : ''}`}
             style={{

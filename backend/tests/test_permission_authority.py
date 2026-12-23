@@ -234,10 +234,10 @@ def _member(client: TestClient, room_code: str, token: str, user_id: str) -> dic
     return next(member for member in room["members"] if member["user_id"] == user_id)
 
 
-def test_admission_turns_on_the_laser_but_not_writing(client: TestClient) -> None:
+def test_admission_is_view_only_without_laser_or_writing(client: TestClient) -> None:
     """The admission default is the product contract, not a frontend habit.
 
-    A student who has just been let in may point at the board and may not edit
+    A student who has just been let in may navigate but may not highlight or edit
     it. Both values come from the server row, so a client cannot change them by
     rendering a different toolbar.
     """
@@ -248,7 +248,7 @@ def test_admission_turns_on_the_laser_but_not_writing(client: TestClient) -> Non
 
     assert member["admission_status"] == "ADMITTED"
     assert member["can_write"] is False
-    assert member["can_highlight"] is True
+    assert member["can_highlight"] is False
 
 
 def test_disabling_the_laser_survives_re_admission_and_write_changes(
@@ -288,18 +288,19 @@ def test_disabling_the_laser_survives_re_admission_and_write_changes(
     assert revoked.json()["can_highlight"] is False
 
 
-def test_revoking_writing_keeps_the_default_laser(client: TestClient) -> None:
+def test_revoking_writing_preserves_an_explicit_laser_grant(client: TestClient) -> None:
     owner, room, students = _room_with_two_students(client)
     student = students[0]
     code = room["room_code"]
 
+    assert _patch(client, code, student["user"]["id"], owner["access_token"], {"can_highlight": True}).status_code == 200
     _patch(client, code, student["user"]["id"], owner["access_token"], {"can_write": True})
     revoked = _patch(
         client, code, student["user"]["id"], owner["access_token"], {"can_write": False}
     )
 
     assert revoked.json()["can_write"] is False
-    # Untouched by the write changes: it was on at admission and stays on.
+    # Untouched by the write changes: the explicit laser grant stays on.
     assert revoked.json()["can_highlight"] is True
 
 
@@ -343,7 +344,7 @@ def test_raising_a_hand_grants_nothing(client: TestClient) -> None:
     # The request is a request: neither permission moved.
     member = _member(client, code, owner["access_token"], student["user"]["id"])
     assert member["can_write"] is False
-    assert member["can_highlight"] is True
+    assert member["can_highlight"] is False
 
     # And the board still refuses a write from that student.
     with room_socket(client, code, student["access_token"]) as ws:
@@ -378,7 +379,7 @@ def test_a_waiting_student_cannot_read_the_board_or_signal(client: TestClient) -
     # The permission row is already seeded, so admission does not have to invent
     # it later; nothing is granted before the teacher acts.
     assert member["can_write"] is False
-    assert member["can_highlight"] is True
+    assert member["can_highlight"] is False
 
     with client.websocket_connect(f"/ws/rooms/{room['room_code']}") as websocket:
         ticket = issue_ticket(client, waiting["access_token"])

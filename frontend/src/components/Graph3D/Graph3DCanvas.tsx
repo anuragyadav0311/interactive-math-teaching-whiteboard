@@ -65,7 +65,8 @@ interface Graph3DCanvasProps {
   /** Use a lower geometry resolution while a parameter slider is moving. */
   interactive?: boolean
   camera: SceneCamera
-  onCameraChange: (camera: SceneCamera) => void
+  allowAutoFit?: boolean
+  onCameraChange: (camera: SceneCamera, source?: 'auto-fit') => void
   onPick: (hit: PickHit | null) => void
   /** `null` while Three.js is still loading, so the card can show a placeholder. */
   onStatus?: (status: 'loading' | 'ready' | 'error') => void
@@ -150,6 +151,7 @@ export function Graph3DCanvas(props: Graph3DCanvasProps) {
 function Graph3DViewport({
   definition,
   interactive = false,
+  allowAutoFit = true,
   camera,
   onCameraChange,
   onPick,
@@ -390,16 +392,16 @@ function Graph3DViewport({
     callbacks.onSlices?.(built.slices)
     // `auto` opens fitted to what is defined, once per definition — a later rebuild
     // (a parameter moving, an explore resample) must not yank the camera back.
-    if (definition.rangeMode === 'auto') {
+    if (allowAutoFit && definition.rangeMode === 'auto') {
       const version = definitionVersion(definition)
       if (autoFittedRef.current !== version) {
         autoFittedRef.current = version
         const fitted = fitToRange(built.scene.range, renderer.getCamera())
         renderer.setCamera(fitted)
-        callbacks.onCameraChange(fitted)
+        callbacks.onCameraChange(fitted, 'auto-fit')
       }
     }
-  }, [built, status, definition, rendererEpoch])
+  }, [built, status, definition, rendererEpoch, allowAutoFit])
 
   // --- camera -------------------------------------------------------------
   useEffect(() => {

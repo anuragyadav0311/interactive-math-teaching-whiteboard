@@ -73,16 +73,12 @@ export function BoardMathToolbar({
   ) : null
 
   const navigation = !canWrite ? (
-    <>
-      <button type="button" className="math-toolbar-btn" aria-label="Select" aria-pressed={tool === 'select'}
-        onClick={() => onSelectTool('select')}>
-        <Icon name="cursor" /><span className="math-toolbar-btn-label">Select</span>
-      </button>
-      <button type="button" className="math-toolbar-btn" aria-label="Hand" aria-pressed={tool === 'hand'}
-        onClick={() => onSelectTool('hand')}>
-        <Icon name="hand" /><span className="math-toolbar-btn-label">Hand</span>
-      </button>
-    </>
+    <button type="button" className="math-toolbar-btn" aria-label="Navigate"
+      aria-pressed={tool === 'select' || tool === 'hand'}
+      title="Navigate the board: drag to pan, scroll or pinch to zoom"
+      onClick={() => onSelectTool('hand')}>
+      <Icon name="hand" /><span className="math-toolbar-btn-label">Navigate</span>
+    </button>
   ) : null
 
   const eraser =

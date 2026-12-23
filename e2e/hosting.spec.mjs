@@ -212,8 +212,11 @@ export async function runHostingSuite({ stack, report }) {
     `(document.querySelector('.access-badge') || {}).textContent || ''`,
   )
   report.check(
-    'admission grants the laser but not writing',
-    guestBadgeAfterAdmit.includes('Can highlight'),
+    'admission allows navigation but not writing or highlighting',
+    guestBadgeAfterAdmit.includes('View only') && await guest.evaluate(
+      `Boolean(document.querySelector('.math-toolbar button[aria-label="Navigate"]')) &&
+       !document.querySelector('.math-toolbar button[aria-label="Highlighter"], .math-toolbar button[aria-label="Laser pointer"]')`,
+    ),
     `participant badge reads "${guestBadgeAfterAdmit.trim()}"`,
   )
 

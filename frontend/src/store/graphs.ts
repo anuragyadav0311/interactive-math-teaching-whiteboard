@@ -237,7 +237,7 @@ export function nextZIndex(graphs: readonly AnyGraphSpec[]): number {
  * mathematics.
  */
 export function graphSignature(graphs: readonly AnyGraphSpec[]): string {
-  return ordered(graphs.map(graphIdentity))
+  return ordered(graphs.map(graph => graphIdentity(graph)))
 }
 
 /** Graphs this build can draw; opaque ones are carried but not rendered. */

@@ -60,7 +60,9 @@ function formatParameter(value: number): string {
  * Pure: no DOM, no canvas. `scale` is applied by the caller's transform, so the
  * geometry is identical at every export resolution — only the rasteriser changes.
  */
-export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: readonly GraphAnnotation[] = [], boardStrokes: readonly BoardStroke[] = []): string {
+export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: readonly GraphAnnotation[] = [], boardStrokes: readonly BoardStroke[] = [], dark = false): string {
+  const labelColor = dark ? "#a0a5b2" : MUTED_TEXT
+  const palette = dark ? {axis:"#a0a5b2",grid:"#353842",label:labelColor} : undefined
   const legend = spec.view.showLegend
     ? spec.definition.curves.filter((curve) => curve.visible)
     : []
@@ -99,15 +101,15 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   const height = spec.placement.height
   const availableHeight = height - legendHeight - paramsHeight - constructionsHeight
   const sampled = sampleGraph(spec, width, Math.max(80, availableHeight))
-  const initialScene = buildScene(spec, sampled, { width, height: Math.max(80, availableHeight) }, undefined, overlay, 'plot')
+  const initialScene = buildScene(spec, sampled, { width, height: Math.max(80, availableHeight) }, palette, overlay, 'plot')
   const status = plotStatus(sampled, initialScene.hasContent)
   const plotHeight = Math.max(80, availableHeight - (status ? 17 : 0))
-  const scene = status ? buildScene(spec, sampled, { width, height: plotHeight }, undefined, overlay, 'plot') : initialScene
+  const scene = status ? buildScene(spec, sampled, { width, height: plotHeight }, palette, overlay, 'plot') : initialScene
 
   const parts: string[] = []
   parts.push(
     `<rect x="0" y="0" width="${width}" height="${height}" rx="10" ry="10" ` +
-      `fill="${CARD_BACKGROUND}" stroke="${CARD_BORDER}" stroke-width="1"/>`,
+      `fill="${dark ? "#17191e" : CARD_BACKGROUND}" stroke="${dark ? "#4b505b" : CARD_BORDER}" stroke-width="1"/>`,
   )
 
   parts.push(`<defs><clipPath id="${clipId}">` +
@@ -156,7 +158,7 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   for (const dot of scene.dots) {
     parts.push(
       `<circle cx="${dot.cx.toFixed(2)}" cy="${dot.cy.toFixed(2)}" r="${dot.r}" ` +
-        `fill="${dot.fill}" stroke="#ffffff" stroke-width="1.5"/>`,
+        `fill="${dot.fill}" stroke="${dark ? "#17191e" : "#ffffff"}" stroke-width="1.5"/>`,
     )
   }
   for (const label of scene.labels) {
@@ -194,7 +196,7 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
     )
     parts.push(
       `<text x="${(x + 16).toFixed(2)}" y="${y.toFixed(2)}" font-size="10" ` +
-        `fill="${MUTED_TEXT}" font-family="Helvetica, Arial, sans-serif">${escapeText(label)}</text>`,
+        `fill="${labelColor}" font-family="Helvetica, Arial, sans-serif">${escapeText(label)}</text>`,
     )
   })
 
@@ -207,7 +209,7 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
       .map((parameter) => `${parameter.name} = ${formatParameter(parameter.value)}`)
       .join('   ')
     parts.push(
-      `<text x="10" y="${y.toFixed(2)}" font-size="10" fill="${MUTED_TEXT}" ` +
+      `<text x="10" y="${y.toFixed(2)}" font-size="10" fill="${labelColor}" ` +
         `font-family="Helvetica, Arial, sans-serif">${escapeText(line)}</text>`,
     )
   }
@@ -219,14 +221,14 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
       const text = line.length <= limit ? line : line.slice(0, limit - 1) + '…'
       parts.push(
         `<text x="10" y="${(base + index * 13).toFixed(2)}" font-size="10" ` +
-          `fill="${MUTED_TEXT}" font-family="Helvetica, Arial, sans-serif">${escapeText(text)}</text>`,
+          `fill="${labelColor}" font-family="Helvetica, Arial, sans-serif">${escapeText(text)}</text>`,
       )
     })
   }
 
   if (status) {
     parts.push(
-      `<text x="10" y="${height - 5}" font-size="10" fill="${MUTED_TEXT}" ` +
+      `<text x="10" y="${height - 5}" font-size="10" fill="${labelColor}" ` +
         `font-family="Helvetica, Arial, sans-serif">${escapeText(status)}</text>`,
     )
   }
@@ -356,6 +358,7 @@ export async function compositeGraphs(
   rasterScale: number,
   annotations: readonly GraphAnnotation[] = [],
   boardStrokes: readonly BoardStroke[] = [],
+  dark = false,
 ): Promise<{ drawn: string[]; failed: string[] }> {
   const drawable = graphs.filter(isGraphSpec)
   if (drawable.length === 0) return { drawn: [], failed: [] }
@@ -375,7 +378,7 @@ export async function compositeGraphs(
       const w = Math.max(1, Math.ceil(width * scale))
       const h = Math.max(1, Math.ceil(height * scale))
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">` +
-        buildGraphGroup(spec, 'export-plot-clip', annotations, boardStrokes) + '</svg>'
+        buildGraphGroup(spec, 'export-plot-clip', annotations, boardStrokes, dark) + '</svg>'
       const image = await loadSvgImage(svg, w, h)
       context.save()
       try {

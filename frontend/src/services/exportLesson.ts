@@ -76,6 +76,7 @@ export interface LessonExportInput {
   roomCode: string
   exportedAt: Date
   scope: ExportScope
+  appearance?: "light" | "dark"
   /** Visible scene rectangle for `scope: 'view'`. */
   viewport?: { x: number; y: number; width: number; height: number }
   /** 1-based inclusive page range for `scope: 'pages'`. */
@@ -301,7 +302,9 @@ export async function exportLessonToPdf(
   sceneCanvas.height = layout.rasterHeightPx
   const sceneContext = sceneCanvas.getContext('2d')
   if (!sceneContext) throw new LessonExportError('RENDER_FAILED', 'This browser cannot render the board.')
-  sceneContext.fillStyle = input.appState.viewBackgroundColor ?? '#fff'
+  const dark = (input.appearance ?? input.appState.theme) === 'dark'
+  const pageColor = dark ? '#17191e' : '#ffffff'
+  sceneContext.fillStyle = dark ? pageColor : (input.appState.viewBackgroundColor ?? '#fff')
   sceneContext.fillRect(0, 0, sceneCanvas.width, sceneCanvas.height)
   let nativeRasterReduced = false
 
@@ -319,7 +322,7 @@ export async function exportLessonToPdf(
     try {
       native = await exportToCanvas({
         elements: nativeElements, files: input.files, exportPadding: EXPORT_PADDING,
-        appState: { ...input.appState, exportBackground: false, exportWithDarkMode: false },
+        appState: { ...input.appState, exportBackground: false, exportWithDarkMode: dark },
         getDimensions: (width: number, height: number) => {
           sourceScale = Math.min(rasterScale, DEFAULT_MAX_RASTER_EDGE / Math.max(width, height),
             Math.sqrt(DEFAULT_MAX_RASTER_AREA / (width * height)))
@@ -343,6 +346,15 @@ export async function exportLessonToPdf(
   const equationIds = new Set<string>()
   const equationsDrawn = new Set<string>()
 
+  // Match the board stacking contexts: native elements, equations (6), graphs (7).
+  for (const item of content.equations) {
+    if (!selected(item.bounds)) continue
+    equationIds.add(item.equation.id)
+    if (await compositeEquations(sceneCanvas, [item.equation], toRaster, rasterScale)) {
+      equationsDrawn.add(item.equation.id)
+    }
+  }
+
   const annotations = input.graphAnnotations ?? []
   const flat = annotations.filter(isGraphDataAnnotation)
   const boardStrokes = nativeElements.map(boardStrokeFromElement).filter((stroke) => stroke !== null)
@@ -359,28 +371,14 @@ export async function exportLessonToPdf(
     if (!cardSelected && !detailsSelected) continue
     if (isScene3DSpec(graph)) {
       const result = await compositeScenes3D(sceneCanvas, [graph], toRaster, rasterScale, input.sceneCameras,
-        spatial, content.supplements, input.sceneViewportAspects)
+        spatial, content.supplements, input.sceneViewportAspects, dark)
       graphsIncluded += cardSelected ? result.drawn.length : 0
       graphsSkipped += result.failed.length
       annotationsUnavailable += result.unavailableMarks
     } else {
-      const result = await compositeGraphs(sceneCanvas, [graph], toRaster, rasterScale, flat, boardStrokes)
+      const result = await compositeGraphs(sceneCanvas, [graph], toRaster, rasterScale, flat, boardStrokes, dark)
       graphsIncluded += result.drawn.length
       graphsSkipped += result.failed.length
-    }
-  }
-
-  // Equations are painted *after* the graphs, which is the board's own layer
-  // order: `EquationBoardLayer` is a later sibling of `GraphBoardLayer` and
-  // carries a higher z-index. Drawing them first made every overlapping card
-  // disappear under a graph and forced a duplicate copy into clear space — a
-  // layout the class never saw. The card an equation covers is a card it is
-  // in front of, so it is printed where the board put it.
-  for (const item of content.equations) {
-    if (!selected(item.bounds)) continue
-    equationIds.add(item.equation.id)
-    if (await compositeEquations(sceneCanvas, [item.equation], toRaster, rasterScale)) {
-      equationsDrawn.add(item.equation.id)
     }
   }
 
@@ -397,7 +395,7 @@ export async function exportLessonToPdf(
     for (const [position, index] of pageIndices.entries()) {
       const { source, destination } = pagePlacement(layout, index)
       context.save()
-      context.fillStyle = '#ffffff'
+      context.fillStyle = pageColor
       context.fillRect(0, 0, pageCanvas.width, pageCanvas.height)
       context.drawImage(
         sceneCanvas,
@@ -439,7 +437,7 @@ export async function exportLessonToPdf(
           exportCount: pageIndices.length,
           boardPage: index + 1,
           liveBoard: input.liveBoard,
-        }),
+        }).map(line => dark ? {...line, grey: 1-(line.grey ?? 0)*0.6} : line),
       })
     }
   } catch (error) {

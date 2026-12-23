@@ -26,8 +26,10 @@ const stack = new Stack()
 let browser
 const evidence = process.env.INKPLOT_S8_EVIDENCE
 const themeAndViewport = { viewport: { width: 1440, height: 900 }, acceptDownloads: true }
-const waitBoard = async p => {
-  await p.locator('.excalidraw .App-toolbar').waitFor({state:'attached'})
+const waitBoard = async (p, readOnly=false) => {
+  await p.locator('.excalidraw canvas').first().waitFor({state:'attached'})
+  if(readOnly) await p.getByRole('button',{name:'Navigate',exact:true}).first().waitFor()
+  else await p.locator('.excalidraw .App-toolbar').waitFor({state:'attached'})
   await p.getByText('Live', { exact: true }).waitFor()
 }
 const workspace = page => page.locator('.excalidraw')
@@ -108,7 +110,14 @@ const term = async (code) => {
 }
 process.once('SIGINT', () => void term(130))
 process.once('SIGTERM', () => void term(143))
-const watchdog = setTimeout(() => void term(1), 7 * 60 * 1000).unref()
+// Keep the normal seven-minute CI watchdog. A bounded whole-job budget on a
+// slow validation laptop changes no browser assertion or per-action timeout.
+const configuredBudget = Number(process.env.M8_E2E_BUDGET_MIN ?? 7)
+const budgetMinutes = Number.isFinite(configuredBudget) && configuredBudget > 0 ? Math.min(configuredBudget, 30) : 7
+const watchdog = setTimeout(() => {
+  console.error(`Production browser suite exceeded its ${budgetMinutes}-minute whole-job budget; stopped its disposable stack.`)
+  void term(1)
+}, budgetMinutes * 60 * 1000).unref()
 try {
   await stack.start({ frontendMode:'fastapi' })
   assert.equal(stack.webUrl,stack.apiUrl)
@@ -194,7 +203,7 @@ try {
   await guest.getByRole('heading',{name:'Waiting for the host to let you in'}).waitFor()
   await host.getByRole('button',{name:/People/}).first().click()
   await host.getByRole('button',{name:/Admit Production participant/}).click()
-  await waitBoard(guest)
+  await waitBoard(guest,true)
   console.log('PASS real registration, sign-in, room creation, direct invitation and live participant admission')
   await tool(host,'rectangle').click()
   const p=await point(host);assert.ok(p)
@@ -216,6 +225,21 @@ try {
   await equation.locator('#equation-raw-latex').fill(eulerEquation)
   await equation.getByRole('button',{name:'Add to Board',exact:true}).last().click()
   await equation.waitFor({state:'hidden'})
+  // The production typography witness must be visible on the real board.
+  // All new cards otherwise start near the centre: opaque graphs legitimately
+  // cover equations, a separate contract checked by the R8 overlap fixture.
+  const euler = host.locator('.equation-card').filter({
+    has:host.locator('annotation[encoding="application/x-tex"]').filter({hasText:eulerEquation}),
+  })
+  const grip = await euler.locator('.equation-drag-handle').boundingBox()
+  const initial = await euler.boundingBox(), board = await host.locator('.excalidraw').first().boundingBox()
+  assert.ok(grip && initial && board)
+  const x = grip.x + grip.width/2, y = grip.y + grip.height/2
+  const targetX = board.x + board.width - initial.width - 32, targetY = board.y + 84
+  await host.mouse.move(x,y); await host.mouse.down()
+  await host.mouse.move(x+targetX-initial.x, y+targetY-initial.y, {steps:14})
+  await host.mouse.up()
+  assert.ok(Math.abs((await euler.boundingBox()).x-targetX)<3,'real drag placed the typography witness')
   for(const kind of ['2D graph','3D scene']) {
     await host.getByRole('button',{name:'Add graph',exact:true}).click()
     await host.locator('.add-graph-option').filter({hasText:kind}).click()
@@ -251,6 +275,13 @@ try {
     has:host.locator('annotation[encoding="application/x-tex"]').filter({hasText:eulerEquation}),
   })
   await savedEuler.waitFor()
+  assert.ok(await savedEuler.evaluate(card => {
+    const a=card.getBoundingClientRect(), graphs=[...document.querySelectorAll('.graph-card')]
+    return graphs.length===2 && graphs.every(graph => {
+      const b=graph.getBoundingClientRect()
+      return a.right<=b.left || a.left>=b.right || a.bottom<=b.top || a.top>=b.bottom
+    })
+  }), 'the actual Euler card must be unobstructed by either opaque graph before checking PDF typography')
   assert.deepEqual(await savedEuler.evaluate(inspectRenderedEquation,eulerEquation), {
     semanticSource:true, semanticClipped:true, visibleHTML:true, katexFontLoaded:true,
   },'production equation retains accessible MathML and paints the styled HTML layer')
@@ -294,7 +325,7 @@ try {
   await host.getByRole('button', { name: 'Upload my board', exact: true }).click()
   await host.getByText('Uploaded and confirmed this board in the room.', { exact:false }).waitFor({ timeout: 25000 })
   await guest.goto(stack.webUrl+classroomPath)
-  await waitBoard(guest)
+  await waitBoard(guest,true)
   await guest.locator('.equation-card').filter({ hasText: '8+9' }).waitFor()
   await guest.locator('.graph-card:not(.graph3d-card)').waitFor()
   await guest.locator('canvas.graph3d-canvas[data-graph3d-frames]').waitFor()

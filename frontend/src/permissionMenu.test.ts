@@ -115,13 +115,13 @@ describe('the laser rides on the laser/highlighting permission', () => {
   it('passes the permission from the room state, not a local default', () => {
     expect(page).toContain('canUseLaser={canViewerHighlight}')
     expect(page).toContain(
-      'const canViewerHighlight =\n    isHostView || (currentMember ? currentMember.permissions.canHighlight : true)',
+      'const canViewerHighlight =\n    isHostView || Boolean(currentMember?.permissions.canHighlight)',
     )
   })
 
   it('shows the admission default where the teacher admits', () => {
     expect(list).toContain('roster-hint')
-    expect(list).toContain('point with the laser but cannot edit')
+    expect(list).toContain('New participants can watch and navigate')
   })
 
   it('labels the request action as laser/highlight, not just highlight', () => {

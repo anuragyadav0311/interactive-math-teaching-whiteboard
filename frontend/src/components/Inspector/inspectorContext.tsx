@@ -1,3 +1,4 @@
+import { cancelActiveGraphDrag } from '../../graph/cardPlacement.ts'
 import { createPortal } from 'react-dom'
 import { Icon } from '../ui/Icon.tsx'
 import {
@@ -115,6 +116,11 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
     if (!propertiesVisible || (!request && !hasDrawing)) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      if (cancelActiveGraphDrag()) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        return
+      }
       const target = event.target instanceof Element ? event.target : null
       if (target?.closest('input, textarea, select, math-field, [contenteditable="true"]')) return
       if (document.querySelector('dialog[open], .row-menu-panel, .menu-popover, .workspace-board-menu[data-open="true"], .dropdown-menu-container')) return

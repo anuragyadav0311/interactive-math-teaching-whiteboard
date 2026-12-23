@@ -493,6 +493,51 @@ def test_only_the_educator_can_push_a_view(client: TestClient) -> None:
             assert pushed["payload"]["view"]["xMax"] == 2
             assert pushed["payload"]["revision"] == 2
 
+            # A trailing timer may send the same settled pose twice. Acknowledge
+            # without inventing a revision that would stale a graph editor.
+            edu_ws.send_json({"type": "GRAPH_VIEW_PUSH", "payload": {
+                "graphId": spec["id"], "view": narrow, "receipt": True,
+            }})
+            ack = _receive_until_type(edu_ws, "GRAPH_VIEW_CHANGED")["payload"]
+            assert ack["revision"] == pushed["payload"]["revision"]
+            assert ack["graphRevision"] == pushed["payload"]["graphRevision"]
+
+            next_view = {**narrow, "xMin": -3}
+            edu_ws.send_json({"type": "GRAPH_VIEW_PUSH", "payload": {
+                "graphId": spec["id"], "view": next_view, "receipt": True,
+            }})
+            settled = _receive_until_type(edu_ws, "GRAPH_VIEW_CHANGED")["payload"]
+            assert settled["revision"] == ack["revision"]
+            assert settled["presentationRevision"] > ack["presentationRevision"]
+            # A delayed teaching receipt must not make a concurrent content
+            # edit appear stale. Even a writer's old view cannot reset the class.
+            current = _snapshot(stu_ws)["graphs"][0]
+            current["placement"]["x"] += 8
+            current["presentationView"] = narrow
+            edit = {"graph":current,"baseRevision":ack["revision"],"operationId":"edit-with-prior-teacher-viewport"}
+            stu_ws.send_json({"type":"GRAPH_UPDATED","payload":edit})
+            edited = _receive_until_type(edu_ws, "GRAPH_UPDATED")["payload"]["graph"]
+            assert edited["presentationView"]["xMin"] == -3
+            assert edited["meta"]["revision"] == ack["revision"] + 1
+            assert _receive_until_type(stu_ws, "GRAPH_UPDATE_ACK")["payload"]["applied"] is True
+            # Same edit ID, now carrying the newer presentation receipt.
+            current["presentationView"] = next_view
+            current["presentationRevision"] = settled["presentationRevision"]
+            stu_ws.send_json({"type":"GRAPH_UPDATED","payload":edit})
+            repeated = _receive_until_type(stu_ws, "GRAPH_UPDATE_ACK")["payload"]
+            assert repeated["applied"] is False and repeated["revision"] == edited["meta"]["revision"]
+            # A host autosave may already have captured a prior window while
+            # the live room accepted the newer camera/viewport. Preserve both
+            # the intended document and its authoritative teacher position.
+            old_autosave = {**edited, "presentationView": narrow, "presentationRevision": ack["presentationRevision"]}
+            saved = client.put(f"/rooms/{room['room_code']}/lesson", headers=auth_headers(educator["access_token"]), json={
+                "schema_version":3, "elements":[], "equations":[], "graphs":[old_autosave], "notes":"", "base_revision":0,
+            })
+            assert saved.status_code == 200, saved.text
+            durable = saved.json()["graphs"][0]
+            assert durable["presentationRevision"] == settled["presentationRevision"]
+            assert durable["presentationView"]["xMin"] == -3
+            assert durable["placement"] == edited["placement"]
             # The definition is untouched: sharing a view is not an edit.
             snapshot = _snapshot(stu_ws)
             assert snapshot["graphs"][0]["view"]["xMax"] == 2

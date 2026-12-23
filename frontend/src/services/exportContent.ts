@@ -91,8 +91,7 @@ export function planExportContent(input: {
   })
   const occupied = [...elements, ...equations.map(({ bounds }) => bounds), ...graphs.map(({ bounds }) => bounds)]
 
-  // Equations need no clear-space copy: they are painted above the graphs, so an
-  // overlapping card is legible exactly where the board shows it.
+  // Do not move or duplicate equations to avoid an intentional overlap.
   const supplements = new Map<string, SupplementPlacement>()
   for (const { graph, bounds } of graphs) {
     if (!isScene3DSpec(graph)) continue

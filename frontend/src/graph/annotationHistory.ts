@@ -27,7 +27,7 @@ function draftOf(mark: EditableAnnotation): AnyAnnotationDraft {
   const { id, graphId, kind, color, width, points, text } = mark
   const draft = { id, graphId, kind, color, width, points, text }
   if (mark.coordinateSpace === 'scene-surface') return { ...draft, schemaVersion: 2, coordinateSpace: 'scene-surface', surfaceId: mark.surfaceId }
-  if (mark.coordinateSpace === 'scene-screen') return { ...draft, schemaVersion: 2, coordinateSpace: 'scene-screen' }
+  if (mark.coordinateSpace === 'scene-screen') return { ...draft, schemaVersion: 2, coordinateSpace: 'scene-screen', ...(mark.sourceAspect ? { sourceAspect: mark.sourceAspect } : {}) }
   return draft
 }
 

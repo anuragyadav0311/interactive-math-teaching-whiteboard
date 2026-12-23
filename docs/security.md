@@ -101,20 +101,12 @@ Two flags, both owned by the server row (`room_members`), never by the client:
 | Flag | Default on join | Meaning |
 | --- | --- | --- |
 | `can_write` | `false` | May replace the shared board. Enforced on `BOARD_UPDATE`, `OBJECT_MOVED`, `OBJECT_DELETED` and `EQUATION_CREATED`; the durable lesson stays owner-only. |
-| `can_highlight` | **`true`** | May **point with the laser** and draw on the highlight layer. Enforced on `HIGHLIGHT_UPDATE`. |
+| `can_highlight` | **`false`** | May **point with the laser** and draw on the highlight layer. Enforced on `HIGHLIGHT_UPDATE`. |
 
 `can_highlight` is the laser/highlighting permission: there is no separate
-`can_laser` field. The laser is the one Excalidraw tool that draws a transient
-trail instead of an element, so it is the only interaction a non-writer gets, and
-one flag covering "pointer + highlight" keeps the model to a single concept.
+`can_laser` field. The named navigation cursor is presence, not a laser mark. New participants start with Navigate only; they cannot create transient marks or durable edits without the appropriate grant.
 
-**Admission default.** `POST /rooms/join` seeds `can_highlight = true`; admitting
-a member only flips `admission_status` and never touches the flags, so an
-admitted participant can point immediately and still cannot edit. The host can
-turn the laser off per participant (`PATCH …/permissions {can_highlight:false}`);
-the value survives re-admission and is not changed by granting or revoking
-writing. Raising a hand only publishes the request queue and never changes either
-flag.
+**Admission default.** Joining creates a membership with both grants off. Admission changes the waiting status, not the permission flags. Existing room grants are preserved, and the host changes either permission independently. Raising a hand does not change either flag.
 
 The host always keeps both flags in their own room. Because nothing short-circuits
 on a role label any more, ownership itself guarantees this: `can_member_write()`
@@ -141,7 +133,7 @@ anything local. Two reasons:
 pins this: it grants writing with no participant socket open, then connects and
 asserts both the snapshot and a real accepted `BOARD_UPDATE`.
 
-### M5 traceability
+### M5 traceability (historical; updated admission contract below)
 
 Every row below is backed by a test that would fail if the behaviour regressed;
 "browser" means the two-profile Chrome suite, not a source assertion.
@@ -151,10 +143,10 @@ Every row below is backed by a test that would fail if the behaviour regressed;
 | Host-only three-dot menu, no permanent buttons on every row | `StudentRowMenu.tsx`, `StudentList.tsx` | `frontend/src/permissionMenu.test.ts` | "row menu states both permissions and is keyboard operable" |
 | Menu dismissible by keyboard and outside click, focus returned | same | `permissionMenu.test.ts` | same check (Escape + outside click) |
 | Raise-hand queue, host-only resolution | `PermissionPanel.tsx`, `RESOLVE_HAND` | `handRequestPanel.test.ts`, `test_permission_authority.py::test_raising_a_hand_grants_nothing` | "a hand raise grants nothing and the two views stay in sync" |
-| Admission enables the laser by default | `POST /rooms/join` seeds `can_highlight` | `test_admission_turns_on_the_laser_but_not_writing` | "the waiting room states the laser default, and admission grants it" |
+| Fresh admission grants navigation only | `POST /rooms/join` seeds `can_highlight=false` | `test_admission_is_view_only_without_laser_or_writing` | hosting and r8-class-teaching exercise the actual Navigate control and absence of highlighter/laser |
 | Admission does **not** enable writing | same | same test | same check ("Participant · View only") |
 | The host can disable the laser explicitly, and it stays off | `PATCH …/permissions {can_highlight:false}` | `test_disabling_the_laser_survives_re_admission_and_write_changes` | "the host can turn the laser off, and it stops immediately" |
-| Writing permission independent of the laser | separate `can_write` | `test_revoking_writing_keeps_the_default_laser` | "writing is granted and revoked without touching the laser" |
+| Writing permission independent of the laser | separate `can_write` | `test_revoking_writing_preserves_an_explicit_laser_grant` | "writing is granted and revoked without touching the laser" |
 | Revoked writing returns to a non-writing state | `viewModeEnabled`/pointer mode | `test_grant_affects_one_student_and_revoke_restores_read_only` | same browser check |
 | Participants cannot grant themselves or a peer | `require_room_host` on the PATCH | `test_only_the_owner_may_change_permissions` | participant UI has no controls (M6 suite "the student UI offers no save or export controls") |
 | Signed-out invite signs in and returns to the invite | `Home.tsx`, `Login.tsx` | `permissionMenu.test.ts` | "a signed-out invite visitor signs in and returns to the invite" |

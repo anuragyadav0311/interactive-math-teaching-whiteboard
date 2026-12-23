@@ -314,7 +314,10 @@ try {
     })
   }
   await apiRequest(stack.apiUrl, 'PATCH', `/rooms/${room.id}/members/${writer.user.id}/permissions`, {
-    token: host.access_token, body: { can_write: true },
+    token: host.access_token, body: { can_write: true, can_highlight: true },
+  })
+  await apiRequest(stack.apiUrl, 'PATCH', `/rooms/${room.id}/members/${viewer.user.id}/permissions`, {
+    token:host.access_token, body:{can_highlight:true},
   })
     const browser = await launcher.launch(engine === 'chromium'
       ? { channel: 'chrome', headless: true } : { headless: true })

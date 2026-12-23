@@ -225,6 +225,13 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
         run: node e2e/s8-production.mjs
 
+      - name: Verify two-person teaching, transient geometry and rendered PDF layers
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          node e2e/r8-class-teaching.mjs
+          R8_OBJECTS_ONLY=1 node e2e/r8-class-teaching.mjs
+
       - name: Install the lockfile-selected managed WebKit
         working-directory: frontend
         env:

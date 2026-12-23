@@ -66,7 +66,7 @@ function markDraft(mark: Mark, color: string, width: number, text: string): AnyA
   const base = { id: mark.id, graphId: mark.graphId, kind: mark.kind, points: mark.points, color, width,
     text: mark.kind === 'text' ? text.trim() : undefined }
   if (mark.coordinateSpace === 'scene-surface') return { ...base, schemaVersion: 2, coordinateSpace: 'scene-surface', surfaceId: mark.surfaceId }
-  if (mark.coordinateSpace === 'scene-screen') return { ...base, schemaVersion: 2, coordinateSpace: 'scene-screen' }
+  if (mark.coordinateSpace === 'scene-screen') return { ...base, schemaVersion: 2, coordinateSpace: 'scene-screen', ...(mark.sourceAspect ? { sourceAspect: mark.sourceAspect } : {}) }
   return base
 }
 

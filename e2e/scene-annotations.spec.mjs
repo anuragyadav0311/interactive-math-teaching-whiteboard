@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
-import { TOOL_HELPERS, clickCardMenu, clickMarkHistory, closeToolSettings, openToolSettings } from './lib/pageHelpers.mjs'
+import { TOOL_HELPERS, clickCardMenu, clickMarkHistory, closeToolSettings, openToolSettings, BOARD_READY } from './lib/pageHelpers.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
 
 const card = '[data-graph3d-card]'
@@ -71,7 +71,7 @@ async function openRoom(stack, token, code) {
   await page.navigate(`${stack.webUrl}/login`)
   await page.evaluate(`localStorage.setItem('math-classroom-auth-token-v1', ${JSON.stringify(token)})`)
   await page.navigate(`${stack.webUrl}/classroom/${code}`)
-  await page.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', { label: 'classroom ready' })
+  await page.waitFor(BOARD_READY, { label: 'classroom ready' })
   return page
 }
 
@@ -458,6 +458,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
   const invite = await apiRequest(stack.apiUrl, 'POST', `/rooms/${room.id}/invitations`, { token: teacherToken, body: {} })
   await apiRequest(stack.apiUrl, 'POST', '/rooms/join', { token: studentToken, body: { token: invite.token } })
   await apiRequest(stack.apiUrl, 'POST', `/rooms/${room.id}/members/${studentId}/admit`, { token: teacherToken, body: {} })
+  await apiRequest(stack.apiUrl,'PATCH',`/rooms/${room.id}/members/${studentId}/permissions`,{token:teacherToken,body:{can_highlight:true}})
   let host = await openRoom(stack, teacherToken, room.room_code)
   let viewer
   try {
@@ -622,6 +623,8 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     report.check('the surface eraser and undo preserve attachment geometry',
       await host.evaluate(`${path(attachedPen)} === ${JSON.stringify(attachedOriginal)}`))
 
+    // Explicitly opt out first: a participant now follows the class camera by default.
+    await button(viewer,'Front view',card)
     await button(viewer, 'Marks', card)
     // A read-only viewer cannot attach ink to the surface, so the attachment
     // control is not offered; the highlight stays in view space, which is its
@@ -645,6 +648,7 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
       !await host.evaluate(temporaryHighlight))
     await clickCardMenu(host, 'View properties')
     await button(host, 'Sync view with everyone', '.workspace-object-properties')
+    await button(viewer,'Private view · Follow class',card)
     await viewer.waitFor(`${element(card)}?.dataset.graph3dView === 'top' &&
       ${element(card)}?.dataset.graph3dProjection === 'orthographic'`, { label: 'a shared camera aligns participant annotations' })
     // Recorded before the gesture: the trail is transient, so a poll started

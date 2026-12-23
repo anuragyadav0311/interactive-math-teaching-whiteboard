@@ -596,7 +596,7 @@ async def join_with_invitation(
             admission_status="WAITING",
             can_view=True,
             can_write=False,
-            can_highlight=True,
+            can_highlight=False,
         )
         db.add(member)
         db.commit()

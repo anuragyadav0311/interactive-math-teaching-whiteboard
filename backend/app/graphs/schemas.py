@@ -205,12 +205,20 @@ class GraphSpec(_Strict):
     definition: GraphDefinition
     placement: GraphPlacement
     view: GraphView
+    presentationView: GraphView | None = None
+    presentationRevision: int | None = Field(default=None, ge=0, le=9007199254740991)
     meta: GraphMeta | None = None
 
 
 def dump_spec(spec: GraphSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
     """Canonical stored/broadcast form: the model plus server-authored metadata."""
     payload = spec.model_dump(mode="json", exclude={"meta"}, by_alias=True)
+    if payload.get("presentationView") is None:
+        payload.pop("presentationView", None)
+    elif payload["presentationView"].get("rangeMode") is None:
+        payload["presentationView"].pop("rangeMode", None)
+    if payload.get("presentationRevision") is None:
+        payload.pop("presentationRevision", None)
     if payload["view"].get("rangeMode") is None:
         # A view stored before M8.U2 has no range mode; absent still means "explore",
         # so dropping the key keeps legacy payloads byte-identical on the wire.

@@ -78,7 +78,7 @@ def test_room_creation_join_and_permission_enforcement(client: TestClient) -> No
     assert student_member["is_host"] is False
     assert student_member["admission_status"] == "WAITING"
     assert student_member["can_view"] is True
-    assert student_member["can_highlight"] is True
+    assert student_member["can_highlight"] is False
     assert student_member["can_write"] is False
 
     # Educator admits student into the classroom

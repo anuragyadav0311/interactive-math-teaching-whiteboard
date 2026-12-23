@@ -866,7 +866,7 @@ function Graph3DEditorForm({
                 ref={canvasRef}
                 definition={{ ...shownDefinition, camera }}
                 camera={camera}
-                onCameraChange={setCamera}
+                onCameraChange={(next) => setCamera(next)}
                 onPick={() => {}}
                 onStatus={setPreviewStatus}
               />

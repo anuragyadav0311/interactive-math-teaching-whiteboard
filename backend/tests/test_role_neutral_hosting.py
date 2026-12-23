@@ -3,7 +3,7 @@
 Accounts are not teachers or students. Any account may create a room and becomes
 its host; hosting that room grants nothing in anyone else's room. These tests pin
 each of those properties, plus the parts of the old permission model that must
-survive unchanged: waiting rooms, admission as the laser grant, write off by
+survive unchanged: waiting rooms, view-only admission, write off by
 default, no self-escalation, and hand raises that never grant anything.
 """
 
@@ -226,7 +226,7 @@ def test_a_waiting_participant_has_no_board_access(client: TestClient) -> None:
     ).status_code == 403
 
 
-def test_admission_grants_the_laser_but_not_writing(client: TestClient) -> None:
+def test_admission_grants_neither_laser_nor_writing(client: TestClient) -> None:
     host = _account(client, "Host", "host4@example.com")
     guest = _account(client, "Guest", "guest4@example.com")
 
@@ -239,7 +239,7 @@ def test_admission_grants_the_laser_but_not_writing(client: TestClient) -> None:
         headers=auth_headers(host["access_token"]),
     ).json()
     assert admitted["admission_status"] == "ADMITTED"
-    assert admitted["can_highlight"] is True
+    assert admitted["can_highlight"] is False
     # Writing is off by default: admission is not an edit grant.
     assert admitted["can_write"] is False
 

@@ -89,8 +89,8 @@ interface Graph3DCardProps {
   canShareView?: boolean
   onShareView?: (id: string, camera: SceneCamera) => void
   /** Publishes the live camera, for the PDF export. */
-  onCameraChange?: (id: string, camera: SceneCamera) => void
-  onPreviewPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
+  onCameraChange?: (id: string, camera: SceneCamera, userGesture: boolean) => void
+  onPreviewPlacement: (id: string, placement: Partial<Scene3DSpec['placement']> | null) => void
   onCommitPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   /** The tool the shared toolbar holds, already resolved to its scene form (M8.U4). */
   tool: SceneAnnotationTool | null
@@ -156,7 +156,7 @@ export function Graph3DCard({
     onCommit: onCommitPlacement,
   })
 
-  const [localCamera, setLocalCamera] = useState<SceneCamera>(spec.definition.camera)
+  const [localCamera, setLocalCamera] = useState<SceneCamera>(spec.presentationCamera ?? spec.definition.camera)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [sceneStats, setSceneStats] = useState<SceneStats>()
   const geometryMessage = sceneStats?.errors[0]?.message ??
@@ -233,7 +233,11 @@ export function Graph3DCard({
    * frame — and avoids the subtle bug where a fast sequence of shared poses races
    * the effect that applies them.
    */
-  const camera = !detached && remoteCamera ? remoteCamera.camera : localCamera
+  const teacherView = remoteCamera?.camera ?? spec.presentationCamera
+  const camera = !detached && teacherView ? teacherView : localCamera
+  const privateView = detached && !canShareView
+  // PDF and overlays use the same presented camera even when it came from the host.
+  useEffect(() => { onCameraChange?.(spec.id, camera, false) }, [camera, spec.id, onCameraChange])
 
   const nudge = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (!canWrite) return
@@ -291,6 +295,7 @@ export function Graph3DCard({
         zIndex: spec.placement.zIndex,
       }}
       data-graph3d-card={spec.id}
+      data-graph3d-private={privateView || undefined}
       data-plot-input={plotInputOwner ?? (tool ? 'annotation' : 'canvas')}
       data-graph3d-status={status}
       data-graph3d-view={namedView ?? 'free'}
@@ -452,21 +457,25 @@ export function Graph3DCard({
         </div>
       </header>
 
+      {privateView ? <button type="button" className="graph-follow-teacher" onClick={() => {
+        setLocalCamera(spec.presentationCamera ?? spec.definition.camera); setDetached(false)
+      }}>Private view · Follow class</button> : null}
       <div className={`graph3d-body${!canWrite && slices.length > 0 ? ' has-cross' : ''}`} data-graph3d-body>
         <Graph3DCanvas
           priority={expanded}
+          allowAutoFit={!teacherView}
           ref={controls}
           boardZoom={zoom}
           definition={spec.definition}
           renderAnnotations={(viewport) => (
             <Graph3DAnnotationLayer sceneId={spec.id} definition={spec.definition} camera={camera}
-              placement={spec.placement} boardStrokes={boardStrokes} graphPlacements={graphPlacements}
+              placement={spec.placement} boardStrokes={privateView ? [] : boardStrokes} graphPlacements={graphPlacements}
               boardProjection={expanded ? undefined : boardProjection}
               viewport={viewport}
               selectedId={marksOpen ? selectedMarkId : null} statusHost={marksOpen ? markStatusHost : null}
-              tool={tool} mode={attachment3D === 'surface' ? 'surface' : 'view'}
+              tool={privateView && attachment3D !== 'surface' && tool !== 'laser' && tool !== 'highlight' ? null : tool} mode={attachment3D === 'surface' ? 'surface' : 'view'}
               color={annotationColor} width={annotationWidth}
-              canWrite={canWrite} canHighlight={canHighlight} marks={annotations} pointers={scenePointers}
+              canWrite={canWrite} canHighlight={canHighlight} marks={privateView ? annotations.filter(mark => mark.coordinateSpace === 'scene-surface') : annotations} pointers={scenePointers}
               highlights={highlights} currentUserId={currentUserId} canEraseOthers={canEraseOthers}
               onAddHighlight={onAddHighlight} onEraseHighlight={onEraseHighlight}
               editing={annotationEditing}
@@ -477,10 +486,10 @@ export function Graph3DCard({
           )}
           interactive={parameterPreview}
           camera={camera}
-          onCameraChange={(next) => {
+          onCameraChange={(next, source) => {
             setLocalCamera(next)
-            setDetached(true)
-            onCameraChange?.(spec.id, next)
+            if (!source) setDetached(true)
+            onCameraChange?.(spec.id, next, !source)
           }}
           onPick={() => {}}
           onStatus={setStatus}
@@ -625,7 +634,7 @@ export function Graph3DCard({
             <span>{projection === 'perspective' ? 'Perspective projection' : 'Orthographic projection'}</span>
           </button>
               {canShareView && onShareView ? <button type="button" className="workspace-inspector-action" onClick={() => onShareView(spec.id, camera)}><Icon name="share" size={14} />Sync view with everyone</button> : null}
-              {detached && remoteCamera ? <button type="button" className="workspace-inspector-action" onClick={() => setDetached(false)}><Icon name="follow" size={14} />Follow shared view</button> : null}
+              {privateView && teacherView ? <button type="button" className="workspace-inspector-action" onClick={() => setDetached(false)}><Icon name="follow" size={14} />Follow shared view</button> : null}
               {slices.length > 0 ? (
                 <CrossSectionPanel
                   slices={slices}

@@ -152,7 +152,10 @@ export function Graph3DAnnotationLayer({
       text: stroke.move?.text, points }
     return stroke.surfaceId
       ? { ...draft, coordinateSpace: 'scene-surface', surfaceId: stroke.surfaceId }
-      : { ...draft, coordinateSpace: 'scene-screen' }
+      // A translated legacy mark retains its old fraction-based semantics.
+      : { ...draft, coordinateSpace: 'scene-screen', ...(stroke.move
+        ? stroke.move.coordinateSpace === 'scene-screen' && stroke.move.sourceAspect ? { sourceAspect: stroke.move.sourceAspect } : {}
+        : { sourceAspect: viewport.width / viewport.height }) }
   }
 
   const hitMark = (x: number, y: number) => {
@@ -229,7 +232,9 @@ export function Graph3DAnnotationLayer({
     const mark = stroke.move
     if (!mark || stroke.points.length < 2) return undefined
     const [origin, to] = stroke.points
-    const dx = to[0] - origin[0]
+    const aspectScale = mark.coordinateSpace === 'scene-screen' && mark.sourceAspect
+      ? viewport.width / (viewport.height * mark.sourceAspect) : 1
+    const dx = (to[0] - origin[0]) * aspectScale
     const dy = to[1] - origin[1]
     const surface = stroke.surfaceId ? surfaces.get(stroke.surfaceId) : undefined
     const points = mark.points.map(([x, y]): Pair => [x + dx, y + dy])
@@ -371,7 +376,7 @@ export function Graph3DAnnotationLayer({
   return (
     <>
       <svg ref={svg} className={`scene-annotation-layer${active ? ' is-active' : ''}`}
-        data-laser-space="scene-view" data-laser-graph-id={sceneId}
+        data-laser-space="scene-view" data-laser-graph-id={sceneId} data-camera-frame={viewKey}
         viewBox={`0 0 ${viewport.width} ${viewport.height}`} preserveAspectRatio="none"
         tabIndex={active ? 0 : undefined} role={active ? 'application' : undefined}
         aria-label={active ? '3D annotation canvas. Arrow keys move the pointer. Enter starts or finishes. Escape exits.' : undefined}

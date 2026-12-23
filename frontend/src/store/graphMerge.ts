@@ -6,7 +6,7 @@ import { isGraphSpec, type AnyGraphSpec, type GraphSpec } from '../types/graph.t
 import { canonicalData } from './lessonIdentity.ts'
 
 type EditableKey = keyof GraphSpec['definition']
-  | Exclude<keyof GraphSpec, 'definition' | 'id' | 'schemaVersion' | 'kind' | 'meta'>
+  | Exclude<keyof GraphSpec, 'definition' | 'id' | 'schemaVersion' | 'kind' | 'meta' | 'presentationView' | 'presentationRevision'>
 
 // A new editable property must be classified here, or this table fails typechecking.
 const scope = {

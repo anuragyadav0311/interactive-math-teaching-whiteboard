@@ -55,7 +55,7 @@ describe('membership carries authority, not the account', () => {
     expect(member.admissionStatus).toBe('WAITING')
     expect(member.permissions).toEqual(DEFAULT_PARTICIPANT_PERMISSIONS)
     expect(member.permissions.canWrite).toBe(false)
-    expect(member.permissions.canHighlight).toBe(true)
+    expect(member.permissions.canHighlight).toBe(false)
   })
 
   it('gives the same account different standing in different rooms', () => {

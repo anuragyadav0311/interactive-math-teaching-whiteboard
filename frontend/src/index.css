@@ -70,3 +70,18 @@ html.theme-wave::view-transition-new(root) {
   border: 0 !important;
   white-space: nowrap !important;
 }
+
+.graph-follow-teacher {
+  /* The private-view action must not resize the plot or change mark geometry. */
+  position: absolute;
+  inset-block-end: .5rem;
+  inset-inline-start: .5rem;
+  z-index: 2;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--text);
+  padding: .35rem .55rem;
+  font: inherit;
+  cursor: pointer;
+}

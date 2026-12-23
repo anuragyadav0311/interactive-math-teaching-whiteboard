@@ -53,6 +53,11 @@ def test_student_highlight_layer_isolation_and_permissions(client: TestClient) -
         ).status_code
         == 200
     )
+    # This fixture exercises an expressly granted teaching tool, not admission.
+    assert client.patch(
+        f"/rooms/{room_code}/members/{stu_id}/permissions", json={"can_highlight": True},
+        headers={"Authorization": f"Bearer {edu_token}"},
+    ).status_code == 200
 
     teacher_elements = [{"id": "eq_box_1", "type": "rectangle", "x": 25, "y": 40}]
     student_strokes = [
@@ -180,6 +185,11 @@ def test_host_removes_another_participants_highlight(client: TestClient) -> None
         ).status_code
         == 200
     )
+    # This fixture exercises an expressly granted teaching tool, not admission.
+    assert client.patch(
+        f"/rooms/{room_code}/members/{stu_id}/permissions", json={"can_highlight": True},
+        headers={"Authorization": f"Bearer {edu_token}"},
+    ).status_code == 200
 
     strokes = [
         {
@@ -331,6 +341,11 @@ def _highlight_room(client: TestClient, prefix: str) -> tuple[str, str, str, str
         ).status_code
         == 200
     )
+    # This fixture exercises an expressly granted teaching tool, not admission.
+    assert client.patch(
+        f"/rooms/{room_code}/members/{stu_id}/permissions", json={"can_highlight": True},
+        headers={"Authorization": f"Bearer {edu_token}"},
+    ).status_code == 200
     return edu_id, edu_token, stu_id, stu_token, room_code
 
 

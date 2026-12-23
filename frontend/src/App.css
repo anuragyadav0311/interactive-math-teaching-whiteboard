@@ -2552,7 +2552,20 @@ body .welcome-screen-decor-hint {
   box-shadow: 0 12px 28px rgba(79, 70, 229, 0.22);
 }
 
+/* Editing tools are local chrome, never board geometry. Keep the equation,
+   overlapping graphs and export at the same bounds for every participant. */
+.equation-card.toolbar-below .equation-card-toolbar {
+  inset-block-end: auto;
+  inset-block-start: calc(100% + 2px);
+}
 .equation-card-toolbar {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: calc(100% + 2px);
+  inline-size: max-content;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--surface);
   display: flex;
   align-items: center;
   justify-content: space-between;

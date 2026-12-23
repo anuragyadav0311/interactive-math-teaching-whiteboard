@@ -225,6 +225,9 @@ async function main() {
       `/rooms/${annotationRoom.id}/members/${participantAuth.user.id}/admit`,
       { token: hostAuth.access_token, body: {} },
     )
+    // This suite exercises explicitly permitted transient marks without editing.
+    await apiRequest(stack.apiUrl,'PATCH',`/rooms/${annotationRoom.id}/members/${participantAuth.user.id}/permissions`,
+      {token:hostAuth.access_token,body:{can_highlight:true}})
     await run('annotations', () => runAnnotationSuite({
       stack,
       report,

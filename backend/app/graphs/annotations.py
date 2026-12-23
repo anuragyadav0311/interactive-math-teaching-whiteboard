@@ -96,6 +96,9 @@ class GraphAnnotation(_Strict):
     graphId: str
     coordinateSpace: CoordinateSpace | None = None
     surfaceId: str | None = Field(default=None, pattern=SURFACE_TARGET_PATTERN, max_length=60)
+    # Source framing for new camera-relative marks. Old marks lack this field
+    # and keep their normalized viewport semantics.
+    sourceAspect: float | None = Field(default=None, gt=0, le=100, allow_inf_nan=False, strict=True)
     revision: int | None = Field(default=None, ge=1, le=2_147_483_647, strict=True)
     kind: StoredKind
     # Optional inbound and always overwritten: a client has no business naming an
@@ -162,7 +165,7 @@ class GraphAnnotation(_Strict):
     @model_validator(mode="after")
     def _shape_matches_kind(self) -> GraphAnnotation:
         if self.schemaVersion == 1:
-            if self.model_fields_set & {"coordinateSpace", "surfaceId", "revision"}:
+            if self.model_fields_set & {"coordinateSpace", "surfaceId", "revision", "sourceAspect"}:
                 raise ValueError("version 1 annotations use graph-data coordinates")
         elif self.coordinateSpace is None:
             raise ValueError("version 2 annotations require a coordinateSpace")
@@ -173,6 +176,8 @@ class GraphAnnotation(_Strict):
             raise ValueError("graphId does not match the annotation coordinate space")
         if (space == "scene-surface") != (self.surfaceId is not None):
             raise ValueError("a surfaceId is required only for scene-surface annotations")
+        if self.sourceAspect is not None and space != "scene-screen":
+            raise ValueError("sourceAspect belongs only to scene-screen marks")
         if space == "scene-screen" and any(not 0 <= value <= 1 for point in self.points for value in point):
             raise ValueError("scene-screen points must be normalized to [0, 1]")
 
@@ -283,6 +288,8 @@ def canonical_annotation(
     """
     payload = annotation.model_dump(mode="json", exclude={"coordinateSpace", "surfaceId", "revision"}
                                     if annotation.schemaVersion == 1 else set())
+    if annotation.sourceAspect is None:
+        payload.pop("sourceAspect", None)
     if annotation.schemaVersion == 2:
         if annotation.surfaceId is None:
             payload.pop("surfaceId", None)

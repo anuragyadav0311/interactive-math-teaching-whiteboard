@@ -518,6 +518,8 @@ def test_scene_pointer_is_ephemeral_and_requires_highlight_authority(client: Tes
 
     host, room, viewer = _setup(client)
     code = room["room_code"]
+    assert client.patch(f"/rooms/{code}/members/{viewer['user']['id']}/permissions",
+                        headers=auth_headers(host["access_token"]), json={"can_highlight": True}).status_code == 200
     scene = scene_spec()
     signal = {"sceneId": scene["id"], "kind": "laser", "color": "#ef233c",
               "viewKey": "perspective" + ",0.0000" * 11, "points": [[0.1, 0.5], [0.2, 0.5]]}

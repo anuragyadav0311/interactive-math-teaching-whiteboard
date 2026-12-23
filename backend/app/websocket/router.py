@@ -193,6 +193,7 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "GRAPH_UPDATED",
         "GRAPH_DELETED",
         "GRAPH_VIEW_PUSH",
+        "GRAPH_PLACEMENT_PREVIEW",
         "GRAPH_CAMERA_PUSH",
         "GRAPH_ANNOTATION_COMMAND",
         "GRAPH_ANNOTATION_ADDED",
@@ -347,8 +348,12 @@ def _graph_operation_digest(raw_graph: Any) -> str:
     mutation, so the second is a retransmission. A different digest under one
     operation id is a client bug that must never apply as a second write.
     """
+    # Only the host presentation event writes these fields. Content retries
+    # may carry an updated copy of the class view without changing the edit.
+    content = {k: v for k, v in raw_graph.items() if k not in
+               ("presentationView", "presentationCamera", "presentationRevision")} if isinstance(raw_graph, dict) else raw_graph
     encoded = json.dumps(
-        raw_graph, sort_keys=True, separators=(",", ":"), default=str
+        content, sort_keys=True, separators=(",", ":"), default=str
     ).encode()
     return hashlib.sha256(encoded).hexdigest()
 
@@ -2596,6 +2601,9 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         revision=1,
                     ),
                 )
+                # Teaching state is authored only by a validated host view push.
+                for key in ("presentationView", "presentationCamera", "presentationRevision"):
+                    canonical.pop(key, None)
                 restored_marks = []
                 if receipt is not None:
                     graph_before = receipt["graph"]
@@ -2698,6 +2706,39 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             **restore_fields,
                         },
                     },
+                    exclude_websocket=websocket,
+                )
+                continue
+
+            if event_type == "GRAPH_PLACEMENT_PREVIEW":
+                # Non-durable classroom presentation, never part of a save or Undo.
+                if not await _admit_graph_event(websocket, room_code, canonical_room_id,
+                                                user_id, event_type, payload, 768):
+                    continue
+                checked = _check_member_in_fresh_session(websocket, canonical_room_id, user_id)
+                if checked is None or not can_member_write(checked.room, checked.member):
+                    await _reject_event(websocket, room_code, code="FORBIDDEN_WRITE",
+                                        message="Write permission is required to move a graph.",
+                                        event=event_type, user_id=user_id, room_id=canonical_room_id)
+                    continue
+                graph_id, base, box = payload.get("graphId"), payload.get("baseRevision"), payload.get("box")
+                valid_operation, gesture = _parse_operation_id(payload)
+                if not (isinstance(graph_id, str) and 0 < len(graph_id) <= 128 and
+                        type(base) is int and base >= 0 and valid_operation and gesture and "box" in payload):
+                    continue
+                stored = room_manager.find_graph(canonical_room_id, graph_id)
+                if stored is None or int((stored.get("meta") or {}).get("revision", 0)) != base:
+                    continue
+                ranges = {"x": (-1_000_000, 1_000_000), "y": (-1_000_000, 1_000_000),
+                          "width": (240, 4000), "height": (180, 4000)}
+                if box is not None and not (isinstance(box, dict) and box.keys() == ranges.keys()
+                        and all(type(box[k]) in (int, float) and lo <= box[k] <= hi
+                                for k, (lo, hi) in ranges.items())):
+                    continue
+                await room_manager.broadcast_to_room(
+                    canonical_room_id,
+                    {"type": event_type, "roomId": room_code, "senderId": user_id,
+                     "payload": {"graphId": graph_id, "baseRevision": base, "operationId": gesture, "box": box}},
                     exclude_websocket=websocket,
                 )
                 continue
@@ -2830,6 +2871,14 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         }
                     )
                     continue
+
+                # Teaching is independent of content. Never let an editor's stale
+                # payload reset, forge or move the host's shared presentation.
+                raw_graph = {**raw_graph}
+                for key in ("presentationView", "presentationCamera", "presentationRevision"):
+                    raw_graph.pop(key, None)
+                    if key in stored:
+                        raw_graph[key] = stored[key]
 
                 errors = validate_any_graph(raw_graph, prefix="graph", stored=stored)
                 if errors:
@@ -3262,25 +3311,53 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                if spec_envelope(stored)[2] != CARTESIAN_2D_KIND:
+                    continue
+                previous = GraphSpec.model_validate(stored)
+                spec = clamp_view(previous.model_copy(update={"view": view}))
+                view = spec.view
+                if view.xMin >= view.xMax or view.yMin >= view.yMax:
+                    continue
+                if payload.get("preview") is True:
+                    await room_manager.broadcast_to_room(
+                        canonical_room_id,
+                        {"type": "GRAPH_VIEW_PREVIEW", "roomId": room_code, "senderId": user_id,
+                         "payload": {"graphId": graph_id, "view": view.model_dump(mode="json", exclude_none=True),
+                                     "graphRevision": room_manager.get_graph_revision(canonical_room_id),
+                                     "presentationBase": int(stored.get("presentationRevision") or 0)}},
+                        exclude_websocket=websocket,
+                    )
+                    continue
+
                 stored_meta = stored.get("meta") or {}
                 current_revision = int(stored_meta.get("revision", 0))
-                now = utc_now_iso()
-                spec = clamp_view(
-                    GraphSpec.model_validate(stored).model_copy(update={"view": view})
-                )
-                canonical = canonical_spec(
-                    spec,
-                    meta=build_meta(
+                teaching = payload.get("receipt") is True
+                pose_revision = int(stored.get("presentationRevision") or 0)
+                if teaching:
+                    # Content revision guards graph edits/undo. A camera/viewport
+                    # has its own clock and must never invalidate an editor.
+                    pose = view.model_dump(mode="json", exclude_none=True)
+                    changed = stored.get("presentationView") != pose
+                    if changed:
+                        pose_revision += 1
+                    canonical = {**stored, "presentationView": pose, "presentationRevision": pose_revision}
+                else:
+                    # Existing explicit GraphViewPush clients authored the 2D view.
+                    # Retain that protocol and its graph-content receipt semantics.
+                    now = utc_now_iso()
+                    canonical = canonical_spec(spec, meta=build_meta(
                         created_by=str(stored_meta.get("createdBy", user_id)),
                         created_at=str(stored_meta.get("createdAt", now)),
-                        updated_by=user_id,
-                        updated_at=now,
-                        revision=current_revision + 1,
-                    ),
-                )
-                graph_revision = room_manager.put_graph(
-                    canonical_room_id, canonical, created=False
-                )
+                        updated_by=user_id, updated_at=now, revision=current_revision + 1,
+                    ))
+                    changed = True
+                if room_manager.projected_state_bytes(canonical_room_id, extra_graph=canonical) > limits.ROOM_SNAPSHOT_MAX_BYTES:
+                    await _reject_event(websocket, room_code, code="ROOM_STATE_LIMIT_EXCEEDED",
+                                        message="The board is too large to save this view.", event=event_type,
+                                        user_id=user_id, room_id=canonical_room_id)
+                    continue
+                graph_revision = (room_manager.put_graph(canonical_room_id, canonical, created=False)
+                                  if changed else room_manager.get_graph_revision(canonical_room_id))
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
                     {
@@ -3289,12 +3366,13 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         "senderId": user_id,
                         "payload": {
                             "graphId": graph_id,
-                            "view": canonical["view"],
-                            "revision": current_revision + 1,
+                            "view": canonical["presentationView" if teaching else "view"],
+                            **({"presentationRevision": pose_revision} if teaching else {}),
+                            "revision": canonical["meta"]["revision"],
                             "graphRevision": graph_revision,
                         },
                     },
-                    exclude_websocket=websocket,
+                    exclude_websocket=None if payload.get("receipt") is True else websocket,
                 )
                 continue
 
@@ -3383,19 +3461,34 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
-                # Deliberately **not** stored and not revisioned. The camera is view
-                # state: writing it into the scene would rewrite a scene two people
-                # may be looking at from different angles, and it would bump the
-                # revision on every orbit frame the host chose to share.
+                # Ordinary preview frames are ephemeral. Only a settled,
+                # explicitly marked teaching pose becomes the reopening default;
+                # the authored camera and all contemporary edits are untouched.
+                remember = payload.get("remember") is True
+                receipt = {
+                    "graphRevision": room_manager.get_graph_revision(canonical_room_id),
+                    "presentationBase": int(stored.get("presentationRevision") or 0),
+                } if payload.get("preview") is True else {}
+                if remember:
+                    rev = int((stored.get("meta") or {}).get("revision", 0))
+                    pose_revision = int(stored.get("presentationRevision") or 0)
+                    if stored.get("presentationCamera") != camera:
+                        pose_revision += 1
+                        record = {**stored, "presentationCamera": camera, "presentationRevision": pose_revision}
+                        if room_manager.projected_state_bytes(canonical_room_id, extra_graph=record) > limits.ROOM_SNAPSHOT_MAX_BYTES:
+                            await _reject_event(websocket, room_code, code="ROOM_STATE_LIMIT_EXCEEDED",
+                                                message="The board is too large to save this view.", event=event_type,
+                                                user_id=user_id, room_id=canonical_room_id)
+                            continue
+                        collection = room_manager.put_graph(canonical_room_id, record, created=False)
+                    else:
+                        collection = room_manager.get_graph_revision(canonical_room_id)
+                    receipt = {"revision": rev, "presentationRevision": pose_revision, "graphRevision": collection}
                 await room_manager.broadcast_to_room(
                     canonical_room_id,
-                    {
-                        "type": "GRAPH_CAMERA_CHANGED",
-                        "roomId": room_code,
-                        "senderId": user_id,
-                        "payload": {"graphId": graph_id, "camera": camera},
-                    },
-                    exclude_websocket=websocket,
+                    {"type": "GRAPH_CAMERA_CHANGED", "roomId": room_code, "senderId": user_id,
+                     "payload": {"graphId": graph_id, "camera": camera, **receipt}},
+                    exclude_websocket=None if remember else websocket,
                 )
                 continue
 

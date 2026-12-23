@@ -34,10 +34,15 @@ export function ordered(keys: readonly string[]): string {
   return '[' + keys.join(',') + ']'
 }
 
-export function graphIdentity(graph: AnyGraphSpec): string {
+export function graphIdentity(graph: AnyGraphSpec, editableOnly = false): string {
   // No assumption about the meaning of a field inside a future schema.
   if (!isGraphSpec(graph) && !isScene3DSpec(graph)) return canonicalData(graph)
   const content = { ...graph } as Bag
+  delete content.presentationRevision
+  if (editableOnly) {
+    delete content.presentationView
+    delete content.presentationCamera
+  }
   if (content.meta && typeof content.meta === 'object') {
     const rest = without(content.meta, ['createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'revision'])
     if (Object.keys(rest).length) content.meta = rest
@@ -101,7 +106,7 @@ function layer<T>(project: (value: T) => string, native = false) {
 export function createLessonIdentity() {
   const elements = layer(nativeIdentity, true)
   const equations = layer<EquationObject>((equation) => canonicalData(equationContent(equation)))
-  const graphs = layer(graphIdentity)
+  const graphs = layer((graph: AnyGraphSpec) => graphIdentity(graph))
   const marks = layer(markIdentity)
   let previous: string[] = []
   let result = ''

@@ -293,7 +293,8 @@ describe('one tool across board, graph and scene', () => {
 
   it('renders permitted actions exactly once at every width', () => {
     const viewer = render({ canWrite: false, canHighlight: true, canUseLaser: true, canWriteGraphs: false })
-    for (const label of ['Select', 'Hand', 'Laser pointer', 'Highlighter', 'Eraser']) {
+    for (const label of ['Select', 'Hand']) expect(viewer).not.toContain(`aria-label="${label}"`)
+    for (const label of ['Navigate', 'Laser pointer', 'Highlighter', 'Eraser']) {
       expect(viewer.split(`aria-label="${label}"`).length - 1).toBe(1)
     }
     for (const label of ['Pen', 'Line', 'Insert equation', 'Add graph']) {

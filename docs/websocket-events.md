@@ -98,9 +98,7 @@ and one revision mechanism cover both. Two camera events exist for 3D only:
 | `GRAPH_CAMERA_PUSH` | host → room | **no** — host-only, relayed and dropped |
 | `GRAPH_CAMERA_CHANGED` | server → room | no |
 
-A camera is view state: it carries no revision, cannot conflict with an edit, and a
-participant applies it only until they take manual control of their own view. The
-full contract is in [docs/graph3d-sync.md](./graph3d-sync.md).
+A live camera sample is transient. A host’s settled push stores an independently revisioned teaching pose; private navigation, authoring and graph undo/redo are separate. The classroom teaching protocol below supersedes legacy opt-in-only sharing.
 
 ### 1. `JOIN_ROOM` (Server → Room)
 Broadcast when a member connects to a room WebSocket.
@@ -587,3 +585,19 @@ in-process state. This is correct for the current single-worker deployment. With
 become roughly N times larger and room state is partitioned. Multi-worker scaling
 requires a shared store and must be revisited before scaling out.
 
+
+### Shared teaching and held placements (M8 Safari follow-up)
+
+- A fresh admitted participant has view permission only. Host grants to write and
+  to highlight/point are separate. Existing explicit grants survive reconnects.
+- Host-only `GRAPH_VIEW_PUSH` with `preview: true` sends bounded transient
+  `GRAPH_VIEW_PREVIEW` bounds. The end of the gesture uses the normal durable
+  `GRAPH_VIEW_CHANGED`. Host-only `GRAPH_CAMERA_PUSH` without `remember` is
+  transient; with `remember: true` it stores the settled presentation pose,
+  not a change to the scene's authored camera. The response includes the independent `presentationRevision`, graph lifecycle and unchanged editable-content revision. Settled 2D presentation is stored in `presentationView` and settled 3D in `presentationCamera`. Ordinary edits cannot forge or clear these fields. A duplicate or delayed pose must not invalidate a content edit or undo/redo.
+- `GRAPH_PLACEMENT_PREVIEW` carries graph ID, current base revision, operation ID
+  and four bounded numbers (x/y/width/height), or a null box on cancellation.
+  It requires current write permission and never enters saved content or Undo.
+  The final `GRAPH_UPDATED` remains revision checked. Clients discard previews
+  on authoritative updates, removal, revocation, reconnect, expiry or cancellation.
+  Participant camera exploration is local: it never broadcasts a teacher view.

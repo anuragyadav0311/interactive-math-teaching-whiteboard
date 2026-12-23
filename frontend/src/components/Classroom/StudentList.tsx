@@ -41,8 +41,7 @@ export function StudentList({
               Waiting Room ({waitingParticipants.length})
             </h3>
             <p className="roster-hint">
-              Admitted participants can point with the laser but cannot edit until
-              you allow writing. You can turn the laser off from the row menu.
+              New participants can watch and navigate. Use their menu to allow writing or highlighting and laser pointing.
             </p>
             {waitingParticipants.length > 1 ? (
               <button

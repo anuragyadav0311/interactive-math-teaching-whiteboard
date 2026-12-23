@@ -17,7 +17,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
-import { waitForConfirmedLesson, clickCardMenu } from './lib/pageHelpers.mjs'
+import { waitForConfirmedLesson, clickCardMenu, BOARD_READY } from './lib/pageHelpers.mjs'
 import { sleep } from './lib/stack.mjs'
 
 const SETUP = `
@@ -1216,7 +1216,7 @@ export async function runGraph3DSuite({ stack, report, teacherToken, studentToke
   await seedSession(participant, stack.webUrl, studentToken)
   await participant.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
   await participant.evaluate(SETUP)
-  await participant.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', {
+  await participant.waitFor(BOARD_READY, {
     label: 'the participant board',
   })
 

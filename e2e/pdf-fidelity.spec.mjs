@@ -109,7 +109,7 @@ async function pdfFidelityFixture(eulerEquation) {
     ['page-2', { ...common, scope: 'pages', pageRange: { from: 2, to: 2 } }],
     // One equation lying wholly inside one graph card, and nothing else, so the
     // stacking order is the only thing that decides where the equation's ink
-    // lands. The board paints equations above graphs; so must the page.
+    // lands. The board paints opaque graphs above equations; so must the page.
     ['overlap', { ...common, elements: [], graphs: [flat], graphAnnotations: [], equations: [equations[0]], scope: 'board' }],
     // The control for that comparison: the same equation with no graph over it.
     ['equation-alone', { ...common, elements: [], graphs: [], graphAnnotations: [], equations: [equations[0]], scope: 'board' }],
@@ -222,25 +222,17 @@ export async function runPdfFidelitySuite({ stack, report, output = join(process
     count(view, indigo) > 1000, `${count(view, indigo)} px`)
   report.check('rendered PDF paints durable 2D annotations and rotated board ink', count(first, magenta) > 100 && count(first, blue) > 300)
   report.check('current-view PDF shows both 3D coordinate spaces', count(view, magenta) > 25 && count(view, attachedGreen) > 25)
-  report.check('the deliberately overlapping equation is legible on the board page',
-    count(first, equationGreen) > 30)
-  // Stacking, without depending on page geometry: the same equation is exported
-  // once with a graph card painted over its area and once alone. A graph card is
-  // opaque, so ink that survived the overlap was painted after the graph — which
-  // is the order the board itself uses. Drawing equations first erases it here.
-  //
-  // The two exports paginate to different scales (the board is a different size),
-  // so the counts are not compared as a size ratio: the claim is present versus
-  // erased, and the 10% floor only rejects a few stray antialiased pixels.
+  // The physical Safari rehearsal showed that graphs (layer 7) occlude equations
+  // (6). Earlier fixtures asserted the opposite without checking the live board.
   const aloneInk = count(readPage(output, 'equation-alone', 1), equationGreen)
   const overlapInk = count(readPage(output, 'overlap', 1), equationGreen)
-  report.check('an equation over a graph is printed above it, as the board shows it',
-    aloneInk > 30 && overlapInk > 30 && overlapInk > aloneInk * 0.1,
-    `alone ${aloneInk} px, under a graph ${overlapInk} px`)
+  report.check('opaque graph occludes equation ink; removing the graph restores it',
+    aloneInk > 30 && overlapInk === 0, `alone ${aloneInk} px, covered ${overlapInk} px`)
   for (const name of ['equation-alone', 'overlap']) {
     const metrics = inspectEulerPdf(join(output, name + '.pdf'), join(output, name + '-typography'))
-    report.check('exactly one equation baseline is visible in the ' + name + ' PDF',
-      metrics.length === 1 && metrics[0].lines === 1, JSON.stringify(metrics))
+    const expected = name === 'equation-alone' ? 1 : 0
+    report.check(name + ' exports exactly ' + expected + ' visible equation baseline(s)',
+      metrics.length === 1 && metrics[0].lines === expected, JSON.stringify(metrics))
   }
   report.check('the selected PDF page matches the real second board page pixel for pixel',
     counts.get('page-2') === 1 && subset.width === second.width && subset.height === second.height &&

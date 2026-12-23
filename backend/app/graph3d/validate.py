@@ -664,38 +664,41 @@ def validate_scene_spec(
                     )
 
     # --- camera -----------------------------------------------------------
-    camera = definition.camera
-    if not all(
-        math.isfinite(value)
-        for value in (*camera.position, *camera.target, *camera.up)
-    ):
-        errors.append(
-            GraphError(
-                code="NOT_FINITE",
-                message="Camera position, target and up must be finite.",
-                path=_path(prefix, ("definition", "camera")),
+    cameras = [(definition.camera, ("definition", "camera"))]
+    if spec.presentationCamera is not None:
+        cameras.append((spec.presentationCamera, ("presentationCamera",)))
+    for camera, cam_path in cameras:
+        if not all(
+            math.isfinite(value)
+            for value in (*camera.position, *camera.target, *camera.up)
+        ):
+            errors.append(
+                GraphError(
+                    code="NOT_FINITE",
+                    message="Camera position, target and up must be finite.",
+                    path=_path(prefix, cam_path),
+                )
             )
-        )
-    elif any(abs(n) > limits.GRAPH3D_MAX_ABS_COORDINATE for n in (*camera.position, *camera.target, *camera.up)):
-        errors.append(GraphError(
-            code="OUT_OF_RANGE",
-            message="Camera vectors exceed the supported coordinate range.",
-            path=_path(prefix, ("definition", "camera")),
-        ))
-    else:
-        issue = camera_geometry_issue(camera.position, camera.target, camera.up)
-        if issue == "distance":
+        elif any(abs(n) > limits.GRAPH3D_MAX_ABS_COORDINATE for n in (*camera.position, *camera.target, *camera.up)):
             errors.append(GraphError(
-                code="INVALID_CAMERA",
-                message="Camera position is too close to its target.",
-                path=_path(prefix, ("definition", "camera")),
+                code="OUT_OF_RANGE",
+                message="Camera vectors exceed the supported coordinate range.",
+                path=_path(prefix, cam_path),
             ))
-        elif issue == "up":
-            errors.append(GraphError(
-                code="INVALID_CAMERA",
-                message="Camera up vector must be nonzero and not parallel to the view.",
-                path=_path(prefix, ("definition", "camera", "up")),
-            ))
+        else:
+            issue = camera_geometry_issue(camera.position, camera.target, camera.up)
+            if issue == "distance":
+                errors.append(GraphError(
+                    code="INVALID_CAMERA",
+                    message="Camera position is too close to its target.",
+                    path=_path(prefix, cam_path),
+                ))
+            elif issue == "up":
+                errors.append(GraphError(
+                    code="INVALID_CAMERA",
+                    message="Camera up vector must be nonzero and not parallel to the view.",
+                    path=_path(prefix, (*cam_path, "up")),
+                ))
 
     return errors
 

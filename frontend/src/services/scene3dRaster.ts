@@ -1,3 +1,4 @@
+import { scene3dPaletteFor } from '../graph3d/plotPalette.ts'
 /**
  * Rasterising 3D scenes for the PDF export.
  *
@@ -142,7 +143,7 @@ export interface SceneSupplement {
   height: number
 }
 
-export function sceneSupplement(spec: Scene3DSpec, width: number, camera = spec.definition.camera): SceneSupplement {
+export function sceneSupplement(spec: Scene3DSpec, width: number, camera = spec.presentationCamera ?? spec.definition.camera): SceneSupplement {
   const projection = camera.projection === 'orthographic' ? 'Orthographic' : 'Perspective'
   const view = classifyView(camera)
   const rows = [view ? `${projection} · ${view} view` : `${projection} · custom view`,
@@ -158,7 +159,7 @@ export function sceneSupplement(spec: Scene3DSpec, width: number, camera = spec.
 export function buildSceneCaption(
   spec: Scene3DSpec,
   placement: { x: number; y: number; width: number; height: number },
-  camera = spec.definition.camera,
+  camera = spec.presentationCamera ?? spec.definition.camera,
 ): string {
   const { rows } = sceneSupplement(spec, placement.width, camera)
   const height = rows.length * CAPTION_LINE + CAPTION_INSET * 2
@@ -170,19 +171,19 @@ export function buildSceneCaption(
 
 export type SupplementPlacement = { x: number; y: number; width: number; height: number }
 
-function drawSection(ctx: CanvasRenderingContext2D, curve: SliceCurve, x: number, y: number, width: number): void {
+function drawSection(ctx: CanvasRenderingContext2D, curve: SliceCurve, x: number, y: number, width: number, dark: boolean): void {
   const bounds = sliceBounds(curve)
   const { horizontal, vertical, runs } = sliceToPlane(curve)
-  ctx.fillStyle = CAPTION_TEXT
+  ctx.fillStyle = dark ? "#d4d7de" : CAPTION_TEXT
   ctx.fillText(`${curve.axis} = ${formatValue(curve.value)} · ${horizontal} / ${vertical}`, x, y + 11, width)
   ctx.font = '10px system-ui, sans-serif'
   ctx.fillText(curve.kind === 'exact' ? 'Expression samples' : 'Approximate grid contour', x, y + 25, width)
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = dark ? '#17191e' : '#fff'
   ctx.fillRect(x, y + 32, width, 86)
-  ctx.strokeStyle = CAPTION_BORDER
+  ctx.strokeStyle = dark ? "#464b58" : CAPTION_BORDER
   ctx.strokeRect(x, y + 32, width, 86)
   if (!bounds) {
-    ctx.fillStyle = CAPTION_TEXT
+    ctx.fillStyle = dark ? "#d4d7de" : CAPTION_TEXT
     ctx.fillText('No resolved section', x + 6, y + 51, width - 12)
   } else {
     ctx.strokeStyle = curve.axis === 'z' ? '#dc2626' : '#0f766e'
@@ -202,23 +203,23 @@ function drawSection(ctx: CanvasRenderingContext2D, curve: SliceCurve, x: number
 
 function paintSupplement(ctx: CanvasRenderingContext2D, spec: Scene3DSpec, camera: SceneCamera,
   placement: SupplementPlacement, curves: readonly SliceCurve[], scale: number,
-  map: (x: number, y: number) => { x: number; y: number }): void {
+  map: (x: number, y: number) => { x: number; y: number }, dark: boolean): void {
   const { rows, columns } = sceneSupplement(spec, placement.width, camera)
   const origin = map(placement.x, placement.y)
   ctx.save()
   ctx.setTransform(scale, 0, 0, scale, origin.x, origin.y)
-  ctx.fillStyle = CAPTION_BACKGROUND
+  ctx.fillStyle = dark ? "#202229" : CAPTION_BACKGROUND
   ctx.fillRect(0, 0, placement.width, placement.height)
-  ctx.strokeStyle = CAPTION_BORDER
+  ctx.strokeStyle = dark ? "#464b58" : CAPTION_BORDER
   ctx.strokeRect(0, 0, placement.width, placement.height)
-  ctx.fillStyle = CAPTION_TEXT
+  ctx.fillStyle = dark ? "#d4d7de" : CAPTION_TEXT
   ctx.font = '11px system-ui, sans-serif'
   const usable = placement.width - CAPTION_INSET * 2
   rows.forEach((line, index) => ctx.fillText(line, CAPTION_INSET, CAPTION_INSET + 11 + index * CAPTION_LINE, usable))
   const cellWidth = usable / columns
   const start = CAPTION_INSET + rows.length * CAPTION_LINE
   curves.forEach((curve, index) => drawSection(ctx, curve, CAPTION_INSET + index % columns * cellWidth,
-    start + Math.floor(index / columns) * SECTION_HEIGHT, cellWidth - 6))
+    start + Math.floor(index / columns) * SECTION_HEIGHT, cellWidth - 6, dark))
   ctx.restore()
 }
 
@@ -244,6 +245,7 @@ export async function compositeScenes3D(
   annotations: readonly SceneAnnotation[] = [],
   supplements: ReadonlyMap<string, SupplementPlacement> = new Map(),
   viewportAspects: Readonly<Record<string, number>> = {},
+  dark = false,
 ): Promise<Scene3DCompositeResult> {
   const scenes = graphs.filter(isScene3DSpec)
   if (scenes.length === 0) return { drawn: [], failed: [], unavailableMarks: 0 }
@@ -267,7 +269,7 @@ export async function compositeScenes3D(
     let renderer: InstanceType<typeof ThreeSceneRenderer> | null = null
     let canvas: HTMLCanvasElement | null = null
     try {
-      const camera = cameras[spec.id] ?? spec.definition.camera
+      const camera = cameras[spec.id] ?? spec.presentationCamera ?? spec.definition.camera
       const liveAspect = viewportAspects[spec.id]
       const aspect = Number.isFinite(liveAspect) && liveAspect > 0 ? liveAspect : spec.placement.width / spec.placement.height
       const logicalWidth = Math.min(spec.placement.width, spec.placement.height * aspect)
@@ -280,6 +282,7 @@ export async function compositeScenes3D(
       canvas.height = height
 
       renderer = new ThreeSceneRenderer(canvas)
+      renderer.setPalette(scene3dPaletteFor(dark ? "dark" : "light"))
       const built = buildScene(spec.definition)
       // A scene with no geometry at all is a failure worth reporting: printing an
       // empty frame would look like a scene that happens to be blank.
@@ -296,7 +299,7 @@ export async function compositeScenes3D(
       context.save()
       try {
         context.setTransform(1, 0, 0, 1, 0, 0)
-        context.fillStyle = '#fff'
+        context.fillStyle = dark ? '#17191e' : '#fff'
         context.fillRect(origin.x, origin.y, spec.placement.width * rasterScale, spec.placement.height * rasterScale)
         const plotX = origin.x + (spec.placement.width - logicalWidth) * rasterScale / 2
         const plotY = origin.y + (spec.placement.height - logicalHeight) * rasterScale / 2
@@ -323,7 +326,7 @@ export async function compositeScenes3D(
         context.restore()
       }
       const supplement = supplements.get(spec.id)
-      if (supplement) paintSupplement(context, spec, camera, supplement, built.slices, rasterScale, toRaster)
+      if (supplement) paintSupplement(context, spec, camera, supplement, built.slices, rasterScale, toRaster, dark)
       drawn.push(spec.id)
     } catch {
       // One scene failing must not take the page with it.

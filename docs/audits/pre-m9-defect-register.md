@@ -479,3 +479,8 @@ The eleven newly reported issues A1–A11 (distinct from the historical A-01–A
 **2026-12-22, R8 live reconnect follow-up.** A confirmed drawing could leave an obsolete private-draft modal on screen even when no record remained. The visible comparison is now reconciled against complete authoritative saves, without dropping different private drafts. See the [R8 evidence and remaining gates](closure/m8-r8-final-gate.md); historical findings above remain unchanged.
 
 **2026-12-22, R8 phone autosave:** a normal status change moved the classroom canvas by 58 CSS pixels during a real, uninterrupted highlight. The compact header now holds the board still and preserves the manual Save now action. See the [matched local/remote touch and paint checks](closure/m8-r8-final-gate.md#a-phone-save-must-not-move-the-board-under-a-drawing-finger).
+
+
+### R8 physical Safari follow-up (candidate, not physical acceptance)
+
+The owner’s rehearsal on `d840b028` found cursor coverage/captured drag, shared graph presentation, live card placement, role-dependent equation geometry, actual PDF composition and theme issues. See `closure/m8-r8-safari.md`, current feature inventory and `e2e/r8-class-teaching.mjs` for separate source, rendered PDF and physical gates. Older proof on the prior tree does not close these findings; no new Safari PASS or production-proxy GO is asserted.

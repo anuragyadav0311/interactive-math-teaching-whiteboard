@@ -116,7 +116,10 @@ export const ROSTER_TOGGLE = 'button[aria-controls]'
 export const AUTHENTICATED_HEADER = `document.querySelector('.site-nav a[href="/account"]') !== null`
 
 /** True once the page is showing the classroom board (not the waiting room). */
-export const BOARD_READY = 'document.querySelector(".excalidraw .App-toolbar") !== null'
+// The native editing toolbar is intentionally absent in view mode. Require the
+// real canvas and an actual role-appropriate input surface, never a shell.
+export const BOARD_READY = `Boolean(document.querySelector('.excalidraw canvas') &&
+  document.querySelector('.excalidraw .App-toolbar, .math-toolbar button[aria-label="Navigate"]'))`
 
 /** Click Undo/Redo mark in Tool settings, restoring the inspector if it was closed. */
 async function toolSettingsOpen(page) {

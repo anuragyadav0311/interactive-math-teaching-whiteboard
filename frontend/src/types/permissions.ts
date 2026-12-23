@@ -15,10 +15,10 @@ export interface MemberPermissions {
   canWrite: boolean
 }
 
-/** Defaults for someone who joined a room: they may watch and point, not edit. */
+/** Defaults for someone who joined a room: they may navigate; drawing, laser and highlighting require an explicit grant. */
 export const DEFAULT_PARTICIPANT_PERMISSIONS: MemberPermissions = {
   canView: true,
-  canHighlight: true,
+  canHighlight: false,
   canWrite: false,
 }
 

@@ -14,7 +14,7 @@
 
 import { PageSession, MODIFIER } from './lib/cdp.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
-import { waitForConfirmedLesson, TOOL_HELPERS, clickMarkHistory, openToolSettings, closeToolSettings } from './lib/pageHelpers.mjs'
+import { waitForConfirmedLesson, TOOL_HELPERS, clickMarkHistory, openToolSettings, closeToolSettings, BOARD_READY } from './lib/pageHelpers.mjs'
 import { inkStats } from './lib/pixels.mjs'
 
 /**
@@ -528,8 +528,21 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   // Put the view back to a known state before the participant joins. The keyboard
   // sweep below starts at the middle of the plot, so the middle has to be a point
   // the curve actually passes through — true for sin(x) only in the fitted view.
-  await teacher.evaluate('window.__clickText("Fit")')
-  await sleep(500)
+  const fitClicked = await teacher.evaluate(`(() => {
+    const fit=window.__g.card()?.querySelector('button[aria-label="Fit graph to its curves"]')
+    if (!fit || fit.disabled) return false
+    fit.click(); return true
+  })()`)
+  if (!fitClicked) throw Error('The actual graph Fit control is missing or disabled.')
+  const curveAtMiddle = `(() => {
+    const helpers=window.__g, clip=helpers.svg()?.querySelector('clipPath rect')
+    if (!clip) return false
+    const centre=helpers.toClient(clip.x.baseVal.value+clip.width.baseVal.value/2,
+                                 clip.y.baseVal.value+clip.height.baseVal.value/2)
+    return helpers.distanceToCurve(centre.x,centre.y)<5
+  })()`
+  await teacher.waitFor(curveAtMiddle, {label:'Fit really frames the rendered sine through the centre'})
+
   await teacher.evaluate('window.__clickText("Save now")')
   // Wait for the confirmed write rather than guessing at one: the pill only says
   // "Saved" after the server answered, so this is exactly the state the next
@@ -613,6 +626,7 @@ export async function runAnnotationSuite({ stack, report, teacherToken, particip
   // M8.Q6 an admitted read-only participant keeps local pan, zoom and inspect
   // (GraphCard passes `data-plot-input='canvas'`), so the label may promise
   // drag-to-pan — but it must always promise the inspection cursor.
+  await student.waitFor(curveAtMiddle, {label:'following viewer receives the real fitted sine through the centre'})
   const viewerPlot = await student.evaluate(`
     (() => {
       const plot = document.querySelector('.graph-card .graph-canvas')
@@ -1224,7 +1238,7 @@ async function checkConcurrentAnnotationEdit(teacher, student, stack, room, host
   // M8.R2.1: the reload clears injected helpers, so the board must be mounted
   // before they are re-injected; injecting mid-load left window.__g undefined
   // and the write-authority wait threw.
-  await student.waitFor('document.querySelector(".excalidraw .App-toolbar") !== null', { label: 'the participant board is back after reconnect' })
+  await student.waitFor(BOARD_READY, { label: 'the participant board is back after reconnect' })
   await student.evaluate(HELPERS)
   await student.evaluate(TOOL_HELPERS)
   await student.waitFor(hasText(id, 'Confirmed host edit'), { label: 'the participant reconnects to the canonical mark' })
@@ -1492,6 +1506,13 @@ async function checkPenPlacementAtBoardZoom(teacher, report, stack, room, token)
     const stored = {
       x: Math.abs((last.x ?? 0) - (first.x ?? 0)),
       y: Math.abs((last.y ?? 0) - (first.y ?? 0)),
+    }
+    if (!expected) {
+      const g = saved.graphs?.find(item=>item.id===record?.graphId)
+      console.log('Coordinate-scale diagnostic', label, JSON.stringify({
+        presentation:g?.presentationView, view:g?.view, geometry:plot,
+        axis:await teacher.evaluate('({displayed:window.__g.card()?.getAttribute("data-graph-view"),xTicks:window.__g.xTicks(),yTicks:window.__g.yTicks(),clip:window.__g.svg()?.querySelector("clipPath rect")?.getBBox().toJSON()})'),
+      }))
     }
     const spanError = expected
       ? Math.max(
