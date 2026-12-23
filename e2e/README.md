@@ -150,3 +150,37 @@ overwritten by an older one. The check asserts the outcome, not the timing.
   (`graphRaster` draws a white card and the exporter forces
   `exportWithDarkMode: false`), asserted in `services/exportGraph.test.ts`. The
   in-app contrast is covered by `components/Graph/contrast.test.ts`.
+
+### Restart navigation and native unsaved-work warning (M8 closure)
+
+The browser suite must not treat visible graph geometry as a durable lesson
+receipt. GitHub Actions run 51441183477 on 1f5b47d passed the graph restore
+check, then CDP timed out at Page.navigate immediately after backend restart.
+The observed hosted trace did not contain a dialog or loader diagnostic.
+On the same unchanged product, holding the restored tab's actual lesson GET,
+restarting its disposable backend, and interrupting that old read reproduced
+the actual beforeunload dialog and identical 30-second CDP timeout. This
+establishes a real fixture race consistent with the hosted symptom, not proof
+of the unrecorded hosted event.
+
+The graph scenario now explicitly verifies that this unconfirmed restored
+board keeps its native unsaved-work guard, declines the unexpected navigation,
+and checks the original graph remains. It releases the read, waits for the
+restored tab's loaded/saved + Live indicators, restarts the backend, proves a
+new room epoch and its matching socket join receipt, waits for live durable
+confirmation, and still verifies graph identity, restrictions and parameter
+after the final reload. The intentional stale-tab leave-anyway test opts in
+only to a real beforeunload dialog. No application guard is bypassed.
+The CDP harness scopes the load to its returned loader ID, handles explicit
+protocol failures and unexpected dialogs with diagnostics, and removes
+listeners on completion, timeout, page close or detach. Its existing command
+and load time budgets are unchanged; scenario readiness assertions remain.
+
+Focused commands:
+```sh
+node --test e2e/lib/cdp-navigation.test.mjs
+M8_E2E_ONLY=graph node e2e/run.mjs
+```
+The ordinary unsharded `node e2e/run.mjs` runs the real graph regression and
+the explicit leave-anyway scenario; run it for acceptance. The focused
+commands do not substitute for that gate.

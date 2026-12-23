@@ -98,9 +98,12 @@ true
 /** Confirm the host's durable lesson before a fixture deliberately reloads.
  * This exercises the real save status and leaves the unsaved-work prompt intact.
  */
-export async function waitForConfirmedLesson(page, label = 'the lesson is confirmed saved') {
+export async function waitForConfirmedLesson(page, label = 'the lesson is confirmed saved', { requireLive = false } = {}) {
   await page.evaluate(`document.querySelector('.lesson-save-now:not(:disabled)')?.click()`)
-  await page.waitFor(`document.querySelector('.lesson-save-dot.dot-saved, .lesson-save-dot.dot-loaded') !== null`, { label, timeoutMs: 20000 })
+  // Both selectors are from the real classroom header. A visible graph can
+  // precede the lesson load; the save pill is mounted only after that load.
+  const live = requireLive ? " && document.querySelector('.sync-status-pill .sync-dot-live') !== null" : ''
+  await page.waitFor(`document.querySelector('.lesson-save-dot.dot-saved, .lesson-save-dot.dot-loaded') !== null${live}`, { label, timeoutMs: 20000 })
 }
 
 /** A selector for the roster toggle in the classroom header. */

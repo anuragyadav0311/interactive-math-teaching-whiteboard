@@ -11,10 +11,12 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { PageSession, MODIFIER } from './lib/cdp.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
+import { waitForConfirmedLesson } from './lib/pageHelpers.mjs'
 
 const TEACHER = { email: 'teacher@school.edu', password: 'Passw0rd!23', name: 'A. Teacher' }
 const STUDENT = { email: 'student@school.edu', password: 'Passw0rd!23', name: 'S. Student' }
@@ -371,26 +373,73 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
       graph.definition.curves[0].restriction?.max === 2 &&
       graph.definition.parameters.find((item) => item.name === 'a')?.value === 2
   })`, { label: 'persisted graph contains the restriction and final parameter' })
-  await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
-  await teacher.evaluate(SET_VALUE)
-  await teacher.waitFor(restrictedPlot, { label: 'restricted geometry after a reload' })
-  report.check('curve restriction and latest parameter persist', true)
-  const afterReload = await waitForGraphCount(teacher, 1)
-  report.check(
-    'save and reopen the lesson',
-    afterReload.length === 1 && afterReload[0].id === beforeReload[0].id,
-    `${afterReload.length} card(s) after reload`,
-  )
+  // A disk read proves the server has the expected graph, not that the
+  // currently mounted tab has consumed the receipt. Reload only confirmed work.
+  await waitForConfirmedLesson(teacher, 'confirmed graph save before first reload', { requireLive: true })
+  const classroomUrl = `${stack.webUrl}/classroom/${room.room_code}`
+  const joins = await observeRoomJoins(teacher, room.room_code)
+  try {
+    // Reproduce the hosted race deterministically: the socket's graph can be
+    // rendered before this tab has loaded the durable lesson. Delay just that
+    // real HTTP read, not the board or its actual beforeunload protection.
+    const held = await holdRestoredLessonRead(teacher, stack.apiUrl, room.room_code)
+    let afterReload
+    try {
+      await teacher.navigate(classroomUrl)
+      await teacher.evaluate(SET_VALUE)
+      await teacher.waitFor(restrictedPlot, { label: 'restricted geometry after a reload' })
+      await held.wait()
+      report.check('curve restriction and latest parameter persist', true)
+      afterReload = await waitForGraphCount(teacher, 1)
+      const notConfirmed = await teacher.evaluate(`document.querySelector('.lesson-save-dot.dot-saved, .lesson-save-dot.dot-loaded') === null`)
+      assert(notConfirmed, 'visible graph must not claim a held durable lesson read is confirmed')
+      // Actual dirty/unconfirmed board must retain its native warning. Give
+      // the fresh document a real pointer gesture if this Chrome has not
+      // recorded one; do not disable or fabricate the app's guard.
+      if (!await teacher.evaluate('navigator.userActivation?.hasBeenActive')) await teacher.click(800, 340)
+      const blockedAt = Date.now()
+      await assert.rejects(teacher.navigate(classroomUrl), /Unexpected beforeunload dialog during Page.navigate/)
+      const declinedMs = Date.now() - blockedAt
+      const stillHere = await teacher.evaluate('window.__graphCards()')
+      assert.equal(stillHere.length, 1)
+      assert.equal(stillHere[0].id, graphId)
+      report.check('unconfirmed restored graph keeps the actual beforeunload guard', true,
+        `held lesson read, live graph visible, navigation declined in ${declinedMs}ms, original card intact`)
+    } finally {
+      await held.release()
+    }
+    await waitForConfirmedLesson(teacher, 'restored tab confirmed durable lesson before backend restart', { requireLive: true })
+    report.check(
+      'save and reopen the lesson',
+      afterReload.length === 1 && afterReload[0].id === beforeReload[0].id,
+      `${afterReload.length} card(s) after reload, restored durable receipt confirmed`,
+    )
 
-  await stack.restartBackend()
-  await teacher.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
-  await teacher.evaluate(SET_VALUE)
-  const afterRestart = await waitForGraphCount(teacher, 1)
-  report.check(
-    'restart the backend and restore the graph',
-    afterRestart.length === 1 && afterRestart[0].id === graphId,
-    `${afterRestart.length} card(s) after a backend restart`,
-  )
+    const beforeJoin = await joins.waitFor(join => Boolean(join.epoch), 'join receipt on the restored tab')
+    await stack.restartBackend()
+    // /health alone does not establish that this tab has recovered its room.
+    // Wait for a new socket with the new backend epoch and its matching
+    // join receipt, then for the real loaded/saved AND Live indicators.
+    await joins.waitFor(join => join.requestId !== beforeJoin.requestId && join.epoch !== beforeJoin.epoch,
+      'fresh room epoch and matching join receipt after actual backend restart')
+    await waitForConfirmedLesson(teacher, 'post-restart live and confirmed lesson before navigation', { requireLive: true })
+    await teacher.waitFor(restrictedPlot, { label: 'same restricted geometry on recovered tab before navigation' })
+    report.check('the restored tab rejoins the restarted backend before deliberately refreshing', true,
+      'new room epoch and matching join receipt, live confirmed lesson, same restriction and parameter')
+
+    await teacher.navigate(classroomUrl)
+    await teacher.evaluate(SET_VALUE)
+    const afterRestart = await waitForGraphCount(teacher, 1)
+    await waitForConfirmedLesson(teacher, 'the restarted lesson is confirmed after the final reload', { requireLive: true })
+    await teacher.waitFor(restrictedPlot, { label: 'restricted geometry after restart and reload' })
+    report.check(
+      'restart the backend and restore the graph',
+      afterRestart.length === 1 && afterRestart[0].id === graphId,
+      `${afterRestart.length} card(s) after a backend restart`,
+    )
+  } finally {
+    await joins.close()
+  }
 
   // ------------------------------------------------------------------- export
   const lessonBefore = await readLesson(stack, teacherToken, room.id)
@@ -459,6 +508,96 @@ export async function runGraphSuite({ stack, report, teacherToken, studentToken,
 }
 
 // ---------------------------------------------------------------- helpers
+
+// Watch only the fixture's next durable lesson GET. Every other request is
+// continued immediately. The held read is released even on a failed assertion.
+async function holdRestoredLessonRead(page, apiUrl, roomCode) {
+  const lessonUrl = apiUrl + '/rooms/' + encodeURIComponent(roomCode) + '/lesson'
+  let requestId = null
+  let fault = null
+  const off = page.connection.on(message => {
+    if (message.sessionId !== page.sessionId || message.method !== 'Fetch.requestPaused') return
+    const p = message.params
+    if (!requestId && p.request.method === 'GET' && (p.request.url === lessonUrl || p.request.url.startsWith(lessonUrl + '?'))) {
+      requestId = p.requestId
+      return
+    }
+    void page.send('Fetch.continueRequest', { requestId: p.requestId }).catch(error => { fault = error })
+  })
+  try {
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: lessonUrl + '*', requestStage: 'Request' }] })
+  } catch (error) { off(); throw error }
+  return {
+    async wait() {
+      const deadline = Date.now() + 20_000
+      while (Date.now() < deadline && !requestId && !fault) await sleep(50)
+      if (fault) throw fault
+      assert(requestId, 'the real restored lesson GET was not intercepted')
+    },
+    async release() {
+      try {
+        if (requestId) await page.send('Fetch.continueRequest', { requestId })
+      } finally {
+        try { await page.send('Fetch.disable') } finally { off() }
+      }
+      if (fault) throw fault
+    },
+  }
+}
+
+// Observe (never change) the actual auth/join handshake for the room. Only
+// epoch and matching private join lease are kept in memory, no URLs, frames,
+// auth credentials or payload contents printed. Network observation is removed
+// immediately after this restart scenario.
+async function observeRoomJoins(page, roomCode) {
+  const sockets = new Map()
+  const joins = []
+  const off = page.connection.on(message => {
+    if (message.sessionId !== page.sessionId) return
+    const p = message.params
+    if (message.method === 'Network.webSocketCreated') {
+      let path
+      try { path = new URL(p.url).pathname } catch { return }
+      if (path !== '/ws/rooms/' + encodeURIComponent(roomCode)) return
+      if (sockets.size >= 12) sockets.delete(sockets.keys().next().value)
+      sockets.set(p.requestId, {})
+      return
+    }
+    if (message.method !== 'Network.webSocketFrameReceived') return
+    const socket = sockets.get(p.requestId)
+    if (!socket || socket.joined) return
+    let event
+    try { event = JSON.parse(p.response.payloadData) } catch { return }
+    if (event.roomId !== roomCode) return
+    if (event.type === 'BOARD_SNAPSHOT' && event.payload?.joining && event.payload?.annotationLease) {
+      socket.lease = event.payload.annotationLease
+      socket.epoch = event.payload.epoch
+    } else if (event.type === 'USER_PRESENCE' && event.payload?.joinReady?.lease) {
+      socket.receipt = event.payload.joinReady.lease
+    }
+    if (socket.lease && socket.receipt === socket.lease && socket.epoch) {
+      socket.joined = true
+      joins.push({ requestId: p.requestId, epoch: socket.epoch })
+      if (joins.length > 12) joins.shift()
+    }
+  })
+  try { await page.send('Network.enable') } catch (error) { off(); throw error }
+  return {
+    async waitFor(predicate, label) {
+      const deadline = Date.now() + 20_000
+      while (Date.now() < deadline) {
+        const join = joins.find(predicate)
+        if (join) return join
+        await sleep(50)
+      }
+      throw new Error(`Timed out waiting for ${label} (${joins.length} complete join receipts observed)`)
+    },
+    async close() {
+      off()
+      await page.send('Network.disable')
+    },
+  }
+}
 
 async function seedSession(page, webUrl, token) {
   // Load the origin first so storage is same-origin, then install the token the
