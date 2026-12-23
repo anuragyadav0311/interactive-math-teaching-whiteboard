@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InkPlot · Math assist design review</title>
+<!-- Static S0 review fixture only. Not imported or served by the product.
+     Every value is synthetic. No network calls, application state or real actions. -->
+<style>
+:root {
+  color-scheme: light;
+  --app:#f0f1f5;--surface:#f6f7fa;--surface2:#eef0f5;--paper:#fff;
+  --text:#20232d;--muted:#4b5160;--border:#dfe2e9;--strong:#c8cdd9;
+  --accent:#5548c8;--accentText:#3f35a6;--soft:#eceafb;--grid:#dfe2e9;
+  --ok:#126543;--okbg:#ecfdf5;--warn:#854d0e;--warnbg:#fffbeb;
+  --danger:#991b1b;--dangerbg:#fef2f2;--shadow:0 8px 24px #22284016;
+  --plot:#5548c8;
+}
+html[data-theme=dark] {
+  color-scheme:dark;
+  --app:#15171c;--surface:#202229;--surface2:#1b1d24;--paper:#191b20;
+  --text:#eceef4;--muted:#a6abb8;--border:#353842;--strong:#41454f;
+  --accent:#9487ef;--accentText:#c6bffa;--soft:#2f2b4e;--grid:#383b45;
+  --ok:#86efac;--okbg:#0f2419;--warn:#f6d386;--warnbg:#2a2110;
+  --danger:#fca5a5;--dangerbg:#2a1416;--shadow:0 8px 24px #0006;
+  --plot:#a79cf6;
+}
+* { box-sizing:border-box; }
+body {margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--app);color:var(--text)}
+button,select {font:inherit;color:inherit}
+button,select {border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:44px;padding:8px 12px}
+button:disabled {opacity:.64;cursor:not-allowed}
+button:focus-visible,select:focus-visible,summary:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.fixture {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 20px;min-height:54px;background:var(--surface2);border-bottom:1px solid var(--border)}
+.fixture strong {font-size:12px;letter-spacing:.03em}
+.fixture small {display:block;color:var(--muted);font-size:11px}
+.selectors {display:flex;gap:8px;align-items:center}
+.selectors select{min-height:36px;font-size:12px;max-width:160px;padding:6px 8px}
+.classbar {display:flex;align-items:center;justify-content:space-between;gap:14px;height:57px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.class-name {display:flex;align-items:center;gap:10px;min-width:0}
+.class-name img {height:30px;width:30px}
+.class-name b {display:block;white-space:nowrap}
+.class-name small{display:block;color:var(--muted);font-size:11px}
+.class-actions {display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.class-actions span {padding:6px 10px;border-radius:8px;background:var(--surface2)}
+.shell {position:relative;isolation:isolate;height:calc(100dvh - 111px);min-height:520px;overflow:hidden;background:var(--paper)}
+.board {position:absolute;inset:0;background-image:radial-gradient(var(--grid) .8px,transparent .8px);background-size:21px 21px}
+.toolbar {position:absolute;left:50%;top:13px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:6px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);z-index:2;max-width:calc(100% - 22px)}
+.toolbar span {display:grid;place-items:center;min-width:32px;height:33px;font-size:18px;border-radius:7px}
+.toolbar .picked{background:var(--soft);color:var(--accentText)}
+.toolbar .separator{height:24px;min-width:1px;background:var(--strong)}
+.board-content{position:absolute;left:410px;right:32px;top:22%;max-width:600px;min-width:0;text-align:center}
+.board-content h3{font-size:14px;letter-spacing:.01em;font-weight:600;margin:0 0 12px;color:var(--muted)}
+.board-question{display:inline-block;padding:20px 18px;border:1px solid var(--accent);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
+.math{font:500 1.32rem/1.35 Georgia,"Times New Roman",serif;letter-spacing:.01em;overflow-wrap:anywhere}
+.board-question .math{font-size:clamp(19px,2.5vw,28px)}
+.board-note{font-size:12px;margin:16px auto;color:var(--muted);max-width:270px}
+.board-tools{position:absolute;bottom:15px;left:14px;display:flex;gap:6px}
+.board-tools span{border:1px solid var(--border);background:var(--surface);padding:9px 12px;border-radius:8px;font-size:12px}
+.dock {position:absolute;top:72px;left:16px;width:min(376px,43%);max-height:calc(100% - 132px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:14px;z-index:3;box-shadow:var(--shadow);overflow:hidden}
+.dock-head{display:flex;align-items:center;gap:10px;padding:15px 15px 12px;border-bottom:1px solid var(--border);min-width:0}
+.glyph {width:36px;height:36px;border-radius:9px;background:var(--soft);color:var(--accentText);display:grid;place-items:center;font:600 22px Georgia,serif;flex:none}
+.dock-head h1 {font-size:16px;margin:0;line-height:1.2;letter-spacing:-.015em}
+.dock-head p {font-size:11px;color:var(--muted);margin:3px 0 0}
+.dock-head .close {margin-left:auto;padding:0 10px;min-width:44px;min-height:44px;font-size:21px;flex:none}
+.dock-scroll{padding:14px 15px;overflow:auto;overscroll-behavior:contain;min-height:0}
+.section-label{font-size:11px;letter-spacing:.065em;text-transform:uppercase;font-weight:700;color:var(--muted);margin:0 0 7px}
+.source {padding:12px;border:1px solid var(--border);background:var(--paper);border-radius:10px;margin-bottom:12px}
+.source .equation {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.source small{color:var(--muted);display:block;margin-top:5px}
+.source .equation button {min-height:44px;white-space:nowrap;font-size:12px}
+.status{margin:12px 0;padding:10px 12px;border-radius:9px;font-size:12px;border:1px solid var(--border);background:var(--soft);color:var(--text)}
+.status b{display:block;font-size:12px;margin-bottom:4px}
+.status.ok{background:var(--okbg);color:var(--ok)}
+.status.warning{background:var(--warnbg);color:var(--warn)}
+.status.error{background:var(--dangerbg);color:var(--danger)}
+.card{padding:13px;background:var(--paper);border:1px solid var(--border);border-radius:10px;margin:12px 0}
+.card h2 {font-size:13px;font-weight:650;margin:0 0 8px}
+.card p{font-size:12px;margin:8px 0 0;color:var(--muted)}
+.card .answer {font:600 24px/1.35 Georgia,"Times New Roman",serif;margin:8px 0 12px}
+.graph{display:block;width:100%;height:auto;max-height:175px;overflow:visible;border-radius:5px}
+.graph text{font:10px system-ui,sans-serif;fill:var(--muted)}
+.graph path.curve{stroke:var(--plot);stroke-width:2.5;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.graph line{stroke:var(--grid);stroke-width:.8}
+.graph .axis{stroke:var(--muted);stroke-width:1.05}
+details{border-top:1px solid var(--border);padding:8px 0 0}
+summary{cursor:pointer;color:var(--accentText);font-size:12px;font-weight:600;min-height:44px;display:list-item;padding-top:12px}
+.projection{display:flex;gap:8px;align-items:flex-start;color:var(--muted);font-size:12px;line-height:1.45}
+.projection b{color:var(--text)}
+.recheck-options {display:grid;gap:8px}
+.recheck-options button{text-align:left;background:var(--paper);min-height:56px;padding:9px 12px}
+.recheck-options button b {display:block;font-size:13px}
+.recheck-options button small {display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.diff {display:grid;gap:9px}.diff div{padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--paper)}
+.diff small {display:block;color:var(--muted);margin-bottom:4px}.diff mark{color:var(--text);background:var(--soft);border-radius:3px;padding:0 3px}
+.dock-foot {display:flex;flex-wrap:wrap;gap:8px;padding:12px 15px;background:var(--surface);border-top:1px solid var(--border)}
+.dock-foot button {flex:1;min-width:112px}
+.primary {background:#5548c8;color:white;border-color:#5548c8;font-weight:650}
+.footnote {padding:0 15px 11px;background:var(--surface);font-size:11px;color:var(--muted);margin:0}
+@media(max-width:900px) and (min-width:761px) {
+  .dock{width:340px;left:12px}
+  .board-content{left:370px;right:18px}
+}
+@media(max-width:760px) {
+  .fixture{padding:8px 10px;min-height:59px;gap:8px}
+  .fixture strong{font-size:10px}
+  .fixture small{font-size:10px;line-height:1.2;max-width:118px}
+  .selectors{gap:5px}
+  .selectors select{font-size:11px;padding:4px;max-width:119px;min-height:36px}
+  .classbar{height:54px;padding:0 10px}.class-actions .extra{display:none}
+  .class-name img{width:26px;height:26px}.class-name b{font-size:13px}
+  .shell{height:calc(100dvh - 113px);min-height:480px}
+  .toolbar span{min-width:29px;font-size:16px;height:31px}
+  .toolbar{gap:3px;top:12px}
+  .board-content{top:70px;left:12px;right:12px;max-width:none}
+  .board-content h3{font-size:11px;margin:0 0 5px}
+  .board-question{padding:11px 15px}
+  .board-note{margin:5px auto;font-size:11px}
+  .dock{top:auto;left:8px;right:8px;width:auto;bottom:8px;max-height:calc(100% - 190px);border-radius:14px}
+  .dock-head{padding:10px 13px 8px}.dock-scroll{padding:12px}
+  .dock-foot{padding:10px 12px}.footnote{padding:0 12px 10px}
+  .board-tools{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="fixture" aria-label="Design fixture controls">
+  <div><strong>S0 DESIGN REVIEW</strong><small>Synthetic mock · not live classroom</small></div>
+  <div class="selectors">
+    <select aria-label="Review state" id="stateSelect">
+      <option value="graph">Graph only</option><option value="answer">Answer only</option>
+      <option value="recheck">Recheck</option><option value="stale">Stale source</option>
+      <option value="failure">Failure</option><option value="cancelled">Cancelled</option>
+    </select>
+    <select aria-label="Review theme" id="themeSelect"><option value="light">Light</option><option value="dark">Dark</option></select>
+  </div>
+</div>
+<header class="classbar">
+  <div class="class-name"><img src="../../frontend/src/assets/inkplot-mark.svg" alt="InkPlot"><div><b>Quadratic equations</b><small>Mathematics · Classroom</small></div></div>
+  <div class="class-actions" aria-hidden="true"><span class="extra">Saved</span><span>People 3</span><span class="extra">Invite</span></div>
+</header>
+<main class="shell" aria-label="Proposed Math assist classroom layout">
+  <div class="board" aria-label="Shared board illustration; source only">
+    <div class="toolbar" aria-hidden="true"><span>↖</span><span>✋︎</span><span class="picked">T</span><span>✎</span><span>▭</span><span class="separator"></span><span>ƒ</span><span>⌁</span><span>⋯</span></div>
+    <div class="board-content">
+      <h3>Shared board · selected problem</h3>
+      <div class="board-question"><span class="math" id="boardEquation">x² − 5x + 6 = 0</span></div>
+      <p class="board-note">Only the original question is on the board.<br>Private preview is not visible to participants.</p>
+    </div>
+    <div class="board-tools" aria-hidden="true"><span>☰</span><span>−　100%　+</span></div>
+  </div>
+  <aside class="dock" aria-label="Proposed private Math assist inspector">
+    <header class="dock-head">
+      <span class="glyph" aria-hidden="true">ƒ</span>
+      <div><h1>Math assist</h1><p>Private to you · not shared</p></div>
+      <button class="close illustrative" aria-label="Close private preview (design example)">×</button>
+    </header>
+    <div class="dock-scroll" tabindex="0" aria-label="Preview details" id="preview"></div>
+    <div class="dock-foot" id="actions"></div>
+    <p class="footnote" id="footnote">Nothing will be shared without your confirmation.</p>
+  </aside>
+</main>
+<script>
+'use strict';
+// No production API, networking or mutation. These selected states are static,
+// synthetic content composed from a closed literal table; example actions
+// intentionally do not execute. Navigation is solely the fixture selectors.
+const graphSvg=()=>{
+  const coords=(x,y)=>[18+(x+1)*43.5,15+(8-y)*14];
+  const points=[];
+  for(let i=0;i<=140;i++){
+    const x=-1+7*i/140, y=x*x-5*x+6;
+    if(y>=-2&&y<=8){const p=coords(x,y);points.push((points.length?'L':'M')+p.map(n=>n.toFixed(2)).join(' '));}
+  }
+  const x0=coords(0,0)[0], y0=coords(0,0)[1];
+  return '<svg class="graph" viewBox="0 0 342 168" role="img" aria-label="Private ordinary parabola preview, y equals x squared minus five x plus six, axes and curve only"><defs><clipPath id="curveBounds"><rect x="18" y="15" width="305" height="140"/></clipPath></defs>'+
+    [...Array(8)].map((_,i)=>'<line x1="'+(18+i*43.5)+'" y1="15" x2="'+(18+i*43.5)+'" y2="155"/>').join('')+
+    [...Array(6)].map((_,i)=>'<line x1="18" y1="'+(15+i*28)+'" x2="323" y2="'+(15+i*28)+'"/>').join('')+
+    '<line class="axis" x1="13" y1="'+y0+'" x2="331" y2="'+y0+'"/><line class="axis" x1="'+x0+'" y1="7" x2="'+x0+'" y2="162"/><text x="329" y="'+(y0-5)+'">x</text><text x="'+(x0+5)+'" y="11">y</text>' +
+    [-1,0,1,2,3,4,5,6].map(v=>'<text x="'+(coords(v,0)[0]-3)+'" y="'+(y0+13)+'">'+v+'</text>').join('')+
+    '<text x="23" y="18">8</text><text x="23" y="153">−2</text><path clip-path="url(#curveBounds)" class="curve" d="'+points.join(' ')+'"/></svg>';
+};
+const source=(label='Reading',eq='x² − 5x + 6 = 0',description='Real variable x · selected board equation')=>
+  '<div class="source"><p class="section-label">'+label+'</p><div class="equation"><span class="math">'+eq+'</span><button class="illustrative">Edit reading</button></div><small>'+description+'</small></div>';
+const status=(type,title,body)=>'<div class="status '+type+'" role="status"><b>'+title+'</b>'+body+'</div>';
+const button=(text,kind='',disabled=false)=>'<button class="illustrative '+kind+'" '+(disabled?'disabled':'')+'>'+text+'</button>';
+const screens={
+  graph:{
+    content:()=>source()+status('ok','Graph checked for this reading','Real domain; plotted residual of the accepted equation.')+
+      '<div class="card"><p class="section-label">Graph only</p><h2>y = x² − 5x + 6</h2>'+graphSvg()+'<p>Ordinary editable graph · x from −1 to 6</p></div>'+
+      '<div class="projection"><span aria-hidden="true">▢</span><span><b>What students receive:</b> the curve, axes and ordinary graph controls. No answer label, solution steps or private notes.</span></div>',
+    actions:()=>button('Recheck')+button('Add graph','primary'),
+    note:'Graph geometry may reveal roots visually. No answer text will be added.'
+  },
+  answer:{
+    content:()=>source()+status('ok','Checked for this equation over the reals','Root count, discriminant and original equation checked.')+
+      '<div class="card"><p class="section-label">Answer only</p><div class="answer">x = 2 or x = 3</div><details open><summary>Checked steps · kept private</summary><p class="math">□ (x − 2)(x − 3) = 0</p><p>□ Substituting both roots gives zero. The positive discriminant proves two distinct real roots.</p></details></div>'+
+      '<div class="projection"><span aria-hidden="true">▢</span><span><b>What students receive:</b> the answer equation only. Graph and steps are separate sharing actions.</span></div>',
+    actions:()=>button('Add selected steps','',true)+button('Add answer','primary'),
+    note:'Separate confirmation for selected steps; none selected by default.'
+  },
+  recheck:{
+    content:()=>source()+status('','Choose an independent recheck','Earlier shared objects, if any, will not change.')+
+      '<div class="recheck-options"><button class="illustrative"><b>It read the question wrong</b><small>Compare original, correct a symbol or assumption.</small></button><button class="illustrative"><b>Check the calculation</b><small>Independent root count and substitution.</small></button><button class="illustrative"><b>Check the graph</b><small>Rebuild and compare domain, axes and points.</small></button></div>',
+    actions:()=>button('Back')+button('Keep private','primary'),
+    note:'Verification from conflicting checks is not eligible for insertion.'
+  },
+  stale:{
+    content:()=>source('Current source','x² − 5x + 8 = 0','Selected source changed while preview was open')+
+      status('warning','Source changed · preview is stale','The previous result cannot be added. Already shared objects stay unchanged.')+
+      '<div class="diff"><div><small>Previous confirmed reading</small><span class="math">x² − 5x + <mark>6</mark> = 0</span></div><div><small>New reading · confirm before checking</small><span class="math">x² − 5x + <mark>8</mark> = 0</span></div></div>'+
+      '<p class="projection">Recompute against the new revision; the old roots are not presented as a current answer.</p>',
+    actions:()=>button('Add result','',true)+button('Review & recalculate','primary'),
+    note:'Nothing is replaced on the board without separate review.'
+  },
+  failure:{
+    content:()=>source()+status('error','Could not verify the result','The bounded calculation did not finish. No checked answer or graph was produced.')+
+      '<div class="card"><h2>Continue without guessing</h2><p>Edit the reading, simplify the problem within supported limits, or retry. You can still use the ordinary board, equation editor and graph tools.</p></div>',
+    actions:()=>button('Edit reading')+button('Retry check','primary'),
+    note:'Insert is unavailable; nothing has been added.'
+  },
+  cancelled:{
+    content:()=>source('Last reading')+status('warning','Request cancelled','The private job was retired. A late response cannot add anything to your board.')+
+      '<div class="card"><h2>Keep working in your classroom</h2><p>Start a new private revision or close Math assist. Your original question and any previously accepted objects are unchanged.</p></div>',
+    actions:()=>button('Close')+button('New check','primary'),
+    note:'No private result or pending placement is retained.'
+  }
+};
+const stateSelect=document.getElementById('stateSelect'),themeSelect=document.getElementById('themeSelect');
+const params=new URLSearchParams(location.search);
+stateSelect.value=Object.hasOwn(screens,params.get('state'))?params.get('state'):'graph';
+themeSelect.value=params.get('theme')==='dark'?'dark':'light';
+function show(){
+  const key=stateSelect.value,screen=screens[key];
+  document.documentElement.dataset.theme=themeSelect.value;
+  document.body.dataset.state=key;
+  document.getElementById('boardEquation').textContent=key==='stale'?'x² − 5x + 8 = 0':'x² − 5x + 6 = 0';
+  document.getElementById('preview').innerHTML=screen.content();
+  document.getElementById('preview').scrollTop=0;
+  document.getElementById('actions').innerHTML=screen.actions();
+  document.getElementById('footnote').textContent=screen.note;
+}
+stateSelect.addEventListener('change',show);themeSelect.addEventListener('change',show);
+show();
+</script>
+</body>
+</html>
