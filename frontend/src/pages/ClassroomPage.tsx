@@ -23,6 +23,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -72,6 +73,7 @@ import {
   imageFileIds,
   uploadLessonFile,
 } from '../services/lessonFiles.ts'
+import { LessonImageHydrator } from '../services/lessonImageHydration.ts'
 import {
   cancelEndBackendRoom,
   confirmEndBackendRoom,
@@ -927,12 +929,22 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const roomIdentityRef = useRef(roomIdentity)
   roomIdentityRef.current = roomIdentity
   const previousRoomIdentityRef = useRef(roomIdentity)
+  const roomFileLedgerIdentityRef = useRef(roomIdentity)
+  const ensureRoomFileLedger = useCallback((identity: string) => {
+    if (roomFileLedgerIdentityRef.current === identity) return
+    // The vendor API callback/snapshot can precede this page's room-change
+    // effect. Rotate the remote availability ledger before the new room's
+    // first file operation rather than discarding valid new work afterward.
+    roomFileLedgerIdentityRef.current = identity
+    storedLessonFilesRef.current = new Set()
+    uploadPromisesRef.current = new Map()
+  }, [])
 
   // Admitted participants can read the room's lesson images (B-08): delivery is
   // room-scoped, not owner-only, so a viewer's restored board renders instead of
   // showing empty frames. Removed/waiting members fail the server check.
   const canFetchLessonImages =
-    isAuthenticated &&
+    isAuthenticated && isRoomActive &&
     Boolean(activeRoomCode) &&
     (isHostView || myAdmissionStatus === 'ADMITTED')
   // Writes (staging image bytes) follow room write permission; the durable
@@ -942,33 +954,39 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     Boolean(activeRoomCode) &&
     (isHostView || (myAdmissionStatus === 'ADMITTED' && canViewerWrite))
 
+  const [lessonImageHydrator] = useState(() => new LessonImageHydrator())
+  const imageSessionGeneration = getSessionSnapshot().generation
+  // An identity object, not just room-code equality, prevents a completion
+  // from an earlier A -> B -> A room/account/permission cycle being reused.
+  const imageAuthority = useMemo(() => ({
+    roomIdentity, allowed: canFetchLessonImages, generation: imageSessionGeneration,
+  }), [roomIdentity, canFetchLessonImages, imageSessionGeneration])
+  const imageAuthorityRef = useRef(imageAuthority)
+  imageAuthorityRef.current = imageAuthority
+  useEffect(() => () => lessonImageHydrator.retire(imageAuthority), [lessonImageHydrator, imageAuthority])
+
   const hydrateLessonFiles = useCallback(
     async (
       api: ExcalidrawImperativeAPI,
-      elements: readonly { type?: string; fileId?: unknown }[],
+      elements: readonly { type?: string; fileId?: unknown; isDeleted?: boolean }[],
     ) => {
-      if (!activeRoomCode || !canFetchLessonImages) return
-      const identity = roomIdentityRef.current
+      if (!activeRoomCode || !imageAuthority.allowed || imageAuthorityRef.current !== imageAuthority ||
+          roomIdentityRef.current !== imageAuthority.roomIdentity || excalidrawApiRef.current !== api ||
+          !isSessionCurrent(imageAuthority.generation)) return
       const code = activeRoomCode
-      const present = api.getFiles()
-      const missing = imageFileIds(elements).filter(
-        (fileId) => !present[fileId] && !storedLessonFilesRef.current.has(fileId),
-      )
-      if (missing.length === 0) return
-
-      const loaded = []
-      for (const fileId of missing) {
-        const file = await fetchLessonFile(code, fileId)
-        if (roomIdentityRef.current !== identity) return
-        if (file) {
-          storedLessonFilesRef.current.add(fileId)
-          loaded.push(file)
-        }
-      }
-      if (roomIdentityRef.current !== identity) return
-      if (loaded.length > 0) api.addFiles(loaded)
+      ensureRoomFileLedger(imageAuthority.roomIdentity)
+      const stored = storedLessonFilesRef.current
+      const current = () => imageAuthorityRef.current === imageAuthority &&
+        roomIdentityRef.current === imageAuthority.roomIdentity &&
+        isSessionCurrent(imageAuthority.generation) && excalidrawApiRef.current === api &&
+        storedLessonFilesRef.current === stored
+      await lessonImageHydrator.hydrate({
+        scope: imageAuthority, api, elements, isCurrent: current,
+        load: (fileId, signal) => fetchLessonFile(code, fileId, signal),
+        rememberStored: (fileId) => stored.add(fileId),
+      })
     },
-    [activeRoomCode, canFetchLessonImages],
+    [activeRoomCode, imageAuthority, lessonImageHydrator, ensureRoomFileLedger],
   )
 
   useEffect(() => {
@@ -977,10 +995,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const previous = previousRoomIdentityRef.current
     previousRoomIdentityRef.current = roomIdentity
     if (previous === roomIdentity) return
-    storedLessonFilesRef.current = new Set()
-    uploadPromisesRef.current = new Map()
+    ensureRoomFileLedger(roomIdentity)
     setDesync(null)
-  }, [roomIdentity])
+  }, [roomIdentity, ensureRoomFileLedger])
 
   useEffect(() => () => {
     const error = new Error('The room changed.')
@@ -1005,7 +1022,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // another drawing edit.
   const uploadLessonImage = useCallback(
     (fileId: string, dataURL?: string): Promise<boolean> => {
-      if (!activeRoomCode || !canUploadLessonImages) return Promise.resolve(false)
+      if (!activeRoomCode || !canUploadLessonImages || roomIdentityRef.current !== roomIdentity) return Promise.resolve(false)
+      ensureRoomFileLedger(roomIdentity)
       if (storedLessonFilesRef.current.has(fileId)) return Promise.resolve(true)
       const existing = uploadPromisesRef.current.get(fileId)
       if (existing) return existing
@@ -1013,42 +1031,64 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         dataURL ?? excalidrawApiRef.current?.getFiles()?.[fileId]?.dataURL
       if (!url) return Promise.resolve(false)
       const identity = roomIdentityRef.current
+      const stored = storedLessonFilesRef.current
+      const uploads = uploadPromisesRef.current
+      const generation = getSessionSnapshot().generation
+      const current = () => roomIdentityRef.current === identity &&
+        storedLessonFilesRef.current === stored && uploadPromisesRef.current === uploads &&
+        isSessionCurrent(generation)
       const task = uploadLessonFile(activeRoomCode, fileId, url)
         .then(() => {
-          if (roomIdentityRef.current !== identity) return false
-          storedLessonFilesRef.current.add(fileId)
+          if (!current()) return false
+          stored.add(fileId)
           return true
         })
         .catch(() => false)
         .finally(() => {
-          if (roomIdentityRef.current === identity) {
-            uploadPromisesRef.current.delete(fileId)
-          }
+          if (current()) uploads.delete(fileId)
         })
-      uploadPromisesRef.current.set(fileId, task)
+      uploads.set(fileId, task)
       return task
     },
-    [activeRoomCode, canUploadLessonImages],
+    [activeRoomCode, canUploadLessonImages, roomIdentity, ensureRoomFileLedger],
   )
 
   const uploadSceneImages = useCallback((): Promise<boolean> => {
-    if (!canUploadLessonImages) return Promise.resolve(false)
-    const files = Object.values(excalidrawApiRef.current?.getFiles() ?? {})
-    const tasks = files
-      .filter((file) => Boolean(file.dataURL) && !storedLessonFilesRef.current.has(file.id))
+    if (!canUploadLessonImages || roomIdentityRef.current !== roomIdentity) return Promise.resolve(false)
+    ensureRoomFileLedger(roomIdentity)
+    const api = excalidrawApiRef.current
+    const files = api?.getFiles() ?? {}
+    const candidates = Object.values(files).filter((file) =>
+      Boolean(file.dataURL) && !storedLessonFilesRef.current.has(file.id))
+    if (candidates.length === 0) return Promise.resolve(true)
+    // Excalidraw can retain binary cache entries after deletion or Clear.
+    // Only live referenced bytes may be staged, never an orphan from an old
+    // scene. Do not scan every board element on ordinary onChange frames when
+    // every cached image is already stored.
+    const referenced = new Set(imageFileIds((api?.getSceneElementsIncludingDeleted() ?? [])
+      .filter(element => !element.isDeleted)))
+    const tasks = candidates.filter(file => referenced.has(file.id))
       .map((file) => uploadLessonImage(file.id, file.dataURL))
     if (tasks.length === 0) return Promise.resolve(true)
     return Promise.all(tasks).then((results) => results.every(Boolean))
-  }, [canUploadLessonImages, uploadLessonImage])
+  }, [canUploadLessonImages, uploadLessonImage, roomIdentity, ensureRoomFileLedger])
 
   const handleMissingLessonFiles = useCallback(
     async (fileIds: string[]) => {
-      const results = await Promise.all(
-        fileIds.map((fileId) => uploadLessonImage(fileId)),
-      )
+      // The server's explicit missing-file receipt overrides earlier remote
+      // availability. Only still-referenced local bytes may be retried.
+      if (roomIdentityRef.current !== roomIdentity || !canUploadLessonImages) return false
+      ensureRoomFileLedger(roomIdentity)
+      const referenced = new Set(imageFileIds((excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? [])
+        .filter(element => !element.isDeleted)))
+      const results = await Promise.all(fileIds.map(fileId => {
+        if (!referenced.has(fileId)) return Promise.resolve(false)
+        storedLessonFilesRef.current.delete(fileId)
+        return uploadLessonImage(fileId)
+      }))
       return results.every(Boolean)
     },
-    [uploadLessonImage],
+    [uploadLessonImage, roomIdentity, canUploadLessonImages, ensureRoomFileLedger],
   )
 
   /**
@@ -1266,6 +1306,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const applyClearedCollaborationState = useCallback(
     (revision: number, lessonRevision?: number | null, graphRevision?: number) => {
       if (!graphCollectionOrder.current.acceptClear(graphRevision)) return
+      lessonImageHydrator.retire()
+      storedLessonFilesRef.current = new Set()
+      uploadPromisesRef.current = new Map()
+      pendingSnapshotRef.current = null
+      pendingSnapshotMetaRef.current = null
+      pendingLessonRestoreRef.current = null
       if(recoveryEvidenceRef.current && typeof lessonRevision==='number')recoveryEvidenceRef.current={...recoveryEvidenceRef.current,lastClearRevision:lessonRevision,observedRevision:lessonRevision}
       const api = excalidrawApiRef.current
       equationsRef.current = []
@@ -1311,6 +1357,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     },
     [
       adoptAnnotations,
+      lessonImageHydrator,
       placements,
       inspectionPublisher,
       teachingViews,
@@ -2556,6 +2603,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
         pendingSnapshotRef.current = null
         pendingSnapshotMetaRef.current = null
+        // When the authoritative snapshot predates the vendor API callback,
+        // applying its image elements is also a restore. Do not depend on a
+        // later unrelated BOARD_ACK or an unequal durable lesson to fetch bytes.
+        if (decision === 'apply' || decision === 'apply-empty') {
+          void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted())
+        }
       }
       // The saved copy is applied after any live snapshot, because it was
       // chosen precisely because the live board was empty.
@@ -2565,7 +2618,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         applyRestoredSceneToBoard(api, scene.scene,scene.layers)
       }
     },
-    [applyRestoredSceneToBoard, syncController, setExcalidrawAPI, setDesync],
+    [applyRestoredSceneToBoard, hydrateLessonFiles, syncController, setExcalidrawAPI, setDesync],
   )
 
   const handleSceneChange = useCallback(
@@ -2581,6 +2634,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
       }
 
+      // Native deletion retires an in-flight binary read for that removed file.
+      // Late bytes cannot be inserted after a delete/clear/room transition.
+      const api = excalidrawApiRef.current
+      if (api) lessonImageHydrator.prune(imageAuthority, api, elements)
       // Saving does not depend on the socket: a dropped connection must not stop
       // the durable copy from being written.
       notifyLessonChange()
@@ -2598,6 +2655,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       isAuthenticated,
       canViewerWrite,
       endingByName,
+      lessonImageHydrator,
+      imageAuthority,
       notifyLessonChange,
       uploadSceneImages,
       syncController,

@@ -184,3 +184,55 @@ M8_E2E_ONLY=graph node e2e/run.mjs
 The ordinary unsharded `node e2e/run.mjs` runs the real graph regression and
 the explicit leave-anyway scenario; run it for acceptance. The focused
 commands do not substitute for that gate.
+
+
+### Restored image hydration and bounded production suite (M8 hosted follow-up)
+
+Exact hosted run 51451311734 at 7f38e0b passed the earlier restart/real
+beforeunload regression; the development suite instead reported zero host
+magenta pixels on a restored image, while the admitted peer (90,000) and
+exported PDF (230,400) proved its bytes existed. The hosted trace did not
+record vendor API ordering. A separate controlled reproduction on the
+unchanged product deferred the real Excalidraw callback until the image
+snapshot and matching join receipt arrived, then temporarily queued the
+actual follow-up image ACKs. The image element was present, but the host had
+no local file, no image GET and zero pixels. A later ACK could incidentally
+repair it. On the corrected source the same pending image snapshot produced
+90,000 pixels and one authenticated read before the held ACK was released.
+
+The pending-snapshot API handoff hydrates the accepted editor scene directly;
+remote stored availability is only upload-idempotency evidence, not proof of
+bytes in the mounted editor. Reads are deduplicated and retired on Clear,
+deletion, editor/room/account transitions and access removal. The browser
+regression retains the original pixel threshold and separately asserts the
+actual pending snapshot, matching join receipt and local cached bytes with
+ACKs still held. The standalone lifecycle fixture holds actual authenticated
+responses across same-account Clear, room switch (including a reused file ID),
+membership removal and session change; all four reject stale delivery and
+must not re-upload already stored images. The same fixture can exercise
+managed WebKit. These tests use only synthetic rooms/images and disposable
+local services; managed WebKit is not physical Safari acceptance.
+
+The **independent** production-browser failure in that same hosted run was
+the stale seven-minute *whole-suite* watchdog, not a failed assertion.
+Run 51441183477 had completed this full suite in 402.39 s. At its final
+graph mark checkpoint it had used 378.84 s; run 51451311734 reached that
+checkpoint at 416.74 s (37.90 s slower) and the watchdog stopped it at
+420.32 s. The earlier remaining checks and cleanup took 23.55 s. The bounded
+default is now ten minutes, within the unchanged 20-minute outer CI job;
+all individual checks/timeouts, scenarios and the 30-minute override cap
+remain unchanged. The deadline is cancelled on completion and termination
+is idempotent. A deliberate 30-second full-run deadline exited nonzero and
+cleaned up its disposable backend and browser; this is a cleanup check,
+not a passing production suite.
+
+Focused commands (use the installed managed browser, no new download):
+```sh
+node --test e2e/lib/cdp-navigation.test.mjs e2e/lib/production-browser-watchdog.test.mjs
+M8_E2E_ONLY=q3-durability node e2e/run.mjs
+node e2e/r8-image-hydration-lifecycle.mjs
+INKPLOT_IMAGE_WEBKIT=1 node e2e/r8-image-hydration-lifecycle.mjs
+```
+The complete unsharded development and compiled gates are still required.
+This follow-up does not change backend, migrations, CI definitions, release
+criteria, or any hosted job setting.

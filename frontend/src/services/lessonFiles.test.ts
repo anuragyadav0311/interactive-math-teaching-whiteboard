@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
-import { imageFileIds, LESSON_FILE_MAX_BYTES } from './lessonFiles.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fetchLessonFile, imageFileIds, LESSON_FILE_MAX_BYTES } from './lessonFiles.ts'
+import { clearStoredAuthToken, setStoredAuthToken } from './session.ts'
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path: string) => readFileSync(join(SRC, path), 'utf8')
@@ -29,11 +30,12 @@ describe('lesson files are fetched and uploaded by the page, not by the board', 
   const page = read('pages/ClassroomPage.tsx')
   const service = read('services/lessonFiles.ts')
 
-  it('hydrates restored images before the board is shown', () => {
-    expect(page).toContain('hydrateLessonFiles')
-    expect(page).toContain('api.addFiles(loaded)')
-    // Files that came from the server must not be uploaded straight back.
-    expect(page).toContain('storedLessonFilesRef')
+  it('applies file hydration after an initial snapshot queued before the board API', () => {
+    const callback = page.slice(page.indexOf('const handleExcalidrawAPI'), page.indexOf('const handleSceneChange'))
+    expect(callback).toContain('pendingSnapshotRef.current')
+    expect(callback).toContain('void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted())')
+    // Behavioral scope/cache/cancellation tests live in lessonImageHydration.test.ts.
+    expect(page).toContain('rememberStored: (fileId) => stored.add(fileId)')
   })
 
   it('stages image bytes for room writers and retries missing ones after a save', () => {
@@ -63,5 +65,60 @@ describe('an unsaved live board is queued, not treated as saved', () => {
     const plan=planLessonRecovery(live,null,0,undefined,()=>false)
     expect(plan.scene).toBe(live);expect(hasStoredContent(plan.scene)).toBe(true)
     expect(plan.restore).toEqual([]);expect(plan.conflict).toBe(false)
+  })
+})
+
+describe('actual stored image request lifecycle', () => {
+  afterEach(() => { vi.unstubAllGlobals(); clearStoredAuthToken() })
+
+  it('caller cancellation aborts the real network request without producing bytes', async () => {
+    const caller = new AbortController()
+    let signal: AbortSignal | undefined
+    vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) => {
+      signal = options.signal as AbortSignal
+      return new Promise<Response>((_, reject) => {
+        signal!.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+      })
+    }))
+    const pending = fetchLessonFile('synthetic-room', 'file-id', caller.signal)
+    caller.abort()
+    expect(await pending).toBeNull()
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it('revoking the signed-in session aborts an already running image read', async () => {
+    setStoredAuthToken('synthetic-first-session')
+    let signal: AbortSignal | undefined
+    vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) => {
+      signal = options.signal as AbortSignal
+      return new Promise<Response>((_, reject) => {
+        signal!.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+      })
+    }))
+    const pending = fetchLessonFile('synthetic-room', 'file-id')
+    setStoredAuthToken('synthetic-second-session')
+    expect(await pending).toBeNull()
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it('caller cancellation during FileReader decode aborts the reader and returns no old bytes', async () => {
+    const caller = new AbortController()
+    let started!: () => void
+    const reading = new Promise<void>(resolve => { started = resolve })
+    let aborted = false
+    class ControlledReader {
+      static LOADING = 1
+      readyState = 0
+      onabort?: () => void
+      readAsDataURL() { this.readyState = ControlledReader.LOADING; started() }
+      abort() { this.readyState = 2; aborted = true; this.onabort?.() }
+    }
+    vi.stubGlobal('FileReader', ControlledReader)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Blob(['synthetic'],{type:'image/png'}))))
+    const pending = fetchLessonFile('synthetic-room', 'file-id', caller.signal)
+    await reading
+    caller.abort()
+    expect(await pending).toBeNull()
+    expect(aborted).toBe(true)
   })
 })

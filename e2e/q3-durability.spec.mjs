@@ -20,6 +20,7 @@ import { deflateSync } from 'node:zlib'
 import { PageSession } from './lib/cdp.mjs'
 import { AUTHENTICATED_HEADER, BOARD_READY, PAGE_HELPERS, openRoomAction } from './lib/pageHelpers.mjs'
 import { apiRequest } from './lib/stack.mjs'
+import { holdEarlyImageSnapshot } from './lib/early-image-fixture.mjs'
 
 const HOST = { name: 'Q3 Host', email: 'q3-host@example.com', password: 'Passw0rd!23' }
 const VIEWER = { name: 'Q3 Viewer', email: 'q3-viewer@example.com', password: 'Passw0rd!23' }
@@ -275,26 +276,40 @@ export async function runQ3DurabilitySuite({ stack, report }) {
   const host = await PageSession.create(stack.browser)
   const viewer = await PageSession.create(stack.browser)
   const workDir = mkdtempSync(join(tmpdir(), 'q3-pdf-'))
+  let earlyImage
   try {
     await host.setViewport(1440, 900)
     await viewer.setViewport(1440, 900)
 
+    // The real join can deliver its authoritative saved image snapshot before
+    // the vendor API callback. Exercise this ordering on every dev CI run,
+    // not merely on a favorable machine where a later BOARD_ACK hydrates it.
+    earlyImage = await holdEarlyImageSnapshot(host, stack.webUrl, room.room_code, IMAGE_ELEMENT_ID, IMAGE_ID)
     await loginInBrowser(host, HOST, stack.webUrl)
     await host.waitFor(AUTHENTICATED_HEADER, { label: 'the host session to rehydrate' })
     await host.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
     await host.evaluate(PAGE_HELPERS)
     await host.waitFor(BOARD_READY, { label: 'the host board' })
+    await earlyImage.deliverAfterSnapshot()
     let hostInk = 0
     for (let attempt = 0; attempt < 40; attempt += 1) {
       hostInk = await countMagenta(host)
       if (hostInk > 2000) break
       await new Promise((resolve) => setTimeout(resolve, 250))
     }
+    const initialImage = await earlyImage.inspect()
     report.check(
       'the host board renders the restored lesson image',
       hostInk > 2000,
-      `${hostInk} magenta pixels on screen`,
+      `${hostInk} magenta pixels on screen; ${JSON.stringify(initialImage)}`,
     )
+    report.check(
+      'an early authoritative image snapshot hydrates the mounted local file cache independently of follow-up ACKs',
+      initialImage.joined && initialImage.imageSnapshot && initialImage.delivered && !initialImage.ackReleased &&
+        !initialImage.overflow && initialImage.cached && hostInk > 2000,
+      `real queued snapshot, local bytes, ${hostInk} pixels; ${initialImage.heldAcks} actual image ACK(s) still held`,
+    )
+    await earlyImage.release()
 
     // ------------------------------------ browser: admitted viewer sees the image
     await loginInBrowser(viewer, VIEWER, stack.webUrl)
@@ -428,6 +443,7 @@ export async function runQ3DurabilitySuite({ stack, report }) {
       'ended banner visible on the viewer board',
     )
   } finally {
+    await earlyImage?.release().catch(()=>{})
     await host.close().catch(() => {})
     await viewer.close().catch(() => {})
     rmSync(workDir, { recursive: true, force: true })

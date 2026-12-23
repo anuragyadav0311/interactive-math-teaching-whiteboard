@@ -70,3 +70,25 @@ Keep each ordinary CI-equivalent run, external ingress, physical Safari and owne
 The broad follow-up found a genuine race between a teacher Fit checkpoint and a parameter edit: the parameter returned to 1 after Undo but could not Redo. Holding a real teacher receipt reproduced this separately. The viewport/pose now has an independent presentation revision and durable field; edits retain their own version and history. `e2e/r8-parameter-history.mjs` holds actual receipts and verifies host, peer, newest saved teacher view and prior graph content. The original production typography test keeps its one-visible-Euler assertion and now moves the equation out from under the opaque graphs with a real drag. The independent overlap test still requires zero visible equation pixels *under* a graph.
 
 An owner autosave can already be in flight when the independent teacher viewport settles. The saved lesson now takes its teaching pose from the live graph (or its prior durable row when cold), without substituting the rest of the graph document. Both graph kinds have real WebSocket plus HTTP receipt checks for this case.
+
+
+### Subsequent exact hosted follow-up: restore bytes before ACK
+
+Hosted run 51451311734 at `7f38e0b` passed the original real-navigation
+repair; remaining failures were the host's restored lesson image (0 pixels,
+peer 90,000 and PDF 230,400) and the production suite's whole-job deadline.
+The first failure has a separately reproduced actual pending-snapshot API
+handoff with no initial image read. Both the delayed snapshot callback and
+follow-up ACK are genuine; no production hook is added. The new path fetches
+missing local bytes and bounds read lifetime to the current mounted editor,
+active membership, room and account. The second failure has independent
+measured wall-clock evidence and a bounded default policy of ten minutes
+within the existing outer job. See [the detailed E2E crosswalk](../../../e2e/README.md#restored-image-hydration-and-bounded-production-suite-m8-hosted-follow-up)
+for before/after evidence and exact regression commands. The browser's
+existing image/pixel oracle, authorization, unsaved warning, and individual
+scenario budgets remain intact.
+
+Exact hosted acceptance is not inferred from local passes; the owner has
+deferred the newest physical Safari/trackpad recheck, not passed it. The
+local S0 planning branch is retained while M9 implementation awaits the M8
+gate. No M9 product work is included in this follow-up.
