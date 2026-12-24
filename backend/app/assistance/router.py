@@ -1,4 +1,4 @@
-"""Private v1 transport. All compute and placement actions remain unavailable.
+"""Private v1 transport. S2 optionally admits only explicit typed preparation.
 
 Authenticate before any body parsing. Stream a small capped JSON body, return
 only constant error codes/messages; Pydantic errors may contain raw input or
@@ -7,6 +7,8 @@ attacker-controlled field names so must never be echoed by the generic handler.
 from __future__ import annotations
 
 import asyncio
+import math
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials
@@ -17,8 +19,16 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse
 
 from app.assistance.access import authorize_live_owner
-from app.assistance.contracts import MAX_BODY_BYTES, DraftSnapshot, parse_request
-from app.assistance.state import AssistanceError, PrivateScope, assistance_store, unavailable
+from app.assistance.contracts import (
+    MAX_BODY_BYTES, DraftSnapshot, parse_request, ReadingReady, Clarification,
+    Failure, ProposedReading, TrustedProvenance, InterpretRequest,
+)
+from app.assistance.executor import QueueFull
+from app.assistance.flags import load_assistance_flags
+from app.assistance.exact import GRAMMAR_VERSION
+from app.assistance.symbolic import ENGINE_VERSION
+from app.core import limits
+from app.assistance.state import AssistanceError, PrivateScope, assistance_store, unavailable, busy
 from app.auth.dependencies import bearer_scheme
 from app.database import session
 
@@ -78,6 +88,86 @@ def _perform(action, room_id, credential, original, payload):
     raise unavailable()
 
 
+def _exact_access(room_id,credential,original,payload):
+    access=_auth(room_id,credential)
+    if access!=original:
+        raise AssistanceError(403,"ASSISTANCE_AUTHORITY_CHANGED","Private access changed.")
+    if not load_assistance_flags().exact or not isinstance(payload,InterpretRequest) or payload.source.kind!="typed" or payload.operation=="word_problem":
+        raise unavailable()
+    if payload.source.origin not in ("synthetic","teacher_authored"):
+        raise AssistanceError(403,"ASSISTANCE_SOURCE_DISALLOWED","This source is not approved for private interpretation.")
+    return PrivateScope.from_access(access,payload.tab_scope)
+
+
+def _finish_exact(scope,target,room_id,credential,payload,result,started):
+    # The worker's preparation is not a proof or a calculation claimed to be
+    # verified. Do not return candidate strings as checked results in S2.
+    status=result.get("status")
+    provenance=None
+    if status=="prepared":
+        data=result["prepared"]
+        if (data.get("original")!=payload.source.text or data.get("variables")!=payload.variables
+            or data.get("operation")!=payload.operation or data.get("domain")!=payload.domain.model_dump(mode="json")
+            or data.get("grammar_version")!=GRAMMAR_VERSION or data.get("engine_version")!=ENGINE_VERSION):
+            outcome=Failure(status="error")
+        else:
+            reading=ProposedReading(operation=payload.operation,variables=payload.variables,domain=payload.domain,
+                                    assumptions=payload.assumptions,units=payload.units,
+                                    expressions=[payload.source.text],uncertain_spans=[])
+            outcome=ReadingReady(status="reading_ready",reading=reading)
+            provenance=TrustedProvenance(grammar_version=GRAMMAR_VERSION,engine_version=ENGINE_VERSION,
+                                         elapsed_ms=int((time.monotonic()-started)*1000))
+    elif status=="unsupported":
+        reason=result.get("reason")
+        if reason in ("DOMAIN_REQUIRED","VARIABLES_REQUIRED","EQUALITY_REQUIRED","EXPLICIT_ORIENTATION_REQUIRED","ASSUMPTIONS_REQUIRED"):
+            missing={"DOMAIN_REQUIRED":"Specify a supported real domain.","VARIABLES_REQUIRED":"Specify the variables explicitly.",
+                     "EQUALITY_REQUIRED":"Enter both sides of the equation.","EXPLICIT_ORIENTATION_REQUIRED":"Specify the graph orientation.",
+                     "ASSUMPTIONS_REQUIRED":"Use explicit supported real-domain notation instead of free-form assumptions."}
+            outcome=Clarification(status="clarification_needed",reading=None,missing=[missing[reason]])
+        else:
+            outcome=Failure(status="unsupported")
+    else:
+        outcome=Failure(status="timeout" if status=="timeout" else "error")
+    def authorize():
+        return PrivateScope.from_access(_auth(room_id,credential),payload.tab_scope)
+    return assistance_store.finish(scope,target,outcome,authorize,provenance=provenance)
+
+
+async def _exact_route(request,room_id,credential,original,payload):
+    scope=await run_in_threadpool(_exact_access,room_id,credential,original,payload)
+    # After the asynchronous authority check, do bounded store admission and
+    # executor submission in this event-loop turn. An identical request must
+    # not observe a pending receipt between failed queue admission and rollback.
+    # No DB, symbolic work or blocking IO in begin().
+    snapshot,created=assistance_store.begin(scope,payload,uses_exact=True)
+    if not created:return snapshot
+    target=snapshot.target()
+    started=time.monotonic()
+    raw={"text":payload.source.text,"operation":payload.operation,"variables":payload.variables,
+         "domain":payload.domain.model_dump(mode="json"),
+         "plot_cap":min(512,limits.GRAPH_MAX_EXPRESSION_CHARS),
+         "plot_literal":min(10**12,math.floor(limits.GRAPH_MAX_NUMERIC_LITERAL)) if math.isfinite(limits.GRAPH_MAX_NUMERIC_LITERAL) else 0}
+    async def complete(result):
+        try:
+            await run_in_threadpool(_finish_exact,scope,target,room_id,credential,payload,result,started)
+        except Exception:
+            # Never leave a hidden pending job after an unexpected completion
+            # failure, or expose raw exception strings.
+            assistance_store.abandon_pending(scope,target)
+    try:
+        if payload.assumptions:
+            await complete({"status":"unsupported","reason":"ASSUMPTIONS_REQUIRED"})
+            return assistance_store.status(scope,target)
+        request.app.state.symbolic_executor.submit(raw,lambda:assistance_store.is_pending(scope,target),complete)
+    except QueueFull:
+        assistance_store.abandon_pending(scope,target)
+        raise busy() from None
+    except BaseException:
+        assistance_store.abandon_pending(scope,target)
+        raise
+    return snapshot
+
+
 def _route(action):
     async def endpoint(room_id: str, request: Request,
                        credential: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)):
@@ -87,7 +177,10 @@ def _route(action):
             assistance_store.enforce_core()
             raw = await _read(request)
             payload = parse_request(raw, action)
-            snapshot = await run_in_threadpool(_perform, action, room_id, credential, original, payload)
+            if action=="interpret":
+                snapshot=await _exact_route(request,room_id,credential,original,payload)
+            else:
+                snapshot = await run_in_threadpool(_perform, action, room_id, credential, original, payload)
             return JSONResponse(snapshot.model_dump(mode="json"), headers=_PRIVATE_HEADERS)
         except AssistanceError as error:
             return _error(error.status,error.code,error.message)

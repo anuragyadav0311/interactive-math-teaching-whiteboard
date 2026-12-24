@@ -19,6 +19,9 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile.production
+    # One symbolic child is limited to 512 MiB address space; the API container
+    # also has an aggregate initial safety ceiling, tune only with capacity evidence.
+    mem_limit: ${INKPLOT_API_MEMORY_LIMIT:-2g}
     networks:
       proxy_link:
         ipv4_address: ${INKPLOT_API_IP:-172.30.91.3}
@@ -30,6 +33,8 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set a strong JWT_SECRET_KEY before deploying}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
       APP_ENV: ${APP_ENV:-production}
+      ASSISTANCE_CORE: ${ASSISTANCE_CORE:-0}
+      ASSISTANCE_EXACT: ${ASSISTANCE_EXACT:-0}
       FORWARDED_ALLOW_IPS: ${INKPLOT_EDGE_IP:-172.30.91.2}
       ENABLE_HSTS: ${ENABLE_HSTS:-false}
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:?Set APP_PUBLIC_BASE_URL to the public application URL}

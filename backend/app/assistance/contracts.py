@@ -184,7 +184,7 @@ class UncertainSpan(StrictModel):
 
 
 class ProposedReading(Intent):
-    expressions: Annotated[list[MathText], Field(min_length=1, max_length=8)]
+    expressions: Annotated[list[Text], Field(min_length=1, max_length=8)]
     uncertain_spans: Annotated[list[UncertainSpan], Field(max_length=32)]
     # Offsets are Unicode code points in the immutable original source. S5
     # checks against that actual source. This object cannot certify a reading.

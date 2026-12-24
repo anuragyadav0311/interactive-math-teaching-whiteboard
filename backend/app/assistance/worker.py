@@ -1,0 +1,48 @@
+"""Single bounded stdin→stdout process. Never started as a web server."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+
+# Python -I ignores checkout/PYTHONPATH; explicitly add just the trusted backend.
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+
+from app.assistance.isolation import apply_isolation  # noqa: E402
+
+MAX_INPUT=32*1024
+MAX_OUTPUT=32*1024
+
+
+def main():
+    # This runs before any bytes from the API are consumed.
+    try:
+        apply_isolation()
+    except Exception:
+        return 3
+    try:
+        from app.assistance.exact import ExactInputError, prepare_exact
+        from app.assistance.symbolic import construct
+        data=sys.stdin.buffer.read(MAX_INPUT+1)
+        if len(data)>MAX_INPUT:return 2
+        payload=json.loads(data.decode("utf-8"))
+        if set(payload)!={"text","operation","variables","domain","plot_cap","plot_literal"}:
+            return 2
+        try:
+            result={"status":"prepared","prepared":construct(prepare_exact(**payload))}
+        except ExactInputError as error:
+            result={"status":"unsupported","reason":error.code}
+        msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+        if len(msg)>MAX_OUTPUT:
+            msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+        sys.stdout.buffer.write(msg)
+        sys.stdout.buffer.flush()
+        return 0
+    except (ValueError,TypeError,KeyError,UnicodeError,RecursionError,MemoryError):
+        return 2
+    except Exception:
+        return 3
+
+
+if __name__=="__main__":
+    sys.exit(main())

@@ -280,23 +280,27 @@ class _Parser:
             return self._node(("bin", "^", base, exponent), depth)
         return base
 
+    def _number_node(self, token: _Token, depth: int) -> Node:
+        """Numeric leaf conversion; graph rendering retains its binary64 path."""
+        try:
+            value = float(token.value)
+        except ValueError:
+            _fail("UNEXPECTED_TOKEN", "Invalid number.", token.position, token.length)
+        if not math.isfinite(value) or abs(value) > limits.GRAPH_MAX_NUMERIC_LITERAL:
+            _fail(
+                "NUMBER_OUT_OF_RANGE",
+                f"The number {token.value} is out of range.",
+                token.position,
+                token.length,
+            )
+        return self._node(("num", value), depth)
+
     def _primary(self, depth: int) -> Node:
         self._enter(depth)
         token = self._advance()
 
         if token.kind == "num":
-            try:
-                value = float(token.value)
-            except ValueError:
-                _fail("UNEXPECTED_TOKEN", "Invalid number.", token.position, token.length)
-            if not math.isfinite(value) or abs(value) > limits.GRAPH_MAX_NUMERIC_LITERAL:
-                _fail(
-                    "NUMBER_OUT_OF_RANGE",
-                    f"The number {token.value} is out of range.",
-                    token.position,
-                    token.length,
-                )
-            return self._node(("num", value), depth)
+            return self._number_node(token, depth)
 
         if token.kind == "lparen":
             inner = self._additive(depth + 1)

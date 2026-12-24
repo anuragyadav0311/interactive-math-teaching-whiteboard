@@ -1,10 +1,11 @@
 # Private math assistance v1 — S1 contract and lifecycle
 
-**Local engineering implementation, disabled by default.** No interpreter,
+**Local engineering implementation, disabled by default.** S2 adds only
+explicit typed exact preparation behind both CORE and EXACT. No verified
 solver, external provider, image decoder, practice generator or placement is
 connected. Do not expose Math assist in the ordinary board yet. Do not run
-provider calls or enable these flags in a live classroom. S2–S13 are separate
-reviewed stages. See [pipeline/S0](ai-pipeline.md) and [ADR-010](adr/010-verified-math-assistance.md).
+provider calls or enable these flags in a live classroom. S3–S13 are separate
+reviewed stages. See [S2 exact preparation and process boundary](assistance-exact-s2.md). See [pipeline/S0](ai-pipeline.md) and [ADR-010](adr/010-verified-math-assistance.md).
 
 ## Private transport
 
@@ -17,12 +18,12 @@ grants are insufficient. Anonymous/expired session 401, absent/outsider/
 removed 404, admitted nonowner 403, ending/ended 409. Saved-lesson practice
 is a separate later owner-only read workflow, never opening a closed room.
 
-| Action | S1 behavior when core is enabled |
+| Action | S1/S2 behavior when core is enabled |
 | --- | --- |
-| interpret | Validates the v1 contract; 503 `ASSISTANCE_UNAVAILABLE`. No fake pending job. |
+| interpret | With EXACT off (default), 503 as S1. With CORE+EXACT enabled, only a supported explicitly typed synthetic/teacher-authored request admits an actual worker job. Poll status for `reading_ready`, clarification, unsupported, error or timeout; no checked result. |
 | verify | Strict target and confirmed proposed-reading contract; 503. |
 | recheck | Strict target, original input revision and reason (reading/calculation/graph); 503. |
-| status | Returns a real, currently authorized and unexpired private record, or indistinguishable 404. No public job admission exists yet. |
+| status | Returns a real, currently authorized and unexpired private record, or indistinguishable 404. S2 exact admission only; no arbitrary job creation. |
 | cancel | Retires the **actual** record's private result; idempotent cancelled state within its original TTL. Missing/wrong scope 404. |
 | place | Only explicit graph, answer, or selected-step claim projection contract; 503. No board IDs/published objects or optimistic receipt. |
 
@@ -74,7 +75,7 @@ Reload does not restore private drafts.
 The Pydantic union and generated TypeScript wire types share one checked
 schema; runtime TS guards independently validate strict objects, Unicode
 lengths, ranges, IDs, variants, cross-field invariants and total bytes.
-`frontend/src/assistance/client.ts` supplies only the explicit supported
+`frontend/src/assistance/client.ts` supplies explicit typed interpret and
 status/cancel transport via the existing authenticated/session-aborting
 request helper, checks matching response identity and does not write any
 storage. Nothing calls it automatically. Regenerate/check from backend:
@@ -88,7 +89,7 @@ Source kind: typed/native text/equation text (2,000 Unicode code points)
 and individually bounded source references (object ID/version/digest);
 normalized selected image crop or at most 32 distinct ink refs, **no image
 bytes or file fetch in S1**. No source room identity or external URI from
-client/model. Exact grammar/variable/domain/units validation is S2; actual
+client/model. S2 exact grammar and explicit real-domain preparation preserve units without interpreting them; actual
 selected-object provenance and content/version verification is S6/S9. Domain
 is explicit reals, real interval, rectangular pair or unspecified (must
 clarify, not infer); no implicit complex solve or float reconstruction.
@@ -118,11 +119,11 @@ evidence. No model or cost measurement was performed in S1.
 
 ## In-memory authority and resource bounds
 
-- All five server flags default false: ASSISTANCE_CORE, ASSISTANCE_HOSTED,
-  ASSISTANCE_IMAGE, ASSISTANCE_INK, ASSISTANCE_PRACTICE. Subflags are inert
-  without core. Even core on, all compute/placement endpoints remain
-  unavailable; no provider module/SDK/request/key. Deploy-time env values
-  apply only to the API process; existing production Compose unchanged.
+- All original five server flags plus S2 EXACT default false: ASSISTANCE_CORE, ASSISTANCE_HOSTED,
+  ASSISTANCE_IMAGE, ASSISTANCE_INK, ASSISTANCE_PRACTICE, ASSISTANCE_EXACT. Subflags are inert
+  without core. CORE and EXACT must both be enabled for typed preparation;
+  verified computation and placement remain unavailable. No provider module/SDK/request/key.
+  Deploy-time env values apply only to the API process, default off in production Compose.
   No real config or deployment toggles were made.
 - Process-local bounded store: max 128 records per instance, max 8
   records per owner/room, one pending per owner/room (also across tabs).

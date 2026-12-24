@@ -93,7 +93,7 @@ def enable(monkeypatch):
 
 
 def test_flags_default_off_and_subflags_cannot_enable_core(monkeypatch):
-    for name in ("CORE", "HOSTED", "IMAGE", "INK", "PRACTICE"):
+    for name in ("CORE", "HOSTED", "IMAGE", "INK", "PRACTICE", "EXACT"):
         monkeypatch.delenv("ASSISTANCE_" + name, raising=False)
     assert load_assistance_flags() == AssistanceFlags()
     for name in ("HOSTED", "IMAGE", "INK", "PRACTICE"):
@@ -372,7 +372,7 @@ def test_invalid_completion_does_not_occupy_active_slot():
     scope = PrivateScope.from_access(AccessIdentity("u1","r1",0), SCOPE_A)
     snap,_=store.begin(scope, InterpretRequest.model_validate(payload()))
     invalid = reading()
-    invalid.reading.expressions.append("x" * 513)
+    invalid.reading.expressions.append("x" * 2001)  # S2 permits exact questions up to 2000; plot text stays capped at 512
     out = store.finish(scope,snap.target(),invalid,lambda:scope)
     assert out.outcome.status == "error"
     assert CANARY not in out.model_dump_json()

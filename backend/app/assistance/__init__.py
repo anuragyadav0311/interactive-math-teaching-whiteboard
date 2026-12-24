@@ -1,1 +1,1 @@
-"""Versioned owner-private math assistance. S1 has no computation or provider."""
+"""Versioned owner-private math assistance; S2 exact preparation is opt-in."""

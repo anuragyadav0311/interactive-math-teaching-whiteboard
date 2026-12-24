@@ -1,4 +1,4 @@
-/** S1 contracts only. No board integration, provider, solver, or UI is wired.
+/** Private contracts. S2 has optional exact typed preparation; no board integration or verified solver.
  *
  * Match the backend's generated strict wire shape and its cross-field rules.
  * Never mistake a structurally valid response for mathematical certification.

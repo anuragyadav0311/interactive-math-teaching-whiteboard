@@ -15,6 +15,18 @@ describe('shared private v1 wire schema', () => {
   for (const {name,value} of cases.invalid_responses) it('rejects response '+name, () => {
     expect(() => decodeAssistanceResponse(value)).toThrow('Invalid private assistance response.')
   })
+  it('accepts a lossless 2000-character S2 reading but does not widen plotted or exact claim strings', () => {
+    const fixture=structuredClone(cases.valid_responses.find(c=>c.name.startsWith('exact_checked'))!.value)
+    const reading=(fixture.outcome as {reading:{expressions:string[]}}).reading
+    reading.expressions=[' '.repeat(1997)+'1+2']
+    expect(decodeAssistanceResponse(fixture)).toEqual(fixture)
+    reading.expressions=[' '.repeat(1998)+'1+2']
+    expect(()=>decodeAssistanceResponse(fixture)).toThrow()
+    reading.expressions=['1+2']
+    const claim=(fixture.outcome as { claims: Array<{roots:Array<{value:string}>}> }).claims[0]
+    claim.roots[0].value='1'.repeat(513)
+    expect(()=>decodeAssistanceResponse(fixture)).toThrow()
+  })
   it('uses the existing room only in the URL and a separate random in-memory scope per tab', () => {
     expect(privateAssistancePath('MATH-TEST', 'status')).toBe('/rooms/MATH-TEST/assistance/v1/status')
     const a=createPrivateTabScope(), b=createPrivateTabScope()

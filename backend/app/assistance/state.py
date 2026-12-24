@@ -1,8 +1,8 @@
 """Bounded, process-private draft lifecycle; never a lesson or room broadcast.
 
-There is deliberately no public 'create pending' stub in S1. Future trusted
-executor code will call begin/finish after authorization; status and cancel
-only return real admitted records. There is no durable private storage.
+S2 admits only genuine bounded typed preparation through the trusted
+executor. Status and cancel only return actual admitted records. No durable
+private storage or public board integration.
 """
 from __future__ import annotations
 
@@ -81,6 +81,7 @@ class _Record:
     source_fingerprint: bytes = field(repr=False)
     deadline: float
     uses_hosted: bool
+    uses_exact: bool
 
 
 class AssistanceStore:
@@ -106,14 +107,14 @@ class AssistanceStore:
         return scope.access.user_id, scope.access.room_id, request_id
 
     @staticmethod
-    def _allowed(flags: AssistanceFlags, source: str, uses_hosted: bool) -> bool:
-        return (flags.core and (not uses_hosted or flags.hosted) and
+    def _allowed(flags: AssistanceFlags, source: str, uses_hosted: bool, uses_exact: bool = False) -> bool:
+        return (flags.core and (not uses_hosted or flags.hosted) and (not uses_exact or flags.exact) and
                 (source != "image_crop" or flags.image) and (source != "ink" or flags.ink))
 
     def _cleanup_locked(self, flags: AssistanceFlags):
         now = self._clock()
         for key, record in list(self._entries.items()):
-            if record.deadline <= now or not self._allowed(flags, record.snapshot.source_kind, record.uses_hosted):
+            if record.deadline <= now or not self._allowed(flags, record.snapshot.source_kind, record.uses_hosted, record.uses_exact):
                 del self._entries[key]
 
     def cleanup(self):
@@ -174,8 +175,8 @@ class AssistanceStore:
     def _retire(record: _Record, status: str):
         record.snapshot = record.snapshot.model_copy(update={"outcome": Retired(status=status), "provenance": None})
 
-    def begin(self, scope: PrivateScope, request: ComputeRequest, *, uses_hosted=False) -> tuple[DraftSnapshot,bool]:
-        """Reserve a real executor job; S1 routes never call this yet.
+    def begin(self, scope: PrivateScope, request: ComputeRequest, *, uses_hosted=False, uses_exact=False) -> tuple[DraftSnapshot,bool]:
+        """Reserve a real executor job; S2 calls only after normal owner checks.
 
         Only authorized internal callers. One pending item per owner/room,
         bounded completed/cancelled receipts, original TTL never renewed.
@@ -190,13 +191,13 @@ class AssistanceStore:
             raise not_found()
         with self._lock:
             flags = self._check_flags()
-            if not self._allowed(flags, request.source.kind, uses_hosted):
+            if not self._allowed(flags, request.source.kind, uses_hosted, uses_exact):
                 raise unavailable()
             if (uses_hosted or request.source.kind in ("image_crop", "ink")) and request.source.origin not in ("synthetic","teacher_authored"):
                 raise AssistanceError(403, "ASSISTANCE_SOURCE_DISALLOWED", "This source is not approved for private interpretation.")
             key = self._id(scope, request.request_id)
             fingerprint = self._mac({"request": request.model_dump(mode="json", exclude={"tab_scope"}),
-                                     "uses_hosted": uses_hosted})
+                                     "uses_hosted": uses_hosted,"uses_exact": uses_exact})
             source_fp = self._mac(request.source.model_dump(mode="json"))
             old = self._entries.get(key)
             if old is not None:
@@ -228,7 +229,7 @@ class AssistanceStore:
                                  outcome=Pending(status="pending"))
             if parent is not None:
                 self._retire(parent, "stale")
-            r = _Record(scope, snap, fingerprint, source_fp, self._clock()+TTL_SECONDS, uses_hosted)
+            r = _Record(scope, snap, fingerprint, source_fp, self._clock()+TTL_SECONDS, uses_hosted, uses_exact)
             self._entries[key] = r
             return self._copy(r), True
 
@@ -243,6 +244,25 @@ class AssistanceStore:
             record = self._find_locked(scope, target)
             self._retire(record, "cancelled")
             return self._copy(record)
+
+    def is_pending(self, scope: PrivateScope, target: DraftRef) -> bool:
+        """Trusted executor cancellation barrier; no private content returned."""
+        with self._lock:
+            try:
+                self._check_flags()
+                return self._find_locked(scope,target).snapshot.outcome.status=="pending"
+            except AssistanceError:
+                return False
+
+    def abandon_pending(self, scope: PrivateScope, target: DraftRef):
+        """Undo only a just-admitted, never-scheduled job when queue is full."""
+        with self._lock:
+            try:
+                record=self._find_locked(scope,target)
+            except AssistanceError:
+                return
+            if record.snapshot.outcome.status=="pending":
+                del self._entries[self._id(scope,target.request_id)]
 
     def finish(self, scope: PrivateScope, target: DraftRef, outcome: Outcome,
                authorize_fresh: Callable[[], PrivateScope], *, provenance: TrustedProvenance | None = None) -> DraftSnapshot | None:

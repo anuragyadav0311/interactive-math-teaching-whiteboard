@@ -15,6 +15,7 @@ from app.core.env_file import load_local_env
 load_local_env()
 
 from app.assistance.flags import load_assistance_flags
+from app.assistance.executor import SymbolicExecutor
 from app.assistance.router import router as assistance_router
 from app.assistance.state import assistance_store, CLEANUP_INTERVAL_SECONDS
 from app.auth.router import router as auth_router
@@ -52,6 +53,7 @@ async def lifespan(_app: FastAPI):
     # On a configured process the bounded sweep removes even idle expired jobs.
     assistance_store.clear()
     _app.state.assistance_store = assistance_store
+    _app.state.symbolic_executor = SymbolicExecutor()
     async def sweep_private_drafts():
         while True:
             await asyncio.sleep(CLEANUP_INTERVAL_SECONDS)
@@ -60,6 +62,7 @@ async def lifespan(_app: FastAPI):
     try:
         yield
     finally:
+        await _app.state.symbolic_executor.close()
         if sweep is not None:
             sweep.cancel()
             with suppress(asyncio.CancelledError):
