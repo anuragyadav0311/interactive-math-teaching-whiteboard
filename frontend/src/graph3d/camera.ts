@@ -13,6 +13,7 @@
  * defined against it.
  */
 
+import { GRAPH3D_LIMITS } from './limits.ts'
 import { cameraFovValid, cameraGeometryIssue, cameraVector } from './cameraGeometry.ts'
 import type { SceneCamera, SceneRange3 } from './spec.ts'
 import type { Vec3 } from './evaluate.ts'
@@ -101,14 +102,21 @@ export function cameraFromSpherical(
   const epsilon = 1e-3
   const clamped = Math.max(epsilon, Math.min(Math.PI - epsilon, polar))
   const sinPolar = Math.sin(clamped)
+  const vector=[sinPolar*Math.cos(azimuth),sinPolar*Math.sin(azimuth),Math.cos(clamped)]
+  const cap=GRAPH3D_LIMITS.maxAbsCoordinate
+  // Never send a pose the existing graph validator would reject. For the
+  // extreme box-edge case, keep a small legal eye separation and target inset.
+  const centre=target.map(v=>Math.max(-cap+.0001,Math.min(cap-.0001,v)))
+  const legalRadius=Math.min(...vector.map((v,i)=>v>1e-12?(cap-centre[i])/v:v< -1e-12?(-cap-centre[i])/v:Infinity))
+  const distance=Math.min(Math.max(.00001,radius),legalRadius)
   return {
     ...base,
     position: [
-      target[0] + radius * sinPolar * Math.cos(azimuth),
-      target[1] + radius * sinPolar * Math.sin(azimuth),
-      target[2] + radius * Math.cos(clamped),
+      centre[0]+distance*vector[0],
+      centre[1]+distance*vector[1],
+      centre[2]+distance*vector[2],
     ],
-    target: [target[0], target[1], target[2]],
+    target: [centre[0],centre[1],centre[2]],
   }
 }
 
@@ -167,7 +175,7 @@ export function pan(camera: SceneCamera, dx: number, dy: number, scale: number):
  */
 export function zoom(camera: SceneCamera, factor: number): SceneCamera {
   const { radius, azimuth, polar } = cameraSpherical(camera)
-  const next = Math.max(0.05, Math.min(10_000, radius * factor))
+  const next = Math.max(0.00001, Math.min(Math.min(1_000_000,Math.max(10_000,radius)), radius * factor))
   return cameraFromSpherical(camera.target, next, azimuth, polar, camera)
 }
 
@@ -180,7 +188,7 @@ export function zoom(camera: SceneCamera, factor: number): SceneCamera {
  * travelled on screen, at every zoom level.
  */
 export function worldPerPixel(camera: SceneCamera, viewportHeight: number): number {
-  const distance = Math.max(0.5, cameraDistance(camera))
+  const distance = Math.max(0.00001, cameraDistance(camera))
   const visibleHeight = 2 * distance * Math.tan((camera.fov * Math.PI) / 360)
   return visibleHeight / Math.max(1, viewportHeight)
 }
@@ -227,6 +235,7 @@ export function namedView(view: NamedView, camera: SceneCamera): SceneCamera {
 export function fitToRange(
   range: { x: { min: number; max: number }; y: { min: number; max: number }; z: { min: number; max: number } },
   camera: SceneCamera,
+  aspect = 1,
 ): SceneCamera {
   const centre: [number, number, number] = [
     (range.x.min + range.x.max) / 2,
@@ -239,11 +248,21 @@ export function fitToRange(
     range.z.max - range.z.min,
     1e-6,
   )
-  // The diagonal of the box is the worst case for "does it all fit", and 1.35 is a
-  // margin that keeps the axis labels off the edge.
-  const radius = extent * 1.35
   const { azimuth, polar } = cameraSpherical(camera)
-  return cameraFromSpherical(centre, radius, azimuth, polar, camera)
+  const back=normalise(subtract(camera.position,camera.target))
+  const right=normalise(cross({x:-back.x,y:-back.y,z:-back.z},{x:camera.up[0],y:camera.up[1],z:camera.up[2]}))
+  const up=normalise(cross(back,right))
+  const tangent=Math.tan(camera.fov*Math.PI/360)
+  const width=Math.max(.05,aspect)*tangent
+  const dot=(a:Vec3,b:Vec3)=>a.x*b.x+a.y*b.y+a.z*b.z
+  let radius=Math.max(.00001,extent*.03)
+  for(const x of [range.x.min,range.x.max])for(const y of [range.y.min,range.y.max])for(const z of [range.z.min,range.z.max]){
+    const p={x:x-centre[0],y:y-centre[1],z:z-centre[2]}
+    const depth=dot(p,back)
+    const screen=Math.max(Math.abs(dot(p,right))/width,Math.abs(dot(p,up))/tangent)*1.24
+    radius=Math.max(radius,camera.projection==='perspective'?depth+screen:Math.max(depth+extent*.03,screen))
+  }
+  return cameraFromSpherical(centre,radius,azimuth,polar,camera)
 }
 
 /** Where the camera is in relation to its target, for the "which view is this" UI. */
@@ -294,18 +313,9 @@ export function clampCameraToRange(camera: SceneCamera, range: SceneRange3, aspe
    * half-height, so the farthest useful distance is the box's smallest half-extent
    * over that. Going farther only shrinks the scene towards the middle of the box.
    */
-  const halfWidth = (range.x.max - range.x.min) / 2
-  const halfHeight = (range.y.max - range.y.min) / 2
-  const halfZ = (range.z.max - range.z.min) / 2
-  const smallest = Math.max(Math.min(halfWidth, halfHeight, halfZ), 1e-3)
-  const { polar } = cameraSpherical({ ...camera, target })
-  const oblique = 1 / Math.max(1 / 3, Math.sin(polar))
-  const perUnit = Math.tan((camera.fov * Math.PI) / 360) * Math.max(1, aspect) * oblique
-  const maxDistance = smallest / Math.max(perUnit, 1e-6)
-  const { radius, azimuth } = cameraSpherical({ ...camera, target })
-  // zoom() clamps at 0.5, so the floor here matches it and a fully zoomed-out
-  // camera inside a small box keeps a sane distance instead of collapsing.
-  const distance = Math.max(0.5, Math.min(radius, maxDistance))
+  const maxDistance=cameraDistance(fitToRange(range,camera,aspect))
+  const { radius, azimuth,polar } = cameraSpherical(camera)
+  const distance = Math.max(.00001, Math.min(radius,maxDistance))
   return cameraFromSpherical(target, distance, azimuth, polar, camera)
 }
 

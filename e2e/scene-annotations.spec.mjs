@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { PageSession } from './lib/cdp.mjs'
 import { TOOL_HELPERS, clickCardMenu, clickMarkHistory, closeToolSettings, openToolSettings, BOARD_READY } from './lib/pageHelpers.mjs'
 import { apiRequest, sleep } from './lib/stack.mjs'
+import {createGraphSpec,createCurve} from '../frontend/src/graph/spec.ts'
+import {isDeepStrictEqual} from 'node:util'
 
 const card = '[data-graph3d-card]'
 const layer = '.scene-annotation-layer'
@@ -453,6 +455,267 @@ async function checkPenAtBoardZoom(host, report, stack, room) {
   await setZoom(1)
 }
 
+
+/** R12: drawing during a private/local animated preset must use the last
+ * painted annotation view, never the renderer's unpainted next tween pose.
+ * The real hosted failure lost pointer capture in the gap between the two.
+ * Keep the original viewer scenario below and exercise this timing repeatedly
+ * with trusted CDP input on a fresh scene, including permission and view-key
+ * boundaries. No fake marks or arbitrary wait for the animation to finish. */
+async function checkPresetGestureRace(host, viewer, report, room, stack, teacherToken) {
+  await host.send('Page.bringToFront')
+  await button(host, 'Add graph')
+  await host.waitFor('Boolean(document.querySelector(".add-graph-dialog[open]"))', { label: 'race fixture graph picker' })
+  await host.evaluate(`[...document.querySelectorAll('.add-graph-option')].find(n=>n.textContent.includes('3D scene')).click()`)
+  await chooseObjectKind(host, 'Surface')
+  await button(host, 'Add to board')
+  await host.waitFor(`Boolean(${element(layer)})`, { label: 'race fixture teacher layer' })
+  await viewer.waitFor(`Boolean(${element(layer)})`, { label: 'race fixture viewer layer' })
+  const id = await host.evaluate(`${element(card)}.dataset.graph3dCard`)
+  const renderedPose = "JSON.parse(document.querySelector('.graph3d-canvas').dataset.cameraPose)"
+  const cameraTuple = c => [c.position,c.target,c.up,c.projection,c.fov]
+  const renderedTuple = `JSON.stringify((c=>[c.position,c.target,c.up,c.projection,c.fov])(${renderedPose}))`
+  const viewKey = `${element(layer)}.dataset.cameraFrame`
+  const poseKey = `(() => {
+    const c = ${renderedPose}, k = ${viewKey}
+    return [c.projection,...[...c.position,...c.target,...c.up,c.fov].map(v=>v.toFixed(4)),k.split(',').at(-1)].join(',')
+  })()`
+  const trace = new Map([[host, []], [viewer, []]])
+  const incoming = new Map([[host, []], [viewer, []]])
+  const subscriptions = []
+  for (const page of [host, viewer]) {
+    await page.send('Network.enable')
+    subscriptions.push(page.connection.on(message => {
+      if (message.sessionId !== page.sessionId || !['Network.webSocketFrameSent','Network.webSocketFrameReceived'].includes(message.method)) return
+      let event
+      const sent = message.method === 'Network.webSocketFrameSent'
+      try { event = JSON.parse(message.params.response.payloadData) } catch { return }
+      if (event.roomId !== room.room_code) return
+      if (['HIGHLIGHT_STROKE_ADD', 'GRAPH_CAMERA_PUSH', 'GRAPH_ANNOTATION_ADDED','GRAPH_ANNOTATION_COMMAND'].includes(event.type)) {
+        // Keep only the synthetic stroke/camera and operation identity; no
+        // socket authority lease, token, or raw event log is needed.
+        const {stroke,camera,remember,annotation,annotationId,action}=event.payload
+        const collection=sent?trace:incoming
+        collection.get(page).push({ type:event.type, payload:{stroke,camera,remember,annotation,annotationId,action} })
+      }
+    }))
+    await page.evaluate(`(() => {
+      window.__presetGestures = []
+      const observe = event => {
+        if (!event.target.closest?.('.scene-annotation-layer')) return
+        window.__presetGestures.push({ type: event.type, trusted: event.isTrusted,
+          key: document.querySelector('.scene-annotation-layer')?.dataset.cameraFrame,
+          pose: document.querySelector('.graph3d-canvas')?.dataset.cameraPose,
+          at: performance.now() })
+      }
+      for (const type of ['pointerdown', 'pointerup', 'lostpointercapture']) document.addEventListener(type, observe, true)
+    })()`)
+  }
+  const frames = (page) => trace.get(page)
+  const setMotion = (page, value) => page.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value }],
+  })
+  async function projection(page, value) {
+    if (!(await page.evaluate(`${element(card)}.dataset.graph3dProjection === ${JSON.stringify(value)}`))) {
+      await clickCardMenu(page, 'View properties')
+      await button(page, 'Switch to ' + value, '.workspace-object-properties')
+    }
+    await page.waitFor(`${renderedPose}.projection === ${JSON.stringify(value)} && ${poseKey} === ${viewKey}`,
+      { label: 'actual painted ' + value + ' annotation frame' })
+  }
+  async function settled(page, name) {
+    await button(page, name[0].toUpperCase()+name.slice(1)+' view', card)
+    await page.waitFor(`${element(card)}.dataset.graph3dView === ${JSON.stringify(name)} && ${poseKey} === ${viewKey}`,
+      { label: 'settled ' + name + ' scene camera and annotation frame' })
+    // The card's named-view label is the committed pose; require that the actual
+    // canvas also has that axis before starting another preset.
+    await page.waitFor(`(() => {
+      const c = ${renderedPose}, v = c.position.map((p,i)=>p-c.target[i])
+      const a = ${JSON.stringify(({top:[0,0,1],front:[0,-1,0],side:[1,0,0]})[name])}
+      return v.reduce((n,x,i)=>n+x*a[i],0)/Math.hypot(...v)>.999 && ${poseKey} === ${viewKey}
+    })()`, { label: 'painted named-axis pose' })
+  }
+  async function rapid(page, name, { hold = false, start = [.64,.66], end = [.81,.75], ticks = 1 } = {}) {
+    const rect = await layerBox(page)
+    const from = { x: rect.left+rect.width*start[0], y: rect.top+rect.height*start[1] }
+    const to = { x: rect.left+rect.width*end[0], y: rect.top+rect.height*end[1] }
+    const startedAt = await page.evaluate(`(async () => {
+      window.__presetGestures = []
+      const startedAt=performance.now()
+      document.querySelector('[data-graph3d-card] button[aria-label="${name} view"]').click()
+      // Deliberately exercise early and late animation ticks, rather than
+      // always waiting for the named pose to settle before a trusted gesture.
+      for(let i=0;i<${ticks};i++)await new Promise(resolve=>requestAnimationFrame(resolve))
+      return startedAt
+    })()`)
+    if (hold) {
+      await page.send('Input.dispatchMouseEvent', { type:'mousePressed', ...from, button:'left', clickCount:1 })
+      await page.send('Input.dispatchMouseEvent', { type:'mouseMoved', ...to, button:'left', buttons:1 })
+      return { from, to, startedAt }
+    }
+    await page.drag(from,to,7)
+    return {startedAt}
+  }
+  async function finishReceipt(page, offset, type) {
+    const deadline = Date.now() + 10000
+    while (!frames(page).slice(offset).some(f=>f.type===type) && Date.now()<deadline) await sleep(25)
+    const sent = frames(page).slice(offset).filter(f=>f.type===type)
+    if (sent.length!==1) {
+      const events = await page.evaluate('window.__presetGestures')
+      throw new Error(`expected one actual ${type} receipt; got ${sent.length}; ${JSON.stringify(events)}`)
+    }
+    const events = await page.evaluate('window.__presetGestures')
+    const down = events.find(e=>e.type==='pointerdown'), up = events.find(e=>e.type==='pointerup')
+    const lost = events.find(e=>e.type==='lostpointercapture')
+    if (!down?.trusted || !up?.trusted || down.key!==up.key || (lost && lost.at<up.at)) {
+      throw new Error('legitimate preset-interrupt gesture was not stable: '+JSON.stringify(events))
+    }
+    await page.waitFor(`${viewKey} === ${JSON.stringify(down.key)} && ${poseKey} === ${viewKey}`,
+      { label:'settled actual canvas and annotation view are the gesture frame' })
+    return { payload:sent[0].payload, key:down.key, downAt:down.at }
+  }
+  try {
+    await setMotion(host,'no-preference')
+    await setMotion(viewer,'no-preference')
+    await settled(host,'top')
+    await projection(host,'orthographic')
+    const hostPose = await host.evaluate(renderedTuple)
+    await viewer.waitFor(`${renderedTuple}===${JSON.stringify(hostPose)}`, { label:'fixture following exact teacher camera' })
+    await viewer.send('Page.bringToFront')
+    await button(viewer, 'Following class · Explore privately', card)
+    await button(viewer, 'Marks', card)
+    await mode(viewer,'Highlighter')
+    for (const [kind, initial, target, motion, ticks] of [
+      ['perspective','side','Front','no-preference',1],
+      ['perspective','top','Side','no-preference',5],
+      ['orthographic','side','Front','no-preference',12],
+      ['orthographic','side','Front','reduce',0],
+    ]) {
+      await setMotion(viewer,motion)
+      await viewer.waitFor(`matchMedia('(prefers-reduced-motion: reduce)').matches === ${motion==='reduce'}`,{label:'actual browser motion preference'})
+      await projection(viewer,kind)
+      await settled(viewer,initial)
+      const start=frames(viewer).length
+      const {startedAt}=await rapid(viewer,target,{ticks})
+      const {payload,key,downAt}=await finishReceipt(viewer,start,'HIGHLIGHT_STROKE_ADD')
+      const stroke=payload.stroke
+      const selector='[data-view-highlight="'+stroke.id+'"]'
+      const pathLength=await viewer.waitFor(`${element(selector)}?.getTotalLength() > 10 && ${element(selector)}.getTotalLength()`, { label:'new actual private highlight geometry' })
+      const privateEvents=frames(viewer).slice(start)
+      const echoedDeadline=Date.now()+10000
+      while(!incoming.get(host).some(f=>f.type==='HIGHLIGHT_STROKE_ADD'&&f.payload.stroke?.id===stroke.id)&&Date.now()<echoedDeadline)await sleep(25)
+      const echoed=incoming.get(host).some(f=>f.type==='HIGHLIGHT_STROKE_ADD'&&f.payload.stroke?.id===stroke.id)
+      report.check('private '+kind+' '+motion+' '+initial+'→'+target+' gesture remains visible without publishing a camera or durable mark',
+        stroke.graphId===id && stroke.viewKey===key && pathLength>10 && echoed &&
+        !privateEvents.some(f=>['GRAPH_CAMERA_PUSH','GRAPH_ANNOTATION_ADDED','GRAPH_ANNOTATION_COMMAND'].includes(f.type)) &&
+        !(await host.evaluate(`Boolean(${element(selector)})`)) &&
+        await host.evaluate(renderedTuple)===hostPose,
+        JSON.stringify({projection:kind,ticks,pressAfterMs:Math.round(downAt-startedAt),viewKey:key,actualPathLength:pathLength,wire:privateEvents.map(f=>f.type)}))
+    }
+
+    // A genuinely new view *after* pointerdown must still retire a held mark.
+    await setMotion(viewer,'reduce')
+    await settled(viewer,'side')
+    const cancelledAt=frames(viewer).length
+    const held=await rapid(viewer,'Front',{hold:true})
+    const original=await viewer.evaluate('window.__presetGestures.find(e=>e.type==="pointerdown")?.key')
+    await button(viewer,'Top view',card)
+    await viewer.waitFor(`${viewKey}!==${JSON.stringify(original)}`,{label:'a genuinely later camera change is painted'})
+    // Pointer capture loss is dispatched on the next native pointer event.
+    await viewer.send('Input.dispatchMouseEvent',{type:'mouseMoved',...held.to,button:'left',buttons:1})
+    await viewer.waitFor(`window.__presetGestures.some(e=>e.type==='lostpointercapture')`,
+      {label:'a genuinely later camera change releases the stale gesture'})
+    await viewer.send('Input.dispatchMouseEvent',{type:'mouseReleased',...held.to,button:'left',clickCount:1})
+    await viewer.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+    report.check('a genuine subsequent camera change still cancels the held private highlight',
+      Boolean(original)&&!frames(viewer).slice(cancelledAt).some(f=>['HIGHLIGHT_STROKE_ADD','GRAPH_ANNOTATION_ADDED','GRAPH_ANNOTATION_COMMAND','GRAPH_CAMERA_PUSH'].includes(f.type)))
+    const lesson=()=>apiRequest(stack.apiUrl,'GET',`/rooms/${room.id}/lesson`,{token:teacherToken})
+    const beforeTeacher=await lesson()
+    report.check('private preset highlights and cancelled gestures leave no durable annotation for the scene',
+      !beforeTeacher.graph_annotations.some(mark=>mark.graphId===id))
+
+    await button(viewer,'Private view · Follow class',card)
+    await viewer.waitFor(`${renderedTuple}===${JSON.stringify(hostPose)}`, {label:'returning to class restores the canonical camera'})
+    await setMotion(viewer,'no-preference')
+    await host.send('Page.bringToFront')
+    await mode(host,'Attach to surface','Pen')
+    const hostStart=frames(host).length
+    await rapid(host,'Side',{start:[.48,.58],end:[.56,.62]})
+    const {payload,key}=await finishReceipt(host,hostStart,'GRAPH_ANNOTATION_COMMAND')
+    const mark=payload.annotation
+    const markSelector='[data-scene-annotation="'+mark.id+'"][data-coordinate-space="scene-surface"]'
+    await host.waitFor(`${element(markSelector+' path')}?.getTotalLength()>10`,{label:'teacher authoritative painted mark'})
+    await viewer.waitFor(`${element(markSelector+' path')}?.getTotalLength()>10`,{label:'follower authoritative painted mark'})
+    const exactPose=await host.evaluate(renderedTuple)
+    await viewer.waitFor(`${renderedTuple}===${JSON.stringify(exactPose)}`,{label:'follower settled to the teacher gesture frame'})
+    const confirmed=()=>frames(host).slice(hostStart).some(f=>f.type==='GRAPH_CAMERA_PUSH'&&f.payload.remember===true&&JSON.stringify(cameraTuple(f.payload.camera))===exactPose)
+    const echoedMark=()=>incoming.get(viewer).filter(f=>f.type==='GRAPH_ANNOTATION_ADDED'&&f.payload.annotation?.id===mark.id)
+    const authorityDeadline=Date.now()+10000
+    while((!confirmed()||echoedMark().length!==1)&&Date.now()<authorityDeadline)await sleep(25)
+    report.check('a teacher interrupted preset publishes one authoritative surface mark and the exact settled follower camera',
+      mark.graphId===id && mark.coordinateSpace==='scene-surface' && !!mark.surfaceId && payload.action==='create' && (await host.evaluate(viewKey))===key &&
+      confirmed() && echoedMark().length===1 &&
+      JSON.stringify(echoedMark()[0].payload.annotation.points)===JSON.stringify(mark.points))
+    const savedDeadline=Date.now()+20000
+    let persisted
+    do {
+      persisted=(await lesson()).graph_annotations.find(entry=>entry.id===mark.id)
+      if(!persisted) await sleep(100)
+    }while(!persisted&&Date.now()<savedDeadline)
+    report.check('only the teacher surface mark is durable and has the exact attachment coordinates',
+      persisted?.graphId===id&&persisted.coordinateSpace==='scene-surface'&&persisted.surfaceId===mark.surfaceId&&
+      JSON.stringify(persisted.points)===JSON.stringify(mark.points)&&
+      (await lesson()).graph_annotations.filter(entry=>entry.graphId===id).length===1)
+
+    // R13: a name is ordinary authorized graph content, not a camera or
+    // annotation command. Keep this small real-browser smoke in hosted CI as
+    // well as the deeper standalone title/PDF/permission workflow.
+    const priorScene=(await lesson()).graphs.find(g=>g.id===id)
+    const titleButton=card+' button.graph3d-name'
+    const nameInput=card+' input[aria-label="3D graph name"]'
+    const labelPoint=await host.waitFor(`(() => {
+      const n=${element(titleButton)},r=n?.getBoundingClientRect()
+      if(!r?.width||!r.height)return false
+      const x=r.left+r.width/2,y=r.top+r.height/2
+      return n.contains(document.elementFromPoint(x,y))?{x,y}:false
+    })()`,{label:'the existing 3D graph name is actually clickable'})
+    const forbidden=await viewer.evaluate(`!Boolean(${element(titleButton)})`)
+    await host.click(labelPoint.x,labelPoint.y)
+    await host.waitFor(`Boolean(${element(nameInput)}) && document.activeElement===${element(nameInput)}`,{label:'clicking the name focuses its real inline editor'})
+    // Use Chromium's real text insertion, not a synthetic input/change pair:
+    // React tracks controlled text values and the old helper is for sliders.
+    await host.evaluate(`${element(nameInput)}.select()`)
+    await host.send('Input.insertText',{text:'Surface experiment'})
+    await host.waitFor(`${element(nameInput)}.value==='Surface experiment'`,{label:'actual trusted title input value'})
+    // A real text-input Enter emits CR text; generic shortcut keyDown
+    // without text does not run Chromium's default form submission.
+    const enter={key:'Enter',code:'Enter',windowsVirtualKeyCode:13,modifiers:0}
+    await host.send('Input.dispatchKeyEvent',{...enter,type:'keyDown',text:'\r',unmodifiedText:'\r'})
+    await host.send('Input.dispatchKeyEvent',{...enter,type:'keyUp'})
+    await viewer.waitFor(`${element(card+' .graph3d-name')}?.textContent.trim()==='Surface experiment'`,{label:'authorized name synchronizes to read-only follower'}).catch(async error=>{
+      const hostState=await host.evaluate(`({title:${element(titleButton)}?.textContent,input:${element(nameInput)}?.value,active:document.activeElement?.getAttribute('aria-label')})`)
+      const guestState=await viewer.evaluate(`${element(card+' .graph3d-name')}?.textContent`)
+      throw new Error(error.message+'; actual title state '+JSON.stringify({hostState,guestState}))
+    })
+    const titleDeadline=Date.now()+20000
+    let named
+    do{
+      named=(await lesson()).graphs.find(g=>g.id===id)
+      if(named?.title!=='Surface experiment')await sleep(100)
+    }while(named?.title!=='Surface experiment'&&Date.now()<titleDeadline)
+    report.check('host-only title edit syncs durably without changing the graph or its surface attachment',
+      forbidden&&named?.title==='Surface experiment'&&named.meta.revision===priorScene.meta.revision+1&&
+      JSON.stringify(named.definition)===JSON.stringify(priorScene.definition)&&JSON.stringify(named.placement)===JSON.stringify(priorScene.placement)&&
+      (await lesson()).graph_annotations.some(entry=>entry.id===mark.id&&entry.surfaceId===mark.surfaceId&&JSON.stringify(entry.points)===JSON.stringify(mark.points)))
+  } finally {
+    for(const off of subscriptions)off()
+    await host.send('Network.disable')
+    await viewer.send('Network.disable')
+    await setMotion(host,'no-preference')
+    await setMotion(viewer,'no-preference')
+  }
+}
+
 export async function runSceneAnnotationSuite({ stack, report, teacherToken, studentToken, studentId }) {
   const room = await apiRequest(stack.apiUrl, 'POST', '/rooms', { token: teacherToken, body: { name: '3D annotation acceptance' } })
   const invite = await apiRequest(stack.apiUrl, 'POST', `/rooms/${room.id}/invitations`, { token: teacherToken, body: {} })
@@ -517,13 +780,101 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await paintEvidence(host, report, screen, 'm8-c3-2-view-mark.png')
     report.check('confirmed 3D screen marks synchronize to a second browser', true)
 
-    await button(host, 'Top view', card)
-    await clickCardMenu(host, 'View properties')
-    await button(host, 'Switch to orthographic', '.workspace-object-properties')
-    await host.waitFor(`${element(card)}?.dataset.graph3dProjection === 'orthographic'`, { label: 'orthographic surface picking' })
-    await mode(host, 'Attach to surface', 'Pen')
-    await drag(host, 0.48, 0.58, 0.56, 0.62)
-    await viewer.waitFor(path(surface), { label: 'authoritative surface pen stroke' })
+    // A rapid projection toggle must be composed with the named view target,
+    // not the currently interpolated pose. Observe only this synthetic graph's
+    // canonical camera and annotation receipts; never log auth or raw frames.
+    const cameraFrames = []
+    const surfaceReceipts = []
+    const offCamera = viewer.connection.on(message => {
+      if (message.sessionId !== viewer.sessionId || message.method !== 'Network.webSocketFrameReceived') return
+      let event
+      try { event = JSON.parse(message.params.response.payloadData) } catch { return }
+      if (event.roomId !== room.room_code) return
+      if (event.type === 'GRAPH_CAMERA_CHANGED' && event.payload.graphId === id &&
+        Number.isInteger(event.payload.presentationRevision)) {
+        cameraFrames.push(event.payload.camera)
+      }
+      const mark = event.payload?.annotation
+      if (event.type === 'GRAPH_ANNOTATION_ADDED' && mark?.graphId === id && mark.coordinateSpace === 'scene-surface') {
+        surfaceReceipts.push(mark.id)
+      }
+    })
+    const cameraValue = pose => JSON.stringify([pose.position, pose.target, pose.up, pose.projection, pose.fov])
+    const axisByView = { top: [0, 0, 1], front: [0, -1, 0], side: [1, 0, 0], isometric: [1, -1, 1] }
+    async function verifyProjection(view, projection, frameStart, label, evidence = {}) {
+      const pose = await host.waitFor(`(() => {
+        const pose = JSON.parse(document.querySelector('.graph3d-canvas')?.dataset.cameraPose || 'null')
+        return pose?.projection === ${JSON.stringify(projection)} && pose
+      })()`, { label: 'actual rendered ' + projection + ' camera' })
+      const vector = pose.position.map((value, axis) => value - pose.target[axis])
+      const axis = axisByView[view]
+      const cosine = vector.reduce((sum, value, idx) => sum + value * axis[idx], 0) /
+        (Math.hypot(...vector) * Math.hypot(...axis))
+      const named = await host.evaluate(`${element(card)}?.dataset.graph3dView`)
+      const expected = cameraValue(pose)
+      const deadline = Date.now() + 8000
+      while (!cameraFrames.slice(frameStart).some(value => cameraValue(value) === expected) && Date.now() < deadline) await sleep(40)
+      const confirmed = cameraFrames.slice(frameStart).some(value => cameraValue(value) === expected)
+      await viewer.waitFor(`(() => {
+        const actual = JSON.parse(document.querySelector('.graph3d-canvas')?.dataset.cameraPose || 'null')
+        return actual && JSON.stringify([actual.position,actual.target,actual.up,actual.projection,actual.fov]) === ${JSON.stringify(expected)}
+      })()`, { label: 'follower draws the exact requested camera' })
+      report.check(label, cosine > .999 && named === view && confirmed,
+        JSON.stringify({ ...evidence, pose, view: named, cameraAxisCosine: cosine, canonicalReceipt: confirmed }))
+    }
+    async function rapidSwitch(view, projection, reduced = false) {
+      if (!(await host.evaluate(`Boolean(document.querySelector('button[aria-label="Switch to ${projection}"]'))`))) {
+        await clickCardMenu(host, 'View properties')
+      }
+      const selector = 'button[aria-label="Switch to ' + projection + '"]'
+      await host.waitFor(`Boolean(${element(selector)})`, { label: 'projection control' })
+      const frameStart = cameraFrames.length
+      // Both real controls run in the same browser task: no animation frame
+      // can complete between the commands, on either a fast or a slow runner.
+      const rapid = await host.evaluate(`(() => {
+        const canvas = document.querySelector('.graph3d-canvas')
+        const start = performance.now(), before = canvas.dataset.cameraPose
+        document.querySelector('[data-graph3d-card] button[aria-label="${view[0].toUpperCase() + view.slice(1)} view"]').click()
+        ${element(selector)}.click()
+        return { elapsed: performance.now() - start, before, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }
+      })()`)
+      await verifyProjection(view, projection, frameStart,
+        (reduced ? 'reduced-motion' : 'rapid') + ' ' + view + ' then ' + projection + ' keeps the chosen axis and canonical follower pose',
+        { rapid })
+      if (rapid.reduced !== reduced) throw new Error('the requested motion preference was not applied')
+    }
+    try {
+      await viewer.send('Network.enable')
+      await host.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      await viewer.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      // Keep the actual hosted sequence as well as the deterministic rapid pair.
+      const started = cameraFrames.length
+      await button(host, 'Top view', card)
+      await clickCardMenu(host, 'View properties')
+      await button(host, 'Switch to orthographic', '.workspace-object-properties')
+      await verifyProjection('top', 'orthographic', started, 'Top view followed by projection retains the actual classroom pose')
+      await rapidSwitch('front', 'perspective')
+      await host.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+      await viewer.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+      await rapidSwitch('side', 'orthographic', true)
+      await host.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      await viewer.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      await rapidSwitch('isometric', 'perspective')
+      await rapidSwitch('top', 'orthographic')
+      await mode(host, 'Attach to surface', 'Pen')
+      // The original real gesture stays unchanged and must receive the exact
+      // authoritative surface mark, not a preview or a view-space substitute.
+      await drag(host, 0.48, 0.58, 0.56, 0.62)
+      await viewer.waitFor(path(surface), { label: 'authoritative surface pen stroke' })
+      const markId = await markAttribute(host, surface + '[data-kind="pen"]', 'sceneAnnotation', 'the host receives the committed surface stroke')
+      const peerId = await markAttribute(viewer, surface + '[data-kind="pen"]', 'sceneAnnotation', 'the follower receives the committed surface stroke')
+      report.check('the rapid camera commands preserve authoritative surface ink',
+        markId === peerId && surfaceReceipts.filter(value => value === markId).length === 1,
+        JSON.stringify({ sameMark: markId === peerId, authoritativeReceipts: surfaceReceipts.length }))
+    } finally {
+      offCamera()
+      await viewer.send('Network.disable')
+    }
     const screenBefore = await host.evaluate(path(screen))
     const surfaceBefore = await host.evaluate(path(surface))
     await mode(host, 'Navigate')
@@ -875,8 +1226,93 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     }).then(async (response) => response.ok && !(await response.json()).graph_annotations.some((mark) => mark.graphId === ${JSON.stringify(id)}))`,
     { label: 'stored marks are removed with their scene', timeoutMs: 20_000 })
     report.check('deleting the scene removes its saved 3D annotations', true)
+    await checkPresetGestureRace(host, viewer, report, room, stack, teacherToken)
   } finally {
     await viewer?.close()
     await host?.close()
+  }
+  await check2DPreviewRetraction({stack,report,teacherToken,studentToken,studentId})
+}
+
+/** Real 2D counterpart to the R12 interrupted-preview receipt: the shared
+ * canonical Fit is already revision 1. Zoom followed by Fit emits a different
+ * ephemeral view and a real same-revision authoritative retraction. Both
+ * browsers must redraw the exact original plot, not remain on the preview. */
+export async function check2DPreviewRetraction({stack,report,teacherToken,studentToken,studentId}){
+  const request=(method,path,token,body)=>apiRequest(stack.apiUrl,method,path,{token,body})
+  const room=await request('POST','/rooms',teacherToken,{name:'Canonical 2D view receipt',subject:'Mathematics'})
+  const invite=await request('POST','/rooms/'+room.id+'/invitations',teacherToken,{})
+  await request('POST','/rooms/join',studentToken,{token:invite.token})
+  await request('POST','/rooms/'+room.id+'/members/'+studentId+'/admit',teacherToken,{})
+  const spec=createGraphSpec({curves:[createCurve(0,'x^2-3')],placement:{x:100,y:80,width:600,height:420,zIndex:10},view:{rangeMode:'auto'}})
+  const lessonPath='/rooms/'+room.id+'/lesson'
+  await request('PUT',lessonPath,teacherToken,{schema_version:3,base_revision:0,elements:[],equations:[],graphs:[spec],graph_annotations:[]})
+  let host,viewer
+  const off=[]
+  const received=[],sent=[]
+  const graph='[data-graph-id]',svg='.graph-canvas-svg'
+  const geometry=`JSON.stringify((svg=>({ticks:[...svg.querySelectorAll('text')].map(t=>[t.textContent,t.getAttribute('x'),t.getAttribute('y')]),paths:[...svg.querySelectorAll('path')].slice(0,5).map(t=>t.getAttribute('d'))}))(document.querySelector('.graph-canvas-svg')))`
+  async function poll(fn,ms=10000){
+    const until=Date.now()+ms
+    do{const result=fn();if(result)return result;await sleep(25)}while(Date.now()<until)
+    throw new Error('missing real graph presentation receipt')
+  }
+  try{
+    host=await openRoom(stack,teacherToken,room.room_code)
+    viewer=await openRoom(stack,studentToken,room.room_code)
+    for(const page of [host,viewer]){
+      await page.waitFor(`Boolean(${element(svg)})`,{label:'2D graph actual mounted plot'})
+      await page.send('Network.enable')
+      off.push(page.connection.on(message=>{
+        if(message.sessionId!==page.sessionId||!['Network.webSocketFrameSent','Network.webSocketFrameReceived'].includes(message.method))return
+        let f;try{f=JSON.parse(message.params.response.payloadData)}catch{return}
+        if(f.roomId!==room.room_code)return
+        const item={type:f.type,payload:f.payload?.graphId===spec.id?f.payload:undefined}
+        if(page===host&&message.method==='Network.webSocketFrameSent')sent.push(item)
+        if(page===viewer&&message.method==='Network.webSocketFrameReceived')received.push(item)
+      }))
+    }
+    const privateFit=await viewer.evaluate(`!document.querySelector('[data-graph-id] button[aria-label="Fit graph to its curves"]:not([disabled])')`)
+    await host.send('Page.bringToFront')
+    await button(host,'Fit graph to its curves',graph)
+    const initial=await poll(()=>received.findLast(f=>f.type==='GRAPH_VIEW_CHANGED'&&f.payload?.presentationRevision>=1))
+    const rev=initial.payload.presentationRevision
+    await host.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+    const initialHost=await host.evaluate(geometry)
+    await viewer.waitFor(`${geometry} === ${JSON.stringify(initialHost)}`,{label:'guest draws canonical fitted 2D graph'})
+    // Wait for the initial legitimate Fit's durable presentation before
+    // comparing the later no-op; an asynchronous first save is not a phantom
+    // write from the interrupted preview.
+    const savedUntil=Date.now()+20000
+    let before
+    do{
+      before=await request('GET',lessonPath,teacherToken)
+      if(before.graphs.find(g=>g.id===spec.id)?.presentationRevision===rev)break
+      await sleep(100)
+    }while(Date.now()<savedUntil)
+    if(before.graphs.find(g=>g.id===spec.id)?.presentationRevision!==rev)throw new Error('initial canonical Fit did not reach the disposable lesson')
+    const at=sent.length,start=received.length
+    await host.evaluate(`(() => {
+      const card=document.querySelector('[data-graph-id]')
+      card.querySelector('button[aria-label="Zoom in"]').click()
+      card.querySelector('button[aria-label="Fit graph to its curves"]').click()
+    })()`)
+    const settled=await poll(()=>received.slice(start).find(f=>f.type==='GRAPH_VIEW_CHANGED'&&f.payload))
+    const preview=received.slice(start).find(f=>f.type==='GRAPH_VIEW_PREVIEW'&&f.payload)
+    await host.waitFor(`${geometry}===${JSON.stringify(initialHost)}`,{label:'teacher actual ticks and curve return to the fitted view'})
+    await viewer.waitFor(`${geometry}===${JSON.stringify(initialHost)}`,{label:'follower returns to exact fitted ticks and curve after authoritative same-revision retraction'})
+    const final=await request('GET',lessonPath,teacherToken)
+    const relevant=sent.slice(at)
+    report.check('a read-only 2D follower retracts a different real preview on the exact same canonical revision without a durable graph mutation',
+      privateFit&&preview?.payload.presentationBase===rev&&JSON.stringify(preview.payload.view)!==JSON.stringify(initial.payload.view)&&
+      settled.payload.presentationRevision===rev&&isDeepStrictEqual(settled.payload.view,initial.payload.view)&&
+      relevant.filter(f=>f.type==='GRAPH_VIEW_PUSH').length===2&&
+      !relevant.some(f=>['GRAPH_UPDATED','GRAPH_ANNOTATION_COMMAND','GRAPH_ANNOTATION_ADDED'].includes(f.type))&&
+      isDeepStrictEqual(final.graphs,before.graphs)&&isDeepStrictEqual(final.graph_annotations,before.graph_annotations),
+      JSON.stringify({presentationRevision:rev,previewBase:preview?.payload.presentationBase,events:relevant.filter(f=>f.type.startsWith('GRAPH_')).map(f=>f.type),drawn:true}))
+  } finally {
+    for(const unsubscribe of off)unsubscribe()
+    if(host)await host.close()
+    if(viewer)await viewer.close()
   }
 }

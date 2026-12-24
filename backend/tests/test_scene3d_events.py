@@ -809,3 +809,31 @@ def test_inspection_is_host_only_and_transient_on_both_graph_kinds(client: TestC
             saved_graph=next(item for item in snapshot["graphs"] if item["id"]==spec["id"])
             assert saved_graph["meta"]["revision"]==1
             assert "presentationRevision" not in saved_graph
+
+def test_title_updates_use_the_existing_authority_revision_and_reconnect_path(client: TestClient) -> None:
+    host, room, guest = _setup(client)
+    code = room["room_code"]
+    with _pair(client, code, host["access_token"], guest["access_token"]) as (h, g):
+        created = _create(h, g, code, scene_spec())
+        assert "title" not in created
+        candidate = {**created, "title": "Bowl <class>"}
+        g.send_json({"type":"GRAPH_UPDATED","roomId":code,"payload":{"graph":candidate,"baseRevision":1}})
+        assert _receive_until_type(g,"ERROR")["payload"]["code"] == "FORBIDDEN_WRITE"
+        named = _update(h, g, code, candidate, 1)
+        assert named["title"] == "Bowl <class>" and named["meta"]["revision"] == 2
+        assert named["definition"] == created["definition"] and named["placement"] == created["placement"]
+        h.send_json({"type":"GRAPH_UPDATED","roomId":code,"payload":{"graph":{**candidate,"title":"stale"},"baseRevision":1}})
+        assert _receive_until_type(h,"ERROR")["payload"]["code"] == "STALE_GRAPH"
+        _grant_write(client, code, host["access_token"], guest["user"]["id"])
+        writer = _update(g, h, code, {**named,"title":"  Writer's paraboloid  "}, 2)
+        assert writer["title"] == "Writer's paraboloid" and writer["meta"]["revision"] == 3
+        assert writer["meta"]["updatedBy"] == guest["user"]["id"]
+        assert writer["definition"] == created["definition"] and writer["placement"] == created["placement"]
+    with room_socket(client, code, guest["access_token"]) as g:
+        snapshot = _receive_until_type(g,"BOARD_SNAPSHOT")["payload"]
+        persisted = next(item for item in snapshot["graphs"] if item["id"] == created["id"])
+        assert persisted["title"] == "Writer's paraboloid" and persisted["meta"]["revision"] == 3
+    with _pair(client, code, host["access_token"], guest["access_token"]) as (h, g):
+        reset = _update(h, g, code, {**persisted,"title":"   "}, 3)
+        assert "title" not in reset and reset["meta"]["revision"] == 4
+        assert reset["definition"] == created["definition"] and reset["placement"] == created["placement"]

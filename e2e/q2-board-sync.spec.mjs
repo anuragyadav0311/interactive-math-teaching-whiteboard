@@ -778,6 +778,15 @@ const S1_WS_HOOK = `(() => {
       this.send = (data) => {
         try {
           const frame = JSON.parse(data)
+          if(frame?.type==='AUTH'){
+            const delay=Number(window.sessionStorage.getItem('inkplot-e2e-delay-next-auth')||0)
+            if(delay>0&&delay<=5000){
+              window.sessionStorage.removeItem('inkplot-e2e-delay-next-auth')
+              window.__frames.push({dir:'test',type:'AUTH_DELAYED',delay})
+              setTimeout(()=>{if(this.readyState===Native.OPEN)originalSend(data)},delay)
+              return
+            }
+          }
           if (frame && ['BOARD_UPDATE', 'BOARD_ACK', 'BOARD_CLEAR'].includes(frame.type)) {
             window.__frames.push({ dir: 'out', type: frame.type, payload: frame.payload })
           }
@@ -1411,11 +1420,34 @@ export async function runM8S1TransformsSuite({ stack, report }) {
       { timeoutMs: 15_000, label: 'the writer to be re-granted' },
     )
 
-    // ---------------- 15. reload: late joiner gets the accepted board, deleted stays deleted
+    // ---------------- 15. reload: late joiner gets the accepted board, deleted stays deleted.
+    // BOARD_READY is only a mounted canvas/toolbar, not authentication or
+    // completion of the server's joining FIFO. Reproduce that distinction with
+    // a bounded, one-use test-only AUTH pause. The old fixed 800ms wait failed
+    // here with 0 vs 7 elements; the authentic final receipt restored exact
+    // geometry. Keep exactly the same four-client equality criterion.
+    await writer.evaluate("window.sessionStorage.setItem('inkplot-e2e-delay-next-auth','2400')")
     await writer.navigate(`${stack.webUrl}/classroom/${room.room_code}`)
     await writer.evaluate(PAGE_HELPERS + TOOL_HELPERS + S1_SCENE_HELPERS)
-    await writer.waitFor(BOARD_READY, { label: 'the reloaded writer board' })
-    await s1Sleep(800)
+    await writer.waitFor(BOARD_READY,{label:'the mounted reloaded writer board'})
+    await writer.waitFor(`window.__frames.some(f=>f.dir==='test' && f.type==='AUTH_DELAYED')`,{
+      timeoutMs:15000,label:'the one-use delayed AUTH fixture'})
+    await writer.waitFor(`(() => {
+      const frames=window.__frames
+      const snapshot=frames.findIndex(f=>f.dir==='in' && f.type==='BOARD_SNAPSHOT' && Array.isArray(f.payload?.elements))
+      const receipt=frames.findIndex(f=>f.dir==='in' && f.type==='USER_PRESENCE' && !!f.payload?.joinReady)
+      return snapshot>=0 && receipt>snapshot
+    })()`,{timeoutMs:15000,label:'authenticated writer snapshot and final join receipt'})
+    const readiness=await writer.evaluate(`(() => {
+      const frames=window.__frames
+      const snapshot=frames.findIndex(f=>f.dir==='in' && f.type==='BOARD_SNAPSHOT')
+      const receipt=frames.findIndex(f=>f.dir==='in' && f.type==='USER_PRESENCE' && !!f.payload?.joinReady)
+      return {snapshot,receipt,elementCount:frames[snapshot]?.payload?.elements?.length,
+        delays:frames.filter(f=>f.dir==='test'&&f.type==='AUTH_DELAYED'&&f.delay===2400).length,
+        earlyWrites:frames.slice(0,receipt).filter(f=>f.dir==='out'&&f.type==='BOARD_UPDATE').length}
+    })()`)
+    report.check('delayed writer joins after authenticated snapshot without premature board mutation',
+      readiness.delays===1&&readiness.snapshot>=0&&readiness.receipt>readiness.snapshot&&readiness.earlyWrites===0,JSON.stringify(readiness))
     await s1AssertConverged(report, [host, writer, viewer, writerTab2], 'reloaded writer receives the accepted board')
 
     // ---------------- 16. clear board is host-only, complete and acknowledged

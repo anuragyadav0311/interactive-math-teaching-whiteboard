@@ -156,3 +156,27 @@ def test_waiting_student_cannot_emit_a_cursor(client: TestClient) -> None:
         reply = receive_json_within(waiting_ws)
         assert reply["type"] == "ERROR"
         assert reply["payload"]["code"] == "WAITING_ADMISSION"
+
+
+def test_eraser_signal_requires_live_permission_and_never_replaces_named_cursor(client: TestClient, monkeypatch: MonkeyPatch) -> None:
+    owner, room, student = _setup_room(client,label="eraser")
+    code = room["room_code"]
+    token = owner["access_token"]
+    ticks = iter(range(100,200))
+    monkeypatch.setattr("app.websocket.router._cursor_monotonic",lambda: next(ticks))
+    with room_socket(client,code,token) as ow:
+        _receive_until_type(ow,"BOARD_SNAPSHOT")
+        with room_socket(client,code,student["access_token"]) as sw:
+            _receive_until_type(sw,"BOARD_SNAPSHOT")
+            def cursor(value):
+                sw.send_json({"type":"CURSOR_MOVE","roomId":code,"payload":{"x":1,"y":2,"erasing":value}})
+                return _receive_until_type(ow,CURSOR_UPDATE)["payload"]
+            assert cursor(True).get("erasing") is None
+            permission = f"/rooms/{code}/members/{student['user']['id']}/permissions"
+            assert client.patch(permission,json={"can_highlight":True},headers=auth_headers(token)).status_code==200
+            assert cursor(True)["erasing"] is True
+            assert cursor("true").get("erasing") is None
+            assert cursor(False).get("erasing") is None
+            assert client.patch(permission,json={"can_highlight":False,"can_write":False},headers=auth_headers(token)).status_code==200
+            denied=cursor(True)
+            assert denied.get("erasing") is None and denied["userId"]==student["user"]["id"]

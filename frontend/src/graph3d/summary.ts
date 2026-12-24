@@ -9,6 +9,7 @@
 import type { Scene3DSpec } from './spec.ts'
 
 export function summariseScene(spec: Scene3DSpec): string {
+  if (spec.title?.trim()) return spec.title.trim()
   const counts = new Map<string, number>()
   for (const object of spec.definition.objects) {
     counts.set(object.kind, (counts.get(object.kind) ?? 0) + 1)

@@ -10,11 +10,12 @@ import { compositeEquations } from './equationRaster.ts'
 import { compositeGraphs, unsupportedGraphs } from './graphRaster.ts'
 import { boardStrokeFromElement } from '../graph/boardStrokes.ts'
 import { intersect, nativeBounds, planExportContent, type SceneRect } from './exportContent.ts'
-import { compositeScenes3D } from './scene3dRaster.ts'
+import { compositeScenes3D, sceneSupplement, type SupplementPlacement } from './scene3dRaster.ts'
 import {
   computeExportLayout,
   DEFAULT_MAX_RASTER_AREA,
   DEFAULT_MAX_RASTER_EDGE,
+  DEFAULT_MAX_PAGES,
   pagePlacement,
   pageTextLayout,
   PX_PER_PT,
@@ -175,13 +176,14 @@ function pageTexts(
     exportCount: number
     boardPage: number
     liveBoard?: boolean
+    figureLinks?: string[]
   },
 ): PdfTextLine[] {
   const text = pageTextLayout(layout.pageHeightPx)
   const toPt = (px: number) => px / PX_PER_PT
   const baseline = (fromTop: number) => toPt(layout.pageHeightPx - fromTop)
 
-  return [
+  const base: PdfTextLine[] = [
     {
       text: 'InkPlot  ·  ' + truncate(meta.title, 54),
       x: toPt(text.title.x),
@@ -207,6 +209,27 @@ function pageTexts(
       grey: 0.35,
     },
   ]
+  if (meta.figureLinks?.length) {
+    // The board tile never loses pixels to an overlay. The page navigation and
+    // extractable figure references use the already reserved footer margin.
+    // Keep the page number separate on the right, and wrap whole entries.
+    const pageNumber = base[2]
+    pageNumber.x = toPt(layout.pageWidthPx - PAGE_MARGIN_X_PX - 215)
+    pageNumber.size = toPt(13)
+    const limit = Math.floor((layout.pageWidthPx - 2 * PAGE_MARGIN_X_PX - 230) / 7)
+    const rows: string[] = []
+    let line = '3D: '
+    for (const link of meta.figureLinks) {
+      const addition = (line.endsWith(': ') || !line ? '' : '  |  ') + link
+      if (line.length + addition.length > limit) { rows.push(line);line = link }
+      else line += addition
+    }
+    if (line) rows.push(line)
+    const visible = rows.length > 3 ? [...rows.slice(0,2),'More: see numbered plot and detail labels.'] : rows
+    visible.forEach((row,i) => base.push({text:row,x:toPt(PAGE_MARGIN_X_PX),
+      y:baseline(layout.pageHeightPx - 34 + i * 11),size:toPt(11),grey:.3}))
+  }
+  return base
 }
 
 /**
@@ -215,7 +238,7 @@ function pageTexts(
  * Throws `LessonExportError` with a code the UI can turn into a specific
  * message; nothing is claimed as exported unless every page encoded.
  */
-type ExportGeometry = Pick<LessonExportInput, 'elements' | 'equations' | 'graphs' | 'scope' | 'viewport' | 'sceneCameras'>
+type ExportGeometry = Pick<LessonExportInput, 'elements' | 'equations' | 'graphs' | 'scope' | 'viewport' | 'sceneCameras' | 'sceneViewportAspects'>
 
 export interface ExportTarget {
   target: SceneRect
@@ -239,7 +262,159 @@ export function resolveExportTarget(input: ExportGeometry): ExportTarget {
     }
     target = visible
   }
-  return { target, layout: computeExportLayout({ boardWidth: target.width, boardHeight: target.height }), content }
+  const layout = computeExportLayout({ boardWidth: target.width, boardHeight: target.height })
+  // If a wide board has to tile, a crop can separate even adjacent plot/detail
+  // rectangles. Preserve the existing native tile geometry and add explicit
+  // board-page links to both figure labels and the affected PDF page footers.
+  if (layout.pageCount > 1) {
+    if (input.scope !== 'view') keepGeneratedDetailsInsideTiles(input, content, target, layout)
+    for (const { graph, bounds: plot } of content.graphs) {
+      const details = content.supplements.get(graph.id)
+      if (!details) continue
+      const p = figureBoardPages(layout, target, scenePlotWithHeader(plot,details))
+      const d = figureBoardPages(layout, target, {minX:details.x,minY:details.y,width:details.width,height:details.height})
+      if (p.length && d.length && (p.length > 1 || d.length > 1 || p[0] !== d[0])) {
+        details.plotPages = compactPageRanges(p)
+        details.detailsPages = compactPageRanges(d)
+      }
+    }
+  }
+  return { target, layout, content }
+}
+
+function scenePlotWithHeader(plot:SceneRect, detail?:SupplementPlacement):SceneRect {
+  const y=detail?.integrated?Math.min(plot.minY,detail.headerY??plot.minY-(detail.headerHeight??0)):plot.minY
+  return { ...plot,minY:y,height:plot.minY+plot.height-y }
+}
+
+/** Move only export-generated details, never source objects, into a clear
+ * complete tile wherever possible. Native target/scale/page-range stay exact.
+ * If a plot itself crosses tiles, the details can still sit next to its edge
+ * while aligning to one of the physical pages. Truly enclosed continuations
+ * remain detached and keep their matching thumbnail. */
+function keepGeneratedDetailsInsideTiles(input: ExportGeometry, content: ExportTarget['content'],
+  target: SceneRect, layout: ExportLayout): void {
+  const native = input.elements.filter(element=>!element.isDeleted).flatMap(element=>{
+    const rect=nativeBounds([element]);return rect?[rect]:[]
+  })
+  const originals=[...native,...content.equations.map(e=>e.bounds),...content.graphs.map(g=>g.bounds),
+    ...[...content.graphLegends.values()].map(s=>({minX:s.x,minY:s.y,width:s.width,height:s.height}))]
+  const gap=12,originalBottom=Math.max(...originals.map(r=>r.minY+r.height))
+  const asRect=(s:{x:number;y:number;width:number;height:number}):SceneRect=>({minX:s.x,minY:s.y,width:s.width,height:s.height})
+  const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
+  for(const {graph,bounds:plot} of content.graphs){
+    const detail=content.supplements.get(graph.id)
+    if(!detail||!isScene3DSpec(graph))continue
+    const header=detail.integrated&&detail.headerHeight?{...plot,minY:detail.headerY??plot.minY-detail.headerHeight,height:detail.headerHeight}:undefined
+    const detailPages=figureBoardPages(layout,target,asRect(detail))
+    const headerPages=header?figureBoardPages(layout,target,header):[]
+    if(detailPages.length<=1 && (!header||(headerPages.length===1&&headerPages[0]===detailPages[0])))continue
+    const blocked=[...originals,...[...content.supplements].filter(([id])=>id!==graph.id).map(([,s])=>asRect(s)),
+      ...content.graphs.filter(item=>item.graph.id!==graph.id).flatMap(item=>{
+        const s=content.supplements.get(item.graph.id)
+        return s?.integrated&&s.headerHeight?[{...item.bounds,minY:s.headerY??item.bounds.minY-s.headerHeight,height:s.headerHeight}]:[]
+      })]
+    const clear = (r:SceneRect) => blocked.every(b=>!intersect(r,{minX:b.minX-gap,minY:b.minY-gap,width:b.width+2*gap,height:b.height+2*gap}))
+    const candidates:{rect:SceneRect;score:number}[]=[]
+    for(let i=0;i<layout.pageCount;i++){
+      const {source}=pagePlacement(layout,i),left=target.minX+source.x/layout.scale+1,top=target.minY+source.y/layout.scale+1
+      const right=left+source.width/layout.scale-2,bottom=top+source.height/layout.scale-2
+      for(const width of new Set([detail.width,Math.min(detail.width,right-left),Math.min(detail.width,Math.max(220,detail.width*.75)),220])){
+        if(width<220||width>right-left)continue
+        // A split footer can no longer be one complete attached card on
+        // this sheet. Any relocation is a complete labelled continuation,
+        // never disconnected mathematical text. Its matching thumbnail is
+        // included in the height and collision checks.
+        const height=sceneSupplement(graph,width,input.sceneCameras?.[graph.id],true).height
+        if(height>bottom-top)continue
+        const x=clamp(plot.minX,left,right-width),y=clamp(plot.minY,top,bottom-height)
+        const positions=[
+          {minX:x,minY:plot.minY+plot.height+gap},{minX:x,minY:plot.minY-gap-height},
+          {minX:plot.minX+plot.width+gap,minY:y},{minX:plot.minX-gap-width,minY:y},
+        ]
+        for(const position of positions){
+          const rect={...position,width,height}
+          if(rect.minX<left||rect.minY<top||rect.minX+width>right||rect.minY+height>bottom||!clear(rect))continue
+          const dx=Math.max(plot.minX-rect.minX-width,rect.minX-plot.minX-plot.width,0)
+          const dy=Math.max(plot.minY-rect.minY-height,rect.minY-plot.minY-plot.height,0)
+          // Adjacent means that the details and figure share an edge direction
+          // with real overlap, not merely two diagonally close corners.
+          if(Math.hypot(dx,dy)>gap+.01 || (dx>0&&dy>0))continue
+          candidates.push({rect,score:Math.hypot(rect.minX-detail.x,rect.minY-detail.y)+(detail.width-width)*2})
+        }
+      }
+    }
+    const best=candidates.sort((a,b)=>a.score-b.score)[0]?.rect
+    if(best){Object.assign(detail,{x:best.minX,y:best.minY,width:best.width,height:best.height,detached:true});delete detail.integrated;delete detail.headerHeight;delete detail.headerY;continue}
+    // No clear complete adjacent tile. Reserve a separately labelled, full
+    // matching-scene continuation after the actual board, first reusing
+    // available whitespace in its existing tiles. Only the generated caption
+    // can move; no original object or native pixel scale is changed.
+    const findContinuation=():SceneRect|undefined=>{
+      for(let i=0;i<layout.pageCount;i++){
+        const {source}=pagePlacement(layout,i),left=target.minX+source.x/layout.scale+gap,top=target.minY+source.y/layout.scale+gap
+        const right=left+source.width/layout.scale-2*gap,bottom=top+source.height/layout.scale-2*gap
+        const firstY=Math.max(top,originalBottom+40)
+        if(firstY>=bottom)continue
+        const generated=blocked.filter(r=>r.minY+r.height>firstY-gap&&r.minY<bottom+gap)
+        for(const width of new Set([Math.min(detail.width,right-left),Math.min(900,right-left),right-left])){
+          if(width<220)continue
+          const height=sceneSupplement(graph,width,input.sceneCameras?.[graph.id],true).height
+          if(firstY+height>bottom)continue
+          const xs=[left,right-width,clamp(detail.x,left,right-width),...generated.flatMap(r=>[r.minX+r.width+gap,r.minX-width-gap])]
+          const ys=[firstY,...generated.map(r=>r.minY+r.height+gap).filter(y=>y>=firstY)].sort((a,b)=>a-b)
+          for(const minY of ys)for(const minX of xs){
+            const rect={minX,minY,width,height}
+            if(minX>=left&&minX+width<=right&&minY+height<=bottom&&clear(rect))return rect
+          }
+        }
+      }
+    }
+    let continuation=findContinuation()
+    if(!continuation){
+      // An additional export-only row is allowed only within the same existing
+      // page/raster budget and at the exact original tiling scale. Never shrink
+      // the student's actual board or silently cut the mathematical details.
+      const rasterHeight=(layout.rows+1)*layout.boardAreaHeightPx
+      if((layout.rows+1)*layout.cols<=DEFAULT_MAX_PAGES && rasterHeight<=DEFAULT_MAX_RASTER_EDGE &&
+         rasterHeight*layout.rasterWidthPx<=DEFAULT_MAX_RASTER_AREA){
+        layout.rows+=1;layout.pageCount=layout.rows*layout.cols;layout.rasterHeightPx=rasterHeight
+        target.height=rasterHeight/layout.scale
+        continuation=findContinuation()
+      }
+    }
+    if(!continuation)throw new LessonExportError('RENDER_FAILED',
+      'A complete 3D details panel cannot fit within the PDF page limit. Export the current view or arrange the board with more space between figures.')
+    Object.assign(detail,{x:continuation.minX,y:continuation.minY,width:continuation.width,height:continuation.height,detached:true});delete detail.integrated;delete detail.headerHeight;delete detail.headerY
+  }
+}
+
+/** Exact 1-based physical board tiles intersecting a scene rectangle. */
+export function figureBoardPages(layout: ExportLayout, target: SceneRect, rect: SceneRect): number[] {
+  return Array.from({length:layout.pageCount},(_,index)=>index).filter(index=>{
+    const {source}=pagePlacement(layout,index)
+    return intersect(rect,{minX:target.minX+source.x/layout.scale,minY:target.minY+source.y/layout.scale,
+      width:source.width/layout.scale,height:source.height/layout.scale})
+  }).map(index=>index+1)
+}
+function compactPageRanges(pages: readonly number[]): string {
+  const runs: string[] = []
+  for (let i=0;i<pages.length;) {
+    const begin=pages[i],start=i
+    while(i+1<pages.length && pages[i+1]===pages[i]+1)i++
+    runs.push(i===start?String(begin):`${begin}–${pages[i]}`);i++
+  }
+  return runs.join(',')
+}
+
+export function pageFigureLinks(content: ExportTarget['content'], target: SceneRect, layout: ExportLayout, boardPage: number): string[] {
+  return content.graphs.flatMap(({graph,bounds})=>{
+    const detail=content.supplements.get(graph.id)
+    if(!detail?.plotPages||!detail.detailsPages)return []
+    const onPlot=figureBoardPages(layout,target,scenePlotWithHeader(bounds,detail)).includes(boardPage)
+    const onDetails=figureBoardPages(layout,target,{minX:detail.x,minY:detail.y,width:detail.width,height:detail.height}).includes(boardPage)
+    return onPlot||onDetails?[`F${detail.figure} plot ${detail.plotPages}; details ${detail.detailsPages}`]:[]
+  })
 }
 
 /** How many pages the board would need, for the page-range control. */
@@ -369,11 +544,13 @@ export async function exportLessonToPdf(
   let annotationsUnavailable = 0
   for (const { graph, bounds } of content.graphs) {
     const supplement = content.supplements.get(graph.id)
-    const cardSelected = selected(bounds)
+    const cardSelected = selected(scenePlotWithHeader(bounds,supplement))
     const detailsSelected = supplement && selected({
       minX: supplement.x, minY: supplement.y, width: supplement.width, height: supplement.height,
     })
-    if (!cardSelected && !detailsSelected) continue
+    const legend=content.graphLegends.get(graph.id)
+    const legendSelected=legend&&selected({minX:legend.x,minY:legend.y,width:legend.width,height:legend.height})
+    if (!cardSelected && !detailsSelected && !legendSelected) continue
     if (isScene3DSpec(graph)) {
       const result = await compositeScenes3D(sceneCanvas, [graph], toRaster, rasterScale, input.sceneCameras,
         spatial, content.supplements, input.sceneViewportAspects, dark, boardStrokes)
@@ -381,8 +558,8 @@ export async function exportLessonToPdf(
       graphsSkipped += result.failed.length
       annotationsUnavailable += result.unavailableMarks
     } else {
-      const result = await compositeGraphs(sceneCanvas, [graph], toRaster, rasterScale, flat, boardStrokes, dark)
-      graphsIncluded += result.drawn.length
+      const result = await compositeGraphs(sceneCanvas, [graph], toRaster, rasterScale, flat, boardStrokes, dark,content.graphLegends)
+      graphsIncluded += cardSelected?result.drawn.length:0
       graphsSkipped += result.failed.length
     }
   }
@@ -452,6 +629,7 @@ export async function exportLessonToPdf(
           exportCount: pageIndices.length,
           boardPage: index + 1,
           liveBoard: input.liveBoard,
+          figureLinks: pageFigureLinks(content,target,layout,index+1),
         }).map(line => dark ? {...line, grey: 1-(line.grey ?? 0)*0.6} : line),
       })
     }

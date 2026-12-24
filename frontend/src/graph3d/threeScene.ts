@@ -58,6 +58,7 @@ export class ThreeSceneRenderer {
   private disposed = false
   private marker: THREE.Mesh
   private lastRange: SceneRange3 | null = null
+  private geometryRange:SceneRange3|null=null
   private palette: Scene3DPalette = { ...SCENE3D_LIGHT_PALETTE }
   private lastFurniture: { axes: SceneAxes; range: SceneRange3 } | null = null
   /** Frames actually drawn. Exposed on the canvas so a test can prove idleness. */
@@ -112,20 +113,25 @@ export class ThreeSceneRenderer {
    * 31 078 painted pixels to 31 081, which is antialiasing noise.
    */
   private applyOrthoFrustum(camera: THREE.OrthographicCamera, state: SceneCamera): void {
-    const distance = Math.max(0.5, cameraDistance(state))
+    const distance = Math.max(.00001, cameraDistance(state))
     const halfHeight = distance * Math.tan((state.fov * Math.PI) / 360)
     const aspect = this.width / Math.max(1, this.height)
     camera.left = -halfHeight * aspect
     camera.right = halfHeight * aspect
     camera.top = halfHeight
     camera.bottom = -halfHeight
-    camera.near = 0.01
-    camera.far = distance * 100 + 1000
+    camera.near = Math.max(.000001,distance*.001)
+    camera.far = this.farPlane(distance)
     camera.updateProjectionMatrix()
   }
 
+  private farPlane(distance:number):number {
+    const r=this.lastRange
+    const extent=r?Math.hypot(r.x.max-r.x.min,r.y.max-r.y.min,r.z.max-r.z.min):0
+    return Math.max(distance*100+1000,distance+extent*2)
+  }
   private makeCamera(state: SceneCamera): THREE.PerspectiveCamera | THREE.OrthographicCamera {
-    const distance = Math.max(0.5, cameraDistance(state))
+    const distance = Math.max(.00001, cameraDistance(state))
     if (state.projection === 'orthographic') {
       const halfHeight = distance * Math.tan((state.fov * Math.PI) / 360)
       const aspect = this.width / Math.max(1, this.height)
@@ -135,13 +141,13 @@ export class ThreeSceneRenderer {
         halfHeight,
         -halfHeight,
         0.01,
-        distance * 100 + 1000,
+        this.farPlane(distance),
       )
       this.applyPose(camera, state)
       this.applyOrthoFrustum(camera, state)
       return camera
     }
-    const camera = new THREE.PerspectiveCamera(state.fov, this.width / Math.max(1, this.height), 0.01, distance * 100 + 1000)
+    const camera = new THREE.PerspectiveCamera(state.fov, this.width / Math.max(1, this.height), Math.max(.000001,distance*.001), this.farPlane(distance))
     this.applyPose(camera, state)
     return camera
   }
@@ -168,8 +174,11 @@ export class ThreeSceneRenderer {
       // fov and aspect are unchanged and distance alone does the work.
       if (this.camera instanceof THREE.OrthographicCamera) {
         this.applyOrthoFrustum(this.camera, state)
-      } else if (fovChanged) {
-        this.camera.fov = state.fov
+      } else {
+        const distance=Math.max(.00001,cameraDistance(state))
+        if(fovChanged)this.camera.fov=state.fov
+        this.camera.near=Math.max(.000001,distance*.001)
+        this.camera.far=this.farPlane(distance)
         this.camera.updateProjectionMatrix()
       }
     }
@@ -208,7 +217,7 @@ export class ThreeSceneRenderer {
       this.resetCamera()
       return
     }
-    this.setCamera(fitToRange(this.lastRange, this.cameraState))
+    this.setCamera(fitToRange(this.geometryRange??this.lastRange,this.cameraState,this.width/Math.max(1,this.height)))
   }
 
   setNamedView(view: NamedView): void {
@@ -238,6 +247,28 @@ export class ThreeSceneRenderer {
 
   setScene(scene: RenderScene): void {
     this.lastRange = scene.range
+    // Bound actual rendered geometry, not the much larger declared sampling box.
+    const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity]
+    const {x:rx,y:ry,z:rz}=scene.range
+    const include=(x:number,y:number,z:number)=>{
+      if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))return
+      x=Math.max(rx.min,Math.min(rx.max,x));y=Math.max(ry.min,Math.min(ry.max,y));z=Math.max(rz.min,Math.min(rz.max,z))
+      min[0]=Math.min(min[0],x);max[0]=Math.max(max[0],x)
+      min[1]=Math.min(min[1],y);max[1]=Math.max(max[1],y)
+      min[2]=Math.min(min[2],z);max[2]=Math.max(max[2],z)
+    }
+    const triple=(p:Float32Array,i:number)=>include(p[i],p[i+1],p[i+2])
+    for(const object of scene.objects){
+      if(object.kind==='point')include(object.position.x,object.position.y,object.position.z)
+      else if(object.kind==='curve')for(const run of object.runs)for(let i=0;i<run.length;i+=3)triple(run,i)
+      else{
+        const seen=new Uint8Array(object.positions.length/3)
+        for(const index of object.indices)if(!seen[index]){seen[index]=1;triple(object.positions,index*3)}
+      }
+    }
+    this.geometryRange=min.every(Number.isFinite)?{
+      x:{min:min[0],max:max[0]},y:{min:min[1],max:max[1]},z:{min:min[2],max:max[2]}
+    }:null
     this.lastFurniture = { axes: scene.axes, range: scene.range }
     this.clearContent()
     for (const object of scene.objects) this.addObject(object, scene.range)
@@ -671,6 +702,7 @@ export class ThreeSceneRenderer {
       // Read by the browser suite: a card that never stops drawing would be a
       // second animation loop competing with Excalidraw's.
       this.canvas.dataset.graph3dFrames = String(this.frameCount)
+      this.canvas.dataset.cameraPose=JSON.stringify(this.cameraState)
       this.onRender?.()
     })
   }

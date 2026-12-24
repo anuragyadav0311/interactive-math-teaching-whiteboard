@@ -282,6 +282,10 @@ function Graph3DEditorForm({
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!canWrite || errors.length > 0) return
+    // An untouched edit form can outlive a newer canonical graph/name. It
+    // has nothing to publish, even if its old snapshot differs from today’s
+    // graph. No speculative write or revert of somebody else’s content.
+    if (initialSpec && !draftEdited) { onCancel(); return }
     onSave({ ...draft, definition: { ...draft.definition, camera } })
   }
 

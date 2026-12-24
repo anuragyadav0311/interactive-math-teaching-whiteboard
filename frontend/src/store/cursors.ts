@@ -6,12 +6,18 @@
  * module is persisted or written to storage.
  */
 
-export interface LiveCursor {
-  userId: string
-  userName: string
-  /** Scene coordinates, so the cursor survives zoom and pan. */
+export interface CursorPointer {
   x: number
   y: number
+  graphId?: string
+  erasing?: boolean
+}
+export interface CursorTrailPoint { x: number; y: number; at: number }
+export interface LiveCursor extends CursorPointer {
+  userId: string
+  userName: string
+  /** Short, purely local trace of accepted samples during a held eraser. */
+  eraseTrail?: readonly CursorTrailPoint[]
   /** Local receive time, used only for the idle timeout. */
   updatedAt: number
 }
@@ -23,6 +29,8 @@ export const CURSOR_TTL_MS = 5_000
 
 /** Minimum gap between outbound cursor frames. */
 export const CURSOR_SEND_INTERVAL_MS = 80
+export const ERASER_TRAIL_TTL_MS = 900
+export const ERASER_TRAIL_MAX_POINTS = 12
 
 /**
  * Stable per-participant colour. Derived from the user id so every client shows
@@ -48,7 +56,24 @@ export function cursorColorFor(userId: string): string {
 }
 
 export function upsertCursor(map: CursorMap, cursor: LiveCursor): CursorMap {
-  return { ...map, [cursor.userId]: cursor }
+  const previous = map[cursor.userId]
+  if (!cursor.erasing) return { ...map, [cursor.userId]: cursor }
+  const trail = previous?.erasing && previous.graphId === cursor.graphId
+    ? (previous.eraseTrail ?? []).filter(point => cursor.updatedAt - point.at <= ERASER_TRAIL_TTL_MS)
+    : []
+  const point = { x: cursor.x, y: cursor.y, at: cursor.updatedAt }
+  return { ...map, [cursor.userId]: { ...cursor, eraseTrail: [...trail, point].slice(-ERASER_TRAIL_MAX_POINTS) } }
+}
+
+/** Permission or gesture loss retires only this transient trail, not the cursor. */
+export function clearEraserTrails(map: CursorMap, match: (userId: string) => boolean): CursorMap {
+  let next: Record<string, LiveCursor> | null = null
+  for (const cursor of Object.values(map)) {
+    if (!match(cursor.userId) || !cursor.erasing) continue
+    next ??= { ...map }
+    next[cursor.userId] = { ...cursor, erasing: false, eraseTrail: undefined }
+  }
+  return next ?? map
 }
 
 export function removeCursor(map: CursorMap, userId: string): CursorMap {
@@ -70,8 +95,9 @@ export function pruneCursors(
   ttlMs: number = CURSOR_TTL_MS,
 ): CursorMap {
   const stale = Object.values(map).filter((cursor) => now - cursor.updatedAt > ttlMs)
-  if (stale.length === 0) return map
-  const next = { ...map }
+  const clean = clearEraserTrails(map, id => now - map[id].updatedAt > ERASER_TRAIL_TTL_MS)
+  if (stale.length === 0) return clean
+  const next = { ...clean }
   for (const cursor of stale) delete next[cursor.userId]
   return next
 }

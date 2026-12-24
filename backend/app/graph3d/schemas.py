@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 SCENE3D_SCHEMA_VERSION = 1
 SCENE_3D_KIND = "scene-3d"
@@ -267,6 +267,9 @@ class Scene3DSpec(_Strict):
     id: str = Field(pattern=SCENE_ID_PATTERN)
     schemaVersion: int = SCENE3D_SCHEMA_VERSION
     kind: str
+    # Optional user-authored display name. Missing/null/blank remains the
+    # derived legacy name; it is content, not server-owned metadata.
+    title: str | None = None
     definition: SceneDefinition
     # Last deliberately presented pose, distinct from the scene author's default.
     presentationCamera: SceneCamera | None = None
@@ -274,10 +277,27 @@ class Scene3DSpec(_Strict):
     placement: ScenePlacement
     meta: SceneMeta | None = None
 
+    @field_validator("title", mode="before")
+    @classmethod
+    def validate_title(cls, raw: Any) -> str | None:
+        if raw is None:
+            return None
+        if not isinstance(raw, str) or len(raw) > 80 or any(
+            ord(ch) < 32 or 0x7F <= ord(ch) <= 0x9F
+            or 0xD800 <= ord(ch) <= 0xDFFF
+            or ord(ch) in {0x200B, 0x200E, 0x200F, 0x2028, 0x2029, 0x2060, 0xFEFF}
+            or 0x202A <= ord(ch) <= 0x202E or 0x2066 <= ord(ch) <= 0x2069
+            for ch in raw
+        ):
+            raise ValueError("Scene name must be single-line plain text of at most 80 characters.")
+        return raw.strip() or None
+
 
 def dump_spec(spec: Scene3DSpec, *, meta: dict[str, Any]) -> dict[str, Any]:
     """Canonical stored/broadcast form: the model plus server-authored metadata."""
     payload = spec.model_dump(mode="json", exclude={"meta"})
+    if payload.get("title") is None:
+        payload.pop("title", None)
     if payload.get("presentationRevision") is None:
         payload.pop("presentationRevision", None)
     if payload.get("presentationCamera") is None:

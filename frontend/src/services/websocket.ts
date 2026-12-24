@@ -1,4 +1,4 @@
-import type { ClassInspection } from '../store/classInspection.ts'
+import type { ClassInspection, ClassroomPresentation } from '../store/classInspection.ts'
 import type { ScenePointer } from '../graph3d/annotations3d.ts'
 import type { LaserGestureBatch } from '../components/Whiteboard/laserCoordinates.ts'
 import type { Scene3DSpec, SceneCamera } from '../graph3d/spec.ts'
@@ -134,6 +134,7 @@ export interface UserPresenceEvent {
     onlineUserIds: string[]
     joinReady?: {lease: string; recovery: NonNullable<BoardSnapshotEvent['payload']['recovery']>}
     refreshMembers?: boolean
+    presentation?: ClassroomPresentation
   }
 }
 
@@ -226,6 +227,8 @@ export interface CursorUpdateEvent {
     userName: string
     x: number
     y: number
+    graphId?: string
+    erasing?: boolean
   }
 }
 
@@ -486,6 +489,7 @@ export type ClassroomSocketEvent =
   | LaserPointsEvent
   | HandStateEvent
   | CursorUpdateEvent
+  | { type: 'LESSON_FILE_READY'; roomId: string; senderId: string; payload: { fileId: string } }
   | MeetingEndedEvent
   | MeetingEndingEvent
   | MeetingEndCancelledEvent
@@ -510,6 +514,8 @@ export type ClassroomSocketEvent =
       }
     }
   | { type: 'GRAPH_INSPECTION'; roomId:string; senderId:string; payload:ClassInspection }
+  | {type:'GRAPH_ANNOTATION_PREVIEW';roomId:string;senderId:string;payload:{graphId:string;preview:import('../types/graph.ts').AnyGraphAnnotation|null}}
+  | { type: 'CLASS_PRESENTATION'; roomId:string; senderId:string; payload:ClassroomPresentation }
   | GraphPlacementPreview
   | GraphViewPreviewEvent
   | GraphViewChangedEvent
@@ -849,6 +855,12 @@ export class ClassroomWebSocketClient {
     })
   }
 
+  sendAnnotationPreview(graphId:string,preview:import('../types/graph.ts').AnyAnnotationDraft|null):void {
+    this.send({type:'GRAPH_ANNOTATION_PREVIEW',roomId:this.roomCode,payload:{graphId,preview:preview?{schemaVersion:1,...preview}:null}})
+  }
+  sendClassPresentation(payload: {hideParticipantCursors:boolean} | {expandedGraphId:string|null}):void {
+    this.send({type:'CLASS_PRESENTATION',roomId:this.roomCode,payload})
+  }
   sendGraphInspection(payload:ClassInspection):void {
     this.send({type:'GRAPH_INSPECTION',roomId:this.roomCode,payload})
   }
@@ -912,11 +924,11 @@ export class ClassroomWebSocketClient {
    * Share this participant's pointer position. The server derives identity from
    * the authenticated socket, so nothing here is trusted as a claim.
    */
-  sendCursorMove(x: number, y: number): void {
+  sendCursorMove(x: number, y: number, graphId?: string, erasing = false): void {
     this.send({
       type: 'CURSOR_MOVE',
       roomId: this.roomCode,
-      payload: { x, y },
+      payload: { x, y, ...(graphId ? {graphId} : {}), ...(erasing ? {erasing: true} : {}) },
     })
   }
 

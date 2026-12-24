@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BinaryFileData } from '@excalidraw/excalidraw/types'
+import type { LessonFileFailure } from './lessonFiles.ts'
 import { LessonImageHydrator, type LessonImageCache } from './lessonImageHydration.ts'
 
 const file = (id = 'file') => ({
@@ -180,5 +181,38 @@ describe('mounted lesson image hydration', () => {
     gate.resolve(file());await pending
     expect(e.api.addFiles).not.toHaveBeenCalled()
     expect(c.rememberStored).toHaveBeenCalledOnce()
+  })
+})
+
+
+describe('post-commit image readiness', () => {
+  it('coalesces readiness during a pending 404 into exactly one owned retry', async () => {
+    const hydrator = new LessonImageHydrator(), e = editor(), gate = deferred<BinaryFileData|null>()
+    const load = vi.fn((_id:string,_signal:AbortSignal,_outcome?: (reason:LessonFileFailure)=>void) => Promise.resolve(file()) as Promise<BinaryFileData|null>)
+      .mockImplementationOnce((_id,_signal,outcome) => { outcome?.('missing');return gate.promise })
+    const c = context(e.api,{load});const first = hydrator.hydrate(c)
+    await Promise.resolve()
+    const ready = hydrator.hydrate({...c,readyFileId:'file'})
+    const duplicate = hydrator.hydrate({...c,readyFileId:'file'})
+    gate.resolve(null);await Promise.all([first,ready,duplicate])
+    expect(load).toHaveBeenCalledTimes(2);expect(e.cache.file).toEqual(file())
+    expect(e.api.addFiles).toHaveBeenCalledTimes(1)
+  })
+  it('bounds missing reads and duplicate ready notices, resets only for a fresh snapshot', async () => {
+    const h=new LessonImageHydrator(),e=editor(), load=vi.fn(async (_id:string,_signal:AbortSignal,outcome?: (reason:LessonFileFailure)=>void)=>{outcome?.('missing');return null})
+    const c=context(e.api,{load});for(let i=0;i<15;i++)await h.hydrate(c)
+    expect(load).toHaveBeenCalledTimes(3)
+    for(let i=0;i<15;i++)await h.hydrate({...c,readyFileId:'file'})
+    expect(load).toHaveBeenCalledTimes(4);expect(e.api.addFiles).not.toHaveBeenCalled()
+    await h.hydrate({...c,freshSnapshot:true});expect(load).toHaveBeenCalledTimes(5)
+  })
+  it('does not retry denied files on untrusted duplicate readiness, or deliver a retired read', async () => {
+    const h=new LessonImageHydrator(),e=editor(), gate=deferred<BinaryFileData|null>()
+    const load=vi.fn(async (_id:string,_signal:AbortSignal,outcome?: (reason:LessonFileFailure)=>void)=>{outcome?.('denied');return gate.promise})
+    const c=context(e.api,{load});const first=h.hydrate(c);await Promise.resolve()
+    const ready=h.hydrate({...c,readyFileId:'file'});gate.resolve(null);await Promise.all([first,ready])
+    await h.hydrate(c);expect(load).toHaveBeenCalledTimes(1);expect(e.api.addFiles).not.toHaveBeenCalled()
+    e.change([image('file',true)]);h.prune(c.scope,e.api,e.api.getSceneElementsIncludingDeleted())
+    await h.hydrate({...c,readyFileId:'file'});expect(load).toHaveBeenCalledTimes(1)
   })
 })

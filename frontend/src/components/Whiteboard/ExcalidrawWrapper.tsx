@@ -7,7 +7,7 @@ import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import { Excalidraw, MainMenu, getSceneVersion, mutateElement, sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react'
 import type {
   EquationObject,
   HighlightLayerMap,
@@ -30,7 +30,8 @@ import type {
   GraphView,
 } from '../../types/graph.ts'
 import { CursorLayer } from './CursorLayer.tsx'
-import type { CursorMap } from '../../store/cursors.ts'
+import type { CursorMap, CursorPointer } from '../../store/cursors.ts'
+import { Icon } from '../ui/Icon.tsx'
 import { BoardLaserOverlay, LaserCollaborationContext, type LaserGestureBatch, type RemoteLaserTrail } from './BoardLaserOverlay.tsx'
 import { HighlightOverlay } from './HighlightOverlay.tsx'
 import type { SceneElements } from './whiteboardSync.ts'
@@ -95,6 +96,7 @@ interface ExcalidrawWrapperProps {
   onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']> | null) => void
   onEditScene3D: (id: string) => void
+  onRenameScene3D: (id: string, title: string | undefined, expected: string | undefined) => void
   remoteCameras: Record<string, { camera: SceneCamera; nonce: number; preview?: boolean }>
   canShareScene3DView: boolean
   onShareScene3DView: (id: string, camera: SceneCamera) => void
@@ -150,7 +152,7 @@ interface ExcalidrawWrapperProps {
   /** Other participants' cursors, already filtered and idle-pruned. */
   cursors: CursorMap
   /** Scene-coordinate pointer position, for sharing this participant's cursor. */
-  onPointerUpdate?: (pointer: { x: number; y: number }) => void
+  onPointerUpdate?: (pointer: CursorPointer) => void
   /** Board colour scheme; follows the app theme so the board is not a bright island. */
   theme?: 'light' | 'dark'
   /** The one tool chosen in the primary toolbar, shared with the graph layers (M8.U4). */
@@ -222,6 +224,7 @@ export default function ExcalidrawWrapper({
   onCommitScene3DPlacement,
   onPreviewScene3DPlacement,
   onEditScene3D,
+  onRenameScene3D,
   remoteCameras,
   canShareScene3DView,
   onShareScene3DView,
@@ -292,6 +295,13 @@ export default function ExcalidrawWrapper({
   const confirmReload = desync !== null && armedFor === desync
   // Drives the first-run hint; it disappears for good once anything is on the board.
   const [hasContent, setHasContent] = useState(false)
+  const [showPermissionNotice,setShowPermissionNotice]=useState(!canEdit)
+  useEffect(()=>{
+    if(canEdit){setShowPermissionNotice(false);return}
+    setShowPermissionNotice(true)
+    const timeout=window.setTimeout(()=>setShowPermissionNotice(false),12000)
+    return()=>window.clearTimeout(timeout)
+  },[canEdit,canHighlight,roomCode,isCollaborating])
   const [workspaceDialog, setWorkspaceDialog] = useState<'find' | 'shortcuts' | 'settings' | null>(null)
   const [gridEnabled, setGridEnabled] = useState(() => {
     try { return window.localStorage.getItem('inkplot-board-grid-v1') === 'true' }
@@ -572,6 +582,19 @@ export default function ExcalidrawWrapper({
   )
   if (canClearBoard && onRequestClearBoard) boardMenuActions.push({ key: 'clear', icon: 'trash', label: 'Clear board…', run: onRequestClearBoard })
 
+  // Observe the actual drawing surface before any native or app-owned tool
+  // stops bubbling. Native Excalidraw's pointer callback alone cannot see
+  // highlighter/eraser overlays, lifted graph tools, or equation drag handles.
+  const sharePointer = (event: ReactPointerEvent<HTMLDivElement>, ended = false) => {
+    const target = event.target instanceof Element ? event.target : null
+    if (!excalidrawAPI || !onPointerUpdate || !target ||
+        !event.currentTarget.contains(target) ||
+        !target.closest('canvas.excalidraw__canvas.interactive, .highlight-overlay-svg.is-interactive, .graph-card, .equation-card')) return
+    if (target.closest('.math-toolbar, .workspace-inspector, [role="dialog"], [role="menu"]')) return
+    const point = viewportCoordsToSceneCoords({ clientX: event.clientX, clientY: event.clientY }, excalidrawAPI.getAppState())
+    onPointerUpdate({ ...point, erasing: !ended && eraseActive && (canEdit || canHighlight) && Boolean(event.buttons & 1) })
+  }
+
   return (
     <LaserCollaborationContext.Provider value={{ remoteTrails: remoteLaserTrails, onGesturePoints: onLaserGesture }}>
     <BoardHighlightDraftContext.Provider value={highlightDraft}>
@@ -588,9 +611,11 @@ export default function ExcalidrawWrapper({
         .join(' ')}
       data-active-tool={tool}
       onPointerDown={() => onNoteTarget({ kind: 'board' })}>
-      {!canEdit ? (
-        <div className="board-readonly-banner" role="status">
-          {canHighlight ? 'Can highlight and point. Ask the host to edit the board.' : 'View only. Ask the host for drawing access.'}
+      {!canEdit && showPermissionNotice ? (
+        <div className="board-readonly-banner">
+          <span role="status">{canHighlight ? 'Can highlight and point. Ask the host to edit the board.' : 'View only. Ask the host for drawing access.'}</span>
+          <button type="button" className="permission-notice-dismiss" aria-label="Dismiss permission notice"
+            onClick={() => setShowPermissionNotice(false)}><Icon name="close" size={14} /></button>
         </div>
       ) : null}
       {desync ? (
@@ -660,18 +685,10 @@ export default function ExcalidrawWrapper({
         </div>
       ) : null}
       <div className="whiteboard-canvas-host" ref={boardHostRef}
-        onPointerMoveCapture={event => {
-          // A graph or equation owns its plot input; it is not an Excalidraw
-          // canvas event. Observe it before the card stops bubbling without
-          // taking capture, scrolling, selecting, or generating a stroke.
-          if (!excalidrawAPI || !onPointerUpdate || !(event.target instanceof Element) ||
-              !event.currentTarget.contains(event.target) ||
-              !event.target.closest('.graph-card, .equation-card')) return
-          const state = excalidrawAPI.getAppState()
-          onPointerUpdate(viewportCoordsToSceneCoords(
-            { clientX: event.clientX, clientY: event.clientY }, state,
-          ))
-        }}>
+        onPointerDownCapture={event => sharePointer(event)}
+        onPointerMoveCapture={event => sharePointer(event)}
+        onPointerUpCapture={event => sharePointer(event, true)}
+        onPointerCancelCapture={event => sharePointer(event, true)}>
         <div className="whiteboard-canvas-inner">
           <Excalidraw
             key={roomCode ?? 'default'}
@@ -735,9 +752,6 @@ export default function ExcalidrawWrapper({
               // Include deleted elements: a deletion is a versioned tombstone
               // (isDeleted: true) that the server merges like any other edit.
               onSceneChange?.(excalidrawAPI?.getSceneElementsIncludingDeleted() ?? elements)
-            }}
-            onPointerUpdate={(payload) => {
-              onPointerUpdate?.(payload.pointer)
             }}
           >
             {/* An empty override suppresses the vendor's default Open/Save/Reset
@@ -854,6 +868,7 @@ export default function ExcalidrawWrapper({
           onPreviewScene3DPlacement={onPreviewScene3DPlacement}
           onCommitScene3DPlacement={onCommitScene3DPlacement}
           onEditScene3D={onEditScene3D}
+          onRenameScene3D={onRenameScene3D}
           remoteCameras={remoteCameras}
           canShareScene3DView={canShareScene3DView}
           onShareScene3DView={onShareScene3DView}

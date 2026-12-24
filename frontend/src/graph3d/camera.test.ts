@@ -358,3 +358,30 @@ it('keeps top presets and rejects a tiny distance or nearly singular camera basi
   expect(cameraGeometryIssue([999999,0,999999],[999997,0,999998],[0,1,0])).toBeNull()
   expect([0,.999,1,120,120.01,NaN].map(cameraFovValid)).toEqual([false,false,true,true,false,false])
 })
+
+describe('actual projected frame fit for owner feedback',()=>{
+ for(const projection of ['perspective','orthographic'] as const)for(const aspect of [.55,1,2.4]){
+  it('contains a translated elongated range in '+projection+' at '+aspect,()=>{
+   const range={x:{min:80,max:82},y:{min:15,max:19},z:{min:-12,max:45}}
+   const fitted=fitToRange(range,{...DEFAULT_CAMERA,projection},aspect)
+   const d=cameraDistance(fitted)
+   const unit=(v:number[])=>v.map(x=>x/Math.hypot(...v))
+   const cross=(a:number[],b:number[])=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+   const back=unit(fitted.position.map((v,i)=>v-fitted.target[i]))
+   const right=unit(cross(back.map(x=>-x),fitted.up))
+   const up=unit(cross(back,right))
+   const dot=(a:number[],b:number[])=>a.reduce((acc,x,i)=>acc+x*b[i],0)
+   for(const x of [80,82])for(const y of [15,19])for(const z of [-12,45]){
+    const p=[x,y,z].map((n,i)=>n-fitted.target[i])
+    const depth=d-dot(p,back)
+    expect(depth).toBeGreaterThan(0)
+    const half=(projection==='perspective'?depth:d)*Math.tan(fitted.fov*Math.PI/360)
+    expect(Math.abs(dot(p,right))/(half*aspect)).toBeLessThan(.94)
+    expect(Math.abs(dot(p,up))/half).toBeLessThan(.94)
+   }
+   const zoomed=zoom(fitted,.9)
+   expect(zoomed.target).toEqual(fitted.target)
+   expect(cameraDistance(zoomed)).toBeCloseTo(d*.9)
+  })
+ }
+})

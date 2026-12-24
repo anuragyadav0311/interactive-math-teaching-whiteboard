@@ -35,6 +35,8 @@ interface ClassroomHeaderProps {
   onLowerHand: () => void
   /** Host only: how many people are waiting on a decision. */
   pendingRequestCount: number
+  hideParticipantCursors?: boolean
+  onToggleParticipantCursors?:()=>void
   /**
    * Host only: the durable-copy status. Absent for participants and for anyone
    * who cannot write the saved lesson.
@@ -82,6 +84,7 @@ export function ClassroomHeader({
   onRaiseHand,
   onLowerHand,
   pendingRequestCount,
+  hideParticipantCursors=false, onToggleParticipantCursors,
   lessonSave = null,
 }: ClassroomHeaderProps) {
   const admittedMembers = room.members.filter(
@@ -208,6 +211,16 @@ export function ClassroomHeader({
             ) : null}
             <Icon name="chevronDown" size={14} className="roster-toggle-chevron" />
           </button>
+
+          {isHostViewer && onToggleParticipantCursors ? <button type="button"
+            className="btn btn-secondary btn-sm header-cursor-btn"
+            aria-pressed={hideParticipantCursors} disabled={connectionStatus !== 'connected'}
+            aria-label={hideParticipantCursors ? 'Show participant cursors' : 'Hide participant cursors'}
+            title={hideParticipantCursors ? 'Show student cursors to everyone' : 'Hide student cursors for everyone; the host stays visible'}
+            onClick={onToggleParticipantCursors}>
+            <Icon name={hideParticipantCursors ? 'eyeOff' : 'cursor'} size={14} />
+            <span className="compact-action-label">{hideParticipantCursors ? 'Cursors hidden' : 'Cursors visible'}</span>
+          </button> : null}
 
           {isHostViewer ? <button
             type="button"

@@ -1390,6 +1390,7 @@
 }
 
 .whiteboard {
+  position: relative;
   flex: 1 1 auto;
   min-block-size: 0;
   display: flex;
@@ -1398,15 +1399,51 @@
 }
 
 .board-readonly-banner {
-  flex: 0 0 auto;
-  padding: 6px 14px;
+  position: absolute;
+  inset-block-start: 72px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 24px);
+  padding: 2px 3px 2px 10px;
   background: var(--warn-bg);
-  border-block-end: 1px solid #fde68a;
+  border: 1px solid var(--warn-ink);
+  border-radius: 9px;
   color: var(--warn-ink);
   font-size: 0.8125rem;
   font-weight: 600;
-  text-align: center;
+  box-shadow: var(--rail-shadow);
 }
+.permission-notice-dismiss {
+  pointer-events: auto;
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.permission-notice-dismiss:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.permission-notice-dismiss:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.header-cursor-btn[aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
 
 .board-sync-notice {
   flex: 0 0 auto;
@@ -1675,6 +1712,22 @@ body .welcome-screen-decor-hint {
   overflow: hidden;
 }
 
+.remote-eraser-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+.remote-eraser-overlay polyline {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .62;
+}
 .remote-cursor {
   position: absolute;
   inset-block-start: 0;
@@ -2568,8 +2621,8 @@ body .welcome-screen-decor-hint {
   padding: 2px 4px;
   border: 1px solid var(--border-strong);
   border-radius: 9px 9px 5px 5px;
-  background: #fff;
-  color: #334155;
+  background: var(--surface);
+  color: var(--text-strong);
   box-shadow: 0 2px 7px rgba(15, 23, 42, 0.09);
   display: flex;
   align-items: center;
@@ -2584,7 +2637,7 @@ body .welcome-screen-decor-hint {
   inline-size: 32px;
   block-size: 30px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--border-strong);
   border-radius: 5px;
   color: inherit;
   background: transparent;
@@ -2592,6 +2645,13 @@ body .welcome-screen-decor-hint {
 }
 
 .equation-drag-handle {
+  inline-size: auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-inline: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
   cursor: grab;
   touch-action: none;
   -webkit-user-select: none;
@@ -2601,8 +2661,8 @@ body .welcome-screen-decor-hint {
 .equation-card.is-dragging .equation-drag-handle,
 .equation-drag-handle:hover,
 .equation-mini-btn:hover {
-  background: #eeedf8;
-  color: #4437ab;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .equation-card.is-dragging .equation-drag-handle {
@@ -2613,8 +2673,6 @@ body .welcome-screen-decor-hint {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding-inline-start: 4px;
-  border-inline-start: 1px solid #e4e8ee;
 }
 
 .equation-mini-btn.is-danger:hover {
@@ -6371,9 +6429,14 @@ body .welcome-screen-decor-hint {
   justify-content: center;
 }
 
+.graph-class-point.is-pinned {
+  background: #e11d48;
+  border-color: #fff;
+}
+
 .expanded-view-tools button[aria-pressed="true"] {
-  background: var(--surface-selected, #dbeafe);
-  color: var(--text-strong);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .expanded-view-body {
@@ -7941,5 +8004,85 @@ details[open] > .workspace-detail-trigger > svg:last-child,
   .workspace-mark-editor input,
   .scene-math-panel .graph-math-field :is(input, select) {
     min-block-size: 44px;
+  }
+}
+
+/* A 3D title is editable independently of its keyboard/drag grip. */
+.graph3d-title-area {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.graph3d-card .graph-card-header .graph3d-title-area .graph-drag-handle {
+  flex: 0 0 auto;
+  inline-size: 24px;
+  min-inline-size: 24px;
+  max-inline-size: 24px;
+  justify-content: center;
+  padding-inline: 2px;
+}
+.graph3d-name, .graph3d-name-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 26px;
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.graph3d-name {
+  display: block;
+  padding: 4px 3px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  text-align: start;
+}
+button.graph3d-name {
+  cursor: text;
+}
+button.graph3d-name:hover {
+  background: var(--surface-muted);
+  border-color: var(--border-soft);
+}
+.graph3d-name-form {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.graph3d-name-input {
+  width: 100%;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  padding: 3px 5px;
+}
+.graph3d-name-error {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: 5;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--surface-muted);
+  color: var(--text-strong);
+  font-size: .72rem;
+  box-shadow: 0 2px 8px #0003;
+}
+@media (pointer: coarse) {
+  .graph3d-name, .graph3d-name-input {
+    min-block-size: 44px;
+  }
+  .graph3d-card .graph-card-header .graph3d-title-area .graph-drag-handle {
+    inline-size:44px;min-inline-size:44px;max-inline-size:44px;
+  }
+}
+@container scene-card (max-width: 260px) {
+  .graph3d-title-area {
+    flex-basis: 100%;
   }
 }

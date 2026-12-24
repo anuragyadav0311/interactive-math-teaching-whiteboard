@@ -182,12 +182,24 @@ export interface Scene3DSpec {
   id: string
   schemaVersion: number
   kind: string
+  /** An explicit display name; absent/null retains the original derived name. */
+  title?: string | null
   definition: SceneDefinition
   /** Last host-presented pose. Private exploration never writes this. */
   presentationCamera?: SceneCamera
   presentationRevision?: number
   placement: ScenePlacement
   meta?: SceneMeta | null
+}
+
+/** Mirror the server's Unicode code-point bound and control exclusion.
+ * A blank single-line name intentionally resets to the derived default. */
+export function normalizeSceneTitle(raw: unknown):
+  {valid: true; title?: string} | {valid: false} {
+  if (raw == null) return {valid:true}
+  if (typeof raw !== 'string' || [...raw].length > GRAPH3D_LIMITS.maxLabelChars ||
+      /[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060\u2066-\u2069\ud800-\udfff\ufeff]/u.test(raw)) return {valid:false}
+  return {valid:true,title:raw.trim()||undefined}
 }
 
 /** One validation problem, in the same shape the server emits. */
@@ -319,6 +331,7 @@ export function validateScene(raw: unknown): SceneValidationError[] {
   }
 
   const errors: SceneValidationError[] = []
+  if (!normalizeSceneTitle(spec.title).valid) errors.push(problem('INVALID_FIELD','Scene name must be single-line plain text of at most 80 characters.','scene.title'))
   const base = 'scene.definition'
 
   // --- visible range ----------------------------------------------------

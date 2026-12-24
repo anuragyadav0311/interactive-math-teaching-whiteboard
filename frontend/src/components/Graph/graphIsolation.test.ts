@@ -239,7 +239,7 @@ describe('graph annotations', () => {
     // otherwise quietly become `can_write`.
     const finish = annotationLayer.slice(annotationLayer.indexOf('const finish ='))
     const highlightAt = finish.indexOf("if (kind === 'highlight')")
-    const durableAt = finish.indexOf('commit(points, kind)')
+    const durableAt = finish.indexOf('commit(points, kind,undefined,gesture.markId)')
     expect(highlightAt).toBeGreaterThan(-1)
     expect(durableAt).toBeGreaterThan(highlightAt)
 
@@ -393,7 +393,7 @@ describe('Q4 pointer, permission and attachment contracts', () => {
   it('cancels interrupted gestures on both layers and the highlight overlay', () => {
     expect(annotationLayer).toContain('onPointerCancel={resetGesture}')
     expect(annotationLayer).toContain('onLostPointerCapture={resetGesture}')
-    expect(annotationLayer).toContain('[drawing, effectiveTool, canAnnotate, canHighlight]')
+    expect(annotationLayer).toContain('[drawing, effectiveTool, canAnnotate, canHighlight,graphId]')
     expect(sceneLayer).toContain('onPointerCancel={cancel}')
     expect(sceneLayer).toContain('onLostPointerCapture={() => { if (gesture.current) cancel() }}')
     expect(sceneLayer).toContain('current.tool !== tool || current.mode !== mode')

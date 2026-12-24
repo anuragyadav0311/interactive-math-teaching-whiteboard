@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { GraphView } from '../types/graph.ts'
 import type { SceneCamera } from '../graph3d/spec.ts'
+import { cameraFromSpherical,cameraSpherical } from '../graph3d/camera.ts'
 import { cameraGeometryIssue } from '../graph3d/cameraGeometry.ts'
 
 export const PRESENTATION_BLEND_MS = 145
@@ -18,10 +19,20 @@ export function blendCamera(a:SceneCamera,b:SceneCamera,t:number):SceneCamera {
   if (a.projection !== b.projection) return b
   const direction=(c:SceneCamera)=>c.position.map((x,i)=>x-c.target[i])
   const dot=(a:readonly number[],b:readonly number[])=>a.reduce((sum,x,i)=>sum+x*b[i],0)/(Math.hypot(...a)*Math.hypot(...b))
-  if(dot(direction(a),direction(b))<-.7||dot(a.up,b.up)<.3)return b
+  if(dot(a.up,b.up)<.3)return b
   const vector = (x:SceneCamera['position'],y:SceneCamera['position']):SceneCamera['position'] =>
     [lerp(x[0],y[0],t),lerp(x[1],y[1],t),lerp(x[2],y[2],t)]
-  const position=vector(a.position,b.position),target=vector(a.target,b.target),up=vector(a.up,b.up)
+  if(t<=0)return a
+  if(t>=1)return b
+  const target=vector(a.target,b.target),up=vector(a.up,b.up)
+  if(dot(direction(a),direction(b))<-.7){
+    const from=cameraSpherical(a),to=cameraSpherical(b)
+    const azimuth=from.azimuth+Math.atan2(Math.sin(to.azimuth-from.azimuth),Math.cos(to.azimuth-from.azimuth))*t
+    const pose=cameraFromSpherical(target,lerp(from.radius,to.radius,t),azimuth,lerp(from.polar,to.polar,t),
+      {...b,up,fov:lerp(a.fov,b.fov,t)})
+    return cameraGeometryIssue(pose.position,pose.target,pose.up)?b:pose
+  }
+  const position=vector(a.position,b.position)
   // Do not pass through singular camera geometry when the host jumps between
   // opposed presets. A discontinuity is safer than inventing an orbit path.
   if (cameraGeometryIssue(position,target,up)) return b

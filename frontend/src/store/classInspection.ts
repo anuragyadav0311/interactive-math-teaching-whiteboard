@@ -1,4 +1,23 @@
 import { createContext, useContext } from 'react'
+import type { CursorMap, CursorPointer } from './cursors.ts'
+import type { AnyGraphAnnotation, AnyAnnotationDraft } from '../types/graph.ts'
+
+export interface ClassroomPresentation {
+  hideParticipantCursors: boolean
+  expandedGraphId: string | null
+  revision: number
+}
+export const DEFAULT_PRESENTATION: ClassroomPresentation = { hideParticipantCursors: false, expandedGraphId: null, revision: 0 }
+export const PresentationContext = createContext<{
+  state: ClassroomPresentation
+  connected:boolean
+  expand: (id: string | null) => void
+  moveCursor: (pointer: CursorPointer) => void
+  cursors: CursorMap
+  previews: Readonly<Record<string,{mark:AnyGraphAnnotation;receivedAt:number}>>
+  preview: (mark:AnyAnnotationDraft|null, graphId:string)=>void
+}>({state:DEFAULT_PRESENTATION,connected:false,expand:()=>{},moveCursor:()=>{},cursors:{},previews:{},preview:()=>{}})
+export const useClassPresentation=()=>useContext(PresentationContext)
 
 export type InspectionPoint =
   | {kind:'curve'; objectId:string; x:number;y:number}
@@ -7,6 +26,7 @@ export interface ClassInspection {
   graphId:string
   revision:number
   point:InspectionPoint|null
+  pinned?: boolean
 }
 export const InspectionContext=createContext<{
   host:boolean
@@ -24,6 +44,9 @@ export class InspectionPublisher {
   private last=-Infinity
   private send:((value:ClassInspection)=>boolean)|null=null
   offer(sample:ClassInspection,send:(value:ClassInspection)=>boolean){
+    // A deliberate click is a teacher's persistent inspection until explicitly
+    // cleared; incidental hover/mouseleave must not erase it.
+    if(this.current?.pinned && !sample.pinned)return
     if(!sample.point){
       if(this.current?.graphId===sample.graphId)this.clear(true)
       return

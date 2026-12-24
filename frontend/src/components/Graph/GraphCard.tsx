@@ -1,4 +1,4 @@
-import { useClassInspection } from '../../store/classInspection.ts'
+import { useClassInspection, useClassPresentation } from '../../store/classInspection.ts'
 import { blendView, usePresentedValue } from '../../store/presentationMotion.ts'
 import { curveDisplayName } from '../../graph/orientation.ts'
 import type { BoardProjection, BoardStroke } from '../../graph/boardStrokes.ts'
@@ -201,7 +201,17 @@ export function GraphCard({
    * and the same Pen stroke lands on Excalidraw in board coordinates.
    */
   const [sceneSize, setSceneSize] = useState<{ width: number; height: number } | null>(null)
-  const [expanded, setExpanded] = useState(false)
+  const presentation=useClassPresentation()
+  const [localExpanded,setLocalExpanded]=useState(false)
+  const sharedExpansion=presentation.connected&&(canShareView || followingClass)
+  const expanded=sharedExpansion ? presentation.state.expandedGraphId===spec.id : localExpanded
+  const setExpanded=(value:boolean)=>{
+    if(canShareView&&presentation.connected) presentation.expand(value?spec.id:null)
+    else {
+      if(followingClass)onExploreView?.(spec.id)
+      setLocalExpanded(value)
+    }
+  }
   // The plot the card is actually drawing into. `placement` is the outer card,
   // and fitting against it is what made a fitted line come out at the wrong
   // angle: the axis margins were counted as drawing area.
@@ -466,7 +476,7 @@ export function GraphCard({
               title="Expand the graph to fill the screen"
               aria-label="Expand the 2D graph to fill the screen"
               aria-pressed={expanded}
-              onClick={() => setExpanded((open) => !open)}
+              onClick={() => setExpanded(!expanded)}
             >
               <Icon name={expanded ? 'collapse' : 'expand'} size={15} />
             </button>
@@ -528,8 +538,8 @@ export function GraphCard({
             ) : null}
           </div>
       </header>
-      {followingClass ? <button type="button" className="graph-follow-teacher" onClick={()=>onExploreView?.(spec.id)}>Following class · Explore privately</button> : null}
-      {detachedFromSharedView && onFollowView ? <button type="button" className="graph-follow-teacher"
+      {followingClass ? <button type="button" className="graph-follow-teacher" onPointerDown={event=>event.stopPropagation()} onClick={()=>onExploreView?.(spec.id)}>Following class · Explore privately</button> : null}
+      {detachedFromSharedView && onFollowView ? <button type="button" className="graph-follow-teacher" onPointerDown={event=>event.stopPropagation()}
         onClick={() => onFollowView(spec.id)}>Private view · Follow class</button> : null}
 
       {/*
@@ -816,6 +826,7 @@ export function GraphCard({
   return expanded ? (
     <ExpandedView
       label="Expanded graph"
+      graphId={spec.id}
       onClose={() => setExpanded(false)}
       laser={{ active: tool === 'laser', enabled: canHighlight }}
       canWrite={canWrite}

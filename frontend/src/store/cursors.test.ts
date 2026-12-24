@@ -3,6 +3,9 @@ import {
   CURSOR_SEND_INTERVAL_MS,
   CURSOR_TTL_MS,
   cursorColorFor,
+  clearEraserTrails,
+  ERASER_TRAIL_MAX_POINTS,
+  ERASER_TRAIL_TTL_MS,
   pruneCursors,
   removeCursor,
   retainOnlineCursors,
@@ -81,4 +84,19 @@ describe('cursor throttling', () => {
   it('sends the first frame immediately', () => {
     expect(shouldSendCursor(0, Date.now())).toBe(true)
   })
+})
+
+
+it('keeps only bounded recent eraser samples in one coordinate frame, then releases without losing the named cursor',()=>{
+  let map:CursorMap={}
+  for(let i=0;i<40;i++)map=upsertCursor(map,{...cursor('a',1000+i*80),x:i,erasing:true})
+  expect(map.a.eraseTrail?.length).toBeLessThanOrEqual(ERASER_TRAIL_MAX_POINTS)
+  expect(map.a.eraseTrail?.every(p=>map.a.updatedAt-p.at<=ERASER_TRAIL_TTL_MS)).toBe(true)
+  map=upsertCursor(map,{...cursor('a',4200),graphId:'graph',erasing:true})
+  expect(map.a.eraseTrail).toHaveLength(1)
+  map=pruneCursors(map,5200);expect(map.a.eraseTrail).toBeUndefined();expect(map.a.erasing).toBe(false)
+  map=upsertCursor(map,{...cursor('a',5300),erasing:true});map=clearEraserTrails(map,id=>id==='a')
+  expect(map.a.eraseTrail).toBeUndefined();expect(map.a.userId).toBe('a')
+  map=upsertCursor(map,{...cursor('a',5400),erasing:true});map=upsertCursor(map,cursor('a',5480))
+  expect(map.a.eraseTrail).toBeUndefined()
 })

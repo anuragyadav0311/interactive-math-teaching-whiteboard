@@ -1,3 +1,4 @@
+import { useClassPresentation } from '../../store/classInspection.ts'
 import type { BoardProjection, BoardStroke, PositionedGraph } from '../../graph/boardStrokes.ts'
 import { BoardStrokesOnPlot } from './BoardStrokesOnPlot.tsx'
 import { workspaceInk } from '../../graph/workspaceInk.ts'
@@ -135,11 +136,16 @@ export function GraphAnnotationLayer({
   graphPlacements = [],
   boardProjection,
 }: GraphAnnotationLayerProps) {
+  const presentation=useClassPresentation()
+  const previewSender=useRef(presentation.preview)
+  const previousPreviewAt=useRef(0)
+  useEffect(()=>{previewSender.current=presentation.preview},[presentation.preview])
   const [draft, setDraft] = useState<Draft | null>(null)
   const draftRef = useRef<Draft | null>(null)
   const [moved, setMoved] = useState<GraphAnnotation | null>(null)
   const active = useRef<{
     id: number
+    markId:string
     tool: AnnotationTool
     erased: Set<string>
     erasedOwn: Set<string>
@@ -173,6 +179,7 @@ export function GraphAnnotationLayer({
   useEffect(() => {
     const cancel = () => {
       const pointerId = active.current?.id
+      if(pointerId!==undefined)previewSender.current(null,graphId)
       active.current = null
       draftRef.current = null
       setDraft(null)
@@ -184,8 +191,8 @@ export function GraphAnnotationLayer({
     }
     cancel()
     window.addEventListener('blur', cancel)
-    return () => window.removeEventListener('blur', cancel)
-  }, [drawing, effectiveTool, canAnnotate, canHighlight])
+    return () => {window.removeEventListener('blur', cancel);if(active.current)previewSender.current(null,graphId)}
+  }, [drawing, effectiveTool, canAnnotate, canHighlight,graphId])
   const size = { width, height }
   const projectable = canProject(view)
 
@@ -201,7 +208,7 @@ export function GraphAnnotationLayer({
     }
   }
 
-  const commit = (points: LocalPoint[], kind: AnnotationKind, text?: string) => {
+  const commit = (points: LocalPoint[], kind: AnnotationKind, text?: string, markId?:string) => {
     const built = draftFromGesture({
       graphId,
       kind,
@@ -212,16 +219,28 @@ export function GraphAnnotationLayer({
       size,
       text,
     })
-    if (built) onAdd(built)
+    if (built) onAdd(markId?{...built,id:markId}:built)
   }
 
   const setGestureDraft = (next: Draft | null) => {
     draftRef.current = next
     setDraft(next)
+    const gesture=active.current
+    if(next&&gesture&&(next.kind==='highlight'?canHighlight:canAnnotate)&&next.kind!=='text'){
+      const now=Date.now()
+      if(now-previousPreviewAt.current<125)return
+      // Resample before data-space conversion, not after: thousands of local
+      // stroke points must not turn an 8 Hz preview into per-move O(n) work.
+      const points=next.points.length<=64?next.points:Array.from({length:64},(_,i)=>next.points[Math.round(i*(next.points.length-1)/63)])
+      if(!points.some(point=>point.x!==points[0].x||point.y!==points[0].y))return
+      const built=draftFromGesture({graphId,kind:next.kind,color,width:strokeWidth,points,view,size})
+      if(built){previousPreviewAt.current=now;previewSender.current({...built,id:gesture.markId},graphId)}
+    }
   }
 
   const resetGesture = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (active.current?.id !== event.pointerId) return
+    previewSender.current(null,graphId)
     active.current = null
     setGestureDraft(null)
     setMoved(null)
@@ -277,6 +296,7 @@ export function GraphAnnotationLayer({
     if (!point) return
     active.current = {
       id: event.pointerId,
+      markId:newAnnotationId(),
       tool: effectiveTool,
       erased: new Set(),
       erasedOwn: new Set(),
@@ -371,7 +391,7 @@ export function GraphAnnotationLayer({
         : [...myStrokes, stroke])
       return
     }
-    if (canAnnotate) commit(points, kind)
+    if (canAnnotate) commit(points, kind,undefined,gesture.markId)
   }
 
   const submitText = () => {
@@ -467,6 +487,14 @@ export function GraphAnnotationLayer({
           )
         })}
 
+        {Object.values(presentation.previews).flatMap(({mark})=>{
+          if(mark.graphId!==graphId || (mark.coordinateSpace!==undefined&&mark.coordinateSpace!=='graph-data') || annotations.some(a=>a.id===mark.id))return []
+          const d=annotationPath(mark,view,size)
+          return d?[<g key={mark.id} data-graph-preview={mark.id} pointerEvents="none" opacity={mark.kind==='highlight'?.42:.82}>
+            <path d={d} fill="none" stroke={mark.kind==='highlight'?mark.color:workspaceInk(mark.color)} strokeWidth={mark.width} strokeLinecap="round" strokeLinejoin="round"/>
+            {mark.kind==='arrow'&&<path d={arrowHead(mark,view,size)} fill="none" stroke={workspaceInk(mark.color)} strokeWidth={mark.width}/>}
+          </g>]:[]
+        })}
         {peerStrokes.map(({ userId, userName, stroke }) => (
           <path
             key={`${userId}:${stroke.id}`}

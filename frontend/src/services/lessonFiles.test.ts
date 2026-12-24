@@ -33,7 +33,7 @@ describe('lesson files are fetched and uploaded by the page, not by the board', 
   it('applies file hydration after an initial snapshot queued before the board API', () => {
     const callback = page.slice(page.indexOf('const handleExcalidrawAPI'), page.indexOf('const handleSceneChange'))
     expect(callback).toContain('pendingSnapshotRef.current')
-    expect(callback).toContain('void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted())')
+    expect(callback).toContain('void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted(), undefined, true)')
     // Behavioral scope/cache/cancellation tests live in lessonImageHydration.test.ts.
     expect(page).toContain('rememberStored: (fileId) => stored.add(fileId)')
   })
@@ -52,7 +52,7 @@ describe('lesson files are fetched and uploaded by the page, not by the board', 
   })
 
   it('treats a missing file as a placeholder, never as a fatal error', () => {
-    expect(service).toContain('if (!response.ok) return null')
+    expect(service).toContain('if (!response.ok) {')
     expect(service).toContain('catch {')
   })
 })
@@ -70,6 +70,13 @@ describe('an unsaved live board is queued, not treated as saved', () => {
 
 describe('actual stored image request lifecycle', () => {
   afterEach(() => { vi.unstubAllGlobals(); clearStoredAuthToken() })
+
+  it.each([[404,'missing'],[401,'denied'],[403,'denied'],[410,'denied'],[503,'unavailable']] as const)('HTTP %d produces a nonfatal placeholder and classified outcome', async (status, expected) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status })))
+    const outcome = vi.fn()
+    expect(await fetchLessonFile('synthetic-room','file-id',undefined,outcome)).toBeNull()
+    expect(outcome).toHaveBeenCalledExactlyOnceWith(expected)
+  })
 
   it('caller cancellation aborts the real network request without producing bytes', async () => {
     const caller = new AbortController()

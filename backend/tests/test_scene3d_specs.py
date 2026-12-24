@@ -526,3 +526,19 @@ class TestConstructions:
         spec = scene()
         assert "constructions" not in spec["definition"]
         assert codes(spec) == []
+
+
+def test_scene_title_canonical_plain_text_and_legacy_absence() -> None:
+    metadata = {"createdBy": "teacher", "createdAt": "2026-12-24", "revision": 1}
+    raw = scene(title="  Paraboloid · Section A  ")
+    assert validate_scene_spec(raw) == []
+    assert dump_spec(Scene3DSpec.model_validate(raw), meta=metadata)["title"] == "Paraboloid · Section A"
+    for raw in (scene(), scene(title=None), scene(title="   ")):
+        assert validate_scene_spec(raw) == []
+        assert "title" not in dump_spec(Scene3DSpec.model_validate(raw), meta=metadata)
+    assert dump_spec(Scene3DSpec.model_validate(scene(title="<class>")), meta=metadata)["title"] == "<class>"
+
+
+@pytest.mark.parametrize("title", [42, "x"*81, "line\nbreak", "\u202ehidden", "\u200b"])
+def test_scene_title_rejects_invalid_control_or_length(title: Any) -> None:
+    assert any(problem.path == "scene.title" for problem in validate_scene_spec(scene(title=title)))

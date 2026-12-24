@@ -1,4 +1,5 @@
-import { InspectionPublisher, InspectionContext, type ClassInspection } from '../store/classInspection.ts'
+import { normalizeSceneTitle } from '../graph3d/spec.ts'
+import { InspectionPublisher, InspectionContext, PresentationContext, DEFAULT_PRESENTATION, type ClassroomPresentation, type ClassInspection } from '../store/classInspection.ts'
 import {createJoinRecoveryGate} from '../store/joinRecoveryGate.ts'
 import { equationContent } from '../store/equationContent.ts'
 import { lessonWireBody } from '../store/lessonWire.ts'
@@ -23,6 +24,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -174,13 +176,15 @@ import {
 } from '../store/notifications.ts'
 import {
   pruneCursors,
+  clearEraserTrails,
+  type CursorPointer,
   retainOnlineCursors,
   CURSOR_SEND_INTERVAL_MS,
   upsertCursor,
   type CursorMap,
 } from '../store/cursors.ts'
 import { PlacementPreviews } from '../store/placementPreviews.ts'
-import { keepTeachingPose, TeachingViews } from '../store/teachingViews.ts'
+import { keepTeachingPose, canRetractSameRevisionGraphPreview, retractSameRevisionScenePreview, TeachingViews, type PresentedSceneCamera } from '../store/teachingViews.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 import { useTheme } from '../store/useTheme.ts'
 import type {
@@ -349,6 +353,15 @@ const ROOM_ACCESS_STATUS_STATES: Readonly<
   403: 'forbidden',
 }
 
+const readSceneViewportAspects = () => Object.fromEntries(
+    [...document.querySelectorAll<HTMLElement>('[data-graph3d-card]')].flatMap((card) => {
+      const canvas = card.querySelector('.graph3d-viewport')
+      const bounds = canvas?.getBoundingClientRect()
+      return card.dataset.graph3dCard && bounds && bounds.height > 0
+        ? [[card.dataset.graph3dCard, bounds.width / bounds.height]] : []
+    }),
+  )
+
 export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const {
     currentUser,
@@ -440,6 +453,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [localViews, setLocalViews] = useState<Record<string, GraphView>>({})
   /** The last window the host shared, per graph, so "Follow" has something to return to. */
   const [sharedViews, setSharedViews] = useState<Record<string, GraphView>>({})
+  // Scoped to this authenticated graph lifecycle, independent of durable windows.
+  const graphPreviewBases = useRef(new Map<string,number>())
 
   /**
    * Writes the server refused as stale and that could not be rebased, kept so
@@ -474,6 +489,27 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [handRequests, setHandRequests] = useState<HandRequest[]>([])
   // Other participants' cursors. Ephemeral and local: never persisted.
   const [cursors, setCursors] = useState<CursorMap>({})
+  const [presentation,setPresentation] = useState<ClassroomPresentation>(DEFAULT_PRESENTATION)
+  const presentationRef=useRef(DEFAULT_PRESENTATION)
+  const [markPreviews,setMarkPreviews]=useState<Record<string,{mark:AnyGraphAnnotation;receivedAt:number}>>({})
+  const previewLastSent=useRef(0)
+  const previewGraphSent=useRef<string|null>(null)
+  const clearMarkPreview=(id:string,graphId?:string)=>{
+    setMarkPreviews(previous=>{
+      if(!previous[id] || (graphId && previous[id].mark.graphId!==graphId))return previous
+      const next={...previous};delete next[id];return next
+    })
+  }
+  const adoptClassPresentation=(value:ClassroomPresentation, ownerId:string)=>{
+    if(!value || typeof value.hideParticipantCursors!=='boolean' || !Number.isSafeInteger(value.revision) ||
+       !(value.expandedGraphId===null || typeof value.expandedGraphId==='string') ||
+       value.revision<presentationRef.current.revision)return
+    presentationRef.current=value;setPresentation(value)
+    if(value.hideParticipantCursors)setCursors(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>id===ownerId)))
+  }
+  const clearClassPresentation=()=>{
+    presentationRef.current=DEFAULT_PRESENTATION;previewGraphSent.current=null;setPresentation(DEFAULT_PRESENTATION);setCursors({});setMarkPreviews({})
+  }
   const [connectionStatus, setConnectionStatus] =
     useState<SocketConnectionStatus>('disconnected')
   const [socketAuthRequired, setSocketAuthRequired] = useState(false)
@@ -574,7 +610,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const liveSceneCameras = useRef<Record<string, SceneCamera>>({})
   const [remoteCameras, setRemoteCameras] = useState<
-    Record<string, { camera: SceneCamera; nonce: number; preview?: boolean }>
+    Record<string, PresentedSceneCamera>
   >({})
   const [editingScene3DId, setEditingScene3DId] = useState<string | null>(null)
   const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null)
@@ -755,15 +791,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * Share this participant's pointer. Throttled here rather than in the client
    * so the interval is visible next to the board code that drives it.
    */
-  const handlePointerUpdate = (pointer: { x: number; y: number }) => {
+  const handlePointerUpdate = (pointer: CursorPointer) => {
     const client = wsClientRef.current
     if (!isAuthenticated || !client || myAdmissionStatus !== 'ADMITTED' || connectionStatus !== 'connected') return
-    if (!Number.isFinite(pointer.x) || !Number.isFinite(pointer.y)) return
+    if (!Number.isFinite(pointer.x) || !Number.isFinite(pointer.y) || (presentationRef.current.hideParticipantCursors && !isHostView)) return
     clearTimeout(cursorTimer.current)
     const send = () => {
       if (wsClientRef.current !== client) return
       lastCursorSentRef.current = Date.now()
-      client.sendCursorMove(pointer.x, pointer.y)
+      if(!presentationRef.current.hideParticipantCursors || isHostView) client.sendCursorMove(pointer.x, pointer.y, pointer.graphId, pointer.erasing)
     }
     const wait = CURSOR_SEND_INTERVAL_MS - (Date.now() - lastCursorSentRef.current)
     if (wait <= 0) send()
@@ -774,7 +810,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // are swept on a timer rather than waiting for a "leave" frame.
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setCursors((prev) => pruneCursors(prev, Date.now()))
+      const now=Date.now()
+      setCursors((prev) => pruneCursors(prev, now))
+      setMarkPreviews(prev=>{
+        const entries=Object.entries(prev).filter(([,entry])=>now-entry.receivedAt<1600)
+        return entries.length===Object.keys(prev).length?prev:Object.fromEntries(entries)
+      })
     }, 1000)
     return () => window.clearInterval(timer)
   }, [])
@@ -925,6 +966,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   } | null>(null)
   const recoveryUploadRunningRef = useRef(false)
   const uploadPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map())
+  const uploadFailuresRef = useRef(new Map<string, { attempts: number; retryAt: number; permanent: boolean }>())
+  const uploadRetryTimersRef = useRef(new Map<string, number>())
+  const cancelImageUploadRetries = useCallback(() => {
+    for (const timer of uploadRetryTimersRef.current.values()) window.clearTimeout(timer)
+    uploadRetryTimersRef.current.clear()
+  }, [])
   const roomIdentity = `${currentUser.id}:${activeRoomCode ?? ''}`
   const roomIdentityRef = useRef(roomIdentity)
   roomIdentityRef.current = roomIdentity
@@ -938,7 +985,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     roomFileLedgerIdentityRef.current = identity
     storedLessonFilesRef.current = new Set()
     uploadPromisesRef.current = new Map()
-  }, [])
+    uploadFailuresRef.current = new Map()
+    cancelImageUploadRetries()
+  }, [cancelImageUploadRetries])
 
   // Admitted participants can read the room's lesson images (B-08): delivery is
   // room-scoped, not owner-only, so a viewer's restored board renders instead of
@@ -956,6 +1005,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const [lessonImageHydrator] = useState(() => new LessonImageHydrator())
   const imageSessionGeneration = getSessionSnapshot().generation
+  const imageUploadAuthority = useMemo(() => ({ roomIdentity, allowed: canUploadLessonImages, generation: imageSessionGeneration }),
+    [roomIdentity, canUploadLessonImages, imageSessionGeneration])
+  const imageUploadAuthorityRef = useRef(imageUploadAuthority)
+  // Commit authority before paint and retire its old retries synchronously.
+  // Child callbacks during a transition fail the identity check until the
+  // new authority is committed; the existing upload effect then retries.
+  useLayoutEffect(() => {
+    imageUploadAuthorityRef.current = imageUploadAuthority
+    return cancelImageUploadRetries
+  }, [imageUploadAuthority, cancelImageUploadRetries])
   // An identity object, not just room-code equality, prevents a completion
   // from an earlier A -> B -> A room/account/permission cycle being reused.
   const imageAuthority = useMemo(() => ({
@@ -969,6 +1028,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     async (
       api: ExcalidrawImperativeAPI,
       elements: readonly { type?: string; fileId?: unknown; isDeleted?: boolean }[],
+      readyFileId?: string,
+      freshSnapshot = false,
     ) => {
       if (!activeRoomCode || !imageAuthority.allowed || imageAuthorityRef.current !== imageAuthority ||
           roomIdentityRef.current !== imageAuthority.roomIdentity || excalidrawApiRef.current !== api ||
@@ -981,8 +1042,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         isSessionCurrent(imageAuthority.generation) && excalidrawApiRef.current === api &&
         storedLessonFilesRef.current === stored
       await lessonImageHydrator.hydrate({
-        scope: imageAuthority, api, elements, isCurrent: current,
-        load: (fileId, signal) => fetchLessonFile(code, fileId, signal),
+        scope: imageAuthority, api, elements, isCurrent: current, readyFileId, freshSnapshot,
+        load: (fileId, signal, onFailure) => fetchLessonFile(code, fileId, signal, onFailure),
         rememberStored: (fileId) => stored.add(fileId),
       })
     },
@@ -1021,12 +1082,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // upload stays out of `storedLessonFilesRef` so it can be retried without
   // another drawing edit.
   const uploadLessonImage = useCallback(
-    (fileId: string, dataURL?: string): Promise<boolean> => {
-      if (!activeRoomCode || !canUploadLessonImages || roomIdentityRef.current !== roomIdentity) return Promise.resolve(false)
+    function uploadImage(fileId: string, dataURL?: string, explicitRetry = false): Promise<boolean> {
+      if (!activeRoomCode || !imageUploadAuthority.allowed || imageUploadAuthorityRef.current !== imageUploadAuthority || roomIdentityRef.current !== roomIdentity) return Promise.resolve(false)
       ensureRoomFileLedger(roomIdentity)
       if (storedLessonFilesRef.current.has(fileId)) return Promise.resolve(true)
       const existing = uploadPromisesRef.current.get(fileId)
       if (existing) return existing
+      const failures = uploadFailuresRef.current
+      const previous = failures.get(fileId)
+      if (!explicitRetry && previous &&
+          (previous.permanent || previous.attempts >= 3 || Date.now() < previous.retryAt)) return Promise.resolve(false)
       const url =
         dataURL ?? excalidrawApiRef.current?.getFiles()?.[fileId]?.dataURL
       if (!url) return Promise.resolve(false)
@@ -1034,23 +1099,54 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const stored = storedLessonFilesRef.current
       const uploads = uploadPromisesRef.current
       const generation = getSessionSnapshot().generation
-      const current = () => roomIdentityRef.current === identity &&
+      const current = () => imageUploadAuthorityRef.current === imageUploadAuthority && roomIdentityRef.current === identity &&
         storedLessonFilesRef.current === stored && uploadPromisesRef.current === uploads &&
-        isSessionCurrent(generation)
+        uploadFailuresRef.current === failures && isSessionCurrent(generation)
+      const oldRetry = uploadRetryTimersRef.current.get(fileId)
+      if (oldRetry !== undefined) window.clearTimeout(oldRetry)
+      uploadRetryTimersRef.current.delete(fileId)
       const task = uploadLessonFile(activeRoomCode, fileId, url)
         .then(() => {
           if (!current()) return false
           stored.add(fileId)
+          failures.delete(fileId)
           return true
         })
-        .catch(() => false)
+        .catch((error: unknown) => {
+          if (!current() || !imageFileIds((excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? [])
+              .filter(element => !element.isDeleted)).includes(fileId)) return false
+          const status = error instanceof ApiError ? error.status : 0
+          const permanent = [400, 401, 403, 404, 409, 413, 422].includes(status)
+          const attempt = { attempts: (previous?.attempts ?? 0) + 1, retryAt: Date.now() + 1500, permanent }
+          failures.set(fileId, attempt)
+          if (!permanent && attempt.attempts < 3) {
+            const timer = window.setTimeout(() => {
+              if (uploadRetryTimersRef.current.get(fileId) !== timer) return
+              uploadRetryTimersRef.current.delete(fileId)
+              const api = excalidrawApiRef.current
+              if (!current() || failures.get(fileId) !== attempt || !api || !imageFileIds(api.getSceneElementsIncludingDeleted()
+                .filter(element => !element.isDeleted)).includes(fileId)) return
+              void uploadImage(fileId)
+            }, 1550)
+            uploadRetryTimersRef.current.set(fileId, timer)
+          }
+          if (!previous || explicitRetry) {
+            const message = status === 400 || status === 413 || status === 422
+              ? 'An image could not be stored. Use a supported image up to 2 MB and keep the lesson within its image storage limit.'
+              : status === 401 || status === 403
+                ? 'An image was not uploaded because room access changed.'
+                : 'An image has not uploaded yet. Keep this board open and retry saving; other participants may see a placeholder.'
+            notify(message, 'rejected', 'lesson-image-upload:' + fileId)
+          }
+          return false
+        })
         .finally(() => {
-          if (current()) uploads.delete(fileId)
+          if (uploads.get(fileId) === task) uploads.delete(fileId)
         })
       uploads.set(fileId, task)
       return task
     },
-    [activeRoomCode, canUploadLessonImages, roomIdentity, ensureRoomFileLedger],
+    [activeRoomCode, imageUploadAuthority, roomIdentity, ensureRoomFileLedger, notify],
   )
 
   const uploadSceneImages = useCallback((): Promise<boolean> => {
@@ -1084,7 +1180,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const results = await Promise.all(fileIds.map(fileId => {
         if (!referenced.has(fileId)) return Promise.resolve(false)
         storedLessonFilesRef.current.delete(fileId)
-        return uploadLessonImage(fileId)
+        return uploadLessonImage(fileId, undefined, true)
       }))
       return results.every(Boolean)
     },
@@ -1306,9 +1402,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const applyClearedCollaborationState = useCallback(
     (revision: number, lessonRevision?: number | null, graphRevision?: number) => {
       if (!graphCollectionOrder.current.acceptClear(graphRevision)) return
+      if(presentationRef.current.expandedGraphId!==null){
+        const state={...presentationRef.current,expandedGraphId:null}
+        presentationRef.current=state;setPresentation(state)
+      }
+      previewGraphSent.current=null;setMarkPreviews({})
       lessonImageHydrator.retire()
       storedLessonFilesRef.current = new Set()
       uploadPromisesRef.current = new Map()
+      uploadFailuresRef.current = new Map()
+      cancelImageUploadRetries()
       pendingSnapshotRef.current = null
       pendingSnapshotMetaRef.current = null
       pendingLessonRestoreRef.current = null
@@ -1347,6 +1450,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       setEditingScene3DId(null)
       setLocalViews({})
       setSharedViews({})
+      graphPreviewBases.current.clear()
       setRemoteCameras({})
       liveSceneCameras.current = {}
       teachingViews.clear()
@@ -1358,6 +1462,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     [
       adoptAnnotations,
       lessonImageHydrator,
+      cancelImageUploadRetries,
       placements,
       inspectionPublisher,
       teachingViews,
@@ -1599,6 +1704,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       onStatusChange: (nextStatus) => {
         if (wsClientRef.current !== client) return
         if (nextStatus !== 'connected') {
+          clearClassPresentation()
           setInspectionEpoch(epoch=>epoch+1)
           teachingViews.clear()
           placements.clear()
@@ -1607,6 +1713,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           setLocalViews({})
           liveSceneCameras.current = {}
           setSharedViews({})
+          graphPreviewBases.current.clear()
           setRemoteCameras({})
         }
         setConnectionStatus(nextStatus)
@@ -1783,7 +1890,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             if (decision === 'apply' || decision === 'apply-empty') {
               setDesync(null)
               void hydrateLessonFiles(
-                api, event.payload.elements as readonly { type?: string; fileId?: unknown }[],
+                api, event.payload.elements as readonly { type?: string; fileId?: unknown }[], undefined, true,
               )
               syncController.retransmitPending((pendingElements, meta) => {
                 wsClientRef.current?.sendBoardUpdate([...pendingElements], meta)
@@ -1810,6 +1917,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 : -1
           applyClearedCollaborationState(revision, event.payload.lessonRevision, event.payload.graphRevision)
           notify('The host cleared the board.', 'recovered')
+          return
+        }
+
+        if (event.type === 'LESSON_FILE_READY') {
+          const fileId = event.payload?.fileId
+          const api = excalidrawApiRef.current
+          if (event.senderId === 'server' && api && typeof fileId === 'string' &&
+              /^[A-Za-z0-9_-]{1,64}$/.test(fileId)) {
+            void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted(), fileId)
+          }
           return
         }
 
@@ -2112,6 +2229,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           const { graphId, acknowledged, operationId, graphRevision } = event.payload
           const pending = takeGraphAck(acknowledged ? operationId : undefined)
           if (!graphCollectionOrder.current.acceptLifecycle(graphId, graphRevision, false)) return
+          if(presentationRef.current.expandedGraphId===graphId)adoptClassPresentation({...presentationRef.current,expandedGraphId:null},room?.ownerId??'')
+          setMarkPreviews(previous=>Object.fromEntries(Object.entries(previous).filter(([,entry])=>entry.mark.graphId!==graphId)))
           setHighlightMap((current) => Object.fromEntries(Object.entries(current).flatMap(([ownerId, layer]) => {
             const strokes = layer.strokes.filter((stroke) => stroke.graphId !== graphId).map((stroke) =>
               stroke.aboveGraphs ? { ...stroke, aboveGraphs: stroke.aboveGraphs.filter((entry) => entry.graphId !== graphId) } : stroke)
@@ -2125,6 +2244,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           teachingViews.cancel(graphId)
           const without = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([key]) => key !== graphId))
           setLocalViews(without); setSharedViews(without); setRemoteCameras(without)
+          graphPreviewBases.current.delete(graphId)
           delete liveSceneCameras.current[graphId]
           lastServerGraphRef.current.delete(graphId)
           // Causal commit: persist the graph and marks as a single accepted
@@ -2150,8 +2270,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if(event.type==='GRAPH_ANNOTATION_PREVIEW'){
+          const {graphId,preview}=event.payload
+          if(!preview){clearMarkPreview(event.senderId,graphId);return}
+          if(preview.authorId!==event.senderId || preview.graphId!==graphId ||
+              !findGraph(graphsRef.current,graphId) || !Array.isArray(preview.points) || preview.points.length>64 ||
+              graphAnnotationsRef.current.some(mark=>mark.id===preview.id))return
+          setMarkPreviews(previous=>({...previous,[event.senderId]:{mark:preview,receivedAt:Date.now()}}))
+          return
+        }
         if (event.type === 'GRAPH_ANNOTATION_ADDED') {
           const { annotation, sequence } = event.payload
+          clearMarkPreview(annotation.authorId,annotation.graphId)
           const revision = annotation.revision ?? 0
           if ((annotationVersions.current.get(annotation.id) ?? -1) <= revision &&
               !deletedAnnotationTargets.current.has(annotation.graphId)) {
@@ -2204,11 +2334,28 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (graphRevision !== undefined && !graphCollectionOrder.current.allowsContentChange(graphId, graphRevision, true)) return
           if (event.payload.presentationBase !== undefined && event.payload.presentationBase < (graph.presentationRevision ?? 0)) return
           if (revision !== undefined && graphRevision !== undefined) {
-            if (presentationRevision === undefined || presentationRevision <= (graph.presentationRevision ?? 0)) return
+            if (presentationRevision === undefined || presentationRevision < (graph.presentationRevision ?? 0)) return
+            if (presentationRevision === (graph.presentationRevision ?? 0)) {
+              // The host can interrupt a preview back to the exact saved pose.
+              // The server confirms it without incrementing presentationRevision.
+              // Clear only this matching temporary preview, never an older or
+              // different authoritative pose and never a content/history write.
+              setRemoteCameras(prev => {
+                const next = retractSameRevisionScenePreview(graph,prev[graphId],camera,presentationRevision)
+                return !next || next === prev[graphId] ? prev : {...prev,[graphId]:next}
+              })
+              return
+            }
             adoptPresentation(graphId, g => isScene3DSpec(g)
               ? {...g, presentationCamera: camera, presentationRevision} : g)
           }
-          setRemoteCameras((prev) => ({ ...prev, [graphId]: { camera, nonce: (prev[graphId]?.nonce ?? 0) + 1, preview: revision === undefined } }))
+          setRemoteCameras(prev => {
+            const prior=prev[graphId], base=event.payload.presentationBase
+            if (revision === undefined && prior?.preview && base !== undefined &&
+              prior.presentationBase !== undefined && base < prior.presentationBase) return prev
+            return {...prev,[graphId]:{camera,nonce:(prior?.nonce??0)+1,preview:revision===undefined,
+              ...(revision===undefined&&base!==undefined?{presentationBase:base}:{})}}
+          })
           return
         }
 
@@ -2218,6 +2365,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (graph && isGraphSpec(graph) &&
               (event.payload.graphRevision === undefined || graphCollectionOrder.current.allowsContentChange(graphId, event.payload.graphRevision, true)) &&
               (event.payload.presentationBase ?? 0) >= (graph.presentationRevision ?? 0)) {
+            const base=event.payload.presentationBase, previous=graphPreviewBases.current.get(graphId)
+            if(base!==undefined&&previous!==undefined&&base<previous)return
+            if(base!==undefined)graphPreviewBases.current.set(graphId,base)
+            else graphPreviewBases.current.delete(graphId)
             setSharedViews(prev => ({ ...prev, [graphId]: view }))
           }
           return
@@ -2231,12 +2382,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           const graph = findGraph(graphsRef.current, graphId)
           if (!graph || !isGraphSpec(graph)) return
           if (presentationRevision !== undefined) {
-            if (presentationRevision <= (graph.presentationRevision ?? 0)) return
+            if (presentationRevision < (graph.presentationRevision ?? 0)) return
+            if (presentationRevision === (graph.presentationRevision??0)) {
+              if(canRetractSameRevisionGraphPreview(graph,graphPreviewBases.current.get(graphId),view,presentationRevision)) {
+                graphPreviewBases.current.delete(graphId)
+                // Use the exact saved window object to end the temporary
+                // interpolation, without adopting any content/mutation.
+                setSharedViews(prev=>({...prev,[graphId]:graph.presentationView!}))
+              }
+              return
+            }
+            graphPreviewBases.current.delete(graphId)
             adoptPresentation(graphId, g => isGraphSpec(g) ? {...g, presentationView: view, presentationRevision} : g)
             setSharedViews(prev => ({...prev, [graphId]:view}))
             return
           }
           if (revision < graphRevisionOf(graph)) return
+          graphPreviewBases.current.delete(graphId)
           setSharedViews((prev) => ({ ...prev, [graphId]: view }))
           adoptPresentation(graphId, (g) => isGraphSpec(g) && graphRevisionOf(g) <= revision
             ? { ...g, view, meta: { ...(g.meta ?? { createdBy: '', createdAt: '' }), revision } } : g)
@@ -2266,12 +2428,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'CLASS_PRESENTATION') {
+          adoptClassPresentation(event.payload,room?.ownerId??'')
+          return
+        }
+
         if (event.type === 'USER_PRESENCE') {
+          if(event.payload.presentation) adoptClassPresentation(event.payload.presentation,room?.ownerId??'')
           if (event.payload.joinReady) applyEvidence(joinGate.receipt(event.payload.joinReady))
           placements.retain(event.payload.onlineUserIds)
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
           // Someone who left should not leave a cursor frozen on the board.
           setCursors((prev) => retainOnlineCursors(prev, event.payload.onlineUserIds))
+          setMarkPreviews(prev=>Object.fromEntries(Object.entries(prev).filter(([id])=>event.payload.onlineUserIds.includes(id))))
           if (event.payload.refreshMembers) {
             void refreshRoom(roomCode)
           }
@@ -2279,7 +2448,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'CURSOR_UPDATE') {
-          const { userId, userName, x, y } = event.payload
+          const { userId, userName, x, y, graphId, erasing } = event.payload
+          if(presentationRef.current.hideParticipantCursors && userId!==room?.ownerId)return
+          if(graphId!==undefined && (typeof graphId!=='string' || !findGraph(graphsRef.current,graphId) ||
+             x<0 || x>1 || y<0 || y>1))return
           // The server derives identity, but this payload still crossed the
           // network, so it is validated before it becomes render state.
           if (
@@ -2299,6 +2471,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               x,
               y,
               updatedAt: Date.now(),
+              ...(graphId ? {graphId}:{}),
+              ...(erasing === true ? { erasing: true } : {}),
             }),
           )
           return
@@ -2312,6 +2486,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'PERMISSION_CHANGED') {
+          if (event.payload.revokeAll) setCursors(previous => clearEraserTrails(previous, id => id !== room?.ownerId))
+          else if (event.payload.userId && (event.payload.canWrite === false || event.payload.canHighlight === false)) {
+            setCursors(previous => clearEraserTrails(previous, id => id === event.payload.userId))
+          }
+          if(event.payload.revokeAll) {setMarkPreviews(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>id===room?.ownerId)))}
+          else if((event.payload.canWrite===false || event.payload.canHighlight===false) && event.payload.userId)clearMarkPreview(event.payload.userId)
           if(event.payload.revokeAll) placements.clear()
           else if(event.payload.canWrite === false && event.payload.userId){
             placements.clear(event.payload.userId)
@@ -2558,6 +2738,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     myAdmissionStatus,
     currentUser.id,
     isHostView,
+    room?.ownerId,
     syncController,
     hydrateLessonFiles,
     evictLocalMember,
@@ -2607,7 +2788,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         // applying its image elements is also a restore. Do not depend on a
         // later unrelated BOARD_ACK or an unequal durable lesson to fetch bytes.
         if (decision === 'apply' || decision === 'apply-empty') {
-          void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted())
+          void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted(), undefined, true)
         }
       }
       // The saved copy is applied after any live snapshot, because it was
@@ -2638,6 +2819,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // Late bytes cannot be inserted after a delete/clear/room transition.
       const api = excalidrawApiRef.current
       if (api) lessonImageHydrator.prune(imageAuthority, api, elements)
+      if (uploadFailuresRef.current.size) {
+        const liveFiles = new Set(imageFileIds(elements.filter(element => !element.isDeleted)))
+        for (const id of uploadFailuresRef.current.keys()) if (!liveFiles.has(id)) {
+          uploadFailuresRef.current.delete(id)
+          const timer = uploadRetryTimersRef.current.get(id)
+          if (timer !== undefined) window.clearTimeout(timer)
+          uploadRetryTimersRef.current.delete(id)
+        }
+      }
       // Saving does not depend on the socket: a dropped connection must not stop
       // the durable copy from being written.
       notifyLessonChange()
@@ -3658,6 +3848,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     else lastCommittedGraphRef.current.set(next.id, next)
   }
 
+  const handleRenameScene3D = (id: string, title: string | undefined, expected: string | undefined) => {
+    if (!canEditGraphObjects) return
+    const current = anyGraphById(id)
+    if (!current || !isScene3DSpec(current)) return
+    if ((current.title??undefined) !== expected) {
+      notify('The graph name changed elsewhere. Click its new name to edit it.')
+      return
+    }
+    const normalized=normalizeSceneTitle(title)
+    if (!normalized.valid) { notify('Use a single-line graph name of up to 80 characters.'); return }
+    if ((current.title??undefined)===normalized.title) return
+    const candidate={...current}
+    if (normalized.title) candidate.title=normalized.title
+    else delete candidate.title
+    commitScene3D(current,candidate,'rename 3d graph')
+  }
+
   const handleSaveScene3D = (incoming: Scene3DSpec) => {
     if (!canEditGraphObjects) return
     // A construction references its source by id. Deleting a source removes
@@ -3673,7 +3880,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       : incoming
     const existing = anyGraphById(spec.id)
     if (existing && isScene3DSpec(existing)) {
-      commitScene3D(existing, spec, 'edit 3d graph')
+      // The geometry editor does not edit the scene name. Keep a newer title
+      // from another admitted writer even if this dialog was opened earlier.
+      const geometry={...spec}
+      if(existing.title)geometry.title=existing.title
+      else delete geometry.title
+      commitScene3D(existing, geometry, 'edit 3d graph')
     } else if (!existing) {
       const placed: Scene3DSpec = {
         ...spec,
@@ -4177,6 +4389,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       equations: equationsRef.current,
       graphs: graphsRef.current,
       sceneCameras: liveSceneCameras.current,
+      sceneViewportAspects: readSceneViewportAspects(),
       scope: 'board',
       viewport: {
         x: -appState.scrollX,
@@ -4253,14 +4466,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         // actually differ from the stored lesson. Printing it on a clean export
         // would tell the teacher the file is not what they saved.
         liveBoard: !boardMatchesSavedCopy,
-        sceneViewportAspects: Object.fromEntries(
-          [...document.querySelectorAll<HTMLElement>('[data-graph3d-card]')].flatMap((card) => {
-            const canvas = card.querySelector('.graph3d-viewport')
-            const bounds = canvas?.getBoundingClientRect()
-            return card.dataset.graph3dCard && bounds && bounds.height > 0
-              ? [[card.dataset.graph3dCard, bounds.width / bounds.height]] : []
-          }),
-        ),
+        sceneViewportAspects: readSceneViewportAspects(),
         title: room?.name ?? 'Lesson',
         roomCode: room?.roomCode ?? '',
         exportedAt: new Date(),
@@ -4649,6 +4855,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         onRaiseHand={() => wsClientRef.current?.sendRaiseHand()}
         onLowerHand={() => wsClientRef.current?.sendLowerHand()}
         pendingRequestCount={handRequests.length}
+        hideParticipantCursors={presentation.hideParticipantCursors}
+        onToggleParticipantCursors={()=>wsClientRef.current?.sendClassPresentation({hideParticipantCursors:!presentationRef.current.hideParticipantCursors})}
       />
       ) : null}
 
@@ -4715,6 +4923,25 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             />
           ) : null}
 
+          <PresentationContext.Provider value={{
+            state:presentation,connected:connectionStatus==='connected',
+            expand:id=>{if(canShareGraphView && connectionStatus==='connected')wsClientRef.current?.sendClassPresentation({expandedGraphId:id})},
+            moveCursor:handlePointerUpdate,cursors,
+            previews:markPreviews,
+            preview:(mark,id)=>{
+              if(connectionStatus!=='connected')return
+              const client=wsClientRef.current
+              if(!mark){
+                if(previewGraphSent.current===id){client?.sendAnnotationPreview(id,null);previewGraphSent.current=null}
+                return
+              }
+              const now=Date.now()
+              if(!(mark.kind==='highlight'?canViewerHighlight:canViewerWrite)||now-previewLastSent.current<125)return
+              previewLastSent.current=now;previewGraphSent.current=id
+              const points=mark.points.length<=64?mark.points:Array.from({length:64},(_,i)=>mark.points[Math.round(i*(mark.points.length-1)/63)])
+              client?.sendAnnotationPreview(id,{...mark,points})
+            },
+          }}>
           <InspectionContext.Provider value={{
             host: canShareGraphView,epoch:inspectionEpoch,marker:inspection,
             offer: sample=>{
@@ -4804,6 +5031,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onPreviewScene3DPlacement={handlePreviewPlacement}
             onCommitScene3DPlacement={handleCommitScene3DPlacement}
             onEditScene3D={handleEditScene3D}
+            onRenameScene3D={handleRenameScene3D}
             onScene3DCameraChange={(id, camera, userGesture) => {
               liveSceneCameras.current[id] = camera
               if (userGesture) teach(id, (client, settled) => client.sendCameraPush(id, camera, settled, !settled))
@@ -4863,6 +5091,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onToggleSidebar={toggleSidebar}
           />
           </InspectionContext.Provider>
+          </PresentationContext.Provider>
           <ToolInspector
             annotationColor={annotationColor}
             annotationWidth={annotationWidth}
