@@ -517,13 +517,101 @@ export async function runSceneAnnotationSuite({ stack, report, teacherToken, stu
     await paintEvidence(host, report, screen, 'm8-c3-2-view-mark.png')
     report.check('confirmed 3D screen marks synchronize to a second browser', true)
 
-    await button(host, 'Top view', card)
-    await clickCardMenu(host, 'View properties')
-    await button(host, 'Switch to orthographic', '.workspace-object-properties')
-    await host.waitFor(`${element(card)}?.dataset.graph3dProjection === 'orthographic'`, { label: 'orthographic surface picking' })
-    await mode(host, 'Attach to surface', 'Pen')
-    await drag(host, 0.48, 0.58, 0.56, 0.62)
-    await viewer.waitFor(path(surface), { label: 'authoritative surface pen stroke' })
+    // A rapid projection toggle must be composed with the named view target,
+    // not the currently interpolated pose. Observe only this synthetic graph's
+    // canonical camera and annotation receipts; never log auth or raw frames.
+    const cameraFrames = []
+    const surfaceReceipts = []
+    const offCamera = viewer.connection.on(message => {
+      if (message.sessionId !== viewer.sessionId || message.method !== 'Network.webSocketFrameReceived') return
+      let event
+      try { event = JSON.parse(message.params.response.payloadData) } catch { return }
+      if (event.roomId !== room.room_code) return
+      if (event.type === 'GRAPH_CAMERA_CHANGED' && event.payload.graphId === id &&
+        Number.isInteger(event.payload.presentationRevision)) {
+        cameraFrames.push(event.payload.camera)
+      }
+      const mark = event.payload?.annotation
+      if (event.type === 'GRAPH_ANNOTATION_ADDED' && mark?.graphId === id && mark.coordinateSpace === 'scene-surface') {
+        surfaceReceipts.push(mark.id)
+      }
+    })
+    const cameraValue = pose => JSON.stringify([pose.position, pose.target, pose.up, pose.projection, pose.fov])
+    const axisByView = { top: [0, 0, 1], front: [0, -1, 0], side: [1, 0, 0], isometric: [1, -1, 1] }
+    async function verifyProjection(view, projection, frameStart, label, evidence = {}) {
+      const pose = await host.waitFor(`(() => {
+        const pose = JSON.parse(document.querySelector('.graph3d-canvas')?.dataset.cameraPose || 'null')
+        return pose?.projection === ${JSON.stringify(projection)} && pose
+      })()`, { label: 'actual rendered ' + projection + ' camera' })
+      const vector = pose.position.map((value, axis) => value - pose.target[axis])
+      const axis = axisByView[view]
+      const cosine = vector.reduce((sum, value, idx) => sum + value * axis[idx], 0) /
+        (Math.hypot(...vector) * Math.hypot(...axis))
+      const named = await host.evaluate(`${element(card)}?.dataset.graph3dView`)
+      const expected = cameraValue(pose)
+      const deadline = Date.now() + 8000
+      while (!cameraFrames.slice(frameStart).some(value => cameraValue(value) === expected) && Date.now() < deadline) await sleep(40)
+      const confirmed = cameraFrames.slice(frameStart).some(value => cameraValue(value) === expected)
+      await viewer.waitFor(`(() => {
+        const actual = JSON.parse(document.querySelector('.graph3d-canvas')?.dataset.cameraPose || 'null')
+        return actual && JSON.stringify([actual.position,actual.target,actual.up,actual.projection,actual.fov]) === ${JSON.stringify(expected)}
+      })()`, { label: 'follower draws the exact requested camera' })
+      report.check(label, cosine > .999 && named === view && confirmed,
+        JSON.stringify({ ...evidence, pose, view: named, cameraAxisCosine: cosine, canonicalReceipt: confirmed }))
+    }
+    async function rapidSwitch(view, projection, reduced = false) {
+      if (!(await host.evaluate(`Boolean(document.querySelector('button[aria-label="Switch to ${projection}"]'))`))) {
+        await clickCardMenu(host, 'View properties')
+      }
+      const selector = 'button[aria-label="Switch to ' + projection + '"]'
+      await host.waitFor(`Boolean(${element(selector)})`, { label: 'projection control' })
+      const frameStart = cameraFrames.length
+      // Both real controls run in the same browser task: no animation frame
+      // can complete between the commands, on either a fast or a slow runner.
+      const rapid = await host.evaluate(`(() => {
+        const canvas = document.querySelector('.graph3d-canvas')
+        const start = performance.now(), before = canvas.dataset.cameraPose
+        document.querySelector('[data-graph3d-card] button[aria-label="${view[0].toUpperCase() + view.slice(1)} view"]').click()
+        ${element(selector)}.click()
+        return { elapsed: performance.now() - start, before, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }
+      })()`)
+      await verifyProjection(view, projection, frameStart,
+        (reduced ? 'reduced-motion' : 'rapid') + ' ' + view + ' then ' + projection + ' keeps the chosen axis and canonical follower pose',
+        { rapid })
+      if (rapid.reduced !== reduced) throw new Error('the requested motion preference was not applied')
+    }
+    try {
+      await viewer.send('Network.enable')
+      await host.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      await viewer.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      // Keep the actual hosted sequence as well as the deterministic rapid pair.
+      const started = cameraFrames.length
+      await button(host, 'Top view', card)
+      await clickCardMenu(host, 'View properties')
+      await button(host, 'Switch to orthographic', '.workspace-object-properties')
+      await verifyProjection('top', 'orthographic', started, 'Top view followed by projection retains the actual classroom pose')
+      await rapidSwitch('front', 'perspective')
+      await host.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+      await viewer.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+      await rapidSwitch('side', 'orthographic', true)
+      await host.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      await viewer.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      await rapidSwitch('isometric', 'perspective')
+      await rapidSwitch('top', 'orthographic')
+      await mode(host, 'Attach to surface', 'Pen')
+      // The original real gesture stays unchanged and must receive the exact
+      // authoritative surface mark, not a preview or a view-space substitute.
+      await drag(host, 0.48, 0.58, 0.56, 0.62)
+      await viewer.waitFor(path(surface), { label: 'authoritative surface pen stroke' })
+      const markId = await markAttribute(host, surface + '[data-kind="pen"]', 'sceneAnnotation', 'the host receives the committed surface stroke')
+      const peerId = await markAttribute(viewer, surface + '[data-kind="pen"]', 'sceneAnnotation', 'the follower receives the committed surface stroke')
+      report.check('the rapid camera commands preserve authoritative surface ink',
+        markId === peerId && surfaceReceipts.filter(value => value === markId).length === 1,
+        JSON.stringify({ sameMark: markId === peerId, authoritativeReceipts: surfaceReceipts.length }))
+    } finally {
+      offCamera()
+      await viewer.send('Network.disable')
+    }
     const screenBefore = await host.evaluate(path(screen))
     const surfaceBefore = await host.evaluate(path(surface))
     await mode(host, 'Navigate')

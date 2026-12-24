@@ -423,11 +423,18 @@ function Graph3DViewport({
     }
   }, [built, status, definition, rendererEpoch, allowAutoFit])
 
-  // Bounded local preset transition. Only the exact settled pose is shared.
-  const presetFrame=useRef<number|null>(null)
-  const cancelPreset=useCallback(()=>{
-    if(presetFrame.current!==null){cancelAnimationFrame(presetFrame.current);presetFrame.current=null}
-  },[])
+  // Bounded local preset transition. The requested pose is distinct from
+  // its animated presentation: a subsequent projection toggle changes the
+  // projection of that pose, rather than losing the chosen axis mid-flight.
+  const presetFrame = useRef<number | null>(null)
+  const presetTarget = useRef<SceneCamera | null>(null)
+  const cancelPreset = useCallback(() => {
+    if (presetFrame.current !== null) {
+      cancelAnimationFrame(presetFrame.current)
+      presetFrame.current = null
+    }
+    presetTarget.current = null
+  }, [])
   const interruptPreset=()=>{
     if(presetFrame.current===null)return
     cancelPreset()
@@ -814,6 +821,7 @@ function Graph3DViewport({
         const candidate=namedView(view,from)
         const target=definition.rangeMode==='fixed'?clampCameraToRange(candidate,built.scene.range,aspectRef.current):candidate
         if(!motionAllowed()){renderer.setCamera(target);commitCamera(renderer);return}
+        presetTarget.current = target
         onPresetPreview?.(target)
         const start=performance.now()
         const tick=(now:number)=>{
@@ -821,7 +829,11 @@ function Graph3DViewport({
           const t=motionAllowed()?Math.min(1,(now-start)/220):1
           renderer.setCamera(t===1?target:blendCamera(from,target,t*t*(3-2*t)))
           if(t<1)presetFrame.current=requestAnimationFrame(tick)
-          else{presetFrame.current=null;commitCamera(renderer)}
+          else {
+            presetFrame.current = null
+            presetTarget.current = null
+            commitCamera(renderer)
+          }
         }
         presetFrame.current=requestAnimationFrame(tick)
       },
@@ -829,8 +841,14 @@ function Graph3DViewport({
         const renderer = rendererRef.current
         if (!renderer) return
         if(!canNavigate)return
+        const target = presetTarget.current
         cancelPreset()
-        renderer.setProjection(projection)
+        // Projection is a discrete setting, not a free-camera gesture.
+        // Keep the last explicit named view even if not all its frames have
+        // painted. Manual orbit, pan, wheel and keyboard still interrupt the
+        // transition at the current pose through interruptPreset.
+        if (target) renderer.setCamera({ ...target, projection })
+        else renderer.setProjection(projection)
         commitCamera(renderer)
       },
       resetCamera: () => {
