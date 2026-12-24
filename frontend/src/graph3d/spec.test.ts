@@ -462,3 +462,15 @@ describe('a scene carrying a slice (M8.U2 regression)', () => {
     expect(validateScene(withSlice)).toEqual([])
   })
 })
+
+describe('optional plain-text scene title',()=>{
+  it('recognises explicit graph names while preserving the default kind summary',()=>{
+    const spec={...scene(),title:'Paraboloid · Section A'}
+    expect(validateScene(spec)).toEqual([])
+    expect(summariseScene(spec)).toBe('Paraboloid · Section A')
+    expect(summariseScene(scene())).toBe('3D: surface')
+  })
+  it.each([42,'x'.repeat(81),'line\nbreak','\u202Ehidden','\u200B'])('rejects invalid bounded title %j',(title)=>{
+    expect(validateScene({...scene(),title}).some(error=>error.path==='scene.title')).toBe(true)
+  })
+})

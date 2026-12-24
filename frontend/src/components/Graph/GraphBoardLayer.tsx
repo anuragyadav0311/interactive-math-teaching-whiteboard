@@ -69,6 +69,7 @@ interface GraphBoardLayerProps {
   onPreviewScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']> | null) => void
   onCommitScene3DPlacement: (id: string, placement: Partial<Scene3DSpec['placement']>) => void
   onEditScene3D: (id: string) => void
+  onRenameScene3D: (id: string, title: string | undefined, expected: string | undefined) => void
   remoteCameras: Record<string, { camera: SceneCamera; nonce: number; preview?: boolean }>
   canShareScene3DView: boolean
   onShareScene3DView: (id: string, camera: SceneCamera) => void
@@ -155,6 +156,7 @@ export function GraphBoardLayer({
   onPreviewScene3DPlacement,
   onCommitScene3DPlacement,
   onEditScene3D,
+  onRenameScene3D,
   remoteCameras,
   canShareScene3DView,
   onShareScene3DView,
@@ -327,6 +329,7 @@ export function GraphBoardLayer({
                 zoom={zoom}
                 onSelect={onSelect}
                 onEdit={onEditScene3D}
+                onRename={onRenameScene3D}
                 remoteCamera={remoteCameras[graph.id] ?? null}
                 canShareView={canShareScene3DView}
                 onShareView={onShareScene3DView}

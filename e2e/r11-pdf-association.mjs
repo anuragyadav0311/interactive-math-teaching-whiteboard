@@ -6,6 +6,7 @@ import {join} from 'node:path'
 import {Stack,apiRequest,FRONTEND_DIR,sleep} from './lib/stack.mjs'
 import {createCurve,createGraphSpec} from '../frontend/src/graph/spec.ts'
 import {createDefaultScene3D} from '../frontend/src/graph3d/spec.ts'
+import {fitToRange} from '../frontend/src/graph3d/camera.ts'
 import {buildSceneCaption} from '../frontend/src/services/scene3dRaster.ts'
 const {chromium}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
 const stack=new Stack();let browser
@@ -14,20 +15,20 @@ try{
  await stack.start({frontendMode:'fastapi'})
  browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-crash-reporter','--disable-breakpad']})
  // Verify the actual standalone narrow SVG, not just a string match. The
- // projection stays one complete readable word even within a legacy 100px
- // caption width, with no glyphs escaping its panel.
+ // equation/range labels remain readable even within a legacy 100px
+ // caption width, with no camera filler or glyphs escaping its panel.
  const narrow=createDefaultScene3D(),narrowCamera={...narrow.definition.camera,projection:'orthographic'}
  const svgPage=await browser.newPage({viewport:{width:320,height:480}})
  await svgPage.setContent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="500">'+buildSceneCaption(narrow,{x:0,y:0,width:100,height:0},narrowCamera)+'</svg>')
  const narrowResult=await svgPage.evaluate(()=>[...document.querySelectorAll('svg text')].map(el=>{const box=el.getBBox();return {text:el.textContent,x:box.x,right:box.x+box.width,font:parseFloat(getComputedStyle(el).fontSize)}}))
- assert(narrowResult.some(row=>row.text==='Orthographic'&&row.font>=12&&row.x>=9&&row.right<=91),'narrow SVG must preserve full readable orthographic label: '+JSON.stringify(narrowResult))
+ assert(narrowResult.some(row=>row.text.startsWith('Equation:')&&row.font>=12&&row.x>=9&&row.right<=91)&&narrowResult.some(row=>row.text.startsWith('Range:'))&&!narrowResult.some(row=>/Orthographic|Perspective/.test(row.text)),'narrow SVG must preserve readable math labels without camera filler: '+JSON.stringify(narrowResult))
  assert(narrowResult.every(row=>row.x>=9&&row.right<=91),'narrow generated SVG text must remain within the caption: '+JSON.stringify(narrowResult))
- console.log('actual 100px SVG caption retains full projection word and bounded text',narrowResult.find(row=>row.text==='Orthographic'))
+ console.log('actual 100px SVG caption retains readable math labels and bounded text',narrowResult.filter(row=>/^(Equation|Range):/.test(row.text)))
  await svgPage.close()
  const owner=await apiRequest(stack.apiUrl,'POST','/auth/register',{body:{name:'Fixture teacher',email:'r11pdfsynthetic@example.com',password:'Disposable-Export-42!'}})
  const req=(m,p,body)=>apiRequest(stack.apiUrl,m,p,{token:owner.access_token,body})
  const room=await req('POST','/rooms',{name:'3D Geometry Classroom',subject:'Mathematics'})
- const solid=createDefaultScene3D({x:60,y:60,zIndex:10})
+ const solid={...createDefaultScene3D({x:60,y:60,zIndex:10}),title:'Quadratic bowl'}
  const bottom=solid.placement.y+solid.placement.height
  const two=createGraphSpec({curves:[createCurve(0,'x^2-3')],placement:{x:60,y:bottom+12,width:solid.placement.width,height:300,zIndex:11}})
  const right=createGraphSpec({curves:[createCurve(0,'sin(x)')],placement:{x:solid.placement.x+solid.placement.width+12,y:60,width:330,height:solid.placement.height+300+12,zIndex:12}})
@@ -110,12 +111,19 @@ try{
  // Four touching 2D obstacles enclose this 3D scene. Its continuation must
  // be a visually distinct matching scene thumbnail and details below the
  // board, not an ambiguous text box beside an unrelated plot.
- const enclosed=createDefaultScene3D({x:500,y:500,zIndex:10}),eb=enclosed.placement
+ const enclosed={...createDefaultScene3D({x:500,y:500,zIndex:10}),title:'Enclosed bowl'},eb=enclosed.placement
  const surrounding=[{x:0,y:0,width:1500,height:488},{x:0,y:eb.y+eb.height+12,width:1500,height:500},
   {x:0,y:488,width:488,height:eb.height+24},{x:eb.x+eb.width+12,y:488,width:500,height:eb.height+24}]
   .map((placement,index)=>createGraphSpec({curves:[createCurve(0,['sin(x)','x^2-3','x','cos(x)'][index])],placement:{...placement,zIndex:11+index}}))
- const reversed=createDefaultScene3D({x:-80,y:-120,zIndex:10}),far=createDefaultScene3D({x:1450,y:920,zIndex:20})
+ const reversed={...createDefaultScene3D({x:-80,y:-120,zIndex:10}),title:'Near paraboloid'},far={...createDefaultScene3D({x:1450,y:920,zIndex:20}),title:'Far paraboloid'}
  const far2d=createGraphSpec({curves:[createCurve(0,'sin(x)')],placement:{x:3550,y:-80,width:330,height:300,zIndex:11}})
+ // The synthetic saved views are fitted on purpose. Export still consumes
+ // the actual chosen camera; this fixture avoids showing a deliberately
+ // clipped initial viewpoint in representative continuation screenshots.
+ for (const spec of [enclosed,reversed,far]) {
+  spec.presentationCamera=fitToRange(spec.definition.range,spec.definition.camera,spec.placement.width/spec.placement.height)
+  spec.presentationRevision=1
+ }
  async function exportFixture(name,specs,theme,range){
   const r=await req('POST','/rooms',{name,subject:'Mathematics'})
   await req('PUT','/rooms/'+r.id+'/lesson',{schema_version:3,base_revision:0,elements:[],equations:[],graphs:specs,graph_annotations:[]})
@@ -123,13 +131,24 @@ try{
   const err=[];page.on('pageerror',e=>err.push(e.message));await page.addInitScript(t=>localStorage.setItem('math-classroom-auth-token-v1',t),owner.access_token)
   await page.goto(stack.webUrl+'/classroom/'+r.room_code);await page.locator('[data-graph3d-card]').first().waitFor()
   if(await page.locator('html').getAttribute('data-theme')!==theme){const menu=page.locator('.classroom-header-menu > summary');await menu.click();await btn(page,'Switch to '+theme+' theme').click();await page.locator('html[data-theme="'+theme+'"]').waitFor();if(await page.locator('.classroom-header-menu[open]').count())await menu.click()}
+  // Observe real PDF raster text without replacing rendering. Each named
+  // continuation must keep the same title and associated geometry text.
+  await page.evaluate(()=>{window.__scenePDFText=[];const draw=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.__scenePDFText.push(String(text));return draw.call(this,text,...args)}})
   const output=async(stem,subset)=>{
+   await page.evaluate(()=>window.__scenePDFText=[])
    await btn(page,'Board menu').click();await page.getByText('Export board…',{exact:true}).click()
    const dlg=page.getByRole('dialog',{name:'Export board'}),done=page.waitForEvent('download',{timeout:60000})
    if(subset){await dlg.getByRole('radio',{name:/Page range/}).check();await dlg.getByLabel('From page').fill(String(subset));await dlg.getByLabel('To page').fill(String(subset))}
    await dlg.getByRole('button',{name:/Export PDF/}).click();const path=join(folder,stem+'.pdf');await (await done).saveAs(path);await page.keyboard.press('Escape')
    const info=execFileSync('pdfinfo',[path],{encoding:'utf8'}),text=execFileSync('pdftotext',['-layout',path,'-'],{encoding:'utf8'}),count=Number(/^Pages:\s+(\d+)/m.exec(info)?.[1])
    assert.match(text,new RegExp('InkPlot.*'+name));assert(count>=1&&count<=12)
+   const printed=await page.evaluate(()=>window.__scenePDFText)
+   if(!subset)for(const spec of specs.filter(g=>g.kind==='scene-3d')){
+    assert(printed.includes(spec.title),'PDF must draw exact saved figure title '+spec.title)
+    assert(printed.some(line=>line.includes('z = x^2 + y^2')),'complete mathematical definition')
+   }
+   assert(printed.every(line=>!/^Figure |custom (?:view|preview)|^(?:Perspective|Orthographic)$/i.test(line)),'no generic primary figure labels')
+   console.log(stem,'actual named figure text and bounded pages',{titles:printed.filter(t=>specs.some(g=>g.title===t)),continuations:printed.filter(t=>t.startsWith('Continuation')),count})
    execFileSync('pdftoppm',['-png','-scale-to','1100',path,join(folder,stem)],{timeout:30000})
    return {text,count}
   }
@@ -146,6 +165,7 @@ try{
   }else console.log(theme,'actual enclosed figure PDF, inspected matching-scene continuation raster',result.count)
   const persisted=await req('GET','/rooms/'+r.id+'/lesson');assert.equal(persisted.graphs.length,specs.length)
   assert.deepEqual(persisted.graphs.map(g=>g.placement),specs.map(g=>g.placement))
+  assert.deepEqual(persisted.graphs.filter(g=>g.kind==='scene-3d').map(g=>g.title),specs.filter(g=>g.kind==='scene-3d').map(g=>g.title))
   assert.deepEqual(err,[]);await page.close()
  }
  for(const theme of ['dark','light']){

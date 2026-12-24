@@ -1,3 +1,4 @@
+import { normalizeSceneTitle } from '../graph3d/spec.ts'
 import { InspectionPublisher, InspectionContext, PresentationContext, DEFAULT_PRESENTATION, type ClassroomPresentation, type ClassInspection } from '../store/classInspection.ts'
 import {createJoinRecoveryGate} from '../store/joinRecoveryGate.ts'
 import { equationContent } from '../store/equationContent.ts'
@@ -183,7 +184,7 @@ import {
   type CursorMap,
 } from '../store/cursors.ts'
 import { PlacementPreviews } from '../store/placementPreviews.ts'
-import { keepTeachingPose, TeachingViews } from '../store/teachingViews.ts'
+import { keepTeachingPose, canRetractSameRevisionGraphPreview, retractSameRevisionScenePreview, TeachingViews, type PresentedSceneCamera } from '../store/teachingViews.ts'
 import { useClassroom } from '../store/useClassroom.ts'
 import { useTheme } from '../store/useTheme.ts'
 import type {
@@ -352,6 +353,15 @@ const ROOM_ACCESS_STATUS_STATES: Readonly<
   403: 'forbidden',
 }
 
+const readSceneViewportAspects = () => Object.fromEntries(
+    [...document.querySelectorAll<HTMLElement>('[data-graph3d-card]')].flatMap((card) => {
+      const canvas = card.querySelector('.graph3d-viewport')
+      const bounds = canvas?.getBoundingClientRect()
+      return card.dataset.graph3dCard && bounds && bounds.height > 0
+        ? [[card.dataset.graph3dCard, bounds.width / bounds.height]] : []
+    }),
+  )
+
 export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const {
     currentUser,
@@ -443,6 +453,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [localViews, setLocalViews] = useState<Record<string, GraphView>>({})
   /** The last window the host shared, per graph, so "Follow" has something to return to. */
   const [sharedViews, setSharedViews] = useState<Record<string, GraphView>>({})
+  // Scoped to this authenticated graph lifecycle, independent of durable windows.
+  const graphPreviewBases = useRef(new Map<string,number>())
 
   /**
    * Writes the server refused as stale and that could not be rebased, kept so
@@ -598,7 +610,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const liveSceneCameras = useRef<Record<string, SceneCamera>>({})
   const [remoteCameras, setRemoteCameras] = useState<
-    Record<string, { camera: SceneCamera; nonce: number; preview?: boolean }>
+    Record<string, PresentedSceneCamera>
   >({})
   const [editingScene3DId, setEditingScene3DId] = useState<string | null>(null)
   const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null)
@@ -1438,6 +1450,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       setEditingScene3DId(null)
       setLocalViews({})
       setSharedViews({})
+      graphPreviewBases.current.clear()
       setRemoteCameras({})
       liveSceneCameras.current = {}
       teachingViews.clear()
@@ -1700,6 +1713,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           setLocalViews({})
           liveSceneCameras.current = {}
           setSharedViews({})
+          graphPreviewBases.current.clear()
           setRemoteCameras({})
         }
         setConnectionStatus(nextStatus)
@@ -2230,6 +2244,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           teachingViews.cancel(graphId)
           const without = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([key]) => key !== graphId))
           setLocalViews(without); setSharedViews(without); setRemoteCameras(without)
+          graphPreviewBases.current.delete(graphId)
           delete liveSceneCameras.current[graphId]
           lastServerGraphRef.current.delete(graphId)
           // Causal commit: persist the graph and marks as a single accepted
@@ -2319,11 +2334,28 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (graphRevision !== undefined && !graphCollectionOrder.current.allowsContentChange(graphId, graphRevision, true)) return
           if (event.payload.presentationBase !== undefined && event.payload.presentationBase < (graph.presentationRevision ?? 0)) return
           if (revision !== undefined && graphRevision !== undefined) {
-            if (presentationRevision === undefined || presentationRevision <= (graph.presentationRevision ?? 0)) return
+            if (presentationRevision === undefined || presentationRevision < (graph.presentationRevision ?? 0)) return
+            if (presentationRevision === (graph.presentationRevision ?? 0)) {
+              // The host can interrupt a preview back to the exact saved pose.
+              // The server confirms it without incrementing presentationRevision.
+              // Clear only this matching temporary preview, never an older or
+              // different authoritative pose and never a content/history write.
+              setRemoteCameras(prev => {
+                const next = retractSameRevisionScenePreview(graph,prev[graphId],camera,presentationRevision)
+                return !next || next === prev[graphId] ? prev : {...prev,[graphId]:next}
+              })
+              return
+            }
             adoptPresentation(graphId, g => isScene3DSpec(g)
               ? {...g, presentationCamera: camera, presentationRevision} : g)
           }
-          setRemoteCameras((prev) => ({ ...prev, [graphId]: { camera, nonce: (prev[graphId]?.nonce ?? 0) + 1, preview: revision === undefined } }))
+          setRemoteCameras(prev => {
+            const prior=prev[graphId], base=event.payload.presentationBase
+            if (revision === undefined && prior?.preview && base !== undefined &&
+              prior.presentationBase !== undefined && base < prior.presentationBase) return prev
+            return {...prev,[graphId]:{camera,nonce:(prior?.nonce??0)+1,preview:revision===undefined,
+              ...(revision===undefined&&base!==undefined?{presentationBase:base}:{})}}
+          })
           return
         }
 
@@ -2333,6 +2365,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           if (graph && isGraphSpec(graph) &&
               (event.payload.graphRevision === undefined || graphCollectionOrder.current.allowsContentChange(graphId, event.payload.graphRevision, true)) &&
               (event.payload.presentationBase ?? 0) >= (graph.presentationRevision ?? 0)) {
+            const base=event.payload.presentationBase, previous=graphPreviewBases.current.get(graphId)
+            if(base!==undefined&&previous!==undefined&&base<previous)return
+            if(base!==undefined)graphPreviewBases.current.set(graphId,base)
+            else graphPreviewBases.current.delete(graphId)
             setSharedViews(prev => ({ ...prev, [graphId]: view }))
           }
           return
@@ -2346,12 +2382,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           const graph = findGraph(graphsRef.current, graphId)
           if (!graph || !isGraphSpec(graph)) return
           if (presentationRevision !== undefined) {
-            if (presentationRevision <= (graph.presentationRevision ?? 0)) return
+            if (presentationRevision < (graph.presentationRevision ?? 0)) return
+            if (presentationRevision === (graph.presentationRevision??0)) {
+              if(canRetractSameRevisionGraphPreview(graph,graphPreviewBases.current.get(graphId),view,presentationRevision)) {
+                graphPreviewBases.current.delete(graphId)
+                // Use the exact saved window object to end the temporary
+                // interpolation, without adopting any content/mutation.
+                setSharedViews(prev=>({...prev,[graphId]:graph.presentationView!}))
+              }
+              return
+            }
+            graphPreviewBases.current.delete(graphId)
             adoptPresentation(graphId, g => isGraphSpec(g) ? {...g, presentationView: view, presentationRevision} : g)
             setSharedViews(prev => ({...prev, [graphId]:view}))
             return
           }
           if (revision < graphRevisionOf(graph)) return
+          graphPreviewBases.current.delete(graphId)
           setSharedViews((prev) => ({ ...prev, [graphId]: view }))
           adoptPresentation(graphId, (g) => isGraphSpec(g) && graphRevisionOf(g) <= revision
             ? { ...g, view, meta: { ...(g.meta ?? { createdBy: '', createdAt: '' }), revision } } : g)
@@ -3801,6 +3848,23 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     else lastCommittedGraphRef.current.set(next.id, next)
   }
 
+  const handleRenameScene3D = (id: string, title: string | undefined, expected: string | undefined) => {
+    if (!canEditGraphObjects) return
+    const current = anyGraphById(id)
+    if (!current || !isScene3DSpec(current)) return
+    if ((current.title??undefined) !== expected) {
+      notify('The graph name changed elsewhere. Click its new name to edit it.')
+      return
+    }
+    const normalized=normalizeSceneTitle(title)
+    if (!normalized.valid) { notify('Use a single-line graph name of up to 80 characters.'); return }
+    if ((current.title??undefined)===normalized.title) return
+    const candidate={...current}
+    if (normalized.title) candidate.title=normalized.title
+    else delete candidate.title
+    commitScene3D(current,candidate,'rename 3d graph')
+  }
+
   const handleSaveScene3D = (incoming: Scene3DSpec) => {
     if (!canEditGraphObjects) return
     // A construction references its source by id. Deleting a source removes
@@ -3816,7 +3880,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       : incoming
     const existing = anyGraphById(spec.id)
     if (existing && isScene3DSpec(existing)) {
-      commitScene3D(existing, spec, 'edit 3d graph')
+      // The geometry editor does not edit the scene name. Keep a newer title
+      // from another admitted writer even if this dialog was opened earlier.
+      const geometry={...spec}
+      if(existing.title)geometry.title=existing.title
+      else delete geometry.title
+      commitScene3D(existing, geometry, 'edit 3d graph')
     } else if (!existing) {
       const placed: Scene3DSpec = {
         ...spec,
@@ -4320,6 +4389,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       equations: equationsRef.current,
       graphs: graphsRef.current,
       sceneCameras: liveSceneCameras.current,
+      sceneViewportAspects: readSceneViewportAspects(),
       scope: 'board',
       viewport: {
         x: -appState.scrollX,
@@ -4396,14 +4466,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         // actually differ from the stored lesson. Printing it on a clean export
         // would tell the teacher the file is not what they saved.
         liveBoard: !boardMatchesSavedCopy,
-        sceneViewportAspects: Object.fromEntries(
-          [...document.querySelectorAll<HTMLElement>('[data-graph3d-card]')].flatMap((card) => {
-            const canvas = card.querySelector('.graph3d-viewport')
-            const bounds = canvas?.getBoundingClientRect()
-            return card.dataset.graph3dCard && bounds && bounds.height > 0
-              ? [[card.dataset.graph3dCard, bounds.width / bounds.height]] : []
-          }),
-        ),
+        sceneViewportAspects: readSceneViewportAspects(),
         title: room?.name ?? 'Lesson',
         roomCode: room?.roomCode ?? '',
         exportedAt: new Date(),
@@ -4968,6 +5031,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onPreviewScene3DPlacement={handlePreviewPlacement}
             onCommitScene3DPlacement={handleCommitScene3DPlacement}
             onEditScene3D={handleEditScene3D}
+            onRenameScene3D={handleRenameScene3D}
             onScene3DCameraChange={(id, camera, userGesture) => {
               liveSceneCameras.current[id] = camera
               if (userGesture) teach(id, (client, settled) => client.sendCameraPush(id, camera, settled, !settled))

@@ -27,7 +27,7 @@ import { scene3dPaletteFor } from '../graph3d/plotPalette.ts'
  */
 
 import { annotationSurfaces, sceneAnnotationPath } from '../graph3d/annotations3d.ts'
-import { classifyView } from '../graph3d/camera.ts'
+import { summariseScene } from '../graph3d/summary.ts'
 import { sliceBounds, sliceToPlane, type SliceCurve } from '../graph3d/crossSection.ts'
 import { paintAnnotation, escapeSvgText } from './annotationRaster.ts'
 import { buildScene } from '../graph3d/buildScene.ts'
@@ -42,9 +42,18 @@ export interface Scene3DPlacement {
   scale: number
 }
 
-const CAPTION_BACKGROUND = '#f8fafc'
-const CAPTION_BORDER = '#cbd5e1'
-const CAPTION_TEXT = '#334155'
+// Match the established 2D print furniture without modifying its original
+// exporter. 3D math remains a little larger for readability, independent of
+// the live canvas theme and source-object style.
+const GRAPH_PRINT = {font:'Helvetica, Arial, sans-serif',cardRadius:10,plotRadius:3,inset:10,
+  legendMarkerWidth:12,legendTextOffset:16,legendMarkerStroke:2.5,legendFont:10} as const
+function graphPrintPalette(dark:boolean) {
+  return dark ? {card:'#20232a',border:'#626a79',plot:'#17191e',plotRGB:0x17191e,
+    plotBorder:'#41454f',label:'#d4d7de',title:'#d4d7de'} :
+    {card:'#ffffff',border:'#cbd5e1',plot:'#ffffff',plotRGB:0xffffff,
+    plotBorder:'#e1e5eb',label:'#334155',title:'#334155'}
+}
+const LIGHT_PRINT = graphPrintPalette(false)
 /** The equation a printed page should show for one object. */
 function definitionOf(object: SceneObject): string {
   switch (object.kind) {
@@ -71,40 +80,23 @@ function formatValue(value: number): string {
  * Built as data rather than drawn directly so a test can assert the caption without
  * a canvas, and so the same strings can be reused by an accessible description.
  */
+function captionData(spec: Scene3DSpec) {
+  const visible=spec.definition.objects.filter(object=>object.visible)
+  const equations=visible.map(object=>({text:object.label?`${object.label}: ${definitionOf(object)}`:definitionOf(object),
+    color:object.style.color as string|undefined}))
+  if(!equations.length)equations.push({text:'No visible objects',color:undefined})
+  const parameters=spec.definition.parameters.map(p=>`${p.name} = ${formatValue(p.value)}`).join(', ')
+  const {x,y,z}=spec.definition.range
+  const range=`x ∈ [${formatValue(x.min)}, ${formatValue(x.max)}], y ∈ [${formatValue(y.min)}, ${formatValue(y.max)}], z ∈ [${formatValue(z.min)}, ${formatValue(z.max)}]`
+  const details=(spec.definition.slices??[]).filter(slice=>slice.visible).map(slice=>`slice ${slice.axis} = ${formatValue(slice.value)}`)
+  details.push(...constructionLines(spec))
+  return {equations,parameters,range,details}
+}
+
+/** Accessible math description; independent of camera/print cosmetics. */
 export function sceneCaptionLines(spec: Scene3DSpec): string[] {
-  const lines: string[] = []
-  const visible = spec.definition.objects.filter((object) => object.visible)
-  for (const object of visible) {
-    lines.push(object.label ? `${object.label}: ${definitionOf(object)}` : definitionOf(object))
-  }
-  if (visible.length === 0) lines.push('No visible objects')
-
-  const parameters = spec.definition.parameters
-  if (parameters.length > 0) {
-    lines.push(
-      parameters
-        .map((parameter) => `${parameter.name} = ${formatValue(parameter.value)}`)
-        .join(', '),
-    )
-  }
-
-  const { x, y, z } = spec.definition.range
-  lines.push(
-    `x ∈ [${formatValue(x.min)}, ${formatValue(x.max)}], ` +
-      `y ∈ [${formatValue(y.min)}, ${formatValue(y.max)}], ` +
-      `z ∈ [${formatValue(z.min)}, ${formatValue(z.max)}]`,
-  )
-
-  for (const slice of spec.definition.slices ?? []) {
-    if (slice.visible) lines.push(`slice ${slice.axis} = ${formatValue(slice.value)}`)
-  }
-
-  // Constructions print the number the reader is meant to check, with its
-  // approximation semantics — a printed "≈ 1.047" without "refined / not settled"
-  // would claim more than the screen does.
-  for (const readout of constructionLines(spec)) lines.push(readout)
-
-  return lines
+  const data=captionData(spec)
+  return [...data.equations.map(eq=>eq.text),...(data.parameters?[data.parameters]:[]),data.range,...data.details]
 }
 
 const constructionLineCache = new WeakMap<Scene3DSpec['definition'], string[]>()
@@ -122,78 +114,136 @@ function constructionLines(spec: Scene3DSpec): string[] {
   return lines
 }
 
-const CAPTION_LINE = 19
-const CAPTION_INSET = 10
+const CAPTION_LINE = 17
+const CAPTION_INSET = GRAPH_PRINT.inset
+const FOOTER_PADDING_Y = 3
+const TITLE_LINE = 17
+const TITLE_PADDING_Y = 3
+const LINK_LINE = 15
+const CAPTION_FONT = 13
+const TITLE_FONT = 14
+const SWATCH_RESERVE = GRAPH_PRINT.legendTextOffset
 const SECTION_HEIGHT = 126
 
 function wrapLine(line: string, limit: number): string[] {
   const result: string[] = []
-  let remainder = line
+  // Scene names can contain mathematics and Unicode. Never cut a surrogate
+  // pair or (on browsers with Segmenter) a complete grapheme across lines.
+  const segments=(value:string)=>typeof Intl.Segmenter==='function'
+    ? Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(value),item=>item.segment)
+    : Array.from(value)
+  let remainder=segments(line)
   while (remainder.length > limit) {
-    const end = remainder.lastIndexOf(' ', limit)
-    const split = end > 0 ? end : limit
-    result.push(remainder.slice(0, split))
-    remainder = remainder.slice(split).trimStart()
+    const end=remainder.slice(0,limit+1).lastIndexOf(' ')
+    const split=end>0?end:limit
+    result.push(remainder.slice(0,split).join(''))
+    remainder=segments(remainder.slice(split).join('').trimStart())
   }
-  result.push(remainder)
+  result.push(remainder.join(''))
   return result
 }
 
 const CONTINUATION_PREVIEW_HEIGHT = 156
 
+export interface SceneTitleHeader {
+  lines:string[]
+  height:number
+}
+export function sceneTitleHeader(spec:Scene3DSpec,width:number):SceneTitleHeader {
+  const limit=Math.max(10,Math.floor((width-CAPTION_INSET*2)/8))
+  const lines=wrapLine(summariseScene(spec),limit)
+  return {lines,height:lines.length*TITLE_LINE+TITLE_PADDING_Y*2}
+}
+export interface SceneCaptionRow {text:string;swatch?:string;indent?:true}
 export interface SceneSupplement {
   rows: string[]
+  body: SceneCaptionRow[]
+  titleLines: string[]
+  titleRows: number
   columns: number
   height: number
+  headerHeight: number
 }
 
-export function sceneSupplement(spec: Scene3DSpec, width: number, camera = spec.presentationCamera ?? spec.definition.camera, detached = false): SceneSupplement {
-  const projection = camera.projection === 'orthographic' ? 'Orthographic' : 'Perspective'
-  const view = classifyView(camera)
-  const rows = [detached ? '3D details · continued' : '3D scene details', view ? `${projection} · ${view} view` : `${projection} · custom view`,
-    ...sceneCaptionLines(spec)].flatMap((line) => wrapLine(line, Math.max(12, Math.floor((width - CAPTION_INSET * 2) / 8))))
-  const columns = Math.max(1, Math.floor((width - CAPTION_INSET * 2) / 172))
-  const slices = (spec.definition.slices ?? []).filter((slice) => slice.visible).length
-  const surfaces = spec.definition.objects.filter((object) => object.kind === 'surface' && object.visible).length
-  return { rows, columns, height: rows.length * CAPTION_LINE + CAPTION_INSET * 2 +
-    Math.ceil(slices * surfaces / columns) * SECTION_HEIGHT + (detached ? CONTINUATION_PREVIEW_HEIGHT : 0) }
+/** A normal 3D card has exactly the same reading order as the 2D card:
+ * title above its untouched plot, then two compact labelled mathematical
+ * rows. Additional visible objects or long/parameterized mathematics receive
+ * only the extra rows they actually need. A blocked/tiled continuation includes
+ * its own title and matching thumbnail inside the same card. Camera choice
+ * controls the plot itself; it is not filler text in the mathematical footer. */
+export function sceneSupplement(spec: Scene3DSpec, width: number,
+    _camera=spec.presentationCamera??spec.definition.camera, detached = false): SceneSupplement {
+  const data=captionData(spec),title=sceneTitleHeader(spec,width)
+  const body:SceneCaptionRow[]=[]
+  const add=(text:string,swatch?:string)=>{
+    const reserve=swatch?SWATCH_RESERVE:0
+    const limit=Math.max(10,Math.floor((width-CAPTION_INSET*2-reserve)/7.3))
+    const lines=wrapLine(text,limit)
+    lines.forEach((line,i)=>body.push({text:line,...(swatch?(i===0?{swatch}:{indent:true as const}):{})}))
+  }
+  data.equations.forEach((eq,i)=>add((i===0?(data.equations.length>1?'Equations: ':'Equation: '):'')+eq.text,eq.color))
+  add('Range: '+data.range)
+  if(data.parameters)add('Parameters: '+data.parameters)
+  for(const detail of data.details)add(detail)
+  const columns=Math.max(1,Math.floor((width-CAPTION_INSET*2)/172))
+  const slices=(spec.definition.slices??[]).filter(slice=>slice.visible).length
+  const surfaces=spec.definition.objects.filter(object=>object.kind==='surface'&&object.visible).length
+  const footerHeight=body.length*CAPTION_LINE+FOOTER_PADDING_Y*2+Math.ceil(slices*surfaces/columns)*SECTION_HEIGHT
+  return {rows:body.map(row=>row.text),body,titleLines:title.lines,titleRows:title.lines.length,columns,
+    headerHeight:title.height,height:footerHeight+(detached?title.height+LINK_LINE+CONTINUATION_PREVIEW_HEIGHT:0)}
 }
 
-/** A caption as SVG for consumers that need markup before canvas composition. */
+/** Standalone SVG caption consumers have the same title/label order and
+ * source-object legend lines, including narrow legacy exports. */
 export function buildSceneCaption(
   spec: Scene3DSpec,
   placement: { x: number; y: number; width: number; height: number },
   camera = spec.presentationCamera ?? spec.definition.camera,
 ): string {
-  const { rows } = sceneSupplement(spec, placement.width, camera)
-  const height = rows.length * CAPTION_LINE + CAPTION_INSET * 2
-  // Legacy standalone SVG consumers may request a 100px panel. Keep the full
-  // projection word readable (normal PDF panels are >=220px and 14px type).
-  const fontSize = placement.width < 160 ? 12 : 14
-  const usable = Math.max(1, placement.width - CAPTION_INSET * 2)
-  return `<g data-scene-caption="${escapeSvgText(spec.id)}" transform="translate(${placement.x} ${placement.y})">` +
-    `<rect width="${placement.width}" height="${height}" fill="${CAPTION_BACKGROUND}" stroke="${CAPTION_BORDER}" rx="3"/>` +
-    rows.map((line, index) => `<text x="${CAPTION_INSET}" y="${CAPTION_INSET + fontSize + CAPTION_LINE * index}" ` +
-      `font-family="system-ui,sans-serif" font-size="${fontSize}" fill="${CAPTION_TEXT}"` +
-      (line.length * fontSize * .58 > usable ? ` textLength="${usable}" lengthAdjust="spacingAndGlyphs"` : '') +
-      `>${escapeSvgText(line)}</text>`).join('') + '</g>'
+  const {body,titleLines,headerHeight,height}=sceneSupplement(spec,placement.width,camera)
+  const fontSize=placement.width<160?12:CAPTION_FONT
+  const usable=Math.max(1,placement.width-CAPTION_INSET*2)
+  const text=(line:string,y:number,maxWidth:number,bold=false,offset=0)=>
+    `<text x="${CAPTION_INSET+offset}" y="${y}" font-family="${GRAPH_PRINT.font}" font-size="${bold?TITLE_FONT:fontSize}"`+
+    (bold?' font-weight="700"':'')+` fill="${bold?LIGHT_PRINT.title:LIGHT_PRINT.label}"`+
+    (line.length*(bold?TITLE_FONT:fontSize)*.58>maxWidth?` textLength="${maxWidth}" lengthAdjust="spacingAndGlyphs"`:'')+
+    `>${escapeSvgText(line)}</text>`
+  return `<g data-scene-caption="${escapeSvgText(spec.id)}" transform="translate(${placement.x} ${placement.y})">`+
+    `<rect width="${placement.width}" height="${height+headerHeight}" fill="${LIGHT_PRINT.card}" stroke="${LIGHT_PRINT.border}" rx="${GRAPH_PRINT.cardRadius}"/>`+
+    titleLines.map((line,i)=>text(line,TITLE_PADDING_Y+TITLE_FONT+i*TITLE_LINE,usable,true)).join('')+
+    body.map((row,i)=>{
+      const y=headerHeight+FOOTER_PADDING_Y+fontSize+i*CAPTION_LINE
+      const offset=row.swatch||row.indent?SWATCH_RESERVE:0
+      return (row.swatch?`<line x1="${CAPTION_INSET}" y1="${y-3}" x2="${CAPTION_INSET+GRAPH_PRINT.legendMarkerWidth}" y2="${y-3}" stroke="${escapeSvgText(row.swatch)}" stroke-width="${GRAPH_PRINT.legendMarkerStroke}"/>`:'')+
+        text(row.text,y,Math.max(1,usable-offset),false,offset)
+    }).join('')+'</g>'
 }
 
-export type SupplementPlacement = { x: number; y: number; width: number; height: number; figure?:number; detached?: boolean; plotPages?: string; detailsPages?: string }
+export type SupplementPlacement = { x: number; y: number; width: number; height: number; figure?:number; integrated?:boolean; headerHeight?:number; headerY?:number; detached?: boolean; plotPages?: string; detailsPages?: string }
+
+/** Exact same native plot geometry used by both planner and renderer.
+ * The export-only title/footer may reuse unused vertical letterbox bands,
+ * never any pixels of the real plot or a change of camera/scale. */
+export function sceneViewportGeometry(spec:Scene3DSpec,liveAspect?:number) {
+  const p=spec.placement
+  const aspect=liveAspect!==undefined&&Number.isFinite(liveAspect)&&liveAspect>0?liveAspect:p.width/p.height
+  const width=Math.min(p.width,p.height*aspect),height=width/aspect
+  return {x:p.x+(p.width-width)/2,y:p.y+(p.height-height)/2,width,height}
+}
 
 function drawSection(ctx: CanvasRenderingContext2D, curve: SliceCurve, x: number, y: number, width: number, dark: boolean): void {
   const bounds = sliceBounds(curve)
   const { horizontal, vertical, runs } = sliceToPlane(curve)
-  ctx.fillStyle = dark ? "#d4d7de" : CAPTION_TEXT
+  ctx.fillStyle = graphPrintPalette(dark).label
   ctx.fillText(`${curve.axis} = ${formatValue(curve.value)} · ${horizontal} / ${vertical}`, x, y + 11, width)
-  ctx.font = '10px system-ui, sans-serif'
+  ctx.font = '10px '+GRAPH_PRINT.font
   ctx.fillText(curve.kind === 'exact' ? 'Expression samples' : 'Approximate grid contour', x, y + 25, width)
-  ctx.fillStyle = dark ? '#17191e' : '#fff'
+  ctx.fillStyle = graphPrintPalette(dark).plot
   ctx.fillRect(x, y + 32, width, 86)
-  ctx.strokeStyle = dark ? "#464b58" : CAPTION_BORDER
+  ctx.strokeStyle = graphPrintPalette(dark).plotBorder
   ctx.strokeRect(x, y + 32, width, 86)
   if (!bounds) {
-    ctx.fillStyle = dark ? "#d4d7de" : CAPTION_TEXT
+    ctx.fillStyle = graphPrintPalette(dark).label
     ctx.fillText('No resolved section', x + 6, y + 51, width - 12)
   } else {
     ctx.strokeStyle = curve.axis === 'z' ? '#dc2626' : '#0f766e'
@@ -208,38 +258,72 @@ function drawSection(ctx: CanvasRenderingContext2D, curve: SliceCurve, x: number
     }
     ctx.stroke()
   }
-  ctx.font = '11px system-ui, sans-serif'
+  ctx.font = CAPTION_FONT+'px '+GRAPH_PRINT.font
+}
+
+function paintSceneTitle(ctx:CanvasRenderingContext2D,spec:Scene3DSpec,width:number,dark:boolean,y=0) {
+  const {lines,height}=sceneTitleHeader(spec,width)
+  ctx.fillStyle=graphPrintPalette(dark).title
+  ctx.font='bold '+TITLE_FONT+'px '+GRAPH_PRINT.font
+  lines.forEach((line,i)=>ctx.fillText(line,CAPTION_INSET,y+TITLE_PADDING_Y+TITLE_FONT+i*TITLE_LINE,width-CAPTION_INSET*2))
+  return height
+}
+
+function paintHeader(ctx:CanvasRenderingContext2D,spec:Scene3DSpec,
+  placement:SupplementPlacement,scale:number,map:(x:number,y:number)=>{x:number;y:number},dark:boolean) {
+  if(!placement.integrated||!placement.headerHeight)return
+  const height=placement.headerHeight,origin=map(spec.placement.x,placement.headerY??spec.placement.y-height)
+  ctx.save();ctx.setTransform(scale,0,0,scale,origin.x,origin.y)
+  ctx.fillStyle=graphPrintPalette(dark).card;ctx.fillRect(0,0,placement.width,height)
+  paintSceneTitle(ctx,spec,placement.width,dark);ctx.restore()
 }
 
 function paintSupplement(ctx: CanvasRenderingContext2D, spec: Scene3DSpec, camera: SceneCamera,
   placement: SupplementPlacement, curves: readonly SliceCurve[], scale: number,
   map: (x: number, y: number) => { x: number; y: number }, dark: boolean, preview: HTMLCanvasElement): void {
-  const { rows, columns } = sceneSupplement(spec, placement.width, camera, placement.detached)
+  const { body, columns, headerHeight } = sceneSupplement(spec, placement.width, camera, placement.detached)
   const origin = map(placement.x, placement.y)
   ctx.save()
   ctx.setTransform(scale, 0, 0, scale, origin.x, origin.y)
-  ctx.fillStyle = dark ? "#202229" : CAPTION_BACKGROUND
-  ctx.fillRect(0, 0, placement.width, placement.height)
-  ctx.strokeStyle = dark ? "#464b58" : CAPTION_BORDER
-  ctx.strokeRect(0, 0, placement.width, placement.height)
-  ctx.fillStyle = dark ? "#d4d7de" : CAPTION_TEXT
-  ctx.font = '11px system-ui, sans-serif'
+  const palette=graphPrintPalette(dark)
+  ctx.fillStyle = palette.card
+  ctx.strokeStyle = palette.border
+  if(placement.integrated)ctx.fillRect(0,0,placement.width,placement.height)
+  else {
+    ctx.beginPath();ctx.roundRect(.5,.5,placement.width-1,placement.height-1,GRAPH_PRINT.cardRadius)
+    ctx.fill();ctx.stroke()
+  }
   const usable = placement.width - CAPTION_INSET * 2
-  const previewOffset = placement.detached ? CONTINUATION_PREVIEW_HEIGHT : 0
-  rows.forEach((line,index)=>{
-    ctx.font=index===0?'bold 14px system-ui, sans-serif':'14px system-ui, sans-serif'
-    ctx.fillText(index===0?'Figure '+(placement.figure??1)+' · '+(placement.plotPages ? 'plot p. '+placement.plotPages+' · 3D details' : line):line,CAPTION_INSET,CAPTION_INSET+14+index*CAPTION_LINE+(index ? previewOffset : 0),usable)
-  })
+  let footerY=0
   if (placement.detached) {
+    paintSceneTitle(ctx,spec,placement.width,dark)
+    const text=`Continuation · F${placement.figure??1}${placement.plotPages?' · plot p. '+placement.plotPages:''}`
+    ctx.fillStyle=palette.label;ctx.font=CAPTION_FONT+'px '+GRAPH_PRINT.font
+    ctx.fillText(text,CAPTION_INSET,headerHeight+10,usable)
     const height = CONTINUATION_PREVIEW_HEIGHT - 10
     const w = Math.min(usable, height * preview.width / preview.height)
     const h = w * preview.height / preview.width
-    const x = (placement.width - w) / 2, y = CAPTION_INSET + CAPTION_LINE + (height - h) / 2
+    const x = (placement.width - w) / 2, y = headerHeight+LINK_LINE+(height-h)/2
     ctx.drawImage(preview, x, y, w, h)
     ctx.strokeRect(x, y, w, h)
+    footerY=headerHeight+LINK_LINE+CONTINUATION_PREVIEW_HEIGHT
   }
+  ctx.font=CAPTION_FONT+'px '+GRAPH_PRINT.font
+  body.forEach((row,i)=>{
+    const y=footerY+FOOTER_PADDING_Y+CAPTION_FONT+i*CAPTION_LINE
+    const offset=row.swatch||row.indent?SWATCH_RESERVE:0
+    if(row.swatch){
+      // Match the 2D legend: the exact source object's own color in a short
+      // horizontal line immediately LEFT of its equation, never a guessed
+      // palette or detached right-edge marker.
+      ctx.save();ctx.strokeStyle=row.swatch;ctx.lineWidth=GRAPH_PRINT.legendMarkerStroke
+      ctx.beginPath();ctx.moveTo(CAPTION_INSET,y-3);ctx.lineTo(CAPTION_INSET+GRAPH_PRINT.legendMarkerWidth,y-3);ctx.stroke();ctx.restore()
+    }
+    ctx.fillStyle=palette.label
+    ctx.fillText(row.text,CAPTION_INSET+offset,y,usable-offset)
+  })
   const cellWidth = usable / columns
-  const start = CAPTION_INSET + rows.length * CAPTION_LINE + previewOffset
+  const start = footerY+FOOTER_PADDING_Y+body.length*CAPTION_LINE
   curves.forEach((curve, index) => drawSection(ctx, curve, CAPTION_INSET + index % columns * cellWidth,
     start + Math.floor(index / columns) * SECTION_HEIGHT, cellWidth - 6, dark))
   ctx.restore()
@@ -293,10 +377,8 @@ export async function compositeScenes3D(
     let canvas: HTMLCanvasElement | null = null
     try {
       const camera = cameras[spec.id] ?? spec.presentationCamera ?? spec.definition.camera
-      const liveAspect = viewportAspects[spec.id]
-      const aspect = Number.isFinite(liveAspect) && liveAspect > 0 ? liveAspect : spec.placement.width / spec.placement.height
-      const logicalWidth = Math.min(spec.placement.width, spec.placement.height * aspect)
-      const logicalHeight = logicalWidth / aspect
+      const viewport=sceneViewportGeometry(spec,viewportAspects[spec.id])
+      const logicalWidth=viewport.width,logicalHeight=viewport.height
       const quality = Math.min(rasterScale, 4096 / Math.max(logicalWidth, logicalHeight))
       const width = Math.max(1, Math.round(logicalWidth * quality))
       const height = Math.max(1, Math.round(logicalHeight * quality))
@@ -305,7 +387,10 @@ export async function compositeScenes3D(
       canvas.height = height
 
       renderer = new ThreeSceneRenderer(canvas)
-      renderer.setPalette(scene3dPaletteFor(dark ? "dark" : "light"))
+      const palette=graphPrintPalette(dark)
+      // Printed plot furniture matches 2D without changing any live theme,
+      // curve/surface colors, camera, viewport aspect or native geometry.
+      renderer.setPalette({...scene3dPaletteFor(dark ? "dark" : "light"),background:palette.plotRGB})
       const built = buildScene(spec.definition)
       // A scene with no geometry at all is a failure worth reporting: printing an
       // empty frame would look like a scene that happens to be blank.
@@ -322,11 +407,18 @@ export async function compositeScenes3D(
       context.save()
       try {
         context.setTransform(1, 0, 0, 1, 0, 0)
-        context.fillStyle = dark ? '#20232a' : '#fff'
+        context.fillStyle = palette.card
         context.fillRect(origin.x, origin.y, spec.placement.width * rasterScale, spec.placement.height * rasterScale)
-        const plotX = origin.x + (spec.placement.width - logicalWidth) * rasterScale / 2
-        const plotY = origin.y + (spec.placement.height - logicalHeight) * rasterScale / 2
+        const {x:plotX,y:plotY}=toRaster(viewport.x,viewport.y)
         context.drawImage(canvas, plotX, plotY, logicalWidth * rasterScale, logicalHeight * rasterScale)
+        // A narrow centered viewport can use the same subtle inner frame
+        // as a 2D chart. When it reaches the card edges, an extra horizontal
+        // line would read as a divider; leave the native plot untouched.
+        if(spec.placement.width-logicalWidth>8){
+          context.strokeStyle=palette.plotBorder;context.lineWidth=Math.max(1,rasterScale)
+          const half=context.lineWidth/2
+          context.beginPath();context.roundRect(plotX+half,plotY+half,Math.max(1,logicalWidth*rasterScale-2*half),Math.max(1,logicalHeight*rasterScale-2*half),GRAPH_PRINT.plotRadius*rasterScale);context.stroke()
+        }
         context.setTransform(rasterScale, 0, 0, rasterScale, plotX, plotY)
         context.beginPath()
         context.rect(0, 0, logicalWidth, logicalHeight)
@@ -361,26 +453,51 @@ export async function compositeScenes3D(
       } finally {
         context.restore()
       }
+      const supplement = supplements.get(spec.id)
+      if (supplement) {
+        paintHeader(context,spec,supplement,rasterScale,toRaster,dark)
+        paintSupplement(context,spec,camera,supplement,built.slices,rasterScale,toRaster,dark,canvas)
+      }
       context.save()
       context.setTransform(1,0,0,1,0,0)
-      context.strokeStyle=dark?'#626a79':'#cbd5e1'
+      context.strokeStyle=palette.border
       context.lineWidth=Math.max(1,rasterScale)
       const edge=context.lineWidth/2
+      const joined=supplement?.integrated===true
+      const headerY=joined?(supplement.headerY??spec.placement.y-(supplement.headerHeight??0)):spec.placement.y
+      const top=Math.min(spec.placement.y,headerY)
+      const nativeBottom=spec.placement.y+spec.placement.height
+      const bottom=joined?Math.max(nativeBottom,supplement.y+supplement.height):nativeBottom
+      const borderY=toRaster(spec.placement.x,top).y
       context.beginPath()
-      context.roundRect(origin.x+edge,origin.y+edge,spec.placement.width*rasterScale-2*edge,
-        spec.placement.height*rasterScale-2*edge,Math.min(10*rasterScale,6))
+      context.roundRect(origin.x+edge,borderY+edge,spec.placement.width*rasterScale-2*edge,
+        (bottom-top)*rasterScale-2*edge,GRAPH_PRINT.cardRadius*rasterScale)
       context.stroke()
-      const supplementInfo=supplements.get(spec.id)
-      const label='3D · Figure '+(supplementInfo?.figure??(scenes.indexOf(spec)+1))+(supplementInfo?.detailsPages?' · details p. '+supplementInfo.detailsPages:'')
-      context.font='bold '+(11*rasterScale)+'px system-ui,sans-serif'
-      const labelWidth=Math.min(context.measureText(label).width+12*rasterScale,(spec.placement.width-12)*rasterScale)
-      context.fillStyle=dark?'#202229':'#fff'
-      context.fillRect(origin.x+6*rasterScale,origin.y+6*rasterScale,labelWidth,19*rasterScale)
-      context.fillStyle=dark?'#d4d7de':'#334155'
-      context.fillText(label,origin.x+12*rasterScale,origin.y+19*rasterScale,Math.max(1,labelWidth-12*rasterScale))
+      // No separate full-width title/legend dividers: one soft card border,
+      // one subtle plot outline, and the same background as the 2D graph.
+      // Ordinary joined cards already have the full name immediately above
+      // their plot. Only continuations, page-spanning plots or plots exported
+      // without a footer need a second compact name/link badge.
+      if(!joined||supplement?.plotPages) {
+        const title=summariseScene(spec)
+        const link=supplement?.figure!==undefined?`F${supplement.figure}${supplement.detailsPages?' · details p. '+supplement.detailsPages:''}`:''
+        const maxWidth=(spec.placement.width-24)*rasterScale
+        context.font='bold '+(TITLE_FONT*rasterScale)+'px '+GRAPH_PRINT.font
+        const truncate=(value:string)=> {
+          const points=[...value]
+          if(context.measureText(value).width<=maxWidth)return value
+          while(points.length&&context.measureText(points.join('')+'…').width>maxWidth)points.pop()
+          return points.join('')+'…'
+        }
+        const label=truncate(title)
+        const labelWidth=Math.min(maxWidth,Math.max(context.measureText(label).width,link.length*7*rasterScale))+12*rasterScale
+        context.fillStyle=palette.card
+        context.fillRect(origin.x+6*rasterScale,origin.y+6*rasterScale,labelWidth,(link?33:19)*rasterScale)
+        context.fillStyle=palette.title
+        context.fillText(label,origin.x+12*rasterScale,origin.y+19*rasterScale,maxWidth)
+        if(link){context.font=(GRAPH_PRINT.legendFont*rasterScale)+'px '+GRAPH_PRINT.font;context.fillText(link,origin.x+12*rasterScale,origin.y+33*rasterScale,maxWidth)}
+      }
       context.restore()
-      const supplement = supplements.get(spec.id)
-      if (supplement) paintSupplement(context, spec, camera, supplement, built.slices, rasterScale, toRaster, dark, canvas)
       drawn.push(spec.id)
     } catch {
       // One scene failing must not take the page with it.

@@ -8006,3 +8006,83 @@ details[open] > .workspace-detail-trigger > svg:last-child,
     min-block-size: 44px;
   }
 }
+
+/* A 3D title is editable independently of its keyboard/drag grip. */
+.graph3d-title-area {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.graph3d-card .graph-card-header .graph3d-title-area .graph-drag-handle {
+  flex: 0 0 auto;
+  inline-size: 24px;
+  min-inline-size: 24px;
+  max-inline-size: 24px;
+  justify-content: center;
+  padding-inline: 2px;
+}
+.graph3d-name, .graph3d-name-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 26px;
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.graph3d-name {
+  display: block;
+  padding: 4px 3px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  text-align: start;
+}
+button.graph3d-name {
+  cursor: text;
+}
+button.graph3d-name:hover {
+  background: var(--surface-muted);
+  border-color: var(--border-soft);
+}
+.graph3d-name-form {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.graph3d-name-input {
+  width: 100%;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  padding: 3px 5px;
+}
+.graph3d-name-error {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: 5;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--surface-muted);
+  color: var(--text-strong);
+  font-size: .72rem;
+  box-shadow: 0 2px 8px #0003;
+}
+@media (pointer: coarse) {
+  .graph3d-name, .graph3d-name-input {
+    min-block-size: 44px;
+  }
+  .graph3d-card .graph-card-header .graph3d-title-area .graph-drag-handle {
+    inline-size:44px;min-inline-size:44px;max-inline-size:44px;
+  }
+}
+@container scene-card (max-width: 260px) {
+  .graph3d-title-area {
+    flex-basis: 100%;
+  }
+}

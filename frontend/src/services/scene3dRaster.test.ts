@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSceneCaption, sceneCaptionLines } from './scene3dRaster.ts'
+import { buildSceneCaption, sceneCaptionLines, sceneSupplement } from './scene3dRaster.ts'
 import { unsupportedGraphs } from './graphRaster.ts'
 import { createDefaultScene3D, type Scene3DSpec } from '../graph3d/spec.ts'
 
@@ -106,10 +106,13 @@ describe('caption markup', () => {
     expect(caption).not.toContain('<script>')
   })
 
-  it('names the projection, so a flat-looking page is not misread', () => {
+  it('keeps the mathematical caption compact without projection filler (owner requested)', () => {
     const spec = scene()
     spec.definition.camera = { ...spec.definition.camera, projection: 'orthographic' }
-    expect(buildSceneCaption(spec, { x: 0, y: 0, width: 100, height: 0 })).toContain('Orthographic')
+    const markup=buildSceneCaption(spec, { x: 0, y: 0, width: 100, height: 0 })
+    expect(markup).not.toMatch(/Orthographic|Perspective/)
+    expect(markup).toContain('Equation:')
+    expect(markup).toContain('Range:')
   })
 })
 
@@ -162,4 +165,61 @@ describe('constructions in the printed caption (M8.U5.2)', () => {
     ]
     expect(sceneCaptionLines(spec).some((entry) => entry.includes('Highlighted patch'))).toBe(false)
   })
+})
+
+it('uses the actual scene title in its static caption, with escaped plain text and no vague custom preview',()=>{
+  const spec={...scene(),title:'Bowl <class>'}
+  const caption=buildSceneCaption(spec,{x:0,y:0,width:520,height:0})
+  expect(caption).toContain('Bowl &lt;class&gt;')
+  expect(caption).not.toContain('Bowl <class>')
+  expect(caption).not.toMatch(/custom (?:view|preview)/i)
+  expect(caption).toContain('z = x^2 + y^2')
+  expect(caption).toContain('x ∈ [-3, 3]')
+})
+
+it('wraps a long Unicode scene name without breaking a surrogate pair or changing its text',()=>{
+  const title='🧮'.repeat(40)
+  const spec=scene({title})
+  const supplement=sceneSupplement(spec,240)
+  expect(supplement.titleLines.join('')).toBe(title)
+  expect(supplement.titleLines.every(row=>!/[\ud800-\udfff]/u.test(row))).toBe(true)
+})
+
+it('prints top title and exactly two compact mathematical footer rows for a normal card',()=>{
+  const spec=scene({title:'Paraboloid study'})
+  const detail=sceneSupplement(spec,520)
+  expect(detail.titleLines).toEqual(['Paraboloid study'])
+  expect(detail.headerHeight).toBe(23)
+  expect(detail.height).toBe(40)
+  expect(detail.body.map(row=>row.text)).toEqual(['Equation: z = x^2 + y^2','Range: x ∈ [-3, 3], y ∈ [-3, 3], z ∈ [-2, 10]'])
+})
+
+it('gives every visible equation its own real source-color legend line on the left',()=>{
+  const spec=scene({title:'Surface and curve'})
+  spec.definition.objects[0].style.color='#2563eb'
+  spec.definition.objects.push({id:'obj_curve',kind:'curve',x:'2*cos(t)',y:'2*sin(t)',z:'t/3',
+    tRange:{min:0,max:6.28},samples:200,visible:true,style:{color:'#dc2626',opacity:1,wireframe:false}})
+  const detail=sceneSupplement(spec,520)
+  expect(detail.body).toEqual([
+    {text:'Equations: z = x^2 + y^2',swatch:'#2563eb'},
+    {text:'(2*cos(t), 2*sin(t), t/3)',swatch:'#dc2626'},
+    {text:'Range: x ∈ [-3, 3], y ∈ [-3, 3], z ∈ [-2, 10]'},
+  ])
+  const svg=buildSceneCaption(spec,{x:0,y:0,width:520,height:0})
+  expect(svg).toMatch(/<line x1="10"[^>]*x2="22"[^>]*stroke="#2563eb" stroke-width="2.5"/)
+  expect(svg).toMatch(/<line x1="10"[^>]*x2="22"[^>]*stroke="#dc2626" stroke-width="2.5"/)
+})
+
+it('matches the original 2D printed legend inset, marker length, color and typography',async()=>{
+  const {buildGraphGroup}=await import('./graphRaster.ts')
+  const {createGraphSpec,createCurve}=await import('../graph/spec.ts')
+  const curve=createCurve(0,'x^2');curve.style.color='#2563eb'
+  const two=buildGraphGroup(createGraphSpec({curves:[curve]}),'print-match')
+  const three=buildSceneCaption(scene(),{x:0,y:0,width:520,height:0})
+  for(const svg of [two,three]){
+    expect(svg).toMatch(/<line x1="10"[^>]*x2="22(?:\.00)?"[^>]*stroke="#2563eb" stroke-width="2.5"/)
+    expect(svg).toMatch(/<text x="26(?:\.00)?"[^>]*font-family="Helvetica, Arial, sans-serif"/)
+    expect(svg).toContain('stroke="#cbd5e1"')
+    expect(svg).toContain('rx="10"')
+  }
 })

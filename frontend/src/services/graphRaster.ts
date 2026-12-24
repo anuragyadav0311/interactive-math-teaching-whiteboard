@@ -40,6 +40,95 @@ const LEGEND_HEIGHT = 22
 const PARAM_HEIGHT = 18
 const MUTED_TEXT = '#4b5563'
 
+const MULTI_LEGEND_FONT=12
+const MULTI_LEGEND_LINE=16
+const LEGEND_INSET=10
+const LEGEND_MARKER=16
+const LEGEND_GAP=14
+let legendMeasure:OffscreenCanvasRenderingContext2D|null|undefined
+function legendTextWidth(value:string):number {
+  if(legendMeasure===undefined){
+    legendMeasure=null
+    try{
+      if(typeof OffscreenCanvas==='function'){
+        legendMeasure=new OffscreenCanvas(1,1).getContext('2d')
+        if(legendMeasure)legendMeasure.font=`${MULTI_LEGEND_FONT}px Helvetica, Arial, sans-serif`
+      }
+    }catch{/* Safe conservative font-width fallback. */}
+  }
+  if(legendMeasure){
+    const m=legendMeasure.measureText(value)
+    return Math.ceil(Math.max(m.width,m.actualBoundingBoxRight||0))+2
+  }
+  return Math.ceil(Array.from(value).length*MULTI_LEGEND_FONT*1.05)+2
+}
+function wrapLegend(value:string,width:number):string[]{
+  const units=typeof Intl.Segmenter==='function'
+    ? Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(value),x=>x.segment)
+    : Array.from(value)
+  if(!units.length)return ['']
+  const rows:string[]=[]
+  for(let from=0;from<units.length;){
+    let end=from+1
+    while(end<units.length&&legendTextWidth(units.slice(from,end+1).join(''))<=width)end++
+    let word=end
+    if(end<units.length)while(word>from&&units[word-1]!==' ')word--
+    if(word>from)end=word
+    rows.push(units.slice(from,end).join(''))
+    from=end
+  }
+  return rows
+}
+export interface MultiGraphLegend {
+  entries:Array<{id:string;label:string;color:string;lines:string[];x:number;row:number}>
+  height:number
+  extraHeight:number
+}
+/** Keep the original one-equation layout/plot size, with its same 12px readable
+ * font. Multiple visible equations receive complete wrapped
+ * labels. Pack them horizontally if they fit, adding export-only rows as needed. */
+export function multiGraphLegend(spec:GraphSpec,width=spec.placement.width):MultiGraphLegend|null {
+  const visible=spec.view.showLegend?spec.definition.curves.filter(c=>c.visible):[]
+  if(visible.length<2)return null
+  const right=width-LEGEND_INSET
+  const textWidth=Math.max(1,right-LEGEND_INSET-LEGEND_MARKER)
+  let x=LEGEND_INSET,row=0
+  const entries:MultiGraphLegend['entries']=[]
+  for(const curve of visible){
+    const label=curveDisplayName(curve),lines=wrapLegend(label,textWidth)
+    const used=LEGEND_MARKER+Math.max(...lines.map(legendTextWidth))
+    if(x>LEGEND_INSET&&(lines.length>1||x+used>right)){x=LEGEND_INSET;row++}
+    entries.push({id:curve.id,label,color:curve.style.color,lines,x,row})
+    if(lines.length>1){row+=lines.length-1;x=right+LEGEND_GAP}
+    else x+=used+LEGEND_GAP
+  }
+  const height=LEGEND_HEIGHT+row*MULTI_LEGEND_LINE
+  return {entries,height,extraHeight:height-LEGEND_HEIGHT}
+}
+export interface GraphLegendPlacement {
+  x:number;y:number;width:number;height:number;detached:boolean;tag?:string
+}
+const DETACHED_LEGEND_HEADER=24
+export function detachedGraphLegendHeight(spec:GraphSpec,width:number):number {
+  return (multiGraphLegend(spec,width)?.height??LEGEND_HEIGHT)+DETACHED_LEGEND_HEADER
+}
+function multiLegendSvg(layout:MultiGraphLegend,y:number,labelColor:string):string{
+  return layout.entries.map(entry=>{
+    const baseline=y+14+entry.row*MULTI_LEGEND_LINE
+    return `<g data-curve-legend="${escapeText(entry.id)}" aria-label="${escapeText(entry.label)}">`+
+      `<line x1="${entry.x}" y1="${baseline-3}" x2="${entry.x+12}" y2="${baseline-3}" stroke="${escapeText(entry.color)}" stroke-width="2.5"/>`+
+      entry.lines.map((line,i)=>`<text x="${entry.x+LEGEND_MARKER}" y="${baseline+i*MULTI_LEGEND_LINE}" font-size="${MULTI_LEGEND_FONT}" fill="${labelColor}" font-family="Helvetica, Arial, sans-serif" xml:space="preserve">${escapeText(line)}</text>`).join('')+'</g>'
+  }).join('')
+}
+function buildDetachedGraphLegend(spec:GraphSpec,placement:GraphLegendPlacement,dark:boolean):string{
+  const layout=multiGraphLegend(spec,placement.width)
+  if(!layout)return ''
+  const labelColor=dark?"#a0a5b2":MUTED_TEXT
+  return `<rect width="${placement.width}" height="${placement.height}" rx="10" ry="10" fill="${dark?"#20232a":CARD_BACKGROUND}" stroke="${dark?"#626a79":CARD_BORDER}" stroke-width="1"/>`+
+    `<text x="10" y="17" font-size="13" font-weight="bold" fill="${labelColor}" font-family="Helvetica, Arial, sans-serif">Graph ${escapeText(placement.tag??'G1')} · Equations</text>`+
+    multiLegendSvg(layout,DETACHED_LEGEND_HEADER,labelColor)
+}
+
 function escapeText(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -61,13 +150,15 @@ function formatParameter(value: number): string {
  * Pure: no DOM, no canvas. `scale` is applied by the caller's transform, so the
  * geometry is identical at every export resolution — only the rasteriser changes.
  */
-export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: readonly GraphAnnotation[] = [], boardStrokes: readonly BoardStroke[] = [], dark = false): string {
+export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: readonly GraphAnnotation[] = [], boardStrokes: readonly BoardStroke[] = [], dark = false, legendPlacement?:GraphLegendPlacement): string {
   const labelColor = dark ? "#a0a5b2" : MUTED_TEXT
   const palette = dark ? {axis:"#a0a5b2",grid:"#353842",label:labelColor} : undefined
   const legend = spec.view.showLegend
     ? spec.definition.curves.filter((curve) => curve.visible)
     : []
   const legendHeight = legend.length > 0 ? LEGEND_HEIGHT : 0
+  const multi=multiGraphLegend(spec)
+  const extra=multi&&!legendPlacement?.detached?multi.extraHeight:0
   // Parameter values are printed, not re-created as sliders: a page has to say
   // *which* `a` the curve was drawn with, or the printed graph is ambiguous the
   // moment the teacher changes the slider again.
@@ -109,7 +200,7 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
 
   const parts: string[] = []
   parts.push(
-    `<rect x="0" y="0" width="${width}" height="${height}" rx="10" ry="10" ` +
+    `<rect x="0" y="0" width="${width}" height="${height+extra}" rx="10" ry="10" ` +
       `fill="${dark ? "#20232a" : CARD_BACKGROUND}" stroke="${dark ? "#626a79" : CARD_BORDER}" stroke-width="1"/>`,
   )
 
@@ -185,19 +276,33 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   parts.push('</g>')
 
   // Legend: the same text the card shows, so a printed page identifies its curves.
-  legend.forEach((curve, index) => {
+  if(multi&&legendPlacement?.detached){
+    parts.push(`<text x="10" y="${(plotHeight+14).toFixed(2)}" font-size="10" fill="${labelColor}" font-family="Helvetica, Arial, sans-serif">${escapeText(legendPlacement.tag??"G1")} · legend</text>`)
+  }else if(multi)parts.push(multiLegendSvg(multi,plotHeight,labelColor))
+  else legend.forEach((curve, index) => {
     // One row: entries share the legend strip, so they cannot overlap a curve.
     const y = plotHeight + 14
     const x = 10 + index * (width / Math.max(1, legend.length))
     const fullLabel = curveDisplayName(curve)
     const limit = Math.max(1, Math.floor((width / legend.length - 30) / 6.5))
-    const label = fullLabel.length <= limit ? fullLabel : fullLabel.slice(0, Math.max(1, limit - 1)) + '…'
+    // Keep the original single-legend placement and ellipsis policy; the
+    // larger text must still fit the real available width, even for long
+    // Unicode labels. Do not shrink the font or change the plot/canvas.
+    const units=typeof Intl.Segmenter==='function'
+      ? Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(fullLabel),v=>v.segment)
+      : Array.from(fullLabel)
+    let visible=units.length>limit?units.slice(0,Math.max(1,limit-1)):units.slice()
+    let label=visible.join('')+(visible.length<units.length?'…':'')
+    const available=Math.max(1,width-x-16-10)
+    while(visible.length&&legendTextWidth(label)>available){
+      visible.pop();label=visible.join('')+'…'
+    }
     parts.push(
       `<line x1="${x}" y1="${(y - 3).toFixed(2)}" x2="${(x + 12).toFixed(2)}" ` +
         `y2="${(y - 3).toFixed(2)}" stroke="${curve.style.color}" stroke-width="2.5"/>`,
     )
     parts.push(
-      `<text x="${(x + 16).toFixed(2)}" y="${y.toFixed(2)}" font-size="10" ` +
+      `<text x="${(x + 16).toFixed(2)}" y="${y.toFixed(2)}" font-size="${MULTI_LEGEND_FONT}" ` +
         `fill="${labelColor}" font-family="Helvetica, Arial, sans-serif">${escapeText(label)}</text>`,
     )
   })
@@ -206,7 +311,7 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   // the page states the values the curve was drawn with; the slider itself is
   // chrome and is deliberately not reproduced.
   if (parameters.length > 0) {
-    const y = plotHeight + legendHeight + 12
+    const y = plotHeight + legendHeight + extra + 12
     const line = parameters
       .map((parameter) => `${parameter.name} = ${formatParameter(parameter.value)}`)
       .join('   ')
@@ -217,7 +322,7 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
   }
 
   if (constructionLines.length > 0) {
-    const base = plotHeight + legendHeight + paramsHeight + 10
+    const base = plotHeight + legendHeight + extra + paramsHeight + 10
     constructionLines.forEach((line, index) => {
       const limit = Math.max(12, Math.floor((width - 20) / 5.2))
       const text = line.length <= limit ? line : line.slice(0, limit - 1) + '…'
@@ -230,7 +335,7 @@ export function buildGraphGroup(spec: GraphSpec, clipId: string, annotations: re
 
   if (status) {
     parts.push(
-      `<text x="10" y="${height - 5}" font-size="10" fill="${labelColor}" ` +
+      `<text x="10" y="${height + extra - 5}" font-size="10" fill="${labelColor}" ` +
         `font-family="Helvetica, Arial, sans-serif">${escapeText(status)}</text>`,
     )
   }
@@ -361,6 +466,7 @@ export async function compositeGraphs(
   annotations: readonly GraphAnnotation[] = [],
   boardStrokes: readonly BoardStroke[] = [],
   dark = false,
+  legendPlacements:ReadonlyMap<string,GraphLegendPlacement>=new Map(),
 ): Promise<{ drawn: string[]; failed: string[] }> {
   const drawable = graphs.filter(isGraphSpec)
   if (drawable.length === 0) return { drawn: [], failed: [] }
@@ -375,19 +481,22 @@ export async function compositeGraphs(
     }
     const { width, height } = spec.placement
     const origin = toRaster(spec.placement.x, spec.placement.y)
+    const legendPlacement=legendPlacements.get(spec.id)
+    const totalHeight=height+(legendPlacement?.detached?0:multiGraphLegend(spec)?.extraHeight??0)
     try {
-      const scale = Math.min(rasterScale, 4096 / Math.max(width, height))
-      const w = Math.max(1, Math.ceil(width * scale))
-      const h = Math.max(1, Math.ceil(height * scale))
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">` +
-        buildGraphGroup(spec, 'export-plot-clip', annotations, boardStrokes, dark) + '</svg>'
-      const image = await loadSvgImage(svg, w, h)
-      context.save()
-      try {
-        context.setTransform(1, 0, 0, 1, 0, 0)
-        context.drawImage(image, origin.x, origin.y, width * rasterScale, height * rasterScale)
-      } finally {
-        context.restore()
+      async function renderGroup(markup:string,w:number,h:number,x:number,y:number){
+        const scale=Math.min(rasterScale,4096/Math.max(w,h))
+        const pixelsW=Math.max(1,Math.ceil(w*scale)),pixelsH=Math.max(1,Math.ceil(h*scale))
+        const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${pixelsW}" height="${pixelsH}" viewBox="0 0 ${w} ${h}">`+markup+'</svg>'
+        const image=await loadSvgImage(svg,pixelsW,pixelsH)
+        context!.save()
+        try{context!.setTransform(1,0,0,1,0,0);context!.drawImage(image,x,y,w*rasterScale,h*rasterScale)}
+        finally{context!.restore()}
+      }
+      await renderGroup(buildGraphGroup(spec,'export-plot-clip',annotations,boardStrokes,dark,legendPlacement),width,totalHeight,origin.x,origin.y)
+      if(legendPlacement?.detached){
+        const position=toRaster(legendPlacement.x,legendPlacement.y)
+        await renderGroup(buildDetachedGraphLegend(spec,legendPlacement,dark),legendPlacement.width,legendPlacement.height,position.x,position.y)
       }
       drawn.push(spec.id)
     } catch {

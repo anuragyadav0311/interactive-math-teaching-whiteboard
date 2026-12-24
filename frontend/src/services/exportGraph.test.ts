@@ -414,7 +414,7 @@ it('keeps numbered 3D details beside the matching figure when a neighbouring 2D 
 })
 
 
-it('uses an adjacent upper edge rather than displacing 3D details beneath the unrelated 2D graph',async()=>{
+it('keeps a complete matching continuation on a directly adjacent edge when the unrelated 2D graph blocks an integrated footer',async()=>{
   const {createDefaultScene3D}=await import('../graph3d/spec.ts')
   const {planExportContent,intersect}=await import('./exportContent.ts')
   const scene=createDefaultScene3D({x:60,y:60,zIndex:10}),b=scene.placement, bottom=b.y+b.height
@@ -422,9 +422,19 @@ it('uses an adjacent upper edge rather than displacing 3D details beneath the un
   const right=createGraphSpec({placement:{x:b.x+b.width+12,y:b.y,width:330,height:b.height+312,zIndex:12}})
   const plan=planExportContent({graphs:[scene,below,right],elements:[],equations:[]})
   const c=plan.supplements.get(scene.id)!
-  expect(c.detached).toBeUndefined()
-  expect(c.y+c.height).toBeLessThanOrEqual(b.y-12)
-  expect(c.x).toBe(b.x)
+  expect(c.detached).toBe(true)
+  expect(c.integrated).toBeUndefined()
+  const {sceneSupplement}=await import('./scene3dRaster.ts')
+  expect(c.height).toBe(sceneSupplement(scene,c.width,undefined,true).height)
+  expect(c.height).toBeGreaterThan(sceneSupplement(scene,c.width).height)
+  // A complete thumbnail+details card is taller than the old text-only
+  // panel. It may use the equally truthful left/upper edge with less export
+  // growth, but must still share that graph's edge and not overlap anything.
+  const sharedX=Math.min(c.x+c.width,b.x+b.width)-Math.max(c.x,b.x)
+  const sharedY=Math.min(c.y+c.height,b.y+b.height)-Math.max(c.y,b.y)
+  const above=c.y+c.height===b.y-12&&sharedX>0
+  const left=c.x+c.width===b.x-12&&sharedY>0
+  expect(above||left).toBe(true)
   expect(plan.graphs.every(({bounds})=>!intersect({minX:c.x,minY:c.y,width:c.width,height:c.height},bounds))).toBe(true)
 })
 
@@ -460,4 +470,118 @@ it('keeps page-split 3D figure references on both matching board tiles, includin
   expect(detailPages).toHaveLength(1)
   for(const page of new Set([...plotPages,...detailPages]))expect(pageFigureLinks(plan.content,plan.target,plan.layout,page)).toContain(`F2 plot ${c.plotPages}; details ${c.detailsPages}`)
   for(let p=1;p<=plan.layout.pageCount;p++)if(!plotPages.includes(p)&&!detailPages.includes(p))expect(pageFigureLinks(plan.content,plan.target,plan.layout,p).every(x=>!x.startsWith('F2 '))).toBe(true)
+})
+
+it('joins an unobstructed 3D plot and mathematical footer into one card without moving source objects',async()=>{
+  const {createDefaultScene3D}=await import('../graph3d/spec.ts')
+  const {planExportContent}=await import('./exportContent.ts')
+  const scene=createDefaultScene3D({x:-30,y:50,zIndex:10}),before=structuredClone(scene),b=scene.placement
+  const plan=planExportContent({graphs:[scene],elements:[],equations:[]})
+  const footer=plan.supplements.get(scene.id)!
+  expect(footer.integrated).toBe(true)
+  expect([footer.x,footer.y,footer.width]).toEqual([b.x,b.y+b.height,b.width])
+  expect(footer.detached).toBeUndefined()
+  expect(footer.headerHeight).toBe(23)
+  expect(plan.bounds.minY).toBe(b.y-footer.headerHeight!)
+  expect(scene).toEqual(before)
+})
+
+it('does not cover a native graph above the 3D plot with a generated title',async()=>{
+  const {createDefaultScene3D}=await import('../graph3d/spec.ts')
+  const {planExportContent,intersect}=await import('./exportContent.ts')
+  const scene=createDefaultScene3D({x:100,y:300,zIndex:10}),b=scene.placement
+  const above=createGraphSpec({placement:{x:b.x,y:b.y-162,width:b.width,height:150,zIndex:11}})
+  const graphs=[scene,above],before=structuredClone(graphs)
+  const plan=planExportContent({graphs,elements:[],equations:[]})
+  const details=plan.supplements.get(scene.id)!
+  expect(details.detached).toBe(true)
+  expect(details.headerHeight).toBeUndefined()
+  expect(plan.graphs.every(({bounds})=>!intersect({minX:details.x,minY:details.y,width:details.width,height:details.height},bounds))).toBe(true)
+  expect(graphs).toEqual(before)
+})
+
+it('uses only the unused vertical letterbox to compact the PDF title/footer without changing native camera or graph extent',async()=>{
+  const {createDefaultScene3D}=await import('../graph3d/spec.ts')
+  const {planExportContent,intersect}=await import('./exportContent.ts')
+  const {sceneViewportGeometry}=await import('./scene3dRaster.ts')
+  const scene=createDefaultScene3D({x:75,y:210,width:520,height:420,zIndex:10}),before=structuredClone(scene)
+  const viewport=sceneViewportGeometry(scene,2),plan=planExportContent({graphs:[scene],elements:[],equations:[],sceneViewportAspects:{[scene.id]:2}})
+  expect(viewport).toEqual({x:75,y:290,width:520,height:260})
+  const footer=plan.supplements.get(scene.id)!
+  expect(footer.integrated).toBe(true)
+  expect(footer.headerY!+footer.headerHeight!).toBe(viewport.y)
+  expect(footer.y).toBe(viewport.y+viewport.height)
+  expect(plan.bounds).toEqual({minX:75,minY:210,width:520,height:420})
+  expect(scene).toEqual(before)
+  const overlap=createGraphSpec({placement:{x:75,y:viewport.y-30,width:520,height:18,zIndex:11}})
+  const blocked=planExportContent({graphs:[scene,overlap],elements:[],equations:[],sceneViewportAspects:{[scene.id]:2}})
+  const continuation=blocked.supplements.get(scene.id)!
+  expect(continuation.detached).toBe(true)
+  expect(continuation.headerY).toBeUndefined()
+  expect(blocked.graphs.every(({bounds})=>!intersect({minX:continuation.x,minY:continuation.y,width:continuation.width,height:continuation.height},bounds))).toBe(true)
+})
+
+it('keeps the original single legend layout with 12px font and packs two short equations at 12px without extra card height',async()=>{
+  const {multiGraphLegend}=await import('./graphRaster.ts')
+  const single=specWith(['x'])
+  expect(multiGraphLegend(single)).toBeNull()
+  const one=buildGraphGroup(single,'original-single')
+  expect(one).not.toContain('data-curve-legend')
+  expect(one).toMatch(/font-size="12"[^>]*>y = x<\/text>/)
+  const double=specWith(['x','x^2'])
+  const layout=multiGraphLegend(double)!
+  expect(layout.extraHeight).toBe(0)
+  const two=buildGraphGroup(double,'multi-double')
+  expect(two.match(/data-curve-legend=/g)).toHaveLength(2)
+  expect(two).toMatch(/font-size="12"[^>]*>y = x<\/text>/)
+})
+it('wraps all six visible multi-curve labels without truncation, keeps plot geometry and allocates only necessary footer rows',async()=>{
+  const {multiGraphLegend}=await import('./graphRaster.ts')
+  const {curveDisplayName}=await import('../graph/orientation.ts')
+  const {planExportContent,intersect}=await import('./exportContent.ts')
+  const graph=specWith(['x','x^2','sin(x)','cos(x)','x^3','x+1'],{placement:{x:100,y:100,width:320,height:300,zIndex:1}})
+  graph.definition.curves.forEach((c,i)=>c.label='Example '+(i+1)+' with a substantially longer equation label')
+  const original=structuredClone(graph),layout=multiGraphLegend(graph)!
+  expect(layout.entries).toHaveLength(6);expect(layout.extraHeight).toBeGreaterThan(0)
+  layout.entries.forEach((entry,i)=>expect(entry.lines.join('')).toBe(curveDisplayName(graph.definition.curves[i])))
+  const blocked=specWith(['x'],{placement:{x:100,y:412,width:320,height:300,zIndex:2}})
+  const integrated=planExportContent({graphs:[graph],elements:[],equations:[]})
+  const extra=integrated.graphLegends.get(graph.id)!
+  expect(extra.detached).toBe(false);expect(extra.height).toBe(layout.extraHeight)
+  expect(integrated.bounds.height).toBe(graph.placement.height+extra.height)
+  const dense=planExportContent({graphs:[graph,blocked],elements:[],equations:[]}),detail=dense.graphLegends.get(graph.id)!
+  expect(detail.detached).toBe(true);expect(detail.tag).toBe('G1')
+  expect(dense.graphs.every(({bounds})=>!intersect({minX:detail.x,minY:detail.y,width:detail.width,height:detail.height},bounds))).toBe(true)
+  const regular=buildGraphGroup(graph,'same-clip'),detached=buildGraphGroup(graph,'same-clip',[],[],false,detail)
+  expect(regular.match(/<clipPath[^>]*>[\s\S]*?<\/clipPath>/)?.[0]).toBe(detached.match(/<clipPath[^>]*>[\s\S]*?<\/clipPath>/)?.[0])
+  expect(detached).toContain('G1 · legend');expect(regular).not.toContain('…');expect(graph).toEqual(original)
+})
+
+it('changes only the original single legend font and preserves all multi-curve native plot bytes in both themes',async()=>{
+  const {createHash}=await import('node:crypto')
+  const one=createGraphSpec({curves:[createCurve(0,'x^2-3')],placement:{x:75,y:70,width:520,height:420,zIndex:1}})
+  const multi=structuredClone(one);multi.definition.curves.push(createCurve(1,'sin(x)'),createCurve(2,'cos(x)'))
+  const sha=(value:string)=>createHash('sha256').update(value).digest('hex')
+  for(const [dark,singleHash,plotHash] of [
+    [false,'9cdb6dac847fa534c0708752ed2a83d00ff3fd56ff0bf3c689ec3169ec846dae','bffbdc5b517e3e0157f28abeecb852bf8a586c7c0201bcbbd36984b30f19f88e'],
+    [true,'25a74a998cc5d62d97f58020d4b0fbebc7fcc7663b48b1a45356f5d6810cd088','8a38d6df80bae1b8cf1605ebe55491e389c3bbd9dacbc468c6b0e83bc6e10aa8'],
+  ] as const){
+    const single=buildGraphGroup(one,'same-clip',[],[],dark)
+    const onlyFont=/(<text x="26\.00" y="[^"]+" font-size=")12(" [^>]*>y = x\^2-3<\/text>)/
+    expect(single).toMatch(onlyFont)
+    expect(sha(single.replace(onlyFont,(_,a,b)=>a+'10'+b))).toBe(singleHash)
+    const svg=buildGraphGroup(multi,'same-clip',[],[],dark)
+    expect(sha(svg.slice(svg.indexOf('<defs>'),svg.indexOf('</g>',svg.indexOf('<g clip-path='))+4))).toBe(plotHash)
+  }
+})
+
+it('keeps a long single legend grapheme-safe and inside its original 2D card at the larger font',()=>{
+ const graph=specWith(['x^2'],{placement:{x:20,y:30,width:150,height:300,zIndex:1}})
+ graph.definition.curves[0].label='Long '+('🧮'.repeat(20))+' mathematical label'
+ const original=structuredClone(graph),svg=buildGraphGroup(graph,'narrow-single')
+ expect(svg).toContain('height="300" rx="10"')
+ const label=/<text x="26\.00" y="[^"]+" font-size="12"[^>]*>([^<]+)<\/text>/.exec(svg)?.[1]
+ expect(label).toBeTruthy();expect(label).toMatch(/…$/)
+ expect(label).not.toMatch(/[\ud800-\udfff]/u)
+ expect(graph).toEqual(original)
 })

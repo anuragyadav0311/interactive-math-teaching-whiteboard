@@ -1,6 +1,6 @@
 import { blendCamera, motionAllowed } from '../../store/presentationMotion.ts'
 import type { InspectionPoint } from '../../store/classInspection.ts'
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 import { buildScene } from '../../graph3d/buildScene.ts'
 import {
@@ -15,7 +15,7 @@ import { orbitRadiansPerPixel } from '../../graph/wheel.ts'
 import type { NamedView, Projection, ViewWindow } from '../../graph3d/camera.ts'
 import type { BuiltScene } from '../../graph3d/buildScene.ts'
 import type { SliceCurve } from '../../graph3d/crossSection.ts'
-import type { Projector } from '../../graph3d/annotations3d.ts'
+import { annotationViewKey, type Projector } from '../../graph3d/annotations3d.ts'
 import type { PickHit, SceneStats } from '../../graph3d/renderTypes.ts'
 import type { ConstructionReadout } from '../../graph3d/constructionGeometry.ts'
 import type { SceneCamera, SceneDefinition } from '../../graph3d/spec.ts'
@@ -23,6 +23,9 @@ import { sceneContextSlots } from '../../graph3d/contextSlots.ts'
 import type { ThreeSceneRenderer } from '../../graph3d/threeScene.ts'
 import { scene3dPaletteFor } from '../../graph3d/plotPalette.ts'
 import { useTheme } from '../../store/useTheme.ts'
+
+const sameAnnotationCamera = (a: SceneCamera, b: SceneCamera) =>
+  annotationViewKey(a, 1) === annotationViewKey(b, 1)
 
 /**
  * The 3D viewport.
@@ -428,22 +431,55 @@ function Graph3DViewport({
   // projection of that pose, rather than losing the chosen axis mid-flight.
   const presetFrame = useRef<number | null>(null)
   const presetTarget = useRef<SceneCamera | null>(null)
+  // The last animation tick commits before the renderer's next paint. Keep the
+  // local preset interruptible until its final annotation frame has committed.
+  const presetAwaitingPaint = useRef<SceneCamera | null>(null)
   const cancelPreset = useCallback(() => {
     if (presetFrame.current !== null) {
       cancelAnimationFrame(presetFrame.current)
       presetFrame.current = null
     }
     presetTarget.current = null
+    presetAwaitingPaint.current = null
   }, [])
-  const interruptPreset=()=>{
-    if(presetFrame.current===null)return
+  const interruptPreset = (annotationGesture = false) => {
+    const animating = presetFrame.current !== null
+    const awaitingPaint = presetAwaitingPaint.current
+    if (!animating && !awaitingPaint) return
     cancelPreset()
-    const renderer=rendererRef.current
-    if(renderer)commitCamera(renderer)
+    const renderer = rendererRef.current
+    if (!renderer) return
+    if (annotationGesture && annotationViewport?.camera) {
+      // A tick can set the Three camera ahead of the React annotation layer's
+      // last painted view. Committing that unseen pose from capture phase
+      // changes the child's view key after pointerdown, cancelling its valid
+      // stroke. Freeze the frame the annotation gesture actually starts on.
+      // This changes only local preset arbitration; a subsequent real camera,
+      // tool, or permission change still cancels the stroke in the layer.
+      renderer.setCamera(annotationViewport.camera)
+      setAnnotationViewport({ ...annotationViewport })
+    } else if (!animating) {
+      // The final target was already committed; ordinary navigation can start
+      // there even when the overlay has not painted yet.
+      return
+    }
+    commitCamera(renderer)
   }
+  useLayoutEffect(() => {
+    if (presetAwaitingPaint.current && annotationViewport?.camera &&
+      sameAnnotationCamera(presetAwaitingPaint.current, annotationViewport.camera)) {
+      presetAwaitingPaint.current = null
+    }
+  }, [annotationViewport])
   useEffect(()=>()=>cancelPreset(),[cancelPreset])
   useEffect(() => {
+    const pending = presetAwaitingPaint.current
     cancelPreset()
+    // The prop echo of our own final pose isn't a new navigation command.
+    // An unrelated camera/status change, however, retires the pending preset.
+    if (status === 'ready' && pending && sameAnnotationCamera(pending, camera)) {
+      presetAwaitingPaint.current = pending
+    }
     rendererRef.current?.setCamera(camera)
   }, [camera, status, rendererEpoch,cancelPreset])
 
@@ -820,19 +856,29 @@ function Graph3DViewport({
         const from=renderer.getCamera()
         const candidate=namedView(view,from)
         const target=definition.rangeMode==='fixed'?clampCameraToRange(candidate,built.scene.range,aspectRef.current):candidate
-        if(!motionAllowed()){renderer.setCamera(target);commitCamera(renderer);return}
+        if (!motionAllowed()) {
+          renderer.setCamera(target)
+          commitCamera(renderer)
+          presetAwaitingPaint.current = renderer.getCamera()
+          return
+        }
         presetTarget.current = target
         onPresetPreview?.(target)
         const start=performance.now()
         const tick=(now:number)=>{
           if(renderer!==rendererRef.current){cancelPreset();return}
           const t=motionAllowed()?Math.min(1,(now-start)/220):1
-          renderer.setCamera(t===1?target:blendCamera(from,target,t*t*(3-2*t)))
+          const frame = t === 1 ? target : blendCamera(from, target, t*t*(3-2*t))
+          // Every displayed frame in fixed-range mode must also be a valid
+          // resting camera, since a gesture may interrupt at any frame.
+          renderer.setCamera(definition.rangeMode === 'fixed'
+            ? clampCameraToRange(frame, built.scene.range, aspectRef.current) : frame)
           if(t<1)presetFrame.current=requestAnimationFrame(tick)
           else {
             presetFrame.current = null
             presetTarget.current = null
             commitCamera(renderer)
+            presetAwaitingPaint.current = renderer.getCamera()
           }
         }
         presetFrame.current=requestAnimationFrame(tick)
@@ -895,9 +941,11 @@ function Graph3DViewport({
       data-graph3d-status={status}
       data-graph3d-view={activeView ?? 'free'}
       data-graph3d-projection={projection}
-      onPointerDownCapture={interruptPreset}
-      onWheelCapture={interruptPreset}
-      onKeyDownCapture={interruptPreset}
+      onPointerDownCapture={(event) => interruptPreset(event.button === 0 &&
+        event.target instanceof Element && Boolean(event.target.closest('.scene-annotation-layer.is-active')))}
+      onWheelCapture={() => interruptPreset()}
+      onKeyDownCapture={(event) => interruptPreset(event.target instanceof Element &&
+        Boolean(event.target.closest('.scene-annotation-layer.is-active')))}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerLeave={clearHover}

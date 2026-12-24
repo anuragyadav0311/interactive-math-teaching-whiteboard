@@ -4,12 +4,12 @@ import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { ScenePointer } from '../../graph3d/annotations3d.ts'
 import type { SceneAnnotation, SceneAnnotationDraft } from '../../types/graph.ts'
 import type { SceneStats } from '../../graph3d/renderTypes.ts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { clampCardSize, useCardDrag } from '../../graph/cardPlacement.ts'
 import { classifyView, type NamedView } from '../../graph3d/camera.ts'
 import type { SliceCurve } from '../../graph3d/crossSection.ts'
-import type { Scene3DSpec, SceneCamera } from '../../graph3d/spec.ts'
+import { normalizeSceneTitle, type Scene3DSpec, type SceneCamera } from '../../graph3d/spec.ts'
 import { summariseScene } from '../../graph3d/summary.ts'
 import { sceneCaptionLines } from '../../services/scene3dRaster.ts'
 import type { Graph3DControls } from './Graph3DCanvas.tsx'
@@ -82,6 +82,7 @@ interface Graph3DCardProps {
   zoom: number
   onSelect: (id: string) => void
   onEdit: (id: string) => void
+  onRename: (id: string, title: string | undefined, expected: string | undefined) => void
   onDelete: (id: string) => void
   onPreviewParameter: (id: string, name: string, value: number) => void
   onCommitParameter: (id: string, name: string, value: number) => void
@@ -113,6 +114,46 @@ interface Graph3DCardProps {
   onCommitSliceValue?: (id: string, sliceId: string, value: number) => void
 }
 
+/** Separate the editable title from the grip so a rename never begins a drag.
+ * Mount only for writers; permission revocation discards an unsaved draft. */
+function SceneNameEditor({summary,title,onRename}:{
+  summary:string
+  title?:string|null
+  onRename:(value:string|undefined,expected:string|undefined)=>void
+}) {
+  const [draft,setDraft]=useState<{value:string;initial:string;expected:string|undefined}|null>(null)
+  const [invalid,setInvalid]=useState(false)
+  const closing=useRef(false)
+  const errorId=useId()
+  const finish=()=>{
+    if(!draft||closing.current)return
+    const value=normalizeSceneTitle(draft.value)
+    if(!value.valid){setInvalid(true);return}
+    closing.current=true
+    if(draft.value!==draft.initial)onRename(value.title,draft.expected)
+    setDraft(null)
+  }
+  const cancel=()=>{closing.current=true;setDraft(null);setInvalid(false)}
+  if(draft)return <form className="graph3d-name-form" onSubmit={event=>{event.preventDefault();finish()}}
+    onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{
+      event.stopPropagation()
+      if(event.key==='Escape'){event.preventDefault();cancel()}
+    }}>
+    <input className="graph3d-name-input" aria-label="3D graph name" aria-invalid={invalid}
+      aria-describedby={invalid?errorId:undefined} value={draft.value}
+      maxLength={160} autoFocus onFocus={event=>event.currentTarget.select()}
+      onChange={event=>{setDraft({...draft,value:event.target.value});setInvalid(false)}}
+      onBlur={finish} title="Enter to save · Escape to cancel"/>
+    {invalid&&<span className="graph3d-name-error" id={errorId} role="alert">Use one line, up to 80 characters.</span>}
+  </form>
+  return <button type="button" className="graph3d-name graph-card-summary"
+    aria-label={'Edit 3D graph name: '+summary} title={summary+' · Click to rename'}
+    onPointerDown={event=>event.stopPropagation()}
+    onClick={()=>{closing.current=false;setInvalid(false);setDraft({value:summary,initial:summary,expected:title??undefined})}}>
+    {summary}
+  </button>
+}
+
 function clampSize(value: number, minimum: number): number {
   return clampCardSize(value, minimum)
 }
@@ -125,6 +166,7 @@ export function Graph3DCard({
   zoom,
   onSelect,
   onEdit,
+  onRename,
   onDelete,
   onPreviewParameter,
   onCommitParameter,
@@ -328,20 +370,18 @@ export function Graph3DCard({
       </p>
 
       <header className="graph-card-header">
-        <button
-          type="button"
-          className="graph-drag-handle"
-          aria-label={`Move 3D graph ${summary}. Use arrow keys to nudge.`}
-          onPointerDown={(event) => drag.start(event, 'move')}
-          onPointerMove={drag.move}
-          onPointerUp={drag.finish}
-          onPointerCancel={drag.cancel}
-          onLostPointerCapture={drag.cancel}
-          onKeyDown={nudge}
-        >
-          <Icon name="grip" size={13} />
-          <span className="graph-card-summary" title={summary}>{summary}</span>
-        </button>
+        <div className="graph3d-title-area">
+          <button type="button" className="graph-drag-handle" disabled={!canWrite}
+            aria-label={`Move 3D graph ${summary}. Use arrow keys to nudge.`}
+            onPointerDown={(event) => drag.start(event, 'move')}
+            onPointerMove={drag.move} onPointerUp={drag.finish}
+            onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel} onKeyDown={nudge}>
+            <Icon name="grip" size={13} />
+          </button>
+          {canWrite?<SceneNameEditor summary={summary} title={spec.title}
+            onRename={(value,expected)=>onRename(spec.id,value,expected)}/>:
+            <span className="graph3d-name graph-card-summary" title={summary}>{summary}</span>}
+        </div>
         <div className="graph-card-actions">
           <div className="graph3d-view-presets" role="group" aria-label="Camera views">
             {CAMERA_PRESETS.map(preset => {
