@@ -36,21 +36,6 @@ export function nativeBounds(elements: readonly ExcalidrawElement[]): SceneRect 
 }
 
 const GAP = 12
-function nextFree(candidate: SceneRect, occupied: SceneRect[]): SceneRect {
-  let minY = candidate.minY
-  for (;;) {
-    const next = occupied.reduce((bottom, obstacle) => {
-      const area = { minX: obstacle.minX - GAP, minY: obstacle.minY - GAP,
-        width: obstacle.width + GAP * 2, height: obstacle.height + GAP * 2 }
-      return intersect({ ...candidate, minY }, area) ? Math.max(bottom, area.minY + area.height) : bottom
-    }, minY)
-    if (next === minY) break
-    minY = next
-  }
-  const placed = { ...candidate, minY }
-  return placed
-}
-
 function equationRect(equation: EquationObject, size?: { width: number; height: number }): SceneRect {
   const width = (size?.width || 200) * equation.scale
   const height = (size?.height || 70) * equation.scale
@@ -92,38 +77,67 @@ export function planExportContent(input: {
 
   // Do not move or duplicate equations to avoid an intentional overlap.
   const supplements = new Map<string, SupplementPlacement>()
-  const original=occupied.length?occupied.reduce(union):null
-  let figure=0
+  const original = occupied.length ? occupied.reduce(union) : null
+  let figure = 0
+  const clear = (candidate: SceneRect) => occupied.every(obstacle => !intersect(candidate, {
+    minX: obstacle.minX - GAP, minY: obstacle.minY - GAP,
+    width: obstacle.width + GAP * 2, height: obstacle.height + GAP * 2,
+  }))
+  const area = (rect: SceneRect) => rect.width * rect.height
   for (const { graph, bounds } of graphs) {
     if (!isScene3DSpec(graph)) continue
-    const camera=input.sceneCameras?.[graph.id]
+    const camera = input.sceneCameras?.[graph.id]
     const width = Math.max(220, bounds.width)
-    const { height } = sceneSupplement(graph, width, camera)
-    const below={minX:bounds.minX,minY:bounds.minY+bounds.height+GAP,width,height}
-    let placed=nextFree(below,occupied)
-    // If a neighbour displaces the caption, prefer an adjacent, already
-    // available side lane. Never move board objects or widen a PDF just for
-    // a caption; matching figure numbers identify a separated continuation.
-    if(original && placed.minY>below.minY){
-      const sideCandidates=[
-        {minX:bounds.minX+bounds.width+GAP,available:original.minX+original.width-bounds.minX-bounds.width-GAP},
-        {minX:original.minX,available:bounds.minX-original.minX-GAP},
-      ]
-      const distance=(rect:SceneRect)=>Math.hypot(
-        Math.max(bounds.minX-rect.minX-rect.width,rect.minX-bounds.minX-bounds.width,0),
-        Math.max(bounds.minY-rect.minY-rect.height,rect.minY-bounds.minY-bounds.height,0))
-      for(const side of sideCandidates){
-        const sideWidth=Math.min(width,side.available)
-        if(sideWidth<220)continue
-        const minX=side.minX<bounds.minX?bounds.minX-GAP-sideWidth:side.minX
-        const sideHeight=sceneSupplement(graph,sideWidth,camera).height
-        const candidate=nextFree({minX,minY:bounds.minY,width:sideWidth,height:sideHeight},occupied)
-        if(candidate.minY+candidate.height<=original.minY+original.height+GAP && distance(candidate)<distance(placed))
-          placed=candidate
+    const make = (minX: number, minY: number, w: number): SceneRect =>
+      ({ minX, minY, width: w, height: sceneSupplement(graph, w, camera).height })
+    const bottom = bounds.minY + bounds.height, right = bounds.minX + bounds.width
+    const below = make(bounds.minX, bottom + GAP, width)
+    // The normal compact layout is directly below its own plot. When that
+    // edge is occupied, try the other three *adjacent* edges, not a downward
+    // search that can place a caption under somebody else's graph. Prefer
+    // existing whitespace; modest export-only extension is preferable to a
+    // misleading label. No board element is moved or re-ordered.
+    let placed: SceneRect | undefined = clear(below) ? below : undefined
+    let detached = false
+    if (!placed && original) {
+      const occupiedBounds = occupied.reduce(union)
+      const candidates: SceneRect[] = []
+      for (const x of [bounds.minX, right - width]) {
+        const above = make(x, 0, width)
+        candidates.push({ ...above, minY: bounds.minY - GAP - above.height })
+        candidates.push(make(x, bottom + GAP, width))
       }
+      const availableLeft = bounds.minX - original.minX - GAP
+      const availableRight = original.minX + original.width - right - GAP
+      for (const [side, available] of [['left', availableLeft], ['right', availableRight]] as const) {
+        for (const w of new Set([width, Math.max(220, Math.min(width, available))])) {
+          const x = side === 'left' ? bounds.minX - GAP - w : right + GAP
+          const candidate = make(x, bounds.minY, w)
+          for (const y of [bounds.minY, (bounds.minY + bottom - candidate.height) / 2, bottom - candidate.height]) {
+            candidates.push({ ...candidate, minY: y })
+          }
+        }
+      }
+      const baseArea = area(occupiedBounds)
+      const eligible = candidates.filter(clear).map(candidate => ({ candidate,
+        growth: (area(union(occupiedBounds, candidate)) - baseArea) / baseArea,
+      })).filter(({growth}) => growth <= .45).sort((a,b) => a.growth - b.growth)
+      placed = eligible[0]?.candidate
+    }
+    if (!placed) {
+      // Truly enclosed figure: a distinct continuation after the whole board
+      // carries a matching surface thumbnail as well as its figure number.
+      // It cannot be mistaken for the nearby 2D plot. Reuse the rendered scene
+      // (no second WebGL context), preserve all original scene coordinates.
+      detached = true
+      const occupiedBounds = occupied.reduce(union)
+      const { height } = sceneSupplement(graph, width, camera, true)
+      placed = { minX: original?.minX ?? bounds.minX,
+        minY: occupiedBounds.minY + occupiedBounds.height + 40, width, height }
     }
     occupied.push(placed)
-    supplements.set(graph.id, { x: placed.minX, y: placed.minY, width:placed.width, height:placed.height, figure:++figure })
+    supplements.set(graph.id, { x: placed.minX, y: placed.minY, width: placed.width,
+      height: placed.height, figure: ++figure, ...(detached ? { detached: true } : {}) })
   }
 
   return { graphs, equations, supplements,

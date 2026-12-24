@@ -103,7 +103,6 @@ try{
  assert(gbox)
  await g.p.mouse.move(gbox.x+gbox.width*.4,gbox.y+gbox.height*.5)
  check('default participant cursor is visible to host',await until(()=>h.p.locator('.remote-cursor').filter({hasText:'Physical fixture guest'}).count()))
- await button(h.p,'Classroom options').click()
  await button(h.p,'Hide participant cursors').click()
  check('hide participant cursors removes existing guest marker',await until(async()=>await h.p.locator('.remote-cursor').filter({hasText:'Physical fixture guest'}).count()===0))
  const guestFrameStart=h.frames.length
@@ -117,7 +116,6 @@ try{
  await button(h.p,'Show participant cursors').click()
  await g.p.mouse.move(gbox.x+gbox.width*.5,gbox.y+gbox.height*.44,{steps:4})
  check('show restores participant cursor without reconnect',await until(()=>h.p.locator('.remote-cursor').filter({hasText:'Physical fixture guest'}).count()))
- await button(h.p,'Classroom options').click()
  await h.p.keyboard.press('v')
  await graph('3D scene')
  const scene=h.p.locator('[data-graph3d-card]').first(),other=g.p.locator('[data-graph3d-card]').first(),view=scene.locator('.graph3d-viewport')

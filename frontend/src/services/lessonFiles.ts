@@ -17,6 +17,7 @@ import { getSessionAbortSignal, getSessionSnapshot, isSessionCurrent } from './s
 
 /** Mirrors the server's per-file ceiling so the client fails fast. */
 export const LESSON_FILE_MAX_BYTES = 2 * 1024 * 1024
+export type LessonFileFailure = 'missing' | 'denied' | 'unavailable' | 'cancelled'
 
 export async function uploadLessonFile(
   roomCode: string,
@@ -60,6 +61,7 @@ export async function fetchLessonFile(
   roomCode: string,
   fileId: string,
   signal?: AbortSignal,
+  onFailure?: (reason: LessonFileFailure) => void,
 ): Promise<BinaryFileData | null> {
   const session = getSessionSnapshot()
   const token = session.token
@@ -80,7 +82,11 @@ export async function fetchLessonFile(
       )}`,
       { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal },
     )
-    if (!response.ok) return null
+    if (!response.ok) {
+      onFailure?.(response.status === 404 ? 'missing'
+        : [401, 403, 409, 410].includes(response.status) ? 'denied' : 'unavailable')
+      return null
+    }
     const blob = await response.blob()
     if (controller.signal.aborted || !isSessionCurrent(session.generation)) return null
     const dataURL = await blobToDataUrl(blob, controller.signal)
@@ -92,6 +98,7 @@ export async function fetchLessonFile(
       created: Date.now(),
     }
   } catch {
+    onFailure?.(controller.signal.aborted ? 'cancelled' : 'unavailable')
     return null
   } finally {
     clearTimeout(timer)

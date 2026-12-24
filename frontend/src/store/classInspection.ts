@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { CursorMap } from './cursors.ts'
+import type { CursorMap, CursorPointer } from './cursors.ts'
 import type { AnyGraphAnnotation, AnyAnnotationDraft } from '../types/graph.ts'
 
 export interface ClassroomPresentation {
@@ -12,7 +12,7 @@ export const PresentationContext = createContext<{
   state: ClassroomPresentation
   connected:boolean
   expand: (id: string | null) => void
-  moveCursor: (pointer: {x:number;y:number;graphId:string}) => void
+  moveCursor: (pointer: CursorPointer) => void
   cursors: CursorMap
   previews: Readonly<Record<string,{mark:AnyGraphAnnotation;receivedAt:number}>>
   preview: (mark:AnyAnnotationDraft|null, graphId:string)=>void

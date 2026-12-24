@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import { useClassPresentation } from '../store/classInspection.ts'
 import { cursorColorFor } from '../store/cursors.ts'
 import { createPortal } from 'react-dom'
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { useInspector } from './Inspector/inspectorContext.tsx'
 import { Icon } from './ui/Icon.tsx'
 import { BoardLaserOverlay } from './Whiteboard/BoardLaserOverlay.tsx'
@@ -101,6 +101,17 @@ export function ExpandedView({
     }
   }
 
+  const sharePlotPointer = (event: ReactPointerEvent<HTMLDivElement>, ended = false) => {
+    if (!graphId || !(event.target instanceof Element) ||
+      event.target.closest('.workspace-inspector, button, input, select, textarea')) return
+    const plot = event.currentTarget.querySelector('.graph-canvas-svg, .graph3d-viewport')
+    const box = plot?.getBoundingClientRect()
+    if (!box || box.width <= 0 || box.height <= 0) return
+    const x = (event.clientX - box.left) / box.width, y = (event.clientY - box.top) / box.height
+    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) presentation.moveCursor({ graphId, x, y,
+      erasing: !ended && drawing?.tool === 'eraser' && Boolean(canWrite || laser?.enabled) && Boolean(event.buttons & 1) })
+  }
+
   return createPortal(
     <div className="expanded-view" role="dialog" aria-modal="true" aria-label={label} onPointerDown={(event) => event.stopPropagation()}>
       <div className="expanded-view-panel" ref={panelRef} tabIndex={-1} onKeyDown={onKeyDown}>
@@ -123,14 +134,12 @@ export function ExpandedView({
             Close
           </button>
         </div>
-        <div className="expanded-view-body" onPointerMoveCapture={event=>{
-          if(!graphId)return
-          const plot=event.currentTarget.querySelector('.graph-canvas-svg, .graph3d-viewport')
-          const box=plot?.getBoundingClientRect()
-          if(!box||box.width<=0||box.height<=0)return
-          const x=(event.clientX-box.left)/box.width,y=(event.clientY-box.top)/box.height
-          if(x>=0&&x<=1&&y>=0&&y<=1)presentation.moveCursor({graphId,x,y})
-        }} onPointerMove={event=>event.stopPropagation()}>
+        <div className="expanded-view-body"
+          onPointerDownCapture={event => sharePlotPointer(event)}
+          onPointerMoveCapture={event => sharePlotPointer(event)}
+          onPointerUpCapture={event => sharePlotPointer(event, true)}
+          onPointerCancelCapture={event => sharePlotPointer(event, true)}
+          onPointerMove={event=>event.stopPropagation()}>
           <div className="expanded-properties-anchor" ref={inspector.setExpandedDockAnchor} />
           {children}
           {graphId && <ExpandedGraphCursors graphId={graphId} panelRef={panelRef} />}
@@ -161,10 +170,15 @@ function ExpandedGraphCursors({graphId,panelRef}:{graphId:string;panelRef:React.
       style={{position:'fixed',left:box.left,top:box.top,width:box.width,height:box.height,pointerEvents:'none',zIndex:10001}}>
     {Object.values(cursors).filter(c=>c.graphId===graphId).map(c=>{
       const color=cursorColorFor(c.userId)
-      return <div className="remote-cursor graph-remote-cursor" key={c.userId}
+      return <div key={c.userId}>
+        {c.eraseTrail && c.eraseTrail.length > 1 && <svg className="remote-eraser-overlay" aria-hidden="true">
+          <polyline data-remote-eraser points={c.eraseTrail.map(p => p.x * box.width + ',' + p.y * box.height).join(' ')} />
+        </svg>}
+        <div className="remote-cursor graph-remote-cursor"
         style={{transform:`translate(${c.x*box.width}px, ${c.y*box.height}px)`,color}}>
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 1.5 L13 8 L7.6 9.2 L5.2 14 Z" fill="currentColor" stroke="#fff" strokeWidth="1"/></svg>
         <span className="remote-cursor-name" style={{backgroundColor:color}}>{c.userName}</span>
+        </div>
       </div>
     })}
   </div>,document.body)

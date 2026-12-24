@@ -47,9 +47,15 @@ export function CursorLayer({ cursors, excalidrawAPI, currentUserId }: CursorLay
             scrollY: appState.scrollY,
           },
         )
-        return (
+        const trail = cursor.eraseTrail?.map(point => {
+          const pixel = sceneCoordsToViewportCoords({ sceneX: point.x, sceneY: point.y }, appState)
+          return { x: pixel.x - appState.offsetLeft, y: pixel.y - appState.offsetTop }
+        }) ?? []
+        return (<div key={cursor.userId}>
+          {trail.length > 1 && <svg className="remote-eraser-overlay" aria-hidden="true">
+            <polyline data-remote-eraser points={trail.map(p => p.x + ',' + p.y).join(' ')} />
+          </svg>}
           <div
-            key={cursor.userId}
             className="remote-cursor"
             style={{
               transform: `translate(${viewport.x - appState.offsetLeft}px, ${
@@ -71,7 +77,7 @@ export function CursorLayer({ cursors, excalidrawAPI, currentUserId }: CursorLay
               {cursor.userName}
             </span>
           </div>
-        )
+        </div>)
       })}
     </div>
   )

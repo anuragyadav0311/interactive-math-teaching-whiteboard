@@ -212,6 +212,16 @@ export function ClassroomHeader({
             <Icon name="chevronDown" size={14} className="roster-toggle-chevron" />
           </button>
 
+          {isHostViewer && onToggleParticipantCursors ? <button type="button"
+            className="btn btn-secondary btn-sm header-cursor-btn"
+            aria-pressed={hideParticipantCursors} disabled={connectionStatus !== 'connected'}
+            aria-label={hideParticipantCursors ? 'Show participant cursors' : 'Hide participant cursors'}
+            title={hideParticipantCursors ? 'Show student cursors to everyone' : 'Hide student cursors for everyone; the host stays visible'}
+            onClick={onToggleParticipantCursors}>
+            <Icon name={hideParticipantCursors ? 'eyeOff' : 'cursor'} size={14} />
+            <span className="compact-action-label">{hideParticipantCursors ? 'Cursors hidden' : 'Cursors visible'}</span>
+          </button> : null}
+
           {isHostViewer ? <button
             type="button"
             className="btn btn-secondary btn-sm header-invite-btn"
@@ -226,9 +236,6 @@ export function ClassroomHeader({
             <summary role="button" className="btn btn-secondary btn-sm" aria-label="Classroom options" title="Classroom options"><Icon name="more" size={16} /></summary>
             <div className="classroom-header-menu-content">
               <ThemeToggle />
-              {isHostViewer && onToggleParticipantCursors && <button type="button" className="btn btn-ghost btn-sm"
-                aria-pressed={hideParticipantCursors} disabled={connectionStatus!=='connected'}
-                onClick={onToggleParticipantCursors}>{hideParticipantCursors?'Show participant cursors':'Hide participant cursors'}</button>}
               <button type="button" className="btn btn-ghost btn-sm compact-header-leave" onClick={onLeaveRoom}>Leave</button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { if (!isSidebarOpen) onToggleSidebar(); event.currentTarget.closest('details')?.removeAttribute('open') }}>Room access and people</button>
             </div>

@@ -2382,6 +2382,14 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 if graph_id is not None and (not isinstance(graph_id, str) or not 0 < len(graph_id) <= 128
                         or room_manager.find_graph(canonical_room_id, graph_id) is None):
                     continue
+                # The ordinary named pointer is available to every admitted
+                # viewer. Representation of a *held eraser* is only visual
+                # feedback for a currently authorized writing/highlight tool;
+                # it never authorizes an erasure or changes board contents.
+                erasing = payload.get("erasing") is True and (
+                    can_member_write(checked.room, checked.member)
+                    or can_member_highlight(checked.room, checked.member)
+                )
                 raw_x = payload.get("x")
                 raw_y = payload.get("y")
                 x = None if raw_x is None else _finite_float(raw_x, 0.0)
@@ -2426,6 +2434,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "x": x,
                             "y": y,
                             **({"graphId": graph_id} if graph_id is not None else {}),
+                            **({"erasing": True} if erasing else {}),
                         },
                     },
                     exclude_websocket=websocket, include_joining=False,

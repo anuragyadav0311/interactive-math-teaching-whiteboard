@@ -23,6 +23,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -174,6 +175,8 @@ import {
 } from '../store/notifications.ts'
 import {
   pruneCursors,
+  clearEraserTrails,
+  type CursorPointer,
   retainOnlineCursors,
   CURSOR_SEND_INTERVAL_MS,
   upsertCursor,
@@ -776,7 +779,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * Share this participant's pointer. Throttled here rather than in the client
    * so the interval is visible next to the board code that drives it.
    */
-  const handlePointerUpdate = (pointer: { x: number; y: number; graphId?:string }) => {
+  const handlePointerUpdate = (pointer: CursorPointer) => {
     const client = wsClientRef.current
     if (!isAuthenticated || !client || myAdmissionStatus !== 'ADMITTED' || connectionStatus !== 'connected') return
     if (!Number.isFinite(pointer.x) || !Number.isFinite(pointer.y) || (presentationRef.current.hideParticipantCursors && !isHostView)) return
@@ -784,7 +787,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     const send = () => {
       if (wsClientRef.current !== client) return
       lastCursorSentRef.current = Date.now()
-      if(!presentationRef.current.hideParticipantCursors || isHostView) client.sendCursorMove(pointer.x, pointer.y,pointer.graphId)
+      if(!presentationRef.current.hideParticipantCursors || isHostView) client.sendCursorMove(pointer.x, pointer.y, pointer.graphId, pointer.erasing)
     }
     const wait = CURSOR_SEND_INTERVAL_MS - (Date.now() - lastCursorSentRef.current)
     if (wait <= 0) send()
@@ -951,6 +954,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   } | null>(null)
   const recoveryUploadRunningRef = useRef(false)
   const uploadPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map())
+  const uploadFailuresRef = useRef(new Map<string, { attempts: number; retryAt: number; permanent: boolean }>())
+  const uploadRetryTimersRef = useRef(new Map<string, number>())
+  const cancelImageUploadRetries = useCallback(() => {
+    for (const timer of uploadRetryTimersRef.current.values()) window.clearTimeout(timer)
+    uploadRetryTimersRef.current.clear()
+  }, [])
   const roomIdentity = `${currentUser.id}:${activeRoomCode ?? ''}`
   const roomIdentityRef = useRef(roomIdentity)
   roomIdentityRef.current = roomIdentity
@@ -964,7 +973,9 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     roomFileLedgerIdentityRef.current = identity
     storedLessonFilesRef.current = new Set()
     uploadPromisesRef.current = new Map()
-  }, [])
+    uploadFailuresRef.current = new Map()
+    cancelImageUploadRetries()
+  }, [cancelImageUploadRetries])
 
   // Admitted participants can read the room's lesson images (B-08): delivery is
   // room-scoped, not owner-only, so a viewer's restored board renders instead of
@@ -982,6 +993,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
 
   const [lessonImageHydrator] = useState(() => new LessonImageHydrator())
   const imageSessionGeneration = getSessionSnapshot().generation
+  const imageUploadAuthority = useMemo(() => ({ roomIdentity, allowed: canUploadLessonImages, generation: imageSessionGeneration }),
+    [roomIdentity, canUploadLessonImages, imageSessionGeneration])
+  const imageUploadAuthorityRef = useRef(imageUploadAuthority)
+  // Commit authority before paint and retire its old retries synchronously.
+  // Child callbacks during a transition fail the identity check until the
+  // new authority is committed; the existing upload effect then retries.
+  useLayoutEffect(() => {
+    imageUploadAuthorityRef.current = imageUploadAuthority
+    return cancelImageUploadRetries
+  }, [imageUploadAuthority, cancelImageUploadRetries])
   // An identity object, not just room-code equality, prevents a completion
   // from an earlier A -> B -> A room/account/permission cycle being reused.
   const imageAuthority = useMemo(() => ({
@@ -995,6 +1016,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     async (
       api: ExcalidrawImperativeAPI,
       elements: readonly { type?: string; fileId?: unknown; isDeleted?: boolean }[],
+      readyFileId?: string,
+      freshSnapshot = false,
     ) => {
       if (!activeRoomCode || !imageAuthority.allowed || imageAuthorityRef.current !== imageAuthority ||
           roomIdentityRef.current !== imageAuthority.roomIdentity || excalidrawApiRef.current !== api ||
@@ -1007,8 +1030,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         isSessionCurrent(imageAuthority.generation) && excalidrawApiRef.current === api &&
         storedLessonFilesRef.current === stored
       await lessonImageHydrator.hydrate({
-        scope: imageAuthority, api, elements, isCurrent: current,
-        load: (fileId, signal) => fetchLessonFile(code, fileId, signal),
+        scope: imageAuthority, api, elements, isCurrent: current, readyFileId, freshSnapshot,
+        load: (fileId, signal, onFailure) => fetchLessonFile(code, fileId, signal, onFailure),
         rememberStored: (fileId) => stored.add(fileId),
       })
     },
@@ -1047,12 +1070,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // upload stays out of `storedLessonFilesRef` so it can be retried without
   // another drawing edit.
   const uploadLessonImage = useCallback(
-    (fileId: string, dataURL?: string): Promise<boolean> => {
-      if (!activeRoomCode || !canUploadLessonImages || roomIdentityRef.current !== roomIdentity) return Promise.resolve(false)
+    function uploadImage(fileId: string, dataURL?: string, explicitRetry = false): Promise<boolean> {
+      if (!activeRoomCode || !imageUploadAuthority.allowed || imageUploadAuthorityRef.current !== imageUploadAuthority || roomIdentityRef.current !== roomIdentity) return Promise.resolve(false)
       ensureRoomFileLedger(roomIdentity)
       if (storedLessonFilesRef.current.has(fileId)) return Promise.resolve(true)
       const existing = uploadPromisesRef.current.get(fileId)
       if (existing) return existing
+      const failures = uploadFailuresRef.current
+      const previous = failures.get(fileId)
+      if (!explicitRetry && previous &&
+          (previous.permanent || previous.attempts >= 3 || Date.now() < previous.retryAt)) return Promise.resolve(false)
       const url =
         dataURL ?? excalidrawApiRef.current?.getFiles()?.[fileId]?.dataURL
       if (!url) return Promise.resolve(false)
@@ -1060,23 +1087,54 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const stored = storedLessonFilesRef.current
       const uploads = uploadPromisesRef.current
       const generation = getSessionSnapshot().generation
-      const current = () => roomIdentityRef.current === identity &&
+      const current = () => imageUploadAuthorityRef.current === imageUploadAuthority && roomIdentityRef.current === identity &&
         storedLessonFilesRef.current === stored && uploadPromisesRef.current === uploads &&
-        isSessionCurrent(generation)
+        uploadFailuresRef.current === failures && isSessionCurrent(generation)
+      const oldRetry = uploadRetryTimersRef.current.get(fileId)
+      if (oldRetry !== undefined) window.clearTimeout(oldRetry)
+      uploadRetryTimersRef.current.delete(fileId)
       const task = uploadLessonFile(activeRoomCode, fileId, url)
         .then(() => {
           if (!current()) return false
           stored.add(fileId)
+          failures.delete(fileId)
           return true
         })
-        .catch(() => false)
+        .catch((error: unknown) => {
+          if (!current() || !imageFileIds((excalidrawApiRef.current?.getSceneElementsIncludingDeleted() ?? [])
+              .filter(element => !element.isDeleted)).includes(fileId)) return false
+          const status = error instanceof ApiError ? error.status : 0
+          const permanent = [400, 401, 403, 404, 409, 413, 422].includes(status)
+          const attempt = { attempts: (previous?.attempts ?? 0) + 1, retryAt: Date.now() + 1500, permanent }
+          failures.set(fileId, attempt)
+          if (!permanent && attempt.attempts < 3) {
+            const timer = window.setTimeout(() => {
+              if (uploadRetryTimersRef.current.get(fileId) !== timer) return
+              uploadRetryTimersRef.current.delete(fileId)
+              const api = excalidrawApiRef.current
+              if (!current() || failures.get(fileId) !== attempt || !api || !imageFileIds(api.getSceneElementsIncludingDeleted()
+                .filter(element => !element.isDeleted)).includes(fileId)) return
+              void uploadImage(fileId)
+            }, 1550)
+            uploadRetryTimersRef.current.set(fileId, timer)
+          }
+          if (!previous || explicitRetry) {
+            const message = status === 400 || status === 413 || status === 422
+              ? 'An image could not be stored. Use a supported image up to 2 MB and keep the lesson within its image storage limit.'
+              : status === 401 || status === 403
+                ? 'An image was not uploaded because room access changed.'
+                : 'An image has not uploaded yet. Keep this board open and retry saving; other participants may see a placeholder.'
+            notify(message, 'rejected', 'lesson-image-upload:' + fileId)
+          }
+          return false
+        })
         .finally(() => {
-          if (current()) uploads.delete(fileId)
+          if (uploads.get(fileId) === task) uploads.delete(fileId)
         })
       uploads.set(fileId, task)
       return task
     },
-    [activeRoomCode, canUploadLessonImages, roomIdentity, ensureRoomFileLedger],
+    [activeRoomCode, imageUploadAuthority, roomIdentity, ensureRoomFileLedger, notify],
   )
 
   const uploadSceneImages = useCallback((): Promise<boolean> => {
@@ -1110,7 +1168,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       const results = await Promise.all(fileIds.map(fileId => {
         if (!referenced.has(fileId)) return Promise.resolve(false)
         storedLessonFilesRef.current.delete(fileId)
-        return uploadLessonImage(fileId)
+        return uploadLessonImage(fileId, undefined, true)
       }))
       return results.every(Boolean)
     },
@@ -1340,6 +1398,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       lessonImageHydrator.retire()
       storedLessonFilesRef.current = new Set()
       uploadPromisesRef.current = new Map()
+      uploadFailuresRef.current = new Map()
+      cancelImageUploadRetries()
       pendingSnapshotRef.current = null
       pendingSnapshotMetaRef.current = null
       pendingLessonRestoreRef.current = null
@@ -1389,6 +1449,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     [
       adoptAnnotations,
       lessonImageHydrator,
+      cancelImageUploadRetries,
       placements,
       inspectionPublisher,
       teachingViews,
@@ -1815,7 +1876,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             if (decision === 'apply' || decision === 'apply-empty') {
               setDesync(null)
               void hydrateLessonFiles(
-                api, event.payload.elements as readonly { type?: string; fileId?: unknown }[],
+                api, event.payload.elements as readonly { type?: string; fileId?: unknown }[], undefined, true,
               )
               syncController.retransmitPending((pendingElements, meta) => {
                 wsClientRef.current?.sendBoardUpdate([...pendingElements], meta)
@@ -1842,6 +1903,16 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
                 : -1
           applyClearedCollaborationState(revision, event.payload.lessonRevision, event.payload.graphRevision)
           notify('The host cleared the board.', 'recovered')
+          return
+        }
+
+        if (event.type === 'LESSON_FILE_READY') {
+          const fileId = event.payload?.fileId
+          const api = excalidrawApiRef.current
+          if (event.senderId === 'server' && api && typeof fileId === 'string' &&
+              /^[A-Za-z0-9_-]{1,64}$/.test(fileId)) {
+            void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted(), fileId)
+          }
           return
         }
 
@@ -2330,7 +2401,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'CURSOR_UPDATE') {
-          const { userId, userName, x, y, graphId } = event.payload
+          const { userId, userName, x, y, graphId, erasing } = event.payload
           if(presentationRef.current.hideParticipantCursors && userId!==room?.ownerId)return
           if(graphId!==undefined && (typeof graphId!=='string' || !findGraph(graphsRef.current,graphId) ||
              x<0 || x>1 || y<0 || y>1))return
@@ -2354,6 +2425,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               y,
               updatedAt: Date.now(),
               ...(graphId ? {graphId}:{}),
+              ...(erasing === true ? { erasing: true } : {}),
             }),
           )
           return
@@ -2367,6 +2439,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'PERMISSION_CHANGED') {
+          if (event.payload.revokeAll) setCursors(previous => clearEraserTrails(previous, id => id !== room?.ownerId))
+          else if (event.payload.userId && (event.payload.canWrite === false || event.payload.canHighlight === false)) {
+            setCursors(previous => clearEraserTrails(previous, id => id === event.payload.userId))
+          }
           if(event.payload.revokeAll) {setMarkPreviews(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>id===room?.ownerId)))}
           else if((event.payload.canWrite===false || event.payload.canHighlight===false) && event.payload.userId)clearMarkPreview(event.payload.userId)
           if(event.payload.revokeAll) placements.clear()
@@ -2665,7 +2741,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         // applying its image elements is also a restore. Do not depend on a
         // later unrelated BOARD_ACK or an unequal durable lesson to fetch bytes.
         if (decision === 'apply' || decision === 'apply-empty') {
-          void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted())
+          void hydrateLessonFiles(api, api.getSceneElementsIncludingDeleted(), undefined, true)
         }
       }
       // The saved copy is applied after any live snapshot, because it was
@@ -2696,6 +2772,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       // Late bytes cannot be inserted after a delete/clear/room transition.
       const api = excalidrawApiRef.current
       if (api) lessonImageHydrator.prune(imageAuthority, api, elements)
+      if (uploadFailuresRef.current.size) {
+        const liveFiles = new Set(imageFileIds(elements.filter(element => !element.isDeleted)))
+        for (const id of uploadFailuresRef.current.keys()) if (!liveFiles.has(id)) {
+          uploadFailuresRef.current.delete(id)
+          const timer = uploadRetryTimersRef.current.get(id)
+          if (timer !== undefined) window.clearTimeout(timer)
+          uploadRetryTimersRef.current.delete(id)
+        }
+      }
       // Saving does not depend on the socket: a dropped connection must not stop
       // the durable copy from being written.
       notifyLessonChange()

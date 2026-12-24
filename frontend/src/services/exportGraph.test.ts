@@ -412,3 +412,52 @@ it('keeps numbered 3D details beside the matching figure when a neighbouring 2D 
   expect(plan.graphs.every(({bounds})=>!intersect(rect,bounds))).toBe(true)
   expect(specs).toEqual(before)
 })
+
+
+it('uses an adjacent upper edge rather than displacing 3D details beneath the unrelated 2D graph',async()=>{
+  const {createDefaultScene3D}=await import('../graph3d/spec.ts')
+  const {planExportContent,intersect}=await import('./exportContent.ts')
+  const scene=createDefaultScene3D({x:60,y:60,zIndex:10}),b=scene.placement, bottom=b.y+b.height
+  const below=createGraphSpec({placement:{x:b.x,y:bottom+12,width:b.width,height:300,zIndex:11}})
+  const right=createGraphSpec({placement:{x:b.x+b.width+12,y:b.y,width:330,height:b.height+312,zIndex:12}})
+  const plan=planExportContent({graphs:[scene,below,right],elements:[],equations:[]})
+  const c=plan.supplements.get(scene.id)!
+  expect(c.detached).toBeUndefined()
+  expect(c.y+c.height).toBeLessThanOrEqual(b.y-12)
+  expect(c.x).toBe(b.x)
+  expect(plan.graphs.every(({bounds})=>!intersect({minX:c.x,minY:c.y,width:c.width,height:c.height},bounds))).toBe(true)
+})
+
+it('enclosed 3D figure gets clearly detached matching-scene continuation after all existing content',async()=>{
+  const {createDefaultScene3D}=await import('../graph3d/spec.ts')
+  const {planExportContent,intersect}=await import('./exportContent.ts')
+  const scene=createDefaultScene3D({x:500,y:500,zIndex:10}),b=scene.placement
+  const surround=[
+    {x:0,y:0,width:1500,height:488},{x:0,y:b.y+b.height+12,width:1500,height:500},
+    {x:0,y:488,width:488,height:b.height+24},{x:b.x+b.width+12,y:488,width:500,height:b.height+24},
+  ].map((placement,index)=>createGraphSpec({placement:{...placement,zIndex:11+index}}))
+  const plan=planExportContent({graphs:[scene,...surround],elements:[],equations:[]})
+  const c=plan.supplements.get(scene.id)!
+  expect(c.detached).toBe(true);expect(c.figure).toBe(1)
+  expect(c.y).toBeGreaterThan(Math.max(...plan.graphs.map(({bounds})=>bounds.minY+bounds.height)))
+  expect(plan.graphs.every(({bounds})=>!intersect({minX:c.x,minY:c.y,width:c.width,height:c.height},bounds))).toBe(true)
+})
+
+
+it('keeps page-split 3D figure references on both matching board tiles, including negative extents',async()=>{
+  const {createDefaultScene3D}=await import('../graph3d/spec.ts')
+  const {figureBoardPages,pageFigureLinks}=await import('./exportLesson.ts')
+  const first=createDefaultScene3D({x:1450,y:920,zIndex:20})
+  const second=createDefaultScene3D({x:-80,y:-120,zIndex:10})
+  const wide=createGraphSpec({placement:{x:3550,y:-80,width:330,height:300,zIndex:11}})
+  const plan=resolveExportTarget({graphs:[first,second,wide],elements:[],equations:[],scope:'board'})
+  expect(plan.layout.pageCount).toBeGreaterThan(1)
+  const c=plan.content.supplements.get(first.id)!
+  expect(c.figure).toBe(2);expect(c.plotPages).toBeTruthy();expect(c.detailsPages).toBeTruthy()
+  const plot=plan.content.graphs.find(x=>x.graph.id===first.id)!.bounds
+  const plotPages=figureBoardPages(plan.layout,plan.target,plot),detailPages=figureBoardPages(plan.layout,plan.target,{minX:c.x,minY:c.y,width:c.width,height:c.height})
+  expect(new Set([...plotPages,...detailPages]).size).toBeGreaterThan(1)
+  expect(detailPages).toHaveLength(1)
+  for(const page of new Set([...plotPages,...detailPages]))expect(pageFigureLinks(plan.content,plan.target,plan.layout,page)).toContain(`F2 plot ${c.plotPages}; details ${c.detailsPages}`)
+  for(let p=1;p<=plan.layout.pageCount;p++)if(!plotPages.includes(p)&&!detailPages.includes(p))expect(pageFigureLinks(plan.content,plan.target,plan.layout,p).every(x=>!x.startsWith('F2 '))).toBe(true)
+})

@@ -122,8 +122,8 @@ function constructionLines(spec: Scene3DSpec): string[] {
   return lines
 }
 
-const CAPTION_LINE = 15
-const CAPTION_INSET = 8
+const CAPTION_LINE = 19
+const CAPTION_INSET = 10
 const SECTION_HEIGHT = 126
 
 function wrapLine(line: string, limit: number): string[] {
@@ -139,22 +139,24 @@ function wrapLine(line: string, limit: number): string[] {
   return result
 }
 
+const CONTINUATION_PREVIEW_HEIGHT = 156
+
 export interface SceneSupplement {
   rows: string[]
   columns: number
   height: number
 }
 
-export function sceneSupplement(spec: Scene3DSpec, width: number, camera = spec.presentationCamera ?? spec.definition.camera): SceneSupplement {
+export function sceneSupplement(spec: Scene3DSpec, width: number, camera = spec.presentationCamera ?? spec.definition.camera, detached = false): SceneSupplement {
   const projection = camera.projection === 'orthographic' ? 'Orthographic' : 'Perspective'
   const view = classifyView(camera)
-  const rows = ['3D scene details', view ? `${projection} · ${view} view` : `${projection} · custom view`,
-    ...sceneCaptionLines(spec)].flatMap((line) => wrapLine(line, Math.max(10, Math.floor((width - CAPTION_INSET * 2) / 7))))
+  const rows = [detached ? '3D details · continued' : '3D scene details', view ? `${projection} · ${view} view` : `${projection} · custom view`,
+    ...sceneCaptionLines(spec)].flatMap((line) => wrapLine(line, Math.max(12, Math.floor((width - CAPTION_INSET * 2) / 8))))
   const columns = Math.max(1, Math.floor((width - CAPTION_INSET * 2) / 172))
   const slices = (spec.definition.slices ?? []).filter((slice) => slice.visible).length
   const surfaces = spec.definition.objects.filter((object) => object.kind === 'surface' && object.visible).length
   return { rows, columns, height: rows.length * CAPTION_LINE + CAPTION_INSET * 2 +
-    Math.ceil(slices * surfaces / columns) * SECTION_HEIGHT }
+    Math.ceil(slices * surfaces / columns) * SECTION_HEIGHT + (detached ? CONTINUATION_PREVIEW_HEIGHT : 0) }
 }
 
 /** A caption as SVG for consumers that need markup before canvas composition. */
@@ -165,13 +167,19 @@ export function buildSceneCaption(
 ): string {
   const { rows } = sceneSupplement(spec, placement.width, camera)
   const height = rows.length * CAPTION_LINE + CAPTION_INSET * 2
+  // Legacy standalone SVG consumers may request a 100px panel. Keep the full
+  // projection word readable (normal PDF panels are >=220px and 14px type).
+  const fontSize = placement.width < 160 ? 12 : 14
+  const usable = Math.max(1, placement.width - CAPTION_INSET * 2)
   return `<g data-scene-caption="${escapeSvgText(spec.id)}" transform="translate(${placement.x} ${placement.y})">` +
     `<rect width="${placement.width}" height="${height}" fill="${CAPTION_BACKGROUND}" stroke="${CAPTION_BORDER}" rx="3"/>` +
-    rows.map((line, index) => `<text x="${CAPTION_INSET}" y="${CAPTION_INSET + 11 + CAPTION_LINE * index}" ` +
-      `font-family="system-ui,sans-serif" font-size="11" fill="${CAPTION_TEXT}">${escapeSvgText(line)}</text>`).join('') + '</g>'
+    rows.map((line, index) => `<text x="${CAPTION_INSET}" y="${CAPTION_INSET + fontSize + CAPTION_LINE * index}" ` +
+      `font-family="system-ui,sans-serif" font-size="${fontSize}" fill="${CAPTION_TEXT}"` +
+      (line.length * fontSize * .58 > usable ? ` textLength="${usable}" lengthAdjust="spacingAndGlyphs"` : '') +
+      `>${escapeSvgText(line)}</text>`).join('') + '</g>'
 }
 
-export type SupplementPlacement = { x: number; y: number; width: number; height: number; figure?:number }
+export type SupplementPlacement = { x: number; y: number; width: number; height: number; figure?:number; detached?: boolean; plotPages?: string; detailsPages?: string }
 
 function drawSection(ctx: CanvasRenderingContext2D, curve: SliceCurve, x: number, y: number, width: number, dark: boolean): void {
   const bounds = sliceBounds(curve)
@@ -205,8 +213,8 @@ function drawSection(ctx: CanvasRenderingContext2D, curve: SliceCurve, x: number
 
 function paintSupplement(ctx: CanvasRenderingContext2D, spec: Scene3DSpec, camera: SceneCamera,
   placement: SupplementPlacement, curves: readonly SliceCurve[], scale: number,
-  map: (x: number, y: number) => { x: number; y: number }, dark: boolean): void {
-  const { rows, columns } = sceneSupplement(spec, placement.width, camera)
+  map: (x: number, y: number) => { x: number; y: number }, dark: boolean, preview: HTMLCanvasElement): void {
+  const { rows, columns } = sceneSupplement(spec, placement.width, camera, placement.detached)
   const origin = map(placement.x, placement.y)
   ctx.save()
   ctx.setTransform(scale, 0, 0, scale, origin.x, origin.y)
@@ -217,12 +225,21 @@ function paintSupplement(ctx: CanvasRenderingContext2D, spec: Scene3DSpec, camer
   ctx.fillStyle = dark ? "#d4d7de" : CAPTION_TEXT
   ctx.font = '11px system-ui, sans-serif'
   const usable = placement.width - CAPTION_INSET * 2
+  const previewOffset = placement.detached ? CONTINUATION_PREVIEW_HEIGHT : 0
   rows.forEach((line,index)=>{
-    ctx.font=index===0?'bold 11px system-ui, sans-serif':'11px system-ui, sans-serif'
-    ctx.fillText(index===0?'Figure '+(placement.figure??1)+' · '+line:line,CAPTION_INSET,CAPTION_INSET+11+index*CAPTION_LINE,usable)
+    ctx.font=index===0?'bold 14px system-ui, sans-serif':'14px system-ui, sans-serif'
+    ctx.fillText(index===0?'Figure '+(placement.figure??1)+' · '+(placement.plotPages ? 'plot p. '+placement.plotPages+' · 3D details' : line):line,CAPTION_INSET,CAPTION_INSET+14+index*CAPTION_LINE+(index ? previewOffset : 0),usable)
   })
+  if (placement.detached) {
+    const height = CONTINUATION_PREVIEW_HEIGHT - 10
+    const w = Math.min(usable, height * preview.width / preview.height)
+    const h = w * preview.height / preview.width
+    const x = (placement.width - w) / 2, y = CAPTION_INSET + CAPTION_LINE + (height - h) / 2
+    ctx.drawImage(preview, x, y, w, h)
+    ctx.strokeRect(x, y, w, h)
+  }
   const cellWidth = usable / columns
-  const start = CAPTION_INSET + rows.length * CAPTION_LINE
+  const start = CAPTION_INSET + rows.length * CAPTION_LINE + previewOffset
   curves.forEach((curve, index) => drawSection(ctx, curve, CAPTION_INSET + index % columns * cellWidth,
     start + Math.floor(index / columns) * SECTION_HEIGHT, cellWidth - 6, dark))
   ctx.restore()
@@ -353,16 +370,17 @@ export async function compositeScenes3D(
       context.roundRect(origin.x+edge,origin.y+edge,spec.placement.width*rasterScale-2*edge,
         spec.placement.height*rasterScale-2*edge,Math.min(10*rasterScale,6))
       context.stroke()
-      const label='3D · Figure '+(supplements.get(spec.id)?.figure??(scenes.indexOf(spec)+1))
+      const supplementInfo=supplements.get(spec.id)
+      const label='3D · Figure '+(supplementInfo?.figure??(scenes.indexOf(spec)+1))+(supplementInfo?.detailsPages?' · details p. '+supplementInfo.detailsPages:'')
       context.font='bold '+(11*rasterScale)+'px system-ui,sans-serif'
-      const labelWidth=context.measureText(label).width+12*rasterScale
+      const labelWidth=Math.min(context.measureText(label).width+12*rasterScale,(spec.placement.width-12)*rasterScale)
       context.fillStyle=dark?'#202229':'#fff'
       context.fillRect(origin.x+6*rasterScale,origin.y+6*rasterScale,labelWidth,19*rasterScale)
       context.fillStyle=dark?'#d4d7de':'#334155'
-      context.fillText(label,origin.x+12*rasterScale,origin.y+19*rasterScale)
+      context.fillText(label,origin.x+12*rasterScale,origin.y+19*rasterScale,Math.max(1,labelWidth-12*rasterScale))
       context.restore()
       const supplement = supplements.get(spec.id)
-      if (supplement) paintSupplement(context, spec, camera, supplement, built.slices, rasterScale, toRaster, dark)
+      if (supplement) paintSupplement(context, spec, camera, supplement, built.slices, rasterScale, toRaster, dark, canvas)
       drawn.push(spec.id)
     } catch {
       // One scene failing must not take the page with it.

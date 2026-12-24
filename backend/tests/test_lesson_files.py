@@ -270,3 +270,47 @@ def test_deleting_a_room_removes_lesson_files_and_preserves_other_data(client: T
         assert lesson.status_code == 200
         assert lesson.json()["elements"][0]["fileId"] == "file-1"
         assert client.get(f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(token)).status_code == 200
+
+
+def test_committed_live_image_ready_is_room_scoped_and_has_no_binary(client: TestClient) -> None:
+    from ws_helpers import room_socket, receive_until_type, receive_json_within
+    owner, room = _room(client)
+    code, token = room["room_code"], owner["access_token"]
+    peer = register_account(client, name="Reader", email="files_reader_ready@mathclass.edu")
+    join_with_invite(client, code, token, peer["access_token"])
+    assert client.post(f"/rooms/{code}/members/{peer['user']['id']}/admit", headers=auth_headers(token)).status_code < 300
+    with room_socket(client, code, token) as ow:
+        snapshot = receive_until_type(ow, "BOARD_SNAPSHOT")
+        with room_socket(client, code, peer["access_token"]) as pw:
+            receive_until_type(pw, "BOARD_SNAPSHOT")
+            ow.send_json({"type":"BOARD_UPDATE", "roomId":code,"payload":{"elements":[_image_element("file-1")],
+                "baseRevision":snapshot["payload"]["version"], "operationId":"ready-image-1"}})
+            receive_until_type(pw, "BOARD_UPDATE")
+            # Before storage, the placed file is absent for admitted readers.
+            assert client.get(f"/rooms/{code}/lesson/files/file-1", headers=auth_headers(peer["access_token"])).status_code == 404
+            assert _upload(client,code,peer["access_token"]).status_code == 403
+            assert _upload(client,code,token,"unreferenced-file").status_code == 201
+            assert _upload(client,code,token).status_code == 201
+            ready = receive_until_type(pw,"LESSON_FILE_READY")
+            assert ready == {"type":"LESSON_FILE_READY","roomId":code,"senderId":"server","payload":{"fileId":"file-1"}}
+            assert receive_until_type(ow,"LESSON_FILE_READY") == ready
+            get = client.get(f"/rooms/{code}/lesson/files/file-1",headers=auth_headers(peer["access_token"]))
+            assert get.status_code == 200 and get.content == PNG_1X1
+            # A duplicate immutable upload can re-announce only the live file.
+            assert _upload(client,code,token).status_code == 201
+            assert receive_until_type(pw,"LESSON_FILE_READY") == ready
+            receive_until_type(ow,"LESSON_FILE_READY")
+            # The deleted image no longer produces a readiness frame. A real
+            # subsequent board request is the ordering barrier, not a sleep.
+            element = _image_element("file-1");element["isDeleted"] = True;element["version"] = 2
+            ow.send_json({"type":"BOARD_UPDATE","roomId":code,"payload":{"elements":[element],"baseRevision":1,"operationId":"ready-image-delete"}})
+            receive_until_type(pw,"BOARD_UPDATE")
+            assert _upload(client,code,token).status_code == 201
+            pw.send_json({"type":"BOARD_REQUEST","roomId":code,"payload":{}})
+            for _ in range(10):
+                event = receive_json_within(pw)
+                assert event["type"] != "LESSON_FILE_READY"
+                if event["type"] == "BOARD_SNAPSHOT":
+                    break
+            else:
+                raise AssertionError("missing post-delete snapshot barrier")

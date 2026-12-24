@@ -5,7 +5,7 @@ owner-only via :func:`require_room_host`, and a room the caller does not own
 answers 404 (not 403) so a lesson cannot be probed by guessing identifiers.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,7 @@ from app.permissions.service import get_room_member, require_room_host
 # room endpoints (404 for an unknown room, id or code accepted).
 from app.rooms import lifecycle as room_lifecycle
 from app.rooms.router import _find_room
+from app.websocket.manager import room_manager
 
 router = APIRouter(tags=["lessons"])
 
@@ -292,6 +293,22 @@ def delete_lesson(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+async def _notify_live_image_ready(room_id: str, room_code: str, file_id: str) -> None:
+    # An uploaded file may arrive after its BOARD_UPDATE. Announce only files
+    # still referenced by this room's live scene; an orphan upload is not board
+    # content. No bytes, credentials or source URLs are included. Joining peers
+    # need this ordered metadata too if their snapshot predates the upload.
+    elements, _ = room_manager.get_snapshot(room_id)
+    if not any(element.get("type") == "image" and
+               not element.get("isDeleted") and element.get("fileId") == file_id
+               for element in elements):
+        return
+    await room_manager.broadcast_to_room(room_id, {
+        "type": "LESSON_FILE_READY", "roomId": room_code, "senderId": "server",
+        "payload": {"fileId": file_id},
+    })
+
+
 @router.post(
     "/rooms/{room_id}/lesson/files",
     response_model=LessonFileSummary,
@@ -300,13 +317,14 @@ def delete_lesson(
 def upload_lesson_file(
     room_id: str,
     payload: LessonFileUploadRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> LessonFileSummary:
     """Store one image for this lesson.
 
-    Owner-only, like every other lesson operation: an admitted student cannot
-    read or write a lesson, so they cannot upload to one either.
+    Host or admitted writer only. Notify the live room after the actual file
+    transaction commits, without making binary uploads block its event loop.
     """
     room = _find_room(db, room_id)
     _require_lesson_write_access(db, room, current_user)
@@ -321,6 +339,10 @@ def upload_lesson_file(
         file_id=payload.file_id,
         byte_size=record.byte_size,
     )
+    # Even an idempotent retry may be recovering a lost original signal.
+    # FastAPI runs the async notification after sending the committed response;
+    # the existing sync DB/blob work stays on its worker thread.
+    background_tasks.add_task(_notify_live_image_ready, room.id, room.room_code, record.file_id)
     return LessonFileSummary(
         file_id=record.file_id,
         mime_type=record.mime_type,

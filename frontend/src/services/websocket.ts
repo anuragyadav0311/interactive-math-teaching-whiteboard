@@ -228,6 +228,7 @@ export interface CursorUpdateEvent {
     x: number
     y: number
     graphId?: string
+    erasing?: boolean
   }
 }
 
@@ -488,6 +489,7 @@ export type ClassroomSocketEvent =
   | LaserPointsEvent
   | HandStateEvent
   | CursorUpdateEvent
+  | { type: 'LESSON_FILE_READY'; roomId: string; senderId: string; payload: { fileId: string } }
   | MeetingEndedEvent
   | MeetingEndingEvent
   | MeetingEndCancelledEvent
@@ -922,11 +924,11 @@ export class ClassroomWebSocketClient {
    * Share this participant's pointer position. The server derives identity from
    * the authenticated socket, so nothing here is trusted as a claim.
    */
-  sendCursorMove(x: number, y: number, graphId?: string): void {
+  sendCursorMove(x: number, y: number, graphId?: string, erasing = false): void {
     this.send({
       type: 'CURSOR_MOVE',
       roomId: this.roomCode,
-      payload: { x, y, ...(graphId ? {graphId} : {}) },
+      payload: { x, y, ...(graphId ? {graphId} : {}), ...(erasing ? {erasing: true} : {}) },
     })
   }
 
