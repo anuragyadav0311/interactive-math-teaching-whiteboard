@@ -292,6 +292,13 @@ export default function ExcalidrawWrapper({
   const confirmReload = desync !== null && armedFor === desync
   // Drives the first-run hint; it disappears for good once anything is on the board.
   const [hasContent, setHasContent] = useState(false)
+  const [showPermissionNotice,setShowPermissionNotice]=useState(!canEdit)
+  useEffect(()=>{
+    if(canEdit){setShowPermissionNotice(false);return}
+    setShowPermissionNotice(true)
+    const timeout=window.setTimeout(()=>setShowPermissionNotice(false),12000)
+    return()=>window.clearTimeout(timeout)
+  },[canEdit,canHighlight,roomCode,isCollaborating])
   const [workspaceDialog, setWorkspaceDialog] = useState<'find' | 'shortcuts' | 'settings' | null>(null)
   const [gridEnabled, setGridEnabled] = useState(() => {
     try { return window.localStorage.getItem('inkplot-board-grid-v1') === 'true' }
@@ -588,7 +595,7 @@ export default function ExcalidrawWrapper({
         .join(' ')}
       data-active-tool={tool}
       onPointerDown={() => onNoteTarget({ kind: 'board' })}>
-      {!canEdit ? (
+      {!canEdit && showPermissionNotice ? (
         <div className="board-readonly-banner" role="status">
           {canHighlight ? 'Can highlight and point. Ask the host to edit the board.' : 'View only. Ask the host for drawing access.'}
         </div>

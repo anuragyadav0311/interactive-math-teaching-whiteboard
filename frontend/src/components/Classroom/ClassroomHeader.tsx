@@ -35,6 +35,8 @@ interface ClassroomHeaderProps {
   onLowerHand: () => void
   /** Host only: how many people are waiting on a decision. */
   pendingRequestCount: number
+  hideParticipantCursors?: boolean
+  onToggleParticipantCursors?:()=>void
   /**
    * Host only: the durable-copy status. Absent for participants and for anyone
    * who cannot write the saved lesson.
@@ -82,6 +84,7 @@ export function ClassroomHeader({
   onRaiseHand,
   onLowerHand,
   pendingRequestCount,
+  hideParticipantCursors=false, onToggleParticipantCursors,
   lessonSave = null,
 }: ClassroomHeaderProps) {
   const admittedMembers = room.members.filter(
@@ -223,6 +226,9 @@ export function ClassroomHeader({
             <summary role="button" className="btn btn-secondary btn-sm" aria-label="Classroom options" title="Classroom options"><Icon name="more" size={16} /></summary>
             <div className="classroom-header-menu-content">
               <ThemeToggle />
+              {isHostViewer && onToggleParticipantCursors && <button type="button" className="btn btn-ghost btn-sm"
+                aria-pressed={hideParticipantCursors} disabled={connectionStatus!=='connected'}
+                onClick={onToggleParticipantCursors}>{hideParticipantCursors?'Show participant cursors':'Hide participant cursors'}</button>}
               <button type="button" className="btn btn-ghost btn-sm compact-header-leave" onClick={onLeaveRoom}>Leave</button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { if (!isSidebarOpen) onToggleSidebar(); event.currentTarget.closest('details')?.removeAttribute('open') }}>Room access and people</button>
             </div>

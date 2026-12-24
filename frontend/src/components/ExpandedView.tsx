@@ -1,4 +1,6 @@
-import { useContext, useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { useClassPresentation } from '../store/classInspection.ts'
+import { cursorColorFor } from '../store/cursors.ts'
 import { createPortal } from 'react-dom'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useInspector } from './Inspector/inspectorContext.tsx'
@@ -18,18 +20,21 @@ import { toolDefinition, type PrimaryTool } from '../tools/drawingTools.ts'
  */
 export function ExpandedView({
   label,
+  graphId,
   onClose,
   laser,
   canWrite = false,
   children,
 }: {
   label: string
+  graphId?:string
   onClose: () => void
   /** The laser trail lives above the lifted card, where the board one cannot reach. */
   laser?: { active: boolean; enabled: boolean }
   canWrite?: boolean
   children: ReactNode
 }) {
+  const presentation=useClassPresentation()
   const panelRef = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const drawing = useContext(DrawingToolsContext)
@@ -118,12 +123,49 @@ export function ExpandedView({
             Close
           </button>
         </div>
-        <div className="expanded-view-body">
+        <div className="expanded-view-body" onPointerMoveCapture={event=>{
+          if(!graphId)return
+          const plot=event.currentTarget.querySelector('.graph-canvas-svg, .graph3d-viewport')
+          const box=plot?.getBoundingClientRect()
+          if(!box||box.width<=0||box.height<=0)return
+          const x=(event.clientX-box.left)/box.width,y=(event.clientY-box.top)/box.height
+          if(x>=0&&x<=1&&y>=0&&y<=1)presentation.moveCursor({graphId,x,y})
+        }} onPointerMove={event=>event.stopPropagation()}>
           <div className="expanded-properties-anchor" ref={inspector.setExpandedDockAnchor} />
           {children}
+          {graphId && <ExpandedGraphCursors graphId={graphId} panelRef={panelRef} />}
           {laser ? <BoardLaserOverlay dialog enabled={laser.enabled} active={laser.active} /> : null}
         </div>
       </div>
     </div>, document.body,
   )
+}
+
+
+function ExpandedGraphCursors({graphId,panelRef}:{graphId:string;panelRef:React.RefObject<HTMLDivElement|null>}){
+  const {cursors}=useClassPresentation()
+  const [box,setBox]=useState<DOMRect|null>(null)
+  useEffect(()=>{
+    const panel=panelRef.current
+    if(!panel)return
+    const body=panel.querySelector('.expanded-view-body')
+    const plot=body?.querySelector('.graph-canvas-svg, .graph3d-viewport')
+    if(!plot)return
+    const update=()=>setBox(plot.getBoundingClientRect())
+    const ro=new ResizeObserver(update);ro.observe(plot);update()
+    window.addEventListener('resize',update)
+    return()=>{ro.disconnect();window.removeEventListener('resize',update)}
+  },[panelRef])
+  if(!box)return null
+  return createPortal(<div className="graph-lifted-cursor-layer" aria-hidden="true"
+      style={{position:'fixed',left:box.left,top:box.top,width:box.width,height:box.height,pointerEvents:'none',zIndex:10001}}>
+    {Object.values(cursors).filter(c=>c.graphId===graphId).map(c=>{
+      const color=cursorColorFor(c.userId)
+      return <div className="remote-cursor graph-remote-cursor" key={c.userId}
+        style={{transform:`translate(${c.x*box.width}px, ${c.y*box.height}px)`,color}}>
+        <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 1.5 L13 8 L7.6 9.2 L5.2 14 Z" fill="currentColor" stroke="#fff" strokeWidth="1"/></svg>
+        <span className="remote-cursor-name" style={{backgroundColor:color}}>{c.userName}</span>
+      </div>
+    })}
+  </div>,document.body)
 }

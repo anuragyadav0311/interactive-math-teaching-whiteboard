@@ -68,7 +68,7 @@ try {
   const gripBefore=await eq.locator('.equation-drag-handle').boundingBox()
   await btn(eq,'Increase equation size').click()
   const gripAfter=await eq.locator('.equation-drag-handle').boundingBox()
-  check('equation size changes math, but controls remain compact screen-size targets',Math.abs(gripBefore.width-gripAfter.width)<1&&gripAfter.width>=30&&gripAfter.width<=42)
+  check('equation size changes math, but controls remain compact screen-size targets',Math.abs(gripBefore.width-gripAfter.width)<1&&gripAfter.width>=30&&gripAfter.width<=78&&gripAfter.height>=28&&gripAfter.height<=42)
   await btn(eq,'Decrease equation size').click()
   await until(async()=>near((await peq.boundingBox()).width,before.width))
 

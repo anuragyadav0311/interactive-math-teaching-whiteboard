@@ -1,4 +1,4 @@
-import { useClassInspection } from '../../store/classInspection.ts'
+import { useClassInspection, useClassPresentation } from '../../store/classInspection.ts'
 import { blendCamera, usePresentedValue } from '../../store/presentationMotion.ts'
 import type { AnnotationEditing } from '../../graph/annotationHistory.ts'
 import type { ScenePointer } from '../../graph3d/annotations3d.ts'
@@ -291,7 +291,14 @@ export function Graph3DCard({
   const fit = () => { if(!followingClass)controls.current?.fitToScene() }
   const reset = () => { if(!followingClass)controls.current?.resetCamera() }
   const projection = camera.projection
-  const [expanded, setExpanded] = useState(false)
+  const presentation=useClassPresentation()
+  const [localExpanded,setLocalExpanded]=useState(false)
+  const sharedExpansion=presentation.connected&&(canShareView || followingClass)
+  const expanded=sharedExpansion ? presentation.state.expandedGraphId===spec.id : localExpanded
+  const setExpanded=(value:boolean)=>{
+    if(canShareView&&presentation.connected)presentation.expand(value?spec.id:null)
+    else { if(followingClass)explore();setLocalExpanded(value) }
+  }
 
   const card = (
     <article
@@ -429,7 +436,7 @@ export function Graph3DCard({
             triggerTitle="More 3D graph actions"
             triggerClassName="graph-mini-btn is-icon"
             onSelect={(id) => {
-              if (id === 'expand') setExpanded((open) => !open)
+              if (id === 'expand') setExpanded(!expanded)
               else if (id === 'marks') {
                 setInspectorTab('marks')
                 inspector.open({ key: sceneKey, kind: 'graph-3d', title: summary, reveal: true, focusOnOpen: true })
@@ -468,20 +475,21 @@ export function Graph3DCard({
         </div>
       </header>
 
-      {followingClass ? <button type="button" className="graph-follow-teacher" onClick={explore}>Following class · Explore privately</button> : null}
-      {privateView ? <button type="button" className="graph-follow-teacher" onClick={follow}>Private view · Follow class</button> : null}
+      {followingClass ? <button type="button" className="graph-follow-teacher" onPointerDown={event=>event.stopPropagation()} onClick={explore}>Following class · Explore privately</button> : null}
+      {privateView ? <button type="button" className="graph-follow-teacher" onPointerDown={event=>event.stopPropagation()} onClick={follow}>Private view · Follow class</button> : null}
       <div className={`graph3d-body${!canWrite && slices.length > 0 ? ' has-cross' : ''}`} data-graph3d-body>
         <Graph3DCanvas
           priority={expanded}
           allowAutoFit={!teacherView}
           canNavigate={!followingClass}
           classHover={followingClass && classInspection.marker?.graphId===spec.id && classInspection.marker.revision===(spec.meta?.revision??0)?classInspection.marker.point:null}
-          onClassHover={classInspection.host && plotInputOwner==='canvas'?point=>classInspection.offer({graphId:spec.id,revision:spec.meta?.revision??0,point}):undefined}
+          onClassHover={classInspection.host && plotInputOwner==='canvas'?(point,pinned)=>classInspection.offer({graphId:spec.id,revision:spec.meta?.revision??0,point,...(pinned?{pinned:true}:{})}):undefined}
+          classPinned={classInspection.marker?.pinned===true}
           ref={controls}
           boardZoom={zoom}
           definition={spec.definition}
           renderAnnotations={(viewport) => (
-            <Graph3DAnnotationLayer sceneId={spec.id} definition={spec.definition} camera={camera}
+            <Graph3DAnnotationLayer sceneId={spec.id} definition={spec.definition} camera={viewport.camera??camera}
               placement={spec.placement} boardStrokes={privateView ? [] : boardStrokes} graphPlacements={graphPlacements}
               boardProjection={expanded ? undefined : boardProjection}
               viewport={viewport}
@@ -499,6 +507,7 @@ export function Graph3DCard({
           )}
           interactive={parameterPreview}
           camera={camera}
+          onPresetPreview={canShareView?next=>onCameraChange?.(spec.id,next,true):undefined}
           onCameraChange={(next, source) => {
             if(followingClass&&!source)return
             setLocalCamera(next)
@@ -713,6 +722,7 @@ export function Graph3DCard({
   return expanded ? (
     <ExpandedView
       label="Expanded 3D graph"
+      graphId={spec.id}
       onClose={() => setExpanded(false)}
       laser={{ active: tool === 'laser', enabled: canHighlight }}
       canWrite={canWrite}

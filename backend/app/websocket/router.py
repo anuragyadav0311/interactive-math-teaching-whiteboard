@@ -195,6 +195,8 @@ SUPPORTED_CLIENT_EVENTS = frozenset(
         "GRAPH_VIEW_PUSH",
         "GRAPH_PLACEMENT_PREVIEW",
         "GRAPH_INSPECTION",
+        "CLASS_PRESENTATION",
+        "GRAPH_ANNOTATION_PREVIEW",
         "GRAPH_CAMERA_PUSH",
         "GRAPH_ANNOTATION_COMMAND",
         "GRAPH_ANNOTATION_ADDED",
@@ -1103,12 +1105,13 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
         # includes equation/annotation/deletion-only progress even if the
         # native board version did not move during the handshake.
         ready = {"lease": annotation_lease, "recovery": _lesson_recovery_evidence(websocket, canonical_room_id)}
-        if not await room_manager.send_join_receipt(canonical_room_id, user_id, websocket, presence(joinReady=ready)):
+        if not await room_manager.send_join_receipt(canonical_room_id, user_id, websocket, presence(joinReady=ready, presentation=room_manager.classroom_presentation(canonical_room_id))):
             return
 
         # Per-socket cursor pacing. Cursors are ephemeral, so this is the only
         # state the relay keeps, and it dies with the connection.
         last_cursor_at = 0.0
+        last_mark_preview_at = 0.0
         grant = websocket.state.session_grant
         while True:
             try:
@@ -2326,7 +2329,34 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 )
                 continue
 
+            if event_type == "CLASS_PRESENTATION":
+                checked = _check_member_in_fresh_session(websocket, canonical_room_id, user_id)
+                if checked is None or checked.member.admission_status != "ADMITTED" or checked.room.owner_id != user_id:
+                    await _reject_event(websocket, room_code, code="FORBIDDEN_ACTION",
+                        message="Only the host can change classroom presentation.", event=event_type,
+                        user_id=user_id, room_id=canonical_room_id)
+                    continue
+                if not await _admit_graph_event(websocket, room_code, canonical_room_id,
+                        user_id, event_type, payload, 512, bucket="wspresentation"):
+                    continue
+                if set(payload) == {"hideParticipantCursors"} and type(payload["hideParticipantCursors"]) is bool:
+                    patch = payload
+                elif set(payload) == {"expandedGraphId"} and (
+                    payload["expandedGraphId"] is None or (
+                        isinstance(payload["expandedGraphId"], str) and 0 < len(payload["expandedGraphId"]) <= 128
+                        and room_manager.find_graph(canonical_room_id, payload["expandedGraphId"]) is not None)):
+                    patch = payload
+                else:
+                    continue
+                presentation = room_manager.update_classroom_presentation(canonical_room_id, patch)
+                if presentation is not None:
+                    await room_manager.broadcast_to_room(canonical_room_id, {
+                        "type": event_type, "roomId": room_code, "senderId": "server", "payload": presentation})
+                continue
+
             if event_type == "CURSOR_MOVE":
+                if not is_host and room_manager.classroom_presentation(canonical_room_id)["hideParticipantCursors"]:
+                    continue
                 checked = _check_member_in_fresh_session(
                     websocket,
                     canonical_room_id,
@@ -2348,6 +2378,10 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     )
                     continue
 
+                graph_id = payload.get("graphId")
+                if graph_id is not None and (not isinstance(graph_id, str) or not 0 < len(graph_id) <= 128
+                        or room_manager.find_graph(canonical_room_id, graph_id) is None):
+                    continue
                 raw_x = payload.get("x")
                 raw_y = payload.get("y")
                 x = None if raw_x is None else _finite_float(raw_x, 0.0)
@@ -2357,6 +2391,7 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                     or y is None
                     or abs(x) > CURSOR_MAX_ABS_COORDINATE
                     or abs(y) > CURSOR_MAX_ABS_COORDINATE
+                    or (graph_id is not None and not (0 <= x <= 1 and 0 <= y <= 1))
                 ):
                     await websocket.send_json(
                         {
@@ -2390,9 +2425,10 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                             "userName": user_name,
                             "x": x,
                             "y": y,
+                            **({"graphId": graph_id} if graph_id is not None else {}),
                         },
                     },
-                    exclude_websocket=websocket,
+                    exclude_websocket=websocket, include_joining=False,
                 )
                 continue
 
@@ -2712,6 +2748,40 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                 )
                 continue
 
+            if event_type == "GRAPH_ANNOTATION_PREVIEW":
+                if not await _admit_graph_event(websocket, room_code, canonical_room_id,
+                    user_id, event_type, payload, 8192, bucket="wsmarkpreview"):
+                    continue
+                graph_id, raw = payload.get("graphId"), payload.get("preview")
+                if set(payload) != {"graphId","preview"} or not isinstance(graph_id,str) or not 0 < len(graph_id) <= 128:
+                    continue
+                # Clear only this socket author's preview; never a durable operation.
+                if raw is not None:
+                    now = _cursor_monotonic()
+                    if now-last_mark_preview_at < .09:
+                        continue
+                    last_mark_preview_at = now
+                    if not isinstance(raw,dict) or raw.get("graphId") != graph_id or raw.get("kind") not in ("pen","line","arrow","rectangle","ellipse","highlight"):
+                        continue
+                    checked = _check_member_in_fresh_session(websocket, canonical_room_id, user_id)
+                    if checked is None or not (can_member_highlight(checked.room,checked.member)
+                        if raw["kind"]=="highlight" else can_member_write(checked.room,checked.member)):
+                        continue
+                    points=raw.get("points")
+                    if not isinstance(points,list) or not 2 <= len(points) <= 64:
+                        continue
+                    raw={**raw,"authorId":user_id,"authorName":user_name,"createdAt":datetime.now(timezone.utc).isoformat()}
+                    if validate_annotation(raw,prefix="preview"):
+                        continue
+                    mark=parse_annotation(raw)
+                    if annotation_target_error(mark,room_manager.find_graph(canonical_room_id,graph_id)):
+                        continue
+                    raw=mark.model_dump(exclude_none=True)
+                await room_manager.broadcast_to_room(canonical_room_id,
+                    {"type":event_type,"roomId":room_code,"senderId":user_id,
+                     "payload":{"graphId":graph_id,"preview":raw}},exclude_websocket=websocket,include_joining=False)
+                continue
+
             if event_type == "GRAPH_INSPECTION":
                 # Teaching-only world-coordinate hover. No board revision, save,
                 # ownership change or replay on reconnect; bounded by the
@@ -2726,6 +2796,8 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                       user_id, event_type, payload, 512, bucket="wsinspection"):
                     continue
                 graph_id, revision, point = payload.get("graphId"), payload.get("revision"), payload.get("point")
+                if "pinned" in payload and type(payload["pinned"]) is not bool:
+                    continue
                 if not isinstance(graph_id, str) or not 0 < len(graph_id) <= 128 or type(revision) is not int or revision < 0 or "point" not in payload:
                     continue
                 stored = room_manager.find_graph(canonical_room_id, graph_id)
@@ -2757,8 +2829,9 @@ async def room_websocket(websocket: WebSocket, room_id: str) -> None:
                         continue
                 await room_manager.broadcast_to_room(canonical_room_id,
                     {"type":event_type,"roomId":room_code,"senderId":user_id,
-                     "payload":{"graphId":graph_id,"revision":revision,"point":point}},
-                    exclude_websocket=websocket)
+                     "payload":{"graphId":graph_id,"revision":revision,"point":point,
+                                **({"pinned":True} if payload.get("pinned") is True else {})}},
+                    exclude_websocket=websocket, include_joining=False)
                 continue
 
             if event_type == "GRAPH_PLACEMENT_PREVIEW":

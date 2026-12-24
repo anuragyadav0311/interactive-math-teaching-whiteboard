@@ -148,7 +148,7 @@ export interface SceneSupplement {
 export function sceneSupplement(spec: Scene3DSpec, width: number, camera = spec.presentationCamera ?? spec.definition.camera): SceneSupplement {
   const projection = camera.projection === 'orthographic' ? 'Orthographic' : 'Perspective'
   const view = classifyView(camera)
-  const rows = [view ? `${projection} · ${view} view` : `${projection} · custom view`,
+  const rows = ['3D scene details', view ? `${projection} · ${view} view` : `${projection} · custom view`,
     ...sceneCaptionLines(spec)].flatMap((line) => wrapLine(line, Math.max(10, Math.floor((width - CAPTION_INSET * 2) / 7))))
   const columns = Math.max(1, Math.floor((width - CAPTION_INSET * 2) / 172))
   const slices = (spec.definition.slices ?? []).filter((slice) => slice.visible).length
@@ -171,7 +171,7 @@ export function buildSceneCaption(
       `font-family="system-ui,sans-serif" font-size="11" fill="${CAPTION_TEXT}">${escapeSvgText(line)}</text>`).join('') + '</g>'
 }
 
-export type SupplementPlacement = { x: number; y: number; width: number; height: number }
+export type SupplementPlacement = { x: number; y: number; width: number; height: number; figure?:number }
 
 function drawSection(ctx: CanvasRenderingContext2D, curve: SliceCurve, x: number, y: number, width: number, dark: boolean): void {
   const bounds = sliceBounds(curve)
@@ -217,7 +217,10 @@ function paintSupplement(ctx: CanvasRenderingContext2D, spec: Scene3DSpec, camer
   ctx.fillStyle = dark ? "#d4d7de" : CAPTION_TEXT
   ctx.font = '11px system-ui, sans-serif'
   const usable = placement.width - CAPTION_INSET * 2
-  rows.forEach((line, index) => ctx.fillText(line, CAPTION_INSET, CAPTION_INSET + 11 + index * CAPTION_LINE, usable))
+  rows.forEach((line,index)=>{
+    ctx.font=index===0?'bold 11px system-ui, sans-serif':'11px system-ui, sans-serif'
+    ctx.fillText(index===0?'Figure '+(placement.figure??1)+' · '+line:line,CAPTION_INSET,CAPTION_INSET+11+index*CAPTION_LINE,usable)
+  })
   const cellWidth = usable / columns
   const start = CAPTION_INSET + rows.length * CAPTION_LINE
   curves.forEach((curve, index) => drawSection(ctx, curve, CAPTION_INSET + index % columns * cellWidth,
@@ -349,7 +352,15 @@ export async function compositeScenes3D(
       context.beginPath()
       context.roundRect(origin.x+edge,origin.y+edge,spec.placement.width*rasterScale-2*edge,
         spec.placement.height*rasterScale-2*edge,Math.min(10*rasterScale,6))
-      context.stroke();context.restore()
+      context.stroke()
+      const label='3D · Figure '+(supplements.get(spec.id)?.figure??(scenes.indexOf(spec)+1))
+      context.font='bold '+(11*rasterScale)+'px system-ui,sans-serif'
+      const labelWidth=context.measureText(label).width+12*rasterScale
+      context.fillStyle=dark?'#202229':'#fff'
+      context.fillRect(origin.x+6*rasterScale,origin.y+6*rasterScale,labelWidth,19*rasterScale)
+      context.fillStyle=dark?'#d4d7de':'#334155'
+      context.fillText(label,origin.x+12*rasterScale,origin.y+19*rasterScale)
+      context.restore()
       const supplement = supplements.get(spec.id)
       if (supplement) paintSupplement(context, spec, camera, supplement, built.slices, rasterScale, toRaster, dark)
       drawn.push(spec.id)

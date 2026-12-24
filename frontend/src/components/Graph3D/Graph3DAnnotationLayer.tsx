@@ -1,3 +1,4 @@
+import { useClassPresentation } from '../../store/classInspection.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -87,6 +88,9 @@ export function Graph3DAnnotationLayer({
   editing, onAdd, onErase, onPointer, onClose,
 }: Props) {
   const tool = sharedTool
+  const presentation=useClassPresentation()
+  const previewSender=useRef(presentation.preview)
+  useEffect(()=>{previewSender.current=presentation.preview},[presentation.preview])
   const mode: Mode = sharedMode
   const [preview, setPreview] = useState<SceneAnnotationDraft>()
   const [textDraft, setTextDraft] = useState<SceneAnnotationDraft>()
@@ -115,13 +119,14 @@ export function Graph3DAnnotationLayer({
 
   const cancel = useCallback(() => {
     const id = gesture.current?.id
+    if(id!==undefined)previewSender.current(null,sceneId)
     gesture.current = null
     if (id !== undefined && svg.current?.hasPointerCapture(id)) svg.current.releasePointerCapture(id)
     setPreview(undefined)
     setTextDraft(undefined)
     setKeyboardPoint(undefined)
     setLocalHighlight(undefined)
-  }, [])
+  }, [sceneId])
 
   useEffect(() => {
     const current = gesture.current
@@ -134,8 +139,8 @@ export function Graph3DAnnotationLayer({
   }, [active, cancel, viewKey, tool, mode])
   useEffect(() => {
     window.addEventListener('blur', cancel)
-    return () => window.removeEventListener('blur', cancel)
-  }, [cancel])
+    return () => {window.removeEventListener('blur', cancel);if(gesture.current)previewSender.current(null,sceneId)}
+  }, [cancel,sceneId])
 
   const pickSurface = (x: number, y: number) => {
     const hit = viewport.pick(x, y)
@@ -288,7 +293,10 @@ export function Graph3DAnnotationLayer({
     stroke.lastClient = [x, y]
     if (temporary) relay(stroke)
     else if (stroke.move) setPreview(translate(stroke))
-    else if (stroke.points.length > 1) setPreview(annotationDraft(stroke))
+    else if (stroke.points.length > 1) {
+      const draft=annotationDraft(stroke);setPreview(draft)
+      if(canWrite)previewSender.current(draft,sceneId)
+    }
   }
 
   const finish = (id: number, x: number, y: number) => {
@@ -394,6 +402,9 @@ export function Graph3DAnnotationLayer({
         <BoardStrokesOnPlot graph={{ id: sceneId, placement }}
           width={viewport.width} height={viewport.height} strokes={boardStrokes} projection={boardProjection} />
         {marks.filter((mark) => !active || !preview || preview.id !== mark.id).map((mark) => renderMark(mark))}
+        {Object.values(presentation.previews).flatMap(({mark})=>mark.graphId===sceneId &&
+          (mark.coordinateSpace==='scene-screen'||mark.coordinateSpace==='scene-surface') && !marks.some(m=>m.id===mark.id)
+          ? [<g key={mark.id} data-graph-preview={mark.id} pointerEvents="none" opacity={.82}>{renderMark(mark,true)}</g>]:[])}
         {active && preview && renderMark(preview, true)}
         {highlights.map(({ ownerId, stroke }) => {
           if (!stroke.viewKey) return null

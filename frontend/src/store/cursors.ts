@@ -12,6 +12,8 @@ export interface LiveCursor {
   /** Scene coordinates, so the cursor survives zoom and pan. */
   x: number
   y: number
+  /** Normalized position inside a graph when lifted off the board. */
+  graphId?: string
   /** Local receive time, used only for the idle timeout. */
   updatedAt: number
 }

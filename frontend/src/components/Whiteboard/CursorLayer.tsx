@@ -31,7 +31,7 @@ export function CursorLayer({ cursors, excalidrawAPI, currentUserId }: CursorLay
   if (!excalidrawAPI) return null
 
   const appState = excalidrawAPI.getAppState()
-  const others = Object.values(cursors).filter((cursor) => cursor.userId !== currentUserId)
+  const others = Object.values(cursors).filter((cursor) => cursor.userId !== currentUserId && !cursor.graphId)
 
   return (
     <div className="cursor-layer" aria-hidden="true">

@@ -1,4 +1,4 @@
-import { InspectionPublisher, InspectionContext, type ClassInspection } from '../store/classInspection.ts'
+import { InspectionPublisher, InspectionContext, PresentationContext, DEFAULT_PRESENTATION, type ClassroomPresentation, type ClassInspection } from '../store/classInspection.ts'
 import {createJoinRecoveryGate} from '../store/joinRecoveryGate.ts'
 import { equationContent } from '../store/equationContent.ts'
 import { lessonWireBody } from '../store/lessonWire.ts'
@@ -474,6 +474,27 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [handRequests, setHandRequests] = useState<HandRequest[]>([])
   // Other participants' cursors. Ephemeral and local: never persisted.
   const [cursors, setCursors] = useState<CursorMap>({})
+  const [presentation,setPresentation] = useState<ClassroomPresentation>(DEFAULT_PRESENTATION)
+  const presentationRef=useRef(DEFAULT_PRESENTATION)
+  const [markPreviews,setMarkPreviews]=useState<Record<string,{mark:AnyGraphAnnotation;receivedAt:number}>>({})
+  const previewLastSent=useRef(0)
+  const previewGraphSent=useRef<string|null>(null)
+  const clearMarkPreview=(id:string,graphId?:string)=>{
+    setMarkPreviews(previous=>{
+      if(!previous[id] || (graphId && previous[id].mark.graphId!==graphId))return previous
+      const next={...previous};delete next[id];return next
+    })
+  }
+  const adoptClassPresentation=(value:ClassroomPresentation, ownerId:string)=>{
+    if(!value || typeof value.hideParticipantCursors!=='boolean' || !Number.isSafeInteger(value.revision) ||
+       !(value.expandedGraphId===null || typeof value.expandedGraphId==='string') ||
+       value.revision<presentationRef.current.revision)return
+    presentationRef.current=value;setPresentation(value)
+    if(value.hideParticipantCursors)setCursors(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>id===ownerId)))
+  }
+  const clearClassPresentation=()=>{
+    presentationRef.current=DEFAULT_PRESENTATION;previewGraphSent.current=null;setPresentation(DEFAULT_PRESENTATION);setCursors({});setMarkPreviews({})
+  }
   const [connectionStatus, setConnectionStatus] =
     useState<SocketConnectionStatus>('disconnected')
   const [socketAuthRequired, setSocketAuthRequired] = useState(false)
@@ -755,15 +776,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * Share this participant's pointer. Throttled here rather than in the client
    * so the interval is visible next to the board code that drives it.
    */
-  const handlePointerUpdate = (pointer: { x: number; y: number }) => {
+  const handlePointerUpdate = (pointer: { x: number; y: number; graphId?:string }) => {
     const client = wsClientRef.current
     if (!isAuthenticated || !client || myAdmissionStatus !== 'ADMITTED' || connectionStatus !== 'connected') return
-    if (!Number.isFinite(pointer.x) || !Number.isFinite(pointer.y)) return
+    if (!Number.isFinite(pointer.x) || !Number.isFinite(pointer.y) || (presentationRef.current.hideParticipantCursors && !isHostView)) return
     clearTimeout(cursorTimer.current)
     const send = () => {
       if (wsClientRef.current !== client) return
       lastCursorSentRef.current = Date.now()
-      client.sendCursorMove(pointer.x, pointer.y)
+      if(!presentationRef.current.hideParticipantCursors || isHostView) client.sendCursorMove(pointer.x, pointer.y,pointer.graphId)
     }
     const wait = CURSOR_SEND_INTERVAL_MS - (Date.now() - lastCursorSentRef.current)
     if (wait <= 0) send()
@@ -774,7 +795,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   // are swept on a timer rather than waiting for a "leave" frame.
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setCursors((prev) => pruneCursors(prev, Date.now()))
+      const now=Date.now()
+      setCursors((prev) => pruneCursors(prev, now))
+      setMarkPreviews(prev=>{
+        const entries=Object.entries(prev).filter(([,entry])=>now-entry.receivedAt<1600)
+        return entries.length===Object.keys(prev).length?prev:Object.fromEntries(entries)
+      })
     }, 1000)
     return () => window.clearInterval(timer)
   }, [])
@@ -1306,6 +1332,11 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const applyClearedCollaborationState = useCallback(
     (revision: number, lessonRevision?: number | null, graphRevision?: number) => {
       if (!graphCollectionOrder.current.acceptClear(graphRevision)) return
+      if(presentationRef.current.expandedGraphId!==null){
+        const state={...presentationRef.current,expandedGraphId:null}
+        presentationRef.current=state;setPresentation(state)
+      }
+      previewGraphSent.current=null;setMarkPreviews({})
       lessonImageHydrator.retire()
       storedLessonFilesRef.current = new Set()
       uploadPromisesRef.current = new Map()
@@ -1599,6 +1630,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       onStatusChange: (nextStatus) => {
         if (wsClientRef.current !== client) return
         if (nextStatus !== 'connected') {
+          clearClassPresentation()
           setInspectionEpoch(epoch=>epoch+1)
           teachingViews.clear()
           placements.clear()
@@ -2112,6 +2144,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           const { graphId, acknowledged, operationId, graphRevision } = event.payload
           const pending = takeGraphAck(acknowledged ? operationId : undefined)
           if (!graphCollectionOrder.current.acceptLifecycle(graphId, graphRevision, false)) return
+          if(presentationRef.current.expandedGraphId===graphId)adoptClassPresentation({...presentationRef.current,expandedGraphId:null},room?.ownerId??'')
+          setMarkPreviews(previous=>Object.fromEntries(Object.entries(previous).filter(([,entry])=>entry.mark.graphId!==graphId)))
           setHighlightMap((current) => Object.fromEntries(Object.entries(current).flatMap(([ownerId, layer]) => {
             const strokes = layer.strokes.filter((stroke) => stroke.graphId !== graphId).map((stroke) =>
               stroke.aboveGraphs ? { ...stroke, aboveGraphs: stroke.aboveGraphs.filter((entry) => entry.graphId !== graphId) } : stroke)
@@ -2150,8 +2184,18 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if(event.type==='GRAPH_ANNOTATION_PREVIEW'){
+          const {graphId,preview}=event.payload
+          if(!preview){clearMarkPreview(event.senderId,graphId);return}
+          if(preview.authorId!==event.senderId || preview.graphId!==graphId ||
+              !findGraph(graphsRef.current,graphId) || !Array.isArray(preview.points) || preview.points.length>64 ||
+              graphAnnotationsRef.current.some(mark=>mark.id===preview.id))return
+          setMarkPreviews(previous=>({...previous,[event.senderId]:{mark:preview,receivedAt:Date.now()}}))
+          return
+        }
         if (event.type === 'GRAPH_ANNOTATION_ADDED') {
           const { annotation, sequence } = event.payload
+          clearMarkPreview(annotation.authorId,annotation.graphId)
           const revision = annotation.revision ?? 0
           if ((annotationVersions.current.get(annotation.id) ?? -1) <= revision &&
               !deletedAnnotationTargets.current.has(annotation.graphId)) {
@@ -2266,12 +2310,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           return
         }
 
+        if (event.type === 'CLASS_PRESENTATION') {
+          adoptClassPresentation(event.payload,room?.ownerId??'')
+          return
+        }
+
         if (event.type === 'USER_PRESENCE') {
+          if(event.payload.presentation) adoptClassPresentation(event.payload.presentation,room?.ownerId??'')
           if (event.payload.joinReady) applyEvidence(joinGate.receipt(event.payload.joinReady))
           placements.retain(event.payload.onlineUserIds)
           applyRoomPresence(roomCode, event.payload.onlineUserIds)
           // Someone who left should not leave a cursor frozen on the board.
           setCursors((prev) => retainOnlineCursors(prev, event.payload.onlineUserIds))
+          setMarkPreviews(prev=>Object.fromEntries(Object.entries(prev).filter(([id])=>event.payload.onlineUserIds.includes(id))))
           if (event.payload.refreshMembers) {
             void refreshRoom(roomCode)
           }
@@ -2279,7 +2330,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'CURSOR_UPDATE') {
-          const { userId, userName, x, y } = event.payload
+          const { userId, userName, x, y, graphId } = event.payload
+          if(presentationRef.current.hideParticipantCursors && userId!==room?.ownerId)return
+          if(graphId!==undefined && (typeof graphId!=='string' || !findGraph(graphsRef.current,graphId) ||
+             x<0 || x>1 || y<0 || y>1))return
           // The server derives identity, but this payload still crossed the
           // network, so it is validated before it becomes render state.
           if (
@@ -2299,6 +2353,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               x,
               y,
               updatedAt: Date.now(),
+              ...(graphId ? {graphId}:{}),
             }),
           )
           return
@@ -2312,6 +2367,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         }
 
         if (event.type === 'PERMISSION_CHANGED') {
+          if(event.payload.revokeAll) {setMarkPreviews(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>id===room?.ownerId)))}
+          else if((event.payload.canWrite===false || event.payload.canHighlight===false) && event.payload.userId)clearMarkPreview(event.payload.userId)
           if(event.payload.revokeAll) placements.clear()
           else if(event.payload.canWrite === false && event.payload.userId){
             placements.clear(event.payload.userId)
@@ -2558,6 +2615,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     myAdmissionStatus,
     currentUser.id,
     isHostView,
+    room?.ownerId,
     syncController,
     hydrateLessonFiles,
     evictLocalMember,
@@ -4649,6 +4707,8 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         onRaiseHand={() => wsClientRef.current?.sendRaiseHand()}
         onLowerHand={() => wsClientRef.current?.sendLowerHand()}
         pendingRequestCount={handRequests.length}
+        hideParticipantCursors={presentation.hideParticipantCursors}
+        onToggleParticipantCursors={()=>wsClientRef.current?.sendClassPresentation({hideParticipantCursors:!presentationRef.current.hideParticipantCursors})}
       />
       ) : null}
 
@@ -4715,6 +4775,25 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             />
           ) : null}
 
+          <PresentationContext.Provider value={{
+            state:presentation,connected:connectionStatus==='connected',
+            expand:id=>{if(canShareGraphView && connectionStatus==='connected')wsClientRef.current?.sendClassPresentation({expandedGraphId:id})},
+            moveCursor:handlePointerUpdate,cursors,
+            previews:markPreviews,
+            preview:(mark,id)=>{
+              if(connectionStatus!=='connected')return
+              const client=wsClientRef.current
+              if(!mark){
+                if(previewGraphSent.current===id){client?.sendAnnotationPreview(id,null);previewGraphSent.current=null}
+                return
+              }
+              const now=Date.now()
+              if(!(mark.kind==='highlight'?canViewerHighlight:canViewerWrite)||now-previewLastSent.current<125)return
+              previewLastSent.current=now;previewGraphSent.current=id
+              const points=mark.points.length<=64?mark.points:Array.from({length:64},(_,i)=>mark.points[Math.round(i*(mark.points.length-1)/63)])
+              client?.sendAnnotationPreview(id,{...mark,points})
+            },
+          }}>
           <InspectionContext.Provider value={{
             host: canShareGraphView,epoch:inspectionEpoch,marker:inspection,
             offer: sample=>{
@@ -4863,6 +4942,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
             onToggleSidebar={toggleSidebar}
           />
           </InspectionContext.Provider>
+          </PresentationContext.Provider>
           <ToolInspector
             annotationColor={annotationColor}
             annotationWidth={annotationWidth}

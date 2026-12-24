@@ -226,7 +226,8 @@ export function EquationBoardLayer({
                   onLostPointerCapture={finishDrag}
                   onKeyDown={(e) => handleDragKeyDown(e, eq)}
                 >
-                  <Icon name="grip" size={17} />
+                  <Icon name="grip" size={15} />
+                  <span>Move</span>
                 </button>
                 <div className="equation-card-actions">
                   <button

@@ -1,3 +1,4 @@
+import { blendCamera, motionAllowed } from '../../store/presentationMotion.ts'
 import type { InspectionPoint } from '../../store/classInspection.ts'
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react'
@@ -6,7 +7,7 @@ import {
   DEFAULT_CAMERA,
   classifyView,
   clampCameraToRange,
-  fitToRange,
+  namedView,
   visibleWindow,
   wheelZoomFactor,
 } from '../../graph3d/camera.ts'
@@ -53,6 +54,7 @@ export interface Graph3DControls {
 }
 
 export interface AnnotationViewport extends Projector {
+  camera?:SceneCamera
   pick: (clientX: number, clientY: number) => PickHit | null
   width: number
   height: number
@@ -69,8 +71,10 @@ interface Graph3DCanvasProps {
   allowAutoFit?: boolean
   canNavigate?: boolean
   classHover?: InspectionPoint|null
-  onClassHover?: (point:InspectionPoint|null)=>void
+  onClassHover?: (point:InspectionPoint|null,pinned?:boolean)=>void
+  classPinned?:boolean
   onCameraChange: (camera: SceneCamera, source?: 'auto-fit') => void
+  onPresetPreview?:(camera:SceneCamera)=>void
   onPick: (hit: PickHit | null) => void
   /** `null` while Three.js is still loading, so the card can show a placeholder. */
   onStatus?: (status: 'loading' | 'ready' | 'error') => void
@@ -157,7 +161,7 @@ function Graph3DViewport({
   interactive = false,
   allowAutoFit = true,
   canNavigate = true,
-  classHover,onClassHover,
+  classHover,onClassHover,classPinned,onPresetPreview,
   camera,
   onCameraChange,
   onPick,
@@ -264,7 +268,7 @@ function Graph3DViewport({
         if (hasAnnotationOverlay) {
           renderer.onRender = () => {
             setAnnotationViewport({
-              ...renderer.viewportSize(),
+              ...renderer.viewportSize(),camera:renderer.getCamera(),
               pick: (x, y) => renderer.pick(x, y),
               project: (point) => renderer.projectViewport(point),
             })
@@ -412,17 +416,29 @@ function Graph3DViewport({
       const version = definitionVersion(definition)
       if (autoFittedRef.current !== version) {
         autoFittedRef.current = version
-        const fitted = fitToRange(built.scene.range, renderer.getCamera())
-        renderer.setCamera(fitted)
+        renderer.fitToScene()
+        const fitted=renderer.getCamera()
         callbacks.onCameraChange(fitted, 'auto-fit')
       }
     }
   }, [built, status, definition, rendererEpoch, allowAutoFit])
 
-  // --- camera -------------------------------------------------------------
+  // Bounded local preset transition. Only the exact settled pose is shared.
+  const presetFrame=useRef<number|null>(null)
+  const cancelPreset=useCallback(()=>{
+    if(presetFrame.current!==null){cancelAnimationFrame(presetFrame.current);presetFrame.current=null}
+  },[])
+  const interruptPreset=()=>{
+    if(presetFrame.current===null)return
+    cancelPreset()
+    const renderer=rendererRef.current
+    if(renderer)commitCamera(renderer)
+  }
+  useEffect(()=>()=>cancelPreset(),[cancelPreset])
   useEffect(() => {
+    cancelPreset()
     rendererRef.current?.setCamera(camera)
-  }, [camera, status, rendererEpoch])
+  }, [camera, status, rendererEpoch,cancelPreset])
 
   // --- resize -------------------------------------------------------------
   useEffect(() => {
@@ -591,7 +607,7 @@ function Graph3DViewport({
   ) => {
     const projected = renderer.project(point)
     const rect = hostRef.current?.getBoundingClientRect()
-    setReadout({
+    setReadout(previous=>!pinned&&previous?.pinned?previous:{
       text: copy.text,
       announcement: copy.announcement,
       scene: built,
@@ -623,10 +639,12 @@ function Graph3DViewport({
       // Empty background is not a point. The M8.1 contract is explicit about this.
       renderer.setMarker(null)
       setReadout(null)
+      hoverSender.current?.(null,true)
       onPick(null)
       return
     }
     renderer.setMarker(hit.point)
+    hoverSender.current?.({kind:'scene',objectId:hit.objectId,...described.point},true)
     showReadout(renderer, described, described.point, true)
     onPick(hit)
   }
@@ -674,6 +692,8 @@ function Graph3DViewport({
       ? { text: `No defined height at (${formatCoordinate(point.x)}, ${formatCoordinate(point.y)})` }
       : surfacePoint(point)
     renderer.setMarker(height === null ? null : point)
+    if(height!==null&&surface)hoverSender.current?.({kind:'scene',objectId:surface.id,...point},true)
+    else hoverSender.current?.(null,true)
     showReadout(renderer, copy, point, true)
     // `showReadout` closes over `built`, which is in the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -730,6 +750,7 @@ function Graph3DViewport({
         setKeyboardCursor(null)
         renderer.setMarker(null)
         setReadout(null)
+        hoverSender.current?.(null,true)
         return
       }
       const delta = deltas[event.key]
@@ -748,6 +769,7 @@ function Graph3DViewport({
         // A pinned inspection leaves with Escape before anything else does.
         renderer.setMarker(null)
         setReadout(null)
+        hoverSender.current?.(null,true)
         onPick(null)
         return
       case 'ArrowLeft':
@@ -787,13 +809,27 @@ function Graph3DViewport({
         const renderer = rendererRef.current
         if (!renderer) return
         if(!canNavigate)return
-        renderer.setNamedView(view)
-        commitCamera(renderer)
+        cancelPreset()
+        const from=renderer.getCamera()
+        const candidate=namedView(view,from)
+        const target=definition.rangeMode==='fixed'?clampCameraToRange(candidate,built.scene.range,aspectRef.current):candidate
+        if(!motionAllowed()){renderer.setCamera(target);commitCamera(renderer);return}
+        onPresetPreview?.(target)
+        const start=performance.now()
+        const tick=(now:number)=>{
+          if(renderer!==rendererRef.current){cancelPreset();return}
+          const t=motionAllowed()?Math.min(1,(now-start)/220):1
+          renderer.setCamera(t===1?target:blendCamera(from,target,t*t*(3-2*t)))
+          if(t<1)presetFrame.current=requestAnimationFrame(tick)
+          else{presetFrame.current=null;commitCamera(renderer)}
+        }
+        presetFrame.current=requestAnimationFrame(tick)
       },
       setProjection: (projection) => {
         const renderer = rendererRef.current
         if (!renderer) return
         if(!canNavigate)return
+        cancelPreset()
         renderer.setProjection(projection)
         commitCamera(renderer)
       },
@@ -801,6 +837,7 @@ function Graph3DViewport({
         const renderer = rendererRef.current
         if (!renderer) return
         if(!canNavigate)return
+        cancelPreset()
         renderer.resetCamera(DEFAULT_CAMERA)
         commitCamera(renderer)
       },
@@ -808,6 +845,7 @@ function Graph3DViewport({
         const renderer = rendererRef.current
         if (!renderer) return
         if(!canNavigate)return
+        cancelPreset()
         renderer.zoom(factor)
         commitCamera(renderer)
       },
@@ -815,13 +853,14 @@ function Graph3DViewport({
         const renderer = rendererRef.current
         if (!renderer) return
         if(!canNavigate)return
+        cancelPreset()
         renderer.fitToScene()
         commitCamera(renderer)
       },
       capture: (scale) => rendererRef.current?.capture(scale) ?? null,
       camera: () => cameraRef.current,
     }),
-    [commitCamera, canNavigate],
+    [commitCamera, canNavigate,cancelPreset,definition.rangeMode,built.scene.range,onPresetPreview],
   )
 
   const activeView = classifyView(camera)
@@ -838,6 +877,9 @@ function Graph3DViewport({
       data-graph3d-status={status}
       data-graph3d-view={activeView ?? 'free'}
       data-graph3d-projection={projection}
+      onPointerDownCapture={interruptPreset}
+      onWheelCapture={interruptPreset}
+      onKeyDownCapture={interruptPreset}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerLeave={clearHover}
@@ -858,8 +900,8 @@ function Graph3DViewport({
         </div>
       )}
       {classProjection?.visible && classHover?.kind==='scene' ? <>
-        <span className="graph-class-point" style={{left:classProjection.x,top:classProjection.y}} aria-hidden="true" />
-        <div data-class-inspection="scene"
+        <span className={classPinned?"graph-class-point is-pinned":"graph-class-point"} style={{left:classProjection.x,top:classProjection.y}} aria-hidden="true" />
+        <div data-class-inspection="scene" data-pinned={classPinned===true||undefined}
         className="graph3d-readout is-hover" aria-hidden="true"
         style={{left:classProjection.x,top:classProjection.y,pointerEvents:'none', ...(annotationViewport && classProjection.x>annotationViewport.width*.6?{transform:'translate(calc(-100% - 10px), -50%)'}:{})}}>
         Host · ({formatCoordinate(classHover.x)}, {formatCoordinate(classHover.y)}, {formatCoordinate(classHover.z)})

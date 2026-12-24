@@ -130,6 +130,8 @@ class RoomConnectionManager:
         # Canonical means server-authored metadata (revision, updatedBy, ...) is
         # already applied; nothing else in the process may write to these dicts.
         self._graphs: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        # Live, room-scoped teaching options, never included in lessons.
+        self._presentation: dict[str, dict[str, Any]] = {}
         # Collection revision, distinct from each graph's own revision. It moves
         # on create and delete, so a reconnecting client can tell whether its
         # collection is stale without diffing every spec.
@@ -771,6 +773,25 @@ class RoomConnectionManager:
             self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
         return self._graph_revisions.get(room_id, 0)
 
+    def classroom_presentation(self, room_id: str) -> dict[str, Any]:
+        state=dict(self._presentation.get(room_id, {
+            "hideParticipantCursors": False, "expandedGraphId": None, "revision": 0,
+        }))
+        if state["expandedGraphId"] is not None and self.find_graph(room_id,state["expandedGraphId"]) is None:
+            state["expandedGraphId"]=None
+            state["revision"]+=1
+            self._presentation[room_id]=state
+        return dict(state)
+
+    def update_classroom_presentation(self, room_id: str, patch: dict[str, Any]) -> dict[str, Any] | None:
+        current = self.classroom_presentation(room_id)
+        if all(current[key] == value for key, value in patch.items()):
+            return None
+        current.update(patch)
+        current["revision"] += 1
+        self._presentation[room_id] = current
+        return dict(current)
+
     def delete_graph(
         self, room_id: str, graph_id: str, *, actor_id: str | None = None
     ) -> int:
@@ -779,6 +800,8 @@ class RoomConnectionManager:
         if len(next_items) == len(items):
             return self._graph_revisions.get(room_id, 0)
         self._graphs[room_id] = next_items
+        if self.classroom_presentation(room_id)["expandedGraphId"] == graph_id:
+            self.update_classroom_presentation(room_id, {"expandedGraphId": None})
         # Graph-attached highlights end with their target. Board-space ink
         # retains its geometry but no longer references a removed placement.
         for owner_id, layer in self.get_highlights(room_id).items():
@@ -1101,6 +1124,7 @@ class RoomConnectionManager:
             self._last_clear_revision[room_id] = lesson_revision
         self._equations[room_id] = []
         self._graphs[room_id] = []
+        self.update_classroom_presentation(room_id, {"expandedGraphId": None})
         self._graph_revisions[room_id] = self._graph_revisions.get(room_id, 0) + 1
         self._deleted_graph_ids.pop(room_id, None)
         self._deleted_graph_contents.pop(room_id, None)
@@ -1140,6 +1164,7 @@ class RoomConnectionManager:
         self._equation_revisions.pop(room_id, None)
         self._last_clear_revision.pop(room_id, None)
         self._graphs.pop(room_id, None)
+        self._presentation.pop(room_id, None)
         self._graph_revisions.pop(room_id, None)
         self._deleted_graph_ids.pop(room_id, None)
         self._deleted_graph_contents.pop(room_id, None)
@@ -1389,10 +1414,11 @@ class RoomConnectionManager:
         room_id: str,
         message: dict[str, Any],
         exclude_websocket: WebSocket | None = None,
+        *, include_joining: bool = True,
     ) -> None:
         """Fan out concurrently, so one participant's latency stays their own."""
         room_users = self._rooms.get(room_id, {})
-        joining = self._joining.get(room_id, {})
+        joining = self._joining.get(room_id, {}) if include_joining else {}
         targets = [(uid, ws) for uid, sockets in room_users.items() for ws in sockets if ws is not exclude_websocket]
         if not targets and not joining:
             return

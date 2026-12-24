@@ -392,3 +392,23 @@ it('prints a restricted x=f(y) vertical line and horizontal integral', () => {
   expect(new Set(points.map(point => point[0])).size).toBe(1)
   expect(Math.max(...points.map(point => point[1])) - Math.min(...points.map(point => point[1]))).toBeGreaterThan(0)
 })
+
+it('keeps numbered 3D details beside the matching figure when a neighbouring 2D plot obstructs the space below',async()=>{
+  const {createDefaultScene3D}=await import('../graph3d/spec.ts')
+  const {planExportContent,intersect}=await import('./exportContent.ts')
+  const scene=createDefaultScene3D({x:100,y:100,zIndex:10})
+  const bottom=scene.placement.y+scene.placement.height
+  const block=createGraphSpec({placement:{x:100,y:bottom+12,width:scene.placement.width,height:380,zIndex:11}})
+  const remote=createGraphSpec({placement:{x:scene.placement.x+scene.placement.width+350,y:bottom+120,width:400,height:280,zIndex:12}})
+  const second=createDefaultScene3D({x:remote.placement.x+500,y:80,zIndex:13})
+  const specs=[scene,block,remote,second]
+  const before=structuredClone(specs)
+  const plan=planExportContent({graphs:specs,elements:[],equations:[]})
+  const caption=plan.supplements.get(scene.id)!
+  expect(caption.figure).toBe(1)
+  expect(plan.supplements.get(second.id)?.figure).toBe(2)
+  expect(caption.y).toBeLessThan(bottom)
+  const rect={minX:caption.x,minY:caption.y,width:caption.width,height:caption.height}
+  expect(plan.graphs.every(({bounds})=>!intersect(rect,bounds))).toBe(true)
+  expect(specs).toEqual(before)
+})

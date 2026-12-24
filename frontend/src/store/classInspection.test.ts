@@ -33,3 +33,20 @@ test('camera/view blend moves only between authorized geometry, never singular',
  expect(cameraGeometryIssue(mid.position,mid.target,mid.up)).toBeFalsy()
  expect(blendCamera(c,{...c,projection:'orthographic'},.5).projection).toBe('orthographic')
 })
+
+test('pinned teacher inspection survives incidental hover and clears explicitly',()=>{
+ vi.useFakeTimers()
+ const sent:ClassInspection[]=[]
+ const pub=new InspectionPublisher()
+ const send=(value:ClassInspection)=>{sent.push(value);return true}
+ pub.offer({...sample,pinned:true},send)
+ pub.offer({...sample,point:null},send)
+ pub.offer({...sample,point:{...sample.point,x:9}},send)
+ vi.advanceTimersByTime(850)
+ expect(sent).toHaveLength(2)
+ expect(sent.every(value=>value.pinned&&value.point?.x===sample.point.x)).toBe(true)
+ pub.offer({...sample,point:null,pinned:true},send)
+ expect(sent.at(-1)?.point).toBeNull()
+ vi.advanceTimersByTime(2500)
+ expect(sent).toHaveLength(3)
+})

@@ -36,7 +36,7 @@ export function nativeBounds(elements: readonly ExcalidrawElement[]): SceneRect 
 }
 
 const GAP = 12
-function reserve(candidate: SceneRect, occupied: SceneRect[]): SceneRect {
+function nextFree(candidate: SceneRect, occupied: SceneRect[]): SceneRect {
   let minY = candidate.minY
   for (;;) {
     const next = occupied.reduce((bottom, obstacle) => {
@@ -48,7 +48,6 @@ function reserve(candidate: SceneRect, occupied: SceneRect[]): SceneRect {
     minY = next
   }
   const placed = { ...candidate, minY }
-  occupied.push(placed)
   return placed
 }
 
@@ -93,12 +92,38 @@ export function planExportContent(input: {
 
   // Do not move or duplicate equations to avoid an intentional overlap.
   const supplements = new Map<string, SupplementPlacement>()
+  const original=occupied.length?occupied.reduce(union):null
+  let figure=0
   for (const { graph, bounds } of graphs) {
     if (!isScene3DSpec(graph)) continue
+    const camera=input.sceneCameras?.[graph.id]
     const width = Math.max(220, bounds.width)
-    const { height } = sceneSupplement(graph, width, input.sceneCameras?.[graph.id])
-    const placed = reserve({ minX: bounds.minX, minY: bounds.minY + bounds.height + GAP, width, height }, occupied)
-    supplements.set(graph.id, { x: placed.minX, y: placed.minY, width, height })
+    const { height } = sceneSupplement(graph, width, camera)
+    const below={minX:bounds.minX,minY:bounds.minY+bounds.height+GAP,width,height}
+    let placed=nextFree(below,occupied)
+    // If a neighbour displaces the caption, prefer an adjacent, already
+    // available side lane. Never move board objects or widen a PDF just for
+    // a caption; matching figure numbers identify a separated continuation.
+    if(original && placed.minY>below.minY){
+      const sideCandidates=[
+        {minX:bounds.minX+bounds.width+GAP,available:original.minX+original.width-bounds.minX-bounds.width-GAP},
+        {minX:original.minX,available:bounds.minX-original.minX-GAP},
+      ]
+      const distance=(rect:SceneRect)=>Math.hypot(
+        Math.max(bounds.minX-rect.minX-rect.width,rect.minX-bounds.minX-bounds.width,0),
+        Math.max(bounds.minY-rect.minY-rect.height,rect.minY-bounds.minY-bounds.height,0))
+      for(const side of sideCandidates){
+        const sideWidth=Math.min(width,side.available)
+        if(sideWidth<220)continue
+        const minX=side.minX<bounds.minX?bounds.minX-GAP-sideWidth:side.minX
+        const sideHeight=sceneSupplement(graph,sideWidth,camera).height
+        const candidate=nextFree({minX,minY:bounds.minY,width:sideWidth,height:sideHeight},occupied)
+        if(candidate.minY+candidate.height<=original.minY+original.height+GAP && distance(candidate)<distance(placed))
+          placed=candidate
+      }
+    }
+    occupied.push(placed)
+    supplements.set(graph.id, { x: placed.minX, y: placed.minY, width:placed.width, height:placed.height, figure:++figure })
   }
 
   return { graphs, equations, supplements,
