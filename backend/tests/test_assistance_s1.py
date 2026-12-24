@@ -93,7 +93,7 @@ def enable(monkeypatch):
 
 
 def test_flags_default_off_and_subflags_cannot_enable_core(monkeypatch):
-    for name in ("CORE", "HOSTED", "IMAGE", "INK", "PRACTICE", "EXACT"):
+    for name in ("CORE", "HOSTED", "IMAGE", "INK", "PRACTICE", "EXACT", "CHECKED"):
         monkeypatch.delenv("ASSISTANCE_" + name, raising=False)
     assert load_assistance_flags() == AssistanceFlags()
     for name in ("HOSTED", "IMAGE", "INK", "PRACTICE"):

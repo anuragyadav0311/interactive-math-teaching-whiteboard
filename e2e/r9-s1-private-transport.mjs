@@ -37,7 +37,7 @@ function wsPeer(stack,room,token){
   return {open,until,frames,send(frame){ws.send(JSON.stringify(frame))},close(){ws?.close()}}
 }
 async function exercise(core){
-  for(const k of ['CORE','HOSTED','IMAGE','INK','PRACTICE','EXACT'])process.env['ASSISTANCE_'+k]='0'
+  for(const k of ['CORE','HOSTED','IMAGE','INK','PRACTICE','EXACT','CHECKED'])process.env['ASSISTANCE_'+k]='0'
   process.env.ASSISTANCE_CORE=core?'1':'0'
   const stack=new Stack()
   activeStack=stack

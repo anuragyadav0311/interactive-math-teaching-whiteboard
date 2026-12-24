@@ -1,7 +1,8 @@
 # Verified math assistance — M9 design and acceptance contract
 
-**Status: S0 design accepted, S1 private contracts/lifecycle implemented
-locally; all flags off.** Local branch `ai-math-assistance`; M8 engineering
+**Status: S0 design accepted; S1 private contracts/lifecycle, S2 isolated
+exact preparation and S3 bounded checked typed algebra implemented locally;
+all flags off.** Local branch `ai-math-assistance`; M8 engineering
 base `0d4f129537a2a1b1e84d91d148578306ead257fe`, exact hosted CI #125
 (51462224978) all eight jobs passed, including actual Nginx/PostgreSQL proxy
 and both ordinary browser gates. This resolves the historical #123 restart
@@ -9,7 +10,8 @@ and #124 image/watchdog holds. Owner deferred the newest physical installed
 Safari/trackpad retest; not certified by managed WebKit. S0 commit b4720cfa
 preserved by normal merge b36624e of the verified base. Main remains
 unchanged by M9. See [S1 transport and privacy contract](assistance-v1.md).
-No mathematical computation, live provider, UI or release approval.
+See [S2 exact preparation](assistance-exact-s2.md) and [S3 checked algebra](assistance-checked-s3.md).
+No live provider, ordinary UI activation, placement or release approval.
 
 ## 1. Authority, requirements and scope
 

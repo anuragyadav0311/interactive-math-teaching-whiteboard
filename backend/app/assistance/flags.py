@@ -11,6 +11,7 @@ class AssistanceFlags:
     ink: bool = False
     practice: bool = False
     exact: bool = False
+    checked: bool = False
 
 
 def load_assistance_flags() -> AssistanceFlags:
@@ -19,4 +20,4 @@ def load_assistance_flags() -> AssistanceFlags:
 
     if not enabled("CORE"):
         return AssistanceFlags()
-    return AssistanceFlags(True, enabled("HOSTED"), enabled("IMAGE"), enabled("INK"), enabled("PRACTICE"), enabled("EXACT"))
+    return AssistanceFlags(True, enabled("HOSTED"), enabled("IMAGE"), enabled("INK"), enabled("PRACTICE"), enabled("EXACT"), enabled("EXACT") and enabled("CHECKED"))

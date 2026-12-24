@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { apiRequest } from '../services/api.ts'
-import { privateDraftRequest, privateInterpretRequest } from './client.ts'
-import type { StatusRequest, DraftSnapshot, InterpretRequest } from './contracts.ts'
+import { privateDraftRequest, privateInterpretRequest, privateVerifyRequest } from './client.ts'
+import type { StatusRequest, DraftSnapshot, InterpretRequest, VerifyRequest } from './contracts.ts'
 vi.mock('../services/api.ts', () => ({apiRequest:vi.fn()}))
 const request: StatusRequest = {schema_version:1,kind:'status',request_id:'request_fixture_1234',
   job_id:'job_fixture_123456',input_revision:1,tab_scope:'a'.repeat(64)}
@@ -35,4 +35,22 @@ it('typed S2 transport retains the exact source and checks reply identity withou
     {method:'POST',body:JSON.stringify(req),cache:'no-store',signal})
   vi.mocked(apiRequest).mockResolvedValueOnce({...response,source_version:2})
   await expect(privateInterpretRequest('MATH-TEST',req)).rejects.toThrow('does not match')
+})
+
+it('S3 verify requires explicit confirmed reading and never dispatches on malformed input',async()=>{
+  const req:VerifyRequest={schema_version:1,kind:'verify',request_id:request.request_id,
+    tab_scope:request.tab_scope,input_revision:1,source:{kind:'typed',origin:'synthetic',source_version:1,text:'x^2-5*x+6=0'},
+    operation:'solve',variables:['x'],domain:{kind:'reals'},assumptions:[],units:[],
+    target:{request_id:'parent_fixture_1234',job_id:'parent_job_fixture',input_revision:1},
+    confirmed_reading:{operation:'solve',variables:['x'],domain:{kind:'reals'},assumptions:[],units:[],
+      expressions:['x^2-5*x+6=0'],uncertain_spans:[]}}
+  vi.mocked(apiRequest).mockResolvedValueOnce(output)
+  expect(await privateVerifyRequest('MATH-TEST',req)).toEqual(output)
+  expect(apiRequest).toHaveBeenLastCalledWith('/rooms/MATH-TEST/assistance/v1/verify',
+    {method:'POST',body:JSON.stringify(req),cache:'no-store',signal:undefined})
+  vi.mocked(apiRequest).mockResolvedValueOnce({...output,input_revision:2})
+  await expect(privateVerifyRequest('MATH-TEST',req)).rejects.toThrow('does not match')
+  const before=vi.mocked(apiRequest).mock.calls.length
+  await expect(privateVerifyRequest('MATH-TEST',{...req,confirmed_reading:undefined} as never)).rejects.toThrow()
+  expect(vi.mocked(apiRequest).mock.calls.length).toBe(before)
 })

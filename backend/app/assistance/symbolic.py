@@ -14,7 +14,7 @@ ENGINE_VERSION = "sympy-1.14.0"
 MPMATH_VERSION = "1.3.0"
 
 
-def construct(problem: Problem) -> dict:
+def expressions(problem: Problem):
     import sympy as sp
     import mpmath
     if sp.__version__ != "1.14.0" or mpmath.__version__ != MPMATH_VERSION:
@@ -65,11 +65,17 @@ def construct(problem: Problem) -> dict:
                 return sp.Pow(left,right,evaluate=False)
         raise RuntimeError("Unexpected trusted syntax node.")
 
+    return sp,symbols,tuple(visit(s.tree) for s in problem.sides)
+
+
+def construct(problem:Problem) -> dict:
+    _,_,values=expressions(problem)
     return {
         "original":problem.original, "operation":problem.operation,
         "variables":list(problem.variables), "domain":problem.domain,
         "sides":[{"source":s.source,"start":s.start,"end":s.end,
                   "tokens":[asdict(t) for t in s.tokens]} for s in problem.sides],
-        "conditions":list(problem.conditions), "candidates":[str(visit(s.tree)) for s in problem.sides],
+        "conditions":list(problem.conditions), "candidates":[str(value) for value in values],
+        "evaluation_point":problem.evaluation_point,
         "grammar_version":GRAMMAR_VERSION,"engine_version":ENGINE_VERSION,
     }

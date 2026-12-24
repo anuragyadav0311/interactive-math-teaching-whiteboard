@@ -1,4 +1,4 @@
-/** Private contracts. S2 has optional exact typed preparation; no board integration or verified solver.
+/** Private contracts. S3 has isolated checked typed algebra; no board integration or automatic model calls.
  *
  * Match the backend's generated strict wire shape and its cross-field rules.
  * Never mistake a structurally valid response for mathematical certification.
@@ -105,8 +105,12 @@ function receiptInvariants(outcome:RecordValue):boolean {
       plotChecked=true
     }else{
       const claim=claims.find(c=>c.claim_id===receipt.claim_id)
-      if(!claim||claim.check_type!==receipt.check_type)return false
-      covered.add(receipt.claim_id)
+      if(!claim)return false
+      const extras:Record<string,string[]>={exact_set:['substitution','domain','derivative'],
+        exact_value:['substitution','identity','domain'],exact_relation:['identity','derivative','domain'],
+        critical_point:['derivative','substitution','domain']}
+      if(claim.check_type!==receipt.check_type&&!(extras[String(claim.kind)]??[]).includes(String(receipt.check_type)))return false
+      if(claim.check_type===receipt.check_type)covered.add(receipt.claim_id)
     }
   }
   return covered.size===ids.length&&(!outcome.plot||plotChecked)&&
@@ -133,6 +137,13 @@ function invariants(v:unknown):boolean {
   if(owned(v,'alternatives')&&Number(v.end)<=Number(v.start))return false
   if(owned(v,'min')&&owned(v,'max')&&Number(v.max)<=Number(v.min))return false
   if(v.kind==='steps'&&!distinct(v.claim_ids as unknown[]))return false
+  if(obj(v.evaluation_point)&&(v.operation!=='evaluate'||!Array.isArray(v.variables)||v.variables.length!==1||v.variables[0]!==v.evaluation_point.variable))return false
+  if(v.status==='unresolved'&&(typeof v.reason!=='string'||!['undefined','domain_not_established','unsupported_set'].includes(v.reason)))return false
+  if(v.kind==='critical_point'){
+    if(v.classification==='endpoint'){
+      if(typeof v.endpoint_included!=='boolean'||v.bounded_extremum==null||(v.bounded_extremum==='excluded')===v.endpoint_included)return false
+    }else if(v.endpoint_included!=null||v.bounded_extremum==='excluded')return false
+  }
   if(v.kind==='exact_set'){
     const roots=records(v.roots)
     if((v.set_kind==='finite')!==(roots.length>0)||!distinct(roots.map(root=>root.value)))return false

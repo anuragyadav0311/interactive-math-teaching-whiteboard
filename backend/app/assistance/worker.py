@@ -21,15 +21,30 @@ def main():
     except Exception:
         return 3
     try:
-        from app.assistance.exact import ExactInputError, prepare_exact
-        from app.assistance.symbolic import construct
+        from app.assistance.exact import ExactInputError, prepare_exact, GRAMMAR_VERSION
+        from app.assistance.symbolic import construct, ENGINE_VERSION
         data=sys.stdin.buffer.read(MAX_INPUT+1)
         if len(data)>MAX_INPUT:return 2
         payload=json.loads(data.decode("utf-8"))
-        if set(payload)!={"text","operation","variables","domain","plot_cap","plot_literal"}:
+        required={"text","operation","variables","domain","plot_cap","plot_literal"}
+        if type(payload) is not dict or not required<=set(payload)<=required|{"action","units","evaluation_point"}:
+            return 2
+        action=payload.pop("action","prepare")
+        units=payload.pop("units",[])
+        if action not in ("prepare","check") or not isinstance(units,list) or len(units)>3:
             return 2
         try:
-            result={"status":"prepared","prepared":construct(prepare_exact(**payload))}
+            problem=prepare_exact(**payload)
+            if action=="prepare":
+                result={"status":"prepared","prepared":construct(problem)}
+            else:
+                from app.assistance.checker import check, CHECKER_VERSION
+                result=check(problem,units=units)
+                if result["status"]=="checked":
+                    result={"status":"checked","checked":{**{k:v for k,v in result.items() if k!="status"},
+                      "original":problem.original,"operation":problem.operation,"variables":list(problem.variables),
+                      "domain":problem.domain,"evaluation_point":problem.evaluation_point,"units":units,
+                      "grammar_version":GRAMMAR_VERSION,"engine_version":ENGINE_VERSION,"checker_version":CHECKER_VERSION}}
         except ExactInputError as error:
             result={"status":"unsupported","reason":error.code}
         msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")

@@ -27,7 +27,7 @@ async function until(predicate,label,ms=5000){
 }
 try{
   const backendEnv=stack.backendEnv.bind(stack)
-  stack.backendEnv=()=>({...backendEnv(),LOG_LEVEL:'INFO',ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',
+  stack.backendEnv=()=>({...backendEnv(),LOG_LEVEL:'INFO',ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'0',
                          ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'0',ASSISTANCE_INK:'0',ASSISTANCE_PRACTICE:'0'})
   await stack.start({frontendMode:'dev'})
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-crash-reporter','--disable-breakpad']})

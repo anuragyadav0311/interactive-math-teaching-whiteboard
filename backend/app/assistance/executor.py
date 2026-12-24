@@ -50,9 +50,11 @@ async def run_subprocess(command, payload: bytes, *, deadline: float, active):
                     return {"status":"error"}
                 out=json.loads(buf)
                 if not isinstance(out,dict):return {"status":"error"}
-                if out.get("status")=="unsupported" and set(out)=={"status","reason"} and isinstance(out["reason"],str):
+                if out.get("status") in ("unsupported","unresolved","conflicting_checks","clarification_needed") and set(out)=={"status","reason"} and isinstance(out["reason"],str):
                     return out
                 if out.get("status")=="prepared" and set(out)=={"status","prepared"} and isinstance(out["prepared"],dict):
+                    return out
+                if out.get("status")=="checked" and set(out)=={"status","checked"} and isinstance(out["checked"],dict):
                     return out
                 return {"status":"error"}
             io=asyncio.create_task(transfer())
@@ -105,8 +107,10 @@ class SymbolicExecutor:
     @property
     def count(self):return len(self._tasks)
 
+    def available(self):return not self._closed and self.count<MAX_IN_FLIGHT
+
     def submit(self,payload,active,complete):
-        if self._closed or self.count>=MAX_IN_FLIGHT:raise QueueFull()
+        if not self.available():raise QueueFull()
         deadline=asyncio.get_running_loop().time()+WALL_SECONDS
         raw=json.dumps(payload,separators=(",",":"),ensure_ascii=True).encode("ascii")
         async def job():

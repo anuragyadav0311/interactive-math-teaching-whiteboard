@@ -78,12 +78,12 @@ constraints are independent of candidate construction. Denominator/negative
 integer power nonzero, sqrt/noninteger positive powers nonnegative, negative
 fractional powers and ln/log positive, asin/acos unit interval, tan cosine
 nonzero. General variable exponents are conservatively restricted to known
-strictly positive constant bases. Integer power-zero follows the graph
-grammar's defined-base power-zero convention (domain conditions on the base
-are still retained); do not silently infer other complex branches. Conditions
-are not solved restrictions yet, and an undefined internal candidate is not
-a result. S3 must independently check supported families against unsimplified
-original data, including completeness, excluded roots and domain validity.
+strictly positive constant bases. S2 initially used the graph grammar's power-zero convention. S3 now
+explicitly rejects a provable zero-to-zero power in the private path and
+preserves a nonzero-base constraint for variable power-zero. Ordinary graph
+semantics are unchanged. Preparation conditions alone do not establish a
+result; S3 independently checks its supported families against original data
+(see [S3 checked algebra](assistance-checked-s3.md)).
 Algebra outside the bounded vocabulary must abstain.
 
 | Budget | Actual default policy |

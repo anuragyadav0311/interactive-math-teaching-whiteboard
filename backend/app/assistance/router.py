@@ -1,4 +1,4 @@
-"""Private v1 transport. S2 optionally admits only explicit typed preparation.
+"""Private v1 transport. S2 typed preparation and S3 checked algebra are opt-in.
 
 Authenticate before any body parsing. Stream a small capped JSON body, return
 only constant error codes/messages; Pydantic errors may contain raw input or
@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import math
 import time
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials
@@ -21,12 +22,13 @@ from starlette.responses import JSONResponse
 from app.assistance.access import authorize_live_owner
 from app.assistance.contracts import (
     MAX_BODY_BYTES, DraftSnapshot, parse_request, ReadingReady, Clarification,
-    Failure, ProposedReading, TrustedProvenance, InterpretRequest,
+    Failure, ProposedReading, TrustedProvenance, InterpretRequest, VerifyRequest, ExactChecked,
 )
 from app.assistance.executor import QueueFull
 from app.assistance.flags import load_assistance_flags
 from app.assistance.exact import GRAMMAR_VERSION
 from app.assistance.symbolic import ENGINE_VERSION
+from app.assistance.checker import CHECKER_VERSION, FRAC, SYMPY
 from app.core import limits
 from app.assistance.state import AssistanceError, PrivateScope, assistance_store, unavailable, busy
 from app.auth.dependencies import bearer_scheme
@@ -92,42 +94,124 @@ def _exact_access(room_id,credential,original,payload):
     access=_auth(room_id,credential)
     if access!=original:
         raise AssistanceError(403,"ASSISTANCE_AUTHORITY_CHANGED","Private access changed.")
-    if not load_assistance_flags().exact or not isinstance(payload,InterpretRequest) or payload.source.kind!="typed" or payload.operation=="word_problem":
+    flags=load_assistance_flags()
+    if (not flags.exact or not isinstance(payload,(InterpretRequest,VerifyRequest)) or
+        isinstance(payload,VerifyRequest) and not flags.checked or payload.source.kind!="typed" or payload.operation in ("word_problem",) or
+        isinstance(payload,VerifyRequest) and payload.operation=="create_graph"):
         raise unavailable()
     if payload.source.origin not in ("synthetic","teacher_authored"):
         raise AssistanceError(403,"ASSISTANCE_SOURCE_DISALLOWED","This source is not approved for private interpretation.")
     return PrivateScope.from_access(access,payload.tab_scope)
 
 
+def _prepared_reading(payload):
+    return ProposedReading(operation=payload.operation,variables=payload.variables,domain=payload.domain,
+        assumptions=payload.assumptions,units=payload.units,evaluation_point=payload.evaluation_point,
+        expressions=[payload.source.text],uncertain_spans=[])
+
+
+def _matches_prepared(payload,data):
+    point=None if payload.evaluation_point is None else payload.evaluation_point.model_dump(mode="json")
+    return (data.get("original")==payload.source.text and data.get("variables")==payload.variables and
+            data.get("operation")==payload.operation and data.get("domain")==payload.domain.model_dump(mode="json") and
+            data.get("evaluation_point")==point and data.get("grammar_version")==GRAMMAR_VERSION and data.get("engine_version")==ENGINE_VERSION)
+
+
+def _checked_outcome(payload,data):
+    reading=payload.confirmed_reading
+    if (not _matches_prepared(payload,data) or data.get("checker_version")!=CHECKER_VERSION or
+        data.get("units")!=[u.model_dump(mode="json") for u in payload.units]):
+        return Failure(status="conflicting_checks",reason="conflicting_checks",reading=reading)
+    claims,checks,steps=data.get("claims"),data.get("checks"),data.get("steps")
+    if not isinstance(claims,list) or not isinstance(checks,list) or not isinstance(steps,list) or not 1<=len(claims)<=24 or len(checks)!=len(claims) or len(steps)>24:
+        raise ValueError("Invalid worker evidence.")
+    kinds=[c.get("kind") if isinstance(c,dict) else None for c in claims]
+    operation=payload.operation
+    if operation in ("solve","solve_and_graph") and kinds!=["exact_set"] or \
+        operation=="evaluate" and kinds!=["exact_value"] or \
+        operation=="simplify" and kinds not in (["exact_value"],["exact_relation"]) or \
+        operation=="differentiate" and kinds!=["exact_relation"] or \
+        operation=="critical_points" and (kinds[0]!="exact_set" or any(k!="critical_point" for k in kinds[1:])):
+        raise ValueError("Unexpected checked claim family.")
+    primaries={"exact_set":"completeness","critical_point":"classification",
+        "exact_value":"substitution" if operation=="evaluate" else "identity",
+        "exact_relation":"derivative" if operation=="differentiate" else "identity"}
+    if any(c.get("check_type")!=primaries.get(c.get("kind")) for c in claims):
+        raise ValueError("Unexpected primary proof for claim family.")
+    ids=[uuid4().hex for _ in claims]
+    wired=[];receipts=[]
+    for cid,claim,group in zip(ids,claims,checks):
+        if not isinstance(claim,dict) or "claim_id" in claim or "units" in claim or not isinstance(group,list):
+            raise ValueError("Invalid worker evidence.")
+        wired.append({**claim,"claim_id":cid,"units":[u.model_dump(mode="json") for u in payload.units]})
+        # Worker-independent claim types require both a rational/rule oracle
+        # and symbolic engine check. Classification additionally requires
+        # independently substituted coordinates. IDs are minted here, not by
+        # a provider or worker-supplied metadata.
+        proof=set()
+        for check in group:
+            if not isinstance(check,dict) or set(check)!={"check_type","engine_version"}:
+                raise ValueError("Invalid worker evidence.")
+            engine=check["engine_version"]
+            family=FRAC if isinstance(engine,str) and (engine==FRAC or engine.startswith(FRAC+"/")) else SYMPY if isinstance(engine,str) and (engine==SYMPY or engine.startswith(SYMPY+"/")) else None
+            if family is None:raise ValueError("Invalid worker evidence.")
+            proof.add((check["check_type"],family))
+            receipts.append({**check,"claim_id":cid,"check_id":uuid4().hex})
+        primary=claim.get("check_type")
+        required={(primary,FRAC),(primary,SYMPY)}
+        if claim.get("kind")=="critical_point":
+            required={("classification",FRAC),("substitution",FRAC),("substitution",SYMPY)}
+        if claim.get("kind")=="exact_set" and claim.get("set_kind")=="finite":
+            required.add(("substitution",FRAC))
+            if payload.operation in ("solve","solve_and_graph"):required.add(("substitution",SYMPY))
+        if not required<=proof:raise ValueError("Missing independent mathematical evidence.")
+    linked=[]
+    for step in steps:
+        if not isinstance(step,dict) or set(step)!={"before","after","explanation","claim_index"} or type(step["claim_index"]) is not int or not 0<=step["claim_index"]<len(ids):
+            raise ValueError("Invalid checked step.")
+        linked.append({**{k:v for k,v in step.items() if k!="claim_index"},"claim_ids":[ids[step["claim_index"]]]})
+    return ExactChecked.model_validate({"status":"exact_checked","reading":reading,"claims":wired,
+                                        "steps":linked,"receipts":receipts,"plot":None})
+
+
 def _finish_exact(scope,target,room_id,credential,payload,result,started):
-    # The worker's preparation is not a proof or a calculation claimed to be
-    # verified. Do not return candidate strings as checked results in S2.
+    # S2 preparation and S3 verification are different explicit operations.
     status=result.get("status")
     provenance=None
-    if status=="prepared":
-        data=result["prepared"]
-        if (data.get("original")!=payload.source.text or data.get("variables")!=payload.variables
-            or data.get("operation")!=payload.operation or data.get("domain")!=payload.domain.model_dump(mode="json")
-            or data.get("grammar_version")!=GRAMMAR_VERSION or data.get("engine_version")!=ENGINE_VERSION):
+    verified=isinstance(payload,VerifyRequest)
+    reading=payload.confirmed_reading if verified else None
+    if status=="prepared" and not verified:
+        if not _matches_prepared(payload,result["prepared"]):
             outcome=Failure(status="error")
         else:
-            reading=ProposedReading(operation=payload.operation,variables=payload.variables,domain=payload.domain,
-                                    assumptions=payload.assumptions,units=payload.units,
-                                    expressions=[payload.source.text],uncertain_spans=[])
-            outcome=ReadingReady(status="reading_ready",reading=reading)
+            outcome=ReadingReady(status="reading_ready",reading=_prepared_reading(payload))
             provenance=TrustedProvenance(grammar_version=GRAMMAR_VERSION,engine_version=ENGINE_VERSION,
-                                         elapsed_ms=int((time.monotonic()-started)*1000))
-    elif status=="unsupported":
+                elapsed_ms=int((time.monotonic()-started)*1000))
+    elif status=="checked" and verified:
+        try:
+            outcome=_checked_outcome(payload,result["checked"])
+        except (ValueError,TypeError,KeyError,ValidationError):
+            outcome=Failure(status="conflicting_checks",reason="conflicting_checks",reading=reading)
+        if outcome.status=="exact_checked":
+            provenance=TrustedProvenance(grammar_version=GRAMMAR_VERSION,engine_version=CHECKER_VERSION,
+                elapsed_ms=int((time.monotonic()-started)*1000))
+    elif status in ("unsupported","clarification_needed","unresolved","conflicting_checks"):
         reason=result.get("reason")
-        if reason in ("DOMAIN_REQUIRED","VARIABLES_REQUIRED","EQUALITY_REQUIRED","EXPLICIT_ORIENTATION_REQUIRED","ASSUMPTIONS_REQUIRED"):
-            missing={"DOMAIN_REQUIRED":"Specify a supported real domain.","VARIABLES_REQUIRED":"Specify the variables explicitly.",
-                     "EQUALITY_REQUIRED":"Enter both sides of the equation.","EXPLICIT_ORIENTATION_REQUIRED":"Specify the graph orientation.",
-                     "ASSUMPTIONS_REQUIRED":"Use explicit supported real-domain notation instead of free-form assumptions."}
-            outcome=Clarification(status="clarification_needed",reading=None,missing=[missing[reason]])
+        missing={"DOMAIN_REQUIRED":"Specify a supported real domain.","VARIABLES_REQUIRED":"Specify the variables explicitly.",
+                 "EQUALITY_REQUIRED":"Enter both sides of the equation.","EXPLICIT_ORIENTATION_REQUIRED":"Specify the graph orientation.",
+                 "ASSUMPTIONS_REQUIRED":"Use explicit supported real-domain notation instead of free-form assumptions.",
+                 "EVALUATION_POINT_REQUIRED":"Specify the exact evaluation point for the declared variable.",
+                 "ANGLE_UNITS":"Supported trigonometric identities use radians; explicitly convert degrees."}
+        if reason in missing:
+            outcome=Clarification(status="clarification_needed",reading=reading,missing=[missing[reason]])
+        elif verified and status=="unresolved" and reason in ("undefined","domain_not_established","unsupported_set"):
+            outcome=Failure(status="unresolved",reason=reason,reading=reading)
+        elif verified and status=="conflicting_checks":
+            outcome=Failure(status="conflicting_checks",reason="conflicting_checks",reading=reading)
         else:
-            outcome=Failure(status="unsupported")
+            outcome=Failure(status="unsupported",reading=reading,reason=reason if reason in ("unsupported_family","resource_limit") else None)
     else:
-        outcome=Failure(status="timeout" if status=="timeout" else "error")
+        outcome=Failure(status="timeout" if status=="timeout" else "error",reading=reading)
     def authorize():
         return PrivateScope.from_access(_auth(room_id,credential),payload.tab_scope)
     return assistance_store.finish(scope,target,outcome,authorize,provenance=provenance)
@@ -139,11 +223,17 @@ async def _exact_route(request,room_id,credential,original,payload):
     # executor submission in this event-loop turn. An identical request must
     # not observe a pending receipt between failed queue admission and rollback.
     # No DB, symbolic work or blocking IO in begin().
-    snapshot,created=assistance_store.begin(scope,payload,uses_exact=True)
+    is_verify=isinstance(payload,VerifyRequest)
+    executor=request.app.state.symbolic_executor
+    snapshot,created=assistance_store.begin(scope,payload,uses_exact=True,uses_checked=is_verify,
+        admission_allowed=(executor.available if not payload.assumptions else None))
     if not created:return snapshot
     target=snapshot.target()
     started=time.monotonic()
     raw={"text":payload.source.text,"operation":payload.operation,"variables":payload.variables,
+         "action":"check" if is_verify else "prepare",
+         "units":[u.model_dump(mode="json") for u in payload.units],
+         "evaluation_point":None if payload.evaluation_point is None else payload.evaluation_point.model_dump(mode="json"),
          "domain":payload.domain.model_dump(mode="json"),
          "plot_cap":min(512,limits.GRAPH_MAX_EXPRESSION_CHARS),
          "plot_literal":min(10**12,math.floor(limits.GRAPH_MAX_NUMERIC_LITERAL)) if math.isfinite(limits.GRAPH_MAX_NUMERIC_LITERAL) else 0}
@@ -158,7 +248,7 @@ async def _exact_route(request,room_id,credential,original,payload):
         if payload.assumptions:
             await complete({"status":"unsupported","reason":"ASSUMPTIONS_REQUIRED"})
             return assistance_store.status(scope,target)
-        request.app.state.symbolic_executor.submit(raw,lambda:assistance_store.is_pending(scope,target),complete)
+        executor.submit(raw,lambda:assistance_store.is_pending(scope,target),complete)
     except QueueFull:
         assistance_store.abandon_pending(scope,target)
         raise busy() from None
@@ -177,7 +267,7 @@ def _route(action):
             assistance_store.enforce_core()
             raw = await _read(request)
             payload = parse_request(raw, action)
-            if action=="interpret":
+            if action in ("interpret","verify"):
                 snapshot=await _exact_route(request,room_id,credential,original,payload)
             else:
                 snapshot = await run_in_threadpool(_perform, action, room_id, credential, original, payload)

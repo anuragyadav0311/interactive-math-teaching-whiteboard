@@ -24,7 +24,7 @@ MAX_RATIONAL_BITS = 1024
 MAX_EXPANSION = 128
 MAX_GRAPH_CHARS = 512
 MAX_GRAPH_LITERAL = 10**12
-GRAMMAR_VERSION = "inkplot-exact-s2-v1"
+GRAMMAR_VERSION = "inkplot-exact-s3-v1"
 _OPERATIONS = frozenset({"solve", "solve_and_graph", "create_graph", "evaluate", "simplify", "differentiate", "critical_points"})
 _PLOTS = frozenset({"create_graph", "solve_and_graph"})
 _NUMBER = re.compile(r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE]([+-]?[0-9]+))?\Z")
@@ -69,6 +69,8 @@ class Problem:
     sides: tuple[Side, ...]
     conditions: tuple[dict, ...]
     node_count: int
+    evaluation_point: dict | None = None
+    point_value: Fraction | None = None
 
 
 def literal(lexeme: str) -> Fraction:
@@ -155,7 +157,9 @@ def _parse_side(source: str, start: int, variables: tuple[str, ...], plot_litera
         tokens = _tokenize(normalized)
         parser = _ExactParser(tokens, variables, mapping, start+len(source), plot_literal)
         tree = parser.parse()
-    except ExpressionError:
+    except ExpressionError as error:
+        if error.error.code in ("UNDECLARED_PARAMETER","AMBIGUOUS_IMPLICIT_MULTIPLICATION"):
+            fail("VARIABLES_REQUIRED")
         fail()
     spans = tuple(SourceToken(t.kind, t.value, *parser._span(t.position, t.position+t.length)) for t in tokens if t.kind != "eof")
     return Side(source, start, start+len(source), tree, spans)
@@ -238,8 +242,10 @@ def _analyse(node, conditions: list, depth=1, *, source_name="question") -> _Cos
                 if abs(bb) > MAX_POWER or bb.denominator > MAX_POWER:
                     fail("LIMIT_EXPONENT")
                 if bb.denominator == 1:
-                    if bb < 0:
+                    if bb <= 0:
                         constraint("nonzero", left)
+                    if bb == 0 and aa == 0:
+                        fail("UNDEFINED_POWER")
                     # Conservative expansion bound; a valid syntax tree may
                     # still be too expensive for the supported symbolic path.
                     terms = math.comb(abs(bb.numerator)+a.terms-1,a.terms-1)
@@ -285,7 +291,7 @@ def _interval(interval, variables, name):
 
 
 def prepare_exact(text: str, *, operation: str, variables, domain, plot_cap=MAX_GRAPH_CHARS,
-                  plot_literal=MAX_GRAPH_LITERAL) -> Problem:
+                  plot_literal=MAX_GRAPH_LITERAL, evaluation_point=None) -> Problem:
     if type(text) is not str or len(text) > MAX_CHARS:
         fail("LIMIT_CHARACTERS")
     if type(operation) is not str or operation not in _OPERATIONS:
@@ -297,21 +303,43 @@ def prepare_exact(text: str, *, operation: str, variables, domain, plot_cap=MAX_
         fail("VARIABLES_REQUIRED")
     if operation in ("solve","solve_and_graph","differentiate","critical_points") and len(variables)!=1:
         fail("VARIABLES_REQUIRED")
-    if operation == "evaluate" and variables:
-        fail("VARIABLES_REQUIRED")
+    point_value=None
+    if operation=="evaluate":
+        if variables:
+            if len(variables)!=1 or not isinstance(evaluation_point,dict) or set(evaluation_point)!={"variable","value"} or evaluation_point["variable"]!=variables[0]:
+                fail("EVALUATION_POINT_REQUIRED")
+            value=evaluation_point["value"]
+            if type(value) is not str or len(value)>MAX_GRAPH_CHARS:
+                fail("EVALUATION_POINT_REQUIRED")
+            p=_parse_side(value,0,())
+            cost=_analyse(p.tree,[])
+            if cost.constant is None:fail("EVALUATION_POINT_REQUIRED")
+            point_value=cost.constant
+            point_nodes=cost.nodes
+        elif evaluation_point is not None:fail("VARIABLES_REQUIRED")
+    elif evaluation_point is not None:fail("EVALUATION_POINT_REQUIRED")
     if operation in _PLOTS and (type(plot_cap) is not int or not 1 <= plot_cap <= MAX_GRAPH_CHARS or type(plot_literal) is not int or plot_literal < 0):
         fail("LIMIT_PLOT")
     if operation in _PLOTS and len(text) > plot_cap:
         fail("LIMIT_CHARACTERS")
     if type(domain) is not dict:
         fail("DOMAIN_REQUIRED")
-    nodes=0
+    nodes=point_nodes if point_value is not None else 0
     if domain == {"kind":"reals"}:
         pass
     elif domain.get("kind") == "interval":
         if len(variables)!=1:
             fail("DOMAIN_REQUIRED")
         nodes+=_interval(domain, variables, "domain")
+    elif domain.get("kind")=="halfline":
+        if (set(domain)!={"kind","variable","bound","side","closed"} or len(variables)!=1 or
+            domain["variable"]!=variables[0] or domain["side"] not in ("lower","upper") or type(domain["closed"]) is not bool):
+            fail("DOMAIN_REQUIRED")
+        text_bound=domain["bound"]
+        if type(text_bound) is not str or len(text_bound)>MAX_GRAPH_CHARS:fail("DOMAIN_REQUIRED")
+        bound=_analyse(_parse_side(text_bound,0,()).tree,[])
+        if bound.constant is None:fail("UNSUPPORTED_DOMAIN_BOUND")
+        nodes+=bound.nodes
     elif set(domain)=={"kind","first","second"} and domain.get("kind")=="rectangle":
         if len(variables)!=2:
             fail("DOMAIN_REQUIRED")
@@ -364,4 +392,4 @@ def prepare_exact(text: str, *, operation: str, variables, domain, plot_cap=MAX_
     # Preserve original domains and all unsimplified constraints. No solved
     # exclusion or proof is inferred from an unresolved condition.
     import copy
-    return Problem(text,operation,variables,copy.deepcopy(domain),sides,tuple(conditions),nodes)
+    return Problem(text,operation,variables,copy.deepcopy(domain),sides,tuple(conditions),nodes,copy.deepcopy(evaluation_point),point_value)

@@ -1,6 +1,6 @@
 """Bounded, process-private draft lifecycle; never a lesson or room broadcast.
 
-S2 admits only genuine bounded typed preparation through the trusted
+S2/S3 admit only genuine bounded typed preparation or verification through the trusted
 executor. Status and cancel only return actual admitted records. No durable
 private storage or public board integration.
 """
@@ -24,7 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.assistance.access import AccessIdentity
 from app.assistance.contracts import (
     ComputeRequest, DraftRef, DraftSnapshot, Failure, InterpretRequest, MAX_RESULT_BYTES,
-    Outcome, OutcomeAdapter, Pending, RequestEnvelope, RecheckRequest, Retired, TrustedProvenance, VerifyRequest,
+    Outcome, OutcomeAdapter, Pending, RequestEnvelope, RecheckRequest, Retired, TrustedProvenance, VerifyRequest, ProposedReading,
 )
 from app.assistance.flags import AssistanceFlags, load_assistance_flags
 
@@ -82,6 +82,7 @@ class _Record:
     deadline: float
     uses_hosted: bool
     uses_exact: bool
+    uses_checked: bool
 
 
 class AssistanceStore:
@@ -107,14 +108,14 @@ class AssistanceStore:
         return scope.access.user_id, scope.access.room_id, request_id
 
     @staticmethod
-    def _allowed(flags: AssistanceFlags, source: str, uses_hosted: bool, uses_exact: bool = False) -> bool:
-        return (flags.core and (not uses_hosted or flags.hosted) and (not uses_exact or flags.exact) and
+    def _allowed(flags: AssistanceFlags, source: str, uses_hosted: bool, uses_exact: bool = False, uses_checked: bool = False) -> bool:
+        return (flags.core and (not uses_hosted or flags.hosted) and (not uses_exact or flags.exact) and (not uses_checked or flags.checked) and
                 (source != "image_crop" or flags.image) and (source != "ink" or flags.ink))
 
     def _cleanup_locked(self, flags: AssistanceFlags):
         now = self._clock()
         for key, record in list(self._entries.items()):
-            if record.deadline <= now or not self._allowed(flags, record.snapshot.source_kind, record.uses_hosted, record.uses_exact):
+            if record.deadline <= now or not self._allowed(flags, record.snapshot.source_kind, record.uses_hosted, record.uses_exact, record.uses_checked):
                 del self._entries[key]
 
     def cleanup(self):
@@ -175,7 +176,7 @@ class AssistanceStore:
     def _retire(record: _Record, status: str):
         record.snapshot = record.snapshot.model_copy(update={"outcome": Retired(status=status), "provenance": None})
 
-    def begin(self, scope: PrivateScope, request: ComputeRequest, *, uses_hosted=False, uses_exact=False) -> tuple[DraftSnapshot,bool]:
+    def begin(self, scope: PrivateScope, request: ComputeRequest, *, uses_hosted=False, uses_exact=False, uses_checked=False, admission_allowed=None) -> tuple[DraftSnapshot,bool]:
         """Reserve a real executor job; S2 calls only after normal owner checks.
 
         Only authorized internal callers. One pending item per owner/room,
@@ -191,13 +192,13 @@ class AssistanceStore:
             raise not_found()
         with self._lock:
             flags = self._check_flags()
-            if not self._allowed(flags, request.source.kind, uses_hosted, uses_exact):
+            if not self._allowed(flags, request.source.kind, uses_hosted, uses_exact, uses_checked):
                 raise unavailable()
             if (uses_hosted or request.source.kind in ("image_crop", "ink")) and request.source.origin not in ("synthetic","teacher_authored"):
                 raise AssistanceError(403, "ASSISTANCE_SOURCE_DISALLOWED", "This source is not approved for private interpretation.")
             key = self._id(scope, request.request_id)
             fingerprint = self._mac({"request": request.model_dump(mode="json", exclude={"tab_scope"}),
-                                     "uses_hosted": uses_hosted,"uses_exact": uses_exact})
+                                     "uses_hosted": uses_hosted,"uses_exact": uses_exact,"uses_checked":uses_checked})
             source_fp = self._mac(request.source.model_dump(mode="json"))
             old = self._entries.get(key)
             if old is not None:
@@ -221,6 +222,24 @@ class AssistanceStore:
                     raise conflict()
                 if request.input_revision == previous.input_revision and not hmac.compare_digest(source_fp, parent.source_fingerprint):
                     raise conflict()
+            if uses_checked:
+                # S3 verifies only the explicitly confirmed typed reading that
+                # this owner actually received. Changed source, intent, domain,
+                # units or revision requires a new interpretation; no hidden
+                # model verification or source substitution.
+                if not isinstance(request,VerifyRequest) or parent is None or previous.outcome.status!="reading_ready" or request.source.kind!="typed":
+                    raise conflict()
+                expected=ProposedReading(operation=request.operation,variables=request.variables,domain=request.domain,
+                    assumptions=request.assumptions,units=request.units,evaluation_point=request.evaluation_point,
+                    expressions=[request.source.text],uncertain_spans=[])
+                if (previous.outcome.reading!=expected or request.confirmed_reading!=expected or
+                    previous.input_revision!=request.input_revision or not hmac.compare_digest(source_fp,parent.source_fingerprint)):
+                    raise conflict()
+                if not parent.uses_exact:
+                    raise conflict()
+            if admission_allowed is not None and not admission_allowed():
+                # Queue full must leave the previously accepted reading intact.
+                raise busy()
             created_at = self._utcnow()
             snap = DraftSnapshot(schema_version=1, request_id=request.request_id, job_id=uuid4().hex,
                                  input_revision=request.input_revision, source_kind=request.source.kind,
@@ -229,7 +248,7 @@ class AssistanceStore:
                                  outcome=Pending(status="pending"))
             if parent is not None:
                 self._retire(parent, "stale")
-            r = _Record(scope, snap, fingerprint, source_fp, self._clock()+TTL_SECONDS, uses_hosted, uses_exact)
+            r = _Record(scope, snap, fingerprint, source_fp, self._clock()+TTL_SECONDS, uses_hosted, uses_exact, uses_checked)
             self._entries[key] = r
             return self._copy(r), True
 

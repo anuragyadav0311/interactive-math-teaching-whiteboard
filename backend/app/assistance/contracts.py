@@ -133,6 +133,14 @@ class RealInterval(StrictModel):
     upper_closed: bool
 
 
+class RealHalfLine(StrictModel):
+    kind: Literal["halfline"]
+    variable: Variable
+    bound: MathText
+    side: Literal["lower","upper"]
+    closed: bool
+
+
 class RealRectangle(StrictModel):
     kind: Literal["rectangle"]
     first: RealInterval
@@ -145,12 +153,17 @@ class RealRectangle(StrictModel):
         return self
 
 
-Domain = Annotated[RealDomain | UnspecifiedDomain | RealInterval | RealRectangle, Field(discriminator="kind")]
+Domain = Annotated[RealDomain | UnspecifiedDomain | RealInterval | RealHalfLine | RealRectangle, Field(discriminator="kind")]
 
 
 class Unit(StrictModel):
     variable: Variable
     unit: ShortText
+
+
+class EvaluationPoint(StrictModel):
+    variable: Variable
+    value: MathText
 
 
 class Intent(StrictModel):
@@ -159,6 +172,7 @@ class Intent(StrictModel):
     domain: Domain
     assumptions: Annotated[list[ShortText], Field(max_length=16)]
     units: Annotated[list[Unit], Field(max_length=3)]
+    evaluation_point: EvaluationPoint | None = None
 
     @model_validator(mode="after")
     def _distinct_variables(self):
@@ -166,6 +180,10 @@ class Intent(StrictModel):
             raise ValueError("Duplicate variable.")
         if len({unit.variable for unit in self.units}) != len(self.units):
             raise ValueError("Duplicate unit variable.")
+        if self.evaluation_point is not None and (
+            self.operation!="evaluate" or self.variables!=[self.evaluation_point.variable]
+        ):
+            raise ValueError("Point must match the single evaluation variable.")
         # Empty variable lists and unspecified domain are deliberate
         # clarification inputs, never implicit defaults.
         return self
@@ -315,6 +333,7 @@ class ClaimBase(StrictModel):
     check_type: CheckType
     exclusions: Annotated[list[MathText], Field(max_length=16)]
     units: Annotated[list[Unit], Field(max_length=3)]
+    conditions: Annotated[list[MathText], Field(max_length=16)] = Field(default_factory=list)
 
 
 class ExactValue(ClaimBase):
@@ -347,6 +366,19 @@ class CriticalPoint(ClaimBase):
     x: MathText
     y: MathText
     classification: Literal["minimum", "maximum", "stationary_inflection", "endpoint"]
+    bounded_extremum: Literal["minimum", "maximum", "both", "neither", "excluded"] | None = None
+    endpoint_included: bool | None = None
+
+    @model_validator(mode="after")
+    def _boundary(self):
+        if self.classification=="endpoint":
+            if self.endpoint_included is None or self.bounded_extremum is None:
+                raise ValueError("Endpoint needs an explicit attainment status.")
+            if (self.bounded_extremum=="excluded")==self.endpoint_included:
+                raise ValueError("Inconsistent endpoint inclusion.")
+        elif self.endpoint_included is not None or self.bounded_extremum=="excluded":
+            raise ValueError("Interior point cannot be an excluded boundary.")
+        return self
 
 
 class NumericalClaim(ClaimBase):
@@ -419,9 +451,16 @@ class Clarification(StrictModel):
 
 
 class Failure(StrictModel):
-    status: Literal["unsupported", "timeout", "provider_failure", "conflicting_checks", "error"]
+    status: Literal["unsupported", "timeout", "provider_failure", "conflicting_checks", "error", "unresolved"]
     # No untrusted error prose or raw model responses.
     reading: ProposedReading | None = None
+    reason: Literal["undefined","domain_not_established","unsupported_set","unsupported_family","resource_limit","conflicting_checks"] | None = None
+
+    @model_validator(mode="after")
+    def _reason(self):
+        if self.status=="unresolved" and self.reason not in ("undefined","domain_not_established","unsupported_set"):
+            raise ValueError("Unresolved result needs a specific reason.")
+        return self
 
 
 class Retired(StrictModel):
@@ -441,9 +480,20 @@ def _check_receipts(claims, receipts, steps, plot=None):
             plot_checked = True
         else:
             claim = next((c for c in claims if c.claim_id == receipt.claim_id), None)
-            if claim is None or receipt.check_type != claim.check_type:
+            if claim is None:
                 raise ValueError("Unlinked receipt.")
-            covered.add(receipt.claim_id)
+            # Supplemental proof types may link to the same exact claim, but
+            # never satisfy its required primary check by themselves.
+            extras={
+                "exact_set":{"substitution","domain","derivative"},
+                "exact_value":{"substitution","identity","domain"},
+                "exact_relation":{"identity","derivative","domain"},
+                "critical_point":{"derivative","substitution","domain"},
+            }.get(claim.kind,set())
+            if receipt.check_type!=claim.check_type and receipt.check_type not in extras:
+                raise ValueError("Unlinked receipt.")
+            if receipt.check_type==claim.check_type:
+                covered.add(receipt.claim_id)
     if covered != ids or (plot is not None and not plot_checked):
         raise ValueError("Missing check receipt.")
     if any(not set(step.claim_ids) <= ids for step in steps):
