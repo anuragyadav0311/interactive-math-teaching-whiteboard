@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from app.assistance.access import authorize_live_owner
 from app.assistance.contracts import (
@@ -598,7 +598,7 @@ async def assistance_capabilities(room_id: str, request: Request,
             raise AssistanceError(422, "ASSISTANCE_INVALID_REQUEST", "Capability discovery does not accept parameters.")
         return JSONResponse({"schema_version": 1, "exact": flags.exact,
                              "checked": flags.checked, "plot": flags.plot,
-                             "language": False,**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {})}, headers=_PRIVATE_HEADERS)
+                             "language": False,**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {}),**({"image":True} if flags.exact and flags.image else {}),**({"ink":True} if flags.exact and flags.ink else {})}, headers=_PRIVATE_HEADERS)
     except AssistanceError as error:
         return _error(error.status, error.code, error.message)
     except HTTPException as error:
@@ -613,6 +613,44 @@ async def assistance_capabilities(room_id: str, request: Request,
         return _error(error.status_code, "ASSISTANCE_UNAVAILABLE", "Math assistance is unavailable.")
     except SQLAlchemyError:
         return _error(503, "ASSISTANCE_UNAVAILABLE", "Math assistance is unavailable.")
+
+
+@router.post("/image_source", include_in_schema=False)
+async def private_board_image(room_id: str, request: Request,
+                              credential: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)):
+    """Acquire only one existing live-room image for a private browser crop."""
+    from app.assistance.image_source import parse_board_image, require_image_flag, require_live_reference, read_approved_file
+    try:
+        original = await run_in_threadpool(_auth, room_id, credential)
+        require_image_flag()
+        payload = parse_board_image(await _read(request))
+        refreshed = await run_in_threadpool(_auth, room_id, credential)
+        if refreshed != original:
+            raise AssistanceError(403,"ASSISTANCE_AUTHORITY_CHANGED","Private access changed.")
+        require_live_reference(original.room_id, payload)
+        mime, data = await run_in_threadpool(read_approved_file, room_id, credential, original, payload)
+        final_access = await run_in_threadpool(_auth, room_id, credential)
+        if final_access != original:
+            raise AssistanceError(403,"ASSISTANCE_AUTHORITY_CHANGED","Private access changed.")
+        require_image_flag()
+        require_live_reference(original.room_id, payload)
+        return Response(data, media_type=mime, headers={**_PRIVATE_HEADERS,"X-Content-Type-Options":"nosniff"})
+    except AssistanceError as error:
+        return _error(error.status,error.code,error.message)
+    except HTTPException as error:
+        if error.status_code == 401:
+            return _error(401,"ASSISTANCE_AUTH_REQUIRED","Authentication is required.")
+        if error.status_code == 404:
+            return _error(404,"ASSISTANCE_NOT_FOUND","Classroom not found.")
+        if error.status_code == 403:
+            return _error(403,"ASSISTANCE_OWNER_REQUIRED","Only the admitted room host may use private assistance.")
+        if error.status_code == 409:
+            return _error(409,"ASSISTANCE_ROOM_CLOSED","This classroom is not active.")
+        return _error(error.status_code,"ASSISTANCE_UNAVAILABLE","Math assistance is unavailable.")
+    except SQLAlchemyError:
+        return _error(503,"ASSISTANCE_UNAVAILABLE","Math assistance is unavailable.")
+    except (ValueError, ValidationError, UnicodeError, RecursionError, ClientDisconnect):
+        return _error(422,"ASSISTANCE_INVALID_REQUEST","Invalid private assistance request.")
 
 
 for _action in ("interpret","verify","preview","recheck","status","cancel","placement_preview","place","placement_discard"):

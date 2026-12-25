@@ -16,6 +16,7 @@ import { PublicPlacement } from './PublicPlacement.tsx'
 import { ApiError } from '../services/api.ts'
 import './workspace.css'
 
+const VisualEditor=lazy(()=>import('./PrivateVisualEditor.tsx'))
 const Plot=lazy(async()=>({default:(await import('./PrivateGraphPreview.tsx')).PrivateGraphPreview}))
 const TABS=[{id:'workspace',label:'Private workspace'}]
 const noop=()=>{}
@@ -96,6 +97,8 @@ export default function MathAssistWorkspace(props:Props){
   const [selectionApplied,setSelectionApplied]=useState(selection.items.length===1)
   const [digests,setDigests]=useState<string[]|null>(null)
   const [reviewOpen,setReviewOpen]=useState(false)
+  const [visualMode,setVisualMode]=useState<'selected'|'local'|null>(null)
+  const [visualReviewed,setVisualReviewed]=useState(false)
   const [phase,setPhase]=useState<'idle'|'interpret'|'verify'|'preview'|'recheck_calculation'|'recheck_graph'>('idle')
   const [prepared,setPrepared]=useState<{request:InterpretRequest;snapshot:DraftSnapshot}|null>(null)
   const [answer,setAnswer]=useState<DraftSnapshot|null>(null)
@@ -119,7 +122,7 @@ export default function MathAssistWorkspace(props:Props){
   const isSourceCurrent=()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())
   const markStale=()=>{
     if(staleRef.current)return
-    staleRef.current=true;retire();setStale(true);setForm(f=>({...f,text:''}));setDigests(null)
+    staleRef.current=true;retire();setVisualMode(null);setVisualReviewed(false);setStale(true);setForm(f=>({...f,text:''}));setDigests(null)
   }
   const staleHandler=useRef(markStale)
   useEffect(()=>{staleHandler.current=markStale})
@@ -177,7 +180,7 @@ export default function MathAssistWorkspace(props:Props){
     retire();setForm(f=>({...f,...next}))
   }
   const prepare=async()=>{
-    if(phase!=='idle'||reviewSubmitting.current||!valid())return
+    if(phase!=='idle'||reviewSubmitting.current||!valid()||visualMode||!detached&&selection.visual&&!visualReviewed)return
     if(!detached&&selection.items.length>0&&(!digests||!included.length||!selectionApplied)){setMessage('Review the selected sources and explicitly include at least one, or choose typed input.');return}
     const earlier=correction
     if(earlier){++generation.current;jobs.advance();setMessage('');setExpired(false)}else retire()
@@ -246,8 +249,17 @@ export default function MathAssistWorkspace(props:Props){
     finally{if(current(g)){reviewSubmitting.current=false;setPhase('idle')}}
   }
   const useTyped=()=>{
-    retire();detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
+    retire();setVisualMode(null);setVisualReviewed(false);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
     requestAnimationFrame(()=>textarea.current?.focus())
+  }
+  const startVisual=(mode:'selected'|'local')=>{
+    if(mode==='selected'&&(!selection.visual||!valid()))return
+    if(mode==='local'){detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null)}
+    retire();setVisualReviewed(false);setForm(initialForm(capabilities));setVisualMode(mode);setReviewOpen(false)
+  }
+  const acceptVisual=(text:string)=>{
+    if(!valid())return
+    retire();setVisualMode(null);setVisualReviewed(true);setForm(f=>({...f,text}));requestAnimationFrame(()=>textarea.current?.focus())
   }
   const applySelection=()=>{
     if(!valid())return
@@ -283,6 +295,17 @@ export default function MathAssistWorkspace(props:Props){
     }}>
       <p className="assist-privacy"><span className="assist-private-dot"/>Only you can see this workspace. Private drafts are never added to your classroom or saved with the board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''}</p>
       {stale?<div role="alert" className="assist-note"><strong>Source changed</strong><p>The selection was changed, edited or removed. Reselect it on the board and open Math assist again, or start with new typed input.</p><button className="workspace-inspector-action" onClick={useTyped}>Start with typed input</button><button className="workspace-inspector-action" onClick={props.onClose}>Close and reselect</button></div>:<>
+        {visualMode?<Suspense fallback={<p role="status">Opening private visual source…</p>}><VisualEditor key={visualMode} roomId={roomId} scope={scope} api={api}
+          source={visualMode==='selected'?selection.visual??null:null} isCurrent={()=>!closed.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()}
+          onAccept={acceptVisual} onClose={()=>setVisualMode(null)}/></Suspense>:<>
+        {(capabilities.image||capabilities.ink)&&!busy?<section className="assist-source" aria-label="Private image or ink sources">
+          {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
+          {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
+          {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local')}>Use a private local image</button>:null}
+          {!detached&&selection.visual&&!visualReviewed?<button type="button" className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button>:null}
+          {!selection.visual&&!visualReviewed?<p className="workspace-inspector-note">Select one classroom image or only ordinary pen strokes before opening Math assist. No full board capture.</p>:null}
+        </section>:null}
+        {!detached&&selection.visual&&!visualReviewed?<p className="workspace-inspector-note">Review the selected crop or enter a separate typed formula before checking.</p>:null}
         {!detached&&(selection.items.length>0||selection.omitted>0)?<section className="assist-source" aria-label="Captured board sources">
           <h3>Selected source{selection.items.length===1?'':'s'}</h3>
           {selection.omitted>0?<p>Only up to eight supported text/equation items are captured. {selection.omitted} item(s) omitted.</p>:null}
@@ -293,7 +316,7 @@ export default function MathAssistWorkspace(props:Props){
           <div className="assist-actions"><button className="workspace-inspector-action" onClick={()=>setReviewOpen(true)}>Review selected sources</button><button className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button></div>
           <p className="workspace-inspector-note">Only your reviewed typed copy is submitted. The original and its lineage remain in this tab.</p>
         </section>:null}
-        {!ready?<section className="assist-form" aria-label="Mathematical input">
+        {!ready&&(detached||!selection.visual||visualReviewed)?<section className="assist-form" aria-label="Mathematical input">
           <h3>{correction?'Correct the mathematical reading':'Enter or correct your problem'}</h3>
           {correction?<>
             <ReadingDifference original={correction.original.text} edited={form.text}/>
@@ -351,6 +374,7 @@ export default function MathAssistWorkspace(props:Props){
         {capabilities.recheck&&history.length?<details className="assist-reading assist-revision-history"><summary>Private revision history ({history.length})</summary><ol>
           {history.map(item=><li key={item.job}><small>Revision {item.revision} · {item.review.reason}</small><RevisionNotice review={item.review}/>{item.original!==undefined&&item.edited!==undefined?<details><summary>Reading changes</summary><ReadingDifference original={item.original} edited={item.edited}/></details>:null}</li>)}
         </ol></details>:null}
+        </>}
       </>}
     </div>
     {reviewOpen?<BoardWorkspaceDialog mode="assistance-source" onClose={()=>setReviewOpen(false)} api={api} equations={[]} graphs={[]} canEdit={false} canHighlight={false} gridEnabled={false} onGridChange={noop}

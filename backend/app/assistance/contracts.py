@@ -96,8 +96,9 @@ class ImageSource(SourceBase):
     kind: Literal["image_crop"]
     reference: SourceRef
     crop: Crop
-    # No image bytes in this contract. S9 must authorize a private crop
-    # acquisition/decoder and its byte limits before this source works.
+    # Descriptor only, no image bytes or OCR authority. S9 authorized room
+    # acquisition and local crop processing are separate; only manually
+    # reviewed typed notation reaches the exact checker until a provider is configured.
 
 
 class InkSource(SourceBase):

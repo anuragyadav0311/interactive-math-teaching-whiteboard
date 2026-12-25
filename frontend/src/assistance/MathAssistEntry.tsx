@@ -57,7 +57,7 @@ export default function MathAssistEntry(props:MathAssistEntryProps){
       aria-pressed={visible&&Boolean(opened)}
       onClick={()=>{
         if(visible&&opened){close();return}
-        const selection=captureSources(props.api,props.readEquations(),inspector.request?.key??null)
+        const selection=captureSources(props.api,props.readEquations(),inspector.request?.key??null,capabilities)
         setOpened({selection,generation:getSessionGeneration()})
         inspector.open({key,kind:'math-assistance',title:'Math assist',focusOnOpen:true,reveal:true})
       }}>

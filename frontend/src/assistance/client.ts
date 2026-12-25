@@ -95,14 +95,16 @@ export interface PrivateCapabilities {
   language:false
   recheck?:true
   place?:true
+  image?:true
+  ink?:true
 }
 export async function privateCapabilities(roomId:string,signal?:AbortSignal):Promise<PrivateCapabilities>{
   const value=await apiRequest<unknown>(privateAssistancePath(roomId,'capabilities'),{method:'GET',cache:'no-store',signal})
   if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Private assistance unavailable.')
   const v=value as Record<string,unknown>
-  if(Object.keys(v).some(k=>!['checked','exact','language','plot','schema_version','recheck','place'].includes(k))||v.schema_version!==1||
+  if(Object.keys(v).some(k=>!['checked','exact','language','plot','schema_version','recheck','place','image','ink'].includes(k))||v.schema_version!==1||
     typeof v.exact!=='boolean'||typeof v.checked!=='boolean'||typeof v.plot!=='boolean'||v.language!==false||
-    !v.exact&&(v.checked||v.plot||v.recheck||v.place)||Object.hasOwn(v,'recheck')&&v.recheck!==true||Object.hasOwn(v,'place')&&v.place!==true)throw new Error('Private assistance unavailable.')
+    !v.exact&&(v.checked||v.plot||v.recheck||v.place||v.image||v.ink)||Object.hasOwn(v,'recheck')&&v.recheck!==true||Object.hasOwn(v,'place')&&v.place!==true||Object.hasOwn(v,'image')&&v.image!==true||Object.hasOwn(v,'ink')&&v.ink!==true)throw new Error('Private assistance unavailable.')
   return v as unknown as PrivateCapabilities
 }
 

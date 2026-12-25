@@ -52,3 +52,27 @@
 .assist-public-text { white-space:pre-wrap; overflow-wrap:anywhere; max-height:220px; overflow:auto; font:inherit; margin:6px 0; }
 .assist-step-selection { min-width:0; border:0; padding:0; margin:8px 0; }
 .assist-public-chart { max-width:100%; overflow:auto; }
+
+.assist-visual-editor,.assist-visual-reading,.assist-visual-preview{display:grid;gap:10px;min-width:0}
+.assist-visual-review-layout{display:grid;gap:10px;min-width:0}
+.assist-visual-preview>header{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.assist-visual-preview small,.assist-visual-typeset small{font-size:var(--text-sm);color:var(--text-muted)}
+.assist-visual-canvas{position:relative;justify-self:center;max-width:100%;line-height:0;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-muted)}
+.assist-visual-canvas canvas{display:block;max-width:100%;max-height:280px;width:auto;height:auto}
+.assist-visual-canvas canvas.is-redacting{cursor:crosshair;touch-action:none}
+.assist-visual-mask-gesture{position:absolute;pointer-events:none;background:#0009;outline:1px solid #fff;box-sizing:border-box}
+.assist-visual-rect{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.assist-visual-controls{display:grid;gap:8px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px;margin:0;min-width:0}
+.assist-visual-controls legend{font-size:var(--text-sm);font-weight:600;color:var(--text)}
+.assist-visual-typeset{display:grid;gap:6px;min-width:0;overflow:auto;padding:8px;background:var(--surface-muted);border-radius:var(--radius-sm)}
+.assist-visual-reading code{white-space:pre-wrap;overflow-wrap:anywhere}
+.assist-visual-editor .assist-actions [aria-pressed=true]{background:var(--accent-soft);color:var(--accent-text)}
+.assist-visual-editor{container-type:inline-size}
+@container (min-width:240px){
+  .assist-visual-review-layout.is-reading{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);align-items:start}
+  .assist-visual-review-layout.is-reading>.assist-visual-preview{grid-column:1;grid-row:2}
+  .assist-visual-review-layout.is-reading>.assist-visual-reading{display:contents}
+  .assist-visual-review-layout.is-reading>.assist-visual-reading>*{grid-column:1/-1}
+  .assist-visual-review-layout.is-reading>.assist-visual-reading>h3{grid-row:1}
+  .assist-visual-review-layout.is-reading .assist-visual-typeset{grid-column:2;grid-row:2;align-self:stretch}
+}

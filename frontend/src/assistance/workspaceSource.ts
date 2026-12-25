@@ -1,4 +1,5 @@
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { captureVisualSelection,visualStillCurrent,type BoardVisualSelection } from './visualSource.ts'
 import type { EquationObject } from '../types/board.ts'
 
 export interface CapturedSource {
@@ -14,6 +15,7 @@ export interface CapturedSelection {
   nativeSelection:string[]
   equationId:string|null
   omitted:number
+  visual?:BoardVisualSelection
 }
 const MAX_SOURCES=8
 const bounded=(text:string)=>text.trim().length>0&&Array.from(text).length<=2000
@@ -103,7 +105,7 @@ export function translateEquation(latex:string):string|null {
 }
 
 const selected=(api:ExcalidrawImperativeAPI|null)=>Object.entries(api?.getAppState().selectedElementIds??{}).filter(([,enabled])=>enabled).map(([id])=>id).sort()
-export function captureSources(api:ExcalidrawImperativeAPI|null,equations:readonly EquationObject[],inspectorKey:string|null):CapturedSelection {
+export function captureSources(api:ExcalidrawImperativeAPI|null,equations:readonly EquationObject[],inspectorKey:string|null,visualFlags?:{image?:true;ink?:true}):CapturedSelection {
   const equationId=inspectorKey?.startsWith('equation:')?inspectorKey.slice(9):null
   if(equationId){
     const equation=equations.find(e=>e.id===equationId)
@@ -111,6 +113,8 @@ export function captureSources(api:ExcalidrawImperativeAPI|null,equations:readon
       items:equation&&bounded(equation.latex)?[{kind:'equation',id:equation.id,original:equation.latex,formula:translateEquation(equation.latex),version:1,versionKind:'local-content'}]:[]}
   }
   const ids=selected(api),wanted=new Set(ids),items:CapturedSource[]=[]
+  const visual=visualFlags?captureVisualSelection(api,ids,visualFlags):null
+  if(visual)return {nativeSelection:ids,equationId:null,omitted:0,items:[],visual}
   // Bound the copied content, not just the eventual transport body. Scene
   // elements are read in board order, never auto-combined into a formula.
   for(const element of api?.getSceneElementsIncludingDeleted()??[]){
@@ -122,6 +126,7 @@ export function captureSources(api:ExcalidrawImperativeAPI|null,equations:readon
   return {items,nativeSelection:ids,equationId:null,omitted:ids.length-items.length}
 }
 export function sourceStillCurrent(capture:CapturedSelection,api:ExcalidrawImperativeAPI|null,equations:readonly EquationObject[]):boolean {
+  if(capture.visual)return visualStillCurrent(capture.visual,api)
   if(capture.equationId){
     const original=capture.items[0],live=equations.find(e=>e.id===capture.equationId)
     return Boolean(original&&live&&live.latex===original.original)
