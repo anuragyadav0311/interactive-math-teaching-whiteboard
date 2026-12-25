@@ -71,3 +71,21 @@ export async function privatePreviewRequest(roomId:string,request:PreviewRequest
      result.operation!==checked.operation)throw new Error('Private draft response does not match the request.')
   return result
 }
+
+
+export interface PrivateCapabilities {
+  schema_version:1
+  exact:boolean
+  checked:boolean
+  plot:boolean
+  language:false
+}
+export async function privateCapabilities(roomId:string,signal?:AbortSignal):Promise<PrivateCapabilities>{
+  const value=await apiRequest<unknown>(privateAssistancePath(roomId,'capabilities'),{method:'GET',cache:'no-store',signal})
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Private assistance unavailable.')
+  const v=value as Record<string,unknown>
+  if(Object.keys(v).sort().join(',')!=='checked,exact,language,plot,schema_version'||v.schema_version!==1||
+    typeof v.exact!=='boolean'||typeof v.checked!=='boolean'||typeof v.plot!=='boolean'||v.language!==false||
+    !v.exact&&(v.checked||v.plot))throw new Error('Private assistance unavailable.')
+  return v as unknown as PrivateCapabilities
+}

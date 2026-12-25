@@ -90,7 +90,11 @@ function spatial(p:Plot3D):NativePrivatePreview {
   const horizontal=Math.max(range.x.max-range.x.min,range.y.max-range.y.min)
   const elevation=(d.markers.some(m=>m.meaning==='minimum'&&m.transfer==='scene_point')?-1:1)*Math.atan(Math.max(.65,(range.z.max-range.z.min)/horizontal))
   const lateral=Math.cos(elevation)/Math.SQRT2
-  const base={...spec.definition.camera,position:[lateral,-lateral,Math.sin(elevation)] as [number,number,number]}
+  // At the real bounded preview size, the ordinary native point symbol
+  // attenuates with perspective distance. A slightly wider validated lens,
+  // independently re-fitted to the entire checked box, keeps the extremum
+  // visible without changing its exact position, shape, or native renderer.
+  const base={...spec.definition.camera,...(points.length?{fov:65}:{}),position:[lateral,-lateral,Math.sin(elevation)] as [number,number,number]}
   const title=normalizeSceneTitle('z = '+p.expression.trim().replace(/\s+/g,' '))
   spec.title=title.valid&&title.title?title.title:'3D height function'
   spec.definition={...spec.definition,range,rangeMode:'fixed',objects:[

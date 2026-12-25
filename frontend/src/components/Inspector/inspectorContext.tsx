@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react'
 
-export type InspectorKind = 'graph-2d' | 'graph-3d' | 'equation' | 'annotation'
+export type InspectorKind = 'graph-2d' | 'graph-3d' | 'equation' | 'annotation' | 'math-assistance'
 
 export interface InspectorRequest {
   /** Identifies the object, so only its owner renders the panel. */
@@ -174,7 +174,8 @@ export function useInspector(): InspectorApi {
 /** The pinned native editor supplies the dock anchor on desktop and mobile. */
 export function InspectorDock() {
   const { propertiesVisible, setHost, setDrawingHost, dockAnchor, expandedDockAnchor, drawingRelevant, request, nativePropertiesPresent, drawingExpanded, setDrawingExpanded } = useInspector()
-  const hasNative = nativePropertiesPresent && !expandedDockAnchor
+  const hasNative = nativePropertiesPresent && !expandedDockAnchor &&
+    !(import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1' && request?.kind === 'math-assistance')
   // Keep the portal target and both section hosts stable while Excalidraw
   // swaps its desktop and mobile layout trees or the graph expands.
   const [mount] = useState(() => {

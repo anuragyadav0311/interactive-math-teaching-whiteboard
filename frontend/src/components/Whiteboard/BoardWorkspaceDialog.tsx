@@ -8,7 +8,7 @@ import { useInspector } from '../Inspector/inspectorContext.tsx'
 import { summariseScene } from '../../graph3d/summary.ts'
 
 interface Props {
-  mode: 'find' | 'shortcuts' | 'settings' | null
+  mode: 'find' | 'shortcuts' | 'settings' | 'assistance-source' | null
   onClose: () => void
   api: ExcalidrawImperativeAPI | null
   equations: readonly EquationObject[]
@@ -17,10 +17,11 @@ interface Props {
   canHighlight: boolean
   gridEnabled: boolean
   onGridChange: (enabled: boolean) => void
+  privateSourceReview?: import('react').ReactNode
 }
 
 export function BoardWorkspaceDialog({ mode, onClose, api, equations, graphs, canEdit, canHighlight,
-  gridEnabled, onGridChange }: Props) {
+  gridEnabled, onGridChange, privateSourceReview }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [query, setQuery] = useState('')
@@ -64,8 +65,9 @@ export function BoardWorkspaceDialog({ mode, onClose, api, equations, graphs, ca
     <dialog ref={dialog} className="classroom-dialog workspace-menu-dialog" aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); onClose() }} onClose={onClose}>
       {mode ? <div className="dialog-surface">
-        <div className="dialog-header"><h1 id={titleId}>{mode === 'find' ? 'Find on canvas' : mode === 'shortcuts' ? 'Keyboard shortcuts' : 'Board settings'}</h1></div>
+        <div className="dialog-header"><h1 id={titleId}>{mode === 'find' ? 'Find on canvas' : mode === 'shortcuts' ? 'Keyboard shortcuts' : mode === 'assistance-source' ? 'Review selected sources' : 'Board settings'}</h1></div>
         <div className="dialog-body">
+          {mode === 'assistance-source' ? privateSourceReview : null}
           {mode === 'find' ? <>
             <label className="workspace-find-label">Search text, equations and graph labels
               <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search on canvas" />

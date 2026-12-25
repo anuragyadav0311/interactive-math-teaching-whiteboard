@@ -32,6 +32,11 @@ TTL_SECONDS = 15 * 60
 CLEANUP_INTERVAL_SECONDS = 30
 MAX_DRAFTS = 128
 MAX_DRAFTS_PER_OWNER_ROOM = 8
+# Terminal, redacted cancellation receipts still occupy a bounded idempotency
+# ledger, but not an active draft slot. Never evict a live or unexpired
+# cancelled request ID just to admit a replacement; that would permit replay.
+RECEIPTS_PER_ACTIVE_SLOT = 4
+MAX_RECEIPTS_PER_OWNER_ROOM = MAX_DRAFTS_PER_OWNER_ROOM * RECEIPTS_PER_ACTIVE_SLOT
 
 
 class AssistanceError(Exception):
@@ -220,7 +225,11 @@ class AssistanceStore:
                     raise conflict()
                 return self._copy(old), False
             siblings = [r for k,r in self._entries.items() if k[:2] == key[:2]]
-            if len(self._entries) >= self._capacity or len(siblings) >= MAX_DRAFTS_PER_OWNER_ROOM:
+            active = sum(r.snapshot.outcome.status not in ("cancelled","stale") for r in self._entries.values())
+            active_siblings = sum(r.snapshot.outcome.status not in ("cancelled","stale") for r in siblings)
+            if (active >= self._capacity or active_siblings >= MAX_DRAFTS_PER_OWNER_ROOM
+                    or len(self._entries) >= self._capacity * RECEIPTS_PER_ACTIVE_SLOT
+                    or len(siblings) >= MAX_RECEIPTS_PER_OWNER_ROOM):
                 raise busy()
             if any(r.snapshot.outcome.status == "pending" for r in siblings):
                 raise busy()

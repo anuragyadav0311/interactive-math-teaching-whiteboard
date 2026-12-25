@@ -1,4 +1,8 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
+import type { MathAssistEntryProps } from '../../assistance/MathAssistEntry.tsx'
+
+const MathAssistEntry = import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1'
+  ? lazy(() => import('../../assistance/MathAssistEntry.tsx')) : null
 import type { PrimaryTool } from '../../tools/drawingTools.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { useInspector } from '../Inspector/inspectorContext.tsx'
@@ -12,6 +16,7 @@ export interface BoardMathToolbarProps {
   canWriteGraphs: boolean
   onAddEquation: () => void
   onAddGraph: () => void
+  assistance?: MathAssistEntryProps
 }
 
 export function BoardMathToolbar({
@@ -23,6 +28,7 @@ export function BoardMathToolbar({
   canWriteGraphs,
   onAddEquation,
   onAddGraph,
+  assistance,
 }: BoardMathToolbarProps) {
   const inspector = useInspector()
 
@@ -156,6 +162,7 @@ export function BoardMathToolbar({
         {(canWrite || canWriteGraphs) && (canUseLaser || canHighlight) ? <span className="math-toolbar-divider" aria-hidden="true" /> : null}
         {equation}
         {graph}
+        {MathAssistEntry && assistance ? <Suspense fallback={null}><MathAssistEntry key={assistance.roomId+':'+assistance.ownerId+':'+assistance.clearEpoch} {...assistance}/></Suspense> : null}
         <button type="button" className="math-toolbar-btn workspace-properties-toggle"
           aria-label={inspector.propertiesVisible ? 'Hide properties' : 'Show properties'}
           aria-expanded={inspector.propertiesVisible}

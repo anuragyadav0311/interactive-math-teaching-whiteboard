@@ -54,3 +54,15 @@ it('S3 verify requires explicit confirmed reading and never dispatches on malfor
   await expect(privateVerifyRequest('MATH-TEST',{...req,confirmed_reading:undefined} as never)).rejects.toThrow()
   expect(vi.mocked(apiRequest).mock.calls.length).toBe(before)
 })
+
+it('discovers only exact private capability fields, no body or draft data, fails closed',async()=>{
+  const {privateCapabilities}=await import('./client.ts')
+  const good={schema_version:1,exact:true,checked:true,plot:false,language:false}
+  vi.mocked(apiRequest).mockResolvedValueOnce(good)
+  expect(await privateCapabilities('MATH-TEST')).toEqual(good)
+  expect(apiRequest).toHaveBeenLastCalledWith('/rooms/MATH-TEST/assistance/v1/capabilities',{method:'GET',cache:'no-store',signal:undefined})
+  for(const invalid of [{...good,language:true},{...good,model:'private'}, {...good,exact:false}, {...good,schema_version:2}]){
+    vi.mocked(apiRequest).mockResolvedValueOnce(invalid)
+    await expect(privateCapabilities('MATH-TEST')).rejects.toThrow('unavailable')
+  }
+})

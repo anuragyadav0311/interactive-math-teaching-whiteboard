@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Icon, type IconName } from '../ui/Icon.tsx'
 
 const inspectorGlyphs = {
-  '2D graph': 'graph', '3D scene': 'viewIso', Equation: 'function', Annotation: 'pencil', Drawing: 'pen',
+  '2D graph': 'graph', '3D scene': 'viewIso', Equation: 'function', Annotation: 'pencil', Drawing: 'pen', 'Math assist': 'sigma',
 } as const satisfies Record<string, IconName>
 
 export interface InspectorTab {

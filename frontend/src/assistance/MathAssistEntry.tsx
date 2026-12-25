@@ -1,0 +1,66 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import type { EquationObject } from '../types/board.ts'
+import { Icon } from '../components/ui/Icon.tsx'
+import { useInspector } from '../components/Inspector/inspectorContext.tsx'
+import { getSessionGeneration,isSessionCurrent } from '../services/session.ts'
+import { privateCapabilities,type PrivateCapabilities } from './client.ts'
+import { captureSources,type CapturedSelection } from './workspaceSource.ts'
+
+const Workspace=lazy(()=>import('./MathAssistWorkspace.tsx'))
+export interface MathAssistEntryProps {
+  roomId:string
+  ownerId:string
+  clearEpoch:number
+  api:ExcalidrawImperativeAPI
+  equations:readonly EquationObject[]
+  readEquations:()=>readonly EquationObject[]
+}
+const key='math-assistance-private'
+export default function MathAssistEntry(props:MathAssistEntryProps){
+  const inspector=useInspector()
+  const [capabilities,setCapabilities]=useState<PrivateCapabilities|null>(null)
+  const [opened,setOpened]=useState<{selection:CapturedSelection;generation:number}|null>(null)
+  const currentInspector=useRef(inspector)
+  useEffect(()=>{currentInspector.current=inspector},[inspector])
+  useEffect(()=>{
+    const controller=new AbortController(),generation=getSessionGeneration()
+    void privateCapabilities(props.roomId,controller.signal).then(value=>{
+      if(!controller.signal.aborted&&isSessionCurrent(generation))setCapabilities(value)
+    }).catch(()=>{})
+    return ()=>controller.abort()
+  },[props.roomId,props.ownerId])
+  const visible=inspector.request?.key===key&&inspector.propertiesVisible
+  const close=()=>{
+    setOpened(null)
+    if(inspector.request?.key===key)inspector.close()
+  }
+  useEffect(()=>{
+    if(!visible&&opened){
+      // Normal object selection or Hide properties retires the private panel.
+      // Deferred effect avoids dispatching during an unrelated board event.
+      const timer=setTimeout(()=>setOpened(null),0)
+      return ()=>clearTimeout(timer)
+    }
+  },[visible,opened])
+  useEffect(()=>{
+    return ()=>{if(currentInspector.current.request?.key===key)currentInspector.current.close()}
+  },[])
+  if(!capabilities?.exact||!capabilities.checked&&!capabilities.plot)return null
+  return <>
+    <button type="button" className="math-toolbar-btn" aria-label="Math assist" title="Math assist · private to you"
+      aria-pressed={visible&&Boolean(opened)}
+      onClick={()=>{
+        if(visible&&opened){close();return}
+        const selection=captureSources(props.api,props.readEquations(),inspector.request?.key??null)
+        setOpened({selection,generation:getSessionGeneration()})
+        inspector.open({key,kind:'math-assistance',title:'Math assist',focusOnOpen:true,reveal:true})
+      }}>
+      <Icon name="function"/><span className="math-toolbar-btn-label">Math assist</span>
+    </button>
+    {visible&&opened&&inspector.host?<Suspense fallback={createPortal(<p className="workspace-inspector-note" role="status">Opening private math workspace…</p>,inspector.host)}>
+      <Workspace {...props} selection={opened.selection} sessionGeneration={opened.generation} capabilities={capabilities} host={inspector.host} onClose={close}/>
+    </Suspense>:null}
+  </>
+}

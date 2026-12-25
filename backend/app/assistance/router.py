@@ -419,6 +419,39 @@ def _route(action):
     return endpoint
 
 
+@router.get("/capabilities", include_in_schema=False)
+async def assistance_capabilities(room_id: str, request: Request,
+                                  credential: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)):
+    """Non-content-bearing discovery, never creates or exposes a draft.
+    The browser may only offer capabilities the current live owner can use.
+    In-process synthetic provider fixtures are not a deployable language path.
+    """
+    try:
+        await run_in_threadpool(_auth, room_id, credential)
+        flags = load_assistance_flags()
+        if not flags.core:
+            raise unavailable()
+        if request.url.query:
+            raise AssistanceError(422, "ASSISTANCE_INVALID_REQUEST", "Capability discovery does not accept parameters.")
+        return JSONResponse({"schema_version": 1, "exact": flags.exact,
+                             "checked": flags.checked, "plot": flags.plot,
+                             "language": False}, headers=_PRIVATE_HEADERS)
+    except AssistanceError as error:
+        return _error(error.status, error.code, error.message)
+    except HTTPException as error:
+        if error.status_code == 401:
+            return _error(401, "ASSISTANCE_AUTH_REQUIRED", "Authentication is required.")
+        if error.status_code == 404:
+            return _error(404, "ASSISTANCE_NOT_FOUND", "Classroom not found.")
+        if error.status_code == 403:
+            return _error(403, "ASSISTANCE_OWNER_REQUIRED", "Only the admitted room host may use private assistance.")
+        if error.status_code == 409:
+            return _error(409, "ASSISTANCE_ROOM_CLOSED", "This classroom is not active.")
+        return _error(error.status_code, "ASSISTANCE_UNAVAILABLE", "Math assistance is unavailable.")
+    except SQLAlchemyError:
+        return _error(503, "ASSISTANCE_UNAVAILABLE", "Math assistance is unavailable.")
+
+
 for _action in ("interpret","verify","preview","recheck","status","cancel","place"):
     router.add_api_route("/"+_action, _route(_action), methods=["POST"],
                          name="assistance_v1_"+_action, response_model=DraftSnapshot,

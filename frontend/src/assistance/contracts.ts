@@ -216,8 +216,8 @@ export function decodeAssistanceResponse(value:unknown):DraftSnapshot {
   return value as DraftSnapshot
 }
 
-const actions=['interpret','verify','preview','recheck','status','cancel','place'] as const
-export function privateAssistancePath(roomId:string,action:AssistanceRequest['kind']):string {
+const actions=['interpret','verify','preview','recheck','status','cancel','place','capabilities'] as const
+export function privateAssistancePath(roomId:string,action:AssistanceRequest['kind']|'capabilities'):string {
   if(!actions.includes(action)||!/^[A-Za-z0-9_-]{1,128}$/.test(roomId)||/[^A-Za-z0-9_-]/.test(roomId))throw new Error('Invalid private assistance route.')
   return '/rooms/'+encodeURIComponent(roomId)+'/assistance/v1/'+action
 }

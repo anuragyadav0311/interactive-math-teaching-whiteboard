@@ -72,6 +72,26 @@ describe('S4 actual native factory and strict private plot shape',()=>{
     expect(point).toMatchObject({x:'2',y:'-1',z:'3'})
     expect(native.spec.definition.objects.length).toBe(2)
   })
+  it('wider private extremum lens keeps every checked range corner inside the native bounded viewport',()=>{
+    const native=privatePlotToSpec(plan('surface'))
+    if(native.kind!=='3d')throw Error()
+    const {camera,range}=native.spec.definition
+    expect(camera.fov).toBe(65)
+    const unit=(v:number[])=>v.map(x=>x/Math.hypot(...v))
+    const cross=(a:number[],b:number[])=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+    const back=unit(camera.position.map((v,i)=>v-camera.target[i]))
+    const right=unit(cross(back.map(v=>-v),camera.up)),up=unit(cross(back,right))
+    const dot=(a:number[],b:number[])=>a.reduce((acc,x,i)=>acc+x*b[i],0)
+    const distance=Math.hypot(...camera.position.map((v,i)=>v-camera.target[i]))
+    for(const aspect of [1,520/360,264/198])for(const x of [range.x.min,range.x.max])for(const y of [range.y.min,range.y.max])for(const z of [range.z.min,range.z.max]){
+      const offset=[x,y,z].map((v,i)=>v-camera.target[i]),depth=distance-dot(offset,back)
+      const half=depth*Math.tan(camera.fov*Math.PI/360)
+      expect(depth).toBeGreaterThan(0)
+      expect(Math.abs(dot(offset,right))/(half*aspect)).toBeLessThan(.94)
+      expect(Math.abs(dot(offset,up))/half).toBeLessThan(.94)
+    }
+    expect(native.spec.definition.objects.find(o=>o.kind==='point')).toMatchObject({x:'2',y:'-1',z:'3'})
+  })
   it('refuses mathematically mismatched spot values even when wire structure is valid',()=>{
     const p=structuredClone(plan('hole'))
     p.points![0].y+=.25

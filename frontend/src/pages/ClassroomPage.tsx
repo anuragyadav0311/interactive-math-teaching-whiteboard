@@ -910,6 +910,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    * delivery, then confirms their revisions. A timeout does not prove emptiness.
    */
   const [settledScope, setSettledScope] = useState<string | null>(null)
+  const [assistanceClearEpoch, setAssistanceClearEpoch] = useState(0)
   const liveStateSettled = settledScope === JSON.stringify([currentUser.id, activeRoomCode])
 
   // Equations are React state but autosave runs from timers, so the latest value
@@ -1402,6 +1403,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const applyClearedCollaborationState = useCallback(
     (revision: number, lessonRevision?: number | null, graphRevision?: number) => {
       if (!graphCollectionOrder.current.acceptClear(graphRevision)) return
+      if (import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1') setAssistanceClearEpoch(value => value + 1)
       if(presentationRef.current.expandedGraphId!==null){
         const state={...presentationRef.current,expandedGraphId:null}
         presentationRef.current=state;setPresentation(state)
@@ -1473,6 +1475,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       setNotices,
       setRejectedDrafts,
       setGraphConflicts,
+      setAssistanceClearEpoch,
       syncController,
       syncGraphHistoryView,
     ],
@@ -4819,6 +4822,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         setIsEquationEditorOpen(true)
       }}
       onAddGraph={() => setIsAddGraphOpen(true)}
+      {...(import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1' && isAuthenticated && canPersist && isHostView &&
+        myAdmissionStatus === 'ADMITTED' && isRoomActive && liveStateSettled && connectionStatus === 'connected' &&
+        excalidrawAPI && !isClearBoardOpen && !isEndDialogOpen && !endingByName ? {assistance:{
+          roomId:room.id,ownerId:currentUser.id,clearEpoch:assistanceClearEpoch,api:excalidrawAPI,
+          equations,readEquations:()=>equationsRef.current,
+        }} : {})}
     />
   )
 

@@ -456,13 +456,18 @@ export default function ExcalidrawWrapper({
   // An explicit app selection (Math tools, an equation card) wins over a native
   // one: clear the board selection so Excalidraw's own panel yields and the two
   // properties panels never compete.
+  // The private workspace observes the selected native source; its own
+  // inspector must not manufacture a deselection just by opening.
+  const inspectorRequestKey=inspector.request?.key
+  const inspectorRequestKind=inspector.request?.kind
   useEffect(() => {
-    if (!inspector.request || !excalidrawAPI) return
+    if (!inspectorRequestKey || !excalidrawAPI ||
+        import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1' && inspectorRequestKind === 'math-assistance') return
     const selected = excalidrawAPI.getAppState().selectedElementIds
     if (Object.keys(selected).length > 0) {
       excalidrawAPI.updateScene({ appState: { selectedElementIds: {} } })
     }
-  }, [inspector.request?.key, excalidrawAPI])
+  }, [inspectorRequestKey, inspectorRequestKind, excalidrawAPI])
 
   if (lastMirroredToolRef.current !== tool) {
     lastMirroredToolRef.current = tool
