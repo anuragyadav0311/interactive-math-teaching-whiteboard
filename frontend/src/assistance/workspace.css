@@ -40,3 +40,9 @@
 
 .workspace-inspector-frame:has(.assist-workspace)>.workspace-inspector-head{position:sticky;inset-block-start:0;z-index:2;background:var(--surface);padding-block:4px}
 .whiteboard .excalidraw--mobile .App-bottom-bar>[data-workspace-rail='mobile']:has(.assist-workspace){block-size:min(70cqh,520px)}
+.assist-revision-diff{background:var(--surface-muted)}
+.assist-revision-diff>div{display:grid;gap:4px;min-width:0}
+.assist-revision-diff mark{color:var(--text);background:var(--accent-soft);font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-decoration-color:var(--accent-solid);border-radius:2px}
+.assist-revision-history>summary,.assist-revision-history li>details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--text)}
+.assist-revision-history ol{padding-left:16px;margin:0;display:grid;gap:10px;min-width:0}
+.assist-revision-history li{min-width:0;overflow-wrap:anywhere}

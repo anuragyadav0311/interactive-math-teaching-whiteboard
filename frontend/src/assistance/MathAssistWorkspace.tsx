@@ -4,13 +4,14 @@ import { InspectorFrame } from '../components/Inspector/InspectorFrame.tsx'
 import { BoardWorkspaceDialog } from '../components/Whiteboard/BoardWorkspaceDialog.tsx'
 import { EquationRenderer } from '../components/Equation/EquationRenderer.tsx'
 import { isSessionCurrent,subscribeSession } from '../services/session.ts'
-import { createPrivateTabScope,type DraftSnapshot,type InterpretRequest,type ExactChecked,type ProposedReading,type NumericalEstimate } from './contracts.ts'
+import { createPrivateTabScope,type DraftSnapshot,type InterpretRequest,type ExactChecked,type ProposedReading,type NumericalEstimate,type RecheckRequest,type RevisionReview } from './contracts.ts'
 import type { PrivateCapabilities } from './client.ts'
 import type { MathAssistEntryProps } from './MathAssistEntry.tsx'
 import { sourceDigest,sourceStillCurrent,type CapturedSelection } from './workspaceSource.ts'
 import { draftRef,PrivateWorkspaceJobs,workspaceTransport } from './workspaceJob.ts'
-import { availableOperations,buildIntent,initialForm,operationLabels,type WorkspaceForm,type WorkspaceOperation } from './workspaceIntent.ts'
+import { availableOperations,buildIntent,domainLabel,initialForm,operationLabels,type WorkspaceForm,type WorkspaceOperation } from './workspaceIntent.ts'
 import { ReviewReading } from './ReadingReview.tsx'
+import { ReadingDifference,RevisionNotice } from './RevisionReview.tsx'
 import { ApiError } from '../services/api.ts'
 import './workspace.css'
 
@@ -62,7 +63,7 @@ function CheckedAnswer({outcome}:{outcome:ExactChecked|NumericalEstimate}){
     {outcome.status==='exact_checked'&&outcome.steps.length>0?<details className="assist-steps"><summary>Checked steps ({outcome.steps.length})</summary><ol>{outcome.steps.map((s,i)=><li key={i}><strong>{s.explanation}</strong><code>{s.before} → {s.after}</code></li>)}</ol></details>:null}
   </section>
 }
-function DomainInputs({form,patch}:{form:WorkspaceForm;patch:(patch:Partial<WorkspaceForm>)=>void}){
+function DomainInputs({form,patch,complexCorrection=false}:{form:WorkspaceForm;patch:(patch:Partial<WorkspaceForm>)=>void;complexCorrection?:boolean}){
   const pair=(second=false)=><div className="assist-domain-pair">
     <label>{second?'Second lower bound':'Lower bound'}<input value={second?form.secondLower:form.lower} maxLength={512} onChange={e=>patch(second?{secondLower:e.target.value}:{lower:e.target.value})}/></label>
     <label>{second?'Second upper bound':'Upper bound'}<input value={second?form.secondUpper:form.upper} maxLength={512} onChange={e=>patch(second?{secondUpper:e.target.value}:{upper:e.target.value})}/></label>
@@ -72,7 +73,7 @@ function DomainInputs({form,patch}:{form:WorkspaceForm;patch:(patch:Partial<Work
   return <>
     <label>Real domain<select aria-label="Real domain" value={form.domain} onChange={e=>patch({domain:e.target.value as WorkspaceForm['domain']})}>
       <option value="unspecified">Choose domain</option><option value="reals">All real numbers</option><option value="interval">Interval</option>
-      <option value="halfline">Half-line</option><option value="rectangle">Rectangle (two variables)</option>
+      <option value="halfline">Half-line</option><option value="rectangle">Rectangle (two variables)</option>{complexCorrection||form.domain==='complex'?<option value="complex">Complex numbers (not supported)</option>:null}
     </select></label>
     {form.domain==='interval'||form.domain==='rectangle'?pair():null}
     {form.domain==='rectangle'?pair(true):null}
@@ -94,10 +95,15 @@ export default function MathAssistWorkspace(props:Props){
   const [selectionApplied,setSelectionApplied]=useState(selection.items.length===1)
   const [digests,setDigests]=useState<string[]|null>(null)
   const [reviewOpen,setReviewOpen]=useState(false)
-  const [phase,setPhase]=useState<'idle'|'interpret'|'verify'|'preview'>('idle')
+  const [phase,setPhase]=useState<'idle'|'interpret'|'verify'|'preview'|'recheck_calculation'|'recheck_graph'>('idle')
   const [prepared,setPrepared]=useState<{request:InterpretRequest;snapshot:DraftSnapshot}|null>(null)
   const [answer,setAnswer]=useState<DraftSnapshot|null>(null)
   const [plot,setPlot]=useState<DraftSnapshot|null>(null)
+  const [correction,setCorrection]=useState<{target:DraftSnapshot;original:WorkspaceForm;request:InterpretRequest}|null>(null)
+  const [teacherComment,setTeacherComment]=useState('')
+  const [recheckInterrupted,setRecheckInterrupted]=useState(false)
+  const reviewSubmitting=useRef(false)
+  const [history,setHistory]=useState<{job:string;revision:number;review:RevisionReview;original?:string;edited?:string}[]>([])
   const [choice,setChoice]=useState<'residual'|'two_curves'>('residual')
   const [message,setMessage]=useState('')
   const [stale,setStale]=useState(false)
@@ -107,7 +113,7 @@ export default function MathAssistWorkspace(props:Props){
   const currentProps=useRef(props)
   useEffect(()=>{currentProps.current=props},[props])
   const retire=()=>{
-    ++generation.current;jobs.retire();setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false)
+    ++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setTeacherComment('')
   }
   const isSourceCurrent=()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())
   const markStale=()=>{
@@ -136,11 +142,11 @@ export default function MathAssistWorkspace(props:Props){
       .catch(()=>{if(active&&selection.items.length)staleHandler.current()})
     return ()=>{active=false}
   },[selection])
-  const expiry=Math.min(...[prepared?.snapshot,answer,plot].filter((s):s is DraftSnapshot=>Boolean(s)).map(s=>Date.parse(s.expires_at)))
+  const expiry=Math.min(...[prepared?.snapshot,answer,plot,correction?.target].filter((s):s is DraftSnapshot=>Boolean(s)).map(s=>Date.parse(s.expires_at)))
   useEffect(()=>{
     if(!Number.isFinite(expiry))return
     const check=()=>{
-      if(Date.now()>=expiry){++generation.current;jobs.retire();setPrepared(null);setAnswer(null);setPlot(null);setPhase('idle');setExpired(true)}
+      if(Date.now()>=expiry){++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPrepared(null);setAnswer(null);setPlot(null);setPhase('idle');setExpired(true);setCorrection(null);setHistory([]);setTeacherComment('')}
     }
     const timer=setTimeout(check,Math.max(0,expiry-Date.now()))
     document.addEventListener('visibilitychange',check);window.addEventListener('focus',check)
@@ -148,27 +154,50 @@ export default function MathAssistWorkspace(props:Props){
   },[expiry,jobs])
   const current=(g:number)=>!closed.current&&generation.current===g&&!staleRef.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()
   const valid=()=>{if(!isSourceCurrent()){markStale();return false}return !staleRef.current&&isSessionCurrent(sessionGeneration)}
+  const latestSnapshot=()=>[answer,plot,prepared?.snapshot].filter((s):s is DraftSnapshot=>Boolean(s)).sort((a,b)=>b.input_revision-a.input_revision)[0]
+  const rememberRevision=(snapshot:DraftSnapshot,original?:string,edited?:string)=>{
+    if(!snapshot.revision)return
+    const entry={job:snapshot.job_id,revision:snapshot.input_revision,review:snapshot.revision,original,edited}
+    setHistory(rows=>[...rows.filter(r=>r.job!==entry.job),entry].slice(-8))
+  }
+  const startCorrection=()=>{
+    const target=latestSnapshot()
+    if(!capabilities.recheck||!prepared||!target||phase!=='idle'||reviewSubmitting.current||recheckInterrupted||!valid())return false
+    // The previous result immediately disappears from this workspace. Keep its
+    // exact private authority only until the next admitted revision atomically
+    // retires it server-side; no shared object is ever edited here.
+    ++generation.current;jobs.advance();setCorrection({target,original:{...form},request:prepared.request});setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false)
+    requestAnimationFrame(()=>textarea.current?.focus());return true
+  }
   const patch=(next:Partial<WorkspaceForm>)=>{
-    if(!valid())return
+    if(!valid()||correction&&phase!=='idle')return
+    if(correction){setMessage('');setForm(f=>({...f,...next}));return}
+    if(capabilities.recheck&&prepared&&phase==='idle'&&startCorrection()){setForm(f=>({...f,...next}));return}
     retire();setForm(f=>({...f,...next}))
   }
   const prepare=async()=>{
-    if(phase!=='idle'||!valid())return
+    if(phase!=='idle'||reviewSubmitting.current||!valid())return
     if(!detached&&selection.items.length>0&&(!digests||!included.length||!selectionApplied)){setMessage('Review the selected sources and explicitly include at least one, or choose typed input.');return}
-    retire();const g=generation.current
+    const earlier=correction
+    if(earlier){++generation.current;jobs.advance();setMessage('');setExpired(false)}else retire()
+    const g=generation.current
     let request:InterpretRequest
     try{
-      const params=buildIntent(form),v=++revision.current
+      const params=buildIntent(form,Boolean(earlier)),v=++revision.current
       request={schema_version:1,kind:'interpret',request_id:createPrivateTabScope().slice(0,32),tab_scope:scope,input_revision:v,
         source:{kind:'typed',origin:'teacher_authored',source_version:v,text:form.text},...params}
     }catch(error){setMessage(error instanceof Error?error.message:'Correct the private input.');return}
-    setPhase('interpret')
+    reviewSubmitting.current=true;setPhase('interpret')
     try{
-      const snapshot=await jobs.run(request,()=>current(g))
-      if(snapshot&&current(g))setPrepared({request,snapshot})
+      const work:InterpretRequest|RecheckRequest=earlier?{...request,kind:'recheck',target:draftRef(earlier.target),reason:'reading',teacher_comment:teacherComment.trim()||null,complex_requested:form.domain==='complex'}:request
+      const snapshot=await jobs.run(work,()=>current(g))
+      if(snapshot&&current(g)){
+        setPrepared({request,snapshot})
+        if(earlier){rememberRevision(snapshot,earlier.original.text,form.text);setCorrection(null);setTeacherComment('')}
+      }
       else if(!isSourceCurrent()&&!closed.current)markStale()
     }catch(error){if(current(g))setMessage(requestFailure(error,'Could not prepare the private reading. Check the input, then retry.'))}
-    finally{if(current(g))setPhase('idle')}
+    finally{if(current(g)){reviewSubmitting.current=false;setPhase('idle')}}
   }
   const doPlot=async(base:InterpretRequest,parent:DraftSnapshot,reading:ProposedReading,g:number)=>{
     if(!current(g))return
@@ -181,7 +210,7 @@ export default function MathAssistWorkspace(props:Props){
     finally{if(current(g))setPhase('idle')}
   }
   const confirm=async()=>{
-    if(phase!=='idle'||!prepared||prepared.snapshot.outcome.status!=='reading_ready'||prepared.snapshot.outcome.reading.uncertain_spans.length||!valid())return
+    if(phase!=='idle'||recheckInterrupted||!prepared||prepared.snapshot.outcome.status!=='reading_ready'||prepared.snapshot.outcome.reading.uncertain_spans.length||!valid())return
     const {request:base,snapshot:parent}=prepared,reading=prepared.snapshot.outcome.reading,g=generation.current
     setMessage('');setAnswer(null);setPlot(null)
     if(base.operation==='create_graph'){await doPlot(base,parent,reading,g);return}
@@ -194,6 +223,26 @@ export default function MathAssistWorkspace(props:Props){
       }else if(!isSourceCurrent()&&!closed.current)markStale()
     }catch(error){if(current(g))setMessage(requestFailure(error,'Could not complete the checked calculation. Retry or edit the formula.'))}
     finally{if(current(g))setPhase('idle')}
+  }
+  const recheck=async(reason:'calculation'|'graph')=>{
+    const target=reason==='calculation'?answer:plot
+    if(!capabilities.recheck||!prepared||!target||phase!=='idle'||reviewSubmitting.current||recheckInterrupted||!valid())return
+    reviewSubmitting.current=true
+    const base=prepared.request,v=++revision.current,g=++generation.current
+    jobs.advance();setMessage('');setExpired(false)
+    if(reason==='calculation'){setAnswer(null);setPlot(null)}else setPlot(null)
+    setPhase(reason==='calculation'?'recheck_calculation':'recheck_graph')
+    try{
+      const work:RecheckRequest={...base,kind:'recheck',input_revision:v,request_id:createPrivateTabScope().slice(0,32),target:draftRef(target),reason,teacher_comment:teacherComment.trim()||null}
+      const snapshot=await jobs.run(work,()=>current(g))
+      if(snapshot&&current(g)){
+        rememberRevision(snapshot);setTeacherComment('')
+        if(reason==='calculation'){
+          setAnswer(snapshot);setPrepared(p=>p&&({...p,request:{...p.request,input_revision:v}}))
+        }else{setPlot(snapshot);if(snapshot.revision?.disposition==='disagreement')setAnswer(null)}
+      }else if(!isSourceCurrent()&&!closed.current)markStale()
+    }catch(error){if(current(g)){setRecheckInterrupted(true);setAnswer(null);setPlot(null);setMessage(requestFailure(error,'The private recheck did not finish. Start a new private review; the prior result is no longer shown as current.'))}}
+    finally{if(current(g)){reviewSubmitting.current=false;setPhase('idle')}}
   }
   const useTyped=()=>{
     retire();detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
@@ -219,6 +268,13 @@ export default function MathAssistWorkspace(props:Props){
   useEffect(()=>{if(ready)reviewFocus.current?.focus()},[ready])
   const goodAnswer=answer?.outcome.status==='exact_checked'||answer?.outcome.status==='numerical_estimate'
   const busy=phase!=='idle'
+  const currentReview=latestSnapshot()?.revision
+  const calculationRecheckAllowed=answer&&['exact_checked','numerical_estimate','unsupported','unresolved','conflicting_checks'].includes(answer.outcome.status)&&!(answer.revision?.reason==='calculation'&&answer.revision.disposition!=='unchanged')
+  const graphRecheckFailed=plot?.revision?.reason==='graph'&&plot.revision.disposition!=='unchanged'
+  const editedDomain=()=>{
+    if(form.domain==='complex')return 'Complex numbers (unsupported)'
+    try{return domainLabel(buildIntent(form,true).domain)}catch{return 'Not fully specified'}
+  }
   return createPortal(<InspectorFrame kind="Math assist" title="Private workspace" tabs={TABS} active="workspace" onTab={noop} onClose={props.onClose}>
     <div className="assist-workspace" role="dialog" aria-modal="false" aria-label="Private math assistance" onKeyDown={e=>{
       e.stopPropagation()
@@ -237,37 +293,58 @@ export default function MathAssistWorkspace(props:Props){
           <p className="workspace-inspector-note">Only your reviewed typed copy is submitted. The original and its lineage remain in this tab.</p>
         </section>:null}
         {!ready?<section className="assist-form" aria-label="Mathematical input">
-          <h3>{ready?'Confirmed input to review':'Enter or correct your problem'}</h3>
+          <h3>{correction?'Correct the mathematical reading':'Enter or correct your problem'}</h3>
+          {correction?<>
+            <ReadingDifference original={correction.original.text} edited={form.text}/>
+            <p className="workspace-inspector-note">Original domain: {correction.original.domain==='complex'?'Complex numbers (unsupported)':domainLabel(correction.request.domain)} · Edited domain: {editedDomain()}</p>
+            {correction.original.operation!==form.operation||correction.original.variables!==form.variables?<p className="workspace-inspector-note">Original: {operationLabels[correction.original.operation]} · {correction.original.variables||'No variables'}; edited: {operationLabels[form.operation]} · {form.variables||'No variables'}</p>:null}
+          </>:null}
           <label>Private formula<textarea ref={textarea} value={form.text} onChange={e=>patch({text:e.target.value})} maxLength={2000} rows={3} placeholder="e.g. x^2 - 5*x + 6 = 0" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"/></label>
           <p className="workspace-inspector-note">Use explicit equations and real-domain notation. Natural-language interpretation is not available until a provider is configured; write or correct the formula yourself.</p>
           <label>Operation<select aria-label="Operation" value={form.operation} onChange={e=>patch({operation:e.target.value as WorkspaceOperation})}>
             {availableOperations(capabilities).map(o=><option key={o} value={o}>{operationLabels[o]}</option>)}
           </select></label>
           <label>Variables<input value={form.variables} onChange={e=>patch({variables:e.target.value})} placeholder="x or x,y" maxLength={60} spellCheck={false}/></label>
-          <DomainInputs form={form} patch={patch}/>
+          <DomainInputs form={form} patch={patch} complexCorrection={Boolean(correction)}/>
           {form.operation==='evaluate'?<label>Evaluation point (if one variable)<input value={form.point} maxLength={512} onChange={e=>patch({point:e.target.value})}/></label>:null}
           <label>Angle units (if applicable)<select aria-label="Angle units" value={form.angles} onChange={e=>patch({angles:e.target.value as WorkspaceForm['angles']})}><option value="">Not specified</option><option value="radians">Radians</option><option value="degrees">Degrees (requires conversion)</option></select></label>
           {form.operation==='create_graph'?<p className="workspace-inspector-note">Give the orientation explicitly: y=f(x), x=f(y) or z=f(x,y), with matching variables.</p>:null}
           {form.operation==='solve_and_graph'?<label>Graph representation<select aria-label="Graph representation" value={choice} onChange={e=>{retire();setChoice(e.target.value as 'residual'|'two_curves')}}><option value="residual">Residual: left − right</option><option value="two_curves">Both sides as separate curves</option></select></label>:null}
-          {!ready?<button className="workspace-inspector-action is-primary" disabled={busy} onClick={()=>void prepare()}>{prepared?'Retry interpretation':'Review interpretation'}</button>:null}
+          {correction?<label>Teacher comment (optional)<textarea value={teacherComment} disabled={busy} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>:null}
+          {!ready?<button className="workspace-inspector-action is-primary" disabled={busy} onClick={()=>void prepare()}>{correction?'Review corrected reading':prepared?'Retry interpretation':'Review interpretation'}</button>:null}
+          {correction?<button className="workspace-inspector-action" disabled={busy} onClick={()=>{retire();setForm(initialForm(capabilities));requestAnimationFrame(()=>textarea.current?.focus())}}>Discard correction and start again</button>:null}
         </section>:null}
         {expired?<p className="assist-note" role="status">Private draft expired. Review the input again to continue.</p>:null}
         {message?<p className="assist-note" role="status">{message}</p>:null}
-        {busy?<div className="assist-busy" role="status">{phase==='interpret'?'Preparing reading…':phase==='verify'?'Checking calculation…':'Building native graph…'} <button className="workspace-inspector-action" onClick={retire}>Cancel</button></div>:null}
+        {busy?<div className="assist-busy" role="status">{phase==='interpret'?'Preparing reading…':phase==='verify'?'Checking calculation…':phase==='recheck_calculation'?'Independently rechecking calculation…':phase==='recheck_graph'?'Reconstructing and rechecking graph…':'Building native graph…'} <button className="workspace-inspector-action" onClick={retire}>Cancel</button></div>:null}
         {prepared?ready&&prepared.snapshot.outcome.status==='reading_ready'?<>
           <div tabIndex={-1} ref={reviewFocus}><ReviewReading reading={prepared.snapshot.outcome.reading} originalText={prepared.request.source.kind==='typed'?prepared.request.source.text:''} confirmed={Boolean(answer||plot)||phase==='verify'||phase==='preview'}/></div>
           <div className="assist-actions">
-            {!answer&&!plot&&!busy?<button className="workspace-inspector-action is-primary" disabled={prepared.snapshot.outcome.reading.uncertain_spans.length>0} onClick={()=>void confirm()}>{operationLabels[form.operation]}</button>:null}
-            <button className="workspace-inspector-action" onClick={()=>{retire();requestAnimationFrame(()=>textarea.current?.focus())}}>Edit / back</button>
+            {!answer&&!plot&&!busy&&!recheckInterrupted?<button className="workspace-inspector-action is-primary" disabled={prepared.snapshot.outcome.reading.uncertain_spans.length>0} onClick={()=>void confirm()}>{operationLabels[form.operation]}</button>:null}
+            <button className="workspace-inspector-action" disabled={busy&&Boolean(capabilities.recheck)||recheckInterrupted} onClick={()=>{if(!startCorrection()){retire();requestAnimationFrame(()=>textarea.current?.focus())}}}>Edit / back</button>
           </div>
         </>:<OutcomeNotice snapshot={prepared.snapshot}/>:null}
         {answer?goodAnswer&&(answer.outcome.status==='exact_checked'||answer.outcome.status==='numerical_estimate')?<CheckedAnswer outcome={answer.outcome}/>:<>
-          <OutcomeNotice snapshot={answer}/><button className="workspace-inspector-action" disabled={busy} onClick={()=>void confirm()}>Retry calculation</button>
+          <OutcomeNotice snapshot={answer}/>{!capabilities.recheck?<button className="workspace-inspector-action" disabled={busy} onClick={()=>void confirm()}>Retry calculation</button>:null}
         </>:null}
         {plot?plot.outcome.status==='plot_only'?<Suspense fallback={<p role="status">Loading native preview…</p>}><Plot snapshot={plot} navigate/></Suspense>:<OutcomeNotice snapshot={plot}/>:null}
-        {prepared?.snapshot.outcome.status==='reading_ready'&&!busy&&(plot?.outcome.status!=='plot_only')&&
+        {prepared?.snapshot.outcome.status==='reading_ready'&&!busy&&!graphRecheckFailed&&!recheckInterrupted&&(plot?.outcome.status!=='plot_only')&&
           (form.operation==='create_graph'&&(plot||message)||form.operation==='solve_and_graph'&&answer?.outcome.status==='exact_checked')?
           <button className="workspace-inspector-action" onClick={()=>{if(prepared.snapshot.outcome.status==='reading_ready')void doPlot(prepared.request,form.operation==='create_graph'?prepared.snapshot:answer!,prepared.snapshot.outcome.reading,generation.current)}}>Retry graph preview</button>:null}
+        {capabilities.recheck&&currentReview&&!recheckInterrupted?<RevisionNotice review={currentReview}/>:null}
+        {recheckInterrupted?<button className="workspace-inspector-action is-primary" onClick={()=>{retire();requestAnimationFrame(()=>textarea.current?.focus())}}>Start new private review</button>:null}
+        {capabilities.recheck&&!busy&&!correction&&!recheckInterrupted&&latestSnapshot()?<section className="assist-reading" aria-label="Private recheck options">
+          <h3>Review or recheck</h3><p className="workspace-inspector-note">Rechecking creates a new private revision. A disagreement or unsupported calculation is unconfirmed; no classroom object changes.</p>
+          <label>Teacher comment (optional)<textarea value={teacherComment} onChange={e=>setTeacherComment(e.target.value)} maxLength={160} rows={2}/></label>
+          <div className="assist-actions">
+            <button className="workspace-inspector-action" onClick={startCorrection}>Correct reading</button>
+            {calculationRecheckAllowed?<button className="workspace-inspector-action" onClick={()=>void recheck('calculation')}>Recheck calculation</button>:null}
+            {plot?.outcome.status==='plot_only'?<button className="workspace-inspector-action" onClick={()=>void recheck('graph')}>Recheck graph</button>:null}
+          </div>
+        </section>:null}
+        {capabilities.recheck&&history.length?<details className="assist-reading assist-revision-history"><summary>Private revision history ({history.length})</summary><ol>
+          {history.map(item=><li key={item.job}><small>Revision {item.revision} · {item.review.reason}</small><RevisionNotice review={item.review}/>{item.original!==undefined&&item.edited!==undefined?<details><summary>Reading changes</summary><ReadingDifference original={item.original} edited={item.edited}/></details>:null}</li>)}
+        </ol></details>:null}
       </>}
     </div>
     {reviewOpen?<BoardWorkspaceDialog mode="assistance-source" onClose={()=>setReviewOpen(false)} api={api} equations={[]} graphs={[]} canEdit={false} canHighlight={false} gridEnabled={false} onGridChange={noop}

@@ -56,6 +56,8 @@ async def run_subprocess(command, payload: bytes, *, deadline: float, active):
                     return out
                 if out.get("status")=="checked" and set(out)=={"status","checked"} and isinstance(out["checked"],dict):
                     return out
+                if out.get("status")=="recheck_complete" and set(out)=={"status","version","review"} and isinstance(out["version"],str) and isinstance(out["review"],dict):
+                    return out
                 if (out.get("status")=="plot_complete" and set(out)=={"status","prepared","proposal","checked_claims"} and
                     isinstance(out["prepared"],dict) and isinstance(out["proposal"],dict) and
                     (out["checked_claims"] is None or isinstance(out["checked_claims"],list))):

@@ -1,17 +1,18 @@
-import { privateDraftRequest,privateInterpretRequest,privateVerifyRequest,privatePreviewRequest } from './client.ts'
-import type { DraftSnapshot, DraftRef, InterpretRequest, VerifyRequest, PreviewRequest, StatusRequest, CancelRequest } from './contracts.ts'
+import { privateDraftRequest,privateInterpretRequest,privateVerifyRequest,privatePreviewRequest,privateRecheckRequest } from './client.ts'
+import type { DraftSnapshot, DraftRef, InterpretRequest, VerifyRequest, PreviewRequest, RecheckRequest, StatusRequest, CancelRequest } from './contracts.ts'
 
-type Work=InterpretRequest|VerifyRequest|PreviewRequest
+type Work=InterpretRequest|VerifyRequest|PreviewRequest|RecheckRequest
 export interface WorkspaceTransport {
   interpret:(request:InterpretRequest)=>Promise<DraftSnapshot>
   verify:(request:VerifyRequest)=>Promise<DraftSnapshot>
   preview:(request:PreviewRequest)=>Promise<DraftSnapshot>
+  recheck?:(request:RecheckRequest)=>Promise<DraftSnapshot>
   draft:(request:StatusRequest|CancelRequest,signal?:AbortSignal)=>Promise<DraftSnapshot>
 }
 export function workspaceTransport(room:string):WorkspaceTransport {
   return {
     interpret:r=>privateInterpretRequest(room,r),verify:r=>privateVerifyRequest(room,r),
-    preview:r=>privatePreviewRequest(room,r),draft:(r,signal)=>privateDraftRequest(room,r,signal),
+    preview:r=>privatePreviewRequest(room,r),recheck:r=>privateRecheckRequest(room,r),draft:(r,signal)=>privateDraftRequest(room,r,signal),
   }
 }
 export const draftRef=(d:DraftSnapshot):DraftRef=>({request_id:d.request_id,job_id:d.job_id,input_revision:d.input_revision})
@@ -38,8 +39,14 @@ export class PrivateWorkspaceJobs {
   constructor(scope:string,currentSession:()=>boolean,transport:WorkspaceTransport,pause:(signal:AbortSignal)=>Promise<void>=wait){
     this.scope=scope;this.currentSession=currentSession;this.transport=transport;this.pause=pause
   }
-  retire() {
+  /** Advance an idle reviewed draft to its next explicit revision. Preserve
+   * the known previous private authority until the server atomically retires
+   * it at admission; ordinary edit/cancel/close still retires every ref. */
+  advance() {
     ++this.generation;this.running=null;this.poll.abort();this.poll=new AbortController()
+  }
+  retire() {
+    this.advance()
     for(const ref of this.refs.values())this.cancel(ref)
     this.refs.clear()
   }
@@ -58,13 +65,17 @@ export class PrivateWorkspaceJobs {
     let ref:DraftRef|null=null
     const matches=(snapshot:DraftSnapshot)=>snapshot.request_id===request.request_id&&snapshot.input_revision===request.input_revision&&
       snapshot.source_kind===request.source.kind&&snapshot.source_version===request.source.source_version&&snapshot.operation===request.operation&&
-      (!ref||snapshot.job_id===ref.job_id)
+      (!ref||snapshot.job_id===ref.job_id)&&
+      (request.kind!=='recheck'||snapshot.revision?.reason===request.reason&&
+        snapshot.revision.previous.request_id===request.target.request_id&&snapshot.revision.previous.job_id===request.target.job_id&&
+        snapshot.revision.previous.input_revision===request.target.input_revision)
     try{
       // Do not abort the first POST merely because the local editor closed:
       // the server may already have allocated a job. Its matched response is
       // the only safe retirement handle. Normal session changes still abort.
       let snapshot=request.kind==='interpret'?await this.transport.interpret(request):
-        request.kind==='verify'?await this.transport.verify(request):await this.transport.preview(request)
+        request.kind==='verify'?await this.transport.verify(request):request.kind==='preview'?await this.transport.preview(request):
+        await (this.transport.recheck?.(request)??Promise.reject(new Error('Private recheck unavailable.')))
       if(!matches(snapshot))throw new Error('Private draft response does not match the request.')
       ref=draftRef(snapshot)
       if(!active()){this.cancel(ref);return null}

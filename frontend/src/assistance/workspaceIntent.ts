@@ -2,7 +2,7 @@ import type { InterpretRequest, ProposedReading } from './contracts.ts'
 import type { PrivateCapabilities } from './client.ts'
 
 export type WorkspaceOperation=Exclude<InterpretRequest['operation'],'word_problem'>
-type DomainKind=ProposedReading['domain']['kind']
+type DomainKind=ProposedReading['domain']['kind']|'complex'
 export interface WorkspaceForm {
   text:string
   operation:WorkspaceOperation
@@ -26,7 +26,7 @@ export function availableOperations(c:PrivateCapabilities):WorkspaceOperation[]{
   return (Object.keys(operationLabels) as WorkspaceOperation[]).filter(o=>o==='create_graph'?c.plot:o==='solve_and_graph'?c.checked&&c.plot:c.checked)
 }
 export type IntentFields=Pick<InterpretRequest,'operation'|'variables'|'domain'|'assumptions'|'units'|'evaluation_point'>
-export function buildIntent(form:WorkspaceForm):IntentFields {
+export function buildIntent(form:WorkspaceForm,explicitComplexCorrection=false):IntentFields {
   const variables=form.variables.trim()?form.variables.split(',').map(v=>v.trim()):[]
   if(variables.length>3||new Set(variables).size!==variables.length||variables.some(v=>!/^[a-z][a-z0-9_]{0,15}$/.test(v)))throw new Error('Use up to three distinct variable names, separated by commas.')
   if(!form.text.trim()||Array.from(form.text).length>2000)throw new Error('Enter an expression or equation up to 2,000 characters.')
@@ -42,6 +42,9 @@ export function buildIntent(form:WorkspaceForm):IntentFields {
       domain={kind:'halfline',variable:variables[0],bound:form.bound,side:form.side,closed:form.closed};break
     case 'rectangle':domain={kind:'rectangle',first:interval(variables[0]??'',form.lower,form.upper,form.lowerClosed,form.upperClosed),
       second:interval(variables[1]??'',form.secondLower,form.secondUpper,form.secondLowerClosed,form.secondUpperClosed)};break
+    case 'complex':
+      if(!explicitComplexCorrection)throw new Error('Complex-domain calculation is not supported. A real solution set cannot certify complex roots.')
+      domain={kind:'unspecified'};break
     default:domain={kind:form.domain}
   }
   return {operation:form.operation,variables,domain,assumptions:[],

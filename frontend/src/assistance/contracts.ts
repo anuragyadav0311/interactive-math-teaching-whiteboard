@@ -139,6 +139,15 @@ function invariants(v:unknown):boolean {
   if(owned(v,'min')&&owned(v,'max')&&Number(v.max)<=Number(v.min))return false
   if(v.kind==='steps'&&!distinct(v.claim_ids as unknown[]))return false
   if(obj(v.evaluation_point)&&(v.operation!=='evaluate'||!Array.isArray(v.variables)||v.variables.length!==1||v.variables[0]!==v.evaluation_point.variable))return false
+  if(v.kind==='recheck'&&v.complex_requested===true&&(v.reason!=='reading'||(v.domain as RecordValue).kind!=='unspecified'))return false
+  if(obj(v.revision)&&obj(v.outcome)){
+    const review=v.revision,previous=review.previous as RecordValue,disposition=String(review.disposition),status=String(v.outcome.status)
+    if(Number(previous.input_revision)>=Number(v.input_revision)||previous.request_id===v.request_id)return false
+    if(disposition==='pending'&&!['pending','cancelled','stale'].includes(status)||['disagreement','ambiguous'].includes(disposition)&&['exact_checked','plot_only','numerical_estimate'].includes(status))return false
+    const details:Record<string,string[]>={pending:['awaiting_check'],unchanged:['reading_unchanged','agreed'],corrected:['reading_changed'],ambiguous:['complex_unsupported','no_independent_method','clarification','timeout','error'],disagreement:['contradiction']}
+    const methods:Record<string,string[]>={reading:['none','reading_comparison'],calculation:['none','polynomial_roots','polynomial_derivative','polynomial_identity'],graph:['none','native_graph']}
+    if(!details[disposition]?.includes(String(review.detail))||!methods[String(review.reason)]?.includes(String(review.method))||review.detail==='agreed'&&review.method==='none'||['reading_changed','reading_unchanged'].includes(String(review.detail))&&review.method!=='reading_comparison')return false
+  }
   if(v.status==='unresolved'&&(typeof v.reason!=='string'||!['undefined','domain_not_established','unsupported_set'].includes(v.reason)))return false
   if(v.kind==='critical_point'){
     if(v.classification==='endpoint'){

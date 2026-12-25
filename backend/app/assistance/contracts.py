@@ -345,6 +345,19 @@ class RecheckRequest(ComputeRequest):
     kind: Literal["recheck"]
     target: DraftRef
     reason: Literal["reading", "calculation", "graph"]
+    # Canonical v1 requests that predate S7 must round-trip without these
+    # optional defaults. Explicit absent/null/false have identical semantics
+    # and fingerprints; nondefault values remain exact data.
+    teacher_comment: ShortText | None = Field(default=None,exclude_if=lambda value:value is None)
+    # Explicit unsupported-domain intent, never a new complex solver or a
+    # change to the original real-only domain contract.
+    complex_requested: bool = Field(default=False,exclude_if=lambda value:value is False)
+
+    @model_validator(mode="after")
+    def _complex_intent(self):
+        if self.complex_requested and (self.reason!="reading" or self.domain.kind!="unspecified"):
+            raise ValueError("Complex request must be a reading correction.")
+        return self
 
 
 class LookupRequest(PrivateRequest):
@@ -749,6 +762,34 @@ class TrustedProvenance(StrictModel):
     output_tokens: Annotated[int, Field(ge=0, le=1_000_000)] | None = None
 
 
+class RevisionReview(StrictModel):
+    previous: DraftRef
+    reason: Literal["reading", "calculation", "graph"]
+    disposition: Literal["pending", "unchanged", "corrected", "ambiguous", "disagreement"]
+    method: Literal["reading_comparison", "polynomial_roots", "polynomial_derivative", "polynomial_identity", "native_graph", "none"]
+    detail: Literal["awaiting_check", "reading_changed", "reading_unchanged", "complex_unsupported", "no_independent_method", "agreed", "contradiction", "clarification", "timeout", "error"]
+    teacher_comment: ShortText | None = None
+    provider_attempts: Literal[0] = 0
+    actual_paid_cost: Literal[0] = 0
+
+    @field_validator("provider_attempts", "actual_paid_cost", mode="before")
+    @classmethod
+    def _no_provider(cls,value):
+        if type(value) is not int or value!=0:raise ValueError("Recheck has no provider usage.")
+        return value
+
+    @model_validator(mode="after")
+    def _consistent(self):
+        allowed={"pending":{"awaiting_check"},"unchanged":{"reading_unchanged","agreed"},
+                 "corrected":{"reading_changed"},"ambiguous":{"complex_unsupported","no_independent_method","clarification","timeout","error"},
+                 "disagreement":{"contradiction"}}
+        if self.detail not in allowed[self.disposition]:raise ValueError("Invalid revision outcome.")
+        if self.reason=="reading" and self.method not in ("none","reading_comparison") or self.reason=="graph" and self.method not in ("none","native_graph") or self.reason=="calculation" and self.method not in ("none","polynomial_roots","polynomial_derivative","polynomial_identity"):
+            raise ValueError("Revision method does not match its reason.")
+        if self.detail=="agreed" and self.method=="none" or self.detail in ("reading_changed","reading_unchanged") and self.method!="reading_comparison":raise ValueError("Independent evidence is missing.")
+        return self
+
+
 class DraftSnapshot(DraftRef):
     schema_version: Annotated[int, Field(ge=1, le=1)]
     source_kind: SourceKind
@@ -758,11 +799,17 @@ class DraftSnapshot(DraftRef):
     expires_at: AwareDatetime
     provenance: TrustedProvenance | None = None
     outcome: Outcome
+    revision: RevisionReview | None = None
 
     @model_validator(mode="after")
     def _expiry_window(self):
         if self.outcome.status=="language_review" and (self.operation!="word_problem" or self.source_kind!="typed"):
             raise ValueError("Language proposal does not belong to this draft.")
+        if self.revision is not None:
+            if self.revision.previous.input_revision>=self.input_revision or self.revision.previous.request_id==self.request_id:
+                raise ValueError("Revision must follow a distinct earlier draft.")
+            if self.revision.disposition=="pending" and self.outcome.status not in ("pending","cancelled","stale") or self.revision.disposition in ("disagreement","ambiguous") and self.outcome.status in ("exact_checked","plot_only","numerical_estimate"):
+                raise ValueError("Invalid revision authority.")
         if not 0 < (self.expires_at-self.created_at).total_seconds() <= 900:
             raise ValueError("Invalid private expiry window.")
         return self

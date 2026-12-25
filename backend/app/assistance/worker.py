@@ -32,22 +32,39 @@ def main():
         action=payload.pop("action","prepare")
         units=payload.pop("units",[])
         choice=payload.pop("choice",None)
-        if (action not in ("prepare","check","plot") or not isinstance(units,list) or len(units)>3 or
-            action=="plot" and choice not in ("residual","two_curves") or action!="plot" and choice is not None):
+        if (action not in ("prepare","check","plot","recheck_calculation","recheck_graph") or not isinstance(units,list) or len(units)>3 or
+            action in ("plot","recheck_graph") and choice not in ("residual","two_curves") or action not in ("plot","recheck_graph") and choice is not None):
             return 2
         try:
             problem=prepare_exact(**payload)
             if action=="prepare":
                 result={"status":"prepared","prepared":construct(problem)}
-            elif action=="plot":
+            elif action=="recheck_calculation":
+                from app.assistance.recheck import independent_calculation, RECHECK_VERSION
+                from app.assistance.checker import CHECKER_VERSION
+                review=independent_calculation(problem,units)
+                if review["verdict"]=="confirmed":
+                    review["checked"]={**{k:v for k,v in review["checked"].items() if k!="status"},
+                      "original":problem.original,"operation":problem.operation,"variables":list(problem.variables),
+                      "domain":problem.domain,"evaluation_point":problem.evaluation_point,"units":units,
+                      "grammar_version":GRAMMAR_VERSION,"engine_version":ENGINE_VERSION,"checker_version":CHECKER_VERSION}
+                result={"status":"recheck_complete","version":RECHECK_VERSION,"review":review}
+            elif action in ("plot","recheck_graph"):
                 from app.assistance.checker import check, CHECKER_VERSION
                 from app.assistance.plot import build_plot, PLOT_VERSION
                 checked=None if problem.operation=="create_graph" else check(problem,units=units)
                 proposal=build_plot(problem,choice=choice,units=units,checked=checked)
+                if action=="recheck_graph":
+                    from app.assistance.recheck import independent_graph, RECHECK_VERSION
+                    from app.assistance.plot import PlotError
+                    try:independent_graph(problem,proposal)
+                    except (PlotError,ExactInputError,ValueError,KeyError,OverflowError):
+                        proposal={"status":"no_suitable_graph","reason":"conflicting_checks"}
                 result={"status":"plot_complete","prepared":{"original":problem.original,"operation":problem.operation,
                     "variables":list(problem.variables),"domain":problem.domain,"evaluation_point":problem.evaluation_point,
                     "units":units,"grammar_version":GRAMMAR_VERSION,"engine_version":ENGINE_VERSION,
-                    "checker_version":CHECKER_VERSION,"plot_version":PLOT_VERSION,"choice":choice},
+                    "checker_version":CHECKER_VERSION,"plot_version":PLOT_VERSION,"choice":choice,
+                    **({"recheck_version":RECHECK_VERSION} if action=="recheck_graph" else {})},
                     "proposal":proposal,"checked_claims":None if checked is None or checked["status"]!="checked" else checked["claims"]}
             else:
                 from app.assistance.checker import check, CHECKER_VERSION

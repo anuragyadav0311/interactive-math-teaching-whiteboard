@@ -27,6 +27,7 @@ _SOURCE_PATHS=(
     "app/assistance/isolation.py", "app/assistance/worker.py",
     "app/assistance/exact.py", "app/assistance/symbolic.py",
     "app/assistance/rational.py", "app/assistance/checker.py", "app/assistance/plot.py",
+    "app/assistance/recheck.py",
     "app/graphs/__init__.py", "app/graphs/parser.py", "app/graphs/grammar.py",
     "app/core/__init__.py", "app/core/limits.py",
     "app/graphs/schemas.py", "app/graphs/validate.py",

@@ -23,7 +23,7 @@ from app.assistance.access import authorize_live_owner
 from app.assistance.contracts import (
     MAX_BODY_BYTES, DraftSnapshot, parse_request, ReadingReady, Clarification,
     Failure, ProposedReading, TrustedProvenance, InterpretRequest, VerifyRequest, PreviewRequest, ExactChecked,
-    PlotOnly, NoSuitableGraph,
+    PlotOnly, NoSuitableGraph, RecheckRequest, CheckReceipt,
 )
 from app.assistance.executor import QueueFull
 from app.assistance.flags import load_assistance_flags
@@ -31,6 +31,7 @@ from app.assistance.exact import GRAMMAR_VERSION
 from app.assistance.symbolic import ENGINE_VERSION
 from app.assistance.checker import CHECKER_VERSION, FRAC, SYMPY
 from app.assistance.plot import PLOT_VERSION, backend_spec
+from app.assistance.recheck import RECHECK_VERSION
 from app.graphs.validate import validate_graph_spec
 from app.graph3d.validate import validate_scene_spec
 from app.core import limits
@@ -180,7 +181,7 @@ def _checked_outcome(payload,data):
                                         "steps":linked,"receipts":receipts,"plot":None})
 
 
-def _finish_plot(scope,target,room_id,credential,payload,result,started,expected_claims):
+def _plot_result(payload,result,started,expected_claims):
     reading=payload.confirmed_reading
     provenance=None
     outcome=Failure(status="timeout" if result.get("status")=="timeout" else "error",reading=reading)
@@ -219,12 +220,17 @@ def _finish_plot(scope,target,room_id,credential,payload,result,started,expected
                 elapsed_ms=int((time.monotonic()-started)*1000))
         except (ValueError,TypeError,KeyError,ValidationError):
             outcome=Failure(status="conflicting_checks",reason="conflicting_checks",reading=reading)
+    return outcome,provenance
+
+
+def _finish_plot(scope,target,room_id,credential,payload,result,started,expected_claims):
+    outcome,provenance=_plot_result(payload,result,started,expected_claims)
     def authorize():
         return PrivateScope.from_access(_auth(room_id,credential),payload.tab_scope)
     return assistance_store.finish(scope,target,outcome,authorize,provenance=provenance)
 
 
-def _finish_exact(scope,target,room_id,credential,payload,result,started):
+def _exact_result(payload,result,started):
     # S2 preparation and S3 verification are different explicit operations.
     status=result.get("status")
     provenance=None
@@ -262,6 +268,11 @@ def _finish_exact(scope,target,room_id,credential,payload,result,started):
             outcome=Failure(status="unsupported",reading=reading,reason=reason if reason in ("unsupported_family","resource_limit") else None)
     else:
         outcome=Failure(status="timeout" if status=="timeout" else "error",reading=reading)
+    return outcome,provenance
+
+
+def _finish_exact(scope,target,room_id,credential,payload,result,started):
+    outcome,provenance=_exact_result(payload,result,started)
     def authorize():
         return PrivateScope.from_access(_auth(room_id,credential),payload.tab_scope)
     return assistance_store.finish(scope,target,outcome,authorize,provenance=provenance)
@@ -320,6 +331,126 @@ async def _exact_route(request,room_id,credential,original,payload):
     except BaseException:
         assistance_store.abandon_pending(scope,target)
         raise
+    return snapshot
+
+
+
+def _claims(outcome):
+    return [c.model_dump(mode="json",exclude={"claim_id","units"},exclude_none=True) for c in outcome.claims]
+
+
+def _finish_recheck(scope,target,room_id,credential,payload,result,started,context):
+    # Previous result was captured in the same bounded store critical section
+    # as retirement. Never accept a client's claim, plot or model opinion.
+    reading=_prepared_reading(payload)
+    base=payload.model_dump(mode="python",exclude={"target","reason","teacher_comment","complex_requested"})
+    previous=context.previous.outcome
+    disposition,method,detail="ambiguous","none","error"
+    outcome=Failure(status="error",reading=reading)
+    provenance=None
+    if payload.reason=="reading":
+        if payload.complex_requested:
+            outcome=Failure(status="unsupported",reason="unsupported_family",reading=reading)
+            detail="complex_unsupported"
+        else:
+            typed=InterpretRequest.model_validate({**base,"kind":"interpret"})
+            outcome,provenance=_exact_result(typed,result,started)
+            if outcome.status=="reading_ready":
+                disposition="corrected" if context.reading_changed else "unchanged"
+                method="reading_comparison";detail="reading_changed" if context.reading_changed else "reading_unchanged"
+            elif outcome.status=="timeout":detail="timeout"
+            elif outcome.status in ("unsupported","clarification_needed"):detail="clarification"
+    elif payload.reason=="calculation":
+        if result.get("status")=="timeout":outcome=Failure(status="timeout",reading=reading);detail="timeout"
+        elif result.get("status") in ("unsupported","unresolved","clarification_needed"):
+            outcome=Failure(status="unresolved",reason="unsupported_set",reading=reading);detail="no_independent_method"
+        elif result.get("status")=="recheck_complete" and result.get("version")==RECHECK_VERSION:
+            try:
+                review=result["review"]
+                if review["verdict"]=="unconfirmed":
+                    outcome=Failure(status="unresolved",reason="unsupported_set",reading=reading);detail="no_independent_method"
+                elif review["verdict"]=="disagreement":raise ValueError("Conflicting independent calculation.")
+                elif review["verdict"]=="confirmed":
+                    independent=review["method"]
+                    expected_method={"solve":"polynomial_roots","solve_and_graph":"polynomial_roots","differentiate":"polynomial_derivative","simplify":"polynomial_identity","evaluate":"polynomial_identity"}.get(payload.operation)
+                    if independent!=expected_method or expected_method is None:raise ValueError("Missing independent evidence.")
+                    typed=VerifyRequest.model_validate({**base,"kind":"verify","target":payload.target,"confirmed_reading":reading})
+                    revised=_checked_outcome(typed,review["checked"])
+                    if previous.status!="exact_checked":
+                        outcome=Failure(status="unresolved",reason="unsupported_set",reading=reading);detail="no_independent_method"
+                    else:
+                        if revised.status!="exact_checked" or revised.reading!=previous.reading or _claims(revised)!=_claims(previous):raise ValueError("Contradictory checked claims.")
+                        extra=[CheckReceipt(check_id=uuid4().hex,claim_id=c.claim_id,check_type=c.check_type,engine_version=RECHECK_VERSION+"/"+independent) for c in revised.claims]
+                        outcome=ExactChecked.model_validate({**revised.model_dump(),"receipts":[*revised.receipts,*extra]})
+                        disposition,method,detail="unchanged",independent,"agreed"
+                else:raise ValueError("Invalid independent evidence.")
+            except (ValueError,TypeError,KeyError,ValidationError):
+                outcome=Failure(status="conflicting_checks",reason="conflicting_checks",reading=reading)
+                disposition,method,detail="disagreement","none","contradiction"
+        elif result.get("status")=="conflicting_checks":
+            outcome=Failure(status="conflicting_checks",reason="conflicting_checks",reading=reading);disposition,detail="disagreement","contradiction"
+    else:
+        try:
+            if context.graph_authority is None or context.graph_choice is None or previous.status!="plot_only":raise ValueError("Missing graph lineage.")
+            authority=context.graph_authority.outcome
+            typed=PreviewRequest.model_validate({**base,"kind":"preview","target":context.graph_authority.target(),"confirmed_reading":reading,"choice":context.graph_choice})
+            expected=_claims(authority) if authority.status=="exact_checked" else None
+            if result.get("status")=="plot_complete" and result["prepared"].get("recheck_version")!=RECHECK_VERSION:raise ValueError("Missing independent graph evidence.")
+            outcome,provenance=_plot_result(typed,result,started,expected)
+            if outcome.status=="plot_only":
+                if outcome.reading!=previous.reading or outcome.plot!=previous.plot:raise ValueError("Contradictory graph bounds or geometry.")
+                receipt=CheckReceipt(check_id=uuid4().hex,claim_id=None,check_type="plot_validation",engine_version=RECHECK_VERSION+"/native-graph")
+                outcome=PlotOnly.model_validate({**outcome.model_dump(),"receipts":[*outcome.receipts,receipt]})
+                disposition,method,detail="unchanged","native_graph","agreed"
+            elif outcome.status=="conflicting_checks" or outcome.status=="no_suitable_graph" and outcome.reason in ("conflicting_checks","native_validation"):
+                raise ValueError("Conflicting graph evidence.")
+            elif outcome.status=="timeout":detail="timeout"
+            elif outcome.status=="no_suitable_graph":detail="no_independent_method"
+        except (ValueError,TypeError,KeyError,ValidationError):
+            outcome=Failure(status="conflicting_checks",reason="conflicting_checks",reading=reading)
+            disposition,method,detail="disagreement","none","contradiction"
+    if disposition=="unchanged" and method not in ("reading_comparison","none"):
+        provenance=TrustedProvenance(grammar_version=GRAMMAR_VERSION,engine_version=RECHECK_VERSION,elapsed_ms=int((time.monotonic()-started)*1000))
+    def authorize():return PrivateScope.from_access(_auth(room_id,credential),payload.tab_scope)
+    return assistance_store.finish(scope,target,outcome,authorize,provenance=provenance,revision_result=(disposition,method,detail))
+
+
+async def _recheck_route(request,room_id,credential,original,payload):
+    # Independent opt-in flag; no live language model or arbitrary source.
+    def access():
+        fresh=_auth(room_id,credential)
+        if fresh!=original:raise AssistanceError(403,"ASSISTANCE_AUTHORITY_CHANGED","Private access changed.")
+        flags=load_assistance_flags()
+        if not flags.recheck or not isinstance(payload,RecheckRequest) or payload.source.kind!="typed" or payload.operation=="word_problem" or payload.reason=="calculation" and not flags.checked or payload.reason=="graph" and (not flags.plot or payload.operation!="create_graph" and not flags.checked):raise unavailable()
+        if payload.source.origin not in ("synthetic","teacher_authored"):raise AssistanceError(403,"ASSISTANCE_SOURCE_DISALLOWED","This source is not approved for private interpretation.")
+        return PrivateScope.from_access(fresh,payload.tab_scope)
+    scope=await run_in_threadpool(access)
+    executor=request.app.state.symbolic_executor
+    contexts=[];graph=payload.reason=="graph";calculation=payload.reason=="calculation"
+    immediate=payload.complex_requested or bool(payload.assumptions)
+    snapshot,created=assistance_store.begin(scope,payload,uses_exact=True,uses_checked=calculation or graph and payload.operation!="create_graph",uses_plot=graph,
+                       admission_allowed=None if immediate else executor.available,recheck_context=contexts)
+    if not created:return snapshot
+    context=contexts[0];target=snapshot.target();started=time.monotonic()
+    raw={"text":payload.source.text,"operation":payload.operation,"variables":payload.variables,
+         "action":"recheck_graph" if graph else "recheck_calculation" if calculation else "prepare",
+         "units":[u.model_dump(mode="json") for u in payload.units],
+         "evaluation_point":None if payload.evaluation_point is None else payload.evaluation_point.model_dump(mode="json"),
+         "domain":payload.domain.model_dump(mode="json"),"plot_cap":min(512,limits.GRAPH_MAX_EXPRESSION_CHARS),
+         "plot_literal":min(10**12,math.floor(limits.GRAPH_MAX_NUMERIC_LITERAL)) if math.isfinite(limits.GRAPH_MAX_NUMERIC_LITERAL) else 0}
+    if graph:raw["choice"]=context.graph_choice
+    async def complete(result):
+        try:await run_in_threadpool(_finish_recheck,scope,target,room_id,credential,payload,result,started,context)
+        except Exception:assistance_store.abandon_pending(scope,target)
+    try:
+        if immediate:
+            await complete({"status":"unsupported","reason":"ASSUMPTIONS_REQUIRED"})
+            return assistance_store.status(scope,target)
+        executor.submit(raw,lambda:assistance_store.is_pending(scope,target),complete)
+    except QueueFull:
+        assistance_store.abandon_pending(scope,target);raise busy() from None
+    except BaseException:
+        assistance_store.abandon_pending(scope,target);raise
     return snapshot
 
 
@@ -394,11 +525,13 @@ def _route(action):
             payload = parse_request(raw, action)
             if action=="interpret" and payload.operation=="word_problem":
                 snapshot=await _fixture_language_route(request,room_id,credential,original,payload)
+            elif action=="recheck":
+                snapshot=await _recheck_route(request,room_id,credential,original,payload)
             elif action in ("interpret","verify","preview"):
                 snapshot=await _exact_route(request,room_id,credential,original,payload)
             else:
                 snapshot = await run_in_threadpool(_perform, action, room_id, credential, original, payload)
-            return JSONResponse(snapshot.model_dump(mode="json"), headers=_PRIVATE_HEADERS)
+            return JSONResponse(snapshot.model_dump(mode="json",exclude={"revision"} if snapshot.revision is None else None), headers=_PRIVATE_HEADERS)
         except AssistanceError as error:
             return _error(error.status,error.code,error.message)
         except HTTPException as error:
@@ -435,7 +568,7 @@ async def assistance_capabilities(room_id: str, request: Request,
             raise AssistanceError(422, "ASSISTANCE_INVALID_REQUEST", "Capability discovery does not accept parameters.")
         return JSONResponse({"schema_version": 1, "exact": flags.exact,
                              "checked": flags.checked, "plot": flags.plot,
-                             "language": False}, headers=_PRIVATE_HEADERS)
+                             "language": False,**({"recheck":True} if flags.recheck else {})}, headers=_PRIVATE_HEADERS)
     except AssistanceError as error:
         return _error(error.status, error.code, error.message)
     except HTTPException as error:

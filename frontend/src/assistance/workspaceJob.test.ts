@@ -48,3 +48,19 @@ it('rejects stale source, mismatched, expired and wrong operation status',async(
   transport.interpret.mockResolvedValueOnce({...ready,expires_at:new Date(Date.now()-100).toISOString()})
   await expect(jobs.run(request,()=>true)).rejects.toThrow('expired')
 })
+it('late original recheck response cannot replace a newer request or cancel its authority',async()=>{
+  const prior={request_id:ready.request_id,job_id:ready.job_id,input_revision:1}
+  const req={...request,kind:'recheck' as const,request_id:'synthetic_recheck_1',input_revision:2,target:prior,reason:'calculation' as const}
+  const oldSnap:DraftSnapshot={...ready,request_id:req.request_id,input_revision:2,job_id:'synthetic_recheck_job1',revision:{previous:prior,reason:'calculation',disposition:'ambiguous',method:'none',detail:'no_independent_method'},outcome:{status:'unresolved',reason:'unsupported_set'}}
+  let release!:(r:DraftSnapshot)=>void
+  const transport={...fake(),recheck:vi.fn(()=>new Promise<DraftSnapshot>(r=>{release=r}))}
+  const jobs=new PrivateWorkspaceJobs(request.tab_scope,()=>true,transport as WorkspaceTransport)
+  const old=jobs.run(req,()=>true)
+  jobs.retire()
+  const newer={...request,request_id:'synthetic_request_3',input_revision:3,source:{...request.source,source_version:3}}
+  transport.interpret.mockResolvedValueOnce({...ready,request_id:newer.request_id,input_revision:3,source_version:3,job_id:'synthetic_job_3'})
+  expect(await jobs.run(newer,()=>true)).toMatchObject({job_id:'synthetic_job_3'})
+  release(oldSnap);expect(await old).toBeNull()
+  expect(transport.draft).toHaveBeenCalledWith(expect.objectContaining({kind:'cancel',job_id:oldSnap.job_id}),undefined)
+  expect(transport.draft).not.toHaveBeenCalledWith(expect.objectContaining({kind:'cancel',job_id:'synthetic_job_3'}),undefined)
+})
