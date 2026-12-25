@@ -352,16 +352,27 @@ async def _fixture_language_route(request,room_id,credential,original,payload):
     if not created:return snapshot
     target=snapshot.target()
     started=time.monotonic()
+    def active():
+        # A replaced server runtime must retire its old private draft. Never
+        # send it to another model or deliver a late result under the new one.
+        if getattr(request.app.state,"assistance_fixture_executor",None) is not executor or not executor.model_binding_current():
+            assistance_store.abandon_pending(scope,target)
+            return False
+        return assistance_store.is_pending(scope,target)
+
     async def complete(outcome):
-        def authorize():return PrivateScope.from_access(_auth(room_id,credential),payload.tab_scope)
+        if not active():return
+        def authorize():
+            if getattr(request.app.state,"assistance_fixture_executor",None) is not executor or not executor.model_binding_current():return None
+            return PrivateScope.from_access(_auth(room_id,credential),payload.tab_scope)
         try:
             # Store completion performs a fresh real owner/admission/lifecycle
             # check and never retains the bearer in a job record. No room or
             # source data ever reaches a normal board mutation or WS.
             await run_in_threadpool(lambda:assistance_store.finish(scope,target,outcome,authorize,
-                provenance=TrustedProvenance(engine_version="fixture-language-s5-v1",elapsed_ms=int((time.monotonic()-started)*1000))))
+                provenance=TrustedProvenance(engine_version="fixture-language-s5-v1",model_revision=executor.provenance_revision,elapsed_ms=int((time.monotonic()-started)*1000))))
         except Exception:assistance_store.abandon_pending(scope,target)
-    try:executor.submit(scope.access.user_id,scope.access.room_id,source,lambda:assistance_store.is_pending(scope,target),complete)
+    try:executor.submit(scope.access.user_id,scope.access.room_id,source,active,complete)
     except AdmissionDenied as error:
         assistance_store.abandon_pending(scope,target)
         if error.reason=="circuit":raise AssistanceError(503,"ASSISTANCE_UNAVAILABLE","Fixture interpretation is temporarily unavailable.") from None

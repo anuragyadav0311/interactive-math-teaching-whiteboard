@@ -11,12 +11,14 @@ from collections import deque
 from dataclasses import dataclass,field
 from datetime import datetime,timezone
 import math
-from typing import Callable
+from typing import Callable, Mapping
 import time
 
 from app.assistance.contracts import MAX_RESULT_BYTES
 from app.assistance.language import (LanguageAdapter,LanguageInput,ProposalPacket,Usage,
     fixture_review,manual_review,validate_proposal)
+from app.assistance.language_models import (BoundSyntheticLanguageAdapter, LanguageModelSelection,
+    SyntheticLanguageTransport, bind_synthetic_transport)
 
 MAX_ACTIVE=2
 MAX_NEW_PER_MINUTE=10
@@ -151,10 +153,41 @@ class FixtureLanguageExecutor:
     the private request is retired/timeout, no late result or hidden new call.
     """
     def __init__(self,adapter:LanguageAdapter,policy:FixtureBudgetPolicy,*,clock=time.monotonic,day=lambda:datetime.now(timezone.utc).date()):
-        if adapter.revision not in PINNED_FIXTURE_REVISIONS:raise ValueError('Unapproved offline fixture revision.')
-        self.adapter=adapter;self.revision=adapter.revision;self.policy=policy;self.clock=clock;self._budget=_Budget(policy,day);self._circuit=_Circuit(policy,clock)
+        # Existing fixed fixture teaching tests stay deterministic. Arbitrary
+        # synthetic model labels must instead arrive through the exact
+        # configured registry binding, never by a raw adapter revision string.
+        if type(adapter) is not BoundSyntheticLanguageAdapter and adapter.revision not in PINNED_FIXTURE_REVISIONS:raise ValueError('Unapproved offline fixture revision.')
+        self._bound_adapter=adapter;self._revision=adapter.revision;self.policy=policy;self.clock=clock;self._budget=_Budget(policy,day);self._circuit=_Circuit(policy,clock)
         self._jobs:dict[tuple[str,str],_Job]={};self._rate:dict[str,deque]={};self._closed=False
         self.attempts=0;self.charged_units=0
+
+    @classmethod
+    def for_synthetic_selection(cls, selection: LanguageModelSelection,
+                                transports: Mapping[str,SyntheticLanguageTransport],
+                                policy: FixtureBudgetPolicy, **kwargs):
+        # Explicit trusted synthetic injection only. Startup never calls this
+        # method or loads a registry/config; flags alone cannot activate it.
+        return cls(bind_synthetic_transport(selection,transports),policy,**kwargs)
+
+    @property
+    def provenance_revision(self):
+        if type(self._bound_adapter) is BoundSyntheticLanguageAdapter:
+            return self._bound_adapter.provenance_revision
+        return None
+
+    @property
+    def revision(self):
+        return self._revision
+
+    def _binding_valid(self):
+        try:
+            return self._bound_adapter.revision==self.revision and (
+                type(self._bound_adapter) is BoundSyntheticLanguageAdapter or self.revision in PINNED_FIXTURE_REVISIONS)
+        except Exception:
+            return False
+
+    def model_binding_current(self):
+        return not self._closed and self._binding_valid()
 
     @property
     def count(self):return len(self._jobs)
@@ -165,7 +198,7 @@ class FixtureLanguageExecutor:
     @property
     def daily_spent(self):self._budget.refresh();return self._budget.spent
 
-    def available(self):return not self._closed and len(self._jobs)<MAX_ACTIVE
+    def available(self):return self.model_binding_current() and len(self._jobs)<MAX_ACTIVE
 
     def _reserve(self,job):
         ticket=self._circuit.acquire()
@@ -190,15 +223,16 @@ class FixtureLanguageExecutor:
         return now
 
     def submit(self,owner:str,room:str,source:LanguageInput,active:Callable[[],bool],complete):
-        if self.adapter.revision!=self.revision or self.revision not in PINNED_FIXTURE_REVISIONS:raise AdmissionDenied('circuit')
+        if not self._binding_valid():raise AdmissionDenied('circuit')
         if not self.available() or (owner,room) in self._jobs:raise AdmissionDenied('busy')
         now=self._prune_rate();entries=self._rate.get(owner)
         if entries is not None and len(entries)>=MAX_NEW_PER_MINUTE or entries is None and len(self._rate)>=MAX_RATE_OWNERS:raise AdmissionDenied('rate')
         # Detached strict input. Never forward internal IDs or scope.
         source=LanguageInput.model_validate(source.model_dump(mode='python'))
-        try:estimate=self.adapter.estimate_input_tokens(source.model_copy(deep=True))
+        try:estimate=self._bound_adapter.estimate_input_tokens(source.model_copy(deep=True))
         except Exception:raise AdmissionDenied("input") from None
         if type(estimate) is not int or not 0<estimate<=self.policy.max_input_tokens:raise AdmissionDenied("input")
+        if not self._binding_valid():raise AdmissionDenied("circuit")
         loop=asyncio.get_running_loop();job=_Job((owner,room),loop.time()+self.policy.deadline_seconds,estimate)
         self._reserve(job)
         self._jobs[job.key]=job;self._rate.setdefault(owner,deque()).append(now)
@@ -217,7 +251,7 @@ class FixtureLanguageExecutor:
     async def _wait_child(self,job,active,*,cancel_child=True):
         loop=asyncio.get_running_loop()
         while True:
-            if not active() or self._closed:
+            if not active() or not self.model_binding_current():
                 if cancel_child:job.child.cancel()
                 return 'cancelled'
             remaining=job.deadline-loop.time()
@@ -226,16 +260,16 @@ class FixtureLanguageExecutor:
                 return 'timeout'
             done,_=await asyncio.wait({job.child},timeout=min(POLL,remaining))
             if done:
-                if not active() or self._closed:return 'cancelled'
+                if not active() or not self.model_binding_current():return 'cancelled'
                 return 'timeout' if loop.time()>=job.deadline else 'done'
 
     async def _delay(self,job,active,seconds):
         loop=asyncio.get_running_loop();until=loop.time()+seconds
         if until>=job.deadline:return 'timeout'
         while loop.time()<until:
-            if not active() or self._closed:return 'cancelled'
+            if not active() or not self.model_binding_current():return 'cancelled'
             await asyncio.sleep(min(POLL,max(0,until-loop.time())))
-        return 'done' if active() and not self._closed else 'cancelled'
+        return 'done' if active() and self.model_binding_current() else 'cancelled'
 
     def _manual(self,job,source,disposition):
         return manual_review(source,disposition,job.usage,attempts=job.attempts,charged_units=job.charged,unmetered_attempts=job.unknown)
@@ -244,7 +278,7 @@ class FixtureLanguageExecutor:
         loop=asyncio.get_running_loop();result=None
         try:
             for attempt in range(2):
-                if not active() or self._closed:
+                if not active() or self._closed or not self._binding_valid():
                     if job.reservation is not None:self._settle(job,None,'not_started',not_started=True)
                     return
                 if loop.time()>=job.deadline:
@@ -256,7 +290,7 @@ class FixtureLanguageExecutor:
                         result=self._manual(job,source,'budget_exhausted' if e.reason=='budget' else 'provider_failure');break
                 job.attempts+=1;self.attempts+=1
                 job.child_is_validation=False
-                job.child=loop.create_task(self.adapter.interpret(source.model_copy(deep=True)))
+                job.child=loop.create_task(self._bound_adapter.interpret(source.model_copy(deep=True)))
                 job.child.add_done_callback(lambda t:self._done(job,t))
                 status=await self._wait_child(job,active)
                 if status!='done':
@@ -305,7 +339,7 @@ class FixtureLanguageExecutor:
             if job.child is not None and not job.child.done() and not job.child_is_validation:job.child.cancel()
             if job.reservation is not None:self._settle(job,None,'failure' if job.attempts else 'not_started',not_started=not job.attempts)
             result=self._manual(job,source,'provider_failure')
-        if result is not None and active() and not self._closed:
+        if result is not None and active() and not self._closed and self._binding_valid():
             if loop.time()>=job.deadline and result.disposition!='timeout':result=self._manual(job,source,'timeout')
             # Completion is attempted ONCE. A failing private commit callback
             # must not trigger a second completion or a provider retry.

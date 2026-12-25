@@ -19,3 +19,70 @@ The product's hosted provider/model, real credentials, actual paid inference, bu
 Original S5 requires one real hosted adapter behind explicit server-side configuration, optional local/open-weight endpoint adapter sharing schema and offline contracts, candidate comparison with identical synthetic inputs, separate honest unrun live evaluation reporting. Neither adapter is implemented/configured/selected here. No current provider availability, costs, licensing, privacy, retention or SDK claims. Provider/model, credentials, budget, actual API calls and real data policy require owner's explicit selection/authorization before work; no client SDK or hidden inference in board paths. Do not mark entire S5 accepted/S6 started from this offline foundation. The existing S4 Linux-native acceptance obligation stays open independently.
 
 Synthetic verification uses `backend/tests/test_assistance_s5_fixture.py`, strict shared `backend/tests/fixtures/assistance-s5-language-fixtures.json` and `frontend/src/assistance/languageFixture.test.ts`. Test-only in-process injection allows real TestClient HTTP, actual ticket-based WebSocket peer/cursor, durable disposable lesson, logs, pending cancellation, expired/retired authority and normal typed route bypass checks without external inference or provider credentials.
+
+## Owner decision: defer actual model/provider; neutral selection contract
+
+Following the offline fixture foundation and provider comparison, the owner
+explicitly asked to keep model/provider selection API-based and decide the
+actual provider and model later. The revised local S5 engineering scope
+therefore supplies a **provider-neutral server-only selection/transport
+boundary**, not a hosted or local model implementation. Actual providers,
+model download/benchmark, credentials, real prices/global durable spending
+ledger, production configuration/availability, endpoint transport and
+student/classroom data policy are owner-deferred. Do not silently substitute
+one provider, trigger a fallback or claim original S5 real-adapter/live
+benchmark acceptance. Native Linux S4 runtime remains OPEN independently.
+
+* `language_models.LanguageModelIdentity` is the immutable exact triple
+  `transport_id, model_id, revision`; bounded opaque labels (no URL, wildcard,
+  traversals, or known moving revision aliases). A label asserts configuration
+  identity only; future real adapter must establish actual immutable vendor
+  revision or artifact digest. A server-owned `LanguageModelSelection` defaults
+  disabled, selected=None, allowlist empty; explicit selected triple must match
+  a frozen exact allowlist entry, not merely the model name or transport.
+  Bounded strict `parse_language_selection` rejects unknown fields (including
+  URL/credentials), duplicate keys, oversized/invalid JSON and unsafe values
+  with a neutral message, never prints the supplied document. It does not
+  read environment or files. There are no real provider/model defaults,
+  client selectors, API-key fields, dynamic imports or generic endpoint.
+* `SyntheticLanguageTransport` receives only approved immutable selection
+  and detached existing `LanguageInput` (selected problem and explicitly
+  approved assumptions). Bounded registry injected by trusted server-side
+  test code; `bind_synthetic_transport` requires exact authorization and
+  known transport, snapshots the chosen instance, cannot instantiate by
+  unapproved identity alone, never discovers endpoints or auto-switches.
+  Two arbitrary synthetic transport/model IDs prove the contract is
+  configurable, not hardwired to a vendor; even a retry uses the same
+  selected binding. No transport implementation has any external network,
+  credentials, tool authority or model access. Existing fixed demo fixtures
+  remain reproducible and may use only their explicitly pinned fixture
+  revisions; arbitrary labels pass through the selected registry.
+* `FixtureLanguageExecutor.for_synthetic_selection` binds once at explicit
+  test initialization; existing admission, token-estimation, bounded
+  budget, two-instance slots, one teacher-room active, per-minute limit,
+  deadline/cancel/breaker and semantic validators remain identical. Selected
+  identity appears only as a labelled deterministic synthetic fingerprint
+  in teacher-private provenance, not a real model receipt and not raw
+  server configuration. No selected ID emitted in ordinary logs or board/
+  lesson/WS. Synthetic pending request is retired when explicit test
+  runtime is replaced; prior result/call is never transferred to another
+  model. No production live reconfiguration path exists. A future approved
+  real deployment must quiesce old executor/reservations before switching
+  any immutable binding and use globally enforced budget. No hot swap API.
+* Startup still installs no language runtime. Even flags and arbitrary
+  provider/model environment variables alone cannot enable synthetic or
+  real evaluation. Only explicit test injection + both flags + synthetic
+  typed origin + actual authorized owner/tab can reach the route; body
+  model/provider/URL fields rejected by existing strict contract, actual
+  teacher-authored/student/unknown and image/ink remain denied here.
+  Ordinary board/lesson operations and exact supported typed math remain
+  independent of any model config. No SDK, client code, migrations, shared
+  service, endpoint, model download or actual inference added.
+* Future comparison preparation is separate evidence, not model execution:
+  43 frozen synthetic inputs/rubrics, 36 language reference shapes
+  independently authored and validated by the canonical source/schema
+  validators, six direct typed bypass and one oversized preflight never sent.
+  Identical prompt/schema and blind review plan record interpretation/units/
+  ambiguity/coverage/teacher confirmation separately from verified math,
+  latency and memory/board responsiveness and real settled cost. No S13
+  holdout reuse, no real model evaluation (owner explicitly deferred).
