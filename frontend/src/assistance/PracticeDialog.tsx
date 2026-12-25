@@ -1,0 +1,161 @@
+import { useEffect,useId,useRef,useState } from 'react'
+import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import type { EquationObject } from '../types/board.ts'
+import type { LessonRecord } from '../types/lesson.ts'
+import { ApiError } from '../services/api.ts'
+import { fetchRoomLesson } from '../services/lessons.ts'
+import { getSessionGeneration,isSessionCurrent,subscribeSession } from '../services/session.ts'
+import { createPrivateTabScope } from './contracts.ts'
+import { sourceStillCurrent,translateEquation,type CapturedSelection } from './workspaceSource.ts'
+import PrivateVisualEditor from './PrivateVisualEditor.tsx'
+import { families,tiers,practiceCapability,practiceScope,hasPractice,resumePractice,startPractice,amendPractice,discardPractice,type Family,type Tier,type Example,type PracticeSnapshot,type PracticeItem,type ItemAction,type ItemEdit } from './practiceClient.ts'
+import { downloadPrivateLines,worksheetLines } from './privateWorksheet.ts'
+import { practiceReviewLines } from './practiceReview.ts'
+import './workspace.css'
+import './practice.css'
+
+type SourceReview={id:string;original:string;expression:string;operation:Example['operation'];origin:'live'|'saved'|'manual'|'ink'}
+export type LivePracticeSource={api:ExcalidrawImperativeAPI;capture:CapturedSelection;readEquations:()=>readonly EquationObject[]}
+const familyLabel:Record<Family,string>={linear:'Linear equations',quadratic:'Quadratic equations',derivative:'Derivatives'}
+const review=(id:string,original:string,expression:string,origin:SourceReview['origin']):SourceReview=>({id,original,expression,origin,operation:expression.includes('=')?'solve':'differentiate'})
+const description:Record<Tier,string>={Easy:'One-step integers, small integer-factor quadratics, power rule.',Standard:'Variables on both sides, nonmonic or repeated roots, polynomial combinations.',Challenge:'Bounded rational equations, discriminant/finite parameter candidates, supported chain rule.'}
+const reasons:Record<string,string>={exhausted_candidates:'No new valid question found in the attempt limit.',unsupported_family:'This expression does not match the selected supported family and tier.',duplicate_or_source_copy:'Equivalent to another question or reviewed source.',independent_check_unavailable:'Independent calculation did not finish or agree.',deadline:'The bounded generation deadline was reached.',answer_too_large:'The complete checked answer exceeded the review size limit.'}
+function initialReviews(live?:LivePracticeSource){return live?.capture.items.map(x=>review(x.id,x.original,x.formula??'','live'))??[]}
+function message(e:unknown){return e instanceof Error?e.message:'Private practice could not be completed.'}
+
+
+function SavedChoices({saved,onChoose,chosen}:{saved:LessonRecord;onChoose:(value:SourceReview)=>void;chosen:readonly SourceReview[]}){
+  const [query,setQuery]=useState('')
+  // Called only after the explicit read-only saved-source action. Nothing
+  // extracts ink, images, notes, roster, chat, graph metadata or other fields.
+  const rows:SourceReview[]=[]
+  for(const eq of saved.equations){if(eq.latex.length<=2000)rows.push(review(eq.id,eq.latex,translateEquation(eq.latex)??'','saved'))}
+  for(const raw of saved.elements){
+    if(!raw||typeof raw!=='object')continue
+    const e=raw as Record<string,unknown>
+    if(e.type!=='text'||e.isDeleted===true||typeof e.id!=='string')continue
+    const text=e.originalText??e.text
+    if(typeof text==='string'&&text.length<=2000&&text.trim())rows.push(review(e.id,text,text,'saved'))
+  }
+  const matching=rows.filter(x=>x.original.toLowerCase().includes(query.trim().toLowerCase()))
+  return <section className="practice-source-list" aria-label="Choose saved examples"><p className="assist-note">Read-only saved revision {saved.revision}. Select only examples you actually want. No ink, chat or names are collected.</p>
+    <label>Find an equation or text example<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search saved examples" spellCheck={false}/></label>
+    <div className="practice-choices">{matching.slice(0,30).map((x,i)=><button key={x.id+'-'+i} type="button" className="btn btn-secondary" disabled={chosen.length>=8||chosen.some(y=>y.id===x.id)} onClick={()=>onChoose(x)}>{x.original}</button>)}</div>
+    {!matching.length?<p>No matching text or equations. Type a sample or choose a topic.</p>:matching.length>30?<p>Showing 30 of {matching.length}. Narrow your search to see more.</p>:null}
+  </section>
+}
+
+function ItemCard({item,busy,edit,onEdit,onAction}:{item:PracticeItem;busy:boolean;edit:boolean;onEdit:(value:boolean)=>void;onAction:(action:ItemAction)=>Promise<boolean>}){
+  const [formula,setFormula]=useState(item.problem?.expressions[0]??'')
+  const parameter=item.problem?.mode==='parameter'
+  const [parameters,setParameters]=useState(()=>parameter?[...item.problem!.parameter_base,...item.problem!.parameter_values].map(String):[])
+  const valid=parameter?parameters.length===5&&parameters.every(s=>/^-?\d+$/.test(s)&&Number.isSafeInteger(Number(s))&&Math.abs(Number(s))<=512)&&Number(parameters[0])!==0&&new Set(parameters.slice(2).map(Number)).size===3:Boolean(formula.trim())&&formula.length<=512
+  const apply=async()=>{if(!valid)return;const body:ItemEdit=parameter?{parameter_base:parameters.slice(0,2).map(Number),parameter_values:parameters.slice(2).map(Number)}:{expression:formula.trim()};if(await onAction({kind:'edit',...body}))onEdit(false)}
+  return <article className="practice-item" aria-label={`Practice question ${item.index+1}`}>
+    <header><strong>{item.index+1}. {familyLabel[item.family]}</strong><span className={'practice-badge '+(item.status==='verified'&&!edit?'verified':'')}>{edit?'Editing · old key hidden':item.status==='verified'?'Independently checked':item.status==='pending'?'Checking…':item.status==='cancelled'?'Discarded':'Not verified'}{item.locked?' · Locked':''}</span></header>
+    {edit?<div className="practice-edit">
+      {parameter?<div className="practice-config">{['a','b','k 1','k 2','k 3'].map((label,i)=><label key={label}>{label}<input type="number" value={parameters[i]??''} min={-512} max={512} onChange={e=>setParameters(values=>values.map((v,j)=>j===i?e.target.value:v))}/></label>)}</div>:<label>Exact mathematical expression<textarea value={formula} maxLength={512} rows={2} spellCheck={false} onChange={e=>setFormula(e.target.value)}/></label>}
+      <p className="assist-note">The prior answer is not valid for your edit. Only a fresh independent check can restore a key.</p>
+      <div className="practice-actions"><button type="button" className="btn btn-primary" disabled={!valid||busy} onClick={()=>void apply()}>Verify edited question</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>onEdit(false)}>Cancel edit</button></div>
+    </div>:<>
+      {item.problem?<p className="practice-wording">{item.problem.wording}</p>:<p className="assist-note">No checked question for this slot yet.</p>}
+      {item.reason?<p className="assist-note">{reasons[item.reason]??'Retry this question.'}</p>:null}
+      {item.status==='verified'?<details className="practice-key"><summary>Private answer and checked steps</summary>{item.keys.map((key,i)=><div key={i}>{key.discriminant!==null?<p>Discriminant: {key.discriminant}</p>:null}<pre>{worksheetLines(key.checked).slice(1,-1).join('\n')}</pre></div>)}</details>:null}
+      <div className="practice-actions">
+        {item.status==='verified'?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void onAction({kind:'lock',locked:!item.locked})}>{item.locked?'Unlock':'Lock question'}</button>:null}
+        {!item.locked&&item.status!=='cancelled'?<><button type="button" className="btn btn-secondary" disabled={busy||item.status==='pending'} onClick={()=>{setFormula(item.problem?.expressions[0]??'');onEdit(true)}}>Edit</button><button type="button" className="btn btn-secondary" disabled={busy||item.status==='pending'} onClick={()=>void onAction({kind:'regenerate'})}>{item.status==='unverified'?'Retry this question':'Regenerate one'}</button></>:null}
+      </div>
+    </>}
+  </article>
+}
+
+export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:string;live?:LivePracticeSource;saved?:boolean;onClose:()=>void}){
+  const title=useId(),dialog=useRef<HTMLDialogElement>(null),alive=useRef(false),operation=useRef(false),generation=useRef(getSessionGeneration()),closeRef=useRef(onClose)
+  const [sources,setSources]=useState(()=>initialReviews(live)),[choice,setChoice]=useState<Family[]>(['linear']),[tier,setTier]=useState<Tier>('Easy'),[count,setCount]=useState<5|10>(5),[seed,setSeed]=useState(''),[confirmed,setConfirmed]=useState(false)
+  const [editingId,setEditingId]=useState<string|null>(null),[pollTick,setPollTick]=useState(0),[scope]=useState(practiceScope)
+  const [job,setJob]=useState<PracticeSnapshot|null>(null),[deadline,setDeadline]=useState(0),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[savedCopy,setSavedCopy]=useState<LessonRecord|null>(null),[visual,setVisual]=useState(false)
+  const liveRef=useRef(live);useEffect(()=>{liveRef.current=live;closeRef.current=onClose},[live,onClose])
+  const current=()=>alive.current&&isSessionCurrent(generation.current)
+  const receive=(value:PracticeSnapshot|null)=>{if(!current())return;if(value?.status==='cancelled'||value&&value.expires_in_ms<=0)value=null;setJob(value);setDeadline(value?Date.now()+value.expires_in_ms:0)}
+  useEffect(()=>{
+    alive.current=true;const generationAtOpen=generation.current
+    const el=dialog.current;if(el&&!el.open)el.showModal()
+    // A previous same-tab job (including a live job started before End) can
+    // resume on the saved-board action; a second tab has no such handle.
+    void (async()=>{try{
+      if(hasPractice(roomId)){const result=await resumePractice(roomId);if(alive.current&&isSessionCurrent(generationAtOpen)){setJob(result?.status==='cancelled'?null:result);setDeadline(result?Date.now()+result.expires_in_ms:0)}}
+      else if(!await practiceCapability(roomId))throw new Error('Private practice is unavailable.')
+    }catch(e){if(alive.current&&isSessionCurrent(generationAtOpen))setError(message(e))}finally{if(alive.current&&isSessionCurrent(generationAtOpen))setLoading(false)}})()
+    const stop=subscribeSession(()=>{if(alive.current)closeRef.current()})
+    return()=>{alive.current=false;stop()}
+  },[roomId])
+  useEffect(()=>{
+    if(job?.status!=='pending')return
+    let cancelled=false,timer:ReturnType<typeof setTimeout>|undefined
+    const poll=async()=>{if(cancelled||!alive.current)return;if(operation.current){timer=setTimeout(()=>void poll(),350);return}try{
+      const result=await resumePractice(roomId);if(cancelled||!alive.current||!isSessionCurrent(generation.current))return
+      setJob(result?.status==='cancelled'?null:result);setDeadline(result?Date.now()+result.expires_in_ms:0)
+      if(result?.status==='pending')timer=setTimeout(()=>void poll(),350)
+    }catch(e){if(!cancelled&&alive.current&&isSessionCurrent(generation.current)){if(e instanceof ApiError&&[401,403,404,503].includes(e.status)){setJob(null);setDeadline(0)}setError(message(e))}}}
+    timer=setTimeout(()=>void poll(),350);return()=>{cancelled=true;clearTimeout(timer)}
+  },[job?.status,roomId,pollTick])
+  useEffect(()=>{
+    if(!deadline)return
+    const expire=()=>{if(Date.now()>=deadline){setJob(null);setDeadline(0);setEditingId(null);setError('This private practice set expired. Generate a new one.')}}
+    const timer=setTimeout(expire,Math.max(0,deadline-Date.now()));document.addEventListener('visibilitychange',expire)
+    return()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',expire)}
+  },[deadline])
+  const add=(value:SourceReview)=>{setSources(prev=>prev.length<8?[...prev,value]:prev);setConfirmed(false)}
+  const changeSource=(i:number,patch:Partial<SourceReview>)=>{setSources(prev=>prev.map((v,j)=>j===i?{...v,...patch}:v));setConfirmed(false)}
+  const sourceCurrent=()=>{const l=liveRef.current;return !l||sourceStillCurrent(l.capture,l.api,l.readEquations())}
+  const loadSaved=async()=>{setBusy(true);setError('');try{const value=await fetchRoomLesson(roomId);if(current()){if(!value)throw new Error('Saved lesson unavailable.');setSavedCopy(value)}}catch(e){if(current())setError(message(e))}finally{if(current())setBusy(false)}}
+  const validSeed=!seed.trim()||/^\d{1,10}$/.test(seed)&&Number(seed)<=2**32-1
+  const generate=async()=>{
+    if(operation.current||!confirmed||!choice.length||!validSeed||sources.some(s=>!s.expression.trim()||s.expression.length>512))return
+    operation.current=true;setBusy(true);setError('')
+    try{
+      if(sources.some(s=>s.origin==='live'||s.origin==='ink')&&!sourceCurrent())throw new Error('The live selection changed. Close and review the current selection again.')
+      if(sources.some(s=>s.origin==='saved')){const fresh=await fetchRoomLesson(roomId);if(!fresh||!savedCopy||fresh.id!==savedCopy.id||fresh.revision!==savedCopy.revision)throw new Error('The saved lesson changed. Load and review the new copy.')}
+      if(!current())return
+      const value=await startPractice(roomId,{count,tier,families:choice,seed:seed.trim()?Number(seed):null,examples:sources.map(s=>({operation:s.operation,expression:s.expression.trim()})),confirmed:true})
+      receive(value);if(current()){setSources([]);setSavedCopy(null);setConfirmed(false)}
+    }catch(e){if(current())setError(message(e))}finally{operation.current=false;if(current())setBusy(false)}
+  }
+  const mutation=useRef<{id:string;item:string;revision:number;wire:string}|null>(null)
+  const amend=async(item:PracticeItem,action:ItemAction)=>{
+    if(!job||operation.current||job.status==='pending')return false
+    const wire=JSON.stringify(action),prior=mutation.current
+    if(prior&&(prior.item!==item.item_id||prior.revision!==item.revision||prior.wire!==wire)){setError('Refresh the current private set before making another change.');return false}
+    const id=prior?.id??createPrivateTabScope().slice(0,32);mutation.current={id,item:item.item_id,revision:item.revision,wire}
+    operation.current=true;setBusy(true);setError('')
+    try{const value=await amendPractice(roomId,job,item,action,id);mutation.current=null;receive(value);return true}
+    catch(e){if(current())setError(message(e));return false}finally{operation.current=false;if(current())setBusy(false)}
+  }
+  const refresh=async()=>{if(operation.current)return;operation.current=true;setBusy(true);setError('');try{const value=await resumePractice(roomId);receive(value);setPollTick(v=>v+1);if(value&&mutation.current){const item=value.items.find(i=>i.item_id===mutation.current?.item);if(!item||item.revision!==mutation.current.revision)mutation.current=null}}catch(e){if(current()){if(e instanceof ApiError&&[401,403,404,503].includes(e.status))receive(null);setError(message(e))}}finally{operation.current=false;if(current())setBusy(false)}}
+  const discard=async()=>{if(operation.current)return;operation.current=true;setBusy(true);setError('');try{await discardPractice(roomId);receive(null);mutation.current=null;setEditingId(null)}catch(e){if(current())setError(message(e))}finally{operation.current=false;if(current())setBusy(false)}}
+  const download=async()=>{if(!job||!deadline||!job.verified_count||operation.current||editingId||job.status==='pending')return;operation.current=true;setBusy(true);try{await downloadPrivateLines(practiceReviewLines(job),()=>current()&&Date.now()<deadline,'InkPlot · Private teacher review','InkPlot-private-practice-review.pdf')}catch(e){if(current())setError(message(e))}finally{operation.current=false;if(current())setBusy(false)}}
+  return <dialog ref={dialog} className="classroom-dialog practice-dialog" aria-labelledby={title} onCancel={e=>{e.preventDefault();onClose()}}><div className="dialog-surface"><header className="practice-header"><div><h2 id={title}>Similar practice questions</h2><p className="muted-copy">Private teacher review · No classroom changes</p></div><button type="button" className="btn btn-secondary" onClick={onClose}>Close</button></header>
+    <div className="practice-content">
+      {loading?<p role="status">Opening private practice…</p>:null}
+      {error?<p role="alert" className="error-banner">{error}</p>:null}
+      {!loading&&!job?<>
+        <p>Choose the skill or review specific examples. Supported exact real mathematics in x; English templates, no external model. Only reviewed mathematical text is submitted, never a board or an image.</p>
+        <div className="practice-config"><label>Questions<select value={count} onChange={e=>{setCount(Number(e.target.value) as 5|10);setConfirmed(false)}}><option value={5}>5</option><option value={10}>10</option></select></label><label>Difficulty<select value={tier} onChange={e=>{setTier(e.target.value as Tier);setConfirmed(false)}}>{tiers.map(t=><option key={t}>{t}</option>)}</select></label><label>Seed (optional)<input type="text" inputMode="numeric" maxLength={10} value={seed} onChange={e=>{setSeed(e.target.value);setConfirmed(false)}} placeholder="Random"/></label></div>
+        <p className="muted-copy">{description[tier]} Designed difficulty, not calibrated by human trials.</p>
+        <fieldset className="practice-families"><legend>Topic mix</legend>{families.map(f=><label key={f}><input type="checkbox" checked={choice.includes(f)} onChange={e=>{setChoice(v=>e.target.checked?[...v,f]:v.filter(x=>x!==f));setConfirmed(false)}}/>{familyLabel[f]}</label>)}</fieldset>
+        <section className="practice-source-list" aria-label="Review examples"><h3>Review examples (optional)</h3><p className="assist-note">Remove names, personal details and unrelated information. Correct notation and choose its operation before confirming. A topic alone is enough.</p>
+          {sources.map((source,i)=><div className="practice-source" key={source.id}><small>{source.origin==='saved'?'Saved selection':source.origin==='ink'?'Reviewed ink crop':source.origin==='live'?'Selected live object':'Typed sample'}</small>{source.original?<p className="practice-original">{source.original}</p>:null}<label>Reviewed formula {i+1}<textarea maxLength={512} rows={2} spellCheck={false} value={source.expression} onChange={e=>changeSource(i,{expression:e.target.value})}/></label><div className="practice-actions"><label>Operation<select value={source.operation} onChange={e=>changeSource(i,{operation:e.target.value as Example['operation']})}><option value="solve">Solve equation</option><option value="differentiate">Differentiate</option></select></label><button type="button" className="btn btn-secondary" onClick={()=>{setSources(v=>v.filter((_,j)=>j!==i));setConfirmed(false)}}>Remove example</button></div></div>)}
+          <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={sources.length>=8||busy} onClick={()=>add(review(createPrivateTabScope().slice(0,32),'','','manual'))}>Add typed sample</button>{saved&&!savedCopy?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void loadSaved()}>Choose from saved board</button>:null}{live?.capture.visual?.kind==='ink'&&!visual?<button type="button" className="btn btn-secondary" disabled={sources.length>=8||busy} onClick={()=>setVisual(true)}>Review selected ink crop</button>:null}</div>
+          {savedCopy?<SavedChoices saved={savedCopy} chosen={sources} onChoose={add}/>:null}
+          {visual&&live?.capture.visual?.kind==='ink'?<PrivateVisualEditor roomId={roomId} scope={scope} api={live.api} source={live.capture.visual} isCurrent={()=>current()&&sourceCurrent()} onClose={()=>setVisual(false)} onAccept={text=>{add(review(createPrivateTabScope().slice(0,32),'',text,'ink'));setVisual(false)}}/>:null}
+          <label className="assist-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I reviewed the selected examples and removed personal details. Use only these formulas and chosen topics.</label>
+        </section>
+        <button type="button" className="btn btn-primary" disabled={busy||!confirmed||!choice.length||!validSeed||sources.some(s=>!s.expression.trim()||s.expression.length>512)} onClick={()=>void generate()}>Generate private questions</button>
+        {error?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void refresh()}>Resume previous request</button>:null}
+      </>:null}
+      {job?<><div className="practice-summary"><strong role="status">{job.verified_count} of {job.requested_count} independently checked</strong><span>{job.tier} · Seed {job.seed}</span></div><p className="assist-note">{job.status==='pending'?'Checking asynchronously. You can close this review and end the classroom normally. Reopen from this tab on the saved board.':job.status==='partial'?'Some slots are unchecked. Retry an individual slot, or discard this set and choose a broader topic. No unchecked key will be included.':'Review similarity, difficulty and wording before use. Answers and steps are private.'}</p>
+        <div className="practice-items">{job.items.map(item=><ItemCard key={item.item_id+':'+item.revision} item={item} busy={busy||job.status==='pending'||Boolean(editingId&&editingId!==item.item_id)} edit={editingId===item.item_id} onEdit={v=>setEditingId(v?item.item_id:null)} onAction={a=>amend(item,a)}/>)}</div>
+        <div className="practice-actions"><button type="button" className="btn btn-primary" disabled={busy||Boolean(editingId)||job.status==='pending'||!job.verified_count} onClick={()=>void download()}>Export private teacher review PDF</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void refresh()}>Refresh</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void discard()}>{job.status==='pending'?'Cancel generation':'Discard private set'}</button></div>
+      </>:null}
+    </div></div></dialog>
+}

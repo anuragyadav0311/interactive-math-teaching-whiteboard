@@ -1,0 +1,17 @@
+import type { PracticeSnapshot,Family } from './practiceClient.ts'
+import { worksheetLines } from './privateWorksheet.ts'
+const familyLabel:Record<Family,string>={linear:'Linear equations',quadratic:'Quadratic equations',derivative:'Derivatives'}
+const reasons:Record<string,string>={exhausted_candidates:'No new valid question found in the attempt limit.',unsupported_family:'This expression does not match the selected supported family and tier.',duplicate_or_source_copy:'Equivalent to another question or reviewed source.',independent_check_unavailable:'Independent calculation did not finish or agree.',deadline:'The bounded generation deadline was reached.',answer_too_large:'The complete checked answer exceeded the review size limit.'}
+export function practiceReviewLines(job:PracticeSnapshot):string[]{
+  const lines=['Private teacher practice review',`${job.verified_count} of ${job.requested_count} independently checked · ${job.tier} · Seed ${job.seed}`,'Difficulty is a designed family progression, not human-calibrated. Review similarity, difficulty and wording. This is not a student worksheet.','']
+  for(const item of job.items){
+    lines.push(`${item.index+1}. ${familyLabel[item.family]}${item.locked?' · Locked':''}`)
+    if(item.problem)lines.push(item.problem.wording)
+    if(item.status==='verified'){
+      item.keys.forEach((key,i)=>{if(item.keys.length>1)lines.push('Case '+(i+1));if(key.discriminant!==null)lines.push('Discriminant: '+key.discriminant);lines.push(...worksheetLines(key.checked))})
+      lines.push('Teacher review: Similarity ______   Difficulty ______   Comments ______')
+    }else lines.push('NOT VERIFIED — no answer key. '+(reasons[item.reason??'']??'Retry before use.'))
+    lines.push('')
+  }
+  return lines
+}

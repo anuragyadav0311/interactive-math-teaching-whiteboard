@@ -7,7 +7,7 @@ import type { SceneConstruction } from '../../graph3d/constructions.ts'
 import { Excalidraw, MainMenu, getSceneVersion, mutateElement, sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react'
 import type {
   EquationObject,
   HighlightLayerMap,
@@ -35,6 +35,8 @@ import { Icon } from '../ui/Icon.tsx'
 import { BoardLaserOverlay, LaserCollaborationContext, type LaserGestureBatch, type RemoteLaserTrail } from './BoardLaserOverlay.tsx'
 import { HighlightOverlay } from './HighlightOverlay.tsx'
 import type { SceneElements } from './whiteboardSync.ts'
+
+const PracticeBoardMenu=import.meta.env.VITE_INKPLOT_ASSISTANCE_UI==='1'?lazy(()=>import('../../assistance/PracticeBoardMenu.tsx')):null
 
 interface ExcalidrawWrapperProps {
   viewModeEnabled?: boolean
@@ -764,7 +766,7 @@ export default function ExcalidrawWrapper({
                 adapter; InkPlot's menu is an independent in-flow disclosure. */}
             <MainMenu />
           </Excalidraw>
-          <WorkspaceBoardMenu actions={boardMenuActions} />
+          {PracticeBoardMenu && canClearBoard && canExportBoard && isCollaborating && !viewModeEnabled && roomCode && excalidrawAPI ? <Suspense fallback={<WorkspaceBoardMenu actions={boardMenuActions} />}><PracticeBoardMenu key={roomCode} actions={boardMenuActions} roomId={roomCode} api={excalidrawAPI} equations={equations}/></Suspense> : <WorkspaceBoardMenu actions={boardMenuActions} />}
           {viewModeEnabled && mobileEditor ? <div className="viewer-mobile-tools">{mathTools}</div> : null}
           <BoardWorkspaceDialog mode={workspaceDialog} onClose={() => setWorkspaceDialog(null)}
             api={excalidrawAPI} equations={equations} graphs={graphs} canEdit={canEdit} canHighlight={canHighlight}

@@ -125,6 +125,7 @@ def login(
 
 @router.post("/logout")
 async def logout(
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, bool]:
@@ -140,6 +141,10 @@ async def logout(
     current_user.token_version += 1
     db.add(current_user)
     db.commit()
+    # Private practice deliberately survives End, not revocation of this user.
+    practice = getattr(request.app.state, "practice_store", None)
+    if practice is not None:
+        practice.retire_user(current_user.id)
     await room_manager.revoke_user_sessions(current_user.id)
     audit("logout", user_id=current_user.id)
     return {"ok": True}

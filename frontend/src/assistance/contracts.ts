@@ -4,7 +4,7 @@
  * Never mistake a structurally valid response for mathematical certification.
  */
 import { wireSchema } from './contracts.generated.ts'
-import type { AssistanceRequest, DraftSnapshot, PlacementReview, PlacementReceipt } from './contracts.generated.ts'
+import type { AssistanceRequest, DraftSnapshot, PlacementReview, PlacementReceipt, ExactChecked } from './contracts.generated.ts'
 export type * from './contracts.generated.ts'
 
 type RecordValue = Record<string, unknown>
@@ -233,6 +233,12 @@ export function decodeAssistanceRequest(value:unknown):AssistanceRequest {
 export function decodeAssistanceResponse(value:unknown):DraftSnapshot {
   validate(value,schema.response,'Invalid private assistance response.')
   return value as DraftSnapshot
+}
+
+/** S11 embeds only independently checked S3 outcomes in its private keys. */
+export function decodeExactChecked(value:unknown):ExactChecked {
+  validate(value,schema.defs.ExactChecked,'Invalid private checked key.')
+  return value as ExactChecked
 }
 
 export function decodePlacementReview(value:unknown):PlacementReview{

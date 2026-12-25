@@ -1,0 +1,365 @@
+"""Private, bounded asynchronous S11 jobs. Never a room/lesson writer."""
+from __future__ import annotations
+import asyncio
+from dataclasses import dataclass, field
+import hashlib
+import json
+import secrets
+import time
+from types import SimpleNamespace
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from pydantic import Field, TypeAdapter, field_validator, model_validator
+from app.assistance.contracts import PrivateRequest, StrictModel, Id, Version, MathText, ProposedReading, RealDomain, _pairs, _nonfinite, MAX_BODY_BYTES
+from app.assistance.flags import load_assistance_flags
+from app.assistance.practice import Candidate, FAMILIES, TIERS, ATTEMPTS, DOMAIN, candidate, eligible, fingerprint, template, _facts, _poly
+from app.assistance.rational import FamilyError, real_roots
+from app.assistance.exact import ExactInputError
+from app.assistance.executor import QueueFull
+from app.assistance.state import PrivateScope, busy, conflict, not_found, unavailable, AssistanceError
+
+TTL=15*60
+JOB_SECONDS=60
+MAX_RECORDS=32
+MAX_PER_OWNER=4
+MAX_REPLAY_RECORDS=128
+MAX_REPLAY_PER_OWNER=16
+MAX_ACTIVE=2
+MAX_ACTIONS=64
+MAX_PUBLIC_BYTES=192*1024
+MAX_ITEM_BYTES=16*1024
+Family=Literal['linear','quadratic','derivative']
+Tier=Literal['Easy','Standard','Challenge']
+SmallInt=Annotated[int,Field(ge=-512,le=512)]
+Seed=Annotated[int,Field(ge=0,le=2**32-1)]
+
+class Example(StrictModel):
+    operation: Literal['solve','differentiate']
+    expression: MathText
+
+class Start(PrivateRequest):
+    kind: Literal['start']
+    count: Literal[5,10]
+    tier: Tier
+    families: Annotated[list[Family],Field(min_length=1,max_length=3)]
+    seed: Seed|None=None
+    examples: Annotated[list[Example],Field(max_length=8)]
+    confirmed: Literal[True]
+    @field_validator('confirmed',mode='before')
+    @classmethod
+    def _confirmed(cls,value):
+        if value is not True:raise ValueError('Explicit source review required.')
+        return value
+    @model_validator(mode='after')
+    def _mix(self):
+        if len(set(self.families))!=len(self.families):raise ValueError('Duplicate family.')
+        return self
+
+class Target(PrivateRequest):
+    job_id: Id
+
+class Status(Target):
+    kind: Literal['status','cancel']
+
+class ItemAction(Target):
+    item_id: Id
+    revision: Version
+
+class Lock(ItemAction):
+    kind: Literal['lock']
+    locked: bool
+
+class Regenerate(ItemAction):
+    kind: Literal['regenerate']
+
+class Edit(ItemAction):
+    kind: Literal['edit']
+    expression: MathText|None=None
+    parameter_base: Annotated[list[SmallInt],Field(min_length=2,max_length=2)]|None=None
+    parameter_values: Annotated[list[SmallInt],Field(min_length=3,max_length=3)]|None=None
+    @model_validator(mode='after')
+    def _edit(self):
+        if (self.expression is None)==(self.parameter_base is None) or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
+        return self
+
+ADAPTER=TypeAdapter(Annotated[Start|Status|Lock|Regenerate|Edit,Field(discriminator='kind')])
+
+def parse(raw):
+    if len(raw)>MAX_BODY_BYTES:raise ValueError('Practice request too large.')
+    return ADAPTER.validate_python(json.loads(raw.decode('utf-8'),object_pairs_hook=_pairs,parse_constant=_nonfinite))
+
+
+def enabled():
+    f=load_assistance_flags();return f.core and f.exact and f.checked and f.practice
+
+
+def _invalid():
+    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation or derivative in x, or remove the sample and choose a topic.')
+
+
+def _example_signatures(request):
+    result=set()
+    for example in request.examples:
+        try:
+            f=_facts(example.expression,example.operation)
+            family='derivative' if f[0]!='solve' else 'linear' if len(f[1])==2 else 'quadratic' if len(f[1])==3 else None
+            if family not in request.families:raise _invalid()
+            signatures=fingerprint(Candidate(example.operation,(example.expression,)))
+            result.update(signatures)
+        except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError):raise _invalid() from None
+    return frozenset(result)
+
+
+def _digest(request):
+    return hashlib.sha256(request.model_dump_json().encode()).digest()
+
+
+@dataclass
+class Item:
+    id:str
+    family:str
+    index:int
+    revision:int=1
+    locked:bool=False
+    candidate:Candidate|None=None
+    keys:list=field(default_factory=list,repr=False)
+    signature:tuple=field(default_factory=tuple,repr=False)
+    status:str='pending'
+    reason:str|None=None
+    def view(self):
+        problem=self.candidate
+        return {'item_id':self.id,'index':self.index,'family':self.family,'revision':self.revision,'locked':self.locked,
+                'status':self.status,'reason':self.reason,'problem':None if problem is None else {'operation':problem.operation,'expressions':list(problem.expressions),'mode':problem.mode,'parameter_base':list(problem.parameter_base),'parameter_values':list(problem.parameter),'wording':template(problem)},
+                'keys':self.keys if self.status=='verified' else []}
+
+@dataclass
+class Job:
+    scope:PrivateScope
+    id:str
+    start_id:str
+    seed:int
+    tier:str
+    signatures:frozenset=field(repr=False)
+    items:list[Item]=field(repr=False)
+    expires:float
+    start_digest:bytes=field(repr=False)
+    status:str='pending'
+    reason:str|None=None
+    actions:dict=field(default_factory=dict,repr=False)
+    task:asyncio.Task|None=field(default=None,repr=False)
+    def snapshot(self):
+        view={'schema_version':1,'job_id':self.id,'start_id':self.start_id,'seed':self.seed,'tier':self.tier,'requested_count':len(self.items),'verified_count':sum(i.status=='verified' for i in self.items),'status':self.status,'reason':self.reason,'expires_in_ms':max(0,int((self.expires-time.monotonic())*1000)),'items':[i.view() for i in self.items]}
+        if len(json.dumps(view,ensure_ascii=True).encode())>MAX_PUBLIC_BYTES:raise unavailable()
+        return view
+
+
+def _edited(item,request):
+    if request.parameter_base is not None:
+        if item.family!='quadratic':raise _invalid()
+        a,b=request.parameter_base;values=tuple(request.parameter_values)
+        return Candidate('solve',tuple(_poly((c,b,a))+'=0' for c in values),'parameter',values,(a,b))
+    mode='discriminant' if item.candidate and item.candidate.mode in ('discriminant','parameter') else 'ordinary'
+    return Candidate('differentiate' if item.family=='derivative' else 'solve',(request.expression,),mode)
+
+
+class PracticeStore:
+    """One asyncio event-loop authority per app; no DB rows or persistent keys."""
+    def __init__(self):
+        self.jobs={};self.tasks=set();self.normalizations=set()
+        self._normalization_slots=asyncio.Semaphore(MAX_ACTIVE)
+    def cleanup(self):
+        now=time.monotonic();allowed=enabled()
+        for key,job in list(self.jobs.items()):
+            if job.expires<=now or not allowed:
+                self._retire(job);del self.jobs[key]
+    @staticmethod
+    def _retire(job):
+        job.status='cancelled';job.reason=None;job.signatures=frozenset()
+        for item in job.items:item.candidate=None;item.keys=[];item.signature=();item.status='cancelled';item.reason=None
+        if job.task is not None and not job.task.done():job.task.cancel()
+    def retire_user(self,user_id):
+        # Auth logout is on this same event loop. Do not retire on room End.
+        if not self.jobs:return
+        for key,job in list(self.jobs.items()):
+            if job.scope.access.user_id==user_id:
+                self._retire(job);del self.jobs[key]
+
+    async def close(self):
+        for job in self.jobs.values():self._retire(job)
+        self.jobs.clear()
+        tasks=tuple(self.tasks)
+        if tasks:
+            await asyncio.gather(*tasks,return_exceptions=True)
+            # Done callbacks may be scheduled one event-loop turn later. At
+            # shutdown all exact gathered tasks are terminal; release only
+            # those references rather than pretending pending work is gone.
+            self.tasks.difference_update(tasks)
+        # A cancelled waiter does not cancel its shielded, bounded physical
+        # normalization. Join only the actual owned computations at shutdown.
+        normalizations=tuple(self.normalizations)
+        if normalizations:
+            await asyncio.gather(*normalizations,return_exceptions=True)
+            self.normalizations.difference_update(normalizations)
+    def active(self,job):
+        return enabled() and job.status=='pending' and job.expires>time.monotonic() and self.jobs.get(job.id) is job
+    def _admit(self,scope):
+        if sum(j.status=='pending' for j in self.jobs.values())>=MAX_ACTIVE or any(j.status=='pending' and j.scope.access.user_id==scope.access.user_id for j in self.jobs.values()):raise busy()
+    def start(self,scope,request,executor,authorize,signatures=None):
+        self.cleanup()
+        if not enabled():raise unavailable()
+        existing=next((j for j in self.jobs.values() if j.scope.access.user_id==scope.access.user_id and j.scope.access.room_id==scope.access.room_id and j.start_id==request.request_id),None)
+        if existing:
+            if not existing.scope.matches(scope) or existing.start_digest!=_digest(request):raise conflict()
+            return existing.snapshot()
+        self._admit(scope)
+        owner_jobs=[j for j in self.jobs.values() if j.scope.access.user_id==scope.access.user_id]
+        if len(self.jobs)>=MAX_REPLAY_RECORDS or len(owner_jobs)>=MAX_REPLAY_PER_OWNER or sum(j.status!='cancelled' for j in self.jobs.values())>=MAX_RECORDS or sum(j.status!='cancelled' for j in owner_jobs)>=MAX_PER_OWNER:raise busy()
+        signatures=_example_signatures(request) if signatures is None else signatures
+        seed=request.seed if request.seed is not None else secrets.randbits(32)
+        items=[Item(uuid4().hex,request.families[i%len(request.families)],i) for i in range(request.count)]
+        job=Job(scope,uuid4().hex,request.request_id,seed,request.tier,signatures,items,time.monotonic()+TTL,_digest(request))
+        self.jobs[job.id]=job
+        self._launch(job,items,executor,authorize)
+        return job.snapshot()
+    def act(self,scope,request,executor,authorize):
+        self.cleanup()
+        if not enabled():raise unavailable()
+        job=self.jobs.get(request.job_id)
+        if not job or not job.scope.matches(scope):raise not_found()
+        if request.kind=='status':return job.snapshot()
+        previous=job.actions.get(request.request_id)
+        if previous is not None:
+            if previous!=_digest(request):raise conflict()
+            return job.snapshot()
+        if request.kind=='cancel':self._retire(job);return job.snapshot()
+        if job.status in ('cancelled','pending'):raise conflict()
+        if len(job.actions)>=MAX_ACTIONS:raise busy()
+        item=next((i for i in job.items if i.id==request.item_id),None)
+        if item is None or item.revision!=request.revision:raise conflict()
+        if request.kind=='lock':
+            if item.status!='verified':raise conflict()
+            item.locked=request.locked;item.revision+=1
+        else:
+            if item.locked:raise conflict()
+            self._admit(scope)
+            edited=_edited(item,request) if request.kind=='edit' else None
+            item.revision+=1
+            item.candidate=edited;item.keys=[];item.signature=();item.status='pending';item.reason=None
+            job.status='pending';job.reason=None
+            self._launch(job,[item],executor,authorize,explicit=edited)
+        job.actions[request.request_id]=_digest(request)
+        return job.snapshot()
+    def _launch(self,job,items,executor,authorize,explicit=None):
+        task=asyncio.create_task(self._generate(job,items,executor,authorize,explicit))
+        job.task=task;self.tasks.add(task)
+        def done(t):
+            self.tasks.discard(t)
+            if not t.cancelled():t.exception()
+        task.add_done_callback(done)
+    async def _normalize(self,job,proposed,family,tier,deadline):
+        # Bound the physically running rational normalizations, even when a
+        # user cancels and starts another set before its old thread returns.
+        # No math in FastAPI's event loop and no untracked detached work.
+        try:
+            async with asyncio.timeout(max(.001,deadline-time.monotonic())):
+                await self._normalization_slots.acquire()
+                if not self.active(job) or time.monotonic()>=deadline:
+                    self._normalization_slots.release();return None
+                try:task=asyncio.create_task(asyncio.to_thread(_eligible_signature,proposed,family,tier))
+                except BaseException:
+                    self._normalization_slots.release();raise
+                self.normalizations.add(task)
+                def finished(done):
+                    self.normalizations.discard(done)
+                    self._normalization_slots.release()
+                    if not done.cancelled():done.exception()
+                task.add_done_callback(finished)
+                prepared=await asyncio.shield(task)
+                return prepared if self.active(job) and time.monotonic()<deadline else None
+        except TimeoutError:return None
+
+    async def _generate(self,job,items,executor,authorize,explicit):
+        deadline=min(time.monotonic()+JOB_SECONDS,job.expires)
+        try:
+            for item in items:
+                if not self.active(job):return
+                used=set(job.signatures)
+                for other in job.items:
+                    if other is not item and other.status=='verified':used.update(other.signature)
+                reason='exhausted_candidates'
+                for attempt in range(1 if explicit is not None else ATTEMPTS):
+                    if not self.active(job):return
+                    if time.monotonic()>=deadline:reason='deadline';break
+                    proposed=explicit or candidate(item.family,job.tier,job.seed,item.index,item.revision-1,attempt)
+                    prepared=await self._normalize(job,proposed,item.family,job.tier,deadline)
+                    if not self.active(job):return
+                    if time.monotonic()>=deadline:reason='deadline';break
+                    if prepared is None:reason='unsupported_family';continue
+                    sig,expected=prepared
+                    if len(set(sig))!=len(sig) or set(sig)&used:reason='duplicate_or_source_copy';continue
+                    keys=[]
+                    for expression,expectation in zip(proposed.expressions,expected):
+                        if time.monotonic()>=deadline:reason='deadline';break
+                        if not await authorize() or not self.active(job):self._retire(job);return
+                        key=await _check(expression,proposed.operation,executor,lambda:self.active(job) and time.monotonic()<deadline,deadline,expectation)
+                        if not await authorize() or not self.active(job):self._retire(job);return
+                        if key is None:reason='independent_check_unavailable';break
+                        keys.append(key)
+                    if len(keys)!=len(proposed.expressions):continue
+                    # No item survives without a complete independently checked key.
+                    # Bound the complete question+key, never silently truncate.
+                    preview=Item(item.id,item.family,item.index,item.revision,candidate=proposed,keys=keys,signature=sig,status='verified')
+                    if len(json.dumps(preview.view(),ensure_ascii=True).encode())>MAX_ITEM_BYTES:reason='answer_too_large';continue
+                    item.candidate=proposed;item.keys=keys;item.signature=sig;item.status='verified';item.reason=None;break
+                if item.status!='verified':
+                    item.candidate=explicit;item.keys=[];item.status='unverified';item.reason=reason
+            if not await authorize() or not self.active(job):self._retire(job);return
+            job.status='ready' if all(i.status=='verified' for i in job.items) else 'partial'
+            job.reason=None if job.status=='ready' else 'Some requested questions could not be checked. Retry missing items or choose a broader topic.'
+        except asyncio.CancelledError:raise
+        except Exception:
+            if self.active(job):
+                for item in job.items:
+                    if item.status=='pending':item.status='unverified';item.keys=[];item.reason='independent_check_unavailable'
+                job.status='partial';job.reason='Checking did not finish. Retry unverified questions.'
+        finally:
+            if job.task is asyncio.current_task():job.task=None
+
+
+def _eligible_signature(proposed,family,tier):
+    # Bounded lossless parser/rational normalization only, off the API loop.
+    if not eligible(proposed,family,tier):return None
+    signatures=fingerprint(proposed)
+    # Compute the independent expected fact from the exact unscaled original
+    # polynomial here, not as a second parse on the asyncio request loop.
+    expected=tuple(real_roots(_facts(expression,proposed.operation)[1]) if proposed.operation=='solve' else None for expression in proposed.expressions)
+    return signatures,expected
+
+
+async def _check(expression,operation,executor,active,deadline,expected):
+    """All proofs come from the existing bounded S2/S3 subprocess and receipt validator."""
+    from app.assistance.router import _checked_outcome
+    from app.assistance.contracts import ExactChecked
+    domain=RealDomain(kind='reals')
+    reading=ProposedReading(operation=operation,variables=['x'],domain=domain,assumptions=[],units=[],expressions=[expression],uncertain_spans=[])
+    payload=SimpleNamespace(confirmed_reading=reading,source=SimpleNamespace(text=expression),operation=operation,variables=['x'],domain=domain,evaluation_point=None,units=[])
+    result=asyncio.get_running_loop().create_future()
+    async def complete(value):
+        if not result.done():result.set_result(value)
+    try:
+        executor.submit({'action':'check','text':expression,'operation':operation,'variables':['x'],'domain':DOMAIN,'units':[],'evaluation_point':None,'plot_cap':512,'plot_literal':10**12},lambda:active() and not result.done(),complete)
+        async with asyncio.timeout(max(.001,min(4.25,deadline-time.monotonic()))):raw=await result
+        if raw.get('status')!='checked' or not active():return None
+        outcome=_checked_outcome(payload,raw['checked'])
+        if not isinstance(outcome,ExactChecked):return None
+        extra=None
+        if operation=='solve':
+            if expected is None:return None
+            claim=outcome.claims[0]
+            if claim.set_kind!=expected.kind or [r.multiplicity for r in claim.roots]!=[m for _,m in expected.members]:return None
+            if expected.discriminant is not None:extra=str(expected.discriminant)
+        return {'checked':outcome.model_dump(mode='json'),'discriminant':extra}
+    except (QueueFull,TimeoutError,ValueError,TypeError,KeyError,ExactInputError,FamilyError):return None
+    finally:
+        if not result.done():result.cancel()

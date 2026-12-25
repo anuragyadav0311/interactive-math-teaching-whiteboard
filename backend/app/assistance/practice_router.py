@@ -1,0 +1,104 @@
+"""Owner-only private practice API, including finished read-only lessons."""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials
+from pydantic import ValidationError
+from sqlalchemy import or_,select
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
+from starlette.responses import JSONResponse
+
+from app.assistance.access import AccessIdentity
+from app.assistance.practice_jobs import enabled,parse,_example_signatures
+from app.assistance.router import _read,_error,_PRIVATE_HEADERS
+from app.assistance.state import AssistanceError,PrivateScope,unavailable
+from app.auth.dependencies import bearer_scheme,get_current_user
+from app.database import session
+from app.database.models import Room,Lesson
+from app.permissions.service import get_room_member,require_room_host
+from app.rooms.lifecycle import room_status,ACTIVE,ENDED
+
+router=APIRouter(tags=['private practice'])
+
+
+def _auth(room_id,credential,*,start=False):
+    with session.SessionLocal() as db:
+        user=get_current_user(credentials=credential,db=db)
+        room=db.scalar(select(Room).where(or_(Room.id==room_id.strip(),Room.room_code==room_id.strip().upper())).execution_options(populate_existing=True))
+        if room is None or get_room_member(db,room.id,user.id) is None:raise HTTPException(404,'Classroom not found.')
+        require_room_host(db,room,user)
+        # Starting in a non-live room requires an existing saved copy. A job
+        # already admitted on a live board remains private through End; only
+        # current authenticated room ownership is needed to read or cancel it.
+        if start and room_status(room)!=ACTIVE:
+            if room_status(room)!=ENDED or db.scalar(select(Lesson.id).where(Lesson.room_id==room.id,Lesson.created_by==user.id)) is None:
+                raise HTTPException(409,'Saved lesson not available.')
+        return AccessIdentity(user.id,room.id,user.token_version)
+
+
+def _signed_in(credential):
+    with session.SessionLocal() as db:get_current_user(credentials=credential,db=db)
+
+
+def _http(error):
+    if error.status_code==401:return _error(401,'ASSISTANCE_AUTH_REQUIRED','Authentication is required.')
+    if error.status_code==404:return _error(404,'ASSISTANCE_NOT_FOUND','Classroom not found.')
+    if error.status_code==403:return _error(403,'ASSISTANCE_OWNER_REQUIRED','Only the room owner may use private practice.')
+    if error.status_code==409:return _error(409,'PRACTICE_SAVED_COPY_REQUIRED','Wait for the finished saved lesson, or use an active room.')
+    return _error(error.status_code,'ASSISTANCE_UNAVAILABLE','Private practice is unavailable.')
+
+
+@router.get('/assistance/v1/practice-capability',include_in_schema=False)
+async def account_practice_capability(request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    """One content-free discovery for the already owner-only saved-board list."""
+    try:
+        await run_in_threadpool(_signed_in,credential)
+        if not enabled():raise unavailable()
+        if request.url.query:raise ValueError()
+        return JSONResponse({'schema_version':1,'practice':True},headers=_PRIVATE_HEADERS)
+    except HTTPException as error:return _http(error)
+    except AssistanceError as error:return _error(error.status,error.code,error.message)
+    except SQLAlchemyError:return _error(503,'ASSISTANCE_UNAVAILABLE','Private practice is unavailable.')
+    except ValueError:return _error(422,'ASSISTANCE_INVALID_REQUEST','Invalid private practice request.')
+
+
+@router.get('/rooms/{room_id}/assistance/v1/practice',include_in_schema=False)
+async def room_practice_capability(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    try:
+        await run_in_threadpool(_auth,room_id,credential,start=True)
+        if not enabled():raise unavailable()
+        if request.url.query:raise ValueError()
+        return JSONResponse({'schema_version':1,'practice':True},headers=_PRIVATE_HEADERS)
+    except HTTPException as error:return _http(error)
+    except AssistanceError as error:return _error(error.status,error.code,error.message)
+    except SQLAlchemyError:return _error(503,'ASSISTANCE_UNAVAILABLE','Private practice is unavailable.')
+    except ValueError:return _error(422,'ASSISTANCE_INVALID_REQUEST','Invalid private practice request.')
+
+
+@router.post('/rooms/{room_id}/assistance/v1/practice',include_in_schema=False)
+async def private_practice(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    try:
+        initial=await run_in_threadpool(_auth,room_id,credential)
+        if not enabled():raise unavailable()
+        payload=parse(await _read(request))
+        current=await run_in_threadpool(_auth,room_id,credential,start=payload.kind=='start')
+        if initial!=current:raise AssistanceError(403,'ASSISTANCE_AUTHORITY_CHANGED','Private access changed.')
+        scope=PrivateScope.from_access(current,payload.tab_scope)
+        async def authorize():
+            try:return enabled() and await run_in_threadpool(_auth,room_id,credential)==current
+            except (HTTPException,SQLAlchemyError):return False
+        store=request.app.state.practice_store;executor=request.app.state.symbolic_executor
+        if payload.kind=='start':
+            # Bounded grammar/normalization on the reviewed examples is off the
+            # FastAPI loop. Fresh authority again before admission.
+            signatures=await run_in_threadpool(_example_signatures,payload)
+            if not await authorize():raise AssistanceError(403,'ASSISTANCE_AUTHORITY_CHANGED','Private access changed.')
+            # Start may have crossed into End while reviewing the sample.
+            if await run_in_threadpool(_auth,room_id,credential,start=True)!=current:raise AssistanceError(403,'ASSISTANCE_AUTHORITY_CHANGED','Private access changed.')
+            result=store.start(scope,payload,executor,authorize,signatures)
+        else:result=store.act(scope,payload,executor,authorize)
+        return JSONResponse(result,headers=_PRIVATE_HEADERS)
+    except HTTPException as error:return _http(error)
+    except AssistanceError as error:return _error(error.status,error.code,error.message)
+    except SQLAlchemyError:return _error(503,'ASSISTANCE_UNAVAILABLE','Private practice is unavailable.')
+    except (ValueError,ValidationError,UnicodeError,RecursionError,ClientDisconnect):return _error(422,'ASSISTANCE_INVALID_REQUEST','Invalid private practice request.')

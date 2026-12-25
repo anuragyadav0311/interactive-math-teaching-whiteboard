@@ -41,12 +41,16 @@ export function wrapWorksheetLines(lines:string[],fits:(text:string)=>boolean):s
 }
 
 export async function downloadPrivateWorksheet(outcome:ExactChecked,current:()=>boolean):Promise<void>{
+  return downloadPrivateLines(worksheetLines(outcome),current,'InkPlot · Private checked worksheet','InkPlot-private-checked-worksheet.pdf')
+}
+
+/** Local-only review document; never a participant worksheet or lesson export. */
+export async function downloadPrivateLines(logical:string[],current:()=>boolean,title:string,filename:string):Promise<void>{
   if(!current())return
   const canvas=document.createElement('canvas');canvas.width=1240;canvas.height=1754
   const ctx=canvas.getContext('2d')
   if(!ctx)throw new Error('Private PDF unavailable.')
   const font='24px ui-monospace, monospace',left=65,lineHeight=34,perPage=43
-  const logical=worksheetLines(outcome)
   ctx.font=font
   const rows=wrapWorksheetLines(logical,line=>ctx.measureText(line).width<=canvas.width-2*left)
   if(rows.length>perPage*40)throw new Error('Private worksheet is too large to export safely.')
@@ -55,7 +59,7 @@ export async function downloadPrivateWorksheet(outcome:ExactChecked,current:()=>
     for(let at=0;at<rows.length;at+=perPage){
       if(!current())return
       ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height)
-      ctx.fillStyle='#111827';ctx.font='bold 30px system-ui';ctx.fillText('InkPlot · Private checked worksheet',left,60)
+      ctx.fillStyle='#111827';ctx.font='bold 30px system-ui';ctx.fillText(title,left,60)
       ctx.font=font
       rows.slice(at,at+perPage).forEach((line,i)=>ctx.fillText(line,left,110+i*lineHeight))
       ctx.font='20px system-ui';ctx.fillText('Private copy · Page '+(pages.length+1),left,1696)
@@ -67,7 +71,7 @@ export async function downloadPrivateWorksheet(outcome:ExactChecked,current:()=>
     if(!current())return
     const bytes=buildPdf(pages)
     const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}))
-    const link=document.createElement('a');link.href=url;link.download='InkPlot-private-checked-worksheet.pdf';link.click()
+    const link=document.createElement('a');link.href=url;link.download=filename;link.click()
     setTimeout(()=>URL.revokeObjectURL(url),1000)
   }finally{canvas.width=0;canvas.height=0}
 }

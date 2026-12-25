@@ -17,6 +17,8 @@ load_local_env()
 from app.assistance.flags import load_assistance_flags
 from app.assistance.executor import SymbolicExecutor
 from app.assistance.router import router as assistance_router
+from app.assistance.practice_router import router as practice_router
+from app.assistance.practice_jobs import PracticeStore
 from app.assistance.state import assistance_store, CLEANUP_INTERVAL_SECONDS
 from app.auth.router import router as auth_router
 from app.core.config import settings
@@ -54,6 +56,7 @@ async def lifespan(_app: FastAPI):
     assistance_store.clear()
     _app.state.assistance_store = assistance_store
     _app.state.symbolic_executor = SymbolicExecutor()
+    _app.state.practice_store = PracticeStore()
     # Offline S5 fixture is never configured by startup or environment.
     # Only explicit synthetic in-process test injection can install it.
     _app.state.assistance_fixture_executor = None
@@ -61,12 +64,14 @@ async def lifespan(_app: FastAPI):
         while True:
             await asyncio.sleep(CLEANUP_INTERVAL_SECONDS)
             assistance_store.cleanup()
+            _app.state.practice_store.cleanup()
     sweep = asyncio.create_task(sweep_private_drafts()) if load_assistance_flags().core else None
     try:
         yield
     finally:
         fixture=getattr(_app.state,"assistance_fixture_executor",None)
         if fixture is not None:await fixture.close()
+        await _app.state.practice_store.close()
         await _app.state.symbolic_executor.close()
         if sweep is not None:
             sweep.cancel()
@@ -105,6 +110,7 @@ app.include_router(equations_router)
 app.include_router(graphs_router)
 app.include_router(lessons_router)
 app.include_router(assistance_router)
+app.include_router(practice_router)
 app.include_router(websocket_router)
 
 

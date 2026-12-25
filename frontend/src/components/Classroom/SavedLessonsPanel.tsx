@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { RouterLink } from '../../router/Link.tsx'
 import { duplicateRoomLesson, fetchMyLessons } from '../../services/lessons.ts'
 import type { LessonSummary } from '../../types/lesson.ts'
+
+const SavedPracticeAction=import.meta.env.VITE_INKPLOT_ASSISTANCE_UI==='1'?lazy(()=>import('../../assistance/SavedPracticeAction.tsx')):null
 
 function formatSavedAt(value: string | null): string {
   if (!value) return 'Date unavailable'
@@ -69,7 +71,8 @@ export function SavedLessonsPanel({ query, onDuplicate }: { query: string; onDup
             <h3>{lesson.title}</h3>
             <p className="muted-copy">{formatSavedAt(lesson.updatedAt)} · {lesson.roomCode}</p>
           </div>
-          <div className="product-row-actions">
+          {/* Keep the ordinary action row byte-equivalent when the private build flag is off. */}
+          {SavedPracticeAction ? <div className="product-row-actions">
             <RouterLink to={`/classroom/${encodeURIComponent(lesson.roomCode)}`}
               className="btn btn-secondary" aria-label={`Open saved board ${lesson.title}`}>Open board</RouterLink>
             <button type="button" className="btn btn-ghost" onClick={() => void duplicate(lesson)}
@@ -77,7 +80,16 @@ export function SavedLessonsPanel({ query, onDuplicate }: { query: string; onDup
               aria-label={`Duplicate saved board ${lesson.title}`}>
               {duplicating === lesson.roomCode ? 'Copying…' : 'Duplicate'}
             </button>
-          </div>
+            <Suspense fallback={null}><SavedPracticeAction roomId={lesson.roomCode}/></Suspense>
+          </div> : <div className="product-row-actions">
+            <RouterLink to={`/classroom/${encodeURIComponent(lesson.roomCode)}`}
+              className="btn btn-secondary" aria-label={`Open saved board ${lesson.title}`}>Open board</RouterLink>
+            <button type="button" className="btn btn-ghost" onClick={() => void duplicate(lesson)}
+              disabled={duplicating !== null} aria-busy={duplicating === lesson.roomCode}
+              aria-label={`Duplicate saved board ${lesson.title}`}>
+              {duplicating === lesson.roomCode ? 'Copying…' : 'Duplicate'}
+            </button>
+          </div>}
         </li>)}
       </ul> : null}
     </section>
