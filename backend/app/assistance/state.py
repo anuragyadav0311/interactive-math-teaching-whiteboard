@@ -24,7 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.assistance.access import AccessIdentity
 from app.assistance.contracts import (
     ComputeRequest, DraftRef, DraftSnapshot, Failure, InterpretRequest, MAX_RESULT_BYTES,
-    Outcome, OutcomeAdapter, Pending, RequestEnvelope, RecheckRequest, Retired, TrustedProvenance, VerifyRequest, ProposedReading,
+    Outcome, OutcomeAdapter, Pending, RequestEnvelope, RecheckRequest, Retired, TrustedProvenance, VerifyRequest, PreviewRequest, ProposedReading,
 )
 from app.assistance.flags import AssistanceFlags, load_assistance_flags
 
@@ -83,6 +83,8 @@ class _Record:
     uses_hosted: bool
     uses_exact: bool
     uses_checked: bool
+    uses_plot: bool = False
+    parent_ref: DraftRef | None = None
 
 
 class AssistanceStore:
@@ -108,14 +110,24 @@ class AssistanceStore:
         return scope.access.user_id, scope.access.room_id, request_id
 
     @staticmethod
-    def _allowed(flags: AssistanceFlags, source: str, uses_hosted: bool, uses_exact: bool = False, uses_checked: bool = False) -> bool:
+    def _allowed(flags: AssistanceFlags, source: str, uses_hosted: bool, uses_exact: bool = False, uses_checked: bool = False, uses_plot: bool = False) -> bool:
         return (flags.core and (not uses_hosted or flags.hosted) and (not uses_exact or flags.exact) and (not uses_checked or flags.checked) and
+                (not uses_plot or flags.plot) and
                 (source != "image_crop" or flags.image) and (source != "ink" or flags.ink))
 
     def _cleanup_locked(self, flags: AssistanceFlags):
         now = self._clock()
         for key, record in list(self._entries.items()):
-            if record.deadline <= now or not self._allowed(flags, record.snapshot.source_kind, record.uses_hosted, record.uses_exact, record.uses_checked):
+            if record.deadline <= now or not self._allowed(flags, record.snapshot.source_kind, record.uses_hosted, record.uses_exact, record.uses_checked, record.uses_plot):
+                del self._entries[key]
+        # A preview is an explicit derivative of one still-current same-tab
+        # reading or checked answer. Retire it if the parent is invalidated,
+        # even if the preview's own expiry would otherwise be later.
+        for key,record in list(self._entries.items()):
+            if record.parent_ref is None:continue
+            parent=self._entries.get(self._id(record.scope,record.parent_ref.request_id))
+            if (parent is None or not parent.scope.matches(record.scope) or parent.snapshot.target()!=record.parent_ref or
+                parent.snapshot.outcome.status not in ("reading_ready","exact_checked")):
                 del self._entries[key]
 
     def cleanup(self):
@@ -176,13 +188,13 @@ class AssistanceStore:
     def _retire(record: _Record, status: str):
         record.snapshot = record.snapshot.model_copy(update={"outcome": Retired(status=status), "provenance": None})
 
-    def begin(self, scope: PrivateScope, request: ComputeRequest, *, uses_hosted=False, uses_exact=False, uses_checked=False, admission_allowed=None) -> tuple[DraftSnapshot,bool]:
+    def begin(self, scope: PrivateScope, request: ComputeRequest, *, uses_hosted=False, uses_exact=False, uses_checked=False, uses_plot=False, admission_allowed=None) -> tuple[DraftSnapshot,bool]:
         """Reserve a real executor job; S2 calls only after normal owner checks.
 
         Only authorized internal callers. One pending item per owner/room,
         bounded completed/cancelled receipts, original TTL never renewed.
         """
-        if not isinstance(request, (InterpretRequest, VerifyRequest, RecheckRequest)):
+        if not isinstance(request, (InterpretRequest, VerifyRequest, RecheckRequest, PreviewRequest)) or isinstance(request,PreviewRequest)!=uses_plot:
             raise unavailable()
         try:
             request = RequestEnvelope.validate_python(request.model_dump(mode="python", warnings=False))
@@ -192,13 +204,13 @@ class AssistanceStore:
             raise not_found()
         with self._lock:
             flags = self._check_flags()
-            if not self._allowed(flags, request.source.kind, uses_hosted, uses_exact, uses_checked):
+            if not self._allowed(flags, request.source.kind, uses_hosted, uses_exact, uses_checked, uses_plot):
                 raise unavailable()
             if (uses_hosted or request.source.kind in ("image_crop", "ink")) and request.source.origin not in ("synthetic","teacher_authored"):
                 raise AssistanceError(403, "ASSISTANCE_SOURCE_DISALLOWED", "This source is not approved for private interpretation.")
             key = self._id(scope, request.request_id)
             fingerprint = self._mac({"request": request.model_dump(mode="json", exclude={"tab_scope"}),
-                                     "uses_hosted": uses_hosted,"uses_exact": uses_exact,"uses_checked":uses_checked})
+                                     "uses_hosted": uses_hosted,"uses_exact": uses_exact,"uses_checked":uses_checked,"uses_plot":uses_plot})
             source_fp = self._mac(request.source.model_dump(mode="json"))
             old = self._entries.get(key)
             if old is not None:
@@ -213,7 +225,7 @@ class AssistanceStore:
             if any(r.snapshot.outcome.status == "pending" for r in siblings):
                 raise busy()
             parent = None
-            if isinstance(request, (VerifyRequest, RecheckRequest)):
+            if isinstance(request, (VerifyRequest, RecheckRequest, PreviewRequest)):
                 parent = self._find_locked(scope, request.target)
                 previous = parent.snapshot
                 if previous.outcome.status in ("pending", "cancelled", "stale"):
@@ -222,7 +234,19 @@ class AssistanceStore:
                     raise conflict()
                 if request.input_revision == previous.input_revision and not hmac.compare_digest(source_fp, parent.source_fingerprint):
                     raise conflict()
-            if uses_checked:
+            if uses_plot:
+                if not isinstance(request,PreviewRequest) or parent is None or request.source.kind!="typed" or not parent.uses_exact:
+                    raise conflict()
+                expected=ProposedReading(operation=request.operation,variables=request.variables,domain=request.domain,
+                    assumptions=request.assumptions,units=request.units,evaluation_point=request.evaluation_point,
+                    expressions=[request.source.text],uncertain_spans=[])
+                required_status="reading_ready" if request.operation=="create_graph" else "exact_checked"
+                if (previous.outcome.status!=required_status or previous.outcome.reading!=expected or
+                    request.confirmed_reading!=expected or previous.input_revision!=request.input_revision or
+                    not hmac.compare_digest(source_fp,parent.source_fingerprint) or
+                    (required_status=="exact_checked" and not parent.uses_checked)):
+                    raise conflict()
+            elif uses_checked:
                 # S3 verifies only the explicitly confirmed typed reading that
                 # this owner actually received. Changed source, intent, domain,
                 # units or revision requires a new interpretation; no hidden
@@ -241,14 +265,25 @@ class AssistanceStore:
                 # Queue full must leave the previously accepted reading intact.
                 raise busy()
             created_at = self._utcnow()
+            deadline = self._clock()+TTL_SECONDS
+            expires_at = created_at+timedelta(seconds=TTL_SECONDS)
+            if uses_plot and parent is not None:
+                # Never give a dependent preview a later client-visible or
+                # monotonic expiry than the reading/answer that authorized it.
+                deadline=min(deadline,parent.deadline)
+                expires_at=min(expires_at,parent.snapshot.expires_at)
+                if deadline<=self._clock() or expires_at<=created_at:raise conflict()
             snap = DraftSnapshot(schema_version=1, request_id=request.request_id, job_id=uuid4().hex,
                                  input_revision=request.input_revision, source_kind=request.source.kind,
                                  source_version=request.source.source_version, operation=request.operation,
-                                 created_at=created_at, expires_at=created_at+timedelta(seconds=TTL_SECONDS),
+                                 created_at=created_at, expires_at=expires_at,
                                  outcome=Pending(status="pending"))
-            if parent is not None:
+            if parent is not None and not uses_plot:
                 self._retire(parent, "stale")
-            r = _Record(scope, snap, fingerprint, source_fp, self._clock()+TTL_SECONDS, uses_hosted, uses_exact, uses_checked)
+            # A graph preview never erases a valid checked answer. Cancelling
+            # or invalidating that answer does retire its dependent previews.
+            r = _Record(scope, snap, fingerprint, source_fp, deadline, uses_hosted, uses_exact,
+                        uses_checked, uses_plot, request.target if uses_plot else None)
             self._entries[key] = r
             return self._copy(r), True
 

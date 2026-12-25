@@ -27,16 +27,28 @@ def main():
         if len(data)>MAX_INPUT:return 2
         payload=json.loads(data.decode("utf-8"))
         required={"text","operation","variables","domain","plot_cap","plot_literal"}
-        if type(payload) is not dict or not required<=set(payload)<=required|{"action","units","evaluation_point"}:
+        if type(payload) is not dict or not required<=set(payload)<=required|{"action","units","evaluation_point","choice"}:
             return 2
         action=payload.pop("action","prepare")
         units=payload.pop("units",[])
-        if action not in ("prepare","check") or not isinstance(units,list) or len(units)>3:
+        choice=payload.pop("choice",None)
+        if (action not in ("prepare","check","plot") or not isinstance(units,list) or len(units)>3 or
+            action=="plot" and choice not in ("residual","two_curves") or action!="plot" and choice is not None):
             return 2
         try:
             problem=prepare_exact(**payload)
             if action=="prepare":
                 result={"status":"prepared","prepared":construct(problem)}
+            elif action=="plot":
+                from app.assistance.checker import check, CHECKER_VERSION
+                from app.assistance.plot import build_plot, PLOT_VERSION
+                checked=None if problem.operation=="create_graph" else check(problem,units=units)
+                proposal=build_plot(problem,choice=choice,units=units,checked=checked)
+                result={"status":"plot_complete","prepared":{"original":problem.original,"operation":problem.operation,
+                    "variables":list(problem.variables),"domain":problem.domain,"evaluation_point":problem.evaluation_point,
+                    "units":units,"grammar_version":GRAMMAR_VERSION,"engine_version":ENGINE_VERSION,
+                    "checker_version":CHECKER_VERSION,"plot_version":PLOT_VERSION,"choice":choice},
+                    "proposal":proposal,"checked_claims":None if checked is None or checked["status"]!="checked" else checked["claims"]}
             else:
                 from app.assistance.checker import check, CHECKER_VERSION
                 result=check(problem,units=units)

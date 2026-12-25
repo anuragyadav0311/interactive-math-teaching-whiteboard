@@ -235,6 +235,14 @@ class VerifyRequest(ComputeRequest):
     confirmed_reading: ProposedReading
 
 
+class PreviewRequest(ComputeRequest):
+    """Explicit owner action on an approved same-tab reading/checked result."""
+    kind: Literal["preview"]
+    target: DraftRef
+    confirmed_reading: ProposedReading
+    choice: Literal["residual","two_curves"] = "residual"
+
+
 class RecheckRequest(ComputeRequest):
     kind: Literal["recheck"]
     target: DraftRef
@@ -285,7 +293,7 @@ class PlacementRequest(PrivateRequest):
     projection: Projection
 
 
-RequestType = Annotated[InterpretRequest | VerifyRequest | RecheckRequest | StatusRequest |
+RequestType = Annotated[InterpretRequest | VerifyRequest | PreviewRequest | RecheckRequest | StatusRequest |
                         CancelRequest | PlacementRequest, Field(discriminator="kind")]
 RequestEnvelope = TypeAdapter(RequestType)
 
@@ -415,21 +423,102 @@ class PlotInterval(StrictModel):
         return self
 
 
-class Plot2D(StrictModel):
+PlotLabel = Annotated[str, StringConstraints(min_length=1,max_length=80), AfterValidator(_text)]
+
+
+class PreviewCurve(StrictModel):
+    expression: MathText
+    label: PlotLabel
+    series: Annotated[int, Field(ge=0,le=1)]
+    restriction: PlotInterval
+
+
+class PreviewPoint(StrictModel):
+    series: Annotated[int, Field(ge=0,le=1)]
+    x: PlotBound
+    y: PlotBound
+    z: PlotBound | None = None
+
+
+class PreviewMarker(StrictModel):
+    x: PlotBound
+    y: PlotBound
+    z: PlotBound | None = None
+    meaning: Literal["root","intersection","hole","intercept","minimum","maximum","stationary_inflection","endpoint"]
+    label: PlotLabel
+    transfer: Literal["private","scene_point"]
+
+
+class _EditablePreview(StrictModel):
+    # Optional for old v1 structural fixtures; S4 emits the complete group.
+    # Older simple descriptions are not accepted by the native preview factory.
+    view_x: PlotInterval | None = None
+    view_y: PlotInterval | None = None
+    markers: Annotated[list[PreviewMarker],Field(max_length=24)] | None = None
+    points: Annotated[list[PreviewPoint],Field(min_length=1,max_length=18)] | None = None
+    summary: ShortText | None = None
+    confirmation_required: bool | None = None
+    transfer_notice: ShortText | None = None
+
+    def _complete(self,extra):
+        fields=(self.view_x,self.view_y,self.markers,self.points,self.summary,
+                self.confirmation_required,self.transfer_notice,extra)
+        if all(v is None for v in fields):return False
+        if any(v is None for v in fields):raise ValueError("Incomplete editable plot.")
+        for p in (self.markers or []):
+            if not self.view_x.min<=p.x<=self.view_x.max or not self.view_y.min<=p.y<=self.view_y.max:
+                raise ValueError("Marker outside the finite preview.")
+        return True
+
+
+class Plot2D(_EditablePreview):
     kind: Literal["2d"]
     orientation: Literal["y=f(x)", "x=f(y)"]
     expressions: Annotated[list[MathText], Field(min_length=1, max_length=8)]
     domain: PlotInterval
     exclusions: Annotated[list[MathText], Field(max_length=16)]
+    curves: Annotated[list[PreviewCurve],Field(min_length=1,max_length=6)] | None = None
+    intersection_search: PlotInterval | None = None
+
+    @model_validator(mode="after")
+    def _editable(self):
+        if not self._complete(self.curves):
+            if self.intersection_search is not None:raise ValueError("Incomplete native construction.")
+            return self
+        if self.intersection_search is not None and (len(self.curves)!=2 or len(self.expressions)!=2 or
+            self.curves[0].series!=0 or self.curves[1].series!=1 or
+            any(c.restriction!=self.intersection_search for c in self.curves)):
+            raise ValueError("Invalid intersection construction bounds.")
+        if len(self.expressions)>2 or any(c.series>=len(self.expressions) or c.expression!=self.expressions[c.series] or
+            c.restriction.min<self.domain.min or c.restriction.max>self.domain.max for c in self.curves):
+            raise ValueError("Invalid native curve proposal.")
+        if any(m.z is not None or m.transfer!="private" for m in self.markers):
+            raise ValueError("2D markers are private overlays.")
+        if any(p.z is not None or p.series>=len(self.expressions) for p in self.points):
+            raise ValueError("Invalid 2D spot check.")
+        return self
 
 
-class Plot3D(StrictModel):
+class Plot3D(_EditablePreview):
     kind: Literal["3d"]
     orientation: Literal["z=f(x,y)"]
     expression: MathText
     x_domain: PlotInterval
     y_domain: PlotInterval
     exclusions: Annotated[list[MathText], Field(max_length=16)]
+    view_z: PlotInterval | None = None
+
+    @model_validator(mode="after")
+    def _editable(self):
+        if not self._complete(self.view_z):return self
+        if any(m.z is None or not self.view_z.min<=m.z<=self.view_z.max or
+            m.transfer=="scene_point" and m.meaning not in ("minimum","maximum") for m in self.markers):
+            raise ValueError("Invalid 3D marker.")
+        if sum(m.transfer=="scene_point" for m in self.markers)>3:
+            raise ValueError("Too many native scene markers.")
+        if any(p.z is None or p.series!=0 for p in self.points):
+            raise ValueError("Invalid 3D spot check.")
+        return self
 
 
 PlotProposal = Annotated[Plot2D | Plot3D, Field(discriminator="kind")]
@@ -461,6 +550,12 @@ class Failure(StrictModel):
         if self.status=="unresolved" and self.reason not in ("undefined","domain_not_established","unsupported_set"):
             raise ValueError("Unresolved result needs a specific reason.")
         return self
+
+
+class NoSuitableGraph(StrictModel):
+    status: Literal["no_suitable_graph"]
+    reading: ProposedReading
+    reason: Literal["no_relation","unsupported_domain","unsupported_family","resource_limit","conflicting_checks","native_validation"]
 
 
 class Retired(StrictModel):
@@ -540,7 +635,7 @@ class PlotOnly(StrictModel):
         return self
 
 
-Outcome = Annotated[Pending | ReadingReady | Clarification | Failure | Retired |
+Outcome = Annotated[Pending | ReadingReady | Clarification | Failure | NoSuitableGraph | Retired |
                     ExactChecked | NumericalEstimate | PlotOnly, Field(discriminator="status")]
 OutcomeAdapter = TypeAdapter(Outcome)
 

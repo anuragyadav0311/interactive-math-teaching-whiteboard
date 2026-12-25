@@ -56,6 +56,10 @@ async def run_subprocess(command, payload: bytes, *, deadline: float, active):
                     return out
                 if out.get("status")=="checked" and set(out)=={"status","checked"} and isinstance(out["checked"],dict):
                     return out
+                if (out.get("status")=="plot_complete" and set(out)=={"status","prepared","proposal","checked_claims"} and
+                    isinstance(out["prepared"],dict) and isinstance(out["proposal"],dict) and
+                    (out["checked_claims"] is None or isinstance(out["checked_claims"],list))):
+                    return out
                 return {"status":"error"}
             io=asyncio.create_task(transfer())
             missing_rss=0

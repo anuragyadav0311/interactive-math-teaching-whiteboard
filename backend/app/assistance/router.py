@@ -22,13 +22,17 @@ from starlette.responses import JSONResponse
 from app.assistance.access import authorize_live_owner
 from app.assistance.contracts import (
     MAX_BODY_BYTES, DraftSnapshot, parse_request, ReadingReady, Clarification,
-    Failure, ProposedReading, TrustedProvenance, InterpretRequest, VerifyRequest, ExactChecked,
+    Failure, ProposedReading, TrustedProvenance, InterpretRequest, VerifyRequest, PreviewRequest, ExactChecked,
+    PlotOnly, NoSuitableGraph,
 )
 from app.assistance.executor import QueueFull
 from app.assistance.flags import load_assistance_flags
 from app.assistance.exact import GRAMMAR_VERSION
 from app.assistance.symbolic import ENGINE_VERSION
 from app.assistance.checker import CHECKER_VERSION, FRAC, SYMPY
+from app.assistance.plot import PLOT_VERSION, backend_spec
+from app.graphs.validate import validate_graph_spec
+from app.graph3d.validate import validate_scene_spec
 from app.core import limits
 from app.assistance.state import AssistanceError, PrivateScope, assistance_store, unavailable, busy
 from app.auth.dependencies import bearer_scheme
@@ -95,8 +99,10 @@ def _exact_access(room_id,credential,original,payload):
     if access!=original:
         raise AssistanceError(403,"ASSISTANCE_AUTHORITY_CHANGED","Private access changed.")
     flags=load_assistance_flags()
-    if (not flags.exact or not isinstance(payload,(InterpretRequest,VerifyRequest)) or
-        isinstance(payload,VerifyRequest) and not flags.checked or payload.source.kind!="typed" or payload.operation in ("word_problem",) or
+    if (not flags.exact or not isinstance(payload,(InterpretRequest,VerifyRequest,PreviewRequest)) or
+        isinstance(payload,VerifyRequest) and not flags.checked or
+        isinstance(payload,PreviewRequest) and (not flags.plot or payload.operation!="create_graph" and not flags.checked) or
+        payload.source.kind!="typed" or payload.operation in ("word_problem",) or
         isinstance(payload,VerifyRequest) and payload.operation=="create_graph"):
         raise unavailable()
     if payload.source.origin not in ("synthetic","teacher_authored"):
@@ -174,6 +180,50 @@ def _checked_outcome(payload,data):
                                         "steps":linked,"receipts":receipts,"plot":None})
 
 
+def _finish_plot(scope,target,room_id,credential,payload,result,started,expected_claims):
+    reading=payload.confirmed_reading
+    provenance=None
+    outcome=Failure(status="timeout" if result.get("status")=="timeout" else "error",reading=reading)
+    if result.get("status")=="unsupported":
+        outcome=NoSuitableGraph(status="no_suitable_graph",reading=reading,reason="resource_limit" if str(result.get("reason", "")).startswith("LIMIT_") else "unsupported_family")
+    if result.get("status")=="plot_complete":
+        try:
+            data=result["prepared"]
+            if (not _matches_prepared(payload,data) or data.get("units")!=[u.model_dump(mode="json") for u in payload.units] or
+                data.get("checker_version")!=CHECKER_VERSION or data.get("plot_version")!=PLOT_VERSION or data.get("choice")!=payload.choice):
+                raise ValueError("Mismatched plot preparation.")
+            # The actual admitted same-tab checked parent is the authority, not
+            # arbitrary client evidence. Require deterministic S3 rerun claims
+            # to match its exact mathematical content before accepting a plot.
+            actual=result["checked_claims"]
+            if actual is not None:
+                if not isinstance(actual,list) or any(not isinstance(c,dict) for c in actual):raise ValueError("Invalid checked claims.")
+                actual=[{k:v for k,v in c.items() if v is not None} for c in actual]
+            if actual!=expected_claims:raise ValueError("Conflicting checked parent.")
+            proposal=result["proposal"]
+            if proposal["status"]=="plotted":
+                plot=proposal["plot"]
+                if not isinstance(plot,dict) or plot.get("view_x") is None or plot.get("view_y") is None:
+                    raise ValueError("Incomplete plot.")
+                outcome=PlotOnly.model_validate({"status":"plot_only","reading":reading,"plot":plot,
+                    "receipts":[{"check_id":uuid4().hex,"claim_id":None,"check_type":"plot_validation","engine_version":PLOT_VERSION}]})
+                # Reapply ordinary runtime ceilings in the API process too;
+                # the isolated worker deliberately does not inherit deployment env.
+                spec=backend_spec(outcome.plot.model_dump(mode="json",exclude_none=True))
+                errors=validate_graph_spec(spec) if outcome.plot.kind=="2d" else validate_scene_spec(spec)
+                if errors:outcome=NoSuitableGraph(status="no_suitable_graph",reading=reading,reason="native_validation")
+            elif proposal["status"]=="no_suitable_graph":
+                outcome=NoSuitableGraph(status="no_suitable_graph",reading=reading,reason=proposal["reason"])
+            else:raise ValueError("Invalid plot outcome.")
+            provenance=TrustedProvenance(grammar_version=GRAMMAR_VERSION,engine_version=PLOT_VERSION,
+                elapsed_ms=int((time.monotonic()-started)*1000))
+        except (ValueError,TypeError,KeyError,ValidationError):
+            outcome=Failure(status="conflicting_checks",reason="conflicting_checks",reading=reading)
+    def authorize():
+        return PrivateScope.from_access(_auth(room_id,credential),payload.tab_scope)
+    return assistance_store.finish(scope,target,outcome,authorize,provenance=provenance)
+
+
 def _finish_exact(scope,target,room_id,credential,payload,result,started):
     # S2 preparation and S3 verification are different explicit operations.
     status=result.get("status")
@@ -224,22 +274,37 @@ async def _exact_route(request,room_id,credential,original,payload):
     # not observe a pending receipt between failed queue admission and rollback.
     # No DB, symbolic work or blocking IO in begin().
     is_verify=isinstance(payload,VerifyRequest)
+    is_plot=isinstance(payload,PreviewRequest)
     executor=request.app.state.symbolic_executor
-    snapshot,created=assistance_store.begin(scope,payload,uses_exact=True,uses_checked=is_verify,
+    snapshot,created=assistance_store.begin(scope,payload,uses_exact=True,
+        uses_checked=is_verify or is_plot and payload.operation!="create_graph",uses_plot=is_plot,
         admission_allowed=(executor.available if not payload.assumptions else None))
     if not created:return snapshot
     target=snapshot.target()
     started=time.monotonic()
+    expected_claims=None
+    if is_plot and payload.operation!="create_graph":
+        try:
+            parent=assistance_store.status(scope,payload.target)
+            if parent.outcome.status!="exact_checked":raise ValueError("Missing checked parent.")
+            expected_claims=[c.model_dump(mode="json",exclude={"claim_id","units"},exclude_none=True) for c in parent.outcome.claims]
+        except (AssistanceError,ValueError):
+            assistance_store.abandon_pending(scope,target)
+            raise
     raw={"text":payload.source.text,"operation":payload.operation,"variables":payload.variables,
-         "action":"check" if is_verify else "prepare",
+         "action":"plot" if is_plot else "check" if is_verify else "prepare",
          "units":[u.model_dump(mode="json") for u in payload.units],
          "evaluation_point":None if payload.evaluation_point is None else payload.evaluation_point.model_dump(mode="json"),
          "domain":payload.domain.model_dump(mode="json"),
          "plot_cap":min(512,limits.GRAPH_MAX_EXPRESSION_CHARS),
          "plot_literal":min(10**12,math.floor(limits.GRAPH_MAX_NUMERIC_LITERAL)) if math.isfinite(limits.GRAPH_MAX_NUMERIC_LITERAL) else 0}
+    if is_plot:raw["choice"]=payload.choice
     async def complete(result):
         try:
-            await run_in_threadpool(_finish_exact,scope,target,room_id,credential,payload,result,started)
+            if is_plot:
+                await run_in_threadpool(_finish_plot,scope,target,room_id,credential,payload,result,started,expected_claims)
+            else:
+                await run_in_threadpool(_finish_exact,scope,target,room_id,credential,payload,result,started)
         except Exception:
             # Never leave a hidden pending job after an unexpected completion
             # failure, or expose raw exception strings.
@@ -267,7 +332,7 @@ def _route(action):
             assistance_store.enforce_core()
             raw = await _read(request)
             payload = parse_request(raw, action)
-            if action in ("interpret","verify"):
+            if action in ("interpret","verify","preview"):
                 snapshot=await _exact_route(request,room_id,credential,original,payload)
             else:
                 snapshot = await run_in_threadpool(_perform, action, room_id, credential, original, payload)
@@ -292,7 +357,7 @@ def _route(action):
     return endpoint
 
 
-for _action in ("interpret","verify","recheck","status","cancel","place"):
+for _action in ("interpret","verify","preview","recheck","status","cancel","place"):
     router.add_api_route("/"+_action, _route(_action), methods=["POST"],
                          name="assistance_v1_"+_action, response_model=DraftSnapshot,
                          # Explicit streaming/validation described in the v1

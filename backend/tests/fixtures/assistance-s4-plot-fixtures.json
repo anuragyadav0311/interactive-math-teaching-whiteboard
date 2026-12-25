@@ -1,0 +1,1810 @@
+{
+  "valid": [
+    {
+      "name": "hole",
+      "value": {
+        "request_id": "synthetic_s4_req_00",
+        "job_id": "synthetic_s4_job_00",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "create_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "create_graph",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "interval",
+              "variable": "x",
+              "lower": "-2",
+              "upper": "2",
+              "lower_closed": true,
+              "upper_closed": true
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "y=(x^2-1)/(x-1)"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -2.48,
+              "max": 2.48
+            },
+            "view_y": {
+              "min": -1.48,
+              "max": 3.48
+            },
+            "markers": [
+              {
+                "x": 1.0,
+                "y": 2.0,
+                "z": null,
+                "meaning": "hole",
+                "label": "hole",
+                "transfer": "private"
+              },
+              {
+                "x": -1.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "root",
+                "label": "root",
+                "transfer": "private"
+              },
+              {
+                "x": 0.0,
+                "y": 1.0,
+                "z": null,
+                "meaning": "intercept",
+                "label": "intercept",
+                "transfer": "private"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -1.25,
+                "y": -0.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": -0.5,
+                "y": 0.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 0.25,
+                "y": 1.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.2500000000000002,
+                "y": 2.2500000000000004,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.5,
+                "y": 2.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.75,
+                "y": 2.75,
+                "z": null
+              }
+            ],
+            "summary": "Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list.",
+            "confirmation_required": false,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "(x^2-1)/(x-1)"
+            ],
+            "domain": {
+              "min": -2.0,
+              "max": 2.0
+            },
+            "exclusions": [
+              "x ≠ 1"
+            ],
+            "curves": [
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ [-2, 1)",
+                "series": 0,
+                "restriction": {
+                  "min": -2.0,
+                  "max": 0.9999999999999999
+                }
+              },
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ (1, 2]",
+                "series": 0,
+                "restriction": {
+                  "min": 1.0000000000000002,
+                  "max": 2.0
+                }
+              }
+            ],
+            "intersection_search": null
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_00",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "transpose",
+      "value": {
+        "request_id": "synthetic_s4_req_01",
+        "job_id": "synthetic_s4_job_01",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "create_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "create_graph",
+            "variables": [
+              "y"
+            ],
+            "domain": {
+              "kind": "interval",
+              "variable": "y",
+              "lower": "-3",
+              "upper": "3",
+              "lower_closed": true,
+              "upper_closed": true
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "x=y^2"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -1.08,
+              "max": 10.08
+            },
+            "view_y": {
+              "min": -3.7199999999999998,
+              "max": 3.7199999999999998
+            },
+            "markers": [
+              {
+                "x": 0.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "root",
+                "label": "root",
+                "transfer": "private"
+              },
+              {
+                "x": 0.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "minimum",
+                "label": "minimum",
+                "transfer": "private"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": 2.25,
+                "y": -1.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 0.0,
+                "y": 0.0,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 2.25,
+                "y": 1.5,
+                "z": null
+              }
+            ],
+            "summary": "Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list.",
+            "confirmation_required": false,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "2d",
+            "orientation": "x=f(y)",
+            "expressions": [
+              "y^2"
+            ],
+            "domain": {
+              "min": -3.0,
+              "max": 3.0
+            },
+            "exclusions": [],
+            "curves": [
+              {
+                "expression": "y^2",
+                "label": "f(y)",
+                "series": 0,
+                "restriction": {
+                  "min": -3.0,
+                  "max": 3.0
+                }
+              }
+            ],
+            "intersection_search": null
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_01",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "two_sides",
+      "value": {
+        "request_id": "synthetic_s4_req_02",
+        "job_id": "synthetic_s4_job_02",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "solve_and_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "solve_and_graph",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "x^2-5*x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -6.2,
+              "max": 6.2
+            },
+            "view_y": {
+              "min": -7.0,
+              "max": 62.75
+            },
+            "markers": [
+              {
+                "x": 2.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "intersection",
+                "label": "intersection",
+                "transfer": "private"
+              },
+              {
+                "x": 3.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "intersection",
+                "label": "intersection",
+                "transfer": "private"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -2.5,
+                "y": 24.75,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 0.0,
+                "y": 6.0,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 2.5,
+                "y": -0.25,
+                "z": null
+              },
+              {
+                "series": 1,
+                "x": -2.5,
+                "y": 0.0,
+                "z": null
+              },
+              {
+                "series": 1,
+                "x": 0.0,
+                "y": 0.0,
+                "z": null
+              },
+              {
+                "series": 1,
+                "x": 2.5,
+                "y": 0.0,
+                "z": null
+              }
+            ],
+            "summary": "Two original sides; intersection markers are checked solutions.",
+            "confirmation_required": true,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "x^2-5*x+6",
+              "0"
+            ],
+            "domain": {
+              "min": -5.0,
+              "max": 5.0
+            },
+            "exclusions": [],
+            "curves": [
+              {
+                "expression": "x^2-5*x+6",
+                "label": "Left side f(x)",
+                "series": 0,
+                "restriction": {
+                  "min": -5.0,
+                  "max": 5.0
+                }
+              },
+              {
+                "expression": "0",
+                "label": "Right side g(x)",
+                "series": 1,
+                "restriction": {
+                  "min": -5.0,
+                  "max": 5.0
+                }
+              }
+            ],
+            "intersection_search": {
+              "min": -5.0,
+              "max": 5.0
+            }
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_02",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "surface",
+      "value": {
+        "request_id": "synthetic_s4_req_03",
+        "job_id": "synthetic_s4_job_03",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "create_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "create_graph",
+            "variables": [
+              "x",
+              "y"
+            ],
+            "domain": {
+              "kind": "rectangle",
+              "first": {
+                "kind": "interval",
+                "variable": "x",
+                "lower": "-1",
+                "upper": "5",
+                "lower_closed": true,
+                "upper_closed": true
+              },
+              "second": {
+                "kind": "interval",
+                "variable": "y",
+                "lower": "-4",
+                "upper": "2",
+                "lower_closed": true,
+                "upper_closed": true
+              }
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "z=(x-2)^2+(y+1)^2+3"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -1.72,
+              "max": 5.72
+            },
+            "view_y": {
+              "min": -4.72,
+              "max": 2.7199999999999998
+            },
+            "markers": [
+              {
+                "x": 2.0,
+                "y": -1.0,
+                "z": 3.0,
+                "meaning": "minimum",
+                "label": "minimum",
+                "transfer": "scene_point"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -1.0,
+                "y": -4.0,
+                "z": 21.0
+              },
+              {
+                "series": 0,
+                "x": -1.0,
+                "y": -1.0,
+                "z": 12.0
+              },
+              {
+                "series": 0,
+                "x": -1.0,
+                "y": 2.0,
+                "z": 21.0
+              },
+              {
+                "series": 0,
+                "x": 2.0,
+                "y": -4.0,
+                "z": 12.0
+              },
+              {
+                "series": 0,
+                "x": 2.0,
+                "y": -1.0,
+                "z": 3.0
+              },
+              {
+                "series": 0,
+                "x": 2.0,
+                "y": 2.0,
+                "z": 12.0
+              },
+              {
+                "series": 0,
+                "x": 5.0,
+                "y": -4.0,
+                "z": 21.0
+              },
+              {
+                "series": 0,
+                "x": 5.0,
+                "y": -1.0,
+                "z": 12.0
+              },
+              {
+                "series": 0,
+                "x": 5.0,
+                "y": 2.0,
+                "z": 21.0
+              }
+            ],
+            "summary": "Explicit height surface; finite viewing box and independently established points in numerical display coordinates.",
+            "confirmation_required": false,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "3d",
+            "orientation": "z=f(x,y)",
+            "expression": "(x-2)^2+(y+1)^2+3",
+            "x_domain": {
+              "min": -1.0,
+              "max": 5.0
+            },
+            "y_domain": {
+              "min": -4.0,
+              "max": 2.0
+            },
+            "exclusions": [],
+            "view_z": {
+              "min": 0.8399999999999999,
+              "max": 23.16
+            }
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_03",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "pi_sine",
+      "value": {
+        "request_id": "synthetic_s4_req_04",
+        "job_id": "synthetic_s4_job_04",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "create_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "create_graph",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "interval",
+              "variable": "x",
+              "lower": "-pi",
+              "upper": "pi",
+              "lower_closed": true,
+              "upper_closed": true
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "y=sin(x)"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -3.8955748904513436,
+              "max": 3.8955748904513436
+            },
+            "view_y": {
+              "min": -1.24,
+              "max": 1.24
+            },
+            "markers": [
+              {
+                "x": -3.141592653589793,
+                "y": 0.0,
+                "z": null,
+                "meaning": "root",
+                "label": "root",
+                "transfer": "private"
+              },
+              {
+                "x": -1.5707963267948966,
+                "y": -1.0,
+                "z": null,
+                "meaning": "minimum",
+                "label": "minimum",
+                "transfer": "private"
+              },
+              {
+                "x": 0.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "root",
+                "label": "root",
+                "transfer": "private"
+              },
+              {
+                "x": 1.5707963267948966,
+                "y": 1.0,
+                "z": null,
+                "meaning": "maximum",
+                "label": "maximum",
+                "transfer": "private"
+              },
+              {
+                "x": 3.141592653589793,
+                "y": 0.0,
+                "z": null,
+                "meaning": "root",
+                "label": "root",
+                "transfer": "private"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -1.5707963267948966,
+                "y": -1.0,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 0.0,
+                "y": 0.0,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.5707963267948966,
+                "y": 1.0,
+                "z": null
+              }
+            ],
+            "summary": "Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list.",
+            "confirmation_required": false,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "sin(x)"
+            ],
+            "domain": {
+              "min": -3.141592653589793,
+              "max": 3.141592653589793
+            },
+            "exclusions": [],
+            "curves": [
+              {
+                "expression": "sin(x)",
+                "label": "f(x)",
+                "series": 0,
+                "restriction": {
+                  "min": -3.141592653589793,
+                  "max": 3.141592653589793
+                }
+              }
+            ],
+            "intersection_search": null
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_04",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "model_markup",
+      "value": {
+        "request_id": "synthetic_s4_req_00",
+        "job_id": "synthetic_s4_job_00",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "create_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "create_graph",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "interval",
+              "variable": "x",
+              "lower": "-2",
+              "upper": "2",
+              "lower_closed": true,
+              "upper_closed": true
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "y=(x^2-1)/(x-1)"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -2.48,
+              "max": 2.48
+            },
+            "view_y": {
+              "min": -1.48,
+              "max": 3.48
+            },
+            "markers": [
+              {
+                "x": 1.0,
+                "y": 2.0,
+                "z": null,
+                "meaning": "hole",
+                "label": "hole",
+                "transfer": "private"
+              },
+              {
+                "x": -1.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "root",
+                "label": "root",
+                "transfer": "private"
+              },
+              {
+                "x": 0.0,
+                "y": 1.0,
+                "z": null,
+                "meaning": "intercept",
+                "label": "intercept",
+                "transfer": "private"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -1.25,
+                "y": -0.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": -0.5,
+                "y": 0.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 0.25,
+                "y": 1.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.2500000000000002,
+                "y": 2.2500000000000004,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.5,
+                "y": 2.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.75,
+                "y": 2.75,
+                "z": null
+              }
+            ],
+            "summary": "Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list.",
+            "confirmation_required": false,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "(x^2-1)/(x-1)"
+            ],
+            "domain": {
+              "min": -2.0,
+              "max": 2.0
+            },
+            "exclusions": [
+              "x ≠ 1"
+            ],
+            "curves": [
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ [-2, 1)",
+                "series": 0,
+                "restriction": {
+                  "min": -2.0,
+                  "max": 0.9999999999999999
+                }
+              },
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ (1, 2]",
+                "series": 0,
+                "restriction": {
+                  "min": 1.0000000000000002,
+                  "max": 2.0
+                }
+              }
+            ],
+            "intersection_search": null,
+            "html": "<script>blocked</script>"
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_00",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "2d_persistent_marker",
+      "value": {
+        "request_id": "synthetic_s4_req_00",
+        "job_id": "synthetic_s4_job_00",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "create_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "create_graph",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "interval",
+              "variable": "x",
+              "lower": "-2",
+              "upper": "2",
+              "lower_closed": true,
+              "upper_closed": true
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "y=(x^2-1)/(x-1)"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -2.48,
+              "max": 2.48
+            },
+            "view_y": {
+              "min": -1.48,
+              "max": 3.48
+            },
+            "markers": [
+              {
+                "x": 1.0,
+                "y": 2.0,
+                "z": null,
+                "meaning": "hole",
+                "label": "hole",
+                "transfer": "scene_point"
+              },
+              {
+                "x": -1.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "root",
+                "label": "root",
+                "transfer": "private"
+              },
+              {
+                "x": 0.0,
+                "y": 1.0,
+                "z": null,
+                "meaning": "intercept",
+                "label": "intercept",
+                "transfer": "private"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -1.25,
+                "y": -0.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": -0.5,
+                "y": 0.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 0.25,
+                "y": 1.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.2500000000000002,
+                "y": 2.2500000000000004,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.5,
+                "y": 2.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.75,
+                "y": 2.75,
+                "z": null
+              }
+            ],
+            "summary": "Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list.",
+            "confirmation_required": false,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "(x^2-1)/(x-1)"
+            ],
+            "domain": {
+              "min": -2.0,
+              "max": 2.0
+            },
+            "exclusions": [
+              "x ≠ 1"
+            ],
+            "curves": [
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ [-2, 1)",
+                "series": 0,
+                "restriction": {
+                  "min": -2.0,
+                  "max": 0.9999999999999999
+                }
+              },
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ (1, 2]",
+                "series": 0,
+                "restriction": {
+                  "min": 1.0000000000000002,
+                  "max": 2.0
+                }
+              }
+            ],
+            "intersection_search": null
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_00",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wrong_curve",
+      "value": {
+        "request_id": "synthetic_s4_req_00",
+        "job_id": "synthetic_s4_job_00",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "create_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "create_graph",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "interval",
+              "variable": "x",
+              "lower": "-2",
+              "upper": "2",
+              "lower_closed": true,
+              "upper_closed": true
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "y=(x^2-1)/(x-1)"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -2.48,
+              "max": 2.48
+            },
+            "view_y": {
+              "min": -1.48,
+              "max": 3.48
+            },
+            "markers": [
+              {
+                "x": 1.0,
+                "y": 2.0,
+                "z": null,
+                "meaning": "hole",
+                "label": "hole",
+                "transfer": "private"
+              },
+              {
+                "x": -1.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "root",
+                "label": "root",
+                "transfer": "private"
+              },
+              {
+                "x": 0.0,
+                "y": 1.0,
+                "z": null,
+                "meaning": "intercept",
+                "label": "intercept",
+                "transfer": "private"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -1.25,
+                "y": -0.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": -0.5,
+                "y": 0.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 0.25,
+                "y": 1.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.2500000000000002,
+                "y": 2.2500000000000004,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.5,
+                "y": 2.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.75,
+                "y": 2.75,
+                "z": null
+              }
+            ],
+            "summary": "Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list.",
+            "confirmation_required": false,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "(x^2-1)/(x-1)"
+            ],
+            "domain": {
+              "min": -2.0,
+              "max": 2.0
+            },
+            "exclusions": [
+              "x ≠ 1"
+            ],
+            "curves": [
+              {
+                "expression": "x+1",
+                "label": "f(x) · x ∈ [-2, 1)",
+                "series": 0,
+                "restriction": {
+                  "min": -2.0,
+                  "max": 0.9999999999999999
+                }
+              },
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ (1, 2]",
+                "series": 0,
+                "restriction": {
+                  "min": 1.0000000000000002,
+                  "max": 2.0
+                }
+              }
+            ],
+            "intersection_search": null
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_00",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "out_of_view_marker",
+      "value": {
+        "request_id": "synthetic_s4_req_00",
+        "job_id": "synthetic_s4_job_00",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "create_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "create_graph",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "interval",
+              "variable": "x",
+              "lower": "-2",
+              "upper": "2",
+              "lower_closed": true,
+              "upper_closed": true
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "y=(x^2-1)/(x-1)"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -2.48,
+              "max": 2.48
+            },
+            "view_y": {
+              "min": -1.48,
+              "max": 3.48
+            },
+            "markers": [
+              {
+                "x": 900000,
+                "y": 2.0,
+                "z": null,
+                "meaning": "hole",
+                "label": "hole",
+                "transfer": "private"
+              },
+              {
+                "x": -1.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "root",
+                "label": "root",
+                "transfer": "private"
+              },
+              {
+                "x": 0.0,
+                "y": 1.0,
+                "z": null,
+                "meaning": "intercept",
+                "label": "intercept",
+                "transfer": "private"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -1.25,
+                "y": -0.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": -0.5,
+                "y": 0.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 0.25,
+                "y": 1.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.2500000000000002,
+                "y": 2.2500000000000004,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.5,
+                "y": 2.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.75,
+                "y": 2.75,
+                "z": null
+              }
+            ],
+            "summary": "Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list.",
+            "confirmation_required": false,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "(x^2-1)/(x-1)"
+            ],
+            "domain": {
+              "min": -2.0,
+              "max": 2.0
+            },
+            "exclusions": [
+              "x ≠ 1"
+            ],
+            "curves": [
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ [-2, 1)",
+                "series": 0,
+                "restriction": {
+                  "min": -2.0,
+                  "max": 0.9999999999999999
+                }
+              },
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ (1, 2]",
+                "series": 0,
+                "restriction": {
+                  "min": 1.0000000000000002,
+                  "max": 2.0
+                }
+              }
+            ],
+            "intersection_search": null
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_00",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "partial_native_plan",
+      "value": {
+        "request_id": "synthetic_s4_req_00",
+        "job_id": "synthetic_s4_job_00",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "create_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "create_graph",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "interval",
+              "variable": "x",
+              "lower": "-2",
+              "upper": "2",
+              "lower_closed": true,
+              "upper_closed": true
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "y=(x^2-1)/(x-1)"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -2.48,
+              "max": 2.48
+            },
+            "view_y": null,
+            "markers": [
+              {
+                "x": 1.0,
+                "y": 2.0,
+                "z": null,
+                "meaning": "hole",
+                "label": "hole",
+                "transfer": "private"
+              },
+              {
+                "x": -1.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "root",
+                "label": "root",
+                "transfer": "private"
+              },
+              {
+                "x": 0.0,
+                "y": 1.0,
+                "z": null,
+                "meaning": "intercept",
+                "label": "intercept",
+                "transfer": "private"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -1.25,
+                "y": -0.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": -0.5,
+                "y": 0.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 0.25,
+                "y": 1.25,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.2500000000000002,
+                "y": 2.2500000000000004,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.5,
+                "y": 2.5,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 1.75,
+                "y": 2.75,
+                "z": null
+              }
+            ],
+            "summary": "Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list.",
+            "confirmation_required": false,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "(x^2-1)/(x-1)"
+            ],
+            "domain": {
+              "min": -2.0,
+              "max": 2.0
+            },
+            "exclusions": [
+              "x ≠ 1"
+            ],
+            "curves": [
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ [-2, 1)",
+                "series": 0,
+                "restriction": {
+                  "min": -2.0,
+                  "max": 0.9999999999999999
+                }
+              },
+              {
+                "expression": "(x^2-1)/(x-1)",
+                "label": "f(x) · x ∈ (1, 2]",
+                "series": 0,
+                "restriction": {
+                  "min": 1.0000000000000002,
+                  "max": 2.0
+                }
+              }
+            ],
+            "intersection_search": null
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_00",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3d_invalid_transfer",
+      "value": {
+        "request_id": "synthetic_s4_req_03",
+        "job_id": "synthetic_s4_job_03",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "create_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "create_graph",
+            "variables": [
+              "x",
+              "y"
+            ],
+            "domain": {
+              "kind": "rectangle",
+              "first": {
+                "kind": "interval",
+                "variable": "x",
+                "lower": "-1",
+                "upper": "5",
+                "lower_closed": true,
+                "upper_closed": true
+              },
+              "second": {
+                "kind": "interval",
+                "variable": "y",
+                "lower": "-4",
+                "upper": "2",
+                "lower_closed": true,
+                "upper_closed": true
+              }
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "z=(x-2)^2+(y+1)^2+3"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -1.72,
+              "max": 5.72
+            },
+            "view_y": {
+              "min": -4.72,
+              "max": 2.7199999999999998
+            },
+            "markers": [
+              {
+                "x": 2.0,
+                "y": -1.0,
+                "z": 3.0,
+                "meaning": "root",
+                "label": "minimum",
+                "transfer": "scene_point"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -1.0,
+                "y": -4.0,
+                "z": 21.0
+              },
+              {
+                "series": 0,
+                "x": -1.0,
+                "y": -1.0,
+                "z": 12.0
+              },
+              {
+                "series": 0,
+                "x": -1.0,
+                "y": 2.0,
+                "z": 21.0
+              },
+              {
+                "series": 0,
+                "x": 2.0,
+                "y": -4.0,
+                "z": 12.0
+              },
+              {
+                "series": 0,
+                "x": 2.0,
+                "y": -1.0,
+                "z": 3.0
+              },
+              {
+                "series": 0,
+                "x": 2.0,
+                "y": 2.0,
+                "z": 12.0
+              },
+              {
+                "series": 0,
+                "x": 5.0,
+                "y": -4.0,
+                "z": 21.0
+              },
+              {
+                "series": 0,
+                "x": 5.0,
+                "y": -1.0,
+                "z": 12.0
+              },
+              {
+                "series": 0,
+                "x": 5.0,
+                "y": 2.0,
+                "z": 21.0
+              }
+            ],
+            "summary": "Explicit height surface; finite viewing box and independently established points in numerical display coordinates.",
+            "confirmation_required": false,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "3d",
+            "orientation": "z=f(x,y)",
+            "expression": "(x-2)^2+(y+1)^2+3",
+            "x_domain": {
+              "min": -1.0,
+              "max": 5.0
+            },
+            "y_domain": {
+              "min": -4.0,
+              "max": 2.0
+            },
+            "exclusions": [],
+            "view_z": {
+              "min": 0.8399999999999999,
+              "max": 23.16
+            }
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_03",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wrong_native_intersections_bounds",
+      "value": {
+        "request_id": "synthetic_s4_req_02",
+        "job_id": "synthetic_s4_job_02",
+        "input_revision": 1,
+        "schema_version": 1,
+        "source_kind": "typed",
+        "source_version": 1,
+        "operation": "solve_and_graph",
+        "created_at": "2026-12-25T00:00:00Z",
+        "expires_at": "2026-12-25T00:15:00Z",
+        "provenance": null,
+        "outcome": {
+          "status": "plot_only",
+          "reading": {
+            "operation": "solve_and_graph",
+            "variables": [
+              "x"
+            ],
+            "domain": {
+              "kind": "reals"
+            },
+            "assumptions": [],
+            "units": [],
+            "evaluation_point": null,
+            "expressions": [
+              "x^2-5*x+6=0"
+            ],
+            "uncertain_spans": []
+          },
+          "plot": {
+            "view_x": {
+              "min": -6.2,
+              "max": 6.2
+            },
+            "view_y": {
+              "min": -7.0,
+              "max": 62.75
+            },
+            "markers": [
+              {
+                "x": 2.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "intersection",
+                "label": "intersection",
+                "transfer": "private"
+              },
+              {
+                "x": 3.0,
+                "y": 0.0,
+                "z": null,
+                "meaning": "intersection",
+                "label": "intersection",
+                "transfer": "private"
+              }
+            ],
+            "points": [
+              {
+                "series": 0,
+                "x": -2.5,
+                "y": 24.75,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 0.0,
+                "y": 6.0,
+                "z": null
+              },
+              {
+                "series": 0,
+                "x": 2.5,
+                "y": -0.25,
+                "z": null
+              },
+              {
+                "series": 1,
+                "x": -2.5,
+                "y": 0.0,
+                "z": null
+              },
+              {
+                "series": 1,
+                "x": 0.0,
+                "y": 0.0,
+                "z": null
+              },
+              {
+                "series": 1,
+                "x": 2.5,
+                "y": 0.0,
+                "z": null
+              }
+            ],
+            "summary": "Two original sides; intersection markers are checked solutions.",
+            "confirmation_required": true,
+            "transfer_notice": "Native curves/surface, supported scene points and agreeing constructions can transfer later; exact labelled 2D marks stay private.",
+            "kind": "2d",
+            "orientation": "y=f(x)",
+            "expressions": [
+              "x^2-5*x+6",
+              "0"
+            ],
+            "domain": {
+              "min": -5.0,
+              "max": 5.0
+            },
+            "exclusions": [],
+            "curves": [
+              {
+                "expression": "x^2-5*x+6",
+                "label": "Left side f(x)",
+                "series": 0,
+                "restriction": {
+                  "min": -5.0,
+                  "max": 5.0
+                }
+              },
+              {
+                "expression": "0",
+                "label": "Right side g(x)",
+                "series": 1,
+                "restriction": {
+                  "min": -5.0,
+                  "max": 5.0
+                }
+              }
+            ],
+            "intersection_search": {
+              "min": -1,
+              "max": 1
+            }
+          },
+          "receipts": [
+            {
+              "check_id": "synthetic_s4_check_02",
+              "claim_id": null,
+              "check_type": "plot_validation",
+              "engine_version": "inkplot-private-plot-s4-v1"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

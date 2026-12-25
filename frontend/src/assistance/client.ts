@@ -3,7 +3,7 @@
  */
 import { apiRequest } from '../services/api.ts'
 import { decodeAssistanceRequest, decodeAssistanceResponse, privateAssistancePath } from './contracts.ts'
-import type { StatusRequest, CancelRequest, DraftSnapshot, InterpretRequest, VerifyRequest } from './contracts.ts'
+import type { StatusRequest, CancelRequest, DraftSnapshot, InterpretRequest, VerifyRequest, PreviewRequest } from './contracts.ts'
 
 export async function privateDraftRequest(
   roomId: string,
@@ -50,6 +50,20 @@ export async function privateVerifyRequest(roomId:string, request:VerifyRequest,
   const checked=decodeAssistanceRequest(request)
   if(checked.kind!=='verify'||checked.source.kind!=='typed')throw new Error('Private action is unavailable.')
   const result=decodeAssistanceResponse(await apiRequest<unknown>(privateAssistancePath(roomId,'verify'),{
+    method:'POST',body:JSON.stringify(checked),cache:'no-store',signal,
+  }))
+  if(result.request_id!==checked.request_id||result.input_revision!==checked.input_revision||
+     result.source_kind!==checked.source.kind||result.source_version!==checked.source.source_version||
+     result.operation!==checked.operation)throw new Error('Private draft response does not match the request.')
+  return result
+}
+
+
+/** Explicit S4 private preview; no classroom board-store or persistence call. */
+export async function privatePreviewRequest(roomId:string,request:PreviewRequest,signal?:AbortSignal):Promise<DraftSnapshot> {
+  const checked=decodeAssistanceRequest(request)
+  if(checked.kind!=='preview'||checked.source.kind!=='typed')throw new Error('Private action is unavailable.')
+  const result=decodeAssistanceResponse(await apiRequest<unknown>(privateAssistancePath(roomId,'preview'),{
     method:'POST',body:JSON.stringify(checked),cache:'no-store',signal,
   }))
   if(result.request_id!==checked.request_id||result.input_revision!==checked.input_revision||

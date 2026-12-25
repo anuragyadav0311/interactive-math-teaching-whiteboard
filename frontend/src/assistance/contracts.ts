@@ -144,6 +144,32 @@ function invariants(v:unknown):boolean {
       if(typeof v.endpoint_included!=='boolean'||v.bounded_extremum==null||(v.bounded_extremum==='excluded')===v.endpoint_included)return false
     }else if(v.endpoint_included!=null||v.bounded_extremum==='excluded')return false
   }
+  if(v.kind==='2d'||v.kind==='3d'){
+    const group=[v.view_x,v.view_y,v.markers,v.points,v.summary,v.confirmation_required,v.transfer_notice,
+      v.kind==='2d'?v.curves:v.view_z]
+    const supplied=group.filter(x=>x!=null).length
+    if(supplied!==0&&supplied!==group.length||supplied===0&&v.intersection_search!=null)return false
+    if(supplied===group.length){
+      const markers=records(v.markers),points=records(v.points),vx=v.view_x as {min:number;max:number},vy=v.view_y as {min:number;max:number}
+      if(markers.some(m=>Number(m.x)<vx.min||Number(m.x)>vx.max||Number(m.y)<vy.min||Number(m.y)>vy.max))return false
+      if(v.kind==='2d'){
+        const curves=records(v.curves),exprs=v.expressions as string[],d=v.domain as {min:number;max:number}
+        if(exprs.length>2||curves.some(c=>Number(c.series)>=exprs.length||c.expression!==exprs[Number(c.series)]||
+          Number((c.restriction as RecordValue).min)<d.min||Number((c.restriction as RecordValue).max)>d.max))return false
+        if(markers.some(m=>m.z!=null||m.transfer!=='private')||points.some(p=>p.z!=null||Number(p.series)>=exprs.length))return false
+        if(v.intersection_search!=null){
+          const search=v.intersection_search as {min:number;max:number}
+          if(curves.length!==2||exprs.length!==2||curves[0].series!==0||curves[1].series!==1||
+             curves.some(c=>Number((c.restriction as RecordValue).min)!==search.min||Number((c.restriction as RecordValue).max)!==search.max))return false
+        }
+      }else{
+        const vz=v.view_z as {min:number;max:number}
+        if(markers.some(m=>m.z==null||Number(m.z)<vz.min||Number(m.z)>vz.max||
+          m.transfer==='scene_point'&&!['minimum','maximum'].includes(String(m.meaning)))||
+          markers.filter(m=>m.transfer==='scene_point').length>3||points.some(p=>p.z==null||p.series!==0))return false
+      }
+    }
+  }
   if(v.kind==='exact_set'){
     const roots=records(v.roots)
     if((v.set_kind==='finite')!==(roots.length>0)||!distinct(roots.map(root=>root.value)))return false
@@ -166,7 +192,7 @@ export function decodeAssistanceResponse(value:unknown):DraftSnapshot {
   return value as DraftSnapshot
 }
 
-const actions=['interpret','verify','recheck','status','cancel','place'] as const
+const actions=['interpret','verify','preview','recheck','status','cancel','place'] as const
 export function privateAssistancePath(roomId:string,action:AssistanceRequest['kind']):string {
   if(!actions.includes(action)||!/^[A-Za-z0-9_-]{1,128}$/.test(roomId)||/[^A-Za-z0-9_-]/.test(roomId))throw new Error('Invalid private assistance route.')
   return '/rooms/'+encodeURIComponent(roomId)+'/assistance/v1/'+action

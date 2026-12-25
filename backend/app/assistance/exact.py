@@ -266,7 +266,35 @@ def _analyse(node, conditions: list, depth=1, *, source_name="question") -> _Cos
     return _Cost(count, terms, _checked_fraction(const))
 
 
-def _interval(interval, variables, name):
+# Graph view bounds can be exact rational multiples/offsets of pi. Restrict
+# this extension to explicit plots; S3's rational solve domains stay unchanged.
+_PI_LOW = Fraction("3.14159265358979323846264338327950288419716939937510")
+_PI_HIGH = _PI_LOW + Fraction(1, 10**50)
+
+
+def plot_bound_pair(node):
+    """Exact a+b*pi; no symbolic string parsing or arbitrary constant folding."""
+    k=node[0]
+    if k=="num":return node[1],Fraction(0)
+    if k=="const" and node[1]=="pi":return Fraction(0),Fraction(1)
+    if k=="neg":
+        a,b=plot_bound_pair(node[1]);return -a,-b
+    if k=="bin":
+        op,left,right=node[1:4]
+        a,b=plot_bound_pair(left);c,d=plot_bound_pair(right)
+        if op=="+":return _checked_fraction(a+c),_checked_fraction(b+d)
+        if op=="-":return _checked_fraction(a-c),_checked_fraction(b-d)
+        if op=="*" and not (b and d):return _checked_fraction(a*c),_checked_fraction(a*d+b*c)
+        if op=="/" and not d and c:return _checked_fraction(a/c),_checked_fraction(b/c)
+    fail("UNSUPPORTED_DOMAIN_BOUND")
+
+
+def plot_bound_bracket(pair):
+    a,b=pair
+    return (a+b*_PI_LOW,a+b*_PI_HIGH) if b>=0 else (a+b*_PI_HIGH,a+b*_PI_LOW)
+
+
+def _interval(interval, variables, name, *, plot_constants=False):
     expected = {"kind", "variable", "lower", "upper", "lower_closed", "upper_closed"}
     if not isinstance(interval, dict) or set(interval) != expected or interval["kind"] != "interval" or interval["variable"] not in variables:
         fail("DOMAIN_REQUIRED")
@@ -279,13 +307,17 @@ def _interval(interval, variables, name):
         side = _parse_side(text, 0, ())
         guards = []
         cost = _analyse(side.tree, guards, source_name=name+"."+field)
-        if cost.constant is None or any(g["relation"] != "nonzero" for g in guards):
+        if any(g["relation"] != "nonzero" for g in guards):
+            fail("UNSUPPORTED_DOMAIN_BOUND")
+        if cost.constant is None and not plot_constants:
             fail("UNSUPPORTED_DOMAIN_BOUND")
         # If any denominator were zero, exact constant evaluation could not
         # have succeeded. Otherwise rational bounds are explicit and exact.
-        bounds.append(cost.constant)
+        bounds.append(plot_bound_pair(side.tree) if plot_constants and cost.constant is None else
+                      (cost.constant,Fraction(0)))
         nodes += cost.nodes
-    if type(interval["lower_closed"]) is not bool or type(interval["upper_closed"]) is not bool or bounds[0] >= bounds[1]:
+    lower,upper=(plot_bound_bracket(pair) for pair in bounds)
+    if type(interval["lower_closed"]) is not bool or type(interval["upper_closed"]) is not bool or lower[1]>=upper[0]:
         fail("DOMAIN_REQUIRED")
     return nodes
 
@@ -330,7 +362,7 @@ def prepare_exact(text: str, *, operation: str, variables, domain, plot_cap=MAX_
     elif domain.get("kind") == "interval":
         if len(variables)!=1:
             fail("DOMAIN_REQUIRED")
-        nodes+=_interval(domain, variables, "domain")
+        nodes+=_interval(domain, variables, "domain",plot_constants=operation=="create_graph")
     elif domain.get("kind")=="halfline":
         if (set(domain)!={"kind","variable","bound","side","closed"} or len(variables)!=1 or
             domain["variable"]!=variables[0] or domain["side"] not in ("lower","upper") or type(domain["closed"]) is not bool):
@@ -343,8 +375,8 @@ def prepare_exact(text: str, *, operation: str, variables, domain, plot_cap=MAX_
     elif set(domain)=={"kind","first","second"} and domain.get("kind")=="rectangle":
         if len(variables)!=2:
             fail("DOMAIN_REQUIRED")
-        nodes+=_interval(domain["first"],variables,"domain.first")
-        nodes+=_interval(domain["second"],variables,"domain.second")
+        nodes+=_interval(domain["first"],variables,"domain.first",plot_constants=operation=="create_graph")
+        nodes+=_interval(domain["second"],variables,"domain.second",plot_constants=operation=="create_graph")
         if {domain["first"]["variable"],domain["second"]["variable"]}!=set(variables):
             fail("DOMAIN_REQUIRED")
     else:
