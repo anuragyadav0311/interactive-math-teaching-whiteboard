@@ -40,6 +40,9 @@ MAX_RECEIPTS_PER_OWNER_ROOM = MAX_DRAFTS_PER_OWNER_ROOM * RECEIPTS_PER_ACTIVE_SL
 MAX_PLACEMENT_TICKETS=128
 MAX_PLACEMENT_PER_OWNER_ROOM=16
 PLACEMENT_TTL_SECONDS=180
+MAX_TIDY_RECORDS=128
+MAX_TIDY_PER_OWNER_ROOM=16
+TIDY_TTL_SECONDS=180
 
 
 class AssistanceError(Exception):
@@ -120,6 +123,20 @@ class _PlacementRecord:
     discarded: bool = False
 
 
+@dataclass
+class _TidyRecord:
+    scope: PrivateScope
+    fingerprint: bytes = field(repr=False)
+    deadline: float
+    request: object | None = field(default=None,repr=False)
+    review: dict | None = field(default=None,repr=False)
+    base: str | None = field(default=None,repr=False)
+    accepted: dict | None = field(default=None,repr=False)
+    receipt: dict | None = None
+    confirmed_fingerprint: bytes | None = field(default=None,repr=False)
+    discarded: bool = False
+
+
 class AssistanceStore:
     def __init__(self, *, clock=time.monotonic, utcnow=lambda: datetime.now(timezone.utc),
                  capacity=MAX_DRAFTS, flags=load_assistance_flags):
@@ -132,6 +149,7 @@ class AssistanceStore:
         self._key = secrets.token_bytes(32)
         self._entries: dict[tuple[str,str,str], _Record] = {}
         self._placements: dict[tuple[str,str,str], _PlacementRecord] = {}
+        self._tidy_records: dict[tuple[str,str,str], _TidyRecord] = {}
         self._lock = RLock()
 
     @property
@@ -163,6 +181,9 @@ class AssistanceStore:
             if (parent is None or not parent.scope.matches(record.scope) or parent.snapshot.target()!=record.parent_ref or
                 parent.snapshot.outcome.status not in ("reading_ready","exact_checked")):
                 del self._entries[key]
+        for key,record in list(self._tidy_records.items()):
+            if not flags.tidy or record.deadline<=now:
+                del self._tidy_records[key]
         for key,ticket in list(self._placements.items()):
             if not flags.place or ticket.deadline<=now:
                 del self._placements[key]
@@ -181,12 +202,13 @@ class AssistanceStore:
         with self._lock:
             self._entries.clear()
             self._placements.clear()
+            self._tidy_records.clear()
             self._key = secrets.token_bytes(32)
 
     def retire_room(self, room_id: str):
         # Ordinary board path only invokes existing lifecycle boundaries.
         # Empty store means no scan, no DB/IO or other work.
-        if not self._entries and not self._placements:
+        if not self._entries and not self._placements and not self._tidy_records:
             return
         with self._lock:
             for key in list(self._entries):
@@ -194,9 +216,11 @@ class AssistanceStore:
                     del self._entries[key]
             for key in list(self._placements):
                 if key[1]==room_id:del self._placements[key]
+            for key in list(self._tidy_records):
+                if key[1]==room_id:del self._tidy_records[key]
 
     def retire_user(self, user_id: str):
-        if not self._entries and not self._placements:
+        if not self._entries and not self._placements and not self._tidy_records:
             return
         with self._lock:
             for key in list(self._entries):
@@ -204,6 +228,8 @@ class AssistanceStore:
                     del self._entries[key]
             for key in list(self._placements):
                 if key[0]==user_id:del self._placements[key]
+            for key in list(self._tidy_records):
+                if key[0]==user_id:del self._tidy_records[key]
 
     def _check_flags(self):
         flags = self._flags()
@@ -263,6 +289,7 @@ class AssistanceStore:
             if (uses_hosted or request.source.kind in ("image_crop", "ink")) and request.source.origin not in ("synthetic","teacher_authored"):
                 raise AssistanceError(403, "ASSISTANCE_SOURCE_DISALLOWED", "This source is not approved for private interpretation.")
             key = self._id(scope, request.request_id)
+            if key in self._tidy_records:raise conflict()
             fingerprint = self._mac({"request": request.model_dump(mode="json", exclude={"tab_scope"}),
                                      "uses_hosted": uses_hosted,"uses_exact": uses_exact,"uses_checked":uses_checked,"uses_plot":uses_plot})
             source_fp = self._mac(request.source.model_dump(mode="json"))
@@ -401,7 +428,7 @@ class AssistanceStore:
         with self._lock:
             parent=self._placement_authority_locked(scope,request)
             key=self._id(scope,request.request_id)
-            if key in self._entries:raise conflict()
+            if key in self._entries or key in self._tidy_records:raise conflict()
             fingerprint=self._mac(request.model_dump(mode="json",exclude={"tab_scope"}))
             old=self._placements.get(key)
             if old is not None:
@@ -449,6 +476,46 @@ class AssistanceStore:
             receipt=PlacementReceipt(request_id=entry.review.request_id,ticket_id=entry.review.ticket_id,operation_id=entry.review.operation_id,status="discarded",object_ids=[],layer=entry.review.items[0].kind,accepted_revision=0)
             entry.discarded=True;entry.request=None;entry.review=None
             return receipt
+
+    def ink_tidy(self,scope:PrivateScope,request,operations):
+        """Only explicit, bounded tidy reviews/receipts. Authority is freshly
+        checked by caller; mutation callback is synchronous and uses the
+        ordinary board path. No raw source image or durable private store."""
+        if not PrivateScope.from_access(scope.access,request.tab_scope).matches(scope):raise not_found()
+        with self._lock:
+            if not self._check_flags().tidy:raise unavailable()
+            key=self._id(scope,request.request_id)
+            if key in self._entries or key in self._placements:raise conflict()
+            entry=self._tidy_records.get(key)
+            fingerprint=self._mac(request.model_dump(mode="json",exclude={"tab_scope"}))
+            if entry is not None and not entry.scope.matches(scope):raise not_found()
+            if request.kind in ("smooth_preview","convert_preview"):
+                if entry is not None:
+                    if entry.discarded or not hmac.compare_digest(entry.fingerprint,fingerprint):raise conflict()
+                    if entry.review is not None and entry.receipt is None:return dict(entry.review),None
+                    raise conflict()
+                if len(self._tidy_records)>=MAX_TIDY_RECORDS or sum(k[:2]==key[:2] for k in self._tidy_records)>=MAX_TIDY_PER_OWNER_ROOM:raise busy()
+                deadline=self._clock()+TIDY_TTL_SECONDS;expiry=self._utcnow()+timedelta(seconds=TIDY_TTL_SECONDS)
+                review,base=operations.smooth_preview(request,expiry) if request.kind=="smooth_preview" else operations.preview(request,expiry)
+                if len(json.dumps(review,ensure_ascii=False).encode("utf-8"))>MAX_RESULT_BYTES:
+                    raise AssistanceError(413,"ASSISTANCE_PROJECTION_TOO_LARGE","The reviewed copy is too large.")
+                self._tidy_records[key]=_TidyRecord(scope,fingerprint,deadline,request=request,review=review,base=base)
+                return dict(review),None
+            if entry is None:raise not_found()
+            if entry.discarded:raise conflict()
+            if entry.receipt is not None:
+                if request.kind not in ("convert_apply","smooth_copy_apply") or entry.confirmed_fingerprint is None or not hmac.compare_digest(entry.confirmed_fingerprint,fingerprint):raise conflict()
+                return operations.current(entry.receipt,entry.accepted),None
+            if entry.review is None or entry.request is None or request.ticket_id!=entry.review["ticket_id"]:raise conflict()
+            if request.kind=="discard":
+                result={"kind":"discarded","request_id":request.request_id,"ticket_id":request.ticket_id}
+                entry.request=None;entry.review=None;entry.base=None;entry.discarded=True
+                return result,None
+            expected="smooth_copy_apply" if entry.request.kind=="smooth_preview" else "convert_apply"
+            if request.kind!=expected or not hmac.compare_digest(request.public_digest,entry.review["public_digest"]):raise conflict()
+            receipt,event,accepted=(operations.smooth_copy(entry.request,entry.review,entry.base) if expected=="smooth_copy_apply" else operations.convert(entry.request,entry.review,entry.base))
+            entry.request=None;entry.review=None;entry.base=None;entry.accepted=accepted;entry.receipt=dict(receipt);entry.confirmed_fingerprint=fingerprint
+            return receipt,event
 
     def status(self, scope: PrivateScope, target: DraftRef) -> DraftSnapshot:
         with self._lock:

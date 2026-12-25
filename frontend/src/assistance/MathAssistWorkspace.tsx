@@ -14,9 +14,11 @@ import { ReviewReading } from './ReadingReview.tsx'
 import { ReadingDifference,RevisionNotice } from './RevisionReview.tsx'
 import { PublicPlacement } from './PublicPlacement.tsx'
 import { ApiError } from '../services/api.ts'
+import { currentTidyRows } from './inkTidySource.ts'
 import './workspace.css'
 
 const VisualEditor=lazy(()=>import('./PrivateVisualEditor.tsx'))
+const TidyPanel=lazy(()=>import('./InkTidyPanel.tsx'))
 const Plot=lazy(async()=>({default:(await import('./PrivateGraphPreview.tsx')).PrivateGraphPreview}))
 const TABS=[{id:'workspace',label:'Private workspace'}]
 const noop=()=>{}
@@ -99,6 +101,13 @@ export default function MathAssistWorkspace(props:Props){
   const [reviewOpen,setReviewOpen]=useState(false)
   const [visualMode,setVisualMode]=useState<'selected'|'local'|null>(null)
   const [visualReviewed,setVisualReviewed]=useState(false)
+  const [tidyMode,setTidyMode]=useState<'smooth'|'copy'|null>(null)
+  const [conversionPending,setConversionPending]=useState(false)
+  const [inkReading,setInkReading]=useState<string|null>(null)
+  const [tidyEligible]=useState(()=>{
+    if(!capabilities.tidy||selection.visual?.kind!=='ink')return false
+    try{currentTidyRows(api,selection.visual);return true}catch{return false}
+  })
   const [phase,setPhase]=useState<'idle'|'interpret'|'verify'|'preview'|'recheck_calculation'|'recheck_graph'>('idle')
   const [prepared,setPrepared]=useState<{request:InterpretRequest;snapshot:DraftSnapshot}|null>(null)
   const [answer,setAnswer]=useState<DraftSnapshot|null>(null)
@@ -122,7 +131,7 @@ export default function MathAssistWorkspace(props:Props){
   const isSourceCurrent=()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())
   const markStale=()=>{
     if(staleRef.current)return
-    staleRef.current=true;retire();setVisualMode(null);setVisualReviewed(false);setStale(true);setForm(f=>({...f,text:''}));setDigests(null)
+    staleRef.current=true;retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);setStale(true);setForm(f=>({...f,text:''}));setDigests(null)
   }
   const staleHandler=useRef(markStale)
   useEffect(()=>{staleHandler.current=markStale})
@@ -175,6 +184,7 @@ export default function MathAssistWorkspace(props:Props){
   }
   const patch=(next:Partial<WorkspaceForm>)=>{
     if(!valid()||correction&&phase!=='idle')return
+    if(next.text!==undefined&&next.text!==inkReading)setInkReading(null)
     if(correction){setMessage('');setForm(f=>({...f,...next}));return}
     if(capabilities.recheck&&prepared&&phase==='idle'&&startCorrection()){setForm(f=>({...f,...next}));return}
     retire();setForm(f=>({...f,...next}))
@@ -249,17 +259,26 @@ export default function MathAssistWorkspace(props:Props){
     finally{if(current(g)){reviewSubmitting.current=false;setPhase('idle')}}
   }
   const useTyped=()=>{
-    retire();setVisualMode(null);setVisualReviewed(false);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
+    retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
     requestAnimationFrame(()=>textarea.current?.focus())
   }
-  const startVisual=(mode:'selected'|'local')=>{
+  const startVisual=(mode:'selected'|'local',convert=false)=>{
     if(mode==='selected'&&(!selection.visual||!valid()))return
     if(mode==='local'){detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null)}
-    retire();setVisualReviewed(false);setForm(initialForm(capabilities));setVisualMode(mode);setReviewOpen(false)
+    retire();setVisualReviewed(false);setInkReading(null);setTidyMode(null);setConversionPending(convert);setForm(initialForm(capabilities));setVisualMode(mode);setReviewOpen(false)
   }
   const acceptVisual=(text:string)=>{
     if(!valid())return
-    retire();setVisualMode(null);setVisualReviewed(true);setForm(f=>({...f,text}));requestAnimationFrame(()=>textarea.current?.focus())
+    const reviewedInk=tidyEligible&&!detachedRef.current&&visualMode==='selected'&&selection.visual?.kind==='ink'
+    const convert=reviewedInk&&conversionPending
+    retire();setVisualMode(null);setVisualReviewed(true);setConversionPending(false);setInkReading(reviewedInk?text:null);setForm(f=>({...f,text}))
+    if(convert)setTidyMode('copy')
+    else requestAnimationFrame(()=>textarea.current?.focus())
+  }
+  const startConvert=()=>{
+    if(!tidyEligible||!valid()||selection.visual?.kind!=='ink'||detachedRef.current)return
+    if(inkReading)setTidyMode('copy')
+    else startVisual('selected',true)
   }
   const applySelection=()=>{
     if(!valid())return
@@ -295,13 +314,22 @@ export default function MathAssistWorkspace(props:Props){
     }}>
       <p className="assist-privacy"><span className="assist-private-dot"/>Only you can see this workspace. Private drafts are never added to your classroom or saved with the board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''}</p>
       {stale?<div role="alert" className="assist-note"><strong>Source changed</strong><p>The selection was changed, edited or removed. Reselect it on the board and open Math assist again, or start with new typed input.</p><button className="workspace-inspector-action" onClick={useTyped}>Start with typed input</button><button className="workspace-inspector-action" onClick={props.onClose}>Close and reselect</button></div>:<>
-        {visualMode?<Suspense fallback={<p role="status">Opening private visual source…</p>}><VisualEditor key={visualMode} roomId={roomId} scope={scope} api={api}
+        {tidyMode&&selection.visual?.kind==='ink'?<Suspense fallback={<p role="status">Opening private ink review…</p>}>
+          {tidyMode==='smooth'?<TidyPanel mode="smooth" roomId={roomId} scope={scope} api={api} selection={selection.visual} sessionGeneration={sessionGeneration}
+            isCurrent={()=>!closed.current&&!staleRef.current&&isSourceCurrent()} inkBoardSettled={props.inkBoardSettled} inkBoardRevision={props.inkBoardRevision} forgetInkIntent={props.forgetInkIntent} track={props.trackPlacement} onClose={()=>setTidyMode(null)}/>
+          :inkReading?<TidyPanel mode="copy" reviewedText={inkReading} roomId={roomId} scope={scope} api={api} selection={selection.visual} sessionGeneration={sessionGeneration}
+            isCurrent={()=>!closed.current&&!staleRef.current&&isSourceCurrent()} inkBoardSettled={props.inkBoardSettled} inkBoardRevision={props.inkBoardRevision} forgetInkIntent={props.forgetInkIntent} track={props.trackPlacement} onClose={()=>setTidyMode(null)}/>:null}
+        </Suspense>:visualMode?<Suspense fallback={<p role="status">Opening private visual source…</p>}>
+          {conversionPending?<p className="workspace-inspector-note">Review the selected ink first. You will then explicitly confirm a separate editable copy; your original strokes remain.</p>:null}
+          <VisualEditor key={visualMode} roomId={roomId} scope={scope} api={api}
           source={visualMode==='selected'?selection.visual??null:null} isCurrent={()=>!closed.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()}
-          onAccept={acceptVisual} onClose={()=>setVisualMode(null)}/></Suspense>:<>
+          onAccept={acceptVisual} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
         {(capabilities.image||capabilities.ink)&&!busy?<section className="assist-source" aria-label="Private image or ink sources">
           {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
           {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
           {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local')}>Use a private local image</button>:null}
+          {tidyEligible&&!detached?<div className="assist-actions"><button type="button" className="workspace-inspector-action" onClick={()=>{if(valid())setTidyMode('smooth')}}>Smooth strokes</button>
+            <button type="button" className="workspace-inspector-action" onClick={startConvert}>Convert to text / math</button></div>:null}
           {!detached&&selection.visual&&!visualReviewed?<button type="button" className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button>:null}
           {!selection.visual&&!visualReviewed?<p className="workspace-inspector-note">Select one classroom image or only ordinary pen strokes before opening Math assist. No full board capture.</p>:null}
         </section>:null}

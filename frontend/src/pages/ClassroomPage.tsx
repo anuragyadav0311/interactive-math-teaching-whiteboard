@@ -60,6 +60,7 @@ import {
   sceneFingerprint,
   type SceneElements,
 } from '../components/Whiteboard/whiteboardSync.ts'
+import type { PlacementIntent } from '../assistance/PublicPlacement.tsx'
 import { RouterLink } from '../router/Link.tsx'
 import { ROUTE_PATHS, navigateTo } from '../router/routes.ts'
 import { ApiError, SessionChangedError, clearStoredAuthToken, getStoredAuthToken } from '../services/api.ts'
@@ -913,7 +914,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const [assistanceClearEpoch, setAssistanceClearEpoch] = useState(0)
   // Origin-only, bounded ordinary operation identities. No private job/source
   // is attached to board data, other tabs, or the normal save channel.
-  const assistanceIntents=useRef(new Map<string,{room:string;owner:string;objectIds:string[];layer:string;expires:number}>())
+  const assistanceIntents=useRef(new Map<string,PlacementIntent&{room:string;owner:string}>())
 
   const liveStateSettled = settledScope === JSON.stringify([currentUser.id, activeRoomCode])
 
@@ -1946,14 +1947,20 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           // user's id is another tab/window of the same account and must be
           // applied too (C-03).
           let captured: string[]|undefined
+          let acceptedInkNotice=false
           if(import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1'&&event.payload.operationId){
             const intent=assistanceIntents.current.get(event.payload.operationId)
             if(intent){
               assistanceIntents.current.delete(event.payload.operationId)
               const revision=event.payload.boardRevision??event.payload.version
-              if(intent.layer==='text'&&intent.owner===event.senderId&&intent.room===roomCode&&intent.expires>Date.now()){
+              if((intent.layer==='text'||intent.layer==='ink')&&intent.owner===event.senderId&&intent.room===roomCode&&intent.expires>Date.now()){
                 if(typeof revision==='number'&&revision<syncController.getAcceptedRevision())return
-                captured=intent.objectIds
+                if(intent.layer==='text')captured=intent.objectIds
+                else if(Array.isArray(event.payload.changedIds)&&
+                  JSON.stringify([...event.payload.changedIds].sort())===JSON.stringify([...intent.objectIds].sort())){
+                  captured=intent.objectIds
+                  acceptedInkNotice=true
+                }
               }
             }
           }
@@ -1966,6 +1973,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
               ...(captured?{captureAcceptedIds:captured}:{}),
             },
           )
+          if(import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1'&&acceptedInkNotice)notify('The reviewed smoothed ink copy was accepted by the classroom.')
           const liveApi = excalidrawApiRef.current
           if (liveApi) {
             void hydrateLessonFiles(
@@ -4861,10 +4869,15 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           roomId:room.id,ownerId:currentUser.id,clearEpoch:assistanceClearEpoch,api:excalidrawAPI,
           equations,readEquations:()=>equationsRef.current,
           placementLocation:()=>visibleCardBox(480,360,graphsRef.current.length)??{x:220,y:180,width:480,height:360},
+          inkBoardSettled:()=>sceneFingerprint(excalidrawAPI.getSceneElementsIncludingDeleted())===sceneFingerprint(syncController.getAcceptedElements()),
+          inkBoardRevision:()=>syncController.getAcceptedRevision(),
+          forgetInkIntent:operationId=>{const entry=assistanceIntents.current.get(operationId);if(entry?.layer==='ink'&&entry.room===room.roomCode&&entry.owner===currentUser.id)assistanceIntents.current.delete(operationId)},
           trackPlacement:intent=>{
             const map=assistanceIntents.current
             for(const [id,item] of map)if(item.expires<=Date.now()||item.room!==room.roomCode||item.owner!==currentUser.id)map.delete(id)
-            if(map.size<48)map.set(intent.operationId,{...intent,room:room.roomCode,owner:currentUser.id})
+            if(!map.has(intent.operationId)&&(map.size>=48||intent.layer==='ink'&&[...map.values()].filter(e=>e.layer==='ink').length>=4))return false
+            map.set(intent.operationId,{...intent,room:room.roomCode,owner:currentUser.id})
+            return true
           },
         }} : {})}
     />

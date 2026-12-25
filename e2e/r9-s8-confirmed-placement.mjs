@@ -1,6 +1,7 @@
 /** S8 actual headless teacher/peer/second tab, separate explicitly confirmed ordinary placements.
  * Disposable stack only; no provider, real classroom, or external network. */
 import assert from 'node:assert/strict'
+import {isDeepStrictEqual} from 'node:util'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -156,16 +157,85 @@ try{
     assert(!privateIds.some(x=>pdfText.includes(x)))
     const raster=join(evidence,'s8-export');execFileSync('pdftoppm',['-f','1','-l','1','-png','-scale-to','1300',pdf,raster],{timeout:20000})
     check('actual private data absent from ordinary PDF and raster generated',true)
-    // A normal graph undo/redo is available for the exact originating insert.
-    await btn(p,'Board menu').click();await p.getByText('Undo graph: add graph',{exact:true}).click()
-    await until(async()=>await card(peer.p).count()===0,'graph undo delivered')
-    await btn(p,'Board menu').click();await p.getByText('Redo graph: add graph',{exact:true}).click()
-    await card(peer.p).waitFor();check('ordinary graph history undo/redo uses accepted live object',await eq(peer.p).count()===1)
-    await peer.p.reload();await card(peer.p).waitFor();await eq(peer.p).waitFor()
-    check('reconnect retains accepted graph and answer with native lesson text',await card(peer.p).count()===1&&await eq(peer.p).count()===1&&(await lesson()).elements.some(e=>e.id===s.id))
-    await p.mouse.click(1000,800)
-    const secondPriv=await entered('x=987654321','solve'),share2=secondPriv.getByRole('region',{name:'Share checked content'})
-    await btn(share2,'Add answer').click();const p2=share2.getByRole('region',{name:'Exact public preview'});await p2.waitFor().catch(async e=>{console.error('Second preview state:',await share2.textContent(),'typed server errors',host.responses.filter(r=>r.detail).map(r=>r.detail.code));throw e})
+    // S10's exact local regression exposed a real ordinary autosave race in
+    // this otherwise unchanged S8 scenario. The placement gate correctly
+    // refused ASSISTANCE_BOARD_UNSETTLED. Reproduce that boundary using only
+    // an actual generated authorized owner save and normal native history.
+    // Hold the graph-less save before forwarding it, accept Redo first, then
+    // let the real older save reach the server. If the matching next ordinary
+    // save is already scheduled, defer it until after the refusal assertion.
+    const savePattern='**/rooms/**/lesson';let oldSaveSeen=false,oldSaver=null,allowMatching=false,releaseOld,finishOld,releaseMatching
+    const hostRequestStart=host.requests.length,secondRequestStart=second.requests.length,routeObserved=[]
+    const oldGate=new Promise(r=>releaseOld=r),oldResult=new Promise(r=>finishOld=r),matchingGate=new Promise(r=>releaseMatching=r)
+    const raceHandler=async route=>{
+      if(route.request().method()!=='PUT'){await route.continue();return}
+      const body=route.request().postDataJSON(),hasGraph=Array.isArray(body.graphs)&&body.graphs.some(graph=>graph.id===target.id)
+      routeObserved.push({path:new URL(route.request().url()).pathname,graphIds:Array.isArray(body.graphs)?body.graphs.map(g=>g.id):null,base:body.base_revision,from:route.request().frame().page()===p?'host':'second'})
+      if(!oldSaveSeen&&Array.isArray(body.graphs)&&!hasGraph){
+        oldSaveSeen=true;oldSaver=route.request().frame().page()===p?'host':'second';await oldGate
+        const response=await route.fetch();finishOld({status:response.status(),body:await response.json()});await route.fulfill({response});return
+      }
+      if(oldSaveSeen&&!hasGraph)await oldResult // A competing older ordinary save may conflict normally; no overwrite.
+      if(oldSaveSeen&&hasGraph&&!allowMatching)await matchingGate
+      await route.continue()
+    }
+    // The closed race is allowed to originate from either real authenticated
+    // same-account teacher tab. The prior diagnostic showed host's normal Save
+    // conflict and second tab's actual successful graph-less PUT; never force
+    // the conflicted tab to overwrite or fabricate an owner request.
+    await p.route(savePattern,raceHandler);await second.p.route(savePattern,raceHandler)
+    const freshPeerSnapshot=async(label)=>{
+      const mark=peer.frames.length;await peer.p.reload()
+      return until(()=>peer.frames.slice(mark).map(JSON.parse).find(f=>f.type==='BOARD_SNAPSHOT'&&f.payload?.recovery&&f.payload.graphs?.some(g=>g.id===target.id)),label,18000)
+    }
+    const sameDurable=(snapshot,durable)=>durable&&isDeepStrictEqual(snapshot.payload.elements,durable.elements)&&isDeepStrictEqual(snapshot.payload.equations,durable.equations)&&isDeepStrictEqual(snapshot.payload.graphs,durable.graphs)&&isDeepStrictEqual(snapshot.payload.graphAnnotations??[],durable.graph_annotations??[])
+    try{
+      await btn(p,'Board menu').click();await p.getByText('Undo graph: add graph',{exact:true}).click()
+      await until(async()=>await card(peer.p).count()===0,'graph undo delivered')
+      let requested=false
+      await until(async()=>{
+        if(oldSaveSeen)return true
+        if(!requested)for(const q of [p,second.p]){const saveNow=btn(q,'Save now');if(await saveNow.isVisible()&&await saveNow.isEnabled()){requested=true;await saveNow.click();break}}
+        return oldSaveSeen
+      },'actual ordinary generated graph-less save held before forwarding',20000).catch(async err=>{
+        const summarize=requests=>requests.filter(r=>r.method==='PUT'&&r.url.endsWith('/lesson')).map(r=>{const b=JSON.parse(r.body);return {path:r.url,graphs:b.graphs?.map(g=>g.id),base:b.base_revision}})
+        const status=async q=>({label:await q.locator('.lesson-save-label').allTextContents(),saveNow:await btn(q,'Save now').count(),saveVisible:await btn(q,'Save now').isVisible(),cards:await card(q).count(),sync:await q.locator('.sync-status-pill').allTextContents()})
+        console.log('S8_SAVE_TARGET_DIAGNOSTIC',JSON.stringify({target:target.id,requested,oldSaver,routeObserved,host:await status(p),second:await status(second.p),hostPUT:summarize(host.requests.slice(hostRequestStart)),secondPUT:summarize(second.requests.slice(secondRequestStart)),stored:(await lesson())?.graphs?.map(g=>g.id)}));await p.screenshot({path:join(evidence,'save-target-diagnostic.png')});throw err
+      })
+      const redoMark=peer.frames.length
+      await btn(p,'Board menu').click();await p.getByText('Redo graph: add graph',{exact:true}).click()
+      await until(()=>peer.frames.slice(redoMark).map(JSON.parse).find(f=>f.type==='GRAPH_CREATED'&&f.payload?.graph?.id===target.id),'actual graph Redo acknowledged by peer')
+      await card(peer.p).waitFor();check('ordinary graph history undo/redo uses accepted live object',await eq(peer.p).count()===1)
+      releaseOld();const older=await oldResult
+      assert.equal(older.status,200,'actual older ordinary save response');assert(!older.body.graphs.some(g=>g.id===target.id),'older saved graph intentionally absent')
+      const reconnect=await freshPeerSnapshot('fresh admitted reconnect snapshot with live redo graph and ordinary recovery evidence')
+      await card(peer.p).waitFor();await eq(peer.p).waitFor()
+      const savedAfterRace=await lesson(),uncertain=reconnect.payload.recovery.uncertainLayers
+      console.log('S8_DETERMINISTIC_RECOVERY_RACE',JSON.stringify({uncertain,oldSaver,liveGraphIds:reconnect.payload.graphs.map(g=>g.id),durableGraphIds:savedAfterRace.graphs.map(g=>g.id),observedRevision:reconnect.payload.recovery.observedRevision,durableRevision:savedAfterRace.revision}))
+      assert(uncertain.includes('graphs')&&!savedAfterRace.graphs.some(g=>g.id===target.id),'real live/durable graph uncertainty, no fabricated gate')
+      check('reconnect retains accepted graph and answer with native lesson text',await card(peer.p).count()===1&&await eq(peer.p).count()===1&&savedAfterRace.elements.some(e=>e.id===s.id))
+      await p.mouse.click(1000,800)
+      const secondPriv=await entered('x=987654321','solve'),share2=secondPriv.getByRole('region',{name:'Share checked content'})
+      const refusalPromise=p.waitForResponse(r=>r.url().includes('/assistance/v1/placement_preview')&&r.request().method()==='POST')
+      await btn(share2,'Add answer').click();const refusal=await refusalPromise,refused=await refusal.json()
+      assert.equal(refusal.status(),409);assert.equal(refused.detail?.code,'ASSISTANCE_BOARD_UNSETTLED')
+      await share2.getByText('Resolve the ordinary board recovery before adding content.').waitFor()
+      check('genuine intervening older autosave makes private placement fail closed, no new public preview or shared object',await share2.getByRole('region',{name:'Exact public preview'}).count()===0&&await eq(peer.p).count()===1&&await card(peer.p).count()===1)
+      // Release only the next ordinary matching save; if the existing UI has
+      // not initiated it yet, use its normal explicit Save now action. Wait for
+      // exact actual durable/live agreement, not an arbitrary delay or direct DB write.
+      allowMatching=true;releaseMatching();let clicked=false
+      const matched=await until(async()=>{
+        const durable=await lesson()
+        if(sameDurable(reconnect,durable))return durable
+        if(!clicked)for(const q of oldSaver==='second'?[second.p,p]:[p,second.p]){const saveNow=btn(q,'Save now');if(await saveNow.isVisible()&&await saveNow.isEnabled()){clicked=true;await saveNow.click();break}}
+        return false
+      },'actual matching ordinary save restores exact all-layer durable/live agreement',75000)
+      const settled=await freshPeerSnapshot('fresh peer snapshot after ordinary matching save')
+      console.log('S8_DETERMINISTIC_RECOVERY_CLEARED',JSON.stringify({uncertain:settled.payload.recovery.uncertainLayers,durableRevision:matched.revision,observedRevision:settled.payload.recovery.observedRevision}))
+      check('matching ordinary save clears server uncertainty; no bypass, live/durable native/graph/equation/annotation layers exact',settled.payload.recovery.uncertainLayers.length===0&&sameDurable(settled,matched)&&settled.payload.recovery.observedRevision===matched.revision)
+      await p.unroute(savePattern,raceHandler);await second.p.unroute(savePattern,raceHandler)
+      await share2.waitFor();await btn(share2,'Add answer').click();const p2=share2.getByRole('region',{name:'Exact public preview'});await p2.waitFor().catch(async e=>{console.error('Second preview state:',await share2.textContent(),'typed server errors',host.responses.filter(r=>r.detail).map(r=>r.detail.code));throw e})
     let release,started;const held=new Promise(r=>{release=r}),start=new Promise(r=>{started=r})
     await p.route('**/assistance/v1/place',async route=>{const response=await route.fetch();started();await held;await route.fulfill({response})},{times:1})
     await btn(p2,'Confirm Add answer').click();await start
@@ -175,6 +245,7 @@ try{
     await until(async()=>await eq(p).count()===0&&await card(peer.p).count()===0,'actual accepted content cleared before HTTP response')
     release();await sleep(300)
     check('late successful receipt after real Clear cannot reopen workspace or resurrect content',await panel(p).count()===0&&await eq(p).count()===0&&await card(peer.p).count()===0)
+    }finally{allowMatching=true;releaseMatching();releaseOld();await p.unroute(savePattern,raceHandler).catch(()=>{});await second.p.unroute(savePattern,raceHandler).catch(()=>{})}
   }
   check('no browser runtime exceptions',errors.length===0,{count:errors.length})
   await Promise.all(host.pending)

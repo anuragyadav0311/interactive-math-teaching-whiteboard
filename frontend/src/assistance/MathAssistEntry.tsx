@@ -19,7 +19,10 @@ export interface MathAssistEntryProps {
   equations:readonly EquationObject[]
   readEquations:()=>readonly EquationObject[]
   placementLocation:()=>PlacementPosition
-  trackPlacement:(intent:PlacementIntent)=>void
+  trackPlacement:(intent:PlacementIntent)=>boolean
+  inkBoardSettled:()=>boolean
+  inkBoardRevision:()=>number
+  forgetInkIntent:(operationId:string)=>void
 }
 const key='math-assistance-private'
 export default function MathAssistEntry(props:MathAssistEntryProps){

@@ -61,7 +61,7 @@ function PreviewObject({object}:{object:PublicObject}){
   if(isScene3DSpec(graph))return <div className="assist-public-chart"><Suspense fallback={<p>Rendering public scene…</p>}><div className="graph3d-body" style={{width:240,height:200}}><SceneCanvas definition={graph.definition} camera={graph.definition.camera} allowAutoFit={false} canNavigate={false} onCameraChange={noop} onPick={noop}/></div></Suspense><strong>{graph.title??'3D graph'}</strong></div>
   return null
 }
-export type PlacementIntent={operationId:string;objectIds:string[];layer:PlacementItem['kind'];expires:number}
+export type PlacementIntent={operationId:string;objectIds:string[];layer:PlacementItem['kind']|'ink';expires:number}
 interface Props {
   roomId:string;scope:string;sessionGeneration:number;answer:DraftSnapshot|null;plot:DraftSnapshot|null;sourceRefs:PlacementSourceRef[]
   position:()=>PlacementPosition;isCurrent:()=>boolean;track:(intent:PlacementIntent)=>void
