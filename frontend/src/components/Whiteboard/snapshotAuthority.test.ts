@@ -313,6 +313,19 @@ describe('WhiteboardSyncController acknowledgement contract', () => {
     vi.unstubAllGlobals()
   })
 
+  it('captures only the exact origin-only native accepted additions, never co-delivered edits', () => {
+    const controller = new WhiteboardSyncController()
+    const initial=boardElement('peer-old',1,20),added=boardElement('public-step',1,40)
+    const {api}=fakeApi([initial]),write=vi.spyOn(api,'updateScene')
+    controller.applyRemoteElements(api,[initial,added],{live:true,serverVersion:1,captureAcceptedIds:['public-step']})
+    expect(write.mock.calls.at(-1)?.[0].captureUpdate).toBe('immediately')
+    const second=boardElement('other-step',1,80),move=boardElement('peer-old',2,75)
+    controller.applyRemoteElements(api,[move,added,second],{live:true,serverVersion:2,captureAcceptedIds:['other-step']})
+    expect(write.mock.calls.at(-1)?.[0].captureUpdate).toBe('never')
+    controller.applyRemoteElements(api,[move,added,second],{live:true,serverVersion:2,captureAcceptedIds:['other-step']})
+    expect(write.mock.calls.at(-1)?.[0].captureUpdate).toBe('never')
+  })
+
   it('does not mark a mutation accepted when its debounce timer fires', () => {
     vi.useFakeTimers()
     const controller = new WhiteboardSyncController()

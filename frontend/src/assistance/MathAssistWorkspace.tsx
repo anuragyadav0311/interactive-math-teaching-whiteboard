@@ -12,6 +12,7 @@ import { draftRef,PrivateWorkspaceJobs,workspaceTransport } from './workspaceJob
 import { availableOperations,buildIntent,domainLabel,initialForm,operationLabels,type WorkspaceForm,type WorkspaceOperation } from './workspaceIntent.ts'
 import { ReviewReading } from './ReadingReview.tsx'
 import { ReadingDifference,RevisionNotice } from './RevisionReview.tsx'
+import { PublicPlacement } from './PublicPlacement.tsx'
 import { ApiError } from '../services/api.ts'
 import './workspace.css'
 
@@ -280,7 +281,7 @@ export default function MathAssistWorkspace(props:Props){
       e.stopPropagation()
       if(e.key==='Escape'&&!reviewOpen){e.preventDefault();props.onClose()}
     }}>
-      <p className="assist-privacy"><span className="assist-private-dot"/>Only you can see this workspace. Nothing is added to your classroom or saved with the board.</p>
+      <p className="assist-privacy"><span className="assist-private-dot"/>Only you can see this workspace. Private drafts are never added to your classroom or saved with the board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''}</p>
       {stale?<div role="alert" className="assist-note"><strong>Source changed</strong><p>The selection was changed, edited or removed. Reselect it on the board and open Math assist again, or start with new typed input.</p><button className="workspace-inspector-action" onClick={useTyped}>Start with typed input</button><button className="workspace-inspector-action" onClick={props.onClose}>Close and reselect</button></div>:<>
         {!detached&&(selection.items.length>0||selection.omitted>0)?<section className="assist-source" aria-label="Captured board sources">
           <h3>Selected source{selection.items.length===1?'':'s'}</h3>
@@ -331,6 +332,11 @@ export default function MathAssistWorkspace(props:Props){
         {prepared?.snapshot.outcome.status==='reading_ready'&&!busy&&!graphRecheckFailed&&!recheckInterrupted&&(plot?.outcome.status!=='plot_only')&&
           (form.operation==='create_graph'&&(plot||message)||form.operation==='solve_and_graph'&&answer?.outcome.status==='exact_checked')?
           <button className="workspace-inspector-action" onClick={()=>{if(prepared.snapshot.outcome.status==='reading_ready')void doPlot(prepared.request,form.operation==='create_graph'?prepared.snapshot:answer!,prepared.snapshot.outcome.reading,generation.current)}}>Retry graph preview</button>:null}
+        {capabilities.place&&!busy&&!correction&&!recheckInterrupted&&prepared&&(!selection.items.length||detached||digests)&&
+          (answer?.outcome.status==='exact_checked'||plot?.outcome.status==='plot_only')?<PublicPlacement
+            key={[answer?.job_id,plot?.job_id,scope].join(':')} roomId={roomId} scope={scope} sessionGeneration={sessionGeneration}
+            answer={answer} plot={plot} sourceRefs={detached?[]:ordered.filter(i=>included.includes(i)).map(i=>({kind:selection.items[i].kind,object_id:selection.items[i].id,object_version:selection.items[i].version,source_digest:digests![i]}))}
+            position={props.placementLocation} track={props.trackPlacement} isCurrent={(()=>{const g=generation.current;return()=>current(g)})()}/>:null}
         {capabilities.recheck&&currentReview&&!recheckInterrupted?<RevisionNotice review={currentReview}/>:null}
         {recheckInterrupted?<button className="workspace-inspector-action is-primary" onClick={()=>{retire();requestAnimationFrame(()=>textarea.current?.focus())}}>Start new private review</button>:null}
         {capabilities.recheck&&!busy&&!correction&&!recheckInterrupted&&latestSnapshot()?<section className="assist-reading" aria-label="Private recheck options">

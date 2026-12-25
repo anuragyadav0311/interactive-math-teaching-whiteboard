@@ -911,6 +911,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
    */
   const [settledScope, setSettledScope] = useState<string | null>(null)
   const [assistanceClearEpoch, setAssistanceClearEpoch] = useState(0)
+  // Origin-only, bounded ordinary operation identities. No private job/source
+  // is attached to board data, other tabs, or the normal save channel.
+  const assistanceIntents=useRef(new Map<string,{room:string;owner:string;objectIds:string[];layer:string;expires:number}>())
+
   const liveStateSettled = settledScope === JSON.stringify([currentUser.id, activeRoomCode])
 
   // Equations are React state but autosave runs from timers, so the latest value
@@ -1403,7 +1407,10 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
   const applyClearedCollaborationState = useCallback(
     (revision: number, lessonRevision?: number | null, graphRevision?: number) => {
       if (!graphCollectionOrder.current.acceptClear(graphRevision)) return
-      if (import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1') setAssistanceClearEpoch(value => value + 1)
+      if (import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1') {
+        assistanceIntents.current.clear()
+        setAssistanceClearEpoch(value => value + 1)
+      }
       if(presentationRef.current.expandedGraphId!==null){
         const state={...presentationRef.current,expandedGraphId:null}
         presentationRef.current=state;setPresentation(state)
@@ -1683,6 +1690,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
     }
 
     const roomCode = activeRoomCode
+    const localAssistanceIntents=import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1'?assistanceIntents.current:null
     const scope = JSON.stringify([currentUser.id, roomCode])
     const joinGate = createJoinRecoveryGate()
     const applyEvidence = (result: {settled: boolean; proof?: RecoveryEvidence} | undefined) => {
@@ -1937,12 +1945,25 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           // The server excludes the sending socket, so a frame carrying this
           // user's id is another tab/window of the same account and must be
           // applied too (C-03).
+          let captured: string[]|undefined
+          if(import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1'&&event.payload.operationId){
+            const intent=assistanceIntents.current.get(event.payload.operationId)
+            if(intent){
+              assistanceIntents.current.delete(event.payload.operationId)
+              const revision=event.payload.boardRevision??event.payload.version
+              if(intent.layer==='text'&&intent.owner===event.senderId&&intent.room===roomCode&&intent.expires>Date.now()){
+                if(typeof revision==='number'&&revision<syncController.getAcceptedRevision())return
+                captured=intent.objectIds
+              }
+            }
+          }
           syncController.applyRemoteElements(
             excalidrawApiRef.current,
             event.payload.elements,
             {
               live: true,
               serverVersion: event.payload.boardRevision ?? event.payload.version,
+              ...(captured?{captureAcceptedIds:captured}:{}),
             },
           )
           const liveApi = excalidrawApiRef.current
@@ -2170,8 +2191,19 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
           graphsRef.current = applyServerGraph(graphsRef.current, graph)
           // Normal create acknowledgements are our own writes, not competing
           // edits. Never discard the local delete/redo entry on our own receipt.
-          if (!pending) adoptServerGraph(graph)
-          else {
+          if (!pending) {
+            adoptServerGraph(graph)
+            if(import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1'&&operationId&&acknowledged){
+              const intent=assistanceIntents.current.get(operationId)
+              if(intent){
+                assistanceIntents.current.delete(operationId)
+                if(intent.layer==='graph'&&intent.owner===event.senderId&&intent.room===roomCode&&intent.expires>Date.now()&&intent.objectIds.length===1&&intent.objectIds[0]===graph.id){
+                  graphHistoryRef.current=recordEntry(graphHistoryRef.current,{graphId:graph.id,before:null,after:graph,label:'add graph'})
+                  syncGraphHistoryView()
+                }
+              }
+            }
+          } else {
             setGraphs((prev) => applyServerGraph(prev, graph))
             lastCommittedGraphRef.current.set(graph.id, graph)
             lastServerGraphRef.current.set(graph.id, graph)
@@ -2729,6 +2761,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         window.clearTimeout(entry.timer)
       }
       pendingGraphAcks.clear()
+      localAssistanceIntents?.clear()
     }
   }, [
     placements,
@@ -4827,6 +4860,12 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
         excalidrawAPI && !isClearBoardOpen && !isEndDialogOpen && !endingByName ? {assistance:{
           roomId:room.id,ownerId:currentUser.id,clearEpoch:assistanceClearEpoch,api:excalidrawAPI,
           equations,readEquations:()=>equationsRef.current,
+          placementLocation:()=>visibleCardBox(480,360,graphsRef.current.length)??{x:220,y:180,width:480,height:360},
+          trackPlacement:intent=>{
+            const map=assistanceIntents.current
+            for(const [id,item] of map)if(item.expires<=Date.now()||item.room!==room.roomCode||item.owner!==currentUser.id)map.delete(id)
+            if(map.size<48)map.set(intent.operationId,{...intent,room:room.roomCode,owner:currentUser.id})
+          },
         }} : {})}
     />
   )

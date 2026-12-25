@@ -1423,7 +1423,7 @@ class RoomConnectionManager:
         room_id: str,
         message: dict[str, Any],
         exclude_websocket: WebSocket | None = None,
-        *, include_joining: bool = True,
+        *, include_joining: bool = True, shield_delivery: bool = False,
     ) -> None:
         """Fan out concurrently, so one participant's latency stays their own."""
         room_users = self._rooms.get(room_id, {})
@@ -1445,7 +1445,7 @@ class RoomConnectionManager:
                 entry.bytes += len(serialized)
         if not targets:
             return
-        await asyncio.gather(
+        delivery=asyncio.gather(
             *(
                 self._deliver(
                     ws,
@@ -1456,6 +1456,14 @@ class RoomConnectionManager:
                 for uid, ws in targets
             )
         )
+        # A separately confirmed HTTP mutation is accepted before its actual
+        # broadcast, so queue it in ordinary invocation order synchronously
+        # and shield only the delivery wait against caller disconnect.
+        if shield_delivery:
+            await asyncio.shield(delivery)
+        else:
+            await delivery
+
 
     async def send_to_waiting_user(
         self,

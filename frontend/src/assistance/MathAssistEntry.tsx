@@ -6,6 +6,8 @@ import { Icon } from '../components/ui/Icon.tsx'
 import { useInspector } from '../components/Inspector/inspectorContext.tsx'
 import { getSessionGeneration,isSessionCurrent } from '../services/session.ts'
 import { privateCapabilities,type PrivateCapabilities } from './client.ts'
+import type { PlacementIntent } from './PublicPlacement.tsx'
+import type { PlacementPosition } from './contracts.ts'
 import { captureSources,type CapturedSelection } from './workspaceSource.ts'
 
 const Workspace=lazy(()=>import('./MathAssistWorkspace.tsx'))
@@ -16,6 +18,8 @@ export interface MathAssistEntryProps {
   api:ExcalidrawImperativeAPI
   equations:readonly EquationObject[]
   readEquations:()=>readonly EquationObject[]
+  placementLocation:()=>PlacementPosition
+  trackPlacement:(intent:PlacementIntent)=>void
 }
 const key='math-assistance-private'
 export default function MathAssistEntry(props:MathAssistEntryProps){

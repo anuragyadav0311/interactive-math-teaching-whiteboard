@@ -2,8 +2,8 @@
  * Nothing invokes this from the ordinary board; graph placement and additional sources remain later.
  */
 import { apiRequest } from '../services/api.ts'
-import { decodeAssistanceRequest, decodeAssistanceResponse, privateAssistancePath } from './contracts.ts'
-import type { StatusRequest, CancelRequest, DraftSnapshot, InterpretRequest, VerifyRequest, PreviewRequest, RecheckRequest } from './contracts.ts'
+import { decodeAssistanceRequest, decodeAssistanceResponse, decodePlacementReview, decodePlacementReceipt, privateAssistancePath } from './contracts.ts'
+import type { StatusRequest, CancelRequest, DraftSnapshot, InterpretRequest, VerifyRequest, PreviewRequest, RecheckRequest, PlacementPreviewRequest, PlacementRequest, PlacementDiscardRequest, PlacementReview, PlacementReceipt } from './contracts.ts'
 
 export async function privateDraftRequest(
   roomId: string,
@@ -94,14 +94,33 @@ export interface PrivateCapabilities {
   plot:boolean
   language:false
   recheck?:true
+  place?:true
 }
 export async function privateCapabilities(roomId:string,signal?:AbortSignal):Promise<PrivateCapabilities>{
   const value=await apiRequest<unknown>(privateAssistancePath(roomId,'capabilities'),{method:'GET',cache:'no-store',signal})
   if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Private assistance unavailable.')
   const v=value as Record<string,unknown>
-  const keys=Object.keys(v).sort().join(',')
-  if(!['checked,exact,language,plot,schema_version','checked,exact,language,plot,recheck,schema_version'].includes(keys)||v.schema_version!==1||
+  if(Object.keys(v).some(k=>!['checked','exact','language','plot','schema_version','recheck','place'].includes(k))||v.schema_version!==1||
     typeof v.exact!=='boolean'||typeof v.checked!=='boolean'||typeof v.plot!=='boolean'||v.language!==false||
-    !v.exact&&(v.checked||v.plot||v.recheck)||Object.hasOwn(v,'recheck')&&v.recheck!==true)throw new Error('Private assistance unavailable.')
+    !v.exact&&(v.checked||v.plot||v.recheck||v.place)||Object.hasOwn(v,'recheck')&&v.recheck!==true||Object.hasOwn(v,'place')&&v.place!==true)throw new Error('Private assistance unavailable.')
   return v as unknown as PrivateCapabilities
+}
+
+
+const sameRef=(a:PlacementReview['target'],b:PlacementReview['target'])=>a.job_id===b.job_id&&a.request_id===b.request_id&&a.input_revision===b.input_revision
+export async function privatePlacementPreview(room:string,request:PlacementPreviewRequest):Promise<PlacementReview>{
+  const checked=decodeAssistanceRequest(request)
+  if(checked.kind!=='placement_preview')throw new Error('Public placement unavailable.')
+  const result=decodePlacementReview(await apiRequest<unknown>(privateAssistancePath(room,checked.kind),{method:'POST',body:JSON.stringify(checked),cache:'no-store'}))
+  if(result.request_id!==checked.request_id||!sameRef(result.target,checked.target)||result.projection!==checked.projection.kind||Date.parse(result.expires_at)<=Date.now())throw new Error('Public preview does not match the request.')
+  return result
+}
+export async function privatePlacementCommit(room:string,request:PlacementRequest|PlacementDiscardRequest,review:PlacementReview):Promise<PlacementReceipt>{
+  const checked=decodeAssistanceRequest(request)
+  if(checked.kind!=='place'&&checked.kind!=='placement_discard')throw new Error('Public placement unavailable.')
+  const receipt=decodePlacementReceipt(await apiRequest<unknown>(privateAssistancePath(room,checked.kind),{method:'POST',body:JSON.stringify(checked),cache:'no-store'}))
+  if(receipt.request_id!==review.request_id||receipt.ticket_id!==review.ticket_id||receipt.operation_id!==review.operation_id||receipt.layer!==review.items[0].kind||
+    (checked.kind==='placement_discard')!==(receipt.status==='discarded')||
+    checked.kind==='place'&&JSON.stringify(receipt.object_ids)!==JSON.stringify(review.items.map(i=>i.object_id)))throw new Error('Public receipt does not match the request.')
+  return receipt
 }

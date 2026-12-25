@@ -4,7 +4,7 @@
  * Never mistake a structurally valid response for mathematical certification.
  */
 import { wireSchema } from './contracts.generated.ts'
-import type { AssistanceRequest, DraftSnapshot } from './contracts.generated.ts'
+import type { AssistanceRequest, DraftSnapshot, PlacementReview, PlacementReceipt } from './contracts.generated.ts'
 export type * from './contracts.generated.ts'
 
 type RecordValue = Record<string, unknown>
@@ -28,7 +28,7 @@ type Schema = {
   pattern?: string
   format?: 'date-time'
 }
-const schema = wireSchema as { defs: Record<string, Schema>; request: Schema; response: Schema }
+const schema = wireSchema as { defs: Record<string, Schema>; request: Schema; response: Schema; placementReview: Schema; placementReceipt: Schema }
 const MAX_WIRE_BYTES = 32 * 1024
 const obj = (value: unknown): value is RecordValue => value !== null && typeof value === 'object' &&
   !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
@@ -137,7 +137,17 @@ function invariants(v:unknown):boolean {
   }
   if(owned(v,'alternatives')&&Number(v.end)<=Number(v.start))return false
   if(owned(v,'min')&&owned(v,'max')&&Number(v.max)<=Number(v.min))return false
-  if(v.kind==='steps'&&!distinct(v.claim_ids as unknown[]))return false
+  if(v.kind==='steps'&&(!distinct(v.claim_ids as unknown[])||Array.isArray(v.step_indices)&&(!distinct(v.step_indices)||v.step_indices.some((x,i,a)=>i>0&&Number(x)<=Number(a[i-1])))))return false
+  if(v.kind==='placement_preview'&&!distinct(records(v.sources).map(s=>s.kind+':'+s.object_id)))return false
+  if(v.kind==='place'&&(v.ticket_id==null)!==(v.public_digest==null))return false
+  if(Array.isArray(v.items)&&owned(v,'public_digest')){
+    const items=records(v.items),kind=items[0]?.kind
+    if(v.schema_version!==1||!distinct(items.map(i=>i.object_id))||items.some(i=>i.kind!==kind)||
+      v.projection==='graph'&&(kind!=='graph'||items.length!==1)||v.projection==='steps'&&kind!=='text'||v.projection==='answer'&&kind==='graph'||kind==='equation'&&items.length!==1)return false
+  }
+  if(Array.isArray(v.object_ids)&&owned(v,'accepted_revision')){
+    if(v.schema_version!==1||!distinct(v.object_ids)||v.status==='discarded'&&(v.object_ids.length||v.accepted_revision!==0||v.duplicate)||v.status!=='discarded'&&(!v.object_ids.length||Number(v.accepted_revision)<1||v.layer!=='text'&&v.object_ids.length!==1))return false
+  }
   if(obj(v.evaluation_point)&&(v.operation!=='evaluate'||!Array.isArray(v.variables)||v.variables.length!==1||v.variables[0]!==v.evaluation_point.variable))return false
   if(v.kind==='recheck'&&v.complex_requested===true&&(v.reason!=='reading'||(v.domain as RecordValue).kind!=='unspecified'))return false
   if(obj(v.revision)&&obj(v.outcome)){
@@ -225,7 +235,16 @@ export function decodeAssistanceResponse(value:unknown):DraftSnapshot {
   return value as DraftSnapshot
 }
 
-const actions=['interpret','verify','preview','recheck','status','cancel','place','capabilities'] as const
+export function decodePlacementReview(value:unknown):PlacementReview{
+  validate(value,schema.placementReview,'Invalid public placement review.')
+  return value as PlacementReview
+}
+export function decodePlacementReceipt(value:unknown):PlacementReceipt{
+  validate(value,schema.placementReceipt,'Invalid public placement receipt.')
+  return value as PlacementReceipt
+}
+
+const actions=['placement_preview','placement_discard','interpret','verify','preview','recheck','status','cancel','place','capabilities'] as const
 export function privateAssistancePath(roomId:string,action:AssistanceRequest['kind']|'capabilities'):string {
   if(!actions.includes(action)||!/^[A-Za-z0-9_-]{1,128}$/.test(roomId)||/[^A-Za-z0-9_-]/.test(roomId))throw new Error('Invalid private assistance route.')
   return '/rooms/'+encodeURIComponent(roomId)+'/assistance/v1/'+action

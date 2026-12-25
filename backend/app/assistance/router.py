@@ -514,6 +514,34 @@ async def _fixture_language_route(request,room_id,credential,original,payload):
     return snapshot
 
 
+async def _placement_route(room_id,credential,original,payload):
+    # Refresh owner/session/room on this event-loop turn; no await separates
+    # that authority check from the ticket and ordinary mutation. Existing
+    # Clear and End can neither interleave a new placement nor revive a ticket.
+    from app.database.models import Room
+    from app.assistance.placement import build_review,apply_review,current_receipt
+    from app.websocket.manager import room_manager
+    with session.SessionLocal() as db:
+        access=authorize_live_owner(db,room_id,credential)
+        if access!=original:raise AssistanceError(403,"ASSISTANCE_AUTHORITY_CHANGED","Private access changed.")
+        scope=PrivateScope.from_access(access,payload.tab_scope)
+        room=db.get(Room,access.room_id);code=room.room_code
+        def mark_native_content():
+            if not room.board_had_content:room.board_had_content=True;db.commit()
+        event=None
+        if payload.kind=="placement_preview":
+            response=assistance_store.preview_placement(scope,payload,lambda snapshot,expiry:build_review(snapshot,payload,expiry,access.room_id,access.user_id,code))
+        elif payload.kind=="placement_discard":response=assistance_store.discard_placement(scope,payload)
+        else:
+            response,event=assistance_store.confirm_placement(scope,payload,
+                lambda snapshot,request,review,base:apply_review(snapshot,request,review,base,access.room_id,access.user_id,code,mark_native_content),
+                lambda review,receipt:current_receipt(review,receipt,access.room_id,access.user_id))
+    # The normal room manager broadcasts *only* the approved ordinary accepted
+    # frame. A lost/cancelled HTTP response never re-executes the operation.
+    if event is not None:await room_manager.broadcast_to_room(access.room_id,event,shield_delivery=True)
+    return JSONResponse(response.model_dump(mode="json"),headers=_PRIVATE_HEADERS)
+
+
 def _route(action):
     async def endpoint(room_id: str, request: Request,
                        credential: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)):
@@ -525,6 +553,8 @@ def _route(action):
             payload = parse_request(raw, action)
             if action=="interpret" and payload.operation=="word_problem":
                 snapshot=await _fixture_language_route(request,room_id,credential,original,payload)
+            elif action in ("placement_preview","place","placement_discard"):
+                return await _placement_route(room_id,credential,original,payload)
             elif action=="recheck":
                 snapshot=await _recheck_route(request,room_id,credential,original,payload)
             elif action in ("interpret","verify","preview"):
@@ -568,7 +598,7 @@ async def assistance_capabilities(room_id: str, request: Request,
             raise AssistanceError(422, "ASSISTANCE_INVALID_REQUEST", "Capability discovery does not accept parameters.")
         return JSONResponse({"schema_version": 1, "exact": flags.exact,
                              "checked": flags.checked, "plot": flags.plot,
-                             "language": False,**({"recheck":True} if flags.recheck else {})}, headers=_PRIVATE_HEADERS)
+                             "language": False,**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {})}, headers=_PRIVATE_HEADERS)
     except AssistanceError as error:
         return _error(error.status, error.code, error.message)
     except HTTPException as error:
@@ -585,7 +615,7 @@ async def assistance_capabilities(room_id: str, request: Request,
         return _error(503, "ASSISTANCE_UNAVAILABLE", "Math assistance is unavailable.")
 
 
-for _action in ("interpret","verify","preview","recheck","status","cancel","place"):
+for _action in ("interpret","verify","preview","recheck","status","cancel","placement_preview","place","placement_discard"):
     router.add_api_route("/"+_action, _route(_action), methods=["POST"],
                          name="assistance_v1_"+_action, response_model=DraftSnapshot,
                          # Explicit streaming/validation described in the v1

@@ -44,3 +44,24 @@ describe('shared private v1 wire schema', () => {
     expect(()=>decodeAssistanceRequest({...cases.valid_requests[0].value,source:{kind:'typed',origin:'synthetic',source_version:1,text:'a'.repeat(40000)}})).toThrow()
   })
 })
+
+describe('S8 explicitly reviewed placement',()=>{
+  const target={request_id:'a'.repeat(32),job_id:'b'.repeat(32),input_revision:1}
+  const request={schema_version:1,kind:'placement_preview',request_id:'c'.repeat(32),tab_scope:'d'.repeat(64),target,
+    source_version:1,source_digest:'e'.repeat(64),sources:[],position:{x:1,y:2,width:480,height:360},
+    projection:{kind:'steps',claim_ids:['f'.repeat(32)],step_indices:[0,2]}}
+  it('validates strict preview, distinct ordered indices and finite bounds',()=>{
+    expect(decodeAssistanceRequest(request)).toEqual(request)
+    for(const step_indices of [[2,0],[0,0]])expect(()=>decodeAssistanceRequest({...request,projection:{...request.projection,step_indices}})).toThrow()
+    expect(()=>decodeAssistanceRequest({...request,position:{...request.position,x:Infinity}})).toThrow()
+    const ref={kind:'native_text',object_id:'native_1',object_version:1,source_digest:'1'.repeat(64)}
+    expect(()=>decodeAssistanceRequest({...request,sources:[ref,ref]})).toThrow()
+  })
+  it('requires a paired explicit ticket and digest without breaking historical wire shape',()=>{
+    const confirm={schema_version:1,request_id:request.request_id,tab_scope:request.tab_scope,target:request.target,projection:request.projection,kind:'place',ticket_id:'0'.repeat(32),public_digest:'1'.repeat(64)}
+    expect(decodeAssistanceRequest(confirm)).toEqual(confirm)
+    expect(()=>decodeAssistanceRequest({...confirm,public_digest:null})).toThrow()
+    expect(privateAssistancePath('MATH-TEST','placement_preview')).toContain('/placement_preview')
+    expect(privateAssistancePath('MATH-TEST','placement_discard')).toContain('/placement_discard')
+  })
+})

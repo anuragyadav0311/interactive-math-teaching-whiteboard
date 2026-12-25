@@ -9,7 +9,7 @@ import argparse
 import json
 from pathlib import Path
 
-from app.assistance.contracts import DraftSnapshot, RequestEnvelope
+from app.assistance.contracts import DraftSnapshot, RequestEnvelope, PlacementReview, PlacementReceipt
 
 DESTINATION = Path(__file__).resolve().parents[3] / "frontend/src/assistance/contracts.generated.ts"
 
@@ -52,17 +52,21 @@ def render() -> str:
     request = RequestEnvelope.json_schema()
     response = DraftSnapshot.model_json_schema()
     defs = request.pop("$defs")
-    for name, part in response.pop("$defs").items():
-        if name in defs and defs[name] != part:
-            raise RuntimeError(f"Conflicting request/response definition: {name}")
-        defs[name] = part
+    placement_review=PlacementReview.model_json_schema()
+    placement_receipt=PlacementReceipt.model_json_schema()
+    for document in (response,placement_review,placement_receipt):
+        for name, part in document.pop("$defs",{}).items():
+            if name in defs and defs[name] != part:
+                raise RuntimeError(f"Conflicting request/response definition: {name}")
+            defs[name] = part
     lines = ["// Generated from backend/app/assistance/contracts.py. Do not edit.",
              "// Regenerate from backend: python -m app.assistance.export_contracts", ""]
     lines += [f"export type {name} = {ts_type(part)}" for name,part in sorted(defs.items())]
     lines += [f"export type AssistanceRequest = {ts_type(request)}",
               f"export type DraftSnapshot = {ts_type(response)}",
+              f"export type PlacementReview = {ts_type(placement_review)}",f"export type PlacementReceipt = {ts_type(placement_receipt)}",
               "", "// Restricted JSON Schema subset; frontend additionally checks cross-field invariants.",
-              "export const wireSchema: unknown = "+json.dumps(strip({"defs":defs,"request":request,"response":response}),sort_keys=True,separators=(",",":")),""]
+              "export const wireSchema: unknown = "+json.dumps(strip({"defs":defs,"request":request,"response":response,"placementReview":placement_review,"placementReceipt":placement_receipt}),sort_keys=True,separators=(",",":")),""]
     return "\n".join(lines)
 
 

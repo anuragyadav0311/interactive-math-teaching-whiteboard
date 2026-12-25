@@ -24,7 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.assistance.access import AccessIdentity
 from app.assistance.contracts import (
     ComputeRequest, DraftRef, DraftSnapshot, Failure, InterpretRequest, MAX_RESULT_BYTES,
-    Outcome, OutcomeAdapter, Pending, RequestEnvelope, RecheckRequest, Retired, TrustedProvenance, VerifyRequest, PreviewRequest, ProposedReading, RevisionReview,
+    Outcome, OutcomeAdapter, Pending, RequestEnvelope, RecheckRequest, Retired, TrustedProvenance, VerifyRequest, PreviewRequest, ProposedReading, RevisionReview, PlacementPreviewRequest, PlacementRequest, PlacementDiscardRequest, PlacementReview, PlacementReceipt,
 )
 from app.assistance.flags import AssistanceFlags, load_assistance_flags
 
@@ -37,6 +37,9 @@ MAX_DRAFTS_PER_OWNER_ROOM = 8
 # cancelled request ID just to admit a replacement; that would permit replay.
 RECEIPTS_PER_ACTIVE_SLOT = 4
 MAX_RECEIPTS_PER_OWNER_ROOM = MAX_DRAFTS_PER_OWNER_ROOM * RECEIPTS_PER_ACTIVE_SLOT
+MAX_PLACEMENT_TICKETS=128
+MAX_PLACEMENT_PER_OWNER_ROOM=16
+PLACEMENT_TTL_SECONDS=180
 
 
 class AssistanceError(Exception):
@@ -104,6 +107,19 @@ class RecheckContext:
     graph_choice: str | None = None
 
 
+@dataclass
+class _PlacementRecord:
+    scope: PrivateScope
+    request: PlacementPreviewRequest | None = field(repr=False)
+    fingerprint: bytes = field(repr=False)
+    review: PlacementReview | None = field(repr=False)
+    base: str = field(repr=False)
+    deadline: float
+    confirmed_fingerprint: bytes | None = field(default=None,repr=False)
+    receipt: PlacementReceipt | None = None
+    discarded: bool = False
+
+
 class AssistanceStore:
     def __init__(self, *, clock=time.monotonic, utcnow=lambda: datetime.now(timezone.utc),
                  capacity=MAX_DRAFTS, flags=load_assistance_flags):
@@ -115,6 +131,7 @@ class AssistanceStore:
         self._capacity = capacity
         self._key = secrets.token_bytes(32)
         self._entries: dict[tuple[str,str,str], _Record] = {}
+        self._placements: dict[tuple[str,str,str], _PlacementRecord] = {}
         self._lock = RLock()
 
     @property
@@ -146,6 +163,15 @@ class AssistanceStore:
             if (parent is None or not parent.scope.matches(record.scope) or parent.snapshot.target()!=record.parent_ref or
                 parent.snapshot.outcome.status not in ("reading_ready","exact_checked")):
                 del self._entries[key]
+        for key,ticket in list(self._placements.items()):
+            if not flags.place or ticket.deadline<=now:
+                del self._placements[key]
+            elif ticket.receipt is None and not ticket.discarded:
+                parent=self._entries.get(self._id(ticket.scope,ticket.request.target.request_id))
+                if parent is None or not parent.scope.matches(ticket.scope) or parent.snapshot.target()!=ticket.request.target or parent.snapshot.outcome.status not in ("exact_checked","plot_only"):
+                    # Keep the bounded discarded id/ticket tombstone, but it
+                    # cannot acquire a new payload or resurrect a stale draft.
+                    ticket.discarded=True;ticket.request=None;ticket.review=None
 
     def cleanup(self):
         with self._lock:
@@ -154,25 +180,30 @@ class AssistanceStore:
     def clear(self):
         with self._lock:
             self._entries.clear()
+            self._placements.clear()
             self._key = secrets.token_bytes(32)
 
     def retire_room(self, room_id: str):
         # Ordinary board path only invokes existing lifecycle boundaries.
         # Empty store means no scan, no DB/IO or other work.
-        if not self._entries:
+        if not self._entries and not self._placements:
             return
         with self._lock:
             for key in list(self._entries):
                 if key[1] == room_id:
                     del self._entries[key]
+            for key in list(self._placements):
+                if key[1]==room_id:del self._placements[key]
 
     def retire_user(self, user_id: str):
-        if not self._entries:
+        if not self._entries and not self._placements:
             return
         with self._lock:
             for key in list(self._entries):
                 if key[0] == user_id:
                     del self._entries[key]
+            for key in list(self._placements):
+                if key[0]==user_id:del self._placements[key]
 
     def _check_flags(self):
         flags = self._flags()
@@ -348,6 +379,76 @@ class AssistanceStore:
                         exact_recheck or inherited is not None,intent_fp,reading_fp,context.graph_choice if graph_recheck else request.choice if isinstance(request,PreviewRequest) else None)
             self._entries[key] = r
             return self._copy(r), True
+
+    def _placement_authority_locked(self,scope,request):
+        flags=self._check_flags()
+        if not flags.place:raise unavailable()
+        parent=self._find_locked(scope,request.target)
+        snapshot=parent.snapshot;outcome=snapshot.outcome
+        graph=request.projection.kind=="graph"
+        if (not parent.uses_exact or snapshot.source_kind!="typed" or snapshot.source_version!=request.source_version or
+            graph and (not flags.plot or not parent.uses_plot or outcome.status!="plot_only") or
+            not graph and (not flags.checked or not parent.uses_checked or outcome.status!="exact_checked") or
+            snapshot.revision is not None and snapshot.revision.disposition in ("ambiguous","disagreement","pending")):
+            raise conflict()
+        reading=outcome.reading
+        if len(reading.expressions)!=1 or reading.uncertain_spans or not hmac.compare_digest(hashlib.sha256(reading.expressions[0].encode("utf-8")).hexdigest(),request.source_digest):raise conflict()
+        return parent
+
+    def preview_placement(self,scope:PrivateScope,request:PlacementPreviewRequest,build):
+        """Only an explicit approved public preview; no mutation or await here."""
+        if not PrivateScope.from_access(scope.access,request.tab_scope).matches(scope):raise not_found()
+        with self._lock:
+            parent=self._placement_authority_locked(scope,request)
+            key=self._id(scope,request.request_id)
+            if key in self._entries:raise conflict()
+            fingerprint=self._mac(request.model_dump(mode="json",exclude={"tab_scope"}))
+            old=self._placements.get(key)
+            if old is not None:
+                if not old.scope.matches(scope):raise not_found()
+                if old.discarded or not hmac.compare_digest(old.fingerprint,fingerprint):raise conflict()
+                return old.review.model_copy(deep=True)
+            siblings=[r for k,r in self._placements.items() if k[:2]==key[:2]]
+            if len(self._placements)>=MAX_PLACEMENT_TICKETS or len(siblings)>=MAX_PLACEMENT_PER_OWNER_ROOM:raise busy()
+            if any(r.scope.matches(scope) and r.receipt is not None and r.receipt.status!="discarded" and r.request.target==request.target and r.request.projection==request.projection for r in siblings):raise conflict()
+            now=self._utcnow();expiry=min(parent.snapshot.expires_at,now+timedelta(seconds=PLACEMENT_TTL_SECONDS));deadline=min(parent.deadline,self._clock()+PLACEMENT_TTL_SECONDS)
+            if expiry<=now or deadline<=self._clock():raise conflict()
+            review,base=build(self._copy(parent),expiry)
+            if len(review.model_dump_json().encode("utf-8"))>MAX_RESULT_BYTES:raise AssistanceError(413,"ASSISTANCE_PROJECTION_TOO_LARGE","Select fewer complete steps or claims; nothing was published.")
+            self._placements[key]=_PlacementRecord(scope,request.model_copy(deep=True),fingerprint,review.model_copy(deep=True),base,deadline)
+            return review.model_copy(deep=True)
+
+    def confirm_placement(self,scope:PrivateScope,request:PlacementRequest,apply,current_receipt):
+        """Verify exact live target/ticket, then perform one bounded synchronous
+        ordinary room mutation. The callback never awaits or starts a save.
+        Record the accepted receipt before any network broadcast can yield.
+        """
+        if not PrivateScope.from_access(scope.access,request.tab_scope).matches(scope):raise not_found()
+        with self._lock:
+            if not self._check_flags().place:raise unavailable()
+            key=self._id(scope,request.request_id);entry=self._placements.get(key)
+            if entry is None or not entry.scope.matches(scope):raise not_found()
+            if entry.discarded or entry.review.ticket_id!=request.ticket_id or not hmac.compare_digest(entry.review.public_digest,request.public_digest or "") or request.target!=entry.request.target or request.projection!=entry.request.projection:raise conflict()
+            fingerprint=self._mac(request.model_dump(mode="json",exclude={"tab_scope"}))
+            if entry.receipt is not None:
+                if entry.confirmed_fingerprint is None or not hmac.compare_digest(entry.confirmed_fingerprint,fingerprint):raise conflict()
+                return current_receipt(entry.review,entry.receipt),None
+            parent=self._placement_authority_locked(scope,entry.request)
+            if any(other is not entry and other.scope.matches(scope) and other.receipt is not None and not other.discarded and other.request.target==entry.request.target and other.request.projection==entry.request.projection for other in self._placements.values()):raise conflict()
+            receipt,event=apply(self._copy(parent),entry.request,entry.review,entry.base)
+            entry.receipt=receipt.model_copy(deep=True);entry.confirmed_fingerprint=fingerprint
+            return receipt,event
+
+    def discard_placement(self,scope:PrivateScope,request:PlacementDiscardRequest):
+        if not PrivateScope.from_access(scope.access,request.tab_scope).matches(scope):raise not_found()
+        with self._lock:
+            if not self._check_flags().place:raise unavailable()
+            entry=self._placements.get(self._id(scope,request.request_id))
+            if entry is None or not entry.scope.matches(scope):raise not_found()
+            if entry.discarded or request.ticket_id!=entry.review.ticket_id or request.target!=entry.request.target or entry.receipt is not None:raise conflict()
+            receipt=PlacementReceipt(request_id=entry.review.request_id,ticket_id=entry.review.ticket_id,operation_id=entry.review.operation_id,status="discarded",object_ids=[],layer=entry.review.items[0].kind,accepted_revision=0)
+            entry.discarded=True;entry.request=None;entry.review=None
+            return receipt
 
     def status(self, scope: PrivateScope, target: DraftRef) -> DraftSnapshot:
         with self._lock:

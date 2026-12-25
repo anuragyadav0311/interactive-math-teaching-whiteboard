@@ -387,25 +387,113 @@ class AnswerProjection(StrictModel):
 class StepsProjection(StrictModel):
     kind: Literal["steps"]
     claim_ids: Annotated[list[Id], Field(min_length=1, max_length=24)]
+    # S8 requires exact selected indices, since several steps can link one
+    # claim. Omission remains structurally backward compatible, never grants
+    # placement authority.
+    step_indices: Annotated[list[Annotated[int,Field(ge=0,le=23)]],Field(min_length=1,max_length=24)] | None = Field(default=None,exclude_if=lambda v:v is None)
 
     @model_validator(mode="after")
     def _unique(self):
-        if len(set(self.claim_ids)) != len(self.claim_ids):
-            raise ValueError("Duplicate claim reference.")
+        if len(set(self.claim_ids)) != len(self.claim_ids) or self.step_indices is not None and self.step_indices!=sorted(set(self.step_indices)):
+            raise ValueError("Duplicate or unordered step reference.")
         return self
 
 
 Projection = Annotated[GraphProjection | AnswerProjection | StepsProjection, Field(discriminator="kind")]
 
 
+class PlacementSourceRef(SourceRef):
+    kind: Literal["native_text","equation"]
+
+
+class PlacementPosition(StrictModel):
+    x: Annotated[float,Field(allow_inf_nan=False,ge=-10_000_000,le=10_000_000)]
+    y: Annotated[float,Field(allow_inf_nan=False,ge=-10_000_000,le=10_000_000)]
+    width: Annotated[float,Field(allow_inf_nan=False,ge=240,le=1200)]
+    height: Annotated[float,Field(allow_inf_nan=False,ge=200,le=1200)]
+
+
+class PlacementPreviewRequest(PrivateRequest):
+    kind: Literal["placement_preview"]
+    target: DraftRef
+    projection: Projection
+    source_version: Version
+    source_digest: Digest
+    sources: Annotated[list[PlacementSourceRef],Field(max_length=8)]
+    position: PlacementPosition
+
+    @model_validator(mode="after")
+    def _unique_sources(self):
+        if len({(r.kind,r.object_id) for r in self.sources})!=len(self.sources):raise ValueError("Duplicate placement source.")
+        return self
+
+
 class PlacementRequest(PrivateRequest):
     kind: Literal["place"]
     target: DraftRef
     projection: Projection
+    ticket_id: Id | None = Field(default=None,exclude_if=lambda v:v is None)
+    public_digest: Digest | None = Field(default=None,exclude_if=lambda v:v is None)
+
+    @model_validator(mode="after")
+    def _paired(self):
+        if (self.ticket_id is None)!=(self.public_digest is None):raise ValueError("Explicit preview confirmation required.")
+        return self
+
+
+class PlacementDiscardRequest(PrivateRequest):
+    kind: Literal["placement_discard"]
+    ticket_id: Id
+    target: DraftRef
+
+
+PublicPlacementJSON=Annotated[str,StringConstraints(min_length=2,max_length=MAX_RESULT_BYTES),AfterValidator(_text)]
+
+
+class PlacementItem(StrictModel):
+    object_id: ObjectId
+    kind: Literal["graph","equation","text"]
+    # Exact canonical ordinary object; never model text or private metadata.
+    payload: PublicPlacementJSON
+
+
+class PlacementReview(StrictModel):
+    schema_version: Literal[1]=1
+    request_id: Id
+    ticket_id: Id
+    operation_id: Id
+    target: DraftRef
+    projection: Literal["graph","answer","steps"]
+    items: Annotated[list[PlacementItem],Field(min_length=1,max_length=24)]
+    public_digest: Digest
+    expires_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _homogeneous(self):
+        if len({i.object_id for i in self.items})!=len(self.items) or len({i.kind for i in self.items})!=1 or self.projection=="graph" and (len(self.items)!=1 or self.items[0].kind!="graph") or self.projection=="steps" and self.items[0].kind!="text" or self.projection=="answer" and self.items[0].kind=="graph" or self.items[0].kind=="equation" and len(self.items)!=1:raise ValueError("Invalid public projection.")
+        return self
+
+
+class PlacementReceipt(StrictModel):
+    schema_version: Literal[1]=1
+    request_id: Id
+    ticket_id: Id
+    operation_id: Id
+    status: Literal["accepted_live","accepted_then_changed","accepted_then_removed","discarded"]
+    object_ids: Annotated[list[ObjectId],Field(max_length=24)]
+    layer: Literal["graph","equation","text"]
+    accepted_revision: Annotated[int,Field(ge=0)]
+    duplicate: bool = False
+
+    @model_validator(mode="after")
+    def _accepted(self):
+        if len(set(self.object_ids))!=len(self.object_ids) or self.status=="discarded" and (self.object_ids or self.accepted_revision!=0 or self.duplicate) or self.status!="discarded" and (not self.object_ids or self.accepted_revision<1 or self.layer!="text" and len(self.object_ids)!=1):
+            raise ValueError("Invalid placement receipt.")
+        return self
 
 
 RequestType = Annotated[InterpretRequest | VerifyRequest | PreviewRequest | RecheckRequest | StatusRequest |
-                        CancelRequest | PlacementRequest, Field(discriminator="kind")]
+                        CancelRequest | PlacementPreviewRequest | PlacementRequest | PlacementDiscardRequest, Field(discriminator="kind")]
 RequestEnvelope = TypeAdapter(RequestType)
 
 

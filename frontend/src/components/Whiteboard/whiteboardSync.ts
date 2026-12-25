@@ -31,6 +31,9 @@ export interface SnapshotOptions {
   serverVersion?: number
   /** True for a live broadcast, which is reconciled with unsent local edits. */
   live?: boolean
+  /** Exactly one locally confirmed, already server-accepted insertion. Never
+   * capture a mixed remote update or another tab's edits into local undo. */
+  captureAcceptedIds?: readonly string[]
 }
 
 export interface BoardMutationMeta {
@@ -97,6 +100,14 @@ function elementKey(element: unknown): [number, number] {
   const version = typeof record?.version === 'number' ? record.version : 0
   const nonce = typeof record?.versionNonce === 'number' ? record.versionNonce : 0
   return [version, -nonce]
+}
+
+/** Key order is an encoding detail, not a peer edit. Used only when
+ * proving an exact origin-only accepted insertion can enter local history. */
+function stableElementJson(value:unknown):string {
+  if(Array.isArray(value))return '['+value.map(stableElementJson).join(',')+']'
+  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stableElementJson((value as Record<string,unknown>)[k])).join(',')+'}'
+  return JSON.stringify(value)??'null'
 }
 
 function elementJson(element: unknown): string {
@@ -352,7 +363,7 @@ export class WhiteboardSyncController {
     }
 
     if (options.live) {
-      this.applyLiveReconcile(api, elements, options.serverVersion)
+      this.applyLiveReconcile(api, elements, options.serverVersion, options.captureAcceptedIds)
       return elements.length === 0 ? 'apply-empty' : 'apply'
     }
 
@@ -457,6 +468,7 @@ export class WhiteboardSyncController {
     api: ExcalidrawImperativeAPI,
     remote: SceneElements,
     serverVersion?: number,
+    captureAcceptedIds?: readonly string[],
   ): void {
     const local = api.getSceneElementsIncludingDeleted()
     let reconciled = reconcileWithLibrary(api, local, remote)
@@ -492,7 +504,19 @@ export class WhiteboardSyncController {
         return element
       })
     }
-    this.writeScene(api, reconciled)
+    // S8 origin may undo only the exact accepted additions. Refuse capture
+    // if reconciliation brings in another edit or any intended id is already
+    // here. The ordinary remote frame is still applied in either case.
+    let canCapture=false
+    if(captureAcceptedIds?.length&&unsent.size===0){
+      const ids=new Set(captureAcceptedIds)
+      const before=new Map(local.map(e=>[elementId(e),stableElementJson(e)]))
+      const other=reconciled.filter(e=>!ids.has(elementId(e)??''))
+      canCapture=other.length===local.length&&
+      other.every(e=>before.get(elementId(e))===stableElementJson(e))&&
+      [...ids].every(id=>!before.has(id)&&reconciled.some(e=>elementId(e)===id&&!e.isDeleted))
+    }
+    this.writeScene(api, reconciled, canCapture?CaptureUpdateAction.IMMEDIATELY:CaptureUpdateAction.NEVER)
     this.acceptedElements = cloneElements(remote)
     this.pruneLocallyMutated(reconciled)
     if (serverVersion !== undefined && serverVersion >= 0) {
@@ -509,7 +533,7 @@ export class WhiteboardSyncController {
     )
   }
 
-  private writeScene(api: ExcalidrawImperativeAPI, elements: SceneElements): void {
+  private writeScene(api: ExcalidrawImperativeAPI, elements: SceneElements, captureUpdate:NonNullable<Parameters<ExcalidrawImperativeAPI['updateScene']>[0]['captureUpdate']>=CaptureUpdateAction.NEVER): void {
     this.isApplyingRemote = true
     // Excalidraw emits onChange asynchronously after updateScene, possibly
     // after isApplyingRemote has been cleared. Recording the written frame as
@@ -518,7 +542,7 @@ export class WhiteboardSyncController {
     try {
       api.updateScene({
         elements,
-        captureUpdate: CaptureUpdateAction.NEVER,
+        captureUpdate,
       })
     } finally {
       window.setTimeout(() => {

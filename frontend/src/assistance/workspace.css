@@ -46,3 +46,9 @@
 .assist-revision-history>summary,.assist-revision-history li>details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--text)}
 .assist-revision-history ol{padding-left:16px;margin:0;display:grid;gap:10px;min-width:0}
 .assist-revision-history li{min-width:0;overflow-wrap:anywhere}
+
+.assist-public-review { display:grid; gap:8px; border:1px solid var(--border-subtle, #838383); border-radius:10px; padding:10px; }
+.assist-public-object { overflow:auto; max-width:100%; }
+.assist-public-text { white-space:pre-wrap; overflow-wrap:anywhere; max-height:220px; overflow:auto; font:inherit; margin:6px 0; }
+.assist-step-selection { min-width:0; border:0; padding:0; margin:8px 0; }
+.assist-public-chart { max-width:100%; overflow:auto; }
