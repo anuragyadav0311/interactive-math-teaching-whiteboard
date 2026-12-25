@@ -353,6 +353,8 @@ class AssistanceStore:
                 # Frozen model lists can still be mutated by a caller; validate
                 # a detached full copy and cap serialized result before attach.
                 checked = OutcomeAdapter.validate_python(outcome.model_dump(mode="python", warnings=False))
+                if checked.status=="language_review" and (not record.uses_hosted or record.uses_exact or record.snapshot.operation!="word_problem" or record.snapshot.source_kind!="typed"):
+                    raise ValueError("Language proposal does not belong to the private fixture draft.")
                 if checked.status in ("pending","cancelled","stale"):
                     raise ValueError("Invalid completion state.")
                 details = None if provenance is None else TrustedProvenance.model_validate(provenance.model_dump(mode="python", warnings=False))

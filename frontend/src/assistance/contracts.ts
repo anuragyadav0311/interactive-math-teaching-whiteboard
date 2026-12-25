@@ -91,6 +91,7 @@ function matches(s: Schema, v: unknown, depth=0): boolean {
   }
 }
 const distinct=(items:unknown[])=>new Set(items).size===items.length
+const canonical=(value:unknown):string=>Array.isArray(value)?'['+value.map(canonical).join(',')+']':obj(value)?'{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}':(JSON.stringify(value)??'null')
 const records=(items:unknown)=>items as RecordValue[]
 function receiptInvariants(outcome:RecordValue):boolean {
   const claims=records(outcome.claims??[]), receipts=records(outcome.receipts), steps=records(outcome.steps??[])
@@ -169,6 +170,29 @@ function invariants(v:unknown):boolean {
           markers.filter(m=>m.transfer==='scene_point').length>3||points.some(p=>p.z==null||p.series!==0))return false
       }
     }
+  }
+  if(obj(v.outcome)&&v.outcome.status==='language_review'&&(v.operation!=='word_problem'||v.source_kind!=='typed'))return false
+  if(v.status==='language_review'){
+    const candidates=records(v.candidates),original=Array.from(String(v.original_text))
+    if(!distinct(candidates.map(c=>canonical(c.reading))))return false
+    if(v.disposition==='proposed'&&candidates.length===0||!['proposed','clarification'].includes(String(v.disposition))&&candidates.length!==0)return false
+    if(v.disposition==='clarification'&&!(v.missing_details as unknown[]).length&&!candidates.some(c=>(c.missing_details as unknown[]).length||records((c.reading as RecordValue).uncertain_spans).length))return false
+    for(const c of candidates){
+      const spans=records(c.source_spans),reading=c.reading as RecordValue
+      if(spans.some(p=>Number(p.end)<=Number(p.start)||Number(p.end)>original.length||original.slice(Number(p.start),Number(p.end)).join('')!==p.text))return false
+      if(!distinct(spans.map(p=>String(p.start)+':'+String(p.end)+':'+String(p.role))))return false
+      const operations:Record<string,string[]>={solving:['solve','solve_and_graph'],visualizing:['create_graph'],simplifying:['simplify'],evaluating:['evaluate'],differentiating:['differentiate'],analyzing:['critical_points']}
+      if(!operations[String(c.intent)]?.includes(String(reading.operation))||(reading.expressions as string[]).some(e=>Array.from(e).length>512))return false
+      const variables=reading.variables as string[],domain=reading.domain as RecordValue
+      const bounds=domain.kind==='rectangle'?[(domain.first as RecordValue).variable,(domain.second as RecordValue).variable]:['interval','halfline'].includes(String(domain.kind))?[domain.variable]:[]
+      const units=records(reading.units)
+      if(bounds.some(x=>!variables.includes(String(x)))||units.some(u=>!variables.includes(String(u.variable)))||units.length&&!spans.some(p=>p.role==='unit'))return false
+      if(records(reading.uncertain_spans).some(p=>Number(p.end)>original.length||new Set(p.alternatives as unknown[]).size<2))return false
+      const visuals=c.suggested_visuals as string[]
+      if(!distinct(visuals)||visuals.includes('none')&&visuals.length>1)return false
+    }
+    const meter=v.metering as RecordValue
+    if(Number(meter.retries)!==Math.max(0,Number(meter.attempts)-1)||Number(meter.unmetered_attempts)>Number(meter.attempts)||!meter.attempts&&(meter.input_tokens||meter.output_tokens||meter.image_tokens||meter.charged_units))return false
   }
   if(v.kind==='exact_set'){
     const roots=records(v.roots)

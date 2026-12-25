@@ -54,6 +54,9 @@ async def lifespan(_app: FastAPI):
     assistance_store.clear()
     _app.state.assistance_store = assistance_store
     _app.state.symbolic_executor = SymbolicExecutor()
+    # Offline S5 fixture is never configured by startup or environment.
+    # Only explicit synthetic in-process test injection can install it.
+    _app.state.assistance_fixture_executor = None
     async def sweep_private_drafts():
         while True:
             await asyncio.sleep(CLEANUP_INTERVAL_SECONDS)
@@ -62,6 +65,8 @@ async def lifespan(_app: FastAPI):
     try:
         yield
     finally:
+        fixture=getattr(_app.state,"assistance_fixture_executor",None)
+        if fixture is not None:await fixture.close()
         await _app.state.symbolic_executor.close()
         if sweep is not None:
             sweep.cancel()

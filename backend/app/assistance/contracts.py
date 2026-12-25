@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, model_validator
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, field_validator, model_validator
 
 MAX_BODY_BYTES = 32 * 1024
 MAX_RESULT_BYTES = 32 * 1024
@@ -206,6 +206,104 @@ class ProposedReading(Intent):
     uncertain_spans: Annotated[list[UncertainSpan], Field(max_length=32)]
     # Offsets are Unicode code points in the immutable original source. S5
     # checks against that actual source. This object cannot certify a reading.
+
+
+class LanguageSourceSpan(StrictModel):
+    start: Index
+    end: Index
+    text: Text
+    role: Literal["quantity","variable","unit","relation","domain","assumption","expression"]
+
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.end<=self.start:raise ValueError("Invalid source span.")
+        return self
+
+
+class LanguageCandidate(StrictModel):
+    # Untrusted proposed meaning only, never a solver/teacher confirmation.
+    intent: Literal["solving","visualizing","simplifying","evaluating","differentiating","analyzing"]
+    reading: ProposedReading
+    source_spans: Annotated[list[LanguageSourceSpan],Field(min_length=1,max_length=32)]
+    missing_details: Annotated[list[ShortText],Field(max_length=8)]
+    suggested_visuals: Annotated[list[Literal["graph_2d","graph_3d","none"]],Field(max_length=2)]
+
+    @model_validator(mode="after")
+    def _shape(self):
+        operations={"solving":("solve","solve_and_graph"),"visualizing":("create_graph",),"simplifying":("simplify",),
+                    "evaluating":("evaluate",),"differentiating":("differentiate",),"analyzing":("critical_points",)}
+        if self.reading.operation not in operations[self.intent] or any(len(e)>MAX_GRAPH_CHARS for e in self.reading.expressions):
+            raise ValueError("Invalid proposed language operation.")
+        if len(set(self.suggested_visuals))!=len(self.suggested_visuals) or "none" in self.suggested_visuals and len(self.suggested_visuals)>1:
+            raise ValueError("Invalid proposed visuals.")
+        if len({(p.start,p.end,p.role) for p in self.source_spans})!=len(self.source_spans):raise ValueError("Duplicate source span.")
+        if any(len(set(p.alternatives))<2 for p in self.reading.uncertain_spans):raise ValueError("Ambiguity needs distinct alternatives.")
+        variables=set(self.reading.variables);domain=self.reading.domain
+        bounds=[d.variable for d in (domain.first,domain.second)] if domain.kind=="rectangle" else [domain.variable] if domain.kind in ("interval","halfline") else []
+        if not set(bounds)<=variables or any(unit.variable not in variables for unit in self.reading.units):raise ValueError("Undeclared variable or unit.")
+        if self.reading.units and not any(span.role=="unit" for span in self.source_spans):raise ValueError("Unit source anchor required.")
+        return self
+
+
+def validate_language_source(original,candidates):
+    for candidate in candidates:
+        for span in candidate.source_spans:
+            if span.end>len(original) or original[span.start:span.end]!=span.text:raise ValueError("Source span mismatch.")
+        for span in candidate.reading.uncertain_spans:
+            if span.end>len(original):raise ValueError("Uncertainty outside original source.")
+
+
+class FixtureMetering(StrictModel):
+    mode: Literal["synthetic_fixture"]
+    attempts: Annotated[int,Field(ge=0,le=2)]
+    retries: Annotated[int,Field(ge=0,le=1)]
+    input_tokens: Annotated[int,Field(ge=0,le=1_000_000)]
+    output_tokens: Annotated[int,Field(ge=0,le=1_000_000)]
+    image_tokens: Annotated[int,Field(ge=0,le=1_000_000)]
+    unmetered_attempts: Annotated[int,Field(ge=0,le=2)]
+    charged_units: Annotated[int,Field(ge=0,le=9_007_199_254_740_991)]
+    actual_paid_cost: Literal[0]
+
+    @field_validator("actual_paid_cost",mode="before")
+    @classmethod
+    def _no_paid_cost(cls,value):
+        if type(value) is not int or value!=0:raise ValueError("Fixture cost cannot be paid.")
+        return value
+
+    @model_validator(mode="after")
+    def _counts(self):
+        if self.retries!=max(0,self.attempts-1) or self.unmetered_attempts>self.attempts or (not self.attempts and (self.input_tokens or self.output_tokens or self.image_tokens or self.charged_units)):
+            raise ValueError("Invalid fixture usage.")
+        return self
+
+
+class LanguageReview(StrictModel):
+    # Actual original text stamped by the server, never echoed from adapter.
+    # There are no claims, receipts, confirmed interpretations or native ID.
+    status: Literal["language_review"]
+    disposition: Literal["proposed","clarification","unsupported","refusal","timeout","provider_failure","budget_exhausted"]
+    original_text: Text
+    candidates: Annotated[list[LanguageCandidate],Field(max_length=4)]
+    missing_details: Annotated[list[ShortText],Field(max_length=8)]
+    confirmation_required: Literal[True]
+    manual_correction: Literal[True]
+    metering: FixtureMetering
+
+    @field_validator("confirmation_required","manual_correction",mode="before")
+    @classmethod
+    def _review_required(cls,value):
+        if value is not True:raise ValueError("Explicit review is required.")
+        return value
+
+    @model_validator(mode="after")
+    def _private_review(self):
+        if len({c.reading.model_dump_json() for c in self.candidates})!=len(self.candidates):raise ValueError("Duplicate proposed readings.")
+        if self.disposition=="proposed" and not self.candidates or self.disposition not in ("proposed","clarification") and self.candidates:
+            raise ValueError("Invalid proposed reading status.")
+        if self.disposition=="clarification" and not self.missing_details and not any(c.missing_details or c.reading.uncertain_spans for c in self.candidates):
+            raise ValueError("Clarification needs a missing detail or ambiguity.")
+        validate_language_source(self.original_text,self.candidates)
+        return self
 
 
 class DraftRef(StrictModel):
@@ -635,7 +733,7 @@ class PlotOnly(StrictModel):
         return self
 
 
-Outcome = Annotated[Pending | ReadingReady | Clarification | Failure | NoSuitableGraph | Retired |
+Outcome = Annotated[Pending | ReadingReady | Clarification | Failure | NoSuitableGraph | Retired | LanguageReview |
                     ExactChecked | NumericalEstimate | PlotOnly, Field(discriminator="status")]
 OutcomeAdapter = TypeAdapter(Outcome)
 
@@ -663,6 +761,8 @@ class DraftSnapshot(DraftRef):
 
     @model_validator(mode="after")
     def _expiry_window(self):
+        if self.outcome.status=="language_review" and (self.operation!="word_problem" or self.source_kind!="typed"):
+            raise ValueError("Language proposal does not belong to this draft.")
         if not 0 < (self.expires_at-self.created_at).total_seconds() <= 900:
             raise ValueError("Invalid private expiry window.")
         return self

@@ -323,6 +323,55 @@ async def _exact_route(request,room_id,credential,original,payload):
     return snapshot
 
 
+def _fixture_language_access(room_id,credential,original,payload):
+    access=_auth(room_id,credential)
+    if access!=original:raise AssistanceError(403,"ASSISTANCE_AUTHORITY_CHANGED","Private access changed.")
+    flags=load_assistance_flags()
+    if not flags.core or not flags.hosted or not isinstance(payload,InterpretRequest) or payload.operation!="word_problem":raise unavailable()
+    # Foundation is synthetic test fixtures ONLY. Actual teacher-authored
+    # prose, image/ink/unknown/student origin and provider setup need later
+    # authorization. A flag alone cannot configure an adapter.
+    if payload.source.kind!="typed" or payload.source.origin!="synthetic":
+        raise AssistanceError(403,"ASSISTANCE_SOURCE_DISALLOWED","This source is not approved for offline fixture interpretation.")
+    from app.assistance.language import looks_explicit_formula
+    if payload.variables or payload.units or payload.evaluation_point is not None or payload.domain.kind!="unspecified" or looks_explicit_formula(payload.source.text):
+        raise AssistanceError(422,"ASSISTANCE_INVALID_REQUEST","Use the explicit typed path for confirmed mathematical parameters.")
+    return PrivateScope.from_access(access,payload.tab_scope)
+
+
+async def _fixture_language_route(request,room_id,credential,original,payload):
+    # Lazy, provider-neutral, in-process test injection only. No environment
+    # configuration can construct a fixture or real provider runtime.
+    from app.assistance.language import LanguageInput
+    from app.assistance.language_executor import FixtureLanguageExecutor,AdmissionDenied
+    scope=await run_in_threadpool(_fixture_language_access,room_id,credential,original,payload)
+    executor=getattr(request.app.state,"assistance_fixture_executor",None)
+    if not isinstance(executor,FixtureLanguageExecutor):raise unavailable()
+    source=LanguageInput(problem=payload.source.text,approved_assumptions=payload.assumptions)
+    snapshot,created=assistance_store.begin(scope,payload,uses_hosted=True,admission_allowed=executor.available)
+    if not created:return snapshot
+    target=snapshot.target()
+    started=time.monotonic()
+    async def complete(outcome):
+        def authorize():return PrivateScope.from_access(_auth(room_id,credential),payload.tab_scope)
+        try:
+            # Store completion performs a fresh real owner/admission/lifecycle
+            # check and never retains the bearer in a job record. No room or
+            # source data ever reaches a normal board mutation or WS.
+            await run_in_threadpool(lambda:assistance_store.finish(scope,target,outcome,authorize,
+                provenance=TrustedProvenance(engine_version="fixture-language-s5-v1",elapsed_ms=int((time.monotonic()-started)*1000))))
+        except Exception:assistance_store.abandon_pending(scope,target)
+    try:executor.submit(scope.access.user_id,scope.access.room_id,source,lambda:assistance_store.is_pending(scope,target),complete)
+    except AdmissionDenied as error:
+        assistance_store.abandon_pending(scope,target)
+        if error.reason=="circuit":raise AssistanceError(503,"ASSISTANCE_UNAVAILABLE","Fixture interpretation is temporarily unavailable.") from None
+        if error.reason=="input":raise AssistanceError(422,"ASSISTANCE_INVALID_REQUEST","The offline fixture input exceeds its limit; shorten it or use explicit typed math.") from None
+        raise AssistanceError(429,"ASSISTANCE_BUSY","Private fixture quota, budget or capacity reached. Try again later.") from None
+    except BaseException:
+        assistance_store.abandon_pending(scope,target);raise
+    return snapshot
+
+
 def _route(action):
     async def endpoint(room_id: str, request: Request,
                        credential: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)):
@@ -332,7 +381,9 @@ def _route(action):
             assistance_store.enforce_core()
             raw = await _read(request)
             payload = parse_request(raw, action)
-            if action in ("interpret","verify","preview"):
+            if action=="interpret" and payload.operation=="word_problem":
+                snapshot=await _fixture_language_route(request,room_id,credential,original,payload)
+            elif action in ("interpret","verify","preview"):
                 snapshot=await _exact_route(request,room_id,credential,original,payload)
             else:
                 snapshot = await run_in_threadpool(_perform, action, room_id, credential, original, payload)
