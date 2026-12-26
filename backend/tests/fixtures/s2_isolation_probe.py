@@ -34,6 +34,8 @@ if mode=="isolation":
             "env_clean":not any(k in os.environ for k in ("DATABASE_URL","JWT_SECRET_KEY","OPENAI_API_KEY","S2_TEST_SECRET")),
             "child_denied":denied(fork)}
     sys.stdout.write(json.dumps(checks))
+elif mode=="crash":
+    os._exit(17)
 elif mode=="cpu":
     while True:pass
 elif mode=="sleep":

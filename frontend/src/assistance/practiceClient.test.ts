@@ -1,5 +1,8 @@
-import { describe,it,expect } from 'vitest'
-import { decodePractice,type PracticeSnapshot } from './practiceClient.ts'
+import { describe,it,expect,vi } from 'vitest'
+import { apiRequest } from '../services/api.ts'
+import { setStoredAuthToken,clearStoredAuthToken } from '../services/session.ts'
+import { decodePractice,startPractice,resumePractice,amendPractice,practiceMutation,practiceSnapshotCurrent,type PracticeSnapshot,type PracticeStart } from './practiceClient.ts'
+vi.mock('../services/api.ts',async load=>({...await load<typeof import('../services/api.ts')>(),apiRequest:vi.fn()}))
 import { practiceReviewLines } from './practiceReview.ts'
 import cases from '../../../backend/tests/fixtures/assistance-v1-contract.json' with { type:'json' }
 import { decodeExactChecked } from './contracts.ts'
@@ -17,5 +20,43 @@ describe('private teacher practice response and review',()=>{
       (s:PracticeSnapshot)=>{Object.assign(s,{provider:'fake'})},
       (s:PracticeSnapshot)=>{s.items[0].keys[0].checked={...checked,receipts:[]}},
     ]){const s=structuredClone(snapshot());mutate(s);expect(()=>decodePractice(s)).toThrow()}
+  })
+})
+
+const ready=(startId:string):PracticeSnapshot=>{
+  const s=snapshot();s.start_id=startId;s.expires_in_ms=60_000;s.status='ready';s.verified_count=5;s.reason=null
+  const first=s.items[0];s.items=s.items.map((item,i)=>({...structuredClone(first),item_id:item.item_id,index:i,locked:false,status:'verified'}));return s
+}
+const startBody:PracticeStart={count:5,tier:'Easy',families:['quadratic'],seed:137,examples:[],confirmed:true}
+async function start(room:string){
+  vi.mocked(apiRequest).mockImplementationOnce(async (_path,options)=>ready(JSON.parse(options!.body as string).request_id) as never)
+  return startPractice(room,startBody)
+}
+function deferred<T>(){let resolve!:(v:T)=>void,reject!:(e:unknown)=>void;const promise=new Promise<T>((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}}
+const nextRevision=(value:PracticeSnapshot):PracticeSnapshot=>{const copy=structuredClone(value);copy.items[0].revision++;return copy}
+describe('S12 same-tab practice mutation publication authority',()=>{
+  it('keeps held/lost mutation identity across read-only reopen and allows only the exact idempotent retry',async()=>{
+    setStoredAuthToken('synthetic-s12-first-owner')
+    const room='MATH-S12-RECEIPT',job=await start(room),action={kind:'regenerate'} as const,id='synthetic_exact_mutation_1234',held=deferred<PracticeSnapshot>()
+    expect(practiceSnapshotCurrent(room,job)).toBe(true)
+    vi.mocked(apiRequest).mockReturnValueOnce(held.promise);const attempt=amendPractice(room,job,job.items[0],action,id);const refused=expect(attempt).rejects.toThrow('lost response')
+    expect(practiceMutation(room)?.id).toBe(id);expect(practiceSnapshotCurrent(room,job)).toBe(false)
+    vi.mocked(apiRequest).mockResolvedValueOnce(job);const reopened=await resumePractice(room)
+    expect(reopened?.items[0].revision).toBe(job.items[0].revision);expect(practiceMutation(room)?.id).toBe(id);expect(practiceSnapshotCurrent(room,reopened)).toBe(false)
+    held.reject(new Error('lost response'));await refused
+    const calls=vi.mocked(apiRequest).mock.calls.length;await expect(amendPractice(room,job,job.items[0],action,'different_request_1234')).rejects.toThrow();expect(vi.mocked(apiRequest).mock.calls).toHaveLength(calls)
+    const next=nextRevision(job);vi.mocked(apiRequest).mockResolvedValueOnce(next);const confirmed=await amendPractice(room,job,job.items[0],action,id)
+    expect(JSON.parse(vi.mocked(apiRequest).mock.calls.at(-1)![1]!.body as string).request_id).toBe(id)
+    expect(practiceMutation(room)).toBeNull();expect(practiceSnapshotCurrent(room,confirmed)).toBe(true);expect(practiceSnapshotCurrent(room,reopened)).toBe(false)
+    clearStoredAuthToken();expect(practiceSnapshotCurrent(room,confirmed)).toBe(false);expect(practiceMutation(room)).toBeNull()
+  })
+  it('rejects old delayed status after exact matching newer mutation acknowledgment and does not revive a retired account',async()=>{
+    setStoredAuthToken('synthetic-s12-second-owner')
+    const room='MATH-S12-INTERLEAVE',job=await start(room),action={kind:'regenerate'} as const,heldMutation=deferred<PracticeSnapshot>(),heldStatus=deferred<PracticeSnapshot>()
+    vi.mocked(apiRequest).mockReturnValueOnce(heldMutation.promise).mockReturnValueOnce(heldStatus.promise)
+    const change=amendPractice(room,job,job.items[0],action,'synthetic_interleave_1234'),oldStatus=resumePractice(room),stale=expect(oldStatus).rejects.toThrow('newer private revision')
+    heldMutation.resolve(nextRevision(job));const confirmed=await change;expect(practiceSnapshotCurrent(room,confirmed)).toBe(true)
+    heldStatus.resolve(job);await stale;expect(practiceSnapshotCurrent(room,job)).toBe(false);expect(practiceSnapshotCurrent(room,confirmed)).toBe(true)
+    setStoredAuthToken('synthetic-s12-other-account');expect(practiceSnapshotCurrent(room,confirmed)).toBe(false);expect(practiceMutation(room)).toBeNull();clearStoredAuthToken()
   })
 })

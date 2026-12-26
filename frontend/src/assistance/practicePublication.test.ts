@@ -1,0 +1,59 @@
+import {describe,expect,it} from 'vitest'
+import cases from '../../../backend/tests/fixtures/assistance-v1-contract.json' with {type:'json'}
+import {decodeExactChecked} from './contracts.ts'
+import type {PracticeSnapshot} from './practiceClient.ts'
+import {projectStudentWorksheet,projectTeacherKey} from './practicePublication.ts'
+import {planPublicationPages,wrapPublicationLines} from './practicePublicationPdf.ts'
+
+const solution='S12_SOLUTION_ONLY_CANARY_981274',meta='S12_PRIVATE_METADATA_CANARY_728194'
+const checked=decodeExactChecked(cases.valid_responses.find(c=>c.name.startsWith('exact_checked'))!.value.outcome)
+const formula=checked.reading.expressions[0]
+function makeJob(count:5|10):PracticeSnapshot {
+  return {schema_version:1,job_id:meta+'_job',start_id:meta+'_start',seed:918274,tier:'Standard',requested_count:count,verified_count:count,status:'ready',reason:null,expires_in_ms:2000,
+    items:Array.from({length:count},(_,i)=>({item_id:meta+'_item_'+i,index:i,family:'quadratic',revision:1,locked:i===0,status:'verified',reason:null,
+      problem:{operation:'solve',expressions:[formula],mode:'ordinary',parameter_base:[],parameter_values:[],wording:'Do not trust hidden prose '+solution},
+      keys:[{checked:{...structuredClone(checked),steps:checked.steps.map(s=>({...s,explanation:solution}))},discriminant:'17'}]}))}
+}
+
+describe('separate S12 public-question and teacher-key projections',()=>{
+  it.each([5,10] as const)('student %s stable numbers never carry solution, claims, IDs, seed or raw wording',count=>{
+    const job=makeJob(count),student=projectStudentWorksheet(job),teacher=projectTeacherKey(job,new Set([1]))
+    expect(student.questions.map(q=>q.number)).toEqual(Array.from({length:count},(_,i)=>i+1))
+    expect(teacher.questions.map(q=>q.number)).toEqual(student.questions.map(q=>q.number))
+    expect(Object.keys(student)).toEqual(['kind','questions'])
+    expect(student.questions.every(q=>Object.keys(q).sort().join(',')==='lines,number')).toBe(true)
+    const publicText=JSON.stringify(student),key=JSON.stringify(teacher)
+    for(const secret of [solution,meta,'918274','claim_id','checked','Do not trust hidden prose'])expect(publicText).not.toContain(secret)
+    expect(publicText).toContain(formula)
+    expect(key).toContain(solution);expect(key).not.toContain(meta)
+    expect(JSON.stringify(teacher.questions[1])).not.toContain(solution)
+    expect(JSON.stringify(teacher.questions[0].questionLines)).toEqual(JSON.stringify(student.questions[0].lines))
+    const regenerated=structuredClone(job);regenerated.items[1].revision++
+    expect(projectStudentWorksheet(regenerated).questions.map(q=>q.number)).toEqual(student.questions.map(q=>q.number))
+  })
+  it('refuses incomplete or retired student sets, while partial teacher review has explicit missing number and no key',()=>{
+    const job=makeJob(5);job.status='partial';job.verified_count=4;job.items[1]={...job.items[1],status:'unverified',problem:null,keys:[],reason:'exhausted_candidates'}
+    expect(()=>projectStudentWorksheet(job)).toThrow()
+    const teacher=projectTeacherKey(job,new Set([1]));expect(teacher.questions[1].number).toBe(2);expect(teacher.questions[1].keyLines.join(' ')).toContain('NOT VERIFIED')
+    expect(teacher.questions[1].keyLines.join(' ')).not.toContain(solution)
+    job.status='cancelled';expect(()=>projectTeacherKey(job,new Set())).toThrow()
+  })
+  it('packs five short complete questions onto one page without losing work lines and wraps exact prose/formulas at boundaries',()=>{
+    const pages=planPublicationPages(Array.from({length:5},(_,i)=>({number:i+1,lines:['Solve over the reals:','x+7=11'],work:true})),s=>Array.from(s).length<=60)
+    expect(pages).toHaveLength(1);expect(pages[0].filter(r=>r.kind==='number')).toHaveLength(5);expect(pages[0].filter(r=>r.kind==='work')).toHaveLength(15)
+    const text='Reduce both sides by exact rational coefficients on the original allowed domain.'
+    const wraps=wrapPublicationLines([text],s=>Array.from(s).length<=22)
+    expect(wraps.join('')).toBe(text);expect(wraps.slice(0,-1).every(row=>row.endsWith(' '))).toBe(true)
+    const formula='1/234567+2/345678-3/456789=4/567890',parts=wrapPublicationLines([formula],s=>Array.from(s).length<=14)
+    expect(parts.join('')).toBe(formula);expect(parts.slice(1).every(row=>['+','-','='].includes(row[0]))).toBe(true)
+  })
+  it('paginates 10 long formula sections with work space and preserves every glyph',()=>{
+    const long='(1234567890/(x^2+1)) + '.repeat(28)+'≤ −2'
+    const rows=planPublicationPages(Array.from({length:10},(_,i)=>({number:i+1,lines:[long],work:true})),s=>Array.from(s).length<=60)
+    expect(rows.length).toBeGreaterThan(1)
+    const texts=rows.flatMap(page=>page.filter(row=>row.kind==='line').map(row=>row.text))
+    expect(texts.join('')).toBe(long.repeat(10))
+    expect(rows.flatMap(page=>page.filter(row=>row.kind==='number').map(row=>row.number))).toEqual(Array.from({length:10},(_,i)=>i+1))
+    expect(rows.flatMap(page=>page.filter(row=>row.kind==='work')).length).toBeGreaterThanOrEqual(10)
+  })
+})

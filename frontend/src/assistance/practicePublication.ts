@@ -1,0 +1,59 @@
+/** Deliberate one-way data projections. No answer-bearing object, raw wording,
+ * seed, ID, revision, graph, receipt or source provenance crosses the student
+ * formatter boundary. Both outputs are local downloads, never room objects. */
+import type {PracticeSnapshot,PracticeItem,Problem} from './practiceClient.ts'
+import {worksheetLines} from './privateWorksheet.ts'
+
+export type StudentQuestion={readonly number:number;readonly lines:readonly string[]}
+export type StudentWorksheetProjection={readonly kind:'student';readonly questions:readonly StudentQuestion[]}
+export type TeacherQuestion={readonly number:number;readonly questionLines:readonly string[];readonly keyLines:readonly string[]}
+export type TeacherKeyProjection={readonly kind:'teacher';readonly summary:string;readonly questions:readonly TeacherQuestion[]}
+
+function safeFormula(value:string):string {
+  const unsafe=Array.from(value).some(c=>{const cp=c.codePointAt(0)!;return cp<32||cp>=127&&cp<=159||cp>=0x202a&&cp<=0x202e||cp>=0x2066&&cp<=0x2069||c==='<'||c==='>'})
+  if(!value.trim()||Array.from(value).length>512||unsafe)throw new Error('This question cannot be exported safely.')
+  return value
+}
+/** Reconstruct only the requested skill and verified structured expressions;
+ * neither arbitrary prose nor solution strings are read by this function. */
+function questionLines(problem:Problem):readonly string[]{
+  const formulas=problem.expressions.map(safeFormula)
+  if(problem.mode==='parameter'){
+    if(problem.operation!=='solve'||formulas.length!==3||problem.parameter_values.length!==3||problem.parameter_values.some(n=>!Number.isSafeInteger(n)||Math.abs(n)>512))throw new Error('Invalid practice question.')
+    return ['For each listed k, classify the real roots of its equation:',...formulas.map((f,i)=>`k = ${problem.parameter_values[i]}: ${f}`)]
+  }
+  if(formulas.length!==1)throw new Error('Invalid practice question.')
+  if(problem.operation==='differentiate'&&problem.mode==='ordinary')return ['Differentiate with respect to x (real domain; trigonometric arguments in radians):',formulas[0]]
+  if(problem.operation==='solve')return [problem.mode==='discriminant'?'Use the discriminant to classify and solve over the reals:':'Solve over the reals:',formulas[0]]
+  throw new Error('Unsupported practice question.')
+}
+function validNumbering(job:PracticeSnapshot):boolean{
+  return (job.requested_count===5||job.requested_count===10)&&job.items.length===job.requested_count&&job.items.every((item,i)=>item.index===i)&&new Set(job.items.map(item=>item.item_id)).size===job.items.length
+}
+export function projectStudentWorksheet(job:PracticeSnapshot):StudentWorksheetProjection {
+  if(!validNumbering(job)||job.status!=='ready'||job.verified_count!==job.requested_count||job.expires_in_ms<=0||job.items.some(item=>item.status!=='verified'||!item.problem))throw new Error('Finish checking every question before exporting a student worksheet.')
+  return {kind:'student',questions:job.items.map((item,i)=>({number:i+1,lines:questionLines(item.problem!)}))}
+}
+
+const reason:Record<string,string>={exhausted_candidates:'No new valid question was found.',unsupported_family:'The edit is outside the supported family/tier.',duplicate_or_source_copy:'Equivalent to another question or reviewed example.',independent_check_unavailable:'Independent calculation did not finish or agree.',deadline:'The bounded deadline was reached.',answer_too_large:'The complete checked answer exceeded the review size limit.'}
+function keyLines(item:PracticeItem,includeSteps:boolean):readonly string[]{
+  if(item.status!=='verified')return ['NOT VERIFIED — no answer key. '+(reason[item.reason??'']??'Retry before use.')]
+  const lines:string[]=[]
+  item.keys.forEach((key,i)=>{
+    if(item.keys.length>1)lines.push(`Case ${i+1}`)
+    if(key.discriminant!==null)lines.push('Discriminant: '+key.discriminant)
+    // Only steps actually checked and selected for this teacher key. No private
+    // IDs are formatted by worksheetLines, regardless of receipt content.
+    const formatted=worksheetLines(includeSteps?key.checked:{...key.checked,steps:[]})
+    // The private heading/footer is repeated on every page already. Keep all
+    // mathematical contents and checked step/assumption lines, with the
+    // actual S11 real-domain contract written in human-readable form.
+    lines.push(...formatted.slice(1,-1).map(line=>line==='Real domain: {"kind":"reals"}'?'Domain: Real numbers':line))
+  })
+  lines.push('Difficulty is a designed family progression, not human-calibrated.','Teacher review: Similarity ______   Difficulty ______   Comments ______')
+  return lines
+}
+export function projectTeacherKey(job:PracticeSnapshot,selectedQuestionSteps:ReadonlySet<number>):TeacherKeyProjection {
+  if(!validNumbering(job)||!['ready','partial'].includes(job.status)||!job.verified_count||job.expires_in_ms<=0)throw new Error('No verified practice key is available.')
+  return {kind:'teacher',summary:`${job.verified_count} of ${job.requested_count} independently checked | ${job.tier} | Seed ${job.seed}`,questions:job.items.map((item,i)=>({number:i+1,questionLines:item.problem?questionLines(item.problem):['No checked question for this slot yet.'],keyLines:keyLines(item,selectedQuestionSteps.has(i+1))}))}
+}

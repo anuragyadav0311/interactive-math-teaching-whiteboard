@@ -52,8 +52,23 @@ const path=(room:string)=>{
   return `/rooms/${encodeURIComponent(room)}/assistance/v1/practice`
 }
 let accountProbe:Promise<boolean>|null=null,scope='',generation=-1
-const handles=new Map<string,{startId:string;jobId:string|null;body:PracticeStart|null;deadline:number}>()
-function reset(){handles.clear();scope='';accountProbe=null;generation=-1}
+export type PracticeMutationReceipt={readonly id:string;readonly item:string;readonly revision:number;readonly wire:string}
+type PracticeHandle={startId:string;jobId:string|null;body:PracticeStart|null;deadline:number;mutation:PracticeMutationReceipt|null;latest:Map<string,{revision:number;status:PracticeItem['status']}>|null}
+const handles=new Map<string,PracticeHandle>()
+const receiptListeners=new Set<()=>void>()
+const notifyPractice=()=>{for(const listener of receiptListeners)listener()}
+export function subscribePracticeReceipt(listener:()=>void):()=>void{receiptListeners.add(listener);return()=>{receiptListeners.delete(listener)}}
+/** A late status response from an older revision cannot resurrect an old
+ * checked key after another in-flight request has confirmed a new revision. */
+function rememberSnapshot(handle:PracticeHandle,value:PracticeSnapshot){
+  const previous=handle.latest
+  if(previous&&(previous.size!==value.items.length||value.items.some(item=>{
+    const old=previous.get(item.item_id)
+    return !old||item.revision<old.revision||item.revision===old.revision&&old.status!=='pending'&&item.status!==old.status&&item.status!=='cancelled'
+  })))throw new Error('A newer private revision was already observed. Refresh before publishing.')
+  handle.latest=new Map(value.items.map(item=>[item.item_id,{revision:item.revision,status:item.status}]))
+}
+function reset(){const hadHandles=handles.size>0;handles.clear();scope='';accountProbe=null;generation=-1;if(hadHandles)notifyPractice()}
 function tab(){const current=getSessionGeneration();if(generation!==current){reset();scope=createPrivateTabScope();generation=current}return {scope,generation}}
 subscribeSession(()=>reset())
 const key=(room:string)=>room.toUpperCase()
@@ -65,7 +80,20 @@ export async function practiceCapability(room?:string):Promise<boolean>{
   return accountProbe
 }
 export function practiceScope(){return tab().scope}
-export function hasPractice(room:string){tab();const h=handles.get(key(room));if(h&&h.deadline>Date.now())return true;if(h)handles.delete(key(room));return false}
+export function hasPractice(room:string){tab();const h=handles.get(key(room));if(h&&h.deadline>Date.now())return true;if(h){handles.delete(key(room));notifyPractice()}return false}
+/** Same-tab volatile receipt guard survives closing/reopening the private dialog.
+ * A status response at the old revision does not prove a held request failed. */
+export function practiceMutation(room:string):PracticeMutationReceipt|null{
+  const h=handles.get(key(room))
+  return generation===getSessionGeneration()&&h&&h.deadline>Date.now()?h.mutation:null
+}
+/** Read-only external snapshot. Never hydrate/render an old ready projection
+ * just because a delayed React update arrives after a newer receipt. */
+export function practiceSnapshotCurrent(room:string,value:PracticeSnapshot|null):boolean{
+  if(!value||generation!==getSessionGeneration())return false
+  const h=handles.get(key(room)),latest=h?.latest
+  return Boolean(h&&h.deadline>Date.now()&&h.jobId===value.job_id&&h.startId===value.start_id&&!h.mutation&&latest&&latest.size===value.items.length&&value.items.every(item=>{const previous=latest.get(item.item_id);return previous?.revision===item.revision&&previous.status===item.status}))
+}
 async function send(room:string,body:Record<string,unknown>,t=tab()):Promise<PracticeSnapshot>{
   const started=Date.now()
   const value=decodePractice(await apiRequest<unknown>(path(room),{method:'POST',cache:'no-store',body:JSON.stringify({schema_version:1,request_id:createPrivateTabScope().slice(0,32),tab_scope:t.scope,...body})}))
@@ -77,15 +105,15 @@ export async function startPractice(room:string,body:PracticeStart):Promise<Prac
   if(h&&h.deadline<=Date.now()){handles.delete(k);h=undefined}
   if(h&&h.jobId)throw new Error('Discard the current private practice set before starting another.')
   if(h&&JSON.stringify(h.body)!==JSON.stringify(body))throw new Error('Retry the same request first, or discard the unconfirmed request.')
-  if(!h){if(handles.size>=4)throw new Error('Too many private sets. Discard an existing one.');h={startId:createPrivateTabScope().slice(0,32),jobId:null,body,deadline:Date.now()+900_000};handles.set(k,h)}
+  if(!h){if(handles.size>=4)throw new Error('Too many private sets. Discard an existing one.');h={startId:createPrivateTabScope().slice(0,32),jobId:null,body,deadline:Date.now()+900_000,mutation:null,latest:null};handles.set(k,h)}
   try{
     const value=await send(room,{kind:'start',request_id:h.startId,...body},t)
     if(handles.get(k)!==h||value.start_id!==h.startId)throw new Error('Private request changed.')
-    h.jobId=value.job_id;h.body=null;h.deadline=Date.now()+value.expires_in_ms;return value
+    rememberSnapshot(h,value);h.jobId=value.job_id;h.body=null;h.deadline=Date.now()+value.expires_in_ms;notifyPractice();return value
   }catch(e){
     // A definitive 4xx refusal means no request was admitted; network loss is
     // uncertain and retains the exact start ID for idempotent retry.
-    if(e instanceof ApiError&&e.status>=400&&e.status<500&&e.status!==409&&handles.get(k)===h)handles.delete(k)
+    if(e instanceof ApiError&&e.status>=400&&e.status<500&&e.status!==409&&handles.get(k)===h){handles.delete(k);notifyPractice()}
     throw e
   }
 }
@@ -94,15 +122,24 @@ export async function resumePractice(room:string):Promise<PracticeSnapshot|null>
   const h=handles.get(key(room))!
   if(!h.jobId&&h.body)return startPractice(room,h.body)
   let value:PracticeSnapshot
-  try{value=await send(room,{kind:'status',job_id:h.jobId})}catch(e){if(e instanceof ApiError&&[401,403,404,503].includes(e.status)&&handles.get(key(room))===h)handles.delete(key(room));throw e}
+  try{value=await send(room,{kind:'status',job_id:h.jobId})}catch(e){if(e instanceof ApiError&&[401,403,404,503].includes(e.status)&&handles.get(key(room))===h){handles.delete(key(room));notifyPractice()}throw e}
   if(value.job_id!==h.jobId||value.start_id!==h.startId||handles.get(key(room))!==h)throw new Error('Private job changed.')
-  h.deadline=Date.now()+value.expires_in_ms;return value
+  rememberSnapshot(h,value)
+  if(h.mutation){const actual=value.items.find(i=>i.item_id===h.mutation?.item);if(actual&&actual.revision>h.mutation.revision)h.mutation=null}
+  h.deadline=Date.now()+value.expires_in_ms;notifyPractice();return value
 }
 export async function amendPractice(room:string,job:PracticeSnapshot,item:PracticeItem,action:ItemAction,requestId:string):Promise<PracticeSnapshot>{
-  const h=handles.get(key(room));if(!h||h.jobId!==job.job_id)throw new Error('Private job changed.')
-  const value=await send(room,{...action,request_id:requestId,job_id:job.job_id,item_id:item.item_id,revision:item.revision})
-  if(value.job_id!==job.job_id||value.start_id!==job.start_id||handles.get(key(room))!==h)throw new Error('Private job changed.')
-  h.deadline=Date.now()+value.expires_in_ms;return value
+  const t=tab(),k=key(room),h=handles.get(k);if(!h||h.deadline<=Date.now()||h.jobId!==job.job_id)throw new Error('Private job changed.')
+  const next={id:requestId,item:item.item_id,revision:item.revision,wire:JSON.stringify(action)},prior=h.mutation
+  if(prior&&(prior.id!==next.id||prior.item!==next.item||prior.revision!==next.revision||prior.wire!==next.wire))throw new Error('Refresh the current private set before making another change.')
+  const receipt=prior??next;h.mutation=receipt;notifyPractice()
+  const value=await send(room,{...action,request_id:receipt.id,job_id:job.job_id,item_id:item.item_id,revision:item.revision},t)
+  if(value.job_id!==job.job_id||value.start_id!==job.start_id||handles.get(k)!==h)throw new Error('Private job changed.')
+  const actual=value.items.find(i=>i.item_id===receipt.item)
+  if(!actual||actual.revision<=receipt.revision)throw new Error('Private change was not confirmed.')
+  rememberSnapshot(h,value)
+  if(h.mutation===receipt)h.mutation=null
+  h.deadline=Date.now()+value.expires_in_ms;notifyPractice();return value
 }
 export async function discardPractice(room:string):Promise<void>{
   const k=key(room),h=handles.get(k)
@@ -111,5 +148,5 @@ export async function discardPractice(room:string):Promise<void>{
   if(!h.jobId)throw new Error('Private request is not confirmed.')
   const value=await send(room,{kind:'cancel',job_id:h.jobId})
   if(value.status!=='cancelled'||value.job_id!==h.jobId||handles.get(k)!==h)throw new Error('Private discard was not confirmed.')
-  handles.delete(k)
+  handles.delete(k);notifyPractice()
 }
