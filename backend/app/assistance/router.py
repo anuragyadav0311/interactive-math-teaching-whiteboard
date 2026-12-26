@@ -27,6 +27,7 @@ from app.assistance.contracts import (
 )
 from app.assistance.executor import QueueFull
 from app.assistance.flags import load_assistance_flags
+from app.assistance.provider_config import OperatorProviderState
 from app.assistance.exact import GRAMMAR_VERSION
 from app.assistance.symbolic import ENGINE_VERSION
 from app.assistance.checker import CHECKER_VERSION, FRAC, SYMPY
@@ -596,9 +597,11 @@ async def assistance_capabilities(room_id: str, request: Request,
             raise unavailable()
         if request.url.query:
             raise AssistanceError(422, "ASSISTANCE_INVALID_REQUEST", "Capability discovery does not accept parameters.")
+        provider=getattr(request.app.state,"assistance_provider_state",None)
+        provider_status=provider.redacted_status() if type(provider) is OperatorProviderState else None
         return JSONResponse({"schema_version": 1, "exact": flags.exact,
                              "checked": flags.checked, "plot": flags.plot,
-                             "language": False,**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {}),**({"image":True} if flags.exact and flags.image else {}),**({"ink":True} if flags.exact and flags.ink else {}),**({"tidy":True} if flags.tidy else {})}, headers=_PRIVATE_HEADERS)
+                             "language": False,**({"provider":provider_status} if provider_status is not None else {}),**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {}),**({"image":True} if flags.exact and flags.image else {}),**({"ink":True} if flags.exact and flags.ink else {}),**({"tidy":True} if flags.tidy else {})}, headers=_PRIVATE_HEADERS)
     except AssistanceError as error:
         return _error(error.status, error.code, error.message)
     except HTTPException as error:

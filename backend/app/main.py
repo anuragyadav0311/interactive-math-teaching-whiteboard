@@ -15,6 +15,7 @@ from app.core.env_file import load_local_env
 load_local_env()
 
 from app.assistance.flags import load_assistance_flags
+from app.assistance.provider_config import operator_provider_state
 from app.assistance.executor import SymbolicExecutor
 from app.assistance.router import router as assistance_router
 from app.assistance.practice_router import router as practice_router
@@ -60,6 +61,9 @@ async def lifespan(_app: FastAPI):
     # Offline S5 fixture is never configured by startup or environment.
     # Only explicit synthetic in-process test injection can install it.
     _app.state.assistance_fixture_executor = None
+    # Declaration-only and startup-owned: does not resolve endpoints, keys,
+    # models, or install an executor. Invalid config remains disconnected.
+    _app.state.assistance_provider_state = operator_provider_state(os.getenv("ASSISTANCE_PROVIDER_CONFIG_JSON"))
     async def sweep_private_drafts():
         while True:
             await asyncio.sleep(CLEANUP_INTERVAL_SECONDS)

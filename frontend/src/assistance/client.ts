@@ -87,12 +87,30 @@ export async function privateRecheckRequest(roomId:string,request:RecheckRequest
   return result
 }
 
+export interface ProviderDeclarationStatus {
+  state:'not_connected'
+  configuration:'declared'|'invalid'
+  operator_mode:'disabled'|'hosted'|'local'
+  declared_modes:('hosted'|'local')[]
+  approved_modes:('hosted'|'local')[]
+}
+function isProviderDeclarationStatus(value:unknown):value is ProviderDeclarationStatus {
+  if(!value||typeof value!=='object'||Array.isArray(value))return false
+  const p=value as Record<string,unknown>,keys=['state','configuration','operator_mode','declared_modes','approved_modes']
+  const modes=(list:unknown):list is ('hosted'|'local')[]=>Array.isArray(list)&&list.length<=2&&list.every(x=>x==='hosted'||x==='local')&&new Set(list).size===list.length
+  const declared=p.declared_modes,approved=p.approved_modes
+  if(Object.keys(p).length!==keys.length||keys.some(k=>!Object.hasOwn(p,k))||p.state!=='not_connected'||(p.configuration!=='declared'&&p.configuration!=='invalid')||
+     !modes(declared)||!modes(approved)||!approved.every(m=>declared.includes(m)))return false
+  if(p.configuration==='invalid')return p.operator_mode==='disabled'&&declared.length===0&&approved.length===0
+  return p.operator_mode==='disabled'||((p.operator_mode==='hosted'||p.operator_mode==='local')&&approved.includes(p.operator_mode))
+}
 export interface PrivateCapabilities {
   schema_version:1
   exact:boolean
   checked:boolean
   plot:boolean
   language:false
+  provider?:ProviderDeclarationStatus
   recheck?:true
   place?:true
   image?:true
@@ -103,8 +121,8 @@ export async function privateCapabilities(roomId:string,signal?:AbortSignal):Pro
   const value=await apiRequest<unknown>(privateAssistancePath(roomId,'capabilities'),{method:'GET',cache:'no-store',signal})
   if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Private assistance unavailable.')
   const v=value as Record<string,unknown>
-  if(Object.keys(v).some(k=>!['checked','exact','language','plot','schema_version','recheck','place','image','ink','tidy'].includes(k))||v.schema_version!==1||
-    typeof v.exact!=='boolean'||typeof v.checked!=='boolean'||typeof v.plot!=='boolean'||v.language!==false||
+  if(Object.keys(v).some(k=>!['checked','exact','language','plot','schema_version','recheck','place','image','ink','tidy','provider'].includes(k))||v.schema_version!==1||
+    typeof v.exact!=='boolean'||typeof v.checked!=='boolean'||typeof v.plot!=='boolean'||v.language!==false||Object.hasOwn(v,'provider')&&!isProviderDeclarationStatus(v.provider)||
     !v.exact&&(v.checked||v.plot||v.recheck||v.place||v.image||v.ink||v.tidy)||Object.hasOwn(v,'recheck')&&v.recheck!==true||Object.hasOwn(v,'place')&&v.place!==true||Object.hasOwn(v,'image')&&v.image!==true||Object.hasOwn(v,'ink')&&v.ink!==true||Object.hasOwn(v,'tidy')&&(v.tidy!==true||v.ink!==true||v.place!==true))throw new Error('Private assistance unavailable.')
   return v as unknown as PrivateCapabilities
 }

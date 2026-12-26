@@ -66,3 +66,23 @@ it('discovers only exact private capability fields, no body or draft data, fails
     await expect(privateCapabilities('MATH-TEST')).rejects.toThrow('unavailable')
   }
 })
+
+
+it('keeps provider declarations redacted and disconnected; refuses extra or active claims',async()=>{
+  const {privateCapabilities}=await import('./client.ts')
+  const good={schema_version:1,exact:true,checked:true,plot:false,language:false}
+  const declaration={state:'not_connected',configuration:'declared',operator_mode:'local',declared_modes:['hosted','local'],approved_modes:['local']}
+  vi.mocked(apiRequest).mockResolvedValueOnce({...good,provider:declaration})
+  expect(await privateCapabilities('MATH-TEST')).toEqual({...good,provider:declaration})
+  for(const invalid of [
+    {...declaration,endpoint:'https://private.example/v1'}, {...declaration,secret_ref:'INTERNAL_KEY'}, {...declaration,model:'model'},
+    {...declaration,state:'connected'}, {...declaration,operator_mode:'hosted'}, {...declaration,approved_modes:['local','local']},
+    {...declaration,declared_modes:['hosted']}, {...declaration,configuration:'invalid'}, {...declaration,approved_modes:['unknown']},
+  ]){
+    vi.mocked(apiRequest).mockResolvedValueOnce({...good,provider:invalid})
+    await expect(privateCapabilities('MATH-TEST')).rejects.toThrow('unavailable')
+  }
+  const invalidConfig={state:'not_connected',configuration:'invalid',operator_mode:'disabled',declared_modes:[],approved_modes:[]}
+  vi.mocked(apiRequest).mockResolvedValueOnce({...good,provider:invalidConfig})
+  expect(await privateCapabilities('MATH-TEST')).toEqual({...good,provider:invalidConfig})
+})
