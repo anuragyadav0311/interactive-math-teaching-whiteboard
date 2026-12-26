@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } fro
 import { createPortal } from 'react-dom'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { EquationObject } from '../types/board.ts'
-import { Icon } from '../components/ui/Icon.tsx'
 import { useInspector } from '../components/Inspector/inspectorContext.tsx'
 import { getSessionGeneration,isSessionCurrent } from '../services/session.ts'
 import { privateCapabilities,type PrivateCapabilities } from './client.ts'
@@ -67,7 +66,10 @@ export default function MathAssistEntry(props:MathAssistEntryProps){
         setOpened({selection,generation:getSessionGeneration()})
         inspector.open({key,kind:'math-assistance',title:'AI tools',focusOnOpen:true,reveal:true})
       }}>
-      <Icon name="function"/><span className="math-toolbar-btn-label">AI tools</span>
+      <svg className="icon" width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" data-ai-tools-mark>
+        <path d="M2.8 19 7.4 5.7 12 19M4.7 13.4h5.4M14.4 8h4.6M16.7 8v11M14.4 19H19"/>
+        <path d="M20.8 2.2v4.8M18.4 4.6h4.8" strokeWidth={1.45}/>
+      </svg><span className="math-toolbar-btn-label">AI tools</span>
     </button>
     {visible&&opened&&inspector.host?<Suspense fallback={createPortal(<p className="workspace-inspector-note" role="status">Opening private math workspace…</p>,inspector.host)}>
       <Workspace {...props} selection={opened.selection} sessionGeneration={opened.generation} capabilities={capabilities} host={inspector.host} onClose={close} practiceAvailable={practiceAvailable} onPractice={capture=>visible&&isSessionCurrent(opened.generation)&&launchLivePractice(props.roomCode,capture)}/>

@@ -1,6 +1,7 @@
 import { lazy,Suspense,useEffect,useRef,useState } from 'react'
 import { createPortal } from 'react-dom'
 import { InspectorFrame } from '../components/Inspector/InspectorFrame.tsx'
+import { Icon } from '../components/ui/Icon.tsx'
 import { BoardWorkspaceDialog } from '../components/Whiteboard/BoardWorkspaceDialog.tsx'
 import { EquationRenderer } from '../components/Equation/EquationRenderer.tsx'
 import { isSessionCurrent,subscribeSession } from '../services/session.ts'
@@ -343,15 +344,24 @@ export default function MathAssistWorkspace(props:Props){
       e.stopPropagation()
       if(e.key==='Escape'&&!reviewOpen){e.preventDefault();props.onClose()}
     }}>
-      <p className="assist-privacy"><span className="assist-private-dot"/>Only you can see this workspace. Private drafts are never added to your classroom or saved with the board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''}</p>
+      <p className="assist-privacy"><Icon name="eyeOff" size={16}/><span><strong>Private to you.</strong> Drafts stay out of the classroom and saved board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''}</span></p>
       {!visualMode&&!tidyMode&&!reviewOpen&&!stale?<section className="assist-hub" aria-label="AI tools navigation">
-        <p className="assist-hub-status"><strong>Automatic reading not connected.</strong> Enabled tools work without a model. Images and handwriting need your manual reading; word problems need an explicit formula.</p>
-        {capabilities.provider?<p className="assist-hub-status" aria-label="Provider configuration">{capabilities.provider.configuration==='invalid'?'Operator configuration needs review. No model is connected.':`Provider declarations: ${capabilities.provider.declared_modes.length?capabilities.provider.declared_modes.map(mode=>mode==='hosted'?'Hosted':'Local').join(' / '):'none'}. Operator preference: ${capabilities.provider.operator_mode==='disabled'?'disabled':capabilities.provider.operator_mode}. No model is connected.`}</p>:null}
         {!busy?<div className="assist-hub-actions">
-          <button ref={hubFocus} type="button" className="workspace-inspector-action" onClick={()=>goTo(textarea.current??reviewFocus.current??typedAlternative.current??visualSection.current)}>{capabilities.checked&&capabilities.plot?'Solve & graph tools':capabilities.checked?'Solve & check tools':'Graph tools'}</button>
-          {capabilities.image||capabilities.ink?<button type="button" className="workspace-inspector-action" onClick={()=>goTo(visualSection.current)}>{capabilities.image&&capabilities.ink?'Image & ink':capabilities.image?'Image review':'Ink tools'}</button>:null}
-          {props.practiceAvailable?<button type="button" className="workspace-inspector-action" onClick={beginPractice}>Practice questions</button>:null}
+          <button ref={hubFocus} type="button" className="assist-hub-tool" onClick={()=>goTo(textarea.current??reviewFocus.current??typedAlternative.current??visualSection.current)}>
+            <Icon name="graph" size={19}/><span>{capabilities.checked&&capabilities.plot?'Solve & graph tools':capabilities.checked?'Solve & check tools':'Graph tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
+          </button>
+          {capabilities.image||capabilities.ink?<button type="button" className="assist-hub-tool" onClick={()=>goTo(visualSection.current)}>
+            <Icon name="pen" size={19}/><span>{capabilities.image&&capabilities.ink?'Image & ink':capabilities.image?'Image review':'Ink tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
+          </button>:null}
+          {props.practiceAvailable?<button type="button" className="assist-hub-tool" onClick={beginPractice}>
+            <Icon name="copy" size={19}/><span>Practice questions</span><Icon name="chevronDown" className="assist-hub-chevron"/>
+          </button>:null}
         </div>:null}
+        <div className="assist-availability">
+          <p className="assist-hub-status"><Icon name="info" size={16}/><strong>Automatic reading not connected.</strong></p>
+          <p className="assist-hub-status">Math tools work without a model. Read images and handwriting manually; enter word problems as formulas.</p>
+          {capabilities.provider?<p className="assist-hub-status" aria-label="Provider configuration">{capabilities.provider.configuration==='invalid'?'Operator configuration needs review. No model is connected.':`Provider declarations: ${capabilities.provider.declared_modes.length?capabilities.provider.declared_modes.map(mode=>mode==='hosted'?'Hosted':'Local').join(' / '):'none'}. Operator preference: ${capabilities.provider.operator_mode==='disabled'?'disabled':capabilities.provider.operator_mode}. No model is connected.`}</p>:null}
+        </div>
         {hubNotice?<p role="status" className="workspace-inspector-note">{hubNotice}</p>:null}
       </section>:null}
       {stale?<div role="alert" className="assist-note"><strong>Source changed</strong><p>The selection was changed, edited or removed. Reselect it on the board and open AI tools again, or start with new typed input.</p><button className="workspace-inspector-action" onClick={useTyped}>Start with typed input</button><button className="workspace-inspector-action" onClick={props.onClose}>Close and reselect</button></div>:<>
@@ -365,7 +375,7 @@ export default function MathAssistWorkspace(props:Props){
           <VisualEditor key={visualMode} roomId={roomId} scope={scope} api={api}
           source={visualMode==='selected'?selection.visual??null:null} isCurrent={()=>!closed.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()}
           onAccept={acceptVisual} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
-        {(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source" aria-label="Private image or ink sources">
+        {(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source assist-visual-source" aria-label="Private image or ink sources">
           {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
           {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
           {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local')}>Use a private local image</button>:null}
@@ -373,7 +383,7 @@ export default function MathAssistWorkspace(props:Props){
             <button type="button" className="workspace-inspector-action" onClick={startConvert}>Convert to text / math</button></div>:null}
           {!detached&&selection.visual&&!visualReviewed?<button ref={typedAlternative} type="button" className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button>:null}
           {!selection.visual&&!visualReviewed?<p className="workspace-inspector-note">{capabilities.image&&capabilities.ink?'Select one classroom image or ordinary pen strokes':capabilities.image?'Select one classroom image':'Select ordinary pen strokes'} before opening AI tools. No full board capture.</p>:null}
-          {capabilities.tidy&&(detached||!tidyEligible)&&!visualReviewed?<p className="workspace-inspector-note">To smooth handwriting, draw with the pen, select complete unlocked ordinary strokes (not a mixed, locked or incomplete group), then reopen AI tools. Smooth strokes previews a separate copy; it does not recognize or rewrite letters.</p>:null}
+          {capabilities.tidy&&(detached||!tidyEligible)&&!visualReviewed?<p className="workspace-inspector-note">For smoothing, draw with the pen, select complete unlocked ordinary strokes (no mixed, locked or incomplete groups), then reopen AI tools. Preview a separate copy; letters are not recognized or rewritten.</p>:null}
         </section>:null}
         {!detached&&selection.visual&&!visualReviewed?<p className="workspace-inspector-note">Review the selected crop or enter a separate typed formula before checking.</p>:null}
         {!detached&&(selection.items.length>0||selection.omitted>0)?<section className="assist-source" aria-label="Captured board sources">
