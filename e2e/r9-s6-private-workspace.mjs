@@ -57,11 +57,11 @@ try{
   const p=host.p
   if(!enabled){
     await sleep(1200)
-    check('ordinary flags-off build makes zero assistance requests and exposes no action',await btn(p,'Math assist').count()===0&&host.requests.every(r=>!r.url.includes('/assistance/v1/'))&&viewer.requests.every(r=>!r.url.includes('/assistance/v1/')))
+    check('ordinary flags-off build makes zero assistance requests and exposes no action',await btn(p,'AI tools').count()===0&&host.requests.every(r=>!r.url.includes('/assistance/v1/'))&&viewer.requests.every(r=>!r.url.includes('/assistance/v1/')))
   }else{
-    await btn(p,'Math assist').waitFor()
+    await btn(p,'AI tools').waitFor()
     check('one host-only math action, even admitted writer gets neither action nor capability probe',
-      await btn(p,'Math assist').count()===1&&await btn(viewer.p,'Math assist').count()===0&&viewer.requests.every(r=>!r.url.includes('/assistance/v1/')))
+      await btn(p,'AI tools').count()===1&&await btn(viewer.p,'AI tools').count()===0&&viewer.requests.every(r=>!r.url.includes('/assistance/v1/')))
     // Ordinary shared equation proves the real classroom remains live.
     await btn(p,'Insert equation').click()
     const editor=p.locator('dialog.equation-editor-dialog[open]')
@@ -85,12 +85,14 @@ try{
     }
     const baselinePdf=await exportPdf('ordinary-board-before-private')
     const second=await open(hostContext,owner,'dark')
-    await btn(second.p,'Math assist').waitFor()
+    await btn(second.p,'AI tools').waitFor()
     // Select the shared equation only when requested; typed private input is
     // a distinct path with no board source capture.
     await p.mouse.click(1040,760)
-    await btn(p,'Math assist').click();await panel(p).waitFor()
-    await until(()=>p.evaluate(()=>document.activeElement?.getAttribute('spellcheck')==='false'),'initial input focus')
+    await btn(p,'AI tools').click();await panel(p).waitFor()
+    await until(()=>p.evaluate(()=>document.activeElement?.textContent==='Solve & graph tools'),'initial AI navigation focus')
+    await btn(panel(p),'Solve & graph tools').click()
+    await until(()=>p.evaluate(()=>document.activeElement?.getAttribute('spellcheck')==='false'),'explicit math navigation focuses formula')
     const priv=panel(p)
     await priv.getByLabel('Private formula').fill(canary)
     await priv.getByLabel('Operation',{exact:true}).selectOption('solve_and_graph')
@@ -120,7 +122,7 @@ try{
     check('native 2D view navigation updates marker projection and reset is local',true)
     await preview.scrollIntoViewIfNeeded()
     await p.locator('.workspace-inspector:has(.assist-workspace)').screenshot({path:join(evidence,'workspace-1440-dark.png')})
-    await btn(second.p,'Math assist').click();await panel(second.p).waitFor()
+    await btn(second.p,'AI tools').click();await panel(second.p).waitFor()
     check('same-account second actual tab starts with empty independent draft',await panel(second.p).getByLabel('Private formula').inputValue()===''&&!(await panel(second.p).textContent()).includes(canary))
     const local=await p.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}))
     const after=await lesson()
@@ -148,7 +150,7 @@ try{
     check('actual exported PDF board region is pixel-identical before and during private result display',JSON.stringify(beforeRaster)===JSON.stringify(afterRaster),{before:beforeRaster,after:afterRaster})
     check('actual ordinary PDF contains classroom metadata, excludes private source/answer UI and job tokens',pdf.includes('Disposable private math classroom')&&!pdf.includes(canary)&&!pdf.includes('Private workspace')&&tokens.every(t=>!bytes.includes(Buffer.from(t))))
     if(await panel(p).count())await btn(p,'Close inspector').click()
-    await until(()=>btn(p,'Math assist').count(),'entry remains after close')
+    await until(()=>btn(p,'AI tools').count(),'entry remains after close')
     await btn(second.p,'Close inspector').click()
     if(process.env.INKPLOT_S6_SMOKE==='1'){
       check('no runtime page errors',errors.length===0,errors)
@@ -156,7 +158,7 @@ try{
     }else{
       // Actual source selection, late response, mobile and 3D checks below.
       await p.locator('.equation-card').first().click()
-      await btn(p,'Math assist').click();await panel(p).waitFor()
+      await btn(p,'AI tools').click();await panel(p).waitFor()
       const eqPanel=panel(p)
       check('actual selected equation translated to editable reviewed typed source, original preserved',
         (await eqPanel.getByLabel('Private formula').inputValue())===ordinary&&(await eqPanel.textContent()).includes('local content revision'))
@@ -191,8 +193,8 @@ try{
       for(const [width,theme] of [[768,'light'],[390,'dark']]){
         await p.setViewportSize({width,height:width===390?844:960})
         await p.evaluate(t=>{localStorage.setItem('math-classroom-theme',t)},theme)
-        await p.reload();await btn(p,'Math assist').waitFor()
-        await btn(p,'Math assist').click();const small=panel(p);await small.waitFor()
+        await p.reload();await btn(p,'AI tools').waitFor()
+        await btn(p,'AI tools').click();const small=panel(p);await small.waitFor()
         await small.getByLabel('Private formula').focus();await p.keyboard.type('x=4');await small.getByLabel('Real domain').selectOption('reals')
         const geometry=await small.evaluate(el=>({width:el.getBoundingClientRect().width,client:el.clientWidth,scroll:el.scrollWidth,viewport:innerWidth,theme:document.documentElement.dataset.theme,overflow:[...el.querySelectorAll('input,textarea,select,button')].some(n=>{const b=n.getBoundingClientRect();return b.width>el.clientWidth+2})}))
         check('actual responsive '+width+' '+theme+' private input and controls fit',geometry.width<=width&&geometry.scroll<=geometry.client+2&&!geometry.overflow&&geometry.theme===theme,geometry)

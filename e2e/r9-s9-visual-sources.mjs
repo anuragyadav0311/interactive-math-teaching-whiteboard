@@ -162,37 +162,37 @@ try{
     return {p,ctx,frames,sent,requests}
   }
   const host=await open(await context(),owner),peer=await open(await context(),guest),second=await open(await context(),owner),p=host.p
-  await btn(p,'Math assist').waitFor();await btn(second.p,'Math assist').waitFor()
+  await btn(p,'AI tools').waitFor();await btn(second.p,'AI tools').waitFor()
   const switchTheme=async(theme)=>{
     if(await p.locator('html').getAttribute('data-theme')===theme)return
     const menu=p.locator('.classroom-header-menu > summary');await menu.click();await btn(p,'Switch to '+theme+' theme').click();await p.locator('html[data-theme="'+theme+'"]').waitFor()
     if(await p.locator('.classroom-header-menu[open]').count())await menu.click()
   }
-  check('one host Math assist; no admitted writer probe or action',await btn(p,'Math assist').count()===1&&await btn(peer.p,'Math assist').count()===0&&peer.requests.every(r=>!r.url.includes('/assistance/v1/')))
-  await btn(p,'Math assist').click();await panel(p).waitFor()
+  check('one host Math assist; no admitted writer probe or action',await btn(p,'AI tools').count()===1&&await btn(peer.p,'AI tools').count()===0&&peer.requests.every(r=>!r.url.includes('/assistance/v1/')))
+  await btn(p,'AI tools').click();await panel(p).waitFor()
   const settleResponsive=async(active)=>{
       let previous='',repeats=0
       return until(async()=>{
-        const toggle=btn(p,'Math assist'),shown=await panel(p).isVisible(),action=shown&&await btn(panel(p),'Use a private local image').isVisible(),crop=shown&&await p.locator('[data-private-crop-canvas]').isVisible()
+        const toggle=btn(p,'AI tools'),shown=await panel(p).isVisible(),action=shown&&await btn(panel(p),'Use a private local image').isVisible(),crop=shown&&await p.locator('[data-private-crop-canvas]').isVisible()
         const state=shown&&active&&crop?'retained_crop':shown&&action?'ready_workspace':!shown&&await toggle.isVisible()&&await toggle.getAttribute('aria-pressed')==='false'?'retired_workspace':''
         if(state&&state===previous)repeats++;else {previous=state;repeats=1}
         return state&&repeats>=3?state:false
       },'stable responsive transition',15000).catch(async err=>{
         await p.screenshot({path:join(evidence,'open-resize-diagnostic-red.png')})
-        console.log('RESIZE_STATE',await panel(p).allTextContents(),await btn(p,'Math assist').count(),await p.evaluate(()=>({width:innerWidth,visibility:document.visibilityState})))
+        console.log('RESIZE_STATE',await panel(p).allTextContents(),await btn(p,'AI tools').count(),await p.evaluate(()=>({width:innerWidth,visibility:document.visibilityState})))
         throw err
       })
     }
   if(!on){check('image and ink flags off hide all visual source entry points; ordinary workspace remains',await btn(panel(p),'Use a private local image').count()===0&&await panel(p).getByLabel('Private formula').count()===1)}
   else if(process.env.INKPLOT_S9_RESIZE_DIAGNOSTIC==='1'){
-    await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'})
-    await p.setViewportSize({width:390,height:844});await btn(p,'Math assist').waitFor({state:'visible'});await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
+    await p.setViewportSize({width:390,height:844});await btn(p,'AI tools').waitFor({state:'visible'});await btn(p,'AI tools').click();await panel(p).waitFor()
     const load=async()=>{await btn(panel(p),'Use a private local image').click();await edit(p).getByLabel('Choose private image').setInputFiles({buffer:png,mimeType:'image/png',name:'synthetic.png'});await p.locator('[data-private-crop-canvas]').waitFor()}
     await load();await btn(edit(p),'Discard private image and return').click();await edit(p).waitFor({state:'detached'})
     await p.setViewportSize({width:768,height:900})
     const fromPhone=await settleResponsive(false)
     console.log('OPEN_RESIZE_FROM_PHONE',fromPhone)
-    if(fromPhone==='retired_workspace'){await btn(p,'Math assist').click();await panel(p).waitFor()}
+    if(fromPhone==='retired_workspace'){await btn(p,'AI tools').click();await panel(p).waitFor()}
     check('open workspace normal 390→768 transition eventually exposes local action or safely retires to opener',await btn(panel(p),'Use a private local image').isVisible(),{fromPhone})
     await load();await p.evaluate(()=>{window.__s9ResizeCrop=document.querySelector('[data-private-crop-canvas]')})
     await p.setViewportSize({width:390,height:844})
@@ -202,16 +202,16 @@ try{
     if(fromTablet==='retained_crop')check('active crop survives normal responsive transition with exact pixel dimensions',buffer.connected&&buffer.width===w&&buffer.height===h)
     else {
       check('responsive workspace remount safely retires active crop pixels',!buffer.connected&&buffer.width===0&&buffer.height===0,{fromTablet,buffer})
-      if(fromTablet==='retired_workspace'){await btn(p,'Math assist').click();await panel(p).waitFor()}
+      if(fromTablet==='retired_workspace'){await btn(p,'AI tools').click();await panel(p).waitFor()}
       check('actual opener permits fresh visual source after responsive retirement',await btn(panel(p),'Use a private local image').isVisible())
     }
     await p.screenshot({path:join(evidence,'open-resize-final.png')})
   }
   else if(process.env.INKPLOT_S9_INK_DIAGNOSTIC==='1'){
-    await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'})
+    await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
     await p.bringToFront()
     await selectInk(p)
-    await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').click();await panel(p).waitFor()
     console.log('INK_DIAGNOSTIC private panel',await panel(p).textContent())
     await btn(panel(p),'Review selected ink').click();await btn(edit(p),'Load selected source').click();await p.locator('canvas[data-private-crop-canvas]').waitFor()
     const raster=await previewPixels(p,[selectedInk,underInk,otherInk,...colors])
@@ -280,9 +280,9 @@ try{
     })
     check('actual desktop crop and typeset draft placed beside each other without overflow',layout.typesetX>=layout.cropRight&&Math.abs(layout.cropY-layout.typesetY)<3&&!layout.overflow,layout)
     await edit(p).scrollIntoViewIfNeeded();await p.locator('.workspace-inspector:has(.assist-workspace)').screenshot({path:join(evidence,'visual-review-1440-light.png')})
-    await btn(second.p,'Math assist').click();await panel(second.p).waitFor()
+    await btn(second.p,'AI tools').click();await panel(second.p).waitFor()
     check('real second same-account tab and admitted writer cannot see private crop or transcription',await panel(second.p).getByLabel('Private formula').inputValue()===''&&await peer.p.locator('[data-private-crop-canvas]').count()===0&&await second.p.locator('[data-private-crop-canvas]').count()===0)
-    await btn(second.p,'Math assist').click()
+    await btn(second.p,'AI tools').click()
     await p.evaluate(()=>{window.__s9RetainedCrop=document.querySelector('[data-private-crop-canvas]')})
     await edit(p).getByRole('checkbox',{name:/compared the crop/}).check();await btn(edit(p),'Use reviewed formula').click();await edit(p).waitFor({state:'detached'})
     check('image immediately released; only exact copied formula remains',await p.locator('[data-private-crop-canvas]').count()===0&&await panel(p).getByLabel('Private formula').inputValue()===privateFormula&&await p.evaluate(()=>{const c=window.__s9RetainedCrop;delete window.__s9RetainedCrop;return c&&!c.isConnected&&c.width===0&&c.height===0}))
@@ -291,29 +291,29 @@ try{
     check('S2 requires separate confirmed interpretation before S3/S4',await panel(p).getByRole('region',{name:'Final answer'}).count()===0)
     await btn(panel(p),'Solve & graph').click();await panel(p).getByRole('region',{name:'Final answer'}).waitFor();await panel(p).locator('[data-private-preview]').waitFor()
     check('actual manual visual reading reaches existing isolated checked algebra and native private plot',await panel(p).locator('.assist-final').textContent()==='2, 3'&&await peer.p.locator('article[data-graph-view]').count()===0)
-    await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'})
+    await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
     await p.bringToFront()
     const imagePoint=await until(()=>discoverPixel(p,colors[0]),'real approved image visible swatch')
     await p.locator('label:has([data-testid="toolbar-selection"]):visible').first().click();await p.mouse.click(imagePoint.x,imagePoint.y)
-    await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').click();await panel(p).waitFor()
     await btn(panel(p),'Review selected image').click();await edit(p).waitFor()
     await btn(edit(p),'Load selected source').click();await awaitCanvas()
     const board=await previewPixels(p)
     check('selected approved room image actual source crop excludes hidden right side before manual crop',board.width===80&&board.height===100&&board.counts[0]===4000&&board.counts[2]===4000&&board.counts[1]===0&&board.counts[3]===0,board)
     const acquired=host.requests.filter(r=>r.url.endsWith('/assistance/v1/image_source'))
     check('only exact live object/file reference submitted; no source URL or crop bytes',acquired.length===1&&JSON.parse(acquired[0].body).object_id===image.id&&JSON.parse(acquired[0].body).file_id===image.fileId&&!acquired[0].body.includes('data:image'))
-    await discard();await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'})
+    await discard();await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
     await clearNativeSelection(p)
     const noSelectionRequestCount=host.requests.filter(r=>r.url.endsWith('/assistance/v1/image_source')).length
-    await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').click();await panel(p).waitFor()
     check('genuinely unselected source has no ink/image action, no crop or binary read',await btn(panel(p),'Review selected ink').count()===0&&await btn(panel(p),'Review selected image').count()===0&&await p.locator('[data-private-crop-canvas]').count()===0&&host.requests.filter(r=>r.url.endsWith('/assistance/v1/image_source')).length===noSelectionRequestCount)
-    await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'})
+    await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
     const observedInkBounds=await selectInk(p)
-    await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').click();await panel(p).waitFor()
     await btn(panel(p),'Review selected ink').click();await btn(edit(p),'Load selected source').click();await awaitCanvas()
     const raster=await previewPixels(p,[selectedInk,underInk,otherInk,...colors])
     check('real selected native ink raster contains ONLY selected pen, no underlying shape/other stroke/image',raster.counts[0]>100&&raster.counts.slice(1).every(x=>x===0),raster)
-    await discard();await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'})
+    await discard();await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
     // Same selected pen in the dark native or fallback color renderer. Expected
     // pixels are independent swatches of the known native dark filter.
     await switchTheme('dark')
@@ -327,27 +327,27 @@ try{
       return targets.map(color=>{const [r,g,b]=color.map(v=>237.15-.86*v);return[-.574*r+1.43*g+.144*b,.426*r+.43*g+.144*b,.426*r+1.43*g-.856*b].map(x=>Math.min(255,Math.max(0,Math.round(x))))})
     },[selectedInk,underInk,otherInk,...colors])
     await selectInk(p,observedInkBounds)
-    await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').click();await panel(p).waitFor()
     await btn(panel(p),'Review selected ink').click();await btn(edit(p),'Load selected source').click();await awaitCanvas()
     const darkRaster=await previewPixels(p,darkColors)
     check('dark selected ordinary pen raster honors source ink transform and excludes all other objects',darkRaster.counts[0]>100&&darkRaster.counts.slice(1).every(x=>x===0),darkRaster)
     await edit(p).scrollIntoViewIfNeeded();await p.locator('.workspace-inspector:has(.assist-workspace)').screenshot({path:join(evidence,'visual-ink-1440-dark.png')})
-    await discard();await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'});await switchTheme('light')
+    await discard();await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'});await switchTheme('light')
     // Actual same-layer selection of two native ordinary pen strokes. The
     // tall underlying rectangle crosses both but is not enclosed or copied.
     await clearNativeSelection(p)
     const greenBounds=await until(()=>inkBounds(p,otherInk),'actual second pen rectangle')
     const bothBounds={x:Math.min(observedInkBounds.x,greenBounds.x),y:Math.min(observedInkBounds.y,greenBounds.y),endX:Math.max(observedInkBounds.endX,greenBounds.endX),endY:Math.max(observedInkBounds.endY,greenBounds.endY)}
     await selectInk(p,bothBounds,[ink.id,nearby.id])
-    await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').click();await panel(p).waitFor()
     await btn(panel(p),'Review selected ink').click();await btn(edit(p),'Load selected source').click();await awaitCanvas()
     const bothRaster=await previewPixels(p,[selectedInk,otherInk,underInk,...colors])
     check('real two-pen native selection copies both selected strokes and excludes underlying rectangle/image',bothRaster.counts[0]>100&&bothRaster.counts[1]>100&&bothRaster.counts.slice(2).every(x=>x===0),bothRaster)
-    await discard();await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'})
+    await discard();await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
     // A distinctive local-only image cannot appear in the ordinary PDF.
-    await btn(p,'Math assist').click();await panel(p).waitFor();await local();await choose(uniquePng);await awaitCanvas()
+    await btn(p,'AI tools').click();await panel(p).waitFor();await local();await choose(uniquePng);await awaitCanvas()
     assert((await previewPixels(p,[distinctive])).counts[0]===w*h)
-    await discard();await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'});await p.mouse.click(950,740)
+    await discard();await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'});await p.mouse.click(950,740)
     await btn(p,'Board menu').click();await p.getByText('Export board…',{exact:true}).click()
     const exportDialog=p.getByRole('dialog',{name:'Export board'}),download=p.waitForEvent('download')
     await exportDialog.getByRole('button',{name:/Export PDF/}).click()
@@ -376,7 +376,7 @@ try{
     const log=stack.children.findLast(e=>e.name==='backend').child.tail(),privateIds=host.requests.filter(r=>r.url.includes('/assistance/v1/')&&r.method==='POST').flatMap(r=>{const b=JSON.parse(r.body);return[b.tab_scope,b.request_id]}).filter(Boolean)
     const escaped=JSON.stringify([normal,host.sent,peer.frames.slice(peerMark),second.frames.slice(secondMark),after,await p.evaluate(()=>({local:{...localStorage},session:{...sessionStorage}}))])
     check('no private media metadata/formula/scope in ordinary WS, saved state, local/session storage or request audit log',[privateMeta,privateFormula,...privateIds].every(s=>!escaped.includes(s)&&!log.includes(s))&&log.includes('/assistance/v1/image_source'))
-    }else {await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'})}
+    }else {await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})}
     // A late approved image read must not re-open after a remote ordinary
     // source change. Hold HTTP response, then move the source from other tab.
     await p.bringToFront();await p.mouse.click(950,740) // dismiss ordinary drawing properties covering stored image
@@ -386,7 +386,7 @@ try{
       throw error
     })
     await p.locator('label:has([data-testid="toolbar-selection"]):visible').first().click()
-    await p.mouse.click(heldPoint.x,heldPoint.y);await btn(p,'Math assist').click();await panel(p).waitFor()
+    await p.mouse.click(heldPoint.x,heldPoint.y);await btn(p,'AI tools').click();await panel(p).waitFor()
     await btn(panel(p),'Review selected image').click()
     let resumeRead,readStarted
     const waiting=new Promise(r=>resumeRead=r),observed=new Promise(r=>readStarted=r)
@@ -404,8 +404,8 @@ try{
     check('actual remote source modification cancels held image response and retires preview',await p.locator('[data-private-crop-canvas]').count()===0&&await edit(p).count()===0)
     await btn(panel(p),'Start with typed input').click()
     await local();await choose(png);await awaitCanvas()
-    await p.reload();await btn(p,'Math assist').waitFor();await p.keyboard.press('Escape')
-    await btn(p,'Math assist').click();await panel(p).waitFor()
+    await p.reload();await btn(p,'AI tools').waitFor();await p.keyboard.press('Escape')
+    await btn(p,'AI tools').click();await panel(p).waitFor()
     check('actual reconnect/reload has no previous crop or transcription',await p.locator('[data-private-crop-canvas]').count()===0&&await panel(p).getByLabel('Private formula').inputValue()==='')
     await local();await choose(png);await awaitCanvas()
     await p.evaluate(()=>{window.__s9ExpiryCrop=document.querySelector('[data-private-crop-canvas]');window.__s9OriginalNow=Date.now;Date.now=()=>window.__s9OriginalNow()+6*60_000;window.dispatchEvent(new Event('focus'))})
@@ -416,18 +416,18 @@ try{
     // phone→tablet transition, then resize back with an actual active crop.
     // Responsive portal remount must either retain exact pixels or retire
     // them and expose a usable opener; never sample a transient panel count.
-    await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'})
+    await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
     const checkFit=async(width)=>{
       const fit=await edit(p).evaluate(el=>{const r=el.getBoundingClientRect();return{width:innerWidth,left:r.left,right:r.right,content:el.scrollWidth,client:el.clientWidth}})
       check('private image editor fits '+width+'px viewport',fit.width===width&&fit.left>=-1&&fit.right<=width+1&&fit.content<=fit.client+1,fit)
       await p.locator('.workspace-inspector:has(.assist-workspace)').screenshot({path:join(evidence,'visual-crop-'+width+'-light.png')})
     }
     await p.setViewportSize({width:390,height:844})
-    await btn(p,'Math assist').waitFor({state:'visible'});await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').waitFor({state:'visible'});await btn(p,'AI tools').click();await panel(p).waitFor()
     await local();await choose(png);await awaitCanvas();await checkFit(390);await discard()
     await p.setViewportSize({width:768,height:900})
     const fromPhone=await settleResponsive(false)
-    if(fromPhone==='retired_workspace'){await btn(p,'Math assist').click();await panel(p).waitFor()}
+    if(fromPhone==='retired_workspace'){await btn(p,'AI tools').click();await panel(p).waitFor()}
     check('open workspace normal 390→768 transition eventually exposes local action or safely retires to opener',await btn(panel(p),'Use a private local image').isVisible(),{fromPhone})
     await local();await choose(png);await awaitCanvas();await checkFit(768)
     await p.evaluate(()=>{window.__s9ResizeCrop=document.querySelector('[data-private-crop-canvas]')})
@@ -439,20 +439,20 @@ try{
       await checkFit(390);await discard()
     }else{
       check('responsive workspace remount safely retires active crop pixels',!buffer.connected&&buffer.width===0&&buffer.height===0,{fromTablet,buffer})
-      if(fromTablet==='retired_workspace'){await btn(p,'Math assist').click();await panel(p).waitFor()}
+      if(fromTablet==='retired_workspace'){await btn(p,'AI tools').click();await panel(p).waitFor()}
       check('actual opener permits fresh visual source after responsive retirement',await btn(panel(p),'Use a private local image').isVisible())
     }
     await p.screenshot({path:join(evidence,'open-resize-final.png')})
-    await btn(p,'Math assist').click();await panel(p).waitFor({state:'hidden'})
+    await btn(p,'AI tools').click();await panel(p).waitFor({state:'hidden'})
     await p.setViewportSize({width:1440,height:960});await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
-    await btn(p,'Math assist').waitFor({state:'visible'});await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').waitFor({state:'visible'});await btn(p,'AI tools').click();await panel(p).waitFor()
     await local();await choose(png);await awaitCanvas();await p.evaluate(()=>{window.__s9ClearCrop=document.querySelector('[data-private-crop-canvas]')})
     await btn(second.p,'Board menu').click();await second.p.getByText('Clear board…',{exact:true}).click()
     const clear=second.p.getByRole('dialog',{name:'Clear the board?'})
     await clear.getByRole('checkbox',{name:/I understand/}).check();await btn(clear,'Clear board').click()
     await panel(p).waitFor({state:'hidden'})
     check('actual remote Clear retires private pixels and workspace',await p.locator('[data-private-crop-canvas]').count()===0&&await p.evaluate(()=>{const c=window.__s9ClearCrop;delete window.__s9ClearCrop;return c&&!c.isConnected&&c.width===0&&c.height===0}))
-    await btn(p,'Math assist').waitFor();await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').waitFor();await btn(p,'AI tools').click();await panel(p).waitFor()
     await local();await choose(png);await awaitCanvas();await p.evaluate(()=>{window.__s9EndCrop=document.querySelector('[data-private-crop-canvas]')})
     if(!await btn(second.p,'End session').isVisible())await second.p.getByRole('button',{name:/^People \(/}).click()
     await btn(second.p,'End session').click();const end=second.p.getByRole('dialog',{name:'End this session?'})

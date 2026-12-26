@@ -15,6 +15,7 @@ import { ReadingDifference,RevisionNotice } from './RevisionReview.tsx'
 import { PublicPlacement } from './PublicPlacement.tsx'
 import { ApiError } from '../services/api.ts'
 import { currentTidyRows } from './inkTidySource.ts'
+import { createGraphRevealIntent,type GraphRevealIntent } from './graphRevealIntent.ts'
 import './workspace.css'
 
 const VisualEditor=lazy(()=>import('./PrivateVisualEditor.tsx'))
@@ -31,6 +32,8 @@ interface Props extends MathAssistEntryProps {
   capabilities:PrivateCapabilities
   host:HTMLElement
   onClose:()=>void
+  practiceAvailable:boolean
+  onPractice:(capture:CapturedSelection)=>boolean
 }
 const statusLabel:Record<string,string>={
   exact_checked:'Checked result',numerical_estimate:'Numerical estimate',plot_only:'Validated graph proposal',
@@ -122,11 +125,17 @@ export default function MathAssistWorkspace(props:Props){
   const [stale,setStale]=useState(false)
   const [expired,setExpired]=useState(false)
   const textarea=useRef<HTMLTextAreaElement>(null)
+  const visualSection=useRef<HTMLElement>(null)
+  const hubFocus=useRef<HTMLButtonElement>(null)
+  const typedAlternative=useRef<HTMLButtonElement>(null)
+  const [hubNotice,setHubNotice]=useState('')
   const revision=useRef(0),generation=useRef(0),staleRef=useRef(false),detachedRef=useRef(false),closed=useRef(false)
+  const graphReveal=useRef<GraphRevealIntent|null>(null)
+  const cancelGraphReveal=()=>{graphReveal.current?.cancel();graphReveal.current=null}
   const currentProps=useRef(props)
   useEffect(()=>{currentProps.current=props},[props])
   const retire=()=>{
-    ++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setTeacherComment('')
+    cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPhase('idle');setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false);setCorrection(null);setHistory([]);setTeacherComment('')
   }
   const isSourceCurrent=()=>detachedRef.current||sourceStillCurrent(selection,api,currentProps.current.readEquations())
   const markStale=()=>{
@@ -137,12 +146,12 @@ export default function MathAssistWorkspace(props:Props){
   useEffect(()=>{staleHandler.current=markStale})
   useEffect(()=>{
     closed.current=false
-    textarea.current?.focus()
-    const unsubscribe=subscribeSession(()=>{if(!isSessionCurrent(sessionGeneration)){jobs.retire();currentProps.current.onClose()}})
+    hubFocus.current?.focus()
+    const unsubscribe=subscribeSession(()=>{if(!isSessionCurrent(sessionGeneration)){cancelGraphReveal();jobs.retire();currentProps.current.onClose()}})
     const onChange=()=>{if(!detachedRef.current&&!staleRef.current&&!sourceStillCurrent(selection,api,currentProps.current.readEquations()))staleHandler.current()}
     const unboard=api.onChange(onChange)
     onChange()
-    const closeWorkspace=()=>{closed.current=true;++generation.current;jobs.retire()}
+    const closeWorkspace=()=>{closed.current=true;cancelGraphReveal();++generation.current;jobs.retire()}
     return ()=>{closeWorkspace();unsubscribe();unboard()}
   },[api,selection,jobs,sessionGeneration])
   const readEquations=props.readEquations,equations=props.equations
@@ -159,7 +168,7 @@ export default function MathAssistWorkspace(props:Props){
   useEffect(()=>{
     if(!Number.isFinite(expiry))return
     const check=()=>{
-      if(Date.now()>=expiry){++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPrepared(null);setAnswer(null);setPlot(null);setPhase('idle');setExpired(true);setCorrection(null);setHistory([]);setTeacherComment('')}
+      if(Date.now()>=expiry){cancelGraphReveal();++generation.current;jobs.retire();reviewSubmitting.current=false;setRecheckInterrupted(false);setPrepared(null);setAnswer(null);setPlot(null);setPhase('idle');setExpired(true);setCorrection(null);setHistory([]);setTeacherComment('')}
     }
     const timer=setTimeout(check,Math.max(0,expiry-Date.now()))
     document.addEventListener('visibilitychange',check);window.addEventListener('focus',check)
@@ -179,7 +188,7 @@ export default function MathAssistWorkspace(props:Props){
     // The previous result immediately disappears from this workspace. Keep its
     // exact private authority only until the next admitted revision atomically
     // retires it server-side; no shared object is ever edited here.
-    ++generation.current;jobs.advance();setCorrection({target,original:{...form},request:prepared.request});setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false)
+    cancelGraphReveal();++generation.current;jobs.advance();setCorrection({target,original:{...form},request:prepared.request});setPrepared(null);setAnswer(null);setPlot(null);setMessage('');setExpired(false)
     requestAnimationFrame(()=>textarea.current?.focus());return true
   }
   const patch=(next:Partial<WorkspaceForm>)=>{
@@ -213,35 +222,46 @@ export default function MathAssistWorkspace(props:Props){
     }catch(error){if(current(g))setMessage(requestFailure(error,'Could not prepare the private reading. Check the input, then retry.'))}
     finally{if(current(g)){reviewSubmitting.current=false;setPhase('idle')}}
   }
-  const doPlot=async(base:InterpretRequest,parent:DraftSnapshot,reading:ProposedReading,g:number)=>{
-    if(!current(g))return
+  const beginGraphReveal=(origin:HTMLElement,g:number)=>{
+    cancelGraphReveal()
+    const ticket=createGraphRevealIntent(props.host,origin,()=>current(g))
+    graphReveal.current=ticket
+    return ticket
+  }
+  const doPlot=async(base:InterpretRequest,parent:DraftSnapshot,reading:ProposedReading,g:number,ticket:GraphRevealIntent)=>{
+    if(!current(g)){ticket.cancel();return}
     setPhase('preview');setPlot(null)
     try{
       const snapshot=await jobs.run({...base,kind:'preview',request_id:createPrivateTabScope().slice(0,32),target:draftRef(parent),confirmed_reading:reading,choice},()=>current(g))
-      if(snapshot&&current(g))setPlot(snapshot)
-      else if(!isSourceCurrent()&&!closed.current)markStale()
-    }catch(error){if(current(g))setMessage(requestFailure(error,'Graph preview unavailable. You may retry; any checked answer is unchanged.'))}
+      if(snapshot&&current(g)){
+        if(snapshot.outcome.status==='plot_only'&&snapshot.outcome.plot.kind==='3d')ticket.bind(snapshot.job_id)
+        else ticket.cancel()
+        setPlot(snapshot)
+      }else{ticket.cancel();if(!isSourceCurrent()&&!closed.current)markStale()}
+    }catch(error){ticket.cancel();if(current(g))setMessage(requestFailure(error,'Graph preview unavailable. You may retry; any checked answer is unchanged.'))}
     finally{if(current(g))setPhase('idle')}
   }
-  const confirm=async()=>{
+  const confirm=async(origin:HTMLElement)=>{
     if(phase!=='idle'||recheckInterrupted||!prepared||prepared.snapshot.outcome.status!=='reading_ready'||prepared.snapshot.outcome.reading.uncertain_spans.length||!valid())return
     const {request:base,snapshot:parent}=prepared,reading=prepared.snapshot.outcome.reading,g=generation.current
     setMessage('');setAnswer(null);setPlot(null)
-    if(base.operation==='create_graph'){await doPlot(base,parent,reading,g);return}
+    const ticket=base.operation==='create_graph'||base.operation==='solve_and_graph'?beginGraphReveal(origin,g):null
+    if(base.operation==='create_graph'&&ticket){await doPlot(base,parent,reading,g,ticket);return}
     setPhase('verify')
     try{
       const snapshot=await jobs.run({...base,kind:'verify',request_id:createPrivateTabScope().slice(0,32),target:draftRef(parent),confirmed_reading:reading},()=>current(g))
       if(snapshot&&current(g)){
         setAnswer(snapshot)
-        if(base.operation==='solve_and_graph'&&snapshot.outcome.status==='exact_checked')await doPlot(base,snapshot,reading,g)
-      }else if(!isSourceCurrent()&&!closed.current)markStale()
-    }catch(error){if(current(g))setMessage(requestFailure(error,'Could not complete the checked calculation. Retry or edit the formula.'))}
+        if(base.operation==='solve_and_graph'&&snapshot.outcome.status==='exact_checked'&&ticket)await doPlot(base,snapshot,reading,g,ticket)
+        else ticket?.cancel()
+      }else{ticket?.cancel();if(!isSourceCurrent()&&!closed.current)markStale()}
+    }catch(error){ticket?.cancel();if(current(g))setMessage(requestFailure(error,'Could not complete the checked calculation. Retry or edit the formula.'))}
     finally{if(current(g))setPhase('idle')}
   }
   const recheck=async(reason:'calculation'|'graph')=>{
     const target=reason==='calculation'?answer:plot
     if(!capabilities.recheck||!prepared||!target||phase!=='idle'||reviewSubmitting.current||recheckInterrupted||!valid())return
-    reviewSubmitting.current=true
+    cancelGraphReveal();reviewSubmitting.current=true
     const base=prepared.request,v=++revision.current,g=++generation.current
     jobs.advance();setMessage('');setExpired(false)
     if(reason==='calculation'){setAnswer(null);setPlot(null)}else setPlot(null)
@@ -307,13 +327,33 @@ export default function MathAssistWorkspace(props:Props){
     if(form.domain==='complex')return 'Complex numbers (unsupported)'
     try{return domainLabel(buildIntent(form,true).domain)}catch{return 'Not fully specified'}
   }
-  return createPortal(<InspectorFrame kind="Math assist" title="Private workspace" tabs={TABS} active="workspace" onTab={noop} onClose={props.onClose}>
+  const goTo=(element:HTMLElement|null)=>{
+    element?.focus({preventScroll:true})
+    element?.scrollIntoView({block:'nearest',inline:'nearest'})
+  }
+  const beginPractice=()=>{
+    if(!valid())return
+    const empty:CapturedSelection={items:[],nativeSelection:[],equationId:null,omitted:0}
+    // Do not transfer a detached private math draft or a selected image.
+    const capture=detachedRef.current||selection.visual?.kind==='image'?empty:selection
+    if(!props.onPractice(capture))setHubNotice('Practice is not ready or the selected source changed. Close and reselect, then try again.')
+  }
+  return createPortal(<InspectorFrame kind="Math assist" title="AI tools" tabs={TABS} active="workspace" onTab={noop} onClose={props.onClose}>
     <div className="assist-workspace" role="dialog" aria-modal="false" aria-label="Private math assistance" onKeyDown={e=>{
       e.stopPropagation()
       if(e.key==='Escape'&&!reviewOpen){e.preventDefault();props.onClose()}
     }}>
       <p className="assist-privacy"><span className="assist-private-dot"/>Only you can see this workspace. Private drafts are never added to your classroom or saved with the board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''}</p>
-      {stale?<div role="alert" className="assist-note"><strong>Source changed</strong><p>The selection was changed, edited or removed. Reselect it on the board and open Math assist again, or start with new typed input.</p><button className="workspace-inspector-action" onClick={useTyped}>Start with typed input</button><button className="workspace-inspector-action" onClick={props.onClose}>Close and reselect</button></div>:<>
+      {!visualMode&&!tidyMode&&!reviewOpen&&!stale?<section className="assist-hub" aria-label="AI tools navigation">
+        <p className="assist-hub-status"><strong>Automatic reading not connected.</strong> Enabled tools work without a model. Images and handwriting need your manual reading; word problems need an explicit formula.</p>
+        {!busy?<div className="assist-hub-actions">
+          <button ref={hubFocus} type="button" className="workspace-inspector-action" onClick={()=>goTo(textarea.current??reviewFocus.current??typedAlternative.current??visualSection.current)}>{capabilities.checked&&capabilities.plot?'Solve & graph tools':capabilities.checked?'Solve & check tools':'Graph tools'}</button>
+          {capabilities.image||capabilities.ink?<button type="button" className="workspace-inspector-action" onClick={()=>goTo(visualSection.current)}>{capabilities.image&&capabilities.ink?'Image & ink':capabilities.image?'Image review':'Ink tools'}</button>:null}
+          {props.practiceAvailable?<button type="button" className="workspace-inspector-action" onClick={beginPractice}>Practice questions</button>:null}
+        </div>:null}
+        {hubNotice?<p role="status" className="workspace-inspector-note">{hubNotice}</p>:null}
+      </section>:null}
+      {stale?<div role="alert" className="assist-note"><strong>Source changed</strong><p>The selection was changed, edited or removed. Reselect it on the board and open AI tools again, or start with new typed input.</p><button className="workspace-inspector-action" onClick={useTyped}>Start with typed input</button><button className="workspace-inspector-action" onClick={props.onClose}>Close and reselect</button></div>:<>
         {tidyMode&&selection.visual?.kind==='ink'?<Suspense fallback={<p role="status">Opening private ink review…</p>}>
           {tidyMode==='smooth'?<TidyPanel mode="smooth" roomId={roomId} scope={scope} api={api} selection={selection.visual} sessionGeneration={sessionGeneration}
             isCurrent={()=>!closed.current&&!staleRef.current&&isSourceCurrent()} inkBoardSettled={props.inkBoardSettled} inkBoardRevision={props.inkBoardRevision} forgetInkIntent={props.forgetInkIntent} track={props.trackPlacement} onClose={()=>setTidyMode(null)}/>
@@ -324,14 +364,15 @@ export default function MathAssistWorkspace(props:Props){
           <VisualEditor key={visualMode} roomId={roomId} scope={scope} api={api}
           source={visualMode==='selected'?selection.visual??null:null} isCurrent={()=>!closed.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()}
           onAccept={acceptVisual} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
-        {(capabilities.image||capabilities.ink)&&!busy?<section className="assist-source" aria-label="Private image or ink sources">
+        {(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source" aria-label="Private image or ink sources">
           {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
           {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
           {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local')}>Use a private local image</button>:null}
           {tidyEligible&&!detached?<div className="assist-actions"><button type="button" className="workspace-inspector-action" onClick={()=>{if(valid())setTidyMode('smooth')}}>Smooth strokes</button>
             <button type="button" className="workspace-inspector-action" onClick={startConvert}>Convert to text / math</button></div>:null}
-          {!detached&&selection.visual&&!visualReviewed?<button type="button" className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button>:null}
-          {!selection.visual&&!visualReviewed?<p className="workspace-inspector-note">Select one classroom image or only ordinary pen strokes before opening Math assist. No full board capture.</p>:null}
+          {!detached&&selection.visual&&!visualReviewed?<button ref={typedAlternative} type="button" className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button>:null}
+          {!selection.visual&&!visualReviewed?<p className="workspace-inspector-note">{capabilities.image&&capabilities.ink?'Select one classroom image or ordinary pen strokes':capabilities.image?'Select one classroom image':'Select ordinary pen strokes'} before opening AI tools. No full board capture.</p>:null}
+          {capabilities.tidy&&(detached||!tidyEligible)&&!visualReviewed?<p className="workspace-inspector-note">To smooth handwriting, draw with the pen, select complete unlocked ordinary strokes (not a mixed, locked or incomplete group), then reopen AI tools. Smooth strokes previews a separate copy; it does not recognize or rewrite letters.</p>:null}
         </section>:null}
         {!detached&&selection.visual&&!visualReviewed?<p className="workspace-inspector-note">Review the selected crop or enter a separate typed formula before checking.</p>:null}
         {!detached&&(selection.items.length>0||selection.omitted>0)?<section className="assist-source" aria-label="Captured board sources">
@@ -372,17 +413,17 @@ export default function MathAssistWorkspace(props:Props){
         {prepared?ready&&prepared.snapshot.outcome.status==='reading_ready'?<>
           <div tabIndex={-1} ref={reviewFocus}><ReviewReading reading={prepared.snapshot.outcome.reading} originalText={prepared.request.source.kind==='typed'?prepared.request.source.text:''} confirmed={Boolean(answer||plot)||phase==='verify'||phase==='preview'}/></div>
           <div className="assist-actions">
-            {!answer&&!plot&&!busy&&!recheckInterrupted?<button className="workspace-inspector-action is-primary" disabled={prepared.snapshot.outcome.reading.uncertain_spans.length>0} onClick={()=>void confirm()}>{operationLabels[form.operation]}</button>:null}
+            {!answer&&!plot&&!busy&&!recheckInterrupted?<button className="workspace-inspector-action is-primary" disabled={prepared.snapshot.outcome.reading.uncertain_spans.length>0} onClick={e=>void confirm(e.currentTarget)}>{operationLabels[form.operation]}</button>:null}
             <button className="workspace-inspector-action" disabled={busy&&Boolean(capabilities.recheck)||recheckInterrupted} onClick={()=>{if(!startCorrection()){retire();requestAnimationFrame(()=>textarea.current?.focus())}}}>Edit / back</button>
           </div>
         </>:<OutcomeNotice snapshot={prepared.snapshot}/>:null}
         {answer?goodAnswer&&(answer.outcome.status==='exact_checked'||answer.outcome.status==='numerical_estimate')?<CheckedAnswer outcome={answer.outcome}/>:<>
-          <OutcomeNotice snapshot={answer}/>{!capabilities.recheck?<button className="workspace-inspector-action" disabled={busy} onClick={()=>void confirm()}>Retry calculation</button>:null}
+          <OutcomeNotice snapshot={answer}/>{!capabilities.recheck?<button className="workspace-inspector-action" disabled={busy} onClick={e=>void confirm(e.currentTarget)}>Retry calculation</button>:null}
         </>:null}
-        {plot?plot.outcome.status==='plot_only'?<Suspense fallback={<p role="status">Loading native preview…</p>}><Plot snapshot={plot} navigate/></Suspense>:<OutcomeNotice snapshot={plot}/>:null}
+        {plot?plot.outcome.status==='plot_only'?<Suspense fallback={<p role="status">Loading native preview…</p>}><Plot snapshot={plot} navigate onRevealNativeScene={target=>graphReveal.current?.reveal(plot.job_id,target)}/></Suspense>:<OutcomeNotice snapshot={plot}/>:null}
         {prepared?.snapshot.outcome.status==='reading_ready'&&!busy&&!graphRecheckFailed&&!recheckInterrupted&&(plot?.outcome.status!=='plot_only')&&
           (form.operation==='create_graph'&&(plot||message)||form.operation==='solve_and_graph'&&answer?.outcome.status==='exact_checked')?
-          <button className="workspace-inspector-action" onClick={()=>{if(prepared.snapshot.outcome.status==='reading_ready')void doPlot(prepared.request,form.operation==='create_graph'?prepared.snapshot:answer!,prepared.snapshot.outcome.reading,generation.current)}}>Retry graph preview</button>:null}
+          <button className="workspace-inspector-action" onClick={e=>{if(prepared.snapshot.outcome.status==='reading_ready'){const g=generation.current;void doPlot(prepared.request,form.operation==='create_graph'?prepared.snapshot:answer!,prepared.snapshot.outcome.reading,g,beginGraphReveal(e.currentTarget,g))}}}>Retry graph preview</button>:null}
         {capabilities.place&&!busy&&!correction&&!recheckInterrupted&&prepared&&(!selection.items.length||detached||digests)&&
           (answer?.outcome.status==='exact_checked'||plot?.outcome.status==='plot_only')?<PublicPlacement
             key={[answer?.job_id,plot?.job_id,scope].join(':')} roomId={roomId} scope={scope} sessionGeneration={sessionGeneration}

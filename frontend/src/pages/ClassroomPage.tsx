@@ -4866,7 +4866,7 @@ export function ClassroomPage({ roomId }: ClassroomPageProps) {
       {...(import.meta.env.VITE_INKPLOT_ASSISTANCE_UI === '1' && isAuthenticated && canPersist && isHostView &&
         myAdmissionStatus === 'ADMITTED' && isRoomActive && liveStateSettled && connectionStatus === 'connected' &&
         excalidrawAPI && !isClearBoardOpen && !isEndDialogOpen && !endingByName ? {assistance:{
-          roomId:room.id,ownerId:currentUser.id,clearEpoch:assistanceClearEpoch,api:excalidrawAPI,
+          roomId:room.id,roomCode:room.roomCode,ownerId:currentUser.id,clearEpoch:assistanceClearEpoch,api:excalidrawAPI,
           equations,readEquations:()=>equationsRef.current,
           placementLocation:()=>visibleCardBox(480,360,graphsRef.current.length)??{x:220,y:180,width:480,height:360},
           inkBoardSettled:()=>sceneFingerprint(excalidrawAPI.getSceneElementsIncludingDeleted())===sceneFingerprint(syncController.getAcceptedElements()),

@@ -43,8 +43,8 @@ try{
     return {p,frames,requests,responses,pending}
   }
   const host=await open(hc,owner),peer=await open(gc,guest),second=await open(hc,owner),p=host.p
-  await btn(p,'Math assist').waitFor();await btn(second.p,'Math assist').waitFor()
-  check('one authorized host action; admitted writer has no private action or probe',await btn(p,'Math assist').count()===1&&await btn(peer.p,'Math assist').count()===0&&peer.requests.every(r=>!r.url.includes('/assistance/v1/')))
+  await btn(p,'AI tools').waitFor();await btn(second.p,'AI tools').waitFor()
+  check('one authorized host action; admitted writer has no private action or probe',await btn(p,'AI tools').count()===1&&await btn(peer.p,'AI tools').count()===0&&peer.requests.every(r=>!r.url.includes('/assistance/v1/')))
 
   const card=p=>p.locator('article[data-graph-view]')
   const eq=p=>p.locator('.equation-card')
@@ -62,7 +62,7 @@ try{
     return rectangle
   }
   const entered=async(formula=original,operation='solve_and_graph')=>{
-    await btn(p,'Math assist').click();const priv=panel(p);await priv.waitFor()
+    await btn(p,'AI tools').click();const priv=panel(p);await priv.waitFor()
     if(await btn(priv,'Use typed input instead').count())await btn(priv,'Use typed input instead').click()
     await priv.getByLabel('Private formula').fill(formula)
     await priv.getByLabel('Operation',{exact:true}).selectOption(operation)

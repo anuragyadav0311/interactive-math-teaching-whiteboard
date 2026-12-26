@@ -35,7 +35,7 @@ try{
     return {page,frames,requests}
   }
   const host=await open(hc,owner),second=await open(hc,owner),peer=await open(vc,viewer),p=host.page
-  await btn(p,'Math assist').click();const priv=panel(p);await priv.waitFor()
+  await btn(p,'AI tools').click();const priv=panel(p);await priv.waitFor()
   await priv.getByLabel('Private formula').fill('x=17')
   await priv.getByLabel('Real domain').selectOption('reals')
   await btn(priv,'Review interpretation').click()

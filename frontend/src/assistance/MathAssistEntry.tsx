@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { EquationObject } from '../types/board.ts'
@@ -9,10 +9,12 @@ import { privateCapabilities,type PrivateCapabilities } from './client.ts'
 import type { PlacementIntent } from './PublicPlacement.tsx'
 import type { PlacementPosition } from './contracts.ts'
 import { captureSources,type CapturedSelection } from './workspaceSource.ts'
+import { launchLivePractice,livePracticeAvailable,subscribeLivePractice } from './livePracticeLauncher.ts'
 
 const Workspace=lazy(()=>import('./MathAssistWorkspace.tsx'))
 export interface MathAssistEntryProps {
   roomId:string
+  roomCode:string
   ownerId:string
   clearEpoch:number
   api:ExcalidrawImperativeAPI
@@ -29,6 +31,7 @@ export default function MathAssistEntry(props:MathAssistEntryProps){
   const inspector=useInspector()
   const [capabilities,setCapabilities]=useState<PrivateCapabilities|null>(null)
   const [opened,setOpened]=useState<{selection:CapturedSelection;generation:number}|null>(null)
+  const practiceAvailable=useSyncExternalStore(subscribeLivePractice,()=>livePracticeAvailable(props.roomCode),()=>false)
   const currentInspector=useRef(inspector)
   useEffect(()=>{currentInspector.current=inspector},[inspector])
   useEffect(()=>{
@@ -56,18 +59,18 @@ export default function MathAssistEntry(props:MathAssistEntryProps){
   },[])
   if(!capabilities?.exact||!capabilities.checked&&!capabilities.plot)return null
   return <>
-    <button type="button" className="math-toolbar-btn" aria-label="Math assist" title="Math assist · private to you"
+    <button type="button" className="math-toolbar-btn" aria-label="AI tools" title="AI tools · private to you"
       aria-pressed={visible&&Boolean(opened)}
       onClick={()=>{
         if(visible&&opened){close();return}
         const selection=captureSources(props.api,props.readEquations(),inspector.request?.key??null,capabilities)
         setOpened({selection,generation:getSessionGeneration()})
-        inspector.open({key,kind:'math-assistance',title:'Math assist',focusOnOpen:true,reveal:true})
+        inspector.open({key,kind:'math-assistance',title:'AI tools',focusOnOpen:true,reveal:true})
       }}>
-      <Icon name="function"/><span className="math-toolbar-btn-label">Math assist</span>
+      <Icon name="function"/><span className="math-toolbar-btn-label">AI tools</span>
     </button>
     {visible&&opened&&inspector.host?<Suspense fallback={createPortal(<p className="workspace-inspector-note" role="status">Opening private math workspace…</p>,inspector.host)}>
-      <Workspace {...props} selection={opened.selection} sessionGeneration={opened.generation} capabilities={capabilities} host={inspector.host} onClose={close}/>
+      <Workspace {...props} selection={opened.selection} sessionGeneration={opened.generation} capabilities={capabilities} host={inspector.host} onClose={close} practiceAvailable={practiceAvailable} onPractice={capture=>visible&&isSessionCurrent(opened.generation)&&launchLivePractice(props.roomCode,capture)}/>
     </Suspense>:null}
   </>
 }

@@ -42,7 +42,7 @@ try{
   }
   const host=await open(hostContext,owner),second=await open(hostContext,owner),viewer=await open(guestContext,guest)
   const p=host.p
-  await btn(p,'Math assist').waitFor()
+  await btn(p,'AI tools').waitFor()
   const point=await p.evaluate(()=>{
     for(let y=420;y<720;y+=55)for(let x=620;x<970;x+=55)
       if(document.elementFromPoint(x,y)?.matches('canvas.excalidraw__canvas.interactive')&&document.elementFromPoint(x+180,y+70)?.matches('canvas.excalidraw__canvas.interactive'))return {x,y}
@@ -56,7 +56,7 @@ try{
   await until(()=>viewer.frames.some(f=>f.includes('x=11'))&&viewer.frames.some(f=>f.includes('x>0')),'two real shared text elements')
   await p.keyboard.press('v');await p.mouse.click(point.x+12,point.y+6)
   await p.keyboard.down('Shift');await p.mouse.click(pointB.x+12,pointB.y+6);await p.keyboard.up('Shift')
-  await btn(p,'Math assist').click();const multi=panel(p);await multi.waitFor()
+  await btn(p,'AI tools').click();const multi=panel(p);await multi.waitFor()
   await btn(multi,'Review selected sources').click()
   const sources=p.getByRole('dialog',{name:'Review selected sources'});await sources.waitFor()
   const rows=sources.locator('.assist-source-row')
@@ -88,7 +88,7 @@ try{
   // A deletion on a different owner tab invalidates a selected text's
   // existing checked result. No injected source or direct store mutation.
   await p.keyboard.press('v');await p.mouse.click(point.x+12,point.y+6)
-  await btn(p,'Math assist').click();const selectedText=panel(p);await selectedText.waitFor()
+  await btn(p,'AI tools').click();const selectedText=panel(p);await selectedText.waitFor()
   assert.equal(await selectedText.getByLabel('Private formula').inputValue(),'x=11')
   await selectedText.getByLabel('Real domain').selectOption('reals')
   await btn(selectedText,'Review interpretation').click();await selectedText.getByRole('region',{name:'Proposed interpretation'}).waitFor()
@@ -114,7 +114,7 @@ try{
   const editor=p.locator('dialog.equation-editor-dialog[open]')
   await editor.locator('#equation-raw-latex').fill('y=x+7');await btn(editor,'Add to Board').click()
   await second.p.locator('.equation-card').first().waitFor()
-  await p.locator('.equation-card').first().click();await btn(p,'Math assist').click()
+  await p.locator('.equation-card').first().click();await btn(p,'AI tools').click()
   const equationPanel=panel(p);await equationPanel.waitFor()
   assert.equal(await equationPanel.getByLabel('Private formula').inputValue(),'y=x+7')
   await equationPanel.getByLabel('Operation').selectOption('create_graph');await equationPanel.getByLabel('Real domain').selectOption('reals')
@@ -205,7 +205,7 @@ try{
   await fixture.screenshot({path:join(evidence,'synthetic-language-review.png')})
   await p.evaluate(()=>{window.__s6language.dispose();delete window.__s6language})
   // Actual remote Clear and End, not merely local input mutation.
-  await btn(p,'Math assist').click();const clearance=panel(p);await clearance.waitFor()
+  await btn(p,'AI tools').click();const clearance=panel(p);await clearance.waitFor()
   await clearance.getByLabel('Private formula').fill('x=7654321')
   await clearance.getByLabel('Real domain').selectOption('reals')
   await btn(clearance,'Review interpretation').click();await clearance.getByRole('region',{name:'Proposed interpretation'}).waitFor()
@@ -214,7 +214,7 @@ try{
   await clear.getByRole('checkbox',{name:/I understand/}).check();await btn(clear,'Clear board').click()
   await clearance.waitFor({state:'hidden'})
   check('actual server-confirmed remote Clear retires even typed-only workspace',true)
-  await btn(p,'Math assist').waitFor();await btn(p,'Math assist').click();await panel(p).waitFor()
+  await btn(p,'AI tools').waitFor();await btn(p,'AI tools').click();await panel(p).waitFor()
   await panel(p).getByLabel('Private formula').fill('x=7654322')
   await panel(p).getByLabel('Real domain').selectOption('reals');await btn(panel(p),'Review interpretation').click()
   await panel(p).getByRole('region',{name:'Proposed interpretation'}).waitFor()
@@ -224,14 +224,14 @@ try{
   await btn(end,'End Session').click()
   await panel(p).waitFor({state:'hidden'})
   check('actual remote End invalidates old classroom private workspace',true)
-  await p.goto(stack.webUrl+'/classroom/'+nextRoom.room_code);await btn(p,'Math assist').waitFor()
-  await btn(p,'Math assist').click();await panel(p).waitFor()
+  await p.goto(stack.webUrl+'/classroom/'+nextRoom.room_code);await btn(p,'AI tools').waitFor()
+  await btn(p,'AI tools').click();await panel(p).waitFor()
   check('new classroom has fresh empty private state',await panel(p).getByLabel('Private formula').inputValue()==='')
   await panel(p).getByLabel('Private formula').fill('x=7654323')
   await p.keyboard.press('Escape');await panel(p).waitFor({state:'hidden'})
-  await until(()=>p.evaluate(()=>document.activeElement?.getAttribute('aria-label')==='Math assist'),'focus returns to opener')
+  await until(()=>p.evaluate(()=>document.activeElement?.getAttribute('aria-label')==='AI tools'),'focus returns to opener')
   check('actual keyboard Escape closes from private input and restores action focus',true)
-  await btn(p,'Math assist').click();await panel(p).waitFor();await panel(p).getByLabel('Private formula').fill('x=7654324')
+  await btn(p,'AI tools').click();await panel(p).waitFor();await panel(p).getByLabel('Private formula').fill('x=7654324')
   const account=await hostContext.newPage();await account.goto(stack.webUrl+'/account')
   await btn(account,'Sign out').click();await panel(p).waitFor({state:'hidden'})
   check('actual cross-tab signout discards workspace and no recovery retains private formula',!(await p.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}))).includes('7654324'))

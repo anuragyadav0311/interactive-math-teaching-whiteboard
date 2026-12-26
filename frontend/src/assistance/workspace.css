@@ -2,6 +2,12 @@
 .assist-workspace h3{margin:0;font-size:var(--text-base);font-weight:700;color:var(--text)}
 .assist-workspace p,.assist-source-review p{margin:0;line-height:1.45;overflow-wrap:anywhere}
 .assist-privacy{display:flex;align-items:flex-start;gap:8px;font-size:var(--text-sm);color:var(--text-muted)}
+.assist-hub{display:grid;gap:8px;min-width:0;padding:8px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-muted)}
+.assist-hub-status{font-size:var(--text-sm);color:var(--text-muted)}
+.assist-hub-status strong{color:var(--text)}
+.assist-hub-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,96px),1fr));gap:6px;min-width:0}
+.assist-hub-actions button{min-width:0;overflow-wrap:anywhere}
+.assist-source[tabindex="-1"]:focus-visible{outline:2px solid var(--focus-ring);outline-offset:1px}
 .assist-private-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--accent-solid);margin-top:5px}
 .assist-source,.assist-reading,.assist-answer,.assist-note,.assist-source-row{border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);padding:10px;min-width:0;overflow-wrap:anywhere}
 .assist-source{background:var(--surface-muted)}

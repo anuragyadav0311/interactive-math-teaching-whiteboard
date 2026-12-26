@@ -12,15 +12,15 @@ import { sceneCaptionLines } from '../services/scene3dRaster.ts'
 const SceneCanvas=lazy(async()=>({default:(await import('../components/Graph3D/Graph3DCanvas.tsx')).Graph3DCanvas}))
 const noop=()=>{}
 
-export function PrivateGraphPreview({snapshot,navigate=false}:{snapshot:DraftSnapshot;navigate?:boolean}) {
+export function PrivateGraphPreview({snapshot,navigate=false,onRevealNativeScene}:{snapshot:DraftSnapshot;navigate?:boolean;onRevealNativeScene?:(target:HTMLElement)=>void}) {
   const parsed=useMemo(()=>decodeAssistanceResponse(snapshot),[snapshot])
   // A different job/expiry has its own lifecycle; a retired preview's timer
   // cannot mutate or remount its replacement. Terminal outcome changes of
   // the same job keep their current deadline.
-  return <TimedPrivateGraphPreview key={parsed.job_id+':'+parsed.expires_at} parsed={parsed} navigate={navigate}/>
+  return <TimedPrivateGraphPreview key={parsed.job_id+':'+parsed.expires_at} parsed={parsed} navigate={navigate} onRevealNativeScene={onRevealNativeScene}/>
 }
 
-function TimedPrivateGraphPreview({parsed,navigate}:{parsed:DraftSnapshot;navigate:boolean}) {
+function TimedPrivateGraphPreview({parsed,navigate,onRevealNativeScene}:{parsed:DraftSnapshot;navigate:boolean;onRevealNativeScene?:(target:HTMLElement)=>void}) {
   const expiry=Date.parse(parsed.expires_at)
   const [expired,setExpired]=useState(()=>Date.now()>=expiry)
   useEffect(()=>{
@@ -45,7 +45,7 @@ function TimedPrivateGraphPreview({parsed,navigate}:{parsed:DraftSnapshot;naviga
   return <section aria-label="Private graph preview" data-private-preview={result.kind}>
     <header>{navigate?<span className="assist-badge" data-status="plot_only">Validated graph proposal</span>:null}<strong>Private graph preview</strong><p>{result.summary}</p></header>
     {result.needsConfirmation&&<p role="status">Proposed finite viewing bounds only. Confirm them before any future placement; the original domain is unchanged.</p>}
-    {navigate?<NavigableNativePreview result={result}/>:result.kind==='2d'?<GraphCanvas spec={result.spec} width={480} height={320} interactive={false} inspectable={true} boardZoom={1}
+    {navigate?<NavigableNativePreview result={result} onRevealNativeScene={onRevealNativeScene}/>:result.kind==='2d'?<GraphCanvas spec={result.spec} width={480} height={320} interactive={false} inspectable={true} boardZoom={1}
       overlay={({width,height})=><svg width={width} height={height} role="img" aria-label="Private mathematical point markers" style={{overflow:'hidden',pointerEvents:'none'}}>
         {result.markers.map((m,index)=>{
           const v=result.spec.view
@@ -72,7 +72,7 @@ function TimedPrivateGraphPreview({parsed,navigate}:{parsed:DraftSnapshot;naviga
 
 /** Local view-only navigation. Neither native canvas receives board hooks,
  * class inspection, persistence or collaboration callbacks. */
-function NavigableNativePreview({result}:{result:NativePrivatePreview}){
+function NavigableNativePreview({result,onRevealNativeScene}:{result:NativePrivatePreview;onRevealNativeScene?:(target:HTMLElement)=>void}){
   const host=useRef<HTMLDivElement>(null)
   const [width,setWidth]=useState(240)
   useEffect(()=>{
@@ -87,7 +87,7 @@ function NavigableNativePreview({result}:{result:NativePrivatePreview}){
   return <div className="assist-native-preview" ref={host}>
     <p>Explore privately. Pan or zoom without changing the classroom.</p>
     <button type="button" className="workspace-inspector-action" onClick={()=>setReset(x=>x+1)}>Reset preview view</button>
-    {result.kind==='2d'?<PrivatePlanarCanvas key={reset} result={result} width={width} height={height}/>:<Suspense fallback={<p role="status">Loading native 3D graph…</p>}><PrivateSceneCanvas key={reset} result={result} width={width} height={height}/></Suspense>}
+    {result.kind==='2d'?<PrivatePlanarCanvas key={reset} result={result} width={width} height={height}/>:<Suspense fallback={<p role="status">Loading native 3D graph…</p>}><PrivateSceneCanvas key={reset} result={result} width={width} height={height} onRevealNativeScene={onRevealNativeScene}/></Suspense>}
   </div>
 }
 function PrivatePlanarCanvas({result,width,height}:{result:Extract<NativePrivatePreview,{kind:'2d'}>;width:number;height:number}){
@@ -99,7 +99,12 @@ function PrivatePlanarCanvas({result,width,height}:{result:Extract<NativePrivate
         r={4.5} fill={marker.meaning==='hole'?'var(--plot-surface, #fff)':'#dc2626'} stroke="#dc2626" strokeWidth={1.5}/><title>{marker.label}: ({marker.x}, {marker.y})</title></g>)}
     </svg>}/>
 }
-function PrivateSceneCanvas({result,width,height}:{result:Extract<NativePrivatePreview,{kind:'3d'}>;width:number;height:number}){
+function PrivateSceneCanvas({result,width,height,onRevealNativeScene}:{result:Extract<NativePrivatePreview,{kind:'3d'}>;width:number;height:number;onRevealNativeScene?:(target:HTMLElement)=>void}){
   const [camera,setCamera]=useState(result.spec.definition.camera)
-  return <div className="graph3d-body" style={{width,height}}><SceneCanvas definition={result.spec.definition} camera={camera} allowAutoFit={false} canNavigate onCameraChange={setCamera} onPick={noop}/></div>
+  const body=useRef<HTMLDivElement>(null),initialReveal=useRef(onRevealNativeScene)
+  // Runs only when the actual lazy native body has committed, not on resize,
+  // ordinary selection/layout or camera changes. The workspace's ticket is
+  // consumed at most once even on StrictMode/reset remounts.
+  useEffect(()=>{const frame=requestAnimationFrame(()=>{if(body.current)initialReveal.current?.(body.current)});return()=>cancelAnimationFrame(frame)},[])
+  return <div ref={body} tabIndex={-1} role="group" aria-label="Private 3D preview" className="graph3d-body" style={{width,height}}><SceneCanvas definition={result.spec.definition} camera={camera} allowAutoFit={false} canNavigate onCameraChange={setCamera} onPick={noop}/></div>
 }

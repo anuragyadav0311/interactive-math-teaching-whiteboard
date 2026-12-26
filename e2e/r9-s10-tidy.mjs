@@ -106,7 +106,7 @@ try{
     return {p,ctx,frames,sent,requests,responses}
   }
   const host=await open(await context(),owner),peer=await open(await context(),guest),second=await open(await context(),owner),p=host.p
-  await btn(p,'Math assist').waitFor();await btn(second.p,'Math assist').waitFor()
+  await btn(p,'AI tools').waitFor();await btn(second.p,'AI tools').waitFor()
 
   const lessons=()=>apiRequest(stack.apiUrl,'GET',lessonPath,{token:owner.access_token})
   const latest=actor=>actor.frames.map(JSON.parse).findLast(f=>Array.isArray(f.payload?.elements))?.payload.elements
@@ -150,10 +150,10 @@ try{
   const selectOriginal=async(actor,target=selectedInk,id=ink.id,side='all')=>{
     await actor.p.bringToFront();return selectInk(actor.p,await until(()=>inkBounds(actor.p,target,side),'actual source pixels'),[id])
   }
-  const openSmooth=async(side='all')=>{await selectOriginal(host,selectedInk,ink.id,side);await btn(p,'Math assist').click();await panel(p).waitFor();await btn(panel(p),'Smooth strokes').click();await smooth(p).waitFor();await smooth(p).getByLabel('Smoothing strength').fill('100');await until(()=>btn(smooth(p),'Preview smoothed copy position').isEnabled(),'exact native proposal ready')}
+  const openSmooth=async(side='all')=>{await selectOriginal(host,selectedInk,ink.id,side);await btn(p,'AI tools').click();await panel(p).waitFor();await btn(panel(p),'Smooth strokes').click();await smooth(p).waitFor();await smooth(p).getByLabel('Smoothing strength').fill('100');await until(()=>btn(smooth(p),'Preview smoothed copy position').isEnabled(),'exact native proposal ready')}
   const prepareCopy=async()=>{const seen=new Set(host.responses.filter(r=>r.kind==='smooth_preview').map(r=>r.request_id));await btn(smooth(p),'Preview smoothed copy position').click();await smooth(p).getByText('Exact public smoothed copy',{exact:true}).waitFor();return until(()=>host.responses.findLast(r=>r.kind==='smooth_preview'&&!seen.has(r.request_id)),'exact private copy manifest')}
   if(layoutOnly){
-    await selectInk(p,await until(()=>inkBounds(p,groupColor),'actual selected group pixels'),grouped.map(e=>e.id));await btn(p,'Math assist').click();await panel(p).waitFor();await btn(panel(p),'Smooth strokes').click();await smooth(p).waitFor();await smooth(p).getByLabel('Smoothing strength').fill('100')
+    await selectInk(p,await until(()=>inkBounds(p,groupColor),'actual selected group pixels'),grouped.map(e=>e.id));await btn(p,'AI tools').click();await panel(p).waitFor();await btn(panel(p),'Smooth strokes').click();await smooth(p).waitFor();await smooth(p).getByLabel('Smoothing strength').fill('100')
     await until(()=>btn(smooth(p),'Preview smoothed copy position').isEnabled(),'whole selected native group preview')
     const dimension=async()=>smooth(p).evaluate(el=>({w:el.clientWidth,scroll:el.scrollWidth,canvas:[...el.querySelectorAll('canvas')].map(c=>({width:c.width,height:c.height,pixel:[...c.getContext('2d').getImageData(0,0,1,1).data]})),width:innerWidth}))
     const baseline=await dimension();await smooth(p).getByLabel('Ink preview zoom').selectOption('50');await until(()=>btn(smooth(p),'Preview smoothed copy position').isEnabled(),'50% ready');const small=await dimension();await smooth(p).getByLabel('Ink preview zoom').selectOption('200');await until(()=>btn(smooth(p),'Preview smoothed copy position').isEnabled(),'200% ready');const large=await dimension()
@@ -168,16 +168,16 @@ try{
     check('whole native copy group one ordinary undo/redo; original grouped ink unmodified',true)
     // The selected real group remains selected after the native undo/redo.
     if(mode==='dev')assert(grouped.every(g=>row(host,g.id)))
-    await btn(p,'Math assist').click();await panel(p).waitFor()
+    await btn(p,'AI tools').click();await panel(p).waitFor()
     if(!await btn(panel(p),'Smooth strokes').isVisible()){
-      await close();await selectInk(p,await until(()=>inkBounds(p,groupColor,'left'),'left original group pixels'),grouped.map(e=>e.id));await btn(p,'Math assist').click();await panel(p).waitFor()
+      await close();await selectInk(p,await until(()=>inkBounds(p,groupColor,'left'),'left original group pixels'),grouped.map(e=>e.id));await btn(p,'AI tools').click();await panel(p).waitFor()
     }
     await btn(panel(p),'Smooth strokes').click();await smooth(p).waitFor();await smooth(p).getByLabel('Smoothing strength').fill('100')
     // Native dark mode switched via existing classroom menu. The workspace
     // may safely retire if responsive provider remounts; do not force state.
     const menu=p.locator('.classroom-header-menu > summary');await menu.click();await btn(p,'Switch to dark theme').click();await p.locator('html[data-theme="dark"]').waitFor();if(await p.locator('.classroom-header-menu[open]').count())await menu.click()
     if(!await smooth(p).isVisible()){
-      if(!await panel(p).isVisible()){await btn(p,'Math assist').click();await panel(p).waitFor()}
+      if(!await panel(p).isVisible()){await btn(p,'AI tools').click();await panel(p).waitFor()}
       await btn(panel(p),'Smooth strokes').click();await smooth(p).waitFor();await smooth(p).getByLabel('Smoothing strength').fill('100')
     }
     await until(()=>btn(smooth(p),'Preview smoothed copy position').isEnabled(),'actual dark native group preview')
@@ -190,7 +190,7 @@ try{
     // desktop element immediately before the mobile React subtree mounts.
     let previous='',repeats=0
     const lifecycle=await until(async()=>{
-      const toggle=btn(p,'Math assist'),shown=await panel(p).isVisible(),active=shown&&await smooth(p).isVisible(),action=shown&&await btn(panel(p),'Smooth strokes').isVisible()
+      const toggle=btn(p,'AI tools'),shown=await panel(p).isVisible(),active=shown&&await smooth(p).isVisible(),action=shown&&await btn(panel(p),'Smooth strokes').isVisible()
       const state=active?'retained':action?'ready':!shown&&await toggle.isVisible()&&await toggle.getAttribute('aria-pressed')==='false'?'retired':''
       if(state&&state===previous)repeats++;else{previous=state;repeats=1}
       return state&&repeats>=3?state:false
@@ -198,7 +198,7 @@ try{
     const buffers=await p.evaluate(()=>window.__s10OldCanvases.map(c=>({connected:c.isConnected,width:c.width,height:c.height})))
     if(lifecycle!=='retained'){
       assert(buffers.every(c=>!c.connected&&c.width===0&&c.height===0),'old unmounted native private bitmap released')
-      if(!await panel(p).isVisible()){await btn(p,'Math assist').click();await panel(p).waitFor()}
+      if(!await panel(p).isVisible()){await btn(p,'AI tools').click();await panel(p).waitFor()}
       await btn(panel(p),'Smooth strokes').click();await smooth(p).waitFor();await smooth(p).getByLabel('Smoothing strength').fill('100')
     }
     console.log('MOBILE_LIFECYCLE',lifecycle,JSON.stringify(buffers))
@@ -207,10 +207,10 @@ try{
     await p.screenshot({path:join(evidence,'group-dark-phone.png')});await btn(smooth(p),'Cancel smoothing').click()
     check('group dark/mobile private cancellation preserves both native source and copy',grouped.every(g=>samePoints(row(peer,g.id).points,g.points))&&ids.every(id=>row(peer,id)))
   }else{
-  await selectOriginal(host);await btn(p,'Math assist').click();await panel(p).waitFor()
+  await selectOriginal(host);await btn(p,'AI tools').click();await panel(p).waitFor()
   if(!on){check('default off hides both S10 actions in a genuine selected ordinary pen',await btn(panel(p),'Smooth strokes').count()===0&&await btn(panel(p),'Convert to text / math').count()===0)}
   else{
-    check('two distinct explicit host ink commands; admitted writer gets none',await btn(panel(p),'Smooth strokes').count()===1&&await btn(panel(p),'Convert to text / math').count()===1&&await btn(peer.p,'Math assist').count()===0)
+    check('two distinct explicit host ink commands; admitted writer gets none',await btn(panel(p),'Smooth strokes').count()===1&&await btn(panel(p),'Convert to text / math').count()===1&&await btn(peer.p,'AI tools').count()===0)
     const before=await lessons(),peerBefore=JSON.stringify(latest(peer))
     await btn(panel(p),'Smooth strokes').click();await smooth(p).waitFor();await smooth(p).getByLabel('Smoothing strength').fill('100');await smooth(p).getByLabel('Ink preview zoom').selectOption('200')
     await until(()=>btn(smooth(p),'Preview smoothed copy position').isEnabled(),'2× exact original/proposal native pixels')
@@ -264,7 +264,7 @@ try{
     }
     const originalNow=row(peer,ink.id)
     // Use a different original to ensure manual S9 review does not include smoothed-copy material.
-    await selectOriginal(host,otherInk,nearby.id);await btn(p,'Math assist').click();await panel(p).waitFor();await btn(panel(p),'Convert to text / math').click();await edit(p).waitFor()
+    await selectOriginal(host,otherInk,nearby.id);await btn(p,'AI tools').click();await panel(p).waitFor();await btn(panel(p),'Convert to text / math').click();await edit(p).waitFor()
     await btn(edit(p),'Load selected source').click();await p.locator('[data-private-crop-canvas]').waitFor();await edit(p).getByRole('checkbox',{name:/Keep this crop/}).check();await btn(edit(p),'Confirm crop and review reading').click()
     const reading='x^2-5*x+6=0';await edit(p).getByLabel('Editable visual reading').fill(reading);await edit(p).getByRole('checkbox',{name:/compared the crop/}).check();await btn(edit(p),'Use reviewed formula').click();await copy(p).waitFor()
     await btn(copy(p),'Preview editable text position').click();await copy(p).getByText('Exact public copy',{exact:true}).waitFor()
@@ -277,7 +277,7 @@ try{
     await btn(p,'Board menu').click();await p.getByText('Export board…',{exact:true}).click();const dlg=p.getByRole('dialog',{name:'Export board'}),dl=p.waitForEvent('download');await dlg.getByRole('button',{name:/Export PDF/}).click();const pdf=join(evidence,'tidied-ordinary-board.pdf');await (await dl).saveAs(pdf);await p.keyboard.press('Escape')
     const info=execFileSync('pdfinfo',[pdf],{encoding:'utf8',timeout:15000})
     check('genuine ordinary exported board PDF after native accepted copies',/Pages:\s+\d+/.test(info))
-    await p.reload();await btn(p,'Math assist').waitFor();await waitRow(host,ink.id,e=>JSON.stringify(e)===JSON.stringify(originalNow),'reconnected exact original');await waitRow(host,text.id,e=>e.text===reading,'reconnected native text copy');await waitRow(host,id,e=>samePoints(e.points,expected),'reconnected native smooth copy')
+    await p.reload();await btn(p,'AI tools').waitFor();await waitRow(host,ink.id,e=>JSON.stringify(e)===JSON.stringify(originalNow),'reconnected exact original');await waitRow(host,text.id,e=>e.text===reading,'reconnected native text copy');await waitRow(host,id,e=>samePoints(e.points,expected),'reconnected native smooth copy')
     check('reconnect preserves original and both ordinary copies, no stale private dialog',await panel(p).count()===0)
   }
   }

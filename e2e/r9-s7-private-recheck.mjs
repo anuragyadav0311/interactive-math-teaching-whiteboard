@@ -42,13 +42,13 @@ try{
     return {p,frames,requests,responses,pending}
   }
   const host=await open(hc,owner),peer=await open(gc,guest),second=await open(hc,owner),p=host.p
-  await btn(p,'Math assist').waitFor();await btn(second.p,'Math assist').waitFor()
-  check('one authorized host action; admitted writer has no private action or probe',await btn(p,'Math assist').count()===1&&await btn(peer.p,'Math assist').count()===0&&peer.requests.every(r=>!r.url.includes('/assistance/v1/')))
+  await btn(p,'AI tools').waitFor();await btn(second.p,'AI tools').waitFor()
+  check('one authorized host action; admitted writer has no private action or probe',await btn(p,'AI tools').count()===1&&await btn(peer.p,'AI tools').count()===0&&peer.requests.every(r=>!r.url.includes('/assistance/v1/')))
   await btn(p,'Insert equation').click();const editor=p.locator('dialog.equation-editor-dialog[open]');await editor.locator('#equation-raw-latex').fill(ordinary);await btn(editor,'Add to Board').click()
   await peer.p.locator('.equation-card').first().waitFor();await p.locator('.equation-card').first().waitFor()
   const lesson=async()=>{const r=await fetch(stack.apiUrl+'/rooms/'+room.id+'/lesson',{headers:{Authorization:'Bearer '+owner.access_token}});return r.status===404?null:r.json()}
   const before=await until(async()=>{const row=await lesson();return row&&JSON.stringify(row).includes(ordinary)&&row},'durable ordinary equation',20000)
-  await p.mouse.click(1040,760);await btn(p,'Math assist').click();await panel(p).waitFor();const priv=panel(p)
+  await p.mouse.click(1040,760);await btn(p,'AI tools').click();await panel(p).waitFor();const priv=panel(p)
   const enter=async(formula,operation='solve',domain='reals')=>{
     await priv.getByLabel('Private formula').fill(formula);await priv.getByLabel('Operation',{exact:true}).selectOption(operation);await priv.getByLabel('Real domain').selectOption(domain)
     await btn(priv,'Review interpretation').click();await priv.getByRole('region',{name:'Proposed interpretation'}).waitFor()
@@ -83,15 +83,15 @@ try{
     await btn(priv,'Correct reading').click();await priv.getByLabel('Real domain').selectOption('complex');await btn(priv,'Review corrected reading').click()
     await until(async()=>await rev(priv).getAttribute('data-revision-outcome')==='ambiguous','complex domain explicitly unconfirmed')
     check('explicit complex request cannot certify real-only previous answer', (await rev(priv).textContent()).includes('Complex numbers are outside')&&await answer.count()===0&&await preview.count()===0)
-    await btn(second.p,'Math assist').click();await panel(second.p).waitFor()
+    await btn(second.p,'AI tools').click();await panel(second.p).waitFor()
     check('same-account actual second tab has separate empty workspace and no revision history',await panel(second.p).getByLabel('Private formula').inputValue()===''&&await panel(second.p).locator('.assist-revision-history').count()===0)
     await btn(second.p,'Close inspector').click()
-    await btn(p,'Close inspector').click();await p.setViewportSize({width:390,height:844});await btn(p,'Math assist').click();await priv.waitFor()
+    await btn(p,'Close inspector').click();await p.setViewportSize({width:390,height:844});await btn(p,'AI tools').click();await priv.waitFor()
     await priv.getByLabel('Private formula').fill('sin(x)');await priv.getByLabel('Operation',{exact:true}).selectOption('differentiate');await priv.getByLabel('Real domain').selectOption('reals');await priv.getByRole('combobox',{name:'Angle units',exact:true}).selectOption('radians');await btn(priv,'Review interpretation').click();await priv.getByRole('region',{name:'Proposed interpretation'}).waitFor();await btn(priv,'Differentiate').click();await answer.waitFor()
     await btn(priv,'Recheck calculation').click();await until(async()=>await rev(priv).getAttribute('data-revision-outcome')==='ambiguous','unsupported independent calculation')
     check('390-wide actual unsupported independent method is unconfirmed and no checked output remains',await answer.count()===0&&(await rev(priv).textContent()).includes('No independent method'))
     await rev(priv).scrollIntoViewIfNeeded();await p.locator('.workspace-inspector:has(.assist-workspace)').screenshot({path:join(evidence,'s7-unconfirmed-390.png')})
-    await btn(p,'Close inspector').click();await p.setViewportSize({width:1440,height:960});await btn(p,'Math assist').click();await priv.waitFor();await enter('x='+oldNumber)
+    await btn(p,'Close inspector').click();await p.setViewportSize({width:1440,height:960});await btn(p,'AI tools').click();await priv.waitFor();await enter('x='+oldNumber)
     let release,startedResolve,held;const blocked=new Promise(r=>{release=r}),started=new Promise(r=>{startedResolve=r})
     await p.route('**/assistance/v1/recheck',async route=>{const response=await route.fetch();held={body:await response.json(),request:route.request().postDataJSON()};startedResolve();await blocked;await route.fulfill({response})},{times:1})
     await btn(priv,'Recheck calculation').click();await started
