@@ -122,8 +122,30 @@ export const practiceSections=[
     ],
     "recipe": "linear_fraction_clearing",
     "content_sha256": "c47decf1966aa9ef402c3fa68813cee5154a02cfe3439448f77e146709fa0a86"
+  },
+  {
+    "id": "thompson-1914-critical",
+    "title": "Calculus Made Easy",
+    "author": "Silvanus P. Thompson (1851–1916)",
+    "edition": "Second edition, enlarged (1914)",
+    "section": "Chapter XI, Maxima and Minima, pp. 93–99 (stationary condition and classification)",
+    "source_url": "https://www.gutenberg.org/files/33283/33283-src/33283-src.htm",
+    "rights_url": "https://www.gutenberg.org/ebooks/33283",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-27",
+    "excerpt": "dy/dx=0",
+    "rule": "f'(x)=0; classify by exact adjacent derivative signs",
+    "concept": "Critical points and local extrema",
+    "family": "critical",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "polynomial_stationary",
+    "content_sha256": "ac5217b7952d8131b4705b9716c601dd1f12172e9768a77937f552a0a8e11e34"
   }
 ] as const
-export const practiceSectionRevision="1ca1a223dc7f89c6057293855d50e8dadd6be72377e9891d3100ecc7412ba05b"
+export const practiceSectionRevision="3fd40f7e51f7b574aaa11387bd5e07145499936177e0c11e97d7248f53e1d8dd"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

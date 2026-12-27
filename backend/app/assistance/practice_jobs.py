@@ -14,7 +14,7 @@ from pydantic import Field, TypeAdapter, field_validator, model_validator
 from app.assistance.contracts import PrivateRequest, StrictModel, Id, Version, MathText, ProposedReading, RealDomain, _pairs, _nonfinite, MAX_BODY_BYTES
 from app.assistance.flags import load_assistance_flags
 from app.assistance.practice import Candidate, FAMILIES, TIERS, ATTEMPTS, DOMAIN, candidate, eligible, fingerprint, template, _facts, _poly
-from app.assistance.rational import FamilyError, real_roots
+from app.assistance.rational import FamilyError, real_roots, Oracle
 from app.assistance.practice_corpus import Section, select_section, corpus_candidate, REVISION as CORPUS_REVISION
 from app.assistance.exact import ExactInputError
 from app.assistance.executor import QueueFull
@@ -30,20 +30,20 @@ MAX_ACTIVE=2
 MAX_ACTIONS=64
 MAX_PUBLIC_BYTES=192*1024
 MAX_ITEM_BYTES=16*1024
-Family=Literal['linear','quadratic','derivative']
+Family=Literal['linear','quadratic','derivative','critical']
 Tier=Literal['Easy','Standard','Challenge']
 SmallInt=Annotated[int,Field(ge=-512,le=512)]
 Seed=Annotated[int,Field(ge=0,le=2**32-1)]
 
 class Example(StrictModel):
-    operation: Literal['solve','differentiate']
+    operation: Literal['solve','differentiate','critical_points']
     expression: MathText
 
 class Start(PrivateRequest):
     kind: Literal['start']
     count: Literal[5,10]
     tier: Tier
-    families: Annotated[list[Family],Field(min_length=1,max_length=3)]
+    families: Annotated[list[Family],Field(min_length=1,max_length=4)]
     seed: Seed|None=None
     examples: Annotated[list[Example],Field(max_length=8)]
     confirmed: Literal[True]
@@ -98,7 +98,7 @@ def enabled():
 
 
 def _invalid():
-    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation or derivative in x, or remove the sample and choose a topic.')
+    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or remove the sample and choose a topic.')
 
 
 def _example_signatures(request):
@@ -106,7 +106,7 @@ def _example_signatures(request):
     for example in request.examples:
         try:
             f=_facts(example.expression,example.operation)
-            family='derivative' if f[0]!='solve' else 'linear' if len(f[1])==2 else 'quadratic' if len(f[1])==3 else None
+            family='critical' if f[0]=='critical' else 'derivative' if f[0]!='solve' else 'linear' if len(f[1])==2 else 'quadratic' if len(f[1])==3 else None
             if family not in request.families:raise _invalid()
             signatures=fingerprint(Candidate(example.operation,(example.expression,)))
             result.update(signatures)
@@ -166,7 +166,7 @@ def _edited(item,request):
         a,b=request.parameter_base;values=tuple(request.parameter_values)
         return Candidate('solve',tuple(_poly((c,b,a))+'=0' for c in values),'parameter',values,(a,b))
     mode='discriminant' if item.candidate and item.candidate.mode in ('discriminant','parameter') else 'ordinary'
-    return Candidate('differentiate' if item.family=='derivative' else 'solve',(request.expression,),mode)
+    return Candidate('critical_points' if item.family=='critical' else 'differentiate' if item.family=='derivative' else 'solve',(request.expression,),mode)
 
 
 class PracticeStore:
@@ -340,7 +340,18 @@ def _eligible_signature(proposed,family,tier):
     signatures=fingerprint(proposed)
     # Compute the independent expected fact from the exact unscaled original
     # polynomial here, not as a second parse on the asyncio request loop.
-    expected=tuple(real_roots(_facts(expression,proposed.operation)[1]) if proposed.operation=='solve' else None for expression in proposed.expressions)
+    def expectation(expression):
+        if proposed.operation=='solve':return real_roots(_facts(expression,proposed.operation)[1])
+        if proposed.operation!='critical_points':return None
+        p=_facts(expression,proposed.operation)[1];o=Oracle();d=o.derivative(p);second=o.derivative(d);roots=real_roots(d)
+        classes=[]
+        for root,m in roots.members:
+            sign=o.evaluate(second,root).sign()
+            if m==1 and sign:classes.append('minimum' if sign>0 else 'maximum')
+            elif m==2 and not sign:classes.append('stationary_inflection')
+            else:raise FamilyError('conflicting_checks')
+        return roots,tuple(classes)
+    expected=tuple(expectation(expression) for expression in proposed.expressions)
     return signatures,expected
 
 
@@ -366,6 +377,15 @@ async def _check(expression,operation,executor,active,deadline,expected):
             claim=outcome.claims[0]
             if claim.set_kind!=expected.kind or [r.multiplicity for r in claim.roots]!=[m for _,m in expected.members]:return None
             if expected.discriminant is not None:extra=str(expected.discriminant)
+        elif operation=='critical_points':
+            if expected is None:return None
+            roots,classes=expected;claim=outcome.claims[0];points=outcome.claims[1:]
+            # Independent S3 already proves exact coordinates and derivatives.
+            # This additional practice boundary rejects omitted/extra/mismatched
+            # stationary classifications for the actual normalized polynomial.
+            if claim.kind!='exact_set' or claim.set_kind!=roots.kind or [r.multiplicity for r in claim.roots]!=[m for _,m in roots.members]:return None
+            if any(p.kind!='critical_point' or p.classification=='endpoint' or p.bounded_extremum is not None or p.endpoint_included is not None for p in points):return None
+            if tuple(p.classification for p in points)!=classes or [p.x for p in points]!=[r.value for r in claim.roots]:return None
         return {'checked':outcome.model_dump(mode='json'),'discriminant':extra}
     except (QueueFull,TimeoutError,ValueError,TypeError,KeyError,ExactInputError,FamilyError):return None
     finally:

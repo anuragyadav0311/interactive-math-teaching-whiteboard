@@ -25,6 +25,7 @@ function questionLines(problem:Problem):readonly string[]{
   }
   if(formulas.length!==1)throw new Error('Invalid practice question.')
   if(problem.operation==='differentiate'&&problem.mode==='ordinary')return ['Differentiate with respect to x (real domain; trigonometric arguments in radians):',formulas[0]]
+  if(problem.operation==='critical_points'&&problem.mode==='ordinary')return ['Find every real stationary point (x, y). Classify it as a local maximum, local minimum, or stationary inflection. If none, state that.','f(x) = '+formulas[0]]
   if(problem.operation==='solve')return [problem.mode==='discriminant'?'Use the discriminant to classify and solve over the reals:':'Solve over the reals:',formulas[0]]
   throw new Error('Unsupported practice question.')
 }

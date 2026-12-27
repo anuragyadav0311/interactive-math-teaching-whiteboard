@@ -43,3 +43,63 @@ with inert approved hosted and local declarations (17/17), including
 redacted status, teacher inability to override operator mode, no request
 or storage side-effect, close/reopen reset, keyboard/role preservation and
 390px controls. Local, synthetic, not deployment or real provider acceptance.
+
+## Decision needed for real recognition connection (not enabled)
+
+The teacher-facing interface must stay provider-neutral. The deployment
+operator selects and pins an actual model/protocol after comparing its
+authorized capabilities, costs, privacy and benchmark results. Candidate
+choices based on official documentation (reviewed 2026-12-27):
+
+1. **Local image-formula recognition first.** Pilot the smallest published
+   [UniMERNet variant](https://github.com/opendatalab/UniMERNet), with
+   [tiny model card](https://huggingface.co/wanderkid/unimernet_tiny)
+   and exact artifact digest/license/revision reviewed before any download.
+   It is a candidate for formula-image recognition, not a proven raw-stroke
+   reader or language problem solver. The 8 GB Mac needs isolated measured
+   RAM, latency, CPU, cancellation and concurrency limits; no default model
+   installation or assumption that the model fits. Root may approve a
+   bounded local synthetic benchmark after the artifact/license/storage
+   decision. No classroom data leaves the deployment. A loopback provider
+   can attach only when API and inference share the same host/network
+   namespace (container loopback is not macOS host loopback); different
+   nodes require explicitly pinned private authenticated TLS, not an
+   arbitrary teacher URL.
+2. **Hosted math OCR first.** Compare
+   [Mathpix stroke](https://docs.mathpix.com/reference/post-v3-strokes)
+   and [image](https://docs.mathpix.com/reference/post-v3-text) recognition,
+   or [MyScript math digital ink](https://developer.myscript.com/docs/cloud/4.2/recognition-capabilities/recognizers/).
+   A deployment owner selects a provider/account and verifies current
+   retention/processing terms, region, quota/cost/budget and exact API
+   protocol/version. Keep API credentials in approved server-side secret
+   storage with a configured reference; never paste them into a teacher
+   screen, chat or transcript. An adapter is bound to the exact approved
+   public HTTPS hostname/path, approved DNS/address pins and original
+   TLS identity, with no redirects or fallback. Initial tests use only
+   synthetic inputs after owner approval, not classroom handwriting.
+3. **Recommended comparison: local + one hosted specialist, activate neither
+   until shown to pass.** Compare identical minimized formula-image fixtures
+   on local and hosted candidates; separately benchmark actual raw stroke
+   recognition on the hosted stroke route and the local image-conversion
+   tradeoff. Same curated synthetic ground truth, accuracy/ambiguity,
+   abstention, parser/readability, downstream checked mathematics,
+   p50/p95 latency, peak RAM and actual authorized cost. Confirm the most
+   accurate/appropriate mode per feature. The existing single approved
+   operator mode is deliberate; if multiple specialist capabilities
+   are later approved, extend the registry using per-feature pinned
+   declarations and explicit consent rather than implicitly switching model.
+   Owner must authorize the exact model acquisition or hosted calls and
+   budget before this work can begin.
+
+A formula OCR specialist does **not** automatically author sound practice
+questions, solve arbitrary language problems or fix arbitrary handwriting.
+Typed exact maths and the reviewed source-guided question families keep
+working without any model. A future general text/math language provider
+needs its own explicitly selected version/capability declaration, independent
+verification of mathematical proposals, opt-in per feature, data minimization
+and the same no-public-write boundary. The safe first handwriting improvement
+is recognition → visible candidate typeset notation → teacher-confirmed
+ordinary equation COPY; native non-destructive smoothing remains available.
+
+Actual provider endpoint/model/credentials have not been configured,
+inference has not been run, and paid or free quota/price is not assumed.

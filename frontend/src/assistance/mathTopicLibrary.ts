@@ -39,6 +39,9 @@ export const mathTopics:readonly CatalogueTopic[]=[
   {id:'derivative-power',branch:'calculus',title:'Derivatives: power rule',keywords:'calculus derivative differentiation polynomial monomial power rule',description:'Differentiate a single nonconstant monomial.',referenceIds:derivative,generator:{family:'derivative',tier:'Easy'}},
   {id:'derivative-polynomial',branch:'calculus',title:'Derivatives: polynomial combinations',keywords:'calculus derivative differentiation polynomial sum terms',description:'Combine power-rule results for two nonconstant polynomial terms.',referenceIds:derivative,generator:{family:'derivative',tier:'Standard'}},
   {id:'derivative-chain',branch:'calculus',title:'Derivatives: supported chain rule',keywords:'calculus derivative differentiation chain rule sine cosine exponential composite',description:'Differentiate sin, cos or exp of a supported polynomial.',referenceIds:derivative,generator:{family:'derivative',tier:'Challenge'}},
+  {id:'critical-quadratic',branch:'calculus',title:'Critical points: quadratic extrema',keywords:'calculus stationary critical maxima minima local extrema quadratic derivative optimization',description:'Find and classify the single stationary point of a real quadratic.',referenceIds:derivative,generator:{family:'critical',tier:'Easy'}},
+  {id:'critical-cubic',branch:'calculus',title:'Critical points: two cubic extrema',keywords:'calculus stationary critical maxima minima local extrema cubic derivative optimization',description:'Find both exact stationary points of a cubic and classify each.',referenceIds:derivative,generator:{family:'critical',tier:'Standard'}},
+  {id:'critical-challenge',branch:'calculus',title:'Critical points: repeated, absent and irrational',keywords:'calculus stationary critical inflection cubic no roots irrational surd derivative',description:'Distinguish repeated stationary inflections, no real stationary point and irrational critical pairs.',referenceIds:derivative,generator:{family:'critical',tier:'Challenge'}},
   {id:'calculus-limits',branch:'calculus',title:'Limits and continuity',keywords:'limit continuity indeterminate calculus',description:'Dedicated exact-limit practice and independent verification are not implemented.',referenceIds:derivative,generator:null},
   {id:'calculus-integrals',branch:'calculus',title:'Integrals and accumulation',keywords:'calculus integration integral antiderivative area volume',description:'Definite and indefinite integral exercise generators need their own verifier.',referenceIds:['active-calculus-2e','openstax-calculus-2'],generator:null},
   {id:'calculus-series',branch:'calculus',title:'Sequences, series and differential equations',keywords:'series sequences convergence taylor power differential equations',description:'Convergence, approximation, and differential-equation practice are reference topics only.',referenceIds:['openstax-calculus-2'],generator:null},
@@ -65,7 +68,7 @@ export function referencesFor(topics:readonly CatalogueTopic[]):readonly Referen
   const ids=new Set(topics.flatMap(topic=>topic.referenceIds))
   return referenceBooks.filter(book=>ids.has(book.id))
 }
-/** Fail closed: only the nine already verified family/difficulty pairs can
+/** Fail closed: only the twelve independently verified family/difficulty pairs can
  * configure the real practice request. No arbitrary source or book payload. */
 export function generationPlan(topicId:string):GenerationPlan|null{
   const plan=mathTopics.find(topic=>topic.id===topicId)?.generator

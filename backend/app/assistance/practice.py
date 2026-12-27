@@ -11,9 +11,9 @@ from hashlib import sha256
 from random import Random
 
 from app.assistance.exact import ExactInputError, prepare_exact
-from app.assistance.rational import FamilyError, Oracle, ONE, ZERO
+from app.assistance.rational import FamilyError, Oracle, ONE, ZERO, real_roots
 
-FAMILIES=('linear','quadratic','derivative')
+FAMILIES=('linear','quadratic','derivative','critical')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -80,6 +80,7 @@ def candidate(family,tier,seed,index,revision,attempt):
             return Candidate('solve',tuple(_poly((k,b,a))+'=0' for k in values),'parameter',values,(a,b))
         a=pick(1,8);b=pick(-19,19);c=pick(-21,21)
         return Candidate('solve',(_poly((c,b,a))+'=0',),'discriminant')
+    if family=='critical':return critical_candidate(r,tier,index)
     if tier=='Easy':
         n=pick(1,24);return Candidate('differentiate',(_poly((0,)*n+(pick(-9,9,(0,)),)),))
     if tier=='Standard':
@@ -87,6 +88,29 @@ def candidate(family,tier,seed,index,revision,attempt):
         return Candidate('differentiate',(_poly(values),))
     n=pick(1,4);a=pick(-8,8,(0,-1,1) if n==1 else (0,));b=pick(-10,10);inner=_poly((b,)+(0,)*(n-1)+(a,))
     return Candidate('differentiate',(r.choice(('sin','cos','exp'))+'('+inner+')',))
+
+
+def critical_candidate(r,tier,index,*,source=False):
+    """Original bounded real quadratic/cubic critical-point exercises.
+
+    Construction states no answer; S3 must independently prove all stationary
+    roots and classify their coordinates. Source recipes deliberately avoid
+    the historical chapter's familiar stationary-point locations.
+    """
+    locations=[n for n in range(-12,13) if n not in (-1,0,1,2,3)] if source else list(range(-10,11))
+    c=r.choice([n for n in range(-18,19) if n!=0]) if source else r.randint(-12,12)
+    if tier=='Easy':
+        u=r.choice(locations);a=r.choice((-6,-5,-4,-3,-2,2,3,4,5,6)) if source else r.choice((-5,-4,-3,-2,-1,1,2,3,4,5))
+        return Candidate('critical_points',(_poly((c,-2*a*u,a)),))
+    a=r.choice((-6,-4,-2,2,4,6))
+    if tier=='Standard':
+        u,v=sorted(r.sample(locations,2))
+        return Candidate('critical_points',(_poly((c,3*a*u*v,-3*a*(u+v)//2,a)),))
+    u=r.choice(locations)
+    # f' = 3a((x-u)^2+q). q=0 yields stationary inflection,
+    # q>0 no real stationary point, q<0 a pair of irrational points.
+    q=0 if index%3==0 else r.randint(2,9) if index%3==1 else -r.choice((2,3,5,6,7))
+    return Candidate('critical_points',(_poly((c,3*a*(u*u+q),-3*a*u,a)),))
 
 
 def _easy_linear(r,root):
@@ -109,6 +133,10 @@ def _facts(expression,operation):
     if operation=='solve':
         lhs,rhs=(_polynomial(s.tree,o) for s in sides)
         p=o.sub(lhs,rhs);return ('solve',p,lhs,rhs)
+    if operation=='critical_points':
+        p=_polynomial(sides[0].tree,o)
+        if not 3<=len(p)<=4:raise FamilyError('unsupported_family')
+        return ('critical',p)
     if operation!='differentiate':raise FamilyError('unsupported_family')
     node=sides[0].tree
     if node[0]=='call' and node[1] in ('sin','cos','exp'):
@@ -125,6 +153,8 @@ def fingerprint(item):
     for expression in item.expressions:
         facts=_facts(expression,item.operation);o=Oracle()
         if facts[0]=='solve':out.append(('solve',o.monic(facts[1])))
+        elif facts[0]=='critical':
+            d=o.derivative(facts[1]);out.append(('critical',o.monic(d),1 if d[-1]>0 else -1))
         elif facts[0]=='derivative':
             # Additive constants and overall rescaling teach the same derivative
             # calculation; derivatives equal up to scaling are not count fillers.
@@ -148,6 +178,7 @@ def eligible(item,family,tier):
             a,b=item.parameter_base
             if a==0 or any(f[0]!='solve' or f[1]!=(F(k),F(b),F(a)) or f[3]!=ZERO for f,k in zip(facts,item.parameter)):return False
         elif item.parameter or item.parameter_base:return False
+        if family=='critical' and item.mode!='ordinary':return False
         if item.mode=='discriminant' and (family!='quadratic' or tier!='Challenge'):return False
         for fact in facts:
             if family=='linear':
@@ -160,10 +191,16 @@ def eligible(item,family,tier):
                 if fact[0]!='solve' or len(fact[1])!=3:return False
                 c,b,a=fact[1];d=b*b-4*a*c
                 if tier=='Easy':
-                    from app.assistance.rational import real_roots
                     roots=real_roots(fact[1]);
                     if a!=1 or d<=0 or len(roots.members)!=2 or any(s.b or s.a.denominator!=1 for s,_ in roots.members):return False
                 if tier=='Standard' and not (a!=1 or d==0):return False
+            elif family=='critical':
+                if fact[0]!='critical':return False
+                p=fact[1]
+                roots=real_roots(Oracle().derivative(p));members=roots.members
+                if tier=='Easy' and (len(p)!=3 or len(members)!=1 or members[0][1]!=1):return False
+                if tier=='Standard' and (len(p)!=4 or len(members)!=2 or any(root.b or root.a.denominator!=1 or m!=1 for root,m in members)):return False
+                if tier=='Challenge' and (len(p)!=4 or not (roots.kind=='empty' or len(members)==1 and members[0][1]==2 or len(members)==2 and all(root.b and m==1 for root,m in members))):return False
             else:
                 if fact[0]=='chain':
                     if tier!='Challenge' or len(fact[2])<2 or len(fact[2])==2 and abs(fact[2][1])==1:return False
@@ -182,4 +219,5 @@ def template(item):
         a,b=item.parameter_base
         return 'For each listed k in '+', '.join(map(str,item.parameter))+', classify the real roots of '+_poly((0,b,a))+'+k=0. '+ '; '.join(f'k={k}: {e}' for k,e in zip(item.parameter,item.expressions))
     if item.mode=='discriminant':return 'Use the discriminant to classify and solve over the reals: '+item.expressions[0]
+    if item.operation=='critical_points':return 'Find every real stationary point (x, y) and classify it as a local maximum, local minimum, or stationary inflection. If none, state that. f(x) = '+item.expressions[0]
     return ('Solve over the reals: ' if item.operation=='solve' else 'Differentiate with respect to x (real domain; trigonometric arguments in radians): ')+item.expressions[0]

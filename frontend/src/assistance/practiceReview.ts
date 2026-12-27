@@ -1,6 +1,6 @@
 import type { PracticeSnapshot,Family } from './practiceClient.ts'
 import { worksheetLines } from './privateWorksheet.ts'
-const familyLabel:Record<Family,string>={linear:'Linear equations',quadratic:'Quadratic equations',derivative:'Derivatives'}
+const familyLabel:Record<Family,string>={linear:'Linear equations',quadratic:'Quadratic equations',derivative:'Derivatives',critical:'Critical points'}
 const reasons:Record<string,string>={exhausted_candidates:'No new valid question found in the attempt limit.',unsupported_family:'This expression does not match the selected supported family and tier.',duplicate_or_source_copy:'Equivalent to another question or reviewed source.',independent_check_unavailable:'Independent calculation did not finish or agree.',deadline:'The bounded generation deadline was reached.',answer_too_large:'The complete checked answer exceeded the review size limit.'}
 export function practiceReviewLines(job:PracticeSnapshot):string[]{
   const lines=['Private teacher practice review',`${job.verified_count} of ${job.requested_count} independently checked · ${job.tier} · Seed ${job.seed}`,'Difficulty is a designed family progression, not human-calibrated. Review similarity, difficulty and wording. This is not a student worksheet.','']

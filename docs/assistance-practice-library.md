@@ -222,3 +222,84 @@ linear sets plus unchanged saved/room state. This is coverage for all nine
 original deterministic generator family/tier combinations, not all topics or
 math branches. No integral or matrix/system support is inferred from the
 existing exact one-variable solver.
+
+## New bounded calculus family: stationary points and local extrema
+
+The previous exact checker already has an independent real-polynomial
+critical-point operation (degree at most 3); practice now exposes it rather
+than asking a model or inventing new unverified mathematics. A seventh
+reviewed source section is Thompson's historical 1914 Chapter XI pp. 93–99,
+stationary condition and classification. The mathematical formula is
+transcribed compactly; the modern exact adjacent-derivative-sign logic
+is the implementation's own independent proof, not a claim that setting
+the derivative to zero alone certifies a local extremum.
+
+| Level | Original task | Verification boundary |
+| --- | --- | --- |
+| Easy | One real quadratic stationary point | Exact rational root, original polynomial substitution, independent maximum/minimum classification |
+| Standard | Cubic with two distinct integer stationary points | Complete two-root set, exact original coordinates, local maximum/minimum signs |
+| Challenge | Repeated stationary inflection, no real stationary point, or two irrational stationary points | Complete exact real derivative roots, correct multiplicity and no false extrema, exact root/coordinate/classification agreement |
+
+All polynomial inputs remain bounded to real differentiable quadratics and
+cubics in x: no arbitrary function, implicit differentiation, interval
+endpoint claim, multidimensional optimization or unsupported matrix/integral
+path. Existing S3 rational coefficients/signs and symbolic engine must agree.
+The practice job also independently checks derivative-root-set completeness,
+multiplicity, class and one-to-one roots/critical-point coordinates before
+providing a key. A forged worker class or swapped x-coordinate is refused;
+unsupported edits invalidate old keys and explicit regeneration is required.
+Student projection asks for actual classification with no keys/source
+selection/private data. Teacher no-real-root case specifically says
+“No real stationary points”, not an unrelated equation failure.
+
+Current library coverage: seven reviewed sections, three historical editions,
+twelve actual source/family/difficulty mappings for linear equations,
+quadratics, derivatives and bounded stationary points; 23 browseable topics
+across five maths branches with unsupported topics explicitly unavailable.
+Original fallback and earlier verified history preserved. Source manifest
+checksum remains pinned, with its small reviewed excerpts (formula and
+source prose within each source quote budget).
+
+### Concrete next mathematics expansion (not enabled)
+
+Exact current S2/S3 grammar and worker are single-variable for solving and
+have no integral/matrix operation. Do not route a matrix or simultaneous
+system through the ordinary one-variable solver or rely on AI output.
+
+A later source-guided 2x2 system stage can use Wentworth's exact 1904 printing,
+[Chapter XI §§151–156 pp. 162–164](https://www.gutenberg.org/files/36670/36670-pdf.pdf#page=170)
+on simultaneous equations and elimination (same existing historical rights
+basis), initially *reference only*. Implement a new typed bounded rational
+2x2 coefficient/constant structure and exact solution-kind contract
+(unique/no/infinite). Independent paths: rational Gaussian elimination
+with rank and pivot certificates, determinant/Cramer identities for full
+rank, and exact substitution, rank/nullspace or contradiction certificates.
+For inverse/determinant later, separate exact bounded operation with
+Gaussian-elimination determinant and independent direct expansion, inverse
+identity checks, singularity and row/column order tests. Support 3x3 only
+after shape/bit-size/resource limits and independent proofs, adversarial
+malformed/duplicate rows and zero pivots pass. Add source attribution,
+teacher private review and question-only student projection separately;
+do not present unsupported values as solutions.
+
+Initial integral stage should be scoped to exact real polynomial terms with
+explicit bounds or constants of integration. Verify antiderivative
+coefficients independently and differentiate the result using S3; require
+exact endpoint substitution for definite integrals, preserve domain and
+arbitrary constant for indefinite ones, reject divergence/singularities
+rather than inventing values. Limits, series, multivariable, statistics and
+proofs need different structured mathematical verification before accepting
+an expanded corpus. No paid textbooks or protected material is needed to
+begin those stages. These are planned gates, not implemented/accepted features.
+
+Verification of this bounded calculus family: source/S11/S3 combined 205/205;
+new direct/API/forgery suite 6/6, expanded with explicit four-family fallback
+control 7/7. Final integrated backend assistance suite 528 passed, 1 skipped,
+2 existing deprecation warnings (111.20 s) before adding that test-only
+four-family control; exact 7/7 rerun includes it. Integrated frontend
+24 suites 210/210 after the additional critical receipt test, TypeScript
+and scoped lint green. Final exact compiled browser 40/40, including all
+old flows, real source-guided actual critical classes, teacher no-stationary
+key, student question-only preview and unchanged board/closed classroom.
+Actual screenshot in the synthetic evidence directory. No automatic
+recognition, matrix/integral solver, provider activation or deployment.

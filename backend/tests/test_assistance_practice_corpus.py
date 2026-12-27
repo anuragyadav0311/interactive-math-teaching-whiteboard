@@ -16,7 +16,7 @@ MANIFEST=ROOT/'backend/app/assistance/practice_sections.json'
 
 def test_manifest_exact_reviewed_revision_and_frontend_projection():
     raw=MANIFEST.read_bytes();data=json.loads(raw);sections=load_sections()
-    assert len(sections)==6 and sha256(raw).hexdigest()==REVISION
+    assert len(sections)==7 and sha256(raw).hexdigest()==REVISION
     # Byte-for-byte generated client public metadata must match server source.
     ts='// Generated from backend/app/assistance/practice_sections.json; verify with backend corpus tests.\nexport const practiceSections='+json.dumps(data['sections'],ensure_ascii=False,indent=2)+' as const\nexport const practiceSectionRevision='+json.dumps(REVISION)+'\nexport type PracticeSection=typeof practiceSections[number]\nexport const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)\n'
     assert (ROOT/'frontend/src/assistance/practiceSections.ts').read_text()==ts

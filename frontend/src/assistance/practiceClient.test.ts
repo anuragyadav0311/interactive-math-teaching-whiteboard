@@ -17,6 +17,25 @@ describe('private teacher practice response and review',()=>{
     expect(decodePractice(valid)).toEqual(valid)
     for(const invalid of [{...valid,source_section_revision:'old'}, {...valid,source_section_id:'some-url'}, {...valid,source_section_id:'thompson-1914-power'}, {...valid,source_section_revision:undefined}, {...valid,book_content:'untrusted'}])expect(()=>decodePractice(invalid)).toThrow()
   })
+  it('requires complete matching real stationary point claims in checked critical practice keys',()=>{
+    const expression='x^2-4*x+5',rootId='critical_roots_fixture_1',pointId='critical_point_fixture_1'
+    const proof=decodeExactChecked({status:'exact_checked',reading:{...checked.reading,operation:'critical_points',expressions:[expression]},claims:[
+      {kind:'exact_set',claim_id:rootId,check_type:'completeness',exclusions:[],units:[],set_kind:'finite',roots:[{value:'2',multiplicity:1}]},
+      {kind:'critical_point',claim_id:pointId,check_type:'classification',exclusions:[],units:[],x:'2',y:'1',classification:'minimum',bounded_extremum:null,endpoint_included:null},
+    ],steps:[],receipts:[
+      {check_id:'critical_roots_receipt_1',claim_id:rootId,check_type:'completeness',engine_version:'synthetic-v1'},
+      {check_id:'critical_point_receipt_1',claim_id:pointId,check_type:'classification',engine_version:'synthetic-v1'},
+    ],plot:null})
+    const value=snapshot();value.items=value.items.map(item=>({...item,family:'critical'}));value.items[0].problem={operation:'critical_points',expressions:[expression],mode:'ordinary',parameter_base:[],parameter_values:[],wording:'Find and classify stationary points: '+expression}
+    value.items[0].keys=[{checked:proof,discriminant:null}]
+    value.source_section_id='thompson-1914-critical';value.source_section_revision=practiceSectionRevision
+    expect(decodePractice(value)).toEqual(value)
+    const wrong=structuredClone(value);const wrongPoint=wrong.items[0].keys[0].checked.claims[1];if(wrongPoint.kind==='critical_point')wrongPoint.x='99'
+    expect(()=>decodePractice(wrong)).toThrow()
+    const omitted=structuredClone(value);omitted.items[0].keys[0].checked.claims.pop();omitted.items[0].keys[0].checked.receipts.pop()
+    expect(()=>decodePractice(omitted)).toThrow()
+    const wrongOperation=structuredClone(value);wrongOperation.items[0].problem!.operation='differentiate';expect(()=>decodePractice(wrongOperation)).toThrow()
+  })
   it('rejects key on pending or unverified item, mismatched original, bad count, duplicate IDs and forged provider fields',()=>{
     for(const mutate of [
       (s:PracticeSnapshot)=>{s.items[0].status='unverified'},

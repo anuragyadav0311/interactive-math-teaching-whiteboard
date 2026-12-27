@@ -3,11 +3,11 @@ import { apiRequest,ApiError } from '../services/api.ts'
 import { getSessionGeneration,isSessionCurrent,subscribeSession } from '../services/session.ts'
 import { createPrivateTabScope,decodeExactChecked,type ExactChecked } from './contracts.ts'
 import { sectionById,practiceSectionRevision } from './practiceSections.ts'
-export const families=['linear','quadratic','derivative'] as const
+export const families=['linear','quadratic','derivative','critical'] as const
 export const tiers=['Easy','Standard','Challenge'] as const
 export type Family=typeof families[number]
 export type Tier=typeof tiers[number]
-export type Example={operation:'solve'|'differentiate';expression:string}
+export type Example={operation:'solve'|'differentiate'|'critical_points';expression:string}
 export type Problem={operation:Example['operation'];expressions:string[];mode:'ordinary'|'discriminant'|'parameter';parameter_base:number[];parameter_values:number[];wording:string}
 export type PracticeItem={item_id:string;index:number;family:Family;revision:number;locked:boolean;status:'pending'|'verified'|'unverified'|'cancelled';reason:string|null;problem:Problem|null;keys:{checked:ExactChecked;discriminant:string|null}[]}
 export type PracticeSnapshot={schema_version:1;job_id:string;start_id:string;seed:number;tier:Tier;requested_count:5|10;verified_count:number;status:'pending'|'ready'|'partial'|'cancelled';reason:string|null;expires_in_ms:number;items:PracticeItem[];source_section_id?:string;source_section_revision?:string}
@@ -35,7 +35,7 @@ export function decodePractice(value:unknown):PracticeSnapshot{
     ids.add(item.item_id)
     if(item.problem!==null){
       const p=item.problem
-      if(!obj(p)||!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording'])||p.operation!==(item.family==='derivative'?'differentiate':'solve')||!['ordinary','discriminant','parameter'].includes(String(p.mode))||!Array.isArray(p.expressions)||p.expressions.length!==(p.mode==='parameter'?3:1)||!p.expressions.every(x=>string(x,512))||!Array.isArray(p.parameter_base)||!Array.isArray(p.parameter_values)||p.parameter_base.length!==(p.mode==='parameter'?2:0)||p.parameter_values.length!==(p.mode==='parameter'?3:0)||![...p.parameter_base,...p.parameter_values].every(x=>integer(x,-512,512))||!string(p.wording,3000))return fail()
+      if(!obj(p)||!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording'])||p.operation!==(item.family==='critical'?'critical_points':item.family==='derivative'?'differentiate':'solve')||item.family==='critical'&&p.mode!=='ordinary'||!['ordinary','discriminant','parameter'].includes(String(p.mode))||!Array.isArray(p.expressions)||p.expressions.length!==(p.mode==='parameter'?3:1)||!p.expressions.every(x=>string(x,512))||!Array.isArray(p.parameter_base)||!Array.isArray(p.parameter_values)||p.parameter_base.length!==(p.mode==='parameter'?2:0)||p.parameter_values.length!==(p.mode==='parameter'?3:0)||![...p.parameter_base,...p.parameter_values].every(x=>integer(x,-512,512))||!string(p.wording,3000))return fail()
       if(item.status==='verified'){
         if(item.keys.length!==p.expressions.length)return fail()
         for(let k=0;k<item.keys.length;k++){
@@ -44,6 +44,10 @@ export function decodePractice(value:unknown):PracticeSnapshot{
           const checked=decodeExactChecked(key.checked)
           if(checked.reading.operation!==p.operation||checked.reading.expressions.length!==1||checked.reading.expressions[0]!==p.expressions[k]||checked.reading.domain.kind!=='reals'||checked.reading.variables.length!==1||checked.reading.variables[0]!=='x'||checked.plot||checked.reading.units.length||checked.reading.assumptions.length)return fail()
           if((item.family==='quadratic')!==(key.discriminant!==null))return fail()
+          if(item.family==='critical'){
+            const [rootSet,...points]=checked.claims
+            if(rootSet?.kind!=='exact_set'||rootSet.set_kind==='all_allowed_reals'||rootSet.roots.length!==points.length||points.some((point,i)=>point.kind!=='critical_point'||point.classification==='endpoint'||point.endpoint_included!=null||point.bounded_extremum!=null||point.x!==rootSet.roots[i].value))return fail()
+          }
         }
         count++
       }
