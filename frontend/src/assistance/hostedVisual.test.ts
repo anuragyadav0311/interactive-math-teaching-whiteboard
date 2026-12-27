@@ -45,3 +45,22 @@ it('server-local mode discovers only pinned readiness on the backend and never a
   expect(vi.mocked(apiRequest).mock.calls.at(-1)?.[0]).toBe('/rooms/ROOM1/assistance/v1/same_host_visual')
   await expect(readHostedCrop({profile:{...ready,state:'offline',size_bytes:0},roomId:'ROOM1',mode:'same_host'},'image',blob,new AbortController().signal)).rejects.toThrow()
 })
+
+it('semantic hosted route has separate explicit consent envelope and rejects wrong profile identity',async()=>{
+  const {interpretHostedProblem}=await import('./hostedVisual.ts')
+  const profile={...p,sources:['word_problem' as const]},text='Solve 2*x+3=7 over the real numbers.'
+  const proposal={disposition:'proposed',goal:'solve',formula:'2*x+3=7',variable:'x',domain:'reals',lower:'',upper:'',include_lower:false,include_upper:false,point:'',evidence:[text],reason:'none'}
+  const mocked=vi.mocked(apiRequest)
+  mocked.mockImplementationOnce(async(_,opts)=>{
+    const b=JSON.parse(opts.body as string)
+    return {schema_version:1,request_id:b.request_id,profile_id:profile.id,profile_revision:profile.revision,proposal}
+  })
+  const route={profile,roomId:'ROOM1'},signal=new AbortController().signal
+  expect(await interpretHostedProblem(route,text,signal)).toEqual(proposal)
+  const [path,opts]=mocked.mock.calls.at(-1)!
+  expect(path).toBe('/rooms/ROOM1/assistance/v1/hosted_word_problem')
+  expect(Object.keys(JSON.parse(opts.body as string)).sort()).toEqual(['consent','profile_id','profile_revision','request_id','schema_version','source','text'])
+  mocked.mockImplementationOnce(async(_,opts)=>({schema_version:1,request_id:JSON.parse(opts.body as string).request_id,profile_id:'different',profile_revision:profile.revision,proposal}))
+  await expect(interpretHostedProblem(route,text,signal)).rejects.toThrow()
+  await expect(interpretHostedProblem({...route,profile:p},text,signal)).rejects.toThrow()
+})

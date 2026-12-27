@@ -15,7 +15,7 @@ const explanation:Record<RouteState,string>={
   declared_disconnected:'The route is declared and operator-approved, but no real inference adapter is connected.',
 }
 const labels:Record<ProviderFeature,{title:string;detail:string}>={
-  word_problem:{title:'Word problem interpretation',detail:'Model-assisted interpretation (when supported).'},
+  word_problem:{title:'Word problem interpretation',detail:'Extract a proposed formula and goal; review before checking.'},
   image_reading:{title:'Image and equation recognition',detail:'Review notation from a cropped image.'},
   ink_reading:{title:'Handwriting recognition',detail:'Review notation from selected ink.'},
   practice_authoring:{title:'Model-assisted question authoring',detail:'Original exercises, independently checked.'},
@@ -38,9 +38,9 @@ export default function AISettingsPanel({capabilities,preferences,onChange,local
   const sameHostSelected=sameHostEnabled&&!!sameHostState?.selected
   const renderFeature=(feature:ProviderFeature)=>{
         const state=providerFeatureState(preferences,feature,status)
-        const localCapable=(feature==='image_reading'&&capabilities.image||feature==='ink_reading'&&capabilities.ink)&&localConnected
-        const hostedCapable=hostedSelected&&(feature==='image_reading'&&hostedProfile?.sources.includes('image')||feature==='ink_reading'&&hostedProfile?.sources.includes('ink'))
-        const serverCapable=sameHostSelected&&(feature==='image_reading'&&sameHostState?.selected?.sources.includes('image')||feature==='ink_reading'&&sameHostState?.selected?.sources.includes('ink'))
+        const localCapable=localConnected&&(feature==='word_problem'&&capabilities.word_problem&&localState?.model?.semantic===true||localState?.model?.vision&&(feature==='image_reading'&&capabilities.image||feature==='ink_reading'&&capabilities.ink))
+        const hostedCapable=hostedSelected&&(feature==='word_problem'&&capabilities.word_problem&&hostedProfile?.sources.includes('word_problem')||feature==='image_reading'&&hostedProfile?.sources.includes('image')||feature==='ink_reading'&&hostedProfile?.sources.includes('ink'))
+        const serverCapable=sameHostSelected&&(feature==='word_problem'&&capabilities.word_problem&&sameHostState?.selected?.sources.includes('word_problem')||feature==='image_reading'&&sameHostState?.selected?.sources.includes('image')||feature==='ink_reading'&&sameHostState?.selected?.sources.includes('ink'))
         return <label key={feature} className="assist-settings-feature"><span><strong>{labels[feature].title}</strong><small>{labels[feature].detail}</small></span>
           <select aria-label={labels[feature].title+' preference'} value={state.preference} onChange={e=>onChange(preferFeature(preferences,feature,e.target.value))}><option value="never">Do not offer</option><option value="ask">Ask each time (when connected)</option></select>
           <small className="assist-settings-unavailable">{localCapable?'Local · ask before reading':hostedCapable?'Hosted · ask before transfer':serverCapable?'Server-local · ask before transfer':'Not available for this model'}</small>
@@ -59,23 +59,24 @@ export default function AISettingsPanel({capabilities,preferences,onChange,local
       <p className="assist-hub-status" role="status" aria-label="Preferred provider availability">{localEnabled?'Pair on this device.':hostedEnabled?'Choose an approved hosted reader below.':sameHostEnabled?'Check the existing server-local Ollama.':preferences.mode==='same_host'?'No server-local profile enabled.':explanation[selectedRoute(preferences,status)]}</p>
 
     </div>
-    {localEnabled?<LocalCompanionSettings state={localState} onChange={onLocalChange!} isCurrent={isCurrent!}/>:null}
+    {localEnabled?<LocalCompanionSettings state={localState} onChange={onLocalChange!} isCurrent={isCurrent!} semanticEnabled={capabilities.word_problem===true}/>:null}
     {preferences.mode==='same_host'?(sameHostEnabled?<SameHostSettings roomId={roomId!} state={sameHostState} onChange={onSameHostChange!} isCurrent={isCurrent!}/>:<section className="assist-settings-card"><h3>Server-local reader</h3><p className="workspace-inspector-note">Not configured. For remote InkPlot, choose Local on this device.</p></section>):null}
     {preferences.mode==='hosted'?<section className="assist-settings-card" aria-label="Approved hosted API reader">
       <h3>Hosted reader</h3>
       {hostedEnabled?<><label>Approved profile<select aria-label="Approved hosted profile" value={hostedProfile?.id??''} onChange={e=>onHostedChange?.(capabilities.hosted_readers?.find(p=>p.id===e.target.value)??null)}>
         <option value="">Choose an approved reader</option>{capabilities.hosted_readers!.map(p=><option value={p.id} key={p.id}>{p.label}</option>)}</select></label>
-        {hostedSelected?<p role="status" className="workspace-inspector-note">Configured · not live-verified. A hosted reading sends only the crop you approve.</p>:null}
+        {hostedSelected?<p role="status" className="workspace-inspector-note">Configured · not live-verified. A hosted reading sends only the crop or question you approve.</p>:null}
       </>:<p className="workspace-inspector-note">No approved hosted reader yet. Ask the deployment operator to configure one.</p>}
     </section>:null}
     <fieldset className="assist-settings-card assist-settings-policy"><legend>Offer AI for</legend>
       <p className="workspace-inspector-note">Each reading still requires your approval.</p>
       {providerFeatures.filter(feature=>feature==='image_reading'||feature==='ink_reading').map(renderFeature)}
-      <details className="assist-reader-details"><summary>Other AI capabilities</summary><div className="assist-reader-form">{providerFeatures.filter(feature=>feature==='word_problem'||feature==='practice_authoring').map(renderFeature)}</div></details>
+      {capabilities.word_problem?renderFeature('word_problem'):null}
+      <details className="assist-reader-details"><summary>Other AI capabilities</summary><div className="assist-reader-form">{providerFeatures.filter(feature=>feature==='word_problem'&&!capabilities.word_problem||feature==='practice_authoring').map(renderFeature)}</div></details>
     </fieldset>
     <details className="assist-settings-card">
       <summary>Connection details and privacy</summary>
-      <div className="assist-settings-setup"><ProviderDetails status={status}/><p>Language declarations are separate from the visual readers configured above.</p><p><strong>Local:</strong> an explicitly approved reader on your device. The dedicated companion is paired in this workspace; review its output.</p>
+      <div className="assist-settings-setup"><ProviderDetails status={status}/><p>The older language declarations are separate from the approved reading profiles above.</p><p><strong>Local:</strong> an explicitly approved reader on your device. The dedicated companion is paired in this workspace; review its output.</p>
         <p><strong>Server-local:</strong> optional self-host only, never accesses a remote teacher’s localhost.</p><p><strong>Hosted:</strong> an approved HTTPS API, pinned model revision and network destination, and a server-only credential reference.</p>
         <p>Both require a verified adapter, exact data bounds, per-request consent, usage/cost limits, privacy review and benchmark results. No arbitrary URL, hosted API key or operator credential can be entered or retrieved by this teacher view. The local companion lists installed model identities only.</p>
       </div>

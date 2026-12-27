@@ -197,3 +197,60 @@ hosted and server-local synthetic contract tests; `node e2e/r9-hosted-visual.mjs
 and `INKPLOT_SERVER_READER=same_host node e2e/r9-hosted-visual.mjs` exercise
 the actual compiled teacher/student UI and isolated fixture backend.
 No external provider network traffic or credentials are used by these tests.
+
+### Explicit word-problem interpretation (single-expression scope)
+
+`ASSISTANCE_WORD_PROBLEM=1` is a separate default-off feature, requiring CORE
+and EXACT; it does **not** turn on the old offline S5 fixture route or make an
+AI response a checked result. Enable the existing appropriate reader route
+and, for hosted or server-local, an explicitly approved profile listing
+`word_problem` among its sources. The existing visual-only protocol remains
+unchanged. A hosted profile that supports word reading must explicitly declare
+`"protocol":"inkplot-reading-v1"`; its same pinned HTTPS endpoint receives
+only `schema_version, model_id, revision, source, text, task` where source is
+`word_problem` and task is `extract_single_math_problem_no_solve`. The selected
+operator-owned adapter must implement this contract, not an arbitrary vendor
+API. It returns the exact pinned identity and a `proposal` object conforming
+to the shared `backend/app/assistance/semantic_protocol.py` schema. The secret,
+network, replay, rate, timeout, and capacity policy is the existing visual
+runtime's shared policy (not a second independent rate bucket). No hosted
+vendor, paid connection or real credential is selected by this implementation.
+
+For a same-host profile, `word_problem` requires the existing local
+completion capability on the configured exact installed model, not vision;
+if a profile lists both, both capabilities must be available. For remotely
+deployed InkPlot the preferred device route remains the explicitly paired
+lightweight companion: its installed text-completion models are eligible
+for word extraction, and image/ink still require vision or the separate
+literal system OCR. The companion may not pull/start a remote model, use
+the model's tools, or send its own data to the InkPlot service. This mode
+uses a reviewed text-only request to fixed paired loopback and the result
+stays in the tab until the teacher independently confirms the exact inputs.
+
+The shared schema accepts at most one expression/equality (single-variable
+solver, evaluator, simplifier, derivative, critical-point, or explicitly
+requested native 2D graph) and a bounded explicit real domain/interval or
+half-line/evaluation point. It refuses missing or ambiguous details,
+unrepresented numeric quantities, fabricated or clipped source evidence,
+answer-shaped isolated-variable proposals, and unrepresented discrete or
+complex domains. It is deliberately conservative: implicit quantities,
+many constraints and natural-language topics may need manual correction.
+The evidence is verbatim source text, never proof of the interpretation.
+A proposal does not include an answer, any graph points, a receipt or tool
+calls. The teacher reviews the complete original, chooses the proposed
+editable formula and parameters, then explicitly confirms a separate existing
+exact interpretation/check. Domain and real-world assumptions, including
+units, are not certified by the algebra checker. Only its independently
+checked answer/native graph can be previewed and subsequently added to the
+board through the ordinary separately confirmed placement path; graph and
+answer are two transactions, never claimed atomic. Manually transcribed
+image prose can be routed after explicit crop comparison and disposal;
+this is not automatic word-problem OCR. No board/student contents, source
+metadata, token or room IDs are part of the external model request.
+
+The teacher can select "Ask each time" for word problems in AI settings.
+Mode/model selection alone sends nothing. Editing the question resets
+consent and any in-flight/private reading; changing provider, closing the
+workspace, session changes or stale captured source retire the proposal. An unconfirmed reading also expires after five minutes.
+No provider is automatically selected or called. A refusal, time limit or
+unavailable model keeps the separate built-in formula path usable.

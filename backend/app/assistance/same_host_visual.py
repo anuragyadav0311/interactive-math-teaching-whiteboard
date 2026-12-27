@@ -17,7 +17,8 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 from app.assistance.contracts import StrictModel
-from app.assistance.hosted_visual import HostedVisualError, VisualAdmission, IDENTITY, LABEL, SOURCE, NOTATION, MANUAL, _json, validate_crop
+from app.assistance import semantic_protocol as semantic
+from app.assistance.hosted_visual import HostedVisualError, VisualAdmission, IDENTITY, LABEL, PROFILE_SOURCE, HostedSemanticRequest, reviewed_semantic, NOTATION, MANUAL, _json, validate_crop
 
 HOST,PORT="127.0.0.1",11434
 MAX_CONFIG=12_288
@@ -31,7 +32,7 @@ class SameHostProfile(StrictModel):
     label:LABEL
     model_name:MODEL
     manifest_digest:MANIFEST
-    sources:Annotated[tuple[SOURCE,...],Field(min_length=1,max_length=2)]
+    sources:Annotated[tuple[PROFILE_SOURCE,...],Field(min_length=1,max_length=3)]
     @model_validator(mode="after")
     def local_only(self):
         if any(x in self.model_name for x in (":cloud","-cloud","..")) or len(set(self.sources))!=len(self.sources):
@@ -112,7 +113,7 @@ class SameHostOllamaTransport:
         if row.get("digest")!=profile.manifest_digest or row.get("remote_model") or row.get("remote_host") or type(row.get("size")) is not int or not 0<row["size"]<=max_bytes:
             return "ineligible",0
         details=self.call("/api/show",{"model":profile.model_name})
-        if details.get("remote_model") or details.get("remote_host") or "vision" not in details.get("capabilities",[]):
+        if details.get("remote_model") or details.get("remote_host") or any(("completion" if source=="word_problem" else "vision") not in details.get("capabilities",[]) for source in profile.sources):
             return "ineligible",0
         return "ready",row["size"]
     def discover(self,profiles,max_bytes):
@@ -124,7 +125,7 @@ class SameHostOllamaTransport:
             except HostedVisualError:state,size="offline",0
             result.append((p,state,size))
         return result
-    def recognize(self,profile,max_bytes,source,image,current,cancelled):
+    def recognize(self,profile,max_bytes,source,content,current,cancelled):
         if not current():raise HostedVisualError("cancelled")
         state,size=self.inspect(profile,max_bytes)
         if state!="ready":raise HostedVisualError(state)
@@ -141,7 +142,10 @@ class SameHostOllamaTransport:
         payload={"model":profile.model_name,"stream":False,"think":False,
             "format":{"type":"object","additionalProperties":False,"required":["disposition","notation"],"properties":{"disposition":{"type":"string","enum":["review_required","manual_required"]},"notation":{"type":"string","maxLength":512}}},
             "options":{"temperature":0,"num_ctx":1024,"num_predict":128},
-            "messages":[{"role":"user","content":PROMPT,"images":[image]}]}
+            "messages":[{"role":"user","content":PROMPT,"images":[content]}]}
+        if source=="word_problem":
+            payload.update(format=semantic.SCHEMA,options={"temperature":0,"num_ctx":4096,"num_predict":1024},
+                messages=[{"role":"system","content":semantic.PROMPT},{"role":"user","content":content}])
         if not loaded:payload["keep_alive"]=0
         value=self.call("/api/chat",payload,timeout=45,limit=64_000)
         if not current() or cancelled():raise HostedVisualError("cancelled")
@@ -150,10 +154,11 @@ class SameHostOllamaTransport:
         try:
             msg=value["message"]
             if value.get("model")!=profile.model_name or value.get("done") is not True or msg.get("role")!="assistant" or msg.get("tool_calls"):raise ValueError()
+            if source=="word_problem":return reviewed_semantic(content,_json(msg["content"].encode()))
             content=_json(msg["content"].encode());notation=content["notation"]
             if set(content)!={"disposition","notation"} or content["disposition"]!="review_required" or type(notation) is not str or not NOTATION.fullmatch(notation) or not notation.strip() or notation.count("=")>1:raise ValueError()
             return {"schemaVersion":1,"disposition":"review_required","notation":notation,"uncertain":[],"clarification":[]}
-        except Exception:return MANUAL.copy()
+        except Exception:return semantic.refusal() if source=="word_problem" else MANUAL.copy()
 
 
 class SameHostRuntime:
@@ -177,7 +182,8 @@ class SameHostRuntime:
     def recognize(self,access,payload,current,cancelled):
         profile=next((p for p in self.config.profiles if p.id==payload.profile_id and self.revisions[p.id]==payload.profile_revision and payload.source in p.sources),None)
         if profile is None or not current():raise HostedVisualError("invalid")
-        validate_crop(payload.image_base64)
+        is_text=isinstance(payload,HostedSemanticRequest)
+        if not is_text:validate_crop(payload.image_base64)
         key=self.admission.admit(access,payload.request_id)
         if not self.discovery.acquire(blocking=False):
             self.admission.release(key);raise HostedVisualError("busy")
@@ -185,7 +191,8 @@ class SameHostRuntime:
             # A local daemon is not assumed cloud-disabled or in the same
             # namespace: operator explicitly confirmed both in its fixed config.
             if not current():raise HostedVisualError("cancelled")
-            result=self.transport.recognize(profile,self.config.max_model_bytes,payload.source,payload.image_base64,current,cancelled)
+            result=self.transport.recognize(profile,self.config.max_model_bytes,payload.source,payload.text if is_text else payload.image_base64,current,cancelled)
+            if is_text:result=reviewed_semantic(payload.text,result)
             if not current():raise HostedVisualError("cancelled")
             return {"schema_version":1,"request_id":payload.request_id,"profile_id":profile.id,"profile_revision":payload.profile_revision,"proposal":result}
         finally:self.discovery.release();self.admission.release(key)

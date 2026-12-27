@@ -24,8 +24,8 @@ function RectInputs({rect,onChange,prefix}:{rect:RasterRect;onChange:(v:RasterRe
     <input type="number" min={key==='x'||key==='y'?0:1} max={100} step={1} value={percent(rect[key])} aria-label={prefix+' '+['left','top','width','height'][i]+' percent'}
       onChange={e=>onChange(rectPatch(rect,key,Number(e.target.value)))}/></label>)}</div>
 }
-interface Props {roomId:string;scope:string;api:ExcalidrawImperativeAPI;source:BoardVisualSelection|null;localRoute?:LocalRecognitionRoute;hostedRoute?:HostedRecognitionRoute;isCurrent:()=>boolean;onAccept:(text:string)=>void;onClose:()=>void}
-export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,hostedRoute,isCurrent,onAccept,onClose}:Props){
+interface Props {roomId:string;scope:string;api:ExcalidrawImperativeAPI;source:BoardVisualSelection|null;localRoute?:LocalRecognitionRoute;hostedRoute?:HostedRecognitionRoute;isCurrent:()=>boolean;onAccept:(text:string)=>void;onAcceptQuestion?:(text:string)=>void;onClose:()=>void}
+export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,hostedRoute,isCurrent,onAccept,onAcceptQuestion,onClose}:Props){
   const sourceName=source?.kind==='ink'?'Selected ink':source?.kind==='image'?'Selected classroom image':'Private local image'
   const base=useRef<HTMLCanvasElement|null>(null),preview=useRef<HTMLCanvasElement>(null),request=useRef<AbortController|null>(null),alive=useRef(false),expiresAt=useRef(0)
   const [loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
@@ -136,7 +136,7 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
           {drag?<span className="assist-visual-mask-gesture" style={{left:percent(drag.x)+'%',top:percent(drag.y)+'%',width:percent(drag.width)+'%',height:percent(drag.height)+'%'}}/>:null}
         </div>
       </div>
-      {stage==='reading'?<VisualReadingReview proposal={proposal} readerAttempted={readerAttempted} onAccept={text=>{if(isCurrent()){release();onAccept(text)}}}/>:null}
+      {stage==='reading'?<VisualReadingReview proposal={proposal} readerAttempted={readerAttempted} onAccept={text=>{if(isCurrent()){release();onAccept(text)}}} onAcceptQuestion={onAcceptQuestion?text=>{if(isCurrent()){release();onAcceptQuestion(text)}}:undefined}/>:null}
     </div>
     {stage==='crop'?<>
       <div className="assist-actions"><button type="button" className="workspace-inspector-action" disabled={busy} onClick={rotate}>Rotate 90°</button><button type="button" className="workspace-inspector-action" disabled={busy} onClick={()=>{update();setCrop(FULL_CROP)}}>Reset crop</button></div>

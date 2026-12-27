@@ -1,0 +1,140 @@
+/** Actual compiled teacher/student UI and all three bounded semantic routes.
+ * Offline synthetic adapters, no user source or real hosted account. */
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {join} from 'node:path'
+import {mkdir,writeFile} from 'node:fs/promises'
+import {spawn} from 'node:child_process'
+import {Stack,apiRequest,FRONTEND_DIR,BACKEND_DIR,REPO_ROOT,sleep} from './lib/stack.mjs'
+const {chromium}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
+const enabled=process.env.INKPLOT_SEMANTIC_DISABLED!=='1'
+process.env.VITE_INKPLOT_ASSISTANCE_UI='1'
+process.env.VITE_INKPLOT_LOCAL_COMPANION='1'
+const stack=new Stack(),checks=[],errors=[];let browser,companion
+const check=(name,v)=>{assert(v,name);checks.push(name);console.log('PASS',name)}
+const until=async(fn,label)=>{const end=performance.now()+30000;while(performance.now()<end){if(await fn())return;await sleep(50)}throw Error('Missing '+label)}
+const btn=(p,name)=>p.getByRole('button',{name,exact:true})
+const text='Solve and graph 2*x+3=7 over the real numbers.'
+const timeout=setTimeout(async()=>{companion?.kill('SIGTERM');await browser?.close();await stack.stop();process.exit(1)},260000).unref()
+try{
+  const env=stack.backendEnv.bind(stack),launch=stack.launch.bind(stack)
+  stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_IMAGE:'1',ASSISTANCE_INK:'1',ASSISTANCE_HOSTED:'1',ASSISTANCE_HOSTED_VISUAL:'1',ASSISTANCE_SAME_HOST_OLLAMA:'1',ASSISTANCE_LOCAL_COMPANION:'1',ASSISTANCE_WORD_PROBLEM:enabled?'1':'0'})
+  stack.launch=(n,c,a,o)=>n==='backend'?launch(n,c,a.map(x=>x==='app.main:app'?'semantic_problem_fixture_app:app':x),{...o,env:{...o.env,PYTHONPATH:join(BACKEND_DIR,'tests','fixtures')}}):launch(n,c,a,o)
+  await stack.start({frontendMode:'fastapi'})
+  if(enabled){
+    const fixture=`import sys
+import inkplot_local_companion as c
+import semantic_protocol as s
+class RT:
+ def models(self):return [{"name":"fixture:1b","digest":"a"*64,"size_bytes":123000000,"vision":False,"eligible":True,"engine":"ollama","semantic":True}]
+ def interpret(self,name,digest,text,cancel):
+  if cancel.is_set():raise c.Refusal("recognition cancelled")
+  if text!="Solve and graph 2*x+3=7 over the real numbers.":return s.refusal("clarification","missing_detail")
+  return dict(disposition="proposed",goal="solve_and_graph",formula="2*x+3=7",variable="x",domain="reals",lower="",upper="",include_lower=False,include_upper=False,point="",evidence=[text],reason="none")
+s=c.State(sys.argv[1],RT());s.code="a"*43
+server=c.Server(s);print("READY",flush=True);server.serve_forever()`
+    companion=spawn('python3',['-B','-c',fixture,stack.webUrl],{cwd:join(REPO_ROOT,'local-companion'),stdio:['ignore','pipe','pipe']})
+    await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('companion timeout')),10000);companion.once('exit',()=>{clearTimeout(t);reject(Error('companion exited'))});companion.stdout.on('data',d=>{if(d.toString().includes('READY')){clearTimeout(t);resolve()}})})
+  }
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-crash-reporter','--disable-breakpad']})
+  const post=(path,token,body={})=>apiRequest(stack.apiUrl,'POST',path,{token,body})
+  const owner=await post('/auth/register',undefined,{name:'Synthetic semantic teacher',email:'semanticteacher@example.com',password:'Synthetic-semantic-only!2026'})
+  const student=await post('/auth/register',undefined,{name:'Synthetic semantic student',email:'semanticstudent@example.com',password:'Synthetic-semantic-only!2026'})
+  const room=await post('/rooms',owner.access_token,{name:'Synthetic semantic verification',subject:'Math'})
+  const invite=await post('/rooms/'+room.id+'/invitations',owner.access_token)
+  await post('/rooms/join',student.access_token,{token:invite.token});await post('/rooms/'+room.id+'/members/'+student.user.id+'/admit',owner.access_token)
+  const evidence=process.env.INKPLOT_SEMANTIC_EVIDENCE??join(stack.runDir,'semantic')
+  await mkdir(evidence,{recursive:true})
+  const open=async(actor,width=1440)=>{
+    const ctx=await browser.newContext({viewport:{width,height:width===390?844:900},reducedMotion:'reduce'}),p=await ctx.newPage(),frames=[],requests=[],responses=[]
+    p.on('pageerror',e=>errors.push(e.message))
+    p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)}))
+    p.on('request',r=>requests.push({url:r.url(),method:r.method(),body:r.postData(),headers:r.headers()}))
+    p.on('response',r=>{if(r.url().includes('/assistance/v1/')&&r.request().method()==='POST')void r.json().then(v=>responses.push(v)).catch(()=>{})})
+    await p.addInitScript(token=>localStorage.setItem('math-classroom-auth-token-v1',token),actor.access_token)
+    await p.goto(stack.webUrl+'/classroom/'+room.room_code)
+    await until(()=>frames.some(f=>JSON.parse(f).payload?.joinReady),'room joined')
+    return {p,ctx,requests,responses}
+  }
+  const peer=await open(student),graphs=peer.p.locator('article[data-graph-view]'),equations=peer.p.locator('.equation-card')
+  for(const mode of enabled?['hosted','same_host','device']:['disabled']){
+    const host=await open(owner,mode==='device'?390:1440),p=host.p
+    await btn(p,'AI tools').click()
+    const panel=p.getByRole('dialog',{name:'Private math assistance'});await panel.waitFor()
+    check(mode+' teacher-only toolbar',await btn(peer.p,'AI tools').count()===0)
+    if(!enabled){check('default-off semantic action absent and no semantic traffic',await btn(panel,'Interpret word problem').count()===0&&host.requests.every(r=>!r.url.endsWith('_word_problem')&&!r.url.endsWith('/v1/interpret')));await host.ctx.close();continue}
+    await p.getByRole('tab',{name:'AI settings'}).click()
+    const settings=p.getByRole('region',{name:'AI settings'})
+    await settings.getByLabel('Preferred provider mode').selectOption(mode==='device'?'local':mode)
+    if(mode==='hosted')await settings.getByLabel('Approved hosted profile').selectOption('fixture_reader')
+    if(mode==='same_host'){await btn(settings,'Check server models').click();await settings.getByLabel('Approved server local model').selectOption('fixture_local')}
+    if(mode==='device'){await settings.getByLabel('Local pairing code').fill('a'.repeat(43));await btn(settings,'Pair local companion').click();await settings.getByLabel('Installed local model').selectOption('fixture:1b')}
+    await settings.getByLabel('Word problem interpretation preference').selectOption('ask')
+    const traffic=()=>host.requests.filter(r=>r.url.endsWith('_word_problem')||r.url==='http://127.0.0.1:17643/v1/interpret')
+    check(mode+' mode/model preference alone does not send question',traffic().length===0)
+    await p.getByRole('tab',{name:'Tools',exact:true}).click()
+    if(mode==='device'){
+      await btn(panel,'Use a private local image').click()
+      const visual=panel.getByRole('region',{name:'Private visual source editor'})
+      const data=await p.evaluate(t=>{const c=document.createElement('canvas');c.width=600;c.height=110;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,600,110);x.fillStyle='#111';x.font='18px sans-serif';x.fillText(t,12,50);return c.toDataURL('image/png').split(',')[1]},text)
+      await visual.getByLabel('Choose private image').setInputFiles({name:'synthetic-word-problem.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')})
+      await visual.locator('[data-private-crop-canvas]').waitFor()
+      await visual.getByRole('checkbox',{name:/Keep this crop/}).check();await btn(visual,'Confirm crop and review reading').click()
+      await visual.getByLabel('Editable visual reading').fill(text)
+      check('image question cannot enter interpretation before teacher compares crop',await btn(visual,'Interpret reviewed question').isDisabled())
+      await visual.getByRole('checkbox',{name:/compared the crop/}).check();await btn(visual,'Interpret reviewed question').click()
+      check('reviewed prose survives only as text, crop gone, no send',await p.locator('[data-private-crop-canvas]').count()===0&&traffic().length===0)
+    }else{
+      await btn(panel,'Interpret word problem').click()
+      await panel.getByLabel('Question text').fill(text)
+    }
+    const section=panel.getByRole('region',{name:'Word problem interpretation'});await section.waitFor()
+    check(mode+' exact question retained and inference requires consent',await section.getByLabel('Question text').inputValue()===text&&await btn(section,'Interpret question').isDisabled())
+    const consent=section.getByRole('checkbox',{name:/I approve sending/})
+    await consent.check();await section.getByLabel('Question text').fill(text+' ');check(mode+' editing invalidates consent',await btn(section,'Interpret question').isDisabled())
+    await section.getByLabel('Question text').fill(text)
+    if(mode==='hosted'){
+      let held=false,release
+      const pause=new Promise(resolve=>release=resolve)
+      await p.route('**/assistance/v1/hosted_word_problem',async route=>{
+        const response=await route.fetch();held=true;await pause
+        try{await route.fulfill({response})}catch{/* The browser aborted the obsolete request. */}
+      },{times:1})
+      await consent.check();await btn(section,'Interpret question').click()
+      await until(()=>held,'genuine server response held at old request')
+      await section.getByLabel('Question text').fill('Changed question after the previous response')
+      release();await sleep(150)
+      check('late exact server proposal retired after a source edit; consent resets',await section.getByRole('region',{name:'Unconfirmed word-problem reading'}).count()===0&&await btn(section,'Interpret question').isDisabled()&&traffic().length===1)
+      await section.getByLabel('Question text').fill(text)
+    }
+    await consent.check();await btn(section,'Interpret question').click()
+    const result=section.getByRole('region',{name:'Unconfirmed word-problem reading'});await result.waitFor()
+    check(mode+' bounded text-only packet and unconfirmed reading, no exact request yet',traffic().length===(mode==='hosted'?2:1)&&JSON.parse(traffic().at(-1).body).text===text&&!traffic()[0].body.includes(owner.access_token)&&!traffic()[0].body.includes('image_base64')&&await btn(result,'Edit in exact maths tools').isDisabled()&&host.requests.every(r=>!r.url.endsWith('/assistance/v1/interpret')))
+    check(mode+' prose wraps within the narrow inspector with readable font and review focus',await section.getByLabel('Question text').evaluate(e=>{const css=getComputedStyle(e);return e.scrollWidth<=e.clientWidth+2&&parseFloat(css.fontSize)>=14&&css.whiteSpace==='pre-wrap'})&&await result.evaluate(e=>document.activeElement===e))
+    await p.screenshot({path:join(evidence,mode+'-unconfirmed.png')})
+    await result.getByRole('checkbox',{name:/I reviewed the proposed/}).check();await btn(result,'Edit in exact maths tools').click()
+    check(mode+' explicit editable formula and domain; no solve or graph yet',await panel.getByLabel('Private formula').inputValue()==='2*x+3=7'&&await panel.getByLabel('Real domain').inputValue()==='reals'&&await panel.getByRole('region',{name:'Final answer'}).count()===0)
+    await btn(panel,'Review interpretation').click();await panel.getByRole('region',{name:'Proposed interpretation'}).waitFor()
+    const oldGraphs=await graphs.count(),oldEquations=await equations.count()
+    await btn(panel,'Solve & graph').click();await panel.getByRole('region',{name:'Final answer'}).waitFor();await panel.locator('[data-private-preview]').waitFor()
+    check(mode+' actual independently checked root 2 and native graph preview, peer unchanged',await panel.locator('.assist-final').textContent()==='2'&&await graphs.count()===oldGraphs&&await equations.count()===oldEquations)
+    if(mode==='hosted'){
+      const share=panel.getByRole('region',{name:'Share checked content'}),preview=share.getByRole('region',{name:'Exact public preview'}),progress=share.getByRole('status',{name:'Guided solution progress'})
+      await btn(share,'Review graph + checked answer').click();await btn(preview,'Confirm Add graph').waitFor()
+      check('unconfirmed placement adds nothing',await graphs.count()===oldGraphs&&await equations.count()===oldEquations)
+      await btn(preview,'Confirm Add graph').click();await btn(preview,'Confirm Add answer').waitFor()
+      await until(async()=>await graphs.count()===oldGraphs+1,'native graph reaches peer')
+      const graph=host.responses.findLast(r=>r.projection==='graph'&&r.items),answer=host.responses.findLast(r=>r.projection==='answer'&&r.items)
+      const g=JSON.parse(graph.items[0].payload),a=JSON.parse(answer.items[0].payload)
+      check('answer correctly anchored below confirmed graph, not yet shared',a.x===g.placement.x&&a.y>=g.placement.y+g.placement.height+32&&await equations.count()===oldEquations)
+      await btn(preview,'Confirm Add answer').click();await progress.getByText('Graph and answer both acknowledged live').waitFor()
+      await until(async()=>await equations.count()===oldEquations+1,'native answer reaches peer')
+      check('ordinary one-layer graph and answer confirmed separately',await graphs.count()===oldGraphs+1&&await equations.count()===oldEquations+1)
+    }
+    const persisted=await p.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}))
+    check(mode+' original prose not persisted and participant receives no private question',!persisted.includes(text)&&!(await peer.p.locator('body').innerText()).includes(text))
+    await host.ctx.close()
+  }
+  check('no uncaught JavaScript page errors',errors.length===0)
+  await writeFile(join(evidence,'results.json'),JSON.stringify({checks,errors},null,2));console.log(checks.length+' checks PASS')
+}finally{clearTimeout(timeout);companion?.kill('SIGTERM');await browser?.close();await stack.stop()}

@@ -128,3 +128,18 @@ handwriting correction, model-authoring or hosted inference is implied.
 Those require independent recognition benchmarks, appropriate model
 license/runtime and an operator decision. The existing deterministic
 math/graph/practice pipeline is not replaced.
+
+### Optional word problems with already installed text models
+
+The deployment must explicitly enable `ASSISTANCE_WORD_PROBLEM` with the
+existing local-companion route. Start the same lightweight command (no extra
+app/install). Models can be eligible for exact text completion without vision.
+Pair and choose an installed model in InkPlot, allow "Word problem
+interpretation" to ask each time, type or review a cropped question's text,
+and approve only that text. The companion requests one bounded unconfirmed
+reading with the local model's structured-output schema. It sends no image
+for this operation, no tool definitions, no model pull, and no classroom
+or account data. The proposed formula, domain and goal must be compared and
+accepted for editing; only the separate exact maths checker certifies
+mathematics. The companion cannot certify semantic intent. Small text
+models may refuse often; do not disable the refusal/grounding checks.

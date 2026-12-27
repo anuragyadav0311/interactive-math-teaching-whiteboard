@@ -22,6 +22,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 import zlib
+import semantic_protocol as semantic
 
 HOST, PORT, OLLAMA_PORT = "127.0.0.1", 17643, 11435
 MAX_PNG = 1024 * 1024
@@ -301,14 +302,23 @@ class OllamaRuntime:
                 description = self.call("/api/show", {"model": name},timeout=2)
                 if description.get("remote_model") or description.get("remote_host"):
                     continue
-                vision = "vision" in description.get("capabilities", [])
+                capabilities=description.get("capabilities",[])
+                vision = "vision" in capabilities
+                completion = "completion" in capabilities
                 result.append({"name": name, "digest": digest, "size_bytes": size, "vision": vision,
-                               "eligible": bool(vision and eligible), "engine": "ollama"})
+                               "eligible": bool((vision or completion) and eligible), "engine": "ollama", "semantic":bool(completion and eligible)})
             except Exception:
                 continue
         return result
 
     def recognize(self, name, digest, image, cancel):
+        return self._read(name,digest,image,cancel,False)
+
+    def interpret(self,name,digest,text,cancel):
+        if not semantic.valid_source(text):raise Refusal("invalid text")
+        return self._read(name,digest,text,cancel,True)
+
+    def _read(self,name,digest,content,cancel,is_text):
         size = exact_manifest(self.root, name, digest)
         if size > self.max_bytes or available_memory() < size*1.3+512*1024*1024:
             raise Refusal("insufficient free memory for selected model")
@@ -317,7 +327,7 @@ class OllamaRuntime:
         if not any(e.get("name")==name and e.get("digest")==digest and not e.get("remote_host") and not e.get("remote_model") for e in entries if isinstance(e,dict)):
             raise Refusal("model no longer eligible")
         description=self.call("/api/show",{"model":name},timeout=4)
-        if description.get("remote_model") or description.get("remote_host") or "vision" not in description.get("capabilities",[]):
+        if description.get("remote_model") or description.get("remote_host") or ("completion" if is_text else "vision") not in description.get("capabilities",[]):
             raise Refusal("model no longer eligible")
         if cancel.is_set():
             raise Refusal("recognition cancelled")
@@ -335,11 +345,19 @@ class OllamaRuntime:
         watcher = threading.Thread(target=guard, daemon=True)
         watcher.start()
         try:
-            result = self.call("/api/chat", {"model":name, "stream":False, "think":False,
-                "format":SCHEMA, "keep_alive":0, "options":{"temperature":0, "num_ctx":1024, "num_predict":128},
-                "messages":[{"role":"user","content":PROMPT,"images":[image]}]}, timeout=65,max_response=64_000)
-            if cancel.is_set():
-                raise Refusal("recognition cancelled")
+            payload={"model":name,"stream":False,"think":False,"format":SCHEMA,"keep_alive":0,"options":{"temperature":0,"num_ctx":1024,"num_predict":128},"messages":[{"role":"user","content":PROMPT,"images":[content]}]}
+            if is_text:payload.update(format=semantic.SCHEMA,options={"temperature":0,"num_ctx":4096,"num_predict":1024},
+                messages=[{"role":"system","content":semantic.PROMPT},{"role":"user","content":content}])
+            result = self.call("/api/chat",payload,timeout=65,max_response=64_000)
+            if cancel.is_set():raise Refusal("recognition cancelled")
+            if is_text:
+                try:
+                    if result.get("model")!=name or result.get("done") is not True or result["message"].get("role")!="assistant" or result["message"].get("tool_calls"):raise ValueError()
+                    # Exact manifest verified before request, no cloud/pull;
+                    # reject changed model identity and ungrounded output.
+                    exact_manifest(self.root,name,digest)
+                    return semantic.validate(content,strict_json(result["message"]["content"]))
+                except Exception:return semantic.refusal("clarification","unrepresented_constraint")
             return proposal(result)
         finally:
             finished.set()
@@ -451,6 +469,10 @@ class LocalRuntime:
             return self.ollama.recognize(name,digest,image,cancel)
         finally:
             self.ollama.stop()
+    def interpret(self,name,digest,text,cancel):
+        if not self.ollama or name==NATIVE_NAME:raise Refusal("semantic model not enabled")
+        try:return self.ollama.interpret(name,digest,text,cancel)
+        finally:self.ollama.stop()
     def stop(self):
         if self.ollama:
             self.ollama.stop()
@@ -486,13 +508,16 @@ class State:
         with self.lock:
             if self.token is None or time.monotonic()>self.expires or not hmac.compare_digest(auth, "Bearer "+self.token):
                 raise Refusal("paired session expired or unavailable")
-    def recognize(self, body, auth):
-        if set(body)!={"schema_version","request_id","model","digest","source","image_base64","consent"} or type(body["schema_version"]) is not int or body["schema_version"]!=1 or body["consent"] is not True or body["source"] not in {"image","ink"}:
+    def recognize(self, body, auth, is_text=False):
+        if set(body)!={"schema_version","request_id","model","digest","source","text" if is_text else "image_base64","consent"} or type(body["schema_version"]) is not int or body["schema_version"]!=1 or body["consent"] is not True or body["source"] not in ({"word_problem"} if is_text else {"image","ink"}):
             raise Refusal("invalid recognition request")
         rid, name, digest = body["request_id"],body["model"],body["digest"]
         if not isinstance(rid,str) or not REQUEST.fullmatch(rid) or not local_name(name) or not isinstance(digest,str) or not DIGEST.fullmatch(digest):
             raise Refusal("invalid request identity")
-        image=private_png(body["image_base64"])
+        if is_text:
+            if not semantic.valid_source(body["text"]) or name==NATIVE_NAME:raise Refusal("invalid semantic request")
+            content=body["text"]
+        else:content=private_png(body["image_base64"])
         self.authorized(auth)
         with self.lock:
             if self.token is None or time.monotonic()>self.expires or self.active or rid in self.used or len(self.used)>=48 or time.monotonic()-self.last<2:
@@ -507,7 +532,10 @@ class State:
         try:
             with self.discovery:
                 if cancel.is_set(): raise Refusal("recognition cancelled")
-                result=self.runtime.recognize(name,digest,image,cancel)
+                result=self.runtime.interpret(name,digest,content,cancel) if is_text else self.runtime.recognize(name,digest,content,cancel)
+                if is_text:
+                    try:result=semantic.validate(content,result)
+                    except Exception:result=semantic.refusal("clarification","unrepresented_constraint")
             self.authorized(auth)
             if cancel.is_set():
                 raise Refusal("recognition cancelled")
@@ -576,7 +604,7 @@ class Handler(BaseHTTPRequestHandler):
         if raw:
             self.wfile.write(raw)
     def do_OPTIONS(self):
-        if self.exact_origin() and self.path in {"/v1/pair","/v1/models","/v1/recognize","/v1/cancel","/v1/revoke"} and self.headers.get("Access-Control-Request-Method") in {"GET","POST"}:
+        if self.exact_origin() and self.path in {"/v1/pair","/v1/models","/v1/recognize","/v1/interpret","/v1/cancel","/v1/revoke"} and self.headers.get("Access-Control-Request-Method") in {"GET","POST"}:
             headers={v.strip().lower() for v in self.headers.get("Access-Control-Request-Headers","").split(",")} - {""}
             if headers <= {"authorization","content-type"}:
                 self.respond(204)
@@ -609,12 +637,12 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     state.discovery.release()
                 return
-            if not post or self.path not in {"/v1/pair","/v1/recognize","/v1/cancel","/v1/revoke"}:
+            if not post or self.path not in {"/v1/pair","/v1/recognize","/v1/interpret","/v1/cancel","/v1/revoke"}:
                 raise Refusal("request refused")
             if self.headers.get_all("Content-Type") != ["application/json"] or len(self.headers.get_all("Content-Length") or [])!=1:
                 raise Refusal("request refused")
             length=int(self.headers["Content-Length"])
-            if not 2<=length<= (MAX_BODY if self.path=="/v1/recognize" else 200):
+            if not 2<=length<= (MAX_BODY if self.path=="/v1/recognize" else 12_288 if self.path=="/v1/interpret" else 200):
                 raise Refusal("request refused")
             if self.path!="/v1/pair":
                 state.authorized(auth)
@@ -623,8 +651,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise Refusal("request refused")
             if self.path=="/v1/pair" and not body:
                 self.respond(200,state.pair(auth))
-            elif self.path=="/v1/recognize":
-                self.respond(200,state.recognize(body,auth))
+            elif self.path in {"/v1/recognize","/v1/interpret"}:
+                self.respond(200,state.recognize(body,auth,self.path=="/v1/interpret"))
             elif self.path=="/v1/revoke" and not body:
                 state.revoke()
                 self.respond(200,{"schema_version":1,"ok":True})

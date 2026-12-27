@@ -27,6 +27,6 @@ export default function SameHostSettings({roomId,state,onChange,isCurrent}:Props
     {state?.selected?<p className="assist-reader-ready" role="status">Ready · local to server · {(state.selected.size_bytes/1e9).toFixed(2)} GB</p>:null}
     <button type="button" className={'workspace-inspector-action'+(!state?' is-primary':'')} disabled={busy} onClick={()=>void discover()}>{busy?'Checking…':state?'Refresh server models':'Check server models'}</button>
     {notice?<p role="status" className="assist-note">{notice}</p>:null}
-    <details className="assist-reader-details"><summary>When this mode works</summary><p>For developers or self-hosted deployments only. The operator must approve an existing non-cloud model and confirm Ollama shares the backend network namespace. It will not connect to your computer if InkPlot is hosted elsewhere, start a daemon, download models, or change global settings.</p><p>For remote InkPlot, use the teacher-device companion. A ready model is not permission to send a crop.</p></details>
+    <details className="assist-reader-details"><summary>When this mode works</summary><p>For developers or self-hosted deployments only. The operator must approve an existing non-cloud model and confirm Ollama shares the backend network namespace. It will not connect to your computer if InkPlot is hosted elsewhere, start a daemon, download models, or change global settings.</p><p>For remote InkPlot, use the teacher-device companion. A ready model is not permission to send a crop or question.</p></details>
   </section>
 }

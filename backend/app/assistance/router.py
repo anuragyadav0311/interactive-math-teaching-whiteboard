@@ -29,7 +29,7 @@ from app.assistance.contracts import (
 from app.assistance.executor import QueueFull
 from app.assistance.flags import load_assistance_flags
 from app.assistance.provider_config import OperatorProviderState
-from app.assistance.hosted_visual import HostedVisualRuntime, HostedVisualError, MAX_HOSTED_BODY, parse_request as parse_hosted_visual
+from app.assistance.hosted_visual import HostedVisualRuntime, HostedVisualError, MAX_HOSTED_BODY, MAX_SEMANTIC_BODY, parse_semantic_request, parse_request as parse_hosted_visual
 from app.assistance.same_host_visual import SameHostRuntime
 from app.assistance.exact import GRAMMAR_VERSION
 from app.assistance.symbolic import ENGINE_VERSION
@@ -596,7 +596,15 @@ async def same_host_visual(room_id:str,request:Request,credential:HTTPAuthorizat
     return await _server_visual(room_id,request,credential,same_host=True)
 
 
-async def _server_visual(room_id,request,credential,same_host):
+@router.post("/hosted_word_problem",include_in_schema=False)
+async def hosted_word_problem(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    return await _server_visual(room_id,request,credential,same_host=False,semantic=True)
+
+@router.post("/same_host_word_problem",include_in_schema=False)
+async def same_host_word_problem(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    return await _server_visual(room_id,request,credential,same_host=True,semantic=True)
+
+async def _server_visual(room_id,request,credential,same_host,semantic=False):
     cancel=threading.Event()
     acquired=False
     attr="assistance_same_host_runtime" if same_host else "assistance_hosted_visual_runtime"
@@ -606,12 +614,12 @@ async def _server_visual(room_id,request,credential,same_host):
         original=await run_in_threadpool(_auth,room_id,credential)
         flags=load_assistance_flags()
         runtime=getattr(request.app.state,attr,None)
-        if not getattr(flags,flag) or type(runtime) is not runtime_type:
+        if not getattr(flags,flag) or semantic and not flags.word_problem or type(runtime) is not runtime_type:
             raise unavailable()
         if not runtime.body_slots.acquire(blocking=False):raise HostedVisualError("busy")
         acquired=True
-        raw=await _read(request,MAX_HOSTED_BODY)
-        payload=parse_hosted_visual(raw)
+        raw=await _read(request,MAX_SEMANTIC_BODY if semantic else MAX_HOSTED_BODY)
+        payload=(parse_semantic_request if semantic else parse_hosted_visual)(raw)
         del raw
         def current():
             if cancel.is_set() or getattr(request.app.state,attr,None) is not runtime:
@@ -697,7 +705,7 @@ async def assistance_capabilities(room_id: str, request: Request,
         same_host_readers=same_host_runtime.capabilities(flags) if flags.same_host_ollama and type(same_host_runtime) is SameHostRuntime else []
         return JSONResponse({"schema_version": 1, "exact": flags.exact,
                              "checked": flags.checked, "plot": flags.plot,
-                             "language": False,**({"provider":provider_status} if provider_status is not None else {}),**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {}),**({"image":True} if flags.exact and flags.image else {}),**({"ink":True} if flags.exact and flags.ink else {}),**({"tidy":True} if flags.tidy else {}),**({"local_companion":True} if flags.local_companion else {}),**({"hosted_readers":hosted_readers} if hosted_readers else {}),**({"same_host_readers":same_host_readers} if same_host_readers else {})}, headers=_PRIVATE_HEADERS)
+                             "language": False,**({"word_problem":True} if flags.word_problem else {}),**({"provider":provider_status} if provider_status is not None else {}),**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {}),**({"image":True} if flags.exact and flags.image else {}),**({"ink":True} if flags.exact and flags.ink else {}),**({"tidy":True} if flags.tidy else {}),**({"local_companion":True} if flags.local_companion else {}),**({"hosted_readers":hosted_readers} if hosted_readers else {}),**({"same_host_readers":same_host_readers} if same_host_readers else {})}, headers=_PRIVATE_HEADERS)
     except AssistanceError as error:
         return _error(error.status, error.code, error.message)
     except HTTPException as error:

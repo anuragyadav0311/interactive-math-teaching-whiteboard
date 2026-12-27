@@ -168,3 +168,8 @@
 .assist-settings-card .assist-actions>*{min-height:44px}
 .assist-settings-card summary{min-height:44px;font-size:var(--text-base);font-weight:600}
 .assist-settings-setup{font-size:var(--text-base);line-height:1.5}
+
+/* Prose should wrap like ordinary copy, not use the narrow math input's
+   monospace line treatment. Keep review readable and keyboard-visible. */
+.assist-workspace .assist-word-problem textarea{font-family:inherit;font-size:var(--text-base);font-weight:400;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;min-height:92px}
+.assist-word-problem .assist-reading:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}

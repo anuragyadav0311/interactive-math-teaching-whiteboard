@@ -250,8 +250,8 @@ export function decodePlacementReceipt(value:unknown):PlacementReceipt{
   return value as PlacementReceipt
 }
 
-const actions=['placement_preview','placement_discard','interpret','verify','preview','recheck','status','cancel','place','capabilities','image_source','ink_tidy','hosted_visual','same_host_readers','same_host_visual'] as const
-export function privateAssistancePath(roomId:string,action:AssistanceRequest['kind']|'capabilities'|'image_source'|'ink_tidy'|'hosted_visual'|'same_host_readers'|'same_host_visual'):string {
+const actions=['placement_preview','placement_discard','interpret','verify','preview','recheck','status','cancel','place','capabilities','image_source','ink_tidy','hosted_visual','same_host_readers','same_host_visual','hosted_word_problem','same_host_word_problem'] as const
+export function privateAssistancePath(roomId:string,action:AssistanceRequest['kind']|'capabilities'|'image_source'|'ink_tidy'|'hosted_visual'|'same_host_readers'|'same_host_visual'|'hosted_word_problem'|'same_host_word_problem'):string {
   if(!actions.includes(action)||!/^[A-Za-z0-9_-]{1,128}$/.test(roomId)||/[^A-Za-z0-9_-]/.test(roomId))throw new Error('Invalid private assistance route.')
   return '/rooms/'+encodeURIComponent(roomId)+'/assistance/v1/'+action
 }

@@ -23,7 +23,8 @@ import zlib
 
 from pydantic import Field, StringConstraints, model_validator
 
-from app.assistance.contracts import StrictModel, _pairs, _nonfinite
+from app.assistance.contracts import StrictModel, Text, _pairs, _nonfinite
+from app.assistance import semantic_protocol as semantic
 from app.assistance.provider_config import ProviderDeclaration, _parse_endpoint
 
 MAX_HOSTED_CONFIG = 16_384
@@ -33,6 +34,8 @@ MAX_REPLY = 64 * 1024
 IDENTITY = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,31}$")]
 PIN = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]
 SOURCE = Literal["image","ink"]
+PROFILE_SOURCE = Literal["image","ink","word_problem"]
+MAX_SEMANTIC_BODY = 12_288
 NOTATION = re.compile(r"[A-Za-z0-9.()+*/^= \t-]{1,512}")
 LABEL = Annotated[str, StringConstraints(min_length=1,max_length=64,pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$")]
 MANUAL = {"schemaVersion":1,"disposition":"manual_required","notation":"","uncertain":[],
@@ -52,12 +55,12 @@ def _json(raw):
 class HostedVisualProfile(StrictModel):
     id: IDENTITY
     label: LABEL
-    protocol: Literal["inkplot-visual-v1"]
+    protocol: Literal["inkplot-visual-v1","inkplot-reading-v1"]
     declaration: ProviderDeclaration
-    sources: Annotated[tuple[SOURCE,...],Field(min_length=1,max_length=2)]
+    sources: Annotated[tuple[PROFILE_SOURCE,...],Field(min_length=1,max_length=3)]
     @model_validator(mode="after")
     def authorized_profile(self):
-        if self.declaration.mode!="hosted" or not self.declaration.operator_approved or len(set(self.sources))!=len(self.sources):
+        if self.declaration.mode!="hosted" or not self.declaration.operator_approved or len(set(self.sources))!=len(self.sources) or "word_problem" in self.sources and self.protocol!="inkplot-reading-v1":
             raise ValueError("Approved hosted profile required.")
         return self
 
@@ -108,6 +111,47 @@ def parse_request(raw):
         return HostedVisualRequest.model_validate(value)
     except Exception:
         raise HostedVisualError("invalid") from None
+
+
+class HostedSemanticRequest(StrictModel):
+    schema_version: Literal[1]
+    request_id: PIN
+    profile_id: IDENTITY
+    profile_revision: PIN
+    source: Literal["word_problem"]
+    text: Text
+    consent: Literal[True]
+
+def parse_semantic_request(raw):
+    try:
+        value=_json(raw)
+        if type(value.get("schema_version")) is not int or value.get("schema_version")!=1 or value.get("consent") is not True:
+            raise ValueError()
+        result=HostedSemanticRequest.model_validate(value)
+        if not semantic.valid_source(result.text):raise ValueError()
+        return result
+    except Exception:
+        raise HostedVisualError("invalid") from None
+
+def reviewed_semantic(text,value):
+    # Validate shared standalone structure, then independently apply the
+    # pinned exact grammar and full-token grounding; never solve here.
+    from app.assistance.language import LanguageInput,validate_proposal
+    try:
+        value=semantic.validate(text,value)
+        if value["disposition"]!="proposed":return value
+        g,v,d=value["goal"],value["variable"],value["domain"]
+        variables=[v] if v else []
+        domain={"kind":d} if d in {"reals","unspecified"} else (
+            {"kind":"interval","variable":v,"lower":value["lower"],"upper":value["upper"],"lower_closed":value["include_lower"],"upper_closed":value["include_upper"]} if d=="interval" else
+            {"kind":"halfline","variable":v,"bound":value["lower"] if d=="above" else value["upper"],"side":"lower" if d=="above" else "upper","closed":value["include_lower"] if d=="above" else value["include_upper"]})
+        intents={"solve":"solving","solve_and_graph":"solving","simplify":"simplifying","evaluate":"evaluating","differentiate":"differentiating","critical_points":"analyzing","create_graph":"visualizing"}
+        spans=[{"start":text.index(q),"end":text.index(q)+len(q),"text":q,"role":"relation"} for q in value["evidence"]]
+        candidate={"intent":intents[g],"reading":{"operation":g,"expressions":[value["formula"]],"variables":variables,"domain":domain,"assumptions":[],"units":[],"evaluation_point":{"variable":v,"value":value["point"]} if value["point"] else None,"uncertain_spans":[]},"source_spans":spans,"missing_details":[],"suggested_visuals":["graph_2d"] if g in {"solve_and_graph","create_graph"} else ["none"]}
+        validate_proposal(json.dumps({"schema_version":1,"disposition":"proposed","candidates":[candidate],"missing_details":[]}).encode(),LanguageInput(problem=text,approved_assumptions=[]))
+        return value
+    except Exception:
+        return semantic.refusal("clarification","unrepresented_constraint")
 
 
 def validate_crop(encoded):
@@ -270,7 +314,8 @@ class HostedVisualRuntime:
     def recognize(self,access,payload,current,cancelled):
         profile=next((p for p in self.config.profiles if p.id==payload.profile_id and self.revisions[p.id]==payload.profile_revision and payload.source in p.sources),None)
         if profile is None or not current():raise HostedVisualError("invalid")
-        validate_crop(payload.image_base64)
+        is_text=isinstance(payload,HostedSemanticRequest)
+        if not is_text:validate_crop(payload.image_base64)
         key=self.admission.admit(access,payload.request_id)
         try:
             if not current():raise HostedVisualError("cancelled")
@@ -280,13 +325,20 @@ class HostedVisualRuntime:
             if not isinstance(credential,str) or not 1<=len(credential)<=4096 or not credential.isascii() or any(ord(c)<=32 or ord(c)>=127 for c in credential):
                 raise HostedVisualError("credential")
             identity=profile.declaration.identity
-            body={"schema_version":1,"model_id":identity.model_id,"revision":identity.revision,
-                  "source":payload.source,"image_base64":payload.image_base64,
-                  "task":"transcribe_one_mathematical_reading_no_solve"}
+            body={"schema_version":1,"model_id":identity.model_id,"revision":identity.revision,"source":payload.source}
+            if is_text:
+                body.update(text=payload.text,task="extract_single_math_problem_no_solve")
+            else:
+                body.update(image_base64=payload.image_base64,task="transcribe_one_mathematical_reading_no_solve")
             result=self.transport.post(profile,body,credential,current,cancelled)
             if not current():raise HostedVisualError("cancelled")
+            if is_text:
+                if type(result) is not dict or set(result)!={"schema_version","model_id","revision","proposal"} or type(result["schema_version"]) is not int or result["schema_version"]!=1 or result["model_id"]!=identity.model_id or result["revision"]!=identity.revision:raise HostedVisualError()
+                proposal=reviewed_semantic(payload.text,result["proposal"])
+            else:
+                proposal=decode_proposal(result,identity)
             return {"schema_version":1,"request_id":payload.request_id,"profile_id":profile.id,
-                    "profile_revision":payload.profile_revision,"proposal":decode_proposal(result,identity)}
+                    "profile_revision":payload.profile_revision,"proposal":proposal}
         finally:
             self.admission.release(key)
 

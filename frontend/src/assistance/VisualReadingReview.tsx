@@ -4,14 +4,14 @@ import { decodeVisualReading,visualDraftLatex,type VisualReadingProposal } from 
 
 /** A visual reading is unconfirmed source text, never a checked result. The
  * local companion may propose a reading; it is never automatically accepted. */
-export function VisualReadingReview({proposal,onAccept,readerAttempted=null}:{proposal:VisualReadingProposal|null;onAccept:(text:string)=>void;readerAttempted?:'local'|'hosted'|'same_host'|null}){
+export function VisualReadingReview({proposal,onAccept,onAcceptQuestion,readerAttempted=null}:{proposal:VisualReadingProposal|null;onAccept:(text:string)=>void;onAcceptQuestion?:(text:string)=>void;readerAttempted?:'local'|'hosted'|'same_host'|null}){
   let reading:VisualReadingProposal|null=null,invalid=false
   try{if(proposal)reading=decodeVisualReading(proposal)}catch{invalid=true}
   // A changed candidate never retains old text/confirmation. Invalid proposals
   // fall back to an empty manual review, with no trust in their fields.
-  return <VisualReadingInput key={reading?JSON.stringify(reading):invalid?'invalid':'manual'} reading={reading} invalid={invalid} readerAttempted={readerAttempted} onAccept={onAccept}/>
+  return <VisualReadingInput key={reading?JSON.stringify(reading):invalid?'invalid':'manual'} reading={reading} invalid={invalid} readerAttempted={readerAttempted} onAccept={onAccept} onAcceptQuestion={onAcceptQuestion}/>
 }
-function VisualReadingInput({reading,invalid,onAccept,readerAttempted}:{reading:VisualReadingProposal|null;invalid:boolean;onAccept:(text:string)=>void;readerAttempted:'local'|'hosted'|'same_host'|null}){
+function VisualReadingInput({reading,invalid,onAccept,onAcceptQuestion,readerAttempted}:{reading:VisualReadingProposal|null;invalid:boolean;onAccept:(text:string)=>void;onAcceptQuestion?:(text:string)=>void;readerAttempted:'local'|'hosted'|'same_host'|null}){
   const [formula,setFormula]=useState(()=>reading?.disposition==='review_required'?reading.notation:'')
   const [confirmed,setConfirmed]=useState(false)
   const [resolving,setResolving]=useState(()=>reading?.disposition!=='review_required')
@@ -35,6 +35,7 @@ function VisualReadingInput({reading,invalid,onAccept,readerAttempted}:{reading:
     <label className="assist-check"><input type="checkbox" checked={confirmed} disabled={!valid||Boolean(reading?.uncertain.length&&!resolving)} onChange={e=>setConfirmed(e.target.checked)}/>
       I compared the crop and resolved uncertain symbols for one problem.</label>
     <button type="button" className="workspace-inspector-action is-primary" disabled={!valid||!confirmed||Boolean(reading?.uncertain.length&&!resolving)} onClick={()=>{if(valid&&confirmed&&(!reading?.uncertain.length||resolving))onAccept(formula)}}>Use reviewed formula</button>
+    {onAcceptQuestion?<button type="button" className="workspace-inspector-action" disabled={!valid||!confirmed||Boolean(reading?.uncertain.length&&!resolving)} onClick={()=>{if(valid&&confirmed&&(!reading?.uncertain.length||resolving))onAcceptQuestion(formula)}}>Interpret reviewed question</button>:null}
     <p className="workspace-inspector-note">Only the reviewed text goes to the private mathematical checker. You will still confirm its operation and domain before solving or graphing.</p>
   </div>
 }

@@ -20,7 +20,8 @@ import { createGraphRevealIntent,type GraphRevealIntent } from './graphRevealInt
 import AISettingsPanel from './AISettingsPanel.tsx'
 import { initialProviderPreferences,type ProviderPreferences } from './providerPreferences.ts'
 import type { LocalSettingsState } from './LocalCompanionSettings.tsx'
-import type { HostedReader,HostedRecognitionRoute } from './hostedVisual.ts'
+import {interpretHostedProblem,type HostedReader,type HostedRecognitionRoute} from './hostedVisual.ts'
+import SemanticProblemPanel,{type SemanticRoute} from './SemanticProblemPanel.tsx'
 import type { SameHostState } from './SameHostSettings.tsx'
 import './workspace.css'
 
@@ -101,12 +102,14 @@ export default function MathAssistWorkspace(props:Props){
   const {selection,capabilities,api,roomId,sessionGeneration}=props
   const [scope]=useState(createPrivateTabScope)
   const [activeTab,setActiveTab]=useState<'workspace'|'settings'>('workspace')
+  const [semanticText,setSemanticText]=useState<string|null>(null)
   const [providerPreferences,setProviderPreferences]=useState(initialProviderPreferences)
   const [localState,setLocalState]=useState<LocalSettingsState|null>(null)
   const [hostedProfile,setHostedProfile]=useState<HostedReader|null>(null)
   const [sameHostState,setSameHostState]=useState<SameHostState|null>(null)
   const localRef=useRef<LocalSettingsState|null>(null)
-  const changeLocal=(next:LocalSettingsState|null)=>{const previous=localRef.current;localRef.current=next;setLocalState(next);if(previous&&previous.session!==next?.session)void previous.session.disconnect()}
+  const [localEpoch,setLocalEpoch]=useState(0)
+  const changeLocal=(next:LocalSettingsState|null)=>{const previous=localRef.current;localRef.current=next;setLocalState(next);if(previous?.session!==next?.session)setLocalEpoch(i=>i+1);if(previous&&previous.session!==next?.session)void previous.session.disconnect()}
   const changeProvider=(next:ProviderPreferences)=>{if(next.mode!=='local')changeLocal(null);if(next.mode!=='hosted')setHostedProfile(null);if(next.mode!=='same_host')setSameHostState(null);setProviderPreferences(next)}
   const [jobs]=useState(()=>new PrivateWorkspaceJobs(scope,()=>isSessionCurrent(sessionGeneration),workspaceTransport(roomId)))
   const [form,setForm]=useState(()=>initialForm(capabilities,selection.items.length===1?selection.items[0].formula??'':''))
@@ -155,7 +158,7 @@ export default function MathAssistWorkspace(props:Props){
   const localCurrent=()=>!closed.current&&!staleRef.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()
   const markStale=()=>{
     if(staleRef.current)return
-    staleRef.current=true;changeLocal(null);setHostedProfile(null);setSameHostState(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);setStale(true);setForm(f=>({...f,text:''}));setDigests(null)
+    staleRef.current=true;changeLocal(null);setHostedProfile(null);setSameHostState(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);setStale(true);setSemanticText(null);setForm(f=>({...f,text:''}));setDigests(null)
   }
   const staleHandler=useRef(markStale)
   useEffect(()=>{staleHandler.current=markStale})
@@ -202,7 +205,14 @@ export default function MathAssistWorkspace(props:Props){
   const selectedServer=providerPreferences.mode==='same_host'&&sameHostState?.selected?.state==='ready'&&capabilities.same_host_readers?.some(p=>p.id===sameHostState.selected?.id&&p.revision===sameHostState.selected?.revision)?sameHostState.selected:undefined
   const selectedServerReader=selectedHosted??selectedServer
   const hostedRoute:HostedRecognitionRoute|undefined=selectedServerReader&&selectedServerReader.sources.includes(visualFeature==='ink_reading'?'ink':'image')&&providerPreferences.features[visualFeature]==='ask'?{profile:selectedServerReader,roomId,mode:selectedServer?'same_host':'hosted'}:undefined
-  const localRoute=localReady&&providerPreferences.features[visualFeature]==='ask'&&localState?.model?{session:localState.session,model:localState.model}:undefined
+  const localRoute=localReady&&providerPreferences.features[visualFeature]==='ask'&&localState?.model?.vision?{session:localState.session,model:localState.model}:undefined
+  const semanticEnabled=capabilities.word_problem===true&&providerPreferences.features.word_problem==='ask'
+  const semanticRoute:SemanticRoute|null=semanticEnabled&&localReady&&localState?.model?.semantic===true?{
+    key:'device:'+localEpoch+':'+localState.model.digest,label:localState.model.name,destination:'device',interpret:(text,signal)=>localState.session.interpret(localState.model!,text,signal)
+  }:semanticEnabled&&selectedServerReader?.sources.includes('word_problem')?{
+    key:(selectedServer?'server:':'hosted:')+selectedServerReader.revision,label:selectedServerReader.label,destination:selectedServer?'server':'hosted',
+    interpret:(text,signal)=>interpretHostedProblem({profile:selectedServerReader,roomId,mode:selectedServer?'same_host':'hosted'},text,signal)
+  }:null
   const valid=()=>{if(!isSourceCurrent()){markStale();return false}return !staleRef.current&&isSessionCurrent(sessionGeneration)}
   const latestSnapshot=()=>[answer,plot,prepared?.snapshot].filter((s):s is DraftSnapshot=>Boolean(s)).sort((a,b)=>b.input_revision-a.input_revision)[0]
   const rememberRevision=(snapshot:DraftSnapshot,original?:string,edited?:string)=>{
@@ -307,10 +317,11 @@ export default function MathAssistWorkspace(props:Props){
     finally{if(current(g)){reviewSubmitting.current=false;setPhase('idle')}}
   }
   const useTyped=()=>{
-    retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
+    setSemanticText(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null);setForm(initialForm(capabilities));setReviewOpen(false)
     requestAnimationFrame(()=>textarea.current?.focus())
   }
   const startVisual=(mode:'selected'|'local',convert=false)=>{
+    setSemanticText(null)
     if(mode==='selected'&&(!selection.visual||!valid()))return
     if(mode==='local'){detachedRef.current=true;staleRef.current=false;setDetached(true);setStale(false);setDigests(null)}
     retire();setVisualReviewed(false);setInkReading(null);setTidyMode(null);setConversionPending(convert);setForm(initialForm(capabilities));setVisualMode(mode);setReviewOpen(false)
@@ -376,12 +387,13 @@ export default function MathAssistWorkspace(props:Props){
       if(e.key==='Escape'&&!reviewOpen){e.preventDefault();props.onClose()}
     }}>
       <p className="assist-privacy"><Icon name="eyeOff" size={16}/><span><strong>Private to you.</strong> Drafts stay out of the classroom and saved board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''}</span></p>
-      {!visualMode&&!tidyMode&&!reviewOpen&&!stale?<section className="assist-hub" aria-label="AI tools navigation">
+      {!visualMode&&!tidyMode&&!reviewOpen&&!stale&&semanticText===null?<section className="assist-hub" aria-label="AI tools navigation">
         {!busy?<div className="assist-hub-actions">
           <p className="assist-hub-group-label">Solve &amp; create</p>
           <button ref={hubFocus} type="button" className="assist-hub-tool" onClick={()=>goTo(textarea.current??reviewFocus.current??typedAlternative.current??visualSection.current)}>
             <Icon name="graph" size={19}/><span>{capabilities.checked&&capabilities.plot?'Solve & graph tools':capabilities.checked?'Solve & check tools':'Graph tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
           </button>
+          {capabilities.word_problem?<button type="button" className="assist-hub-tool" onClick={()=>{if(valid()){const text=detached||visualReviewed||!selection.items.length&&!selection.visual?form.text:'';retire();setSemanticText(text)}}}><Icon name="info" size={16}/><span>Interpret word problem</span><Icon name="chevronDown" className="assist-hub-chevron"/></button>:null}
           {props.practiceAvailable?<button type="button" className="assist-hub-tool" onClick={beginPractice}>
             <Icon name="practiceStudy" size={16}/><span>Practice questions</span><Icon name="chevronDown" className="assist-hub-chevron"/>
           </button>:null}
@@ -391,13 +403,15 @@ export default function MathAssistWorkspace(props:Props){
         </div>:null}
         <div className="assist-availability">
           <p className="assist-hub-status"><Icon name="info" size={16}/><strong>{localReady?'Local reader selected.':selectedHosted?'Approved hosted reader selected.':selectedServer?'Server-local reader selected.':'Automatic reading not connected.'}</strong></p>
-          <p className="assist-hub-status">{localReady?'Use a reviewed crop for local image or ink reading. Math tools still verify independently.':selectedHosted?'Hosted reading requires separate approval to transfer the displayed crop. Math tools verify independently.':selectedServer?'Server-local reading requires separate crop transfer approval.':'Math tools work without a model. Read images and handwriting manually; enter word problems as formulas.'}</p>
+          <p className="assist-hub-status">{semanticRoute?'Interpret reviewed question text only with explicit consent. Exact maths still verifies independently.':localReady&&localState?.model?.vision?'Use a reviewed crop for local image or ink reading. Math tools still verify independently.':localReady?'Text model selected; enable word problem interpretation in AI settings.':selectedHosted?'Hosted reading requires separate approval to transfer supported text or a displayed crop. Math tools verify independently.':selectedServer?'Server-local reading requires separate approval for supported text or crop.':'Math tools work without a model. Read images and handwriting manually; enter word problems as formulas.'}</p>
           {capabilities.provider?<p className="assist-hub-status" aria-label="Provider configuration">{capabilities.provider.configuration==='invalid'?'Operator configuration needs review. No model is connected.':`Provider declarations: ${capabilities.provider.declared_modes.length?capabilities.provider.declared_modes.map(mode=>mode==='hosted'?'Hosted':'Local').join(' / '):'none'}. Operator preference: ${capabilities.provider.operator_mode==='disabled'?'disabled':capabilities.provider.operator_mode}. No hosted/server model is connected.`}</p>:null}
         </div>
         {hubNotice?<p role="status" className="workspace-inspector-note">{hubNotice}</p>:null}
       </section>:null}
       {stale?<div role="alert" className="assist-note"><strong>Source changed</strong><p>The selection was changed, edited or removed. Reselect it on the board and open AI tools again, or start with new typed input.</p><button className="workspace-inspector-action" onClick={useTyped}>Start with typed input</button><button className="workspace-inspector-action" onClick={props.onClose}>Close and reselect</button></div>:<>
-        {tidyMode&&selection.visual?.kind==='ink'?<Suspense fallback={<p role="status">Opening private ink review…</p>}>
+        {semanticText!==null?<SemanticProblemPanel initialText={semanticText} route={semanticRoute} capabilities={capabilities} isCurrent={localCurrent}
+          onAccept={next=>{if(valid()){retire();setSemanticText(null);detachedRef.current=true;setDetached(true);setDigests(null);setForm(next);requestAnimationFrame(()=>textarea.current?.focus())}}}
+          onClose={()=>setSemanticText(null)} onSettings={()=>setActiveTab('settings')}/>:tidyMode&&selection.visual?.kind==='ink'?<Suspense fallback={<p role="status">Opening private ink review…</p>}>
           {tidyMode==='smooth'?<TidyPanel mode="smooth" roomId={roomId} scope={scope} api={api} selection={selection.visual} sessionGeneration={sessionGeneration}
             isCurrent={()=>!closed.current&&!staleRef.current&&isSourceCurrent()} inkBoardSettled={props.inkBoardSettled} inkBoardRevision={props.inkBoardRevision} forgetInkIntent={props.forgetInkIntent} track={props.trackPlacement} onClose={()=>setTidyMode(null)}/>
           :inkReading?<TidyPanel mode="copy" reviewedText={inkReading} roomId={roomId} scope={scope} api={api} selection={selection.visual} sessionGeneration={sessionGeneration}
@@ -406,7 +420,7 @@ export default function MathAssistWorkspace(props:Props){
           {conversionPending?<p className="workspace-inspector-note">Review the selected ink first. You will then explicitly confirm a separate editable copy; your original strokes remain.</p>:null}
           <VisualEditor key={visualMode} roomId={roomId} scope={scope} api={api}
           source={visualMode==='selected'?selection.visual??null:null} isCurrent={()=>!closed.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()}
-          localRoute={localRoute} hostedRoute={hostedRoute} onAccept={acceptVisual} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
+          localRoute={localRoute} hostedRoute={hostedRoute} onAccept={acceptVisual} onAcceptQuestion={capabilities.word_problem&&!conversionPending?text=>{if(valid()){acceptVisual(text);setSemanticText(text)}}:undefined} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
         {(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source assist-visual-source" aria-label="Private image or ink sources">
           {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
           {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
@@ -436,7 +450,7 @@ export default function MathAssistWorkspace(props:Props){
             {correction.original.operation!==form.operation||correction.original.variables!==form.variables?<p className="workspace-inspector-note">Original: {operationLabels[correction.original.operation]} · {correction.original.variables||'No variables'}; edited: {operationLabels[form.operation]} · {form.variables||'No variables'}</p>:null}
           </>:null}
           <label>Private formula<textarea ref={textarea} value={form.text} onChange={e=>patch({text:e.target.value})} maxLength={2000} rows={3} placeholder="e.g. x^2 - 5*x + 6 = 0" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"/></label>
-          <p className="workspace-inspector-note">Use explicit equations and real-domain notation. Natural-language interpretation is not available until a provider is configured; write or correct the formula yourself.</p>
+          <p className="workspace-inspector-note">Use explicit equations and real-domain notation. {capabilities.word_problem?'For prose use Interpret word problem in the tools above; review the proposed reading before checking.':'Natural-language interpretation is not available until a provider is configured; write or correct the formula yourself.'}</p>
           <label>Operation<select aria-label="Operation" value={form.operation} onChange={e=>patch({operation:e.target.value as WorkspaceOperation})}>
             {availableOperations(capabilities).map(o=><option key={o} value={o}>{operationLabels[o]}</option>)}
           </select></label>

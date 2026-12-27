@@ -111,6 +111,7 @@ export interface PrivateCapabilities {
   checked:boolean
   plot:boolean
   language:false
+  word_problem?:true
   provider?:ProviderDeclarationStatus
   recheck?:true
   place?:true
@@ -125,9 +126,9 @@ export async function privateCapabilities(roomId:string,signal?:AbortSignal):Pro
   const value=await apiRequest<unknown>(privateAssistancePath(roomId,'capabilities'),{method:'GET',cache:'no-store',signal})
   if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Private assistance unavailable.')
   const v=value as Record<string,unknown>
-  if(Object.keys(v).some(k=>!['checked','exact','language','plot','schema_version','recheck','place','image','ink','tidy','provider','local_companion','hosted_readers','same_host_readers'].includes(k))||v.schema_version!==1||
+  if(Object.keys(v).some(k=>!['checked','exact','language','plot','schema_version','recheck','place','image','ink','tidy','provider','local_companion','hosted_readers','same_host_readers','word_problem'].includes(k))||v.schema_version!==1||
     typeof v.exact!=='boolean'||typeof v.checked!=='boolean'||typeof v.plot!=='boolean'||v.language!==false||Object.hasOwn(v,'provider')&&!isProviderDeclarationStatus(v.provider)||
-    !v.exact&&(v.checked||v.plot||v.recheck||v.place||v.image||v.ink||v.tidy||v.local_companion||v.hosted_readers||v.same_host_readers)||Object.hasOwn(v,'recheck')&&v.recheck!==true||Object.hasOwn(v,'place')&&v.place!==true||Object.hasOwn(v,'image')&&v.image!==true||Object.hasOwn(v,'ink')&&v.ink!==true||Object.hasOwn(v,'tidy')&&(v.tidy!==true||v.ink!==true||v.place!==true)||Object.hasOwn(v,'local_companion')&&(v.local_companion!==true||!(v.image===true||v.ink===true)))throw new Error('Private assistance unavailable.')
+    !v.exact&&(v.checked||v.plot||v.recheck||v.place||v.image||v.ink||v.tidy||v.local_companion||v.word_problem||v.hosted_readers||v.same_host_readers)||Object.hasOwn(v,'recheck')&&v.recheck!==true||Object.hasOwn(v,'place')&&v.place!==true||Object.hasOwn(v,'image')&&v.image!==true||Object.hasOwn(v,'ink')&&v.ink!==true||Object.hasOwn(v,'tidy')&&(v.tidy!==true||v.ink!==true||v.place!==true)||Object.hasOwn(v,'word_problem')&&v.word_problem!==true||Object.hasOwn(v,'local_companion')&&(v.local_companion!==true||!(v.image===true||v.ink===true||v.word_problem===true)))throw new Error('Private assistance unavailable.')
   if(Object.hasOwn(v,'hosted_readers')){const readers=decodeHostedReaders(v.hosted_readers);if(readers.some(r=>r.sources.some(s=>v[s]!==true)))throw new Error('Private assistance unavailable.')}
   if(Object.hasOwn(v,'same_host_readers')){const readers=decodeSameHostReaders(v.same_host_readers);if(readers.some(r=>r.sources.some(s=>v[s]!==true)))throw new Error('Private assistance unavailable.')}
   return v as unknown as PrivateCapabilities
