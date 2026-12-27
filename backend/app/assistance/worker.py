@@ -51,6 +51,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_finite":
+            if set(payload)!={"action","finite"}:return 2
+            from app.assistance.finite_math import parse_task,solve_finite,FiniteMathError
+            try:
+                result={"status":"checked","checked":solve_finite(parse_task(payload["finite"]))}
+            except FiniteMathError:
+                result={"status":"unsupported","reason":"unsupported_finite_math"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         required={"text","operation","variables","domain","plot_cap","plot_literal"}
         if type(payload) is not dict or not required<=set(payload)<=required|{"action","units","evaluation_point","choice"}:
             return 2
