@@ -16,7 +16,7 @@ MANIFEST=ROOT/'backend/app/assistance/practice_sections.json'
 
 def test_manifest_exact_reviewed_revision_and_frontend_projection():
     raw=MANIFEST.read_bytes();data=json.loads(raw);sections=load_sections()
-    assert len(sections)==3 and sha256(raw).hexdigest()==REVISION
+    assert len(sections)==6 and sha256(raw).hexdigest()==REVISION
     # Byte-for-byte generated client public metadata must match server source.
     ts='// Generated from backend/app/assistance/practice_sections.json; verify with backend corpus tests.\nexport const practiceSections='+json.dumps(data['sections'],ensure_ascii=False,indent=2)+' as const\nexport const practiceSectionRevision='+json.dumps(REVISION)+'\nexport type PracticeSection=typeof practiceSections[number]\nexport const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)\n'
     assert (ROOT/'frontend/src/assistance/practiceSections.ts').read_text()==ts
@@ -44,6 +44,16 @@ def test_source_original_deterministic_sets_real_independent_answers(id,tier,see
                 d=b*b-4*a*c;classes.append((d>0)-(d<0))
                 assert not (a==1 and b==-2)
                 assert sig not in [fingerprint(Candidate('solve',(source,))) for source in ('x^2-2*x=0','x^2-2*x+1=0','x^2-2*x+2=0')]
+            if section.recipe=='composite_chain':
+                _,outer,inner=_facts(item.expressions[0],'differentiate')
+                assert outer==('sin','cos','exp')[index%3] and len(inner)>=3 and inner[1] and inner[-1]
+            if section.recipe in ('linear_transposition','linear_fraction_clearing'):
+                _,poly,lhs,rhs=_facts(item.expressions[0],'solve')
+                root=-poly[0]/poly[1]
+                if section.recipe=='linear_fraction_clearing':
+                    assert root.denominator>1 and lhs[1].denominator>1 and rhs[1].denominator>1
+                else:
+                    assert root.denominator==1 and root>=13
             if section.recipe=='positive_integer_powers':
                 p=_facts(item.expressions[0],'differentiate')[1]
                 assert 7<=len(p)-1<=24 and len(p)-1!=13 and abs(p[-1])>=2

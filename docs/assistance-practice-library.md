@@ -185,3 +185,40 @@ exceptions. Final default-off compiled toolbar passed without any private
 requests. Integrated all-assistance backend 483 passed, 1 skipped, 2 existing
 deprecation warnings; all assistance/frontend toolbar 209/209 across 24
 suites. No weakened verification limits or test expectation for math.
+
+## Source expansion: all nine original generator mappings
+
+The initial 3-section corpus is extended to 6 sections from three historical
+works. The three additional exact sections are:
+- Thompson, same 1914 edition, Chapter IX p. 67, composition/chain rule.
+  Challenge candidates now rotate sine, cosine and exponential outer
+  functions and use genuinely composite inner polynomials with two
+  nonconstant terms. Original expressions, not the book's exercises.
+- [G. A. Wentworth, The First Steps in Algebra](https://www.gutenberg.org/files/36670/36670-pdf.pdf#page=33),
+  exact 1904 Ginn & Company printing (1894 copyright), author 1835–1906,
+  Chapter II §§49–54 pp. 25–28. Easy/Standard source-guided original
+  transposition exercises with positive integer roots (one step or
+  variables on both sides).
+- Same Wentworth printing [Chapter X §139 pp. 136–137](https://www.gutenberg.org/files/36670/36670-pdf.pdf#page=144),
+  Challenge fractional linear equations. Both variable coefficients are
+  noninteger rational numbers with constant denominators; designed
+  noninteger rational solutions and independent exact verification.
+  No arbitrary variable denominator or unverified domain extension.
+
+[Project Gutenberg #36670](https://www.gutenberg.org/ebooks/36670) identifies
+the underlying work as public domain in the USA, author death 1906; the exact
+title/copyright pages confirm 1904 printing/1894 original copyright.
+No additional protected book content, full archive, model or network
+service was accessed. The tiny curated manifest revision is 5414 bytes:
+SHA-256 1ca1a223dc7f89c6057293855d50e8dadd6be72377e9891d3100ecc7412ba05b.
+Source search supports multiword and singular/plural terms without remote data.
+
+Verification: backend S11+source 92/92, frontend 3 focused suites 16/16,
+TypeScript and lint. First compiled browser run passed old paths and new chain
+case then failed to find plural query "linear fractions"; fixed local source
+search alias from plural to recognized singular, exact fresh compiled
+S11 35/35 including real source-specific checked chain-rule and fractional
+linear sets plus unchanged saved/room state. This is coverage for all nine
+original deterministic generator family/tier combinations, not all topics or
+math branches. No integral or matrix/system support is inferred from the
+existing exact one-variable solver.

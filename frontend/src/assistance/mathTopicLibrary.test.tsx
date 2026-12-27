@@ -36,6 +36,8 @@ describe('reference bibliography and verified original-topic mapping',()=>{
     expect(html).toContain('metadata only')
     expect(html).toContain('Generate from reviewed textbook sections')
     expect(html).toContain('First Course in the Theory of Equations')
+    expect(html).toContain('The First Steps in Algebra')
+    expect(html).toContain('Chain rule for composite functions')
     expect(html).toContain('Rights evidence')
     expect(html).toContain('Reference only')
     expect(html).toContain('generation not implemented')

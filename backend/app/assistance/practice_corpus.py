@@ -14,17 +14,21 @@ from pathlib import Path
 from random import Random
 from types import MappingProxyType
 from math import isqrt
+from fractions import Fraction as F
 
 from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly
 
 # Pin the entire reviewed manifest, not just user-asserted license fields.
-REVISION = "a2bc978885ec3c9a58eb1c606e0ceca1de98d40ef60eaeba25fc93e5506b58f9"
+REVISION = "1ca1a223dc7f89c6057293855d50e8dadd6be72377e9891d3100ecc7412ba05b"
 MAX_CORPUS_BYTES = 12 * 1024
 MAX_SECTIONS = 8
 FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
 RECIPES = {
     'positive_integer_powers': ('derivative', ('Easy',), 'd(x^n)/dx = n*x^(n-1)'),
     'polynomial_sums': ('derivative', ('Standard',), 'd(u+v)/dx = du/dx + dv/dx'),
+    'composite_chain': ('derivative', ('Challenge',), 'dy/dx = (dy/du)*(du/dx)'),
+    'linear_transposition': ('linear', ('Easy','Standard'), 'ax+c = bx+d => (a-b)x = d-c'),
+    'linear_fraction_clearing': ('linear', ('Challenge',), 'A = B => m*A = m*B, m != 0'),
     'quadratic_root_classes': ('quadratic', ('Easy','Standard','Challenge'), '(2ax+b)^2 = Δ; Δ = b^2-4ac'),
 }
 
@@ -118,6 +122,35 @@ def corpus_candidate(section, tier, seed, index, revision, attempt):
         values = [0]*(n+1); values[n]=pick(-9,9,(0,));values[m]=pick(-9,9,(0,))
         values[0]=pick(-12,12,(0,))
         return Candidate('differentiate',(_poly(values),))
+    if section.recipe == 'composite_chain':
+        # A varied outer-function rotation and genuinely composite inner
+        # polynomial (two nonconstant terms), not the generic monomial recipe.
+        n=pick(2,4);a=pick(-8,8,(0,1,-1));b=pick(-9,9,(0,1,-1));c=pick(-12,12,(0,))
+        values=[0]*(n+1);values[n]=a;values[1]=b;values[0]=c
+        outer=('sin','cos','exp')[index%3]
+        return Candidate('differentiate',(outer+'('+_poly(values)+')',))
+    if section.recipe == 'linear_transposition':
+        # Positive roots preserve the historical beginner chapter's scope,
+        # with original larger values than the quoted worked examples.
+        roots=list(range(13,45))
+        Random(int.from_bytes(sha256(base.encode()).digest(),'big')).shuffle(roots)
+        root=roots[(index+revision*11+attempt*7)%len(roots)]
+        if tier=='Easy':
+            if index%2==0:
+                c=pick(-20,20,(0,))
+                return Candidate('solve',(_poly((c,1))+'='+str(root+c),))
+            a=pick(2,9)
+            return Candidate('solve',(_poly((0,a))+'='+str(a*root),))
+        a=pick(2,12);b=pick(2,12,(a,));c=pick(-15,15,(0,));d=c+(a-b)*root
+        return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
+    if section.recipe == 'linear_fraction_clearing':
+        # Constant (never variable) denominators. Exact noninteger roots and
+        # distinct noninteger coefficients on both sides, making the actual
+        # denominator-clearing skill compulsory before transposition.
+        denominator=r.choice((5,7,11));root=F(pick(13,55,tuple(n for n in range(13,56) if n%denominator==0)),denominator)
+        a=F(pick(2,9,(5,)),5);b=F(pick(-9,-2,(-7,)),7)
+        c=F(pick(-11,11,(0,)),3);d=c+(a-b)*root
+        return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
     # The original section proves factor form and all discriminant classes.
     # Design fresh expressions; exclude its worked x^2-2x+c example family.
     if tier == 'Easy':

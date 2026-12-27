@@ -61,8 +61,69 @@ export const practiceSections=[
     ],
     "recipe": "quadratic_root_classes",
     "content_sha256": "a1491825ef1e9badbe847c6fd1f5dddeac6cf61fae2caecd90de46faaf393b88"
+  },
+  {
+    "id": "thompson-1914-chain",
+    "title": "Calculus Made Easy",
+    "author": "Silvanus P. Thompson (1851–1916)",
+    "edition": "Second edition, enlarged (1914)",
+    "section": "Chapter IX, Introducing a Useful Dodge, p. 67",
+    "source_url": "https://www.gutenberg.org/files/33283/33283-src/33283-src.htm",
+    "rights_url": "https://www.gutenberg.org/ebooks/33283",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-27",
+    "excerpt": "sines, and cosines, and exponentials",
+    "rule": "dy/dx = (dy/du)*(du/dx)",
+    "concept": "Chain rule for composite functions",
+    "family": "derivative",
+    "tiers": [
+      "Challenge"
+    ],
+    "recipe": "composite_chain",
+    "content_sha256": "27eac5ced125ac6b0d9e1e4f70f6c21c5d33ef48b18fb0da3cd4d89fa9ffb6bd"
+  },
+  {
+    "id": "wentworth-1904-linear",
+    "title": "The First Steps in Algebra",
+    "author": "G. A. Wentworth (1835–1906)",
+    "edition": "Ginn & Company, 1904 printing (1894 copyright)",
+    "rights_url": "https://www.gutenberg.org/ebooks/36670",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-27",
+    "family": "linear",
+    "section": "Chapter II, Simple Equations, §§49–54, pp. 25–28",
+    "source_url": "https://www.gutenberg.org/files/36670/36670-pdf.pdf#page=33",
+    "excerpt": "provided its sign is changed",
+    "rule": "ax+c = bx+d => (a-b)x = d-c",
+    "concept": "Linear equations and transposition",
+    "tiers": [
+      "Easy",
+      "Standard"
+    ],
+    "recipe": "linear_transposition",
+    "content_sha256": "9442e835deb6ea17a48091d394f3833b39501e08c7e637d94c35a181cfeb0d6c"
+  },
+  {
+    "id": "wentworth-1904-fractions",
+    "title": "The First Steps in Algebra",
+    "author": "G. A. Wentworth (1835–1906)",
+    "edition": "Ginn & Company, 1904 printing (1894 copyright)",
+    "rights_url": "https://www.gutenberg.org/ebooks/36670",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-27",
+    "family": "linear",
+    "section": "Chapter X, Fractional Equations, §139, pp. 136–137",
+    "source_url": "https://www.gutenberg.org/files/36670/36670-pdf.pdf#page=144",
+    "excerpt": "Multiply each term by the L. C. M. of the denominators.",
+    "rule": "A = B => m*A = m*B, m != 0",
+    "concept": "Linear equations with fractional coefficients",
+    "tiers": [
+      "Challenge"
+    ],
+    "recipe": "linear_fraction_clearing",
+    "content_sha256": "c47decf1966aa9ef402c3fa68813cee5154a02cfe3439448f77e146709fa0a86"
   }
 ] as const
-export const practiceSectionRevision="a2bc978885ec3c9a58eb1c606e0ceca1de98d40ef60eaeba25fc93e5506b58f9"
+export const practiceSectionRevision="1ca1a223dc7f89c6057293855d50e8dadd6be72377e9891d3100ecc7412ba05b"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)
