@@ -45,3 +45,9 @@
 .practice-source-selected{display:flex;align-items:flex-start;justify-content:space-between;gap:.65rem;flex-wrap:wrap;border:1px solid var(--border);border-radius:var(--radius-md);padding:.65rem .8rem;font-size:var(--text-sm);min-width:0}
 .practice-source-selected p{margin:.25rem 0;overflow-wrap:anywhere}.practice-source-selected small{display:block;color:var(--text-muted)}
 .practice-source-selected a{flex:none;min-height:44px;display:inline-flex;align-items:flex-start;padding-block:2px;color:var(--accent-text);text-decoration:underline;text-underline-offset:2px}
+
+.practice-system-editor{display:grid;gap:8px;min-width:0}
+.practice-system-editor>p{margin:0}
+.practice-system-grid{display:grid;gap:6px;min-width:0;align-items:center}
+.practice-system-grid strong{text-align:center;color:var(--text-muted);font-size:var(--text-sm)}
+.practice-system-grid input{min-height:44px;text-align:center;font-variant-numeric:tabular-nums}

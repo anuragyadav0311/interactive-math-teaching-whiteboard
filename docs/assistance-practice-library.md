@@ -303,3 +303,18 @@ old flows, real source-guided actual critical classes, teacher no-stationary
 key, student question-only preview and unchanged board/closed classroom.
 Actual screenshot in the synthetic evidence directory. No automatic
 recognition, matrix/integral solver, provider activation or deployment.
+
+### Structured linear-system expansion (now implemented)
+
+The earlier proposal above is superseded for the specific bounded 2×2/3×3
+rational-system scope. The initial separate exact typed verifier and independent
+rank/solution-family/contradiction certificates are implemented, isolated and
+tested (see `assistance-linear-systems.md`). Source-guided original practice
+from the historical Wentworth elimination section now has three independently
+checked tiers. Eight reviewed sections, 15 source-tier mappings, five verified
+families and 26 catalog topics across five branches are the current bounded
+scope. The UI distinguishes verified linear systems from still-reference-only
+standalone matrix operations and broader linear algebra. Targeted backend
+152/152, integrated frontend 214/214, actual compiled browser 50/50, including
+private teacher proof, source provenance, student questions-only and narrow
+layout. Full mathematics coverage and automatic OCR remain incomplete.

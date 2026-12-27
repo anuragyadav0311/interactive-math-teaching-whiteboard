@@ -6,11 +6,12 @@ import PracticeTopicBrowser from './PracticeTopicBrowser.tsx'
 describe('reference bibliography and verified original-topic mapping',()=>{
   it('covers each implemented family and difficulty exactly once, leaving other topics unavailable',()=>{
     const ready=mathTopics.filter(topic=>topic.generator)
-    expect(ready).toHaveLength(12)
+    expect(ready).toHaveLength(15)
     expect(new Set(ready.map(topic=>topic.generator!.family+':'+topic.generator!.tier))).toEqual(new Set(families.flatMap(family=>tiers.map(tier=>family+':'+tier))))
     for(const topic of mathTopics)expect(generationPlan(topic.id)).toEqual(topic.generator)
     expect(generationPlan('calculus-integrals')).toBeNull()
-    expect(generationPlan('linear-algebra-systems')).toBeNull()
+    expect(generationPlan('linear-algebra-systems')).toEqual({family:'system',tier:'Easy'})
+    expect(generationPlan('linear-algebra-matrices')).toBeNull()
     expect(generationPlan('critical-challenge')).toEqual({family:'critical',tier:'Challenge'})
     expect(generationPlan('unlisted')).toBeNull()
     expect(generationPlan('__proto__')).toBeNull()
@@ -39,6 +40,7 @@ describe('reference bibliography and verified original-topic mapping',()=>{
     expect(html).toContain('Generate from reviewed textbook sections')
     expect(html).toContain('First Course in the Theory of Equations')
     expect(html).toContain('The First Steps in Algebra')
+    expect(html).toContain('Simultaneous linear systems and elimination')
     expect(html).toContain('Chain rule for composite functions')
     expect(html).toContain('Rights evidence')
     expect(html).toContain('Reference only')

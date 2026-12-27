@@ -5,6 +5,7 @@ import json
 from hashlib import sha256
 from fractions import Fraction
 import pytest
+from app.assistance.linear_systems import solve_system,verify_system_result
 from app.assistance.practice_corpus import load_sections, validate_manifest, corpus_candidate, select_section, REVISION
 from app.assistance.practice import candidate, eligible, fingerprint, Candidate, _facts
 from test_assistance_s11 import start, action, wait, checked
@@ -16,7 +17,7 @@ MANIFEST=ROOT/'backend/app/assistance/practice_sections.json'
 
 def test_manifest_exact_reviewed_revision_and_frontend_projection():
     raw=MANIFEST.read_bytes();data=json.loads(raw);sections=load_sections()
-    assert len(sections)==7 and sha256(raw).hexdigest()==REVISION
+    assert len(sections)==8 and sha256(raw).hexdigest()==REVISION
     # Byte-for-byte generated client public metadata must match server source.
     ts='// Generated from backend/app/assistance/practice_sections.json; verify with backend corpus tests.\nexport const practiceSections='+json.dumps(data['sections'],ensure_ascii=False,indent=2)+' as const\nexport const practiceSectionRevision='+json.dumps(REVISION)+'\nexport type PracticeSection=typeof practiceSections[number]\nexport const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)\n'
     assert (ROOT/'frontend/src/assistance/practiceSections.ts').read_text()==ts
@@ -37,7 +38,12 @@ def test_source_original_deterministic_sets_real_independent_answers(id,tier,see
             sig=fingerprint(item)
             if set(sig)&used:continue
             assert eligible(item,section.family,tier)
-            assert all(checked(expr,item.operation)['status']=='checked' for expr in item.expressions)
+            if item.system is not None:
+                proof=solve_system(item.system)
+                assert verify_system_result(item.system,proof)==proof
+                classes.append(proof['classification'])
+            else:
+                assert item.expressions and all(checked(expr,item.operation)['status']=='checked' for expr in item.expressions)
             different+=item!=candidate(section.family,tier,seed,index,0,attempt)
             if section.family=='quadratic':
                 c,b,a=_facts(item.expressions[0],'solve')[1]
@@ -61,6 +67,7 @@ def test_source_original_deterministic_sets_real_independent_answers(id,tier,see
         else:pytest.fail('Ten unique independently checked questions not generated.')
     assert len(used)==10 and different>=8
     if section.family=='quadratic' and tier=='Challenge':assert set(classes)=={-1,0,1} and classes==[1,0,-1,1,0,-1,1,0,-1,1]
+    if section.family=='system':assert classes==['unique' if tier!='Challenge' else ('unique','underdetermined','inconsistent')[index%3] for index in range(10)]
 
 def test_power_rule_regeneration_can_escape_all_original_ten_powers():
     # Initial contiguous ten powers intentionally stress retry diversity.

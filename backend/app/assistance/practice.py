@@ -12,8 +12,9 @@ from random import Random
 
 from app.assistance.exact import ExactInputError, prepare_exact
 from app.assistance.rational import FamilyError, Oracle, ONE, ZERO, real_roots
+from app.assistance.linear_systems import System, parse_system, rank_minors, determinant, reduce_with_transform, SystemError
 
-FAMILIES=('linear','quadratic','derivative','critical')
+FAMILIES=('linear','quadratic','derivative','critical','system')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -27,6 +28,7 @@ class Candidate:
     # Finite parameter values only, not an unrestricted symbolic inequality.
     parameter: tuple[int,...]=()
     parameter_base: tuple[int,int]=()
+    system: System|None=None
 
 
 def _n(value):
@@ -54,6 +56,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='system':return system_candidate(r,tier,index)
     if family=='linear':
         root=F(pick(-30,30)) if tier!='Challenge' else F(pick(-34,34),pick(2,7))
         if tier=='Easy':
@@ -88,6 +91,49 @@ def candidate(family,tier,seed,index,revision,attempt):
         return Candidate('differentiate',(_poly(values),))
     n=pick(1,4);a=pick(-8,8,(0,-1,1) if n==1 else (0,));b=pick(-10,10);inner=_poly((b,)+(0,)*(n-1)+(a,))
     return Candidate('differentiate',(r.choice(('sin','cos','exp'))+'('+inner+')',))
+
+
+def system_candidate(r,tier,index,*,source=False):
+    """Original elimination exercises. Construction never supplies a trusted key.
+
+    The reviewed source teaches simultaneous first-degree equations; the
+    3x3 variant is InkPlot's original extension of the elimination concept.
+    Rank/solution classification is independently proved later.
+    """
+    n=2 if tier=='Easy' else 3 if tier=='Standard' else 2+(index%2)
+    kind='unique' if tier!='Challenge' else ('unique','underdetermined','inconsistent')[index%3]
+    target_rank=n if kind=='unique' else n-1
+    rows=[];span=4 if tier=='Challenge' else 6
+    for i in range(target_rank):
+        for _ in range(16):
+            row=tuple(F(r.randint(-span,span)) for _ in range(n))
+            if rank_minors((*rows,row))==i+1:
+                rows.append(row);break
+        else:
+            # Bounded deterministic fallback; no unbounded search.
+            rows=[tuple(F(r.choice((-3,-2,2,3)) if j==k else r.randint(-4,4) if j>k else 0) for j in range(n)) for k in range(i+1)]
+    if kind!='unique':
+        weights=[F(r.choice((-2,-1,1,2))) for _ in rows]
+        rows.append(tuple(sum((w*row[j] for w,row in zip(weights,rows,strict=True)),F(0)) for j in range(n)))
+    locations=list(range(-5,6)) if tier=='Challenge' else list(range(-12,13)) if source else list(range(-8,9))
+    x=[F(r.choice(locations)) for _ in range(n)]
+    if source and tuple(x) in ((F(6),F(4)),(F(7),F(5)),(F(12),F(3))):
+        x[0]+=1
+    if tier!='Easy':
+        numerator=r.choice(tuple(k for k in range(-7,8) if k%2))
+        x[0]=F(numerator,2)
+        for j in range(1,n):
+            if r.randrange(2):x[j]=F(r.randint(-7,7),r.choice((2,3)))
+    b=[sum((a*v for a,v in zip(row,x,strict=True)),F(0)) for row in rows]
+    if kind=='inconsistent':b[-1]+=F(r.choice((-3,-2,-1,1,2,3)))
+    if tier=='Challenge':
+        # Genuine rational coefficients; scaling a whole equation preserves
+        # the designed rank/solution type, and bounds are rechecked by parser.
+        scales=[F(1,r.choice((2,3))) for _ in rows]
+        rows=[tuple(s*a for a in row) for s,row in zip(scales,rows,strict=True)]
+        b=[s*v for s,v in zip(scales,b,strict=True)]
+    system=parse_system(System(tuple(rows),tuple(b)).wire())
+    return Candidate('solve_system',(),mode='system',system=system)
 
 
 def critical_candidate(r,tier,index,*,source=False):
@@ -149,6 +195,11 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='solve_system':
+        if item.system is None or item.expressions:raise FamilyError('unsupported_family')
+        rref,_=reduce_with_transform(item.system)
+        return (('linear_system',item.system.size,rref),)
+    if item.system is not None:raise FamilyError('unsupported_family')
     out=[]
     for expression in item.expressions:
         facts=_facts(expression,item.operation);o=Oracle()
@@ -170,7 +221,19 @@ def fingerprint(item):
 def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
-        if family not in FAMILIES or tier not in TIERS or len(item.expressions)!=(3 if item.mode=='parameter' else 1):return False
+        if family not in FAMILIES or tier not in TIERS:return False
+        if family=='system':
+            if item.operation!='solve_system' or item.mode!='system' or item.expressions or item.parameter or item.parameter_base or not isinstance(item.system,System):return False
+            system=parse_system(item.system.wire());n=system.size
+            if tier=='Challenge':return True
+            if (tier=='Easy' and n!=2) or (tier=='Standard' and n!=3):return False
+            a,b=system.coefficients,system.constants
+            if any(v.denominator!=1 for row in a for v in row):return False
+            d=determinant(a)
+            if not d:return False
+            solution=[determinant(tuple(tuple(b[i] if k==j else a[i][k] for k in range(n)) for i in range(n)))/d for j in range(n)]
+            return all(v.denominator==1 for v in (*b,*solution)) if tier=='Easy' else any(v.denominator>1 for v in solution)
+        if item.system is not None or len(item.expressions)!=(3 if item.mode=='parameter' else 1):return False
         if item.mode not in ('ordinary','parameter','discriminant'):return False
         facts=[_facts(expr,item.operation) for expr in item.expressions]
         if item.mode=='parameter':
@@ -210,11 +273,13 @@ def eligible(item,family,tier):
                     if nonconstant!=(1 if tier=='Easy' else 2):return False
                     if tier=='Easy' and fact[1][0]:return False
         return True
-    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError):return False
+    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError):return False
 
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='solve_system' and item.system:
+        return 'Classify and solve the real linear system (augmented rows, variable order x, y'+(', z' if item.system.size==3 else '')+'): '+ '; '.join('['+', '.join(map(str,row[:-1]))+' | '+str(row[-1])+']' for row in item.system.augmented)
     if item.mode=='parameter':
         a,b=item.parameter_base
         return 'For each listed k in '+', '.join(map(str,item.parameter))+', classify the real roots of '+_poly((0,b,a))+'+k=0. '+ '; '.join(f'k={k}: {e}' for k,e in zip(item.parameter,item.expressions))

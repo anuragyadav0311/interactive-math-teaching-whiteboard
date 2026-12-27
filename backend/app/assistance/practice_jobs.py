@@ -15,6 +15,7 @@ from app.assistance.contracts import PrivateRequest, StrictModel, Id, Version, M
 from app.assistance.flags import load_assistance_flags
 from app.assistance.practice import Candidate, FAMILIES, TIERS, ATTEMPTS, DOMAIN, candidate, eligible, fingerprint, template, _facts, _poly
 from app.assistance.rational import FamilyError, real_roots, Oracle
+from app.assistance.linear_systems import parse_system, verify_system_result, SystemError
 from app.assistance.practice_corpus import Section, select_section, corpus_candidate, REVISION as CORPUS_REVISION
 from app.assistance.exact import ExactInputError
 from app.assistance.executor import QueueFull
@@ -30,7 +31,7 @@ MAX_ACTIVE=2
 MAX_ACTIONS=64
 MAX_PUBLIC_BYTES=192*1024
 MAX_ITEM_BYTES=16*1024
-Family=Literal['linear','quadratic','derivative','critical']
+Family=Literal['linear','quadratic','derivative','critical','system']
 Tier=Literal['Easy','Standard','Challenge']
 SmallInt=Annotated[int,Field(ge=-512,le=512)]
 Seed=Annotated[int,Field(ge=0,le=2**32-1)]
@@ -43,7 +44,7 @@ class Start(PrivateRequest):
     kind: Literal['start']
     count: Literal[5,10]
     tier: Tier
-    families: Annotated[list[Family],Field(min_length=1,max_length=4)]
+    families: Annotated[list[Family],Field(min_length=1,max_length=5)]
     seed: Seed|None=None
     examples: Annotated[list[Example],Field(max_length=8)]
     confirmed: Literal[True]
@@ -76,14 +77,25 @@ class Lock(ItemAction):
 class Regenerate(ItemAction):
     kind: Literal['regenerate']
 
+RationalLiteral=Annotated[str,Field(min_length=1,max_length=16)]
+MatrixRow=Annotated[list[RationalLiteral],Field(min_length=2,max_length=3)]
+class SystemInput(StrictModel):
+    coefficients: Annotated[list[MatrixRow],Field(min_length=2,max_length=3)]
+    constants: MatrixRow
+    @model_validator(mode='after')
+    def _system(self):
+        parse_system(self.model_dump())
+        return self
+
 class Edit(ItemAction):
     kind: Literal['edit']
     expression: MathText|None=None
     parameter_base: Annotated[list[SmallInt],Field(min_length=2,max_length=2)]|None=None
     parameter_values: Annotated[list[SmallInt],Field(min_length=3,max_length=3)]|None=None
+    system:SystemInput|None=None
     @model_validator(mode='after')
     def _edit(self):
-        if (self.expression is None)==(self.parameter_base is None) or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
+        if sum(v is not None for v in (self.expression,self.parameter_base,self.system))!=1 or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
         return self
 
 ADAPTER=TypeAdapter(Annotated[Start|Status|Lock|Regenerate|Edit,Field(discriminator='kind')])
@@ -98,7 +110,7 @@ def enabled():
 
 
 def _invalid():
-    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or remove the sample and choose a topic.')
+    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or a structured system edit. Remove incompatible samples.')
 
 
 def _example_signatures(request):
@@ -132,9 +144,10 @@ class Item:
     reason:str|None=None
     def view(self):
         problem=self.candidate
+        view=None if problem is None else {'operation':problem.operation,'expressions':list(problem.expressions),'mode':problem.mode,'parameter_base':list(problem.parameter_base),'parameter_values':list(problem.parameter),'wording':template(problem)}
+        if problem is not None and problem.system is not None:view['system']=problem.system.wire()
         return {'item_id':self.id,'index':self.index,'family':self.family,'revision':self.revision,'locked':self.locked,
-                'status':self.status,'reason':self.reason,'problem':None if problem is None else {'operation':problem.operation,'expressions':list(problem.expressions),'mode':problem.mode,'parameter_base':list(problem.parameter_base),'parameter_values':list(problem.parameter),'wording':template(problem)},
-                'keys':self.keys if self.status=='verified' else []}
+                'status':self.status,'reason':self.reason,'problem':view,'keys':self.keys if self.status=='verified' else []}
 
 @dataclass
 class Job:
@@ -161,6 +174,10 @@ class Job:
 
 
 def _edited(item,request):
+    if request.system is not None:
+        if item.family!='system':raise _invalid()
+        return Candidate('solve_system',(),mode='system',system=parse_system(request.system.model_dump()))
+    if item.family=='system':raise _invalid()
     if request.parameter_base is not None:
         if item.family!='quadratic':raise _invalid()
         a,b=request.parameter_base;values=tuple(request.parameter_values)
@@ -265,6 +282,8 @@ class PracticeStore:
             if not t.cancelled():t.exception()
         task.add_done_callback(done)
     async def _normalize(self,job,proposed,family,tier,deadline):
+        return await self._bounded_compute(job,deadline,_eligible_signature,proposed,family,tier)
+    async def _bounded_compute(self,job,deadline,operation,*args):
         # Bound the physically running rational normalizations, even when a
         # user cancels and starts another set before its old thread returns.
         # No math in FastAPI's event loop and no untracked detached work.
@@ -273,7 +292,7 @@ class PracticeStore:
                 await self._normalization_slots.acquire()
                 if not self.active(job) or time.monotonic()>=deadline:
                     self._normalization_slots.release();return None
-                try:task=asyncio.create_task(asyncio.to_thread(_eligible_signature,proposed,family,tier))
+                try:task=asyncio.create_task(asyncio.to_thread(operation,*args))
                 except BaseException:
                     self._normalization_slots.release();raise
                 self.normalizations.add(task)
@@ -285,6 +304,22 @@ class PracticeStore:
                 prepared=await asyncio.shield(task)
                 return prepared if self.active(job) and time.monotonic()<deadline else None
         except TimeoutError:return None
+
+    async def _check_system(self,job,system,executor,deadline):
+        result=asyncio.get_running_loop().create_future()
+        active=lambda:self.active(job) and time.monotonic()<deadline
+        async def complete(value):
+            if not result.done():result.set_result(value)
+        try:
+            executor.submit({'action':'check_system','system':system.wire()},lambda:active() and not result.done(),complete)
+            async with asyncio.timeout(max(.001,min(4.25,deadline-time.monotonic()))):raw=await result
+            if raw.get('status')!='checked' or not active():return None
+            checked=await self._bounded_compute(job,deadline,verify_system_result,system,raw['checked'])
+            if checked is None or not active():return None
+            return {'system_checked':checked,'discriminant':None}
+        except (QueueFull,TimeoutError,ValueError,TypeError,KeyError,SystemError):return None
+        finally:
+            if not result.done():result.cancel()
 
     async def _generate(self,job,items,executor,authorize,explicit):
         deadline=min(time.monotonic()+JOB_SECONDS,job.expires)
@@ -306,14 +341,21 @@ class PracticeStore:
                     sig,expected=prepared
                     if len(set(sig))!=len(sig) or set(sig)&used:reason='duplicate_or_source_copy';continue
                     keys=[]
-                    for expression,expectation in zip(proposed.expressions,expected):
-                        if time.monotonic()>=deadline:reason='deadline';break
+                    if proposed.system is not None:
                         if not await authorize() or not self.active(job):self._retire(job);return
-                        key=await _check(expression,proposed.operation,executor,lambda:self.active(job) and time.monotonic()<deadline,deadline,expectation)
+                        key=await self._check_system(job,proposed.system,executor,deadline)
                         if not await authorize() or not self.active(job):self._retire(job);return
-                        if key is None:reason='independent_check_unavailable';break
+                        if key is None:reason='independent_check_unavailable';continue
                         keys.append(key)
-                    if len(keys)!=len(proposed.expressions):continue
+                    else:
+                        for expression,expectation in zip(proposed.expressions,expected):
+                            if time.monotonic()>=deadline:reason='deadline';break
+                            if not await authorize() or not self.active(job):self._retire(job);return
+                            key=await _check(expression,proposed.operation,executor,lambda:self.active(job) and time.monotonic()<deadline,deadline,expectation)
+                            if not await authorize() or not self.active(job):self._retire(job);return
+                            if key is None:reason='independent_check_unavailable';break
+                            keys.append(key)
+                        if len(keys)!=len(proposed.expressions):continue
                     # No item survives without a complete independently checked key.
                     # Bound the complete question+key, never silently truncate.
                     preview=Item(item.id,item.family,item.index,item.revision,candidate=proposed,keys=keys,signature=sig,status='verified')
@@ -338,6 +380,7 @@ def _eligible_signature(proposed,family,tier):
     # Bounded lossless parser/rational normalization only, off the API loop.
     if not eligible(proposed,family,tier):return None
     signatures=fingerprint(proposed)
+    if proposed.system is not None:return signatures,()
     # Compute the independent expected fact from the exact unscaled original
     # polynomial here, not as a second parse on the asyncio request loop.
     def expectation(expression):

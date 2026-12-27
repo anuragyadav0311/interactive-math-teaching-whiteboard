@@ -3,16 +3,20 @@ import { apiRequest,ApiError } from '../services/api.ts'
 import { getSessionGeneration,isSessionCurrent,subscribeSession } from '../services/session.ts'
 import { createPrivateTabScope,decodeExactChecked,type ExactChecked } from './contracts.ts'
 import { sectionById,practiceSectionRevision } from './practiceSections.ts'
-export const families=['linear','quadratic','derivative','critical'] as const
+import { decodeSystemInput,decodeSystemProof,type SystemInput,type SystemProof } from './linearSystemPractice.ts'
+export const families=['linear','quadratic','derivative','critical','system'] as const
 export const tiers=['Easy','Standard','Challenge'] as const
 export type Family=typeof families[number]
 export type Tier=typeof tiers[number]
 export type Example={operation:'solve'|'differentiate'|'critical_points';expression:string}
-export type Problem={operation:Example['operation'];expressions:string[];mode:'ordinary'|'discriminant'|'parameter';parameter_base:number[];parameter_values:number[];wording:string}
-export type PracticeItem={item_id:string;index:number;family:Family;revision:number;locked:boolean;status:'pending'|'verified'|'unverified'|'cancelled';reason:string|null;problem:Problem|null;keys:{checked:ExactChecked;discriminant:string|null}[]}
+export type ScalarProblem={operation:Example['operation'];expressions:string[];mode:'ordinary'|'discriminant'|'parameter';parameter_base:number[];parameter_values:number[];wording:string}
+export type SystemProblem={operation:'solve_system';expressions:[];mode:'system';parameter_base:[];parameter_values:[];wording:string;system:SystemInput}
+export type Problem=ScalarProblem|SystemProblem
+export type PracticeKey={checked:ExactChecked;discriminant:string|null}|{system_checked:SystemProof;discriminant:null}
+export type PracticeItem={item_id:string;index:number;family:Family;revision:number;locked:boolean;status:'pending'|'verified'|'unverified'|'cancelled';reason:string|null;problem:Problem|null;keys:PracticeKey[]}
 export type PracticeSnapshot={schema_version:1;job_id:string;start_id:string;seed:number;tier:Tier;requested_count:5|10;verified_count:number;status:'pending'|'ready'|'partial'|'cancelled';reason:string|null;expires_in_ms:number;items:PracticeItem[];source_section_id?:string;source_section_revision?:string}
 export type PracticeStart={count:5|10;tier:Tier;families:Family[];seed:number|null;examples:Example[];confirmed:true;source_section_id?:string}
-export type ItemEdit={expression:string}|{parameter_base:number[];parameter_values:number[]}
+export type ItemEdit={expression:string}|{parameter_base:number[];parameter_values:number[]}|{system:SystemInput}
 export type ItemAction={kind:'lock';locked:boolean}|{kind:'regenerate'}|({kind:'edit'}&ItemEdit)
 const obj=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)
 const id=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{16,64}$/.test(v)
@@ -35,7 +39,20 @@ export function decodePractice(value:unknown):PracticeSnapshot{
     ids.add(item.item_id)
     if(item.problem!==null){
       const p=item.problem
-      if(!obj(p)||!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording'])||p.operation!==(item.family==='critical'?'critical_points':item.family==='derivative'?'differentiate':'solve')||item.family==='critical'&&p.mode!=='ordinary'||!['ordinary','discriminant','parameter'].includes(String(p.mode))||!Array.isArray(p.expressions)||p.expressions.length!==(p.mode==='parameter'?3:1)||!p.expressions.every(x=>string(x,512))||!Array.isArray(p.parameter_base)||!Array.isArray(p.parameter_values)||p.parameter_base.length!==(p.mode==='parameter'?2:0)||p.parameter_values.length!==(p.mode==='parameter'?3:0)||![...p.parameter_base,...p.parameter_values].every(x=>integer(x,-512,512))||!string(p.wording,3000))return fail()
+      if(!obj(p))return fail()
+      if(item.family==='system'){
+        if(!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording','system'])||p.operation!=='solve_system'||p.mode!=='system'||!Array.isArray(p.expressions)||p.expressions.length||!Array.isArray(p.parameter_base)||p.parameter_base.length||!Array.isArray(p.parameter_values)||p.parameter_values.length||!string(p.wording,3000))return fail()
+        const system=decodeSystemInput(p.system)
+        if(item.status==='verified'){
+          const key:unknown=item.keys[0]
+          if(item.keys.length!==1||!obj(key)||!exact(key,['system_checked','discriminant'])||key.discriminant!==null)return fail()
+          const proof=decodeSystemProof(key.system_checked,system)
+          if(value.tier==='Easy'&&(system.constants.length!==2||proof.classification!=='unique'||system.coefficients.flat().concat(system.constants).some(v=>v.includes('/'))||proof.particular?.some(v=>v.includes('/'))))return fail()
+          if(value.tier==='Standard'&&(system.constants.length!==3||proof.classification!=='unique'||system.coefficients.flat().some(v=>v.includes('/'))||!proof.particular?.some(v=>v.includes('/'))))return fail()
+          count++
+        }
+      }else{
+      if(!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording'])||p.operation!==(item.family==='critical'?'critical_points':item.family==='derivative'?'differentiate':'solve')||item.family==='critical'&&p.mode!=='ordinary'||!['ordinary','discriminant','parameter'].includes(String(p.mode))||!Array.isArray(p.expressions)||p.expressions.length!==(p.mode==='parameter'?3:1)||!p.expressions.every(x=>string(x,512))||!Array.isArray(p.parameter_base)||!Array.isArray(p.parameter_values)||p.parameter_base.length!==(p.mode==='parameter'?2:0)||p.parameter_values.length!==(p.mode==='parameter'?3:0)||![...p.parameter_base,...p.parameter_values].every(x=>integer(x,-512,512))||!string(p.wording,3000))return fail()
       if(item.status==='verified'){
         if(item.keys.length!==p.expressions.length)return fail()
         for(let k=0;k<item.keys.length;k++){
@@ -50,6 +67,7 @@ export function decodePractice(value:unknown):PracticeSnapshot{
           }
         }
         count++
+      }
       }
     }
     if(item.status==='verified'&&!item.problem||item.status!=='verified'&&item.keys.length||item.locked&&item.status!=='verified'&&item.status!=='cancelled')return fail()

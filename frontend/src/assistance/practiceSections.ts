@@ -144,8 +144,30 @@ export const practiceSections=[
     ],
     "recipe": "polynomial_stationary",
     "content_sha256": "ac5217b7952d8131b4705b9716c601dd1f12172e9768a77937f552a0a8e11e34"
+  },
+  {
+    "id": "wentworth-1904-systems",
+    "title": "The First Steps in Algebra",
+    "author": "G. A. Wentworth (1835–1906)",
+    "edition": "Ginn & Company, 1904 printing (1894 copyright)",
+    "section": "Chapter XI, Simultaneous Equations of the First Degree, §§151–156, pp. 162–164",
+    "source_url": "https://www.gutenberg.org/files/36670/36670-pdf.pdf#page=170",
+    "rights_url": "https://www.gutenberg.org/ebooks/36670",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-27",
+    "excerpt": "This process is called Elimination.",
+    "rule": "A*x=b; combine equations to eliminate an unknown",
+    "concept": "Simultaneous linear systems and elimination",
+    "family": "system",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "linear_elimination",
+    "content_sha256": "a00e5d2b4dacd6e9d0e28b93f0d0c223cca8c40e747f435edddf46947b78d77a"
   }
 ] as const
-export const practiceSectionRevision="3fd40f7e51f7b574aaa11387bd5e07145499936177e0c11e97d7248f53e1d8dd"
+export const practiceSectionRevision="691f9750819f5ae9a43224cd6deec1749b502126a8f5aa6af753e011c84d4d51"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

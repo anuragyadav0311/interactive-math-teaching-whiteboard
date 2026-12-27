@@ -16,10 +16,10 @@ from types import MappingProxyType
 from math import isqrt
 from fractions import Fraction as F
 
-from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate
+from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate
 
 # Pin the entire reviewed manifest, not just user-asserted license fields.
-REVISION = "3fd40f7e51f7b574aaa11387bd5e07145499936177e0c11e97d7248f53e1d8dd"
+REVISION = "691f9750819f5ae9a43224cd6deec1749b502126a8f5aa6af753e011c84d4d51"
 MAX_CORPUS_BYTES = 12 * 1024
 MAX_SECTIONS = 8
 FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
@@ -29,6 +29,7 @@ RECIPES = {
     'composite_chain': ('derivative', ('Challenge',), 'dy/dx = (dy/du)*(du/dx)'),
     'linear_transposition': ('linear', ('Easy','Standard'), 'ax+c = bx+d => (a-b)x = d-c'),
     'linear_fraction_clearing': ('linear', ('Challenge',), 'A = B => m*A = m*B, m != 0'),
+    'linear_elimination': ('system', ('Easy','Standard','Challenge'), 'A*x=b; combine equations to eliminate an unknown'),
     'polynomial_stationary': ('critical', ('Easy','Standard','Challenge'), "f'(x)=0; classify by exact adjacent derivative signs"),
     'quadratic_root_classes': ('quadratic', ('Easy','Standard','Challenge'), '(2ax+b)^2 = Δ; Δ = b^2-4ac'),
 }
@@ -152,6 +153,8 @@ def corpus_candidate(section, tier, seed, index, revision, attempt):
         a=F(pick(2,9,(5,)),5);b=F(pick(-9,-2,(-7,)),7)
         c=F(pick(-11,11,(0,)),3);d=c+(a-b)*root
         return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
+    if section.recipe == 'linear_elimination':
+        return system_candidate(r,tier,index,source=True)
     if section.recipe == 'polynomial_stationary':
         return critical_candidate(r,tier,index,source=True)
     # The original section proves factor form and all discriminant classes.
