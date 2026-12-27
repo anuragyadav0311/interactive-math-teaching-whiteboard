@@ -160,6 +160,26 @@
           "skill": "Exactly marked selections without replacement"
         }
       }
+    },
+    {
+      "id": "elementary-number-theory",
+      "branch": "proofs",
+      "title": "Elementary number theory",
+      "family": "number-theory",
+      "tiers": {
+        "Easy": {
+          "section_id": "demorgan-1858-number-theory",
+          "skill": "Greatest common divisor and least common multiple"
+        },
+        "Standard": {
+          "section_id": "demorgan-1858-number-theory",
+          "skill": "Signed integer quotient and nonnegative remainder"
+        },
+        "Challenge": {
+          "section_id": "demorgan-1858-number-theory",
+          "skill": "Exact modular powers and finite remainder cycles"
+        }
+      }
     }
   ]
 }

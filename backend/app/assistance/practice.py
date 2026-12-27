@@ -17,8 +17,9 @@ from app.assistance.linear_systems import System, parse_system, rank_minors, det
 from app.assistance.polynomial_integrals import Integral, parse_integral, IntegralError
 
 from app.assistance.finite_math import FiniteTask, parse_task, FiniteMathError
+from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheoryError
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -35,6 +36,7 @@ class Candidate:
     system: System|None=None
     integral: Integral|None=None
     finite: FiniteTask|None=None
+    number: NumberTask|None=None
 
 
 def _n(value):
@@ -65,6 +67,7 @@ def candidate(family,tier,seed,index,revision,attempt):
     if family=='system':return system_candidate(r,tier,index)
     if family=='integral':return integral_candidate(r,tier,index)
     if family in ('counting','probability'):return finite_candidate(r,tier,index,family)
+    if family=='number-theory':return number_candidate(r,tier,index)
     if family=='linear':
         root=F(pick(-30,30)) if tier!='Challenge' else F(pick(-34,34),pick(2,7))
         if tier=='Easy':
@@ -208,6 +211,41 @@ def finite_candidate(r,tier,index,family,*,source=False):
     return Candidate('finite_math',(),mode='finite',finite=parse_task(raw))
 
 
+def number_candidate(r,tier,index,*,source=False):
+    """Original integer recipes, using no historical worked question wording."""
+    from math import gcd
+    if tier=='Easy':
+        if source:
+            # Build coprime cofactors and their common factor independently;
+            # avoid every small worked pair from the reviewed historical rule.
+            skip={(360,168),(360,112),(504,360),(87,25),(36,8),(21,14)}
+            choices=[]
+            for a in range(5,25):
+                for b in range(3,a):
+                    if gcd(a,b)!=1:continue
+                    for g in ([1] if index%3==0 else range(2,16)):
+                        if (a*g,b*g) not in skip:choices.append((a*g,b*g))
+            a,b=r.choice(choices)
+        else:a,b=r.sample(range(6,129),2)
+        raw={'kind':'gcd_lcm','first':a,'second':b}
+    elif tier=='Standard':
+        if source:
+            m=r.randint(11,97);q=r.choice((-1,1))*r.randint(13,80)
+            rem=0 if index%4==0 else r.randint(1,m-1);dividend=q*m+rem
+        else:m=r.randint(3,97);dividend=r.randint(-9999,9999)
+        raw={'kind':'euclidean_remainder','dividend':dividend,'modulus':m}
+    else:
+        if source:
+            # Rotate units and nonunits to require correct transient handling.
+            m=r.choice((11,13,17,19,23,29,31,37,41,47,53,59,67,73,79,83,89,97) if index%2==0 else (12,18,20,24,28,30,36,42,45,48,60,72,84,90,96))
+            residues=[v for v in range(2,m-1) if (gcd(v,m)==1)==(index%2==0)]
+            base=r.choice(residues)+r.choice((-1,1))*r.randint(2,70)*m
+            exponent=r.randint(1000,10**9)
+        else:m=r.randint(2,97);base=r.randint(-9999,9999);exponent=r.randint(2,10**9)
+        raw={'kind':'modular_power','base':base,'exponent':exponent,'modulus':m}
+    return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
+
+
 def critical_candidate(r,tier,index,*,source=False):
     """Original bounded real quadratic/cubic critical-point exercises.
 
@@ -267,8 +305,15 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='number_theory':
+        if item.number is None or item.finite is not None or item.system is not None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
+        task=parse_number_task(item.number.wire())
+        if task.kind=='gcd_lcm':signature=(task.first,task.second)
+        elif task.kind=='euclidean_remainder':signature=(task.dividend,task.modulus)
+        else:signature=(task.base%task.modulus,task.exponent,task.modulus)
+        return (('number_theory',task.kind,signature),)
     if item.operation=='finite_math':
-        if item.finite is None or item.system is not None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
+        if item.finite is None or item.number is not None or item.system is not None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
         task=parse_task(item.finite.wire());n=task.population;k=task.size;m=task.marked;d=task.draws;r=task.exactly
         if task.kind=='ordered_selection':signature=(n,k)
         elif task.kind=='unordered_selection':signature=(n,min(k,n-k))
@@ -278,14 +323,14 @@ def fingerprint(item):
         else:signature=(n,d,*min((m,r),(n-m,d-r)))
         return (('finite_math',task.kind,signature),)
     if item.operation=='integrate_polynomial':
-        if item.integral is None or item.system is not None or item.finite is not None or item.expressions:raise FamilyError('unsupported_family')
+        if item.integral is None or item.system is not None or item.finite is not None or item.number is not None or item.expressions:raise FamilyError('unsupported_family')
         integral=parse_integral(item.integral.wire())
         return (('polynomial_integral',integral.coefficients,integral.bounds),)
     if item.operation=='solve_system':
-        if item.system is None or item.integral is not None or item.finite is not None or item.expressions:raise FamilyError('unsupported_family')
+        if item.system is None or item.integral is not None or item.finite is not None or item.number is not None or item.expressions:raise FamilyError('unsupported_family')
         rref,_=reduce_with_transform(item.system)
         return (('linear_system',item.system.size,rref),)
-    if item.system is not None or item.integral is not None or item.finite is not None:raise FamilyError('unsupported_family')
+    if item.system is not None or item.integral is not None or item.finite is not None or item.number is not None:raise FamilyError('unsupported_family')
     out=[]
     for expression in item.expressions:
         facts=_facts(expression,item.operation);o=Oracle()
@@ -308,8 +353,12 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='number-theory':
+            if item.operation!='number_theory' or item.mode!='number' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.integral is not None or item.finite is not None or not isinstance(item.number,NumberTask):return False
+            task=parse_number_task(item.number.wire())
+            return (task.kind=='gcd_lcm' and tier=='Easy' or task.kind=='euclidean_remainder' and tier=='Standard' or task.kind=='modular_power' and task.exponent>=2 and tier=='Challenge')
         if family in ('counting','probability'):
-            if item.operation!='finite_math' or item.mode!='finite' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.integral is not None or not isinstance(item.finite,FiniteTask):return False
+            if item.operation!='finite_math' or item.mode!='finite' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.integral is not None or item.number is not None or not isinstance(item.finite,FiniteTask):return False
             task=parse_task(item.finite.wire());n=task.population;k=task.size
             if family=='counting':
                 if tier=='Easy':return task.kind=='ordered_selection' and n>=2 and k>=2
@@ -319,7 +368,7 @@ def eligible(item,family,tier):
             if tier=='Standard':return task.kind=='with_replacement' and n>=2 and task.draws>=2
             return task.kind=='without_replacement' and n>=3 and task.draws>=2
         if family=='integral':
-            if item.operation!='integrate_polynomial' or item.mode!='integral' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.finite is not None or not isinstance(item.integral,Integral):return False
+            if item.operation!='integrate_polynomial' or item.mode!='integral' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.finite is not None or item.number is not None or not isinstance(item.integral,Integral):return False
             integral=parse_integral(item.integral.wire());v=integral.coefficients;b=integral.bounds
             integer_coefficients=all(c.denominator==1 for c in v);nonzero=sum(bool(c) for c in v)
             if tier=='Easy':return b is None and integer_coefficients and nonzero==1
@@ -327,7 +376,7 @@ def eligible(item,family,tier):
             if tier=='Standard':return integer_coefficients and b is not None and b[0]<b[1] and all(c.denominator==1 for c in b)
             return not integer_coefficients and (b is None or any(c.denominator>1 for c in b))
         if family=='system':
-            if item.integral is not None or item.finite is not None or item.operation!='solve_system' or item.mode!='system' or item.expressions or item.parameter or item.parameter_base or not isinstance(item.system,System):return False
+            if item.integral is not None or item.finite is not None or item.number is not None or item.operation!='solve_system' or item.mode!='system' or item.expressions or item.parameter or item.parameter_base or not isinstance(item.system,System):return False
             system=parse_system(item.system.wire());n=system.size
             if tier=='Challenge':return True
             if (tier=='Easy' and n!=2) or (tier=='Standard' and n!=3):return False
@@ -337,7 +386,7 @@ def eligible(item,family,tier):
             if not d:return False
             solution=[determinant(tuple(tuple(b[i] if k==j else a[i][k] for k in range(n)) for i in range(n)))/d for j in range(n)]
             return all(v.denominator==1 for v in (*b,*solution)) if tier=='Easy' else any(v.denominator>1 for v in solution)
-        if item.system is not None or item.integral is not None or item.finite is not None or len(item.expressions)!=(3 if item.mode=='parameter' else 1):return False
+        if item.system is not None or item.integral is not None or item.finite is not None or item.number is not None or len(item.expressions)!=(3 if item.mode=='parameter' else 1):return False
         if item.mode not in ('ordinary','parameter','discriminant'):return False
         facts=[_facts(expr,item.operation) for expr in item.expressions]
         if item.mode=='parameter':
@@ -377,11 +426,16 @@ def eligible(item,family,tier):
                     if nonconstant!=(1 if tier=='Easy' else 2):return False
                     if tier=='Easy' and fact[1][0]:return False
         return True
-    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError,IntegralError,FiniteMathError):return False
+    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError,IntegralError,FiniteMathError,NumberTheoryError):return False
 
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='number_theory' and item.number:
+        t=item.number
+        if t.kind=='gcd_lcm':return f'Find the greatest common divisor (GCD) and least common multiple (LCM) of {t.first} and {t.second}.'
+        if t.kind=='euclidean_remainder':return f'Find the integer quotient q and nonnegative remainder r such that {t.dividend} = {t.modulus} × q + r, with 0 ≤ r < {t.modulus}.'
+        return f'Find the exact nonnegative residue of ({t.base})^{t.exponent} modulo {t.modulus}. Use modular remainders, not the unmodded power.'
     if item.operation=='finite_math' and item.finite:
         t=item.finite;n=t.population;k=t.size;m=t.marked;d=t.draws;r=t.exactly
         if t.kind=='ordered_selection':return f'From {n} distinct labelled tiles, arrange {k} in order with no repetition. How many different ordered selections are possible?'

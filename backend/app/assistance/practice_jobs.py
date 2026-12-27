@@ -18,6 +18,7 @@ from app.assistance.rational import FamilyError, real_roots, Oracle
 from app.assistance.linear_systems import parse_system, verify_system_result, SystemError
 from app.assistance.polynomial_integrals import parse_integral, verify_integral_result, IntegralError
 from app.assistance.finite_math import parse_task, verify_finite_result, FiniteMathError, COUNT_KINDS, PROBABILITY_KINDS
+from app.assistance.number_theory import parse_number_task,verify_number_result,NumberTheoryError
 from app.assistance.practice_corpus import Section, select_section, corpus_candidate, REVISION as CORPUS_REVISION
 from app.assistance.practice_curriculum import select_curriculum,REVISION as CURRICULUM_REVISION
 from app.assistance.exact import ExactInputError
@@ -34,7 +35,7 @@ MAX_ACTIVE=2
 MAX_ACTIONS=64
 MAX_PUBLIC_BYTES=192*1024
 MAX_ITEM_BYTES=16*1024
-Family=Literal['linear','quadratic','derivative','critical','system','integral','counting','probability']
+Family=Literal['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory']
 Tier=Literal['Easy','Standard','Challenge']
 SmallInt=Annotated[int,Field(ge=-512,le=512)]
 Seed=Annotated[int,Field(ge=0,le=2**32-1)]
@@ -47,7 +48,7 @@ class Start(PrivateRequest):
     kind: Literal['start']
     count: Literal[5,10]
     tier: Tier
-    families: Annotated[list[Family],Field(min_length=1,max_length=8)]
+    families: Annotated[list[Family],Field(min_length=1,max_length=9)]
     seed: Seed|None=None
     examples: Annotated[list[Example],Field(max_length=8)]
     confirmed: Literal[True]
@@ -131,6 +132,30 @@ class FiniteRepeated(FiniteInputBase):
 
 FiniteInput=Annotated[FiniteSelection|FiniteGroups|FiniteOneDraw|FiniteRepeated,Field(discriminator='kind')]
 
+class NumberInputBase(StrictModel):
+    @model_validator(mode='after')
+    def _number(self):
+        parse_number_task(self.model_dump())
+        return self
+
+class NumberGcd(NumberInputBase):
+    kind:Literal['gcd_lcm']
+    first:Annotated[int,Field(ge=1,le=512)]
+    second:Annotated[int,Field(ge=1,le=512)]
+
+class NumberRemainder(NumberInputBase):
+    kind:Literal['euclidean_remainder']
+    dividend:Annotated[int,Field(ge=-9999,le=9999)]
+    modulus:Annotated[int,Field(ge=2,le=97)]
+
+class NumberPower(NumberInputBase):
+    kind:Literal['modular_power']
+    base:Annotated[int,Field(ge=-9999,le=9999)]
+    exponent:Annotated[int,Field(ge=1,le=10**9)]
+    modulus:Annotated[int,Field(ge=2,le=97)]
+
+NumberInput=Annotated[NumberGcd|NumberRemainder|NumberPower,Field(discriminator='kind')]
+
 class Edit(ItemAction):
     kind: Literal['edit']
     expression: MathText|None=None
@@ -139,9 +164,10 @@ class Edit(ItemAction):
     system:SystemInput|None=None
     integral:IntegralInput|None=None
     finite:FiniteInput|None=None
+    number:NumberInput|None=None
     @model_validator(mode='after')
     def _edit(self):
-        if sum(v is not None for v in (self.expression,self.parameter_base,self.system,self.integral,self.finite))!=1 or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
+        if sum(v is not None for v in (self.expression,self.parameter_base,self.system,self.integral,self.finite,self.number))!=1 or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
         return self
 
 ADAPTER=TypeAdapter(Annotated[Start|Status|Lock|Regenerate|Edit,Field(discriminator='kind')])
@@ -156,7 +182,7 @@ def enabled():
 
 
 def _invalid():
-    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or a structured system or polynomial integral or elementary finite math edit. Remove incompatible samples.')
+    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or a structured system or polynomial integral or elementary finite math or number theory edit. Remove incompatible samples.')
 
 
 def _example_signatures(request):
@@ -194,6 +220,7 @@ class Item:
         if problem is not None and problem.system is not None:view['system']=problem.system.wire()
         if problem is not None and problem.integral is not None:view['integral']=problem.integral.wire()
         if problem is not None and problem.finite is not None:view['finite']=problem.finite.wire()
+        if problem is not None and problem.number is not None:view['number']=problem.number.wire()
         return {'item_id':self.id,'index':self.index,'family':self.family,'revision':self.revision,'locked':self.locked,
                 'status':self.status,'reason':self.reason,'problem':view,'keys':self.keys if self.status=='verified' else []}
 
@@ -224,6 +251,10 @@ class Job:
 
 
 def _edited(item,request):
+    if request.number is not None:
+        if item.family!='number-theory':raise _invalid()
+        return Candidate('number_theory',(),mode='number',number=parse_number_task(request.number.model_dump()))
+    if item.family=='number-theory':raise _invalid()
     if request.finite is not None:
         task=parse_task(request.finite.model_dump())
         if not (item.family=='counting' and task.kind in COUNT_KINDS or item.family=='probability' and task.kind in PROBABILITY_KINDS):raise _invalid()
@@ -371,6 +402,8 @@ class PracticeStore:
             field,problem,verify='integral',proposed.integral,verify_integral_result
         elif proposed.finite is not None:
             field,problem,verify='finite',proposed.finite,verify_finite_result
+        elif proposed.number is not None:
+            field,problem,verify='number',proposed.number,verify_number_result
         else:return None
         result=asyncio.get_running_loop().create_future()
         active=lambda:self.active(job) and time.monotonic()<deadline
@@ -383,7 +416,7 @@ class PracticeStore:
             checked=await self._bounded_compute(job,deadline,verify,problem,raw['checked'])
             if checked is None or not active():return None
             return {field+'_checked':checked,'discriminant':None}
-        except (QueueFull,TimeoutError,ValueError,TypeError,KeyError,SystemError,IntegralError,FiniteMathError):return None
+        except (QueueFull,TimeoutError,ValueError,TypeError,KeyError,SystemError,IntegralError,FiniteMathError,NumberTheoryError):return None
         finally:
             if not result.done():result.cancel()
 
@@ -407,7 +440,7 @@ class PracticeStore:
                     sig,expected=prepared
                     if len(set(sig))!=len(sig) or set(sig)&used:reason='duplicate_or_source_copy';continue
                     keys=[]
-                    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None:
+                    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None:
                         if not await authorize() or not self.active(job):self._retire(job);return
                         key=await self._check_structured(job,proposed,executor,deadline)
                         if not await authorize() or not self.active(job):self._retire(job);return
@@ -446,7 +479,7 @@ def _eligible_signature(proposed,family,tier):
     # Bounded lossless parser/rational normalization only, off the API loop.
     if not eligible(proposed,family,tier):return None
     signatures=fingerprint(proposed)
-    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None:return signatures,()
+    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None:return signatures,()
     # Compute the independent expected fact from the exact unscaled original
     # polynomial here, not as a second parse on the asyncio request loop.
     def expectation(expression):

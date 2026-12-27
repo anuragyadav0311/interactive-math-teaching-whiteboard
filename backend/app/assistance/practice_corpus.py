@@ -16,14 +16,15 @@ from types import MappingProxyType
 from math import isqrt
 from fractions import Fraction as F
 
-from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate
+from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate
 
 # Pin the entire reviewed manifest, not just user-asserted license fields.
-REVISION = "1c913ddd622ddef8e02e6cd44363ca80feae16ab5484432eb1437e907b95cb5f"
+REVISION = "5bd880928fb0c3df966311a7d433bbe46ff5ab16d8cbe7825e62a59bbf14e844"
 MAX_CORPUS_BYTES = 12 * 1024
-MAX_SECTIONS = 11
+MAX_SECTIONS = 12
 FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
 RECIPES = {
+    'number_theory': ('number-theory', ('Easy','Standard','Challenge'), 'gcd(a,b)=gcd(b,a mod b); gcd(a,b)*lcm(a,b)=a*b; x=q*m+r, 0<=r<m; r[k+1]=(r[k]*a) mod m'),
     'finite_probability': ('probability', ('Easy','Standard','Challenge'), 'P(event)=favourable labelled outcomes / total equally likely labelled outcomes'),
     'finite_counting': ('counting', ('Easy','Standard','Challenge'), 'P(n,k)=n!/(n-k)!; C(n,k)=P(n,k)/k!; multiset=n!/(g1!*...*gm!)'),
     'positive_integer_powers': ('derivative', ('Easy',), 'd(x^n)/dx = n*x^(n-1)'),
@@ -158,6 +159,8 @@ def corpus_candidate(section, tier, seed, index, revision, attempt):
         return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
     if section.recipe in ('finite_counting','finite_probability'):
         return finite_candidate(r,tier,index,section.family,source=True)
+    if section.recipe == 'number_theory':
+        return number_candidate(r,tier,index,source=True)
     if section.recipe == 'polynomial_integral_theorem':
         return integral_candidate(r,tier,index,source=True)
     if section.recipe == 'linear_elimination':

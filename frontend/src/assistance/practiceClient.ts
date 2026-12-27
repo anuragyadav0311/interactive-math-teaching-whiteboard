@@ -7,7 +7,8 @@ import {curriculumTopicById,curriculumRevision} from './practiceCurriculum.ts'
 import { decodeSystemInput,decodeSystemProof,type SystemInput,type SystemProof } from './linearSystemPractice.ts'
 import { decodeIntegralInput,decodeIntegralProof,integralTierSuitable,type IntegralInput,type IntegralProof } from './polynomialIntegralPractice.ts'
 import {decodeFiniteInput,decodeFiniteProof,finiteTierSuitable,type FiniteInput,type FiniteProof} from './finiteMathPractice.ts'
-export const families=['linear','quadratic','derivative','critical','system','integral','counting','probability'] as const
+import {decodeNumberInput,decodeNumberProof,numberTierSuitable,type NumberInput,type NumberProof} from './numberTheoryPractice.ts'
+export const families=['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory'] as const
 export const tiers=['Easy','Standard','Challenge'] as const
 export type Family=typeof families[number]
 export type Tier=typeof tiers[number]
@@ -16,12 +17,13 @@ export type ScalarProblem={operation:Example['operation'];expressions:string[];m
 export type SystemProblem={operation:'solve_system';expressions:[];mode:'system';parameter_base:[];parameter_values:[];wording:string;system:SystemInput}
 export type IntegralProblem={operation:'integrate_polynomial';expressions:[];mode:'integral';parameter_base:[];parameter_values:[];wording:string;integral:IntegralInput}
 export type FiniteProblem={operation:'finite_math';expressions:[];mode:'finite';parameter_base:[];parameter_values:[];wording:string;finite:FiniteInput}
-export type Problem=ScalarProblem|SystemProblem|IntegralProblem|FiniteProblem
-export type PracticeKey={checked:ExactChecked;discriminant:string|null}|{system_checked:SystemProof;discriminant:null}|{integral_checked:IntegralProof;discriminant:null}|{finite_checked:FiniteProof;discriminant:null}
+export type NumberProblem={operation:'number_theory';expressions:[];mode:'number';parameter_base:[];parameter_values:[];wording:string;number:NumberInput}
+export type Problem=ScalarProblem|SystemProblem|IntegralProblem|FiniteProblem|NumberProblem
+export type PracticeKey={checked:ExactChecked;discriminant:string|null}|{system_checked:SystemProof;discriminant:null}|{integral_checked:IntegralProof;discriminant:null}|{finite_checked:FiniteProof;discriminant:null}|{number_checked:NumberProof;discriminant:null}
 export type PracticeItem={item_id:string;index:number;family:Family;revision:number;locked:boolean;status:'pending'|'verified'|'unverified'|'cancelled';reason:string|null;problem:Problem|null;keys:PracticeKey[]}
 export type PracticeSnapshot={schema_version:1;job_id:string;start_id:string;seed:number;tier:Tier;requested_count:5|10;verified_count:number;status:'pending'|'ready'|'partial'|'cancelled';reason:string|null;expires_in_ms:number;items:PracticeItem[];source_section_id?:string;source_section_revision?:string;curriculum_topic_id?:string;curriculum_revision?:string}
 export type PracticeStart={count:5|10;tier:Tier;families:Family[];seed:number|null;examples:Example[];confirmed:true;source_section_id?:string;curriculum_topic_id?:string}
-export type ItemEdit={expression:string}|{parameter_base:number[];parameter_values:number[]}|{system:SystemInput}|{integral:IntegralInput}|{finite:FiniteInput}
+export type ItemEdit={expression:string}|{parameter_base:number[];parameter_values:number[]}|{system:SystemInput}|{integral:IntegralInput}|{finite:FiniteInput}|{number:NumberInput}
 export type ItemAction={kind:'lock';locked:boolean}|{kind:'regenerate'}|({kind:'edit'}&ItemEdit)
 const obj=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)
 const id=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{16,64}$/.test(v)
@@ -48,7 +50,15 @@ export function decodePractice(value:unknown):PracticeSnapshot{
     if(item.problem!==null){
       const p=item.problem
       if(!obj(p))return fail()
-      if(item.family==='counting'||item.family==='probability'){
+      if(item.family==='number-theory'){
+        if(!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording','number'])||p.operation!=='number_theory'||p.mode!=='number'||!Array.isArray(p.expressions)||p.expressions.length||!Array.isArray(p.parameter_base)||p.parameter_base.length||!Array.isArray(p.parameter_values)||p.parameter_values.length||!string(p.wording,3000))return fail()
+        const number=decodeNumberInput(p.number)
+        if(item.status==='verified'){
+          const key:unknown=item.keys[0]
+          if(item.keys.length!==1||!obj(key)||!exact(key,['number_checked','discriminant'])||key.discriminant!==null||!numberTierSuitable(number,value.tier as Tier))return fail()
+          decodeNumberProof(key.number_checked,number);count++
+        }
+      }else if(item.family==='counting'||item.family==='probability'){
         if(!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording','finite'])||p.operation!=='finite_math'||p.mode!=='finite'||!Array.isArray(p.expressions)||p.expressions.length||!Array.isArray(p.parameter_base)||p.parameter_base.length||!Array.isArray(p.parameter_values)||p.parameter_values.length||!string(p.wording,3000))return fail()
         const finite=decodeFiniteInput(p.finite)
         if(item.status==='verified'){

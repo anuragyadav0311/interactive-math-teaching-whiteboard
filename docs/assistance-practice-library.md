@@ -434,3 +434,33 @@ Teacher flow remains branch → topic → difficulty → quantity → Generate,
 without mandatory source selection; optional collapsed provenance and
 explicit advanced source selection remain. Topic-only requests carry no
 historical book text, board data, private image, or external model request.
+
+### Elementary number-theory tranche (bounded)
+
+The nine-family library now adds three independently checked elementary
+number-theory tiers: GCD and LCM of two positive integers, signed Euclidean
+quotient/nonnegative remainder, and exact finite modular power residue
+(including a non-coprime transient, exponent up to 10^9 and modulus 2–97).
+A fresh source-specific recipe is tied to De Morgan's exact public-domain
+1858 *Elements of Arithmetic*, Book I Section IV §§92–103 pp.46–50 and
+Appendix IX Propositions4–6 pp.195–197. Signed Euclidean and non-coprime
+finite-cycle cases are original mathematical extensions, not historical exercise
+copies. See `assistance-number-theory.md` for exact limits, independent proofs,
+rights review and actual browser/API results.
+
+The current bounded pinned corpus is **12 reviewed sections**, still under
+12KiB (11,668 bytes; SHA-256
+`5bd880928fb0c3df966311a7d433bbe46ff5ab16d8cbe7825e62a59bbf14e844`), and
+the immutable topic index is **9 exact families / 27 tier mappings** (5,441
+bytes; SHA-256 `bd4d63b618b85bbc1da645634fb4e462c4647420dd435de6d0c4aa79e408188a`).
+There are **38 browseable topic/subskill entries**, 27 verified and 11
+reference-only; the previous eight families remain. The teacher-first indexed
+workflow retains the simple four fields and optional collapsed source details.
+Unsupported broader gaps include arbitrary inequalities/functions, limits and
+continuity, general nonpolynomial integrals, series, differential equations,
+multivariable calculus, standalone matrix/vector/eigenvalue operations,
+proof/logic/relations, Chinese remainder theorem and power towers, general
+probability distributions, descriptive statistics and statistical inference.
+Actual automatic OCR/provider-dependent math and broad licensed content are
+still separate unfinished work. This finite local library is neither an
+all-maths curriculum nor a live model-powered question service.

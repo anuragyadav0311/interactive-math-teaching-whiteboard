@@ -232,8 +232,30 @@ export const practiceSections=[
     "rights": "Public domain in the USA; original historical edition",
     "reviewed": "2026-12-27",
     "content_sha256": "0f96a046fd0415c5190e52165e3d0e1fd9f5f1313924b405a764ea8cae266cb6"
+  },
+  {
+    "id": "demorgan-1858-number-theory",
+    "title": "Elements of Arithmetic",
+    "author": "Augustus De Morgan (1806–1871)",
+    "edition": "Walton & Maberly, 1858 printing (Seventeenth Thousand)",
+    "section": "Book I, Section IV, §§92–103, pp. 46–50; Appendix IX, Propositions 4–6, pp. 195–197",
+    "source_url": "https://www.gutenberg.org/files/68662/68662-h/68662-h.htm",
+    "rights_url": "https://www.gutenberg.org/ebooks/68662",
+    "excerpt": "Divide the greater of the two by the less.",
+    "rule": "gcd(a,b)=gcd(b,a mod b); gcd(a,b)*lcm(a,b)=a*b; x=q*m+r, 0<=r<m; r[k+1]=(r[k]*a) mod m",
+    "concept": "Divisibility, GCD and LCM, integer remainders and modular power cycles",
+    "family": "number-theory",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "number_theory",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-27",
+    "content_sha256": "efc76d17c7248ef28d454bc6018f2f8530d4de3e44d4dc633bffaf3cd8aaf031"
   }
 ] as const
-export const practiceSectionRevision="1c913ddd622ddef8e02e6cd44363ca80feae16ab5484432eb1437e907b95cb5f"
+export const practiceSectionRevision="5bd880928fb0c3df966311a7d433bbe46ff5ab16d8cbe7825e62a59bbf14e844"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

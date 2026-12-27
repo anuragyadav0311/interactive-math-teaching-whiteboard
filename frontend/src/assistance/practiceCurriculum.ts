@@ -159,8 +159,28 @@ export const curriculumTopics=[
         "skill": "Exactly marked selections without replacement"
       }
     }
+  },
+  {
+    "id": "elementary-number-theory",
+    "branch": "proofs",
+    "title": "Elementary number theory",
+    "family": "number-theory",
+    "tiers": {
+      "Easy": {
+        "section_id": "demorgan-1858-number-theory",
+        "skill": "Greatest common divisor and least common multiple"
+      },
+      "Standard": {
+        "section_id": "demorgan-1858-number-theory",
+        "skill": "Signed integer quotient and nonnegative remainder"
+      },
+      "Challenge": {
+        "section_id": "demorgan-1858-number-theory",
+        "skill": "Exact modular powers and finite remainder cycles"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="2791c782ae96915093a45af4f5bc606b58fe391ef0a788230b99e7b329c84de1"
+export const curriculumRevision="bd4d63b618b85bbc1da645634fb4e462c4647420dd435de6d0c4aa79e408188a"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

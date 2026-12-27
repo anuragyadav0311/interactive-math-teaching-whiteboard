@@ -1,0 +1,134 @@
+[
+  {
+    "schema_version": 1,
+    "kind": "number_theory_checked",
+    "engine_version": "inkplot-number-theory-v1",
+    "task": {
+      "kind": "gcd_lcm",
+      "first": 54,
+      "second": 36
+    },
+    "gcd": 18,
+    "lcm": 108,
+    "quotient": null,
+    "remainder": null,
+    "cycle_start": null,
+    "cycle_length": null
+  },
+  {
+    "schema_version": 1,
+    "kind": "number_theory_checked",
+    "engine_version": "inkplot-number-theory-v1",
+    "task": {
+      "kind": "gcd_lcm",
+      "first": 512,
+      "second": 511
+    },
+    "gcd": 1,
+    "lcm": 261632,
+    "quotient": null,
+    "remainder": null,
+    "cycle_start": null,
+    "cycle_length": null
+  },
+  {
+    "schema_version": 1,
+    "kind": "number_theory_checked",
+    "engine_version": "inkplot-number-theory-v1",
+    "task": {
+      "kind": "euclidean_remainder",
+      "dividend": -239,
+      "modulus": 13
+    },
+    "gcd": null,
+    "lcm": null,
+    "quotient": -19,
+    "remainder": 8,
+    "cycle_start": null,
+    "cycle_length": null
+  },
+  {
+    "schema_version": 1,
+    "kind": "number_theory_checked",
+    "engine_version": "inkplot-number-theory-v1",
+    "task": {
+      "kind": "euclidean_remainder",
+      "dividend": 0,
+      "modulus": 97
+    },
+    "gcd": null,
+    "lcm": null,
+    "quotient": 0,
+    "remainder": 0,
+    "cycle_start": null,
+    "cycle_length": null
+  },
+  {
+    "schema_version": 1,
+    "kind": "number_theory_checked",
+    "engine_version": "inkplot-number-theory-v1",
+    "task": {
+      "kind": "modular_power",
+      "base": 7,
+      "exponent": 999999999,
+      "modulus": 5
+    },
+    "gcd": null,
+    "lcm": null,
+    "quotient": null,
+    "remainder": 3,
+    "cycle_start": 0,
+    "cycle_length": 4
+  },
+  {
+    "schema_version": 1,
+    "kind": "number_theory_checked",
+    "engine_version": "inkplot-number-theory-v1",
+    "task": {
+      "kind": "modular_power",
+      "base": 2,
+      "exponent": 1000000000,
+      "modulus": 8
+    },
+    "gcd": null,
+    "lcm": null,
+    "quotient": null,
+    "remainder": 0,
+    "cycle_start": 3,
+    "cycle_length": 1
+  },
+  {
+    "schema_version": 1,
+    "kind": "number_theory_checked",
+    "engine_version": "inkplot-number-theory-v1",
+    "task": {
+      "kind": "modular_power",
+      "base": 2,
+      "exponent": 2,
+      "modulus": 8
+    },
+    "gcd": null,
+    "lcm": null,
+    "quotient": null,
+    "remainder": 4,
+    "cycle_start": 3,
+    "cycle_length": 1
+  },
+  {
+    "schema_version": 1,
+    "kind": "number_theory_checked",
+    "engine_version": "inkplot-number-theory-v1",
+    "task": {
+      "kind": "modular_power",
+      "base": -9,
+      "exponent": 3,
+      "modulus": 8
+    },
+    "gcd": null,
+    "lcm": null,
+    "quotient": null,
+    "remainder": 7,
+    "cycle_start": 0,
+    "cycle_length": 2
+  }
+]
