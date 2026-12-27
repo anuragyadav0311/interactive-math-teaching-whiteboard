@@ -318,3 +318,19 @@ standalone matrix operations and broader linear algebra. Targeted backend
 152/152, integrated frontend 214/214, actual compiled browser 50/50, including
 private teacher proof, source provenance, student questions-only and narrow
 layout. Full mathematics coverage and automatic OCR remain incomplete.
+
+### Bounded polynomial-integral expansion (implemented)
+
+The prior proposed initial integral scope has now been implemented separately:
+real rational polynomials of degree at most six, finite rational endpoints
+between -16 and 16 or indefinite primitive with arbitrary constant. Exact
+coefficient derivative identity, independently computed endpoint sums and
+structured symbolic check agree before keys are available. Original practice
+from De Morgan's exact 1899 historical reprint teaches the fundamental theorem
+and integration constant, not reproduced source exercise questions. Three
+additional designed tiers cover single indefinite terms, definite integer
+polynomial sums and rational signed/reversed/equal/indefinite cases. Nine
+reviewed sections, 18 source-tier mappings, six verified families and 29
+browseable topics across five branches form the current bounded library.
+General calculus and standalone matrix operations remain reference-only;
+this is not full mathematics coverage. See `assistance-polynomial-integrals.md`.

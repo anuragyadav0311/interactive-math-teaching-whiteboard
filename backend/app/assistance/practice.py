@@ -14,7 +14,9 @@ from app.assistance.exact import ExactInputError, prepare_exact
 from app.assistance.rational import FamilyError, Oracle, ONE, ZERO, real_roots
 from app.assistance.linear_systems import System, parse_system, rank_minors, determinant, reduce_with_transform, SystemError
 
-FAMILIES=('linear','quadratic','derivative','critical','system')
+from app.assistance.polynomial_integrals import Integral, parse_integral, IntegralError
+
+FAMILIES=('linear','quadratic','derivative','critical','system','integral')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -29,6 +31,7 @@ class Candidate:
     parameter: tuple[int,...]=()
     parameter_base: tuple[int,int]=()
     system: System|None=None
+    integral: Integral|None=None
 
 
 def _n(value):
@@ -57,6 +60,7 @@ def candidate(family,tier,seed,index,revision,attempt):
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
     if family=='system':return system_candidate(r,tier,index)
+    if family=='integral':return integral_candidate(r,tier,index)
     if family=='linear':
         root=F(pick(-30,30)) if tier!='Challenge' else F(pick(-34,34),pick(2,7))
         if tier=='Easy':
@@ -136,6 +140,31 @@ def system_candidate(r,tier,index,*,source=False):
     return Candidate('solve_system',(),mode='system',system=system)
 
 
+def integral_candidate(r,tier,index,*,source=False):
+    """Original exact polynomial examples from the fundamental theorem.
+
+    Easy: one integer term, indefinite. Standard: integer polynomial sum,
+    ordered integral endpoints. Challenge: genuinely rational polynomial
+    and rational endpoints, with indefinite, reversed/equal/ordinary cases.
+    None of the construction values is accepted as an answer key.
+    """
+    ints=tuple(n for n in range(-12 if source else -8,13 if source else 9) if n!=0)
+    if tier=='Easy':
+        degree=r.randrange(7);coefficients=[F(0)]*degree+[F(r.choice(ints))];bounds=None
+    else:
+        degree=r.randint(2,6);powers=r.sample(range(degree),2);coefficients=[F(0)]*(degree+1)
+        coefficients[degree]=F(r.choice(ints));coefficients[powers[0]]=F(r.choice(ints))
+        if r.randrange(2):coefficients[powers[1]]=F(r.choice(ints))
+        if tier=='Standard':bounds=tuple(F(v) for v in sorted(r.sample(range(-8,9),2)))
+        else:
+            denominator=r.choice((3,5,7));coefficients[degree]=F(r.choice(tuple(n for n in ints if n%denominator)),denominator)
+            denominator=r.choice((3,5,7));a=F(r.choice(tuple(n for n in range(-17,18) if n%denominator)),denominator)
+            b=a+F(r.randint(1,12),r.choice((2,3,5)))
+            bounds=None if index%4==0 else (b,a) if index%4==1 else (a,a) if index%4==2 else (a,b)
+    integral=parse_integral(Integral(tuple(coefficients),bounds).wire())
+    return Candidate('integrate_polynomial',(),mode='integral',integral=integral)
+
+
 def critical_candidate(r,tier,index,*,source=False):
     """Original bounded real quadratic/cubic critical-point exercises.
 
@@ -195,11 +224,15 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='integrate_polynomial':
+        if item.integral is None or item.system is not None or item.expressions:raise FamilyError('unsupported_family')
+        integral=parse_integral(item.integral.wire())
+        return (('polynomial_integral',integral.coefficients,integral.bounds),)
     if item.operation=='solve_system':
-        if item.system is None or item.expressions:raise FamilyError('unsupported_family')
+        if item.system is None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
         rref,_=reduce_with_transform(item.system)
         return (('linear_system',item.system.size,rref),)
-    if item.system is not None:raise FamilyError('unsupported_family')
+    if item.system is not None or item.integral is not None:raise FamilyError('unsupported_family')
     out=[]
     for expression in item.expressions:
         facts=_facts(expression,item.operation);o=Oracle()
@@ -222,8 +255,16 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='integral':
+            if item.operation!='integrate_polynomial' or item.mode!='integral' or item.expressions or item.parameter or item.parameter_base or item.system is not None or not isinstance(item.integral,Integral):return False
+            integral=parse_integral(item.integral.wire());v=integral.coefficients;b=integral.bounds
+            integer_coefficients=all(c.denominator==1 for c in v);nonzero=sum(bool(c) for c in v)
+            if tier=='Easy':return b is None and integer_coefficients and nonzero==1
+            if len(v)<3 or nonzero<2:return False
+            if tier=='Standard':return integer_coefficients and b is not None and b[0]<b[1] and all(c.denominator==1 for c in b)
+            return not integer_coefficients and (b is None or any(c.denominator>1 for c in b))
         if family=='system':
-            if item.operation!='solve_system' or item.mode!='system' or item.expressions or item.parameter or item.parameter_base or not isinstance(item.system,System):return False
+            if item.integral is not None or item.operation!='solve_system' or item.mode!='system' or item.expressions or item.parameter or item.parameter_base or not isinstance(item.system,System):return False
             system=parse_system(item.system.wire());n=system.size
             if tier=='Challenge':return True
             if (tier=='Easy' and n!=2) or (tier=='Standard' and n!=3):return False
@@ -233,7 +274,7 @@ def eligible(item,family,tier):
             if not d:return False
             solution=[determinant(tuple(tuple(b[i] if k==j else a[i][k] for k in range(n)) for i in range(n)))/d for j in range(n)]
             return all(v.denominator==1 for v in (*b,*solution)) if tier=='Easy' else any(v.denominator>1 for v in solution)
-        if item.system is not None or len(item.expressions)!=(3 if item.mode=='parameter' else 1):return False
+        if item.system is not None or item.integral is not None or len(item.expressions)!=(3 if item.mode=='parameter' else 1):return False
         if item.mode not in ('ordinary','parameter','discriminant'):return False
         facts=[_facts(expr,item.operation) for expr in item.expressions]
         if item.mode=='parameter':
@@ -273,11 +314,14 @@ def eligible(item,family,tier):
                     if nonconstant!=(1 if tier=='Easy' else 2):return False
                     if tier=='Easy' and fact[1][0]:return False
         return True
-    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError):return False
+    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError,IntegralError):return False
 
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='integrate_polynomial' and item.integral:
+        b=item.integral.bounds;f=_poly(item.integral.coefficients)
+        return 'Find the indefinite integral with an arbitrary constant: integral ('+f+') dx.' if b is None else 'Evaluate the exact signed definite integral from '+str(b[0])+' to '+str(b[1])+' of ('+f+') dx.'
     if item.operation=='solve_system' and item.system:
         return 'Classify and solve the real linear system (augmented rows, variable order x, y'+(', z' if item.system.size==3 else '')+'): '+ '; '.join('['+', '.join(map(str,row[:-1]))+' | '+str(row[-1])+']' for row in item.system.augmented)
     if item.mode=='parameter':

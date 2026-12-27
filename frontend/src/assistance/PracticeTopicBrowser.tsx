@@ -8,7 +8,7 @@ export default function PracticeTopicBrowser({onChoose,onChooseSection,disabled}
   const [query,setQuery]=useState(''),[branch,setBranch]=useState<BranchId|'all'>('all'),[visibleCount,setVisibleCount]=useState(7)
   const topics=findTopics(query,branch),books=referencesFor(topics),available=topics.filter(topic=>topic.generator).length
   const words=query.trim().toLowerCase().split(/\s+/u).filter(Boolean)
-  const sections=practiceSections.filter(section=>{const searchable=[section.concept,section.title,section.author,section.rule,section.excerpt,section.section,section.family,section.recipe].join(' ').toLowerCase();return (branch==='all'||branch===(section.family==='system'?'linear-algebra':section.family==='derivative'||section.family==='critical'?'calculus':'algebra'))&&words.every(word=>searchable.includes(word)||(word.length>3&&word.endsWith('s')&&searchable.includes(word.slice(0,-1))))})
+  const sections=practiceSections.filter(section=>{const searchable=[section.concept,section.title,section.author,section.rule,section.excerpt,section.section,section.family,section.recipe].join(' ').toLowerCase();return (branch==='all'||branch===(section.family==='system'?'linear-algebra':section.family==='derivative'||section.family==='critical'||section.family==='integral'?'calculus':'algebra'))&&words.every(word=>searchable.includes(word)||(word.length>3&&word.endsWith('s')&&searchable.includes(word.slice(0,-1))))})
   return <details className="practice-library">
     <summary><Icon name="practiceStudy"/><span>Browse maths topics and reference books</span></summary>
     <div className="practice-library-body">

@@ -6,6 +6,8 @@ import {worksheetLines} from './privateWorksheet.ts'
 import {sectionById,practiceSectionRevision} from './practiceSections.ts'
 import {systemQuestionLines,systemProofLines} from './linearSystemPractice.ts'
 
+import {integralQuestionLines,integralProofLines} from './polynomialIntegralPractice.ts'
+
 export type StudentQuestion={readonly number:number;readonly lines:readonly string[]}
 export type StudentWorksheetProjection={readonly kind:'student';readonly questions:readonly StudentQuestion[]}
 export type TeacherQuestion={readonly number:number;readonly questionLines:readonly string[];readonly keyLines:readonly string[]}
@@ -19,6 +21,7 @@ function safeFormula(value:string):string {
 /** Reconstruct only the requested skill and verified structured expressions;
  * neither arbitrary prose nor solution strings are read by this function. */
 function questionLines(problem:Problem):readonly string[]{
+  if(problem.operation==='integrate_polynomial')return integralQuestionLines(problem.integral)
   if(problem.operation==='solve_system')return systemQuestionLines(problem.system)
   const formulas=problem.expressions.map(safeFormula)
   if(problem.mode==='parameter'){
@@ -47,6 +50,7 @@ function keyLines(item:PracticeItem,includeSteps:boolean):readonly string[]{
     if(item.keys.length>1)lines.push(`Case ${i+1}`)
     if(key.discriminant!==null)lines.push('Discriminant: '+key.discriminant)
     if('system_checked' in key){if(item.problem?.operation!=='solve_system')throw new Error('Invalid structured practice key.');lines.push(...systemProofLines(key.system_checked,includeSteps,item.problem.system));return}
+    if('integral_checked' in key){if(item.problem?.operation!=='integrate_polynomial')throw new Error('Invalid structured practice key.');lines.push(...integralProofLines(key.integral_checked,includeSteps,item.problem.integral));return}
     // Only steps actually checked and selected for this teacher key. No private
     // IDs are formatted by worksheetLines, regardless of receipt content.
     const formatted=worksheetLines(includeSteps?key.checked:{...key.checked,steps:[]})

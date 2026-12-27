@@ -51,3 +51,8 @@
 .practice-system-grid{display:grid;gap:6px;min-width:0;align-items:center}
 .practice-system-grid strong{text-align:center;color:var(--text-muted);font-size:var(--text-sm)}
 .practice-system-grid input{min-height:44px;text-align:center;font-variant-numeric:tabular-nums}
+
+.practice-integral-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));gap:6px;min-width:0}
+.practice-integral-grid label{min-width:0}
+.practice-integral-grid input{min-width:0;min-height:44px;text-align:center;font-variant-numeric:tabular-nums}
+.practice-system-editor .practice-config select{min-height:44px}

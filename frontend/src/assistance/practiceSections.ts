@@ -166,8 +166,30 @@ export const practiceSections=[
     ],
     "recipe": "linear_elimination",
     "content_sha256": "a00e5d2b4dacd6e9d0e28b93f0d0c223cca8c40e747f435edddf46947b78d77a"
+  },
+  {
+    "id": "demorgan-1899-polynomial-integrals",
+    "title": "Elementary Illustrations of the Differential and Integral Calculus",
+    "author": "Augustus De Morgan (1806–1871)",
+    "edition": "New reprint edition, Open Court, 1899",
+    "section": "Connexion of the Integral with the Differential Calculus and Nature of Integration, pp. 142–145",
+    "source_url": "https://www.gutenberg.org/files/39041/39041-pdf.pdf#page=154",
+    "rights_url": "https://www.gutenberg.org/ebooks/39041",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-27",
+    "excerpt": "if C be a constant",
+    "rule": "P'(x)=p(x); integral_a^b p(x)dx=P(b)-P(a); indefinite P(x)+C",
+    "concept": "Polynomial antiderivatives and the fundamental theorem",
+    "family": "integral",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "polynomial_integral_theorem",
+    "content_sha256": "03aa2e504779176a5b6a414dfe60f57be16be95a91943d3e24cc96f52ec20cb0"
   }
 ] as const
-export const practiceSectionRevision="691f9750819f5ae9a43224cd6deec1749b502126a8f5aa6af753e011c84d4d51"
+export const practiceSectionRevision="ec4db6cc4ea8a73e558ebb02e307e58b8a92f668dae8ef299f4765318045988a"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

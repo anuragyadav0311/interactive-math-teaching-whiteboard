@@ -6,7 +6,7 @@ import PracticeTopicBrowser from './PracticeTopicBrowser.tsx'
 describe('reference bibliography and verified original-topic mapping',()=>{
   it('covers each implemented family and difficulty exactly once, leaving other topics unavailable',()=>{
     const ready=mathTopics.filter(topic=>topic.generator)
-    expect(ready).toHaveLength(15)
+    expect(ready).toHaveLength(18)
     expect(new Set(ready.map(topic=>topic.generator!.family+':'+topic.generator!.tier))).toEqual(new Set(families.flatMap(family=>tiers.map(tier=>family+':'+tier))))
     for(const topic of mathTopics)expect(generationPlan(topic.id)).toEqual(topic.generator)
     expect(generationPlan('calculus-integrals')).toBeNull()
@@ -19,7 +19,8 @@ describe('reference bibliography and verified original-topic mapping',()=>{
   it('searches local catalogue metadata and never confuses a reference topic with a supported generator',()=>{
     expect(findTopics('chain rule','calculus').map(topic=>topic.id)).toEqual(['derivative-chain'])
     expect(findTopics('linear systems','linear-algebra').map(topic=>topic.id)).toContain('linear-algebra-systems')
-    expect(findTopics('integrals','calculus').every(topic=>!topic.generator)).toBe(true)
+    expect(findTopics('integrals','calculus').filter(topic=>topic.generator).map(topic=>topic.id)).toEqual(['integral-polynomial-easy','integral-polynomial-standard','integral-polynomial-challenge'])
+    expect(generationPlan('integral-polynomial-challenge')).toEqual({family:'integral',tier:'Challenge'})
     expect(findTopics('Boelkins','calculus').some(topic=>topic.id==='derivative-power')).toBe(true)
     expect(findTopics('no-such-math-skill')).toEqual([])
   })
@@ -41,6 +42,7 @@ describe('reference bibliography and verified original-topic mapping',()=>{
     expect(html).toContain('First Course in the Theory of Equations')
     expect(html).toContain('The First Steps in Algebra')
     expect(html).toContain('Simultaneous linear systems and elimination')
+    expect(html).toContain('Polynomial antiderivatives and the fundamental theorem')
     expect(html).toContain('Chain rule for composite functions')
     expect(html).toContain('Rights evidence')
     expect(html).toContain('Reference only')
