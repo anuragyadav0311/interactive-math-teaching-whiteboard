@@ -9,6 +9,7 @@ import type { PlacementIntent } from './PublicPlacement.tsx'
 import type { PlacementPosition } from './contracts.ts'
 import { captureSources,type CapturedSelection } from './workspaceSource.ts'
 import { launchLivePractice,livePracticeAvailable,subscribeLivePractice } from './livePracticeLauncher.ts'
+import { AiToolsMark } from './AiToolsMark.tsx'
 
 const Workspace=lazy(()=>import('./MathAssistWorkspace.tsx'))
 export interface MathAssistEntryProps {
@@ -66,9 +67,7 @@ export default function MathAssistEntry(props:MathAssistEntryProps){
         setOpened({selection,generation:getSessionGeneration()})
         inspector.open({key,kind:'math-assistance',title:'AI tools',focusOnOpen:true,reveal:true})
       }}>
-      <svg className="icon" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" data-ai-tools-mark>
-        <path d="M10 5.5c.9 4.4 2.8 6.4 7 7.5-4.2 1.1-6.1 3.1-7 7.5-.9-4.4-2.8-6.4-7-7.5 4.2-1.1 6.1-3.1 7-7.5ZM18.5 3l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z"/>
-      </svg><span className="math-toolbar-btn-label">AI tools</span>
+      <AiToolsMark /><span className="math-toolbar-btn-label">AI tools</span>
     </button>
     {visible&&opened&&inspector.host?<Suspense fallback={createPortal(<p className="workspace-inspector-note" role="status">Opening private math workspace…</p>,inspector.host)}>
       <Workspace {...props} selection={opened.selection} sessionGeneration={opened.generation} capabilities={capabilities} host={inspector.host} onClose={close} practiceAvailable={practiceAvailable} onPractice={capture=>visible&&isSessionCurrent(opened.generation)&&launchLivePractice(props.roomCode,capture)}/>
