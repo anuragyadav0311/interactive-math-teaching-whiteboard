@@ -16,7 +16,9 @@ from app.assistance.linear_systems import System, parse_system, rank_minors, det
 
 from app.assistance.polynomial_integrals import Integral, parse_integral, IntegralError
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral')
+from app.assistance.finite_math import FiniteTask, parse_task, FiniteMathError
+
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -32,6 +34,7 @@ class Candidate:
     parameter_base: tuple[int,int]=()
     system: System|None=None
     integral: Integral|None=None
+    finite: FiniteTask|None=None
 
 
 def _n(value):
@@ -61,6 +64,7 @@ def candidate(family,tier,seed,index,revision,attempt):
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
     if family=='system':return system_candidate(r,tier,index)
     if family=='integral':return integral_candidate(r,tier,index)
+    if family in ('counting','probability'):return finite_candidate(r,tier,index,family)
     if family=='linear':
         root=F(pick(-30,30)) if tier!='Challenge' else F(pick(-34,34),pick(2,7))
         if tier=='Easy':
@@ -165,6 +169,45 @@ def integral_candidate(r,tier,index,*,source=False):
     return Candidate('integrate_polynomial',(),mode='integral',integral=integral)
 
 
+def finite_candidate(r,tier,index,family,*,source=False):
+    """Original labelled-object scenarios, no historical problem copying.
+
+    Tier fixes the finite task kind; the independently checked key is never
+    generated here. Source-specific bounds avoid the cited original examples.
+    """
+    if family=='counting':
+        if tier=='Easy':
+            choices=[(n,k) for n in range(9 if source else 5,25) for k in range(2,min(n,6)+1) if not source or (n,k)!=(12,4)]
+            n,k=r.choice(choices);raw={'kind':'ordered_selection','population':n,'size':k}
+        elif tier=='Standard':
+            historical={(10,3),(11,4),(12,4),(15,6)}
+            choices=[(n,k) for n in range(9 if source else 5,27) for k in range(2,n-1) if not source or (n,min(k,n-k)) not in historical]
+            n,k=r.choice(choices);raw={'kind':'unordered_selection','population':n,'size':k}
+        else:
+            # Generated 3–4 positive groups, at least one repeated type. Never
+            # reuse the cited text's sample (3,1,1,1) or (4,3,2).
+            num=r.choice((3,4));groups=[r.randint(2,6) for _ in range(num)]
+            if source and tuple(sorted(groups,reverse=True))==(4,3,2):groups[0]+=1
+            raw={'kind':'multiset_arrangements','groups':groups}
+    elif family=='probability':
+        if tier=='Easy':
+            n=r.randint(8 if source else 3,32);m=r.randint(1,n-1)
+            raw={'kind':'one_draw','population':n,'marked':m}
+        elif tier=='Standard':
+            n=r.randint(5 if source else 3,16);m=r.randint(1,n-1);d=r.randint(2,7);exactly=r.randint(0,d)
+            raw={'kind':'with_replacement','population':n,'marked':m,'draws':d,'exactly':exactly}
+        else:
+            n=r.randint(12,28);d=r.randint(3,10)
+            if index%4==0:m=r.randint(1,d-1);exactly=r.randint(m+1,d) # impossible requested event, valid sample
+            elif index%4==1:m=r.randint(d,n-2);exactly=d
+            elif index%4==2:m=r.randint(1,n-d);exactly=0
+            else:
+                m=r.randint(2,n-2);exactly=r.randint(max(0,d-(n-m)),min(m,d))
+            raw={'kind':'without_replacement','population':n,'marked':m,'draws':d,'exactly':exactly}
+    else:raise ValueError('Unsupported finite family.')
+    return Candidate('finite_math',(),mode='finite',finite=parse_task(raw))
+
+
 def critical_candidate(r,tier,index,*,source=False):
     """Original bounded real quadratic/cubic critical-point exercises.
 
@@ -224,15 +267,25 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='finite_math':
+        if item.finite is None or item.system is not None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
+        task=parse_task(item.finite.wire());n=task.population;k=task.size;m=task.marked;d=task.draws;r=task.exactly
+        if task.kind=='ordered_selection':signature=(n,k)
+        elif task.kind=='unordered_selection':signature=(n,min(k,n-k))
+        elif task.kind=='multiset_arrangements':signature=task.groups
+        elif task.kind=='one_draw':signature=(F(m,n),)
+        elif task.kind=='with_replacement':signature=(F(m,n),d,r)
+        else:signature=(n,d,*min((m,r),(n-m,d-r)))
+        return (('finite_math',task.kind,signature),)
     if item.operation=='integrate_polynomial':
-        if item.integral is None or item.system is not None or item.expressions:raise FamilyError('unsupported_family')
+        if item.integral is None or item.system is not None or item.finite is not None or item.expressions:raise FamilyError('unsupported_family')
         integral=parse_integral(item.integral.wire())
         return (('polynomial_integral',integral.coefficients,integral.bounds),)
     if item.operation=='solve_system':
-        if item.system is None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
+        if item.system is None or item.integral is not None or item.finite is not None or item.expressions:raise FamilyError('unsupported_family')
         rref,_=reduce_with_transform(item.system)
         return (('linear_system',item.system.size,rref),)
-    if item.system is not None or item.integral is not None:raise FamilyError('unsupported_family')
+    if item.system is not None or item.integral is not None or item.finite is not None:raise FamilyError('unsupported_family')
     out=[]
     for expression in item.expressions:
         facts=_facts(expression,item.operation);o=Oracle()
@@ -255,8 +308,18 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family in ('counting','probability'):
+            if item.operation!='finite_math' or item.mode!='finite' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.integral is not None or not isinstance(item.finite,FiniteTask):return False
+            task=parse_task(item.finite.wire());n=task.population;k=task.size
+            if family=='counting':
+                if tier=='Easy':return task.kind=='ordered_selection' and n>=2 and k>=2
+                if tier=='Standard':return task.kind=='unordered_selection' and n>=4 and 2<=k<=n-2
+                return task.kind=='multiset_arrangements' and len(task.groups)>=3 and max(task.groups)>1
+            if tier=='Easy':return task.kind=='one_draw'
+            if tier=='Standard':return task.kind=='with_replacement' and n>=2 and task.draws>=2
+            return task.kind=='without_replacement' and n>=3 and task.draws>=2
         if family=='integral':
-            if item.operation!='integrate_polynomial' or item.mode!='integral' or item.expressions or item.parameter or item.parameter_base or item.system is not None or not isinstance(item.integral,Integral):return False
+            if item.operation!='integrate_polynomial' or item.mode!='integral' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.finite is not None or not isinstance(item.integral,Integral):return False
             integral=parse_integral(item.integral.wire());v=integral.coefficients;b=integral.bounds
             integer_coefficients=all(c.denominator==1 for c in v);nonzero=sum(bool(c) for c in v)
             if tier=='Easy':return b is None and integer_coefficients and nonzero==1
@@ -264,7 +327,7 @@ def eligible(item,family,tier):
             if tier=='Standard':return integer_coefficients and b is not None and b[0]<b[1] and all(c.denominator==1 for c in b)
             return not integer_coefficients and (b is None or any(c.denominator>1 for c in b))
         if family=='system':
-            if item.integral is not None or item.operation!='solve_system' or item.mode!='system' or item.expressions or item.parameter or item.parameter_base or not isinstance(item.system,System):return False
+            if item.integral is not None or item.finite is not None or item.operation!='solve_system' or item.mode!='system' or item.expressions or item.parameter or item.parameter_base or not isinstance(item.system,System):return False
             system=parse_system(item.system.wire());n=system.size
             if tier=='Challenge':return True
             if (tier=='Easy' and n!=2) or (tier=='Standard' and n!=3):return False
@@ -274,7 +337,7 @@ def eligible(item,family,tier):
             if not d:return False
             solution=[determinant(tuple(tuple(b[i] if k==j else a[i][k] for k in range(n)) for i in range(n)))/d for j in range(n)]
             return all(v.denominator==1 for v in (*b,*solution)) if tier=='Easy' else any(v.denominator>1 for v in solution)
-        if item.system is not None or item.integral is not None or len(item.expressions)!=(3 if item.mode=='parameter' else 1):return False
+        if item.system is not None or item.integral is not None or item.finite is not None or len(item.expressions)!=(3 if item.mode=='parameter' else 1):return False
         if item.mode not in ('ordinary','parameter','discriminant'):return False
         facts=[_facts(expr,item.operation) for expr in item.expressions]
         if item.mode=='parameter':
@@ -314,11 +377,20 @@ def eligible(item,family,tier):
                     if nonconstant!=(1 if tier=='Easy' else 2):return False
                     if tier=='Easy' and fact[1][0]:return False
         return True
-    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError,IntegralError):return False
+    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError,IntegralError,FiniteMathError):return False
 
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='finite_math' and item.finite:
+        t=item.finite;n=t.population;k=t.size;m=t.marked;d=t.draws;r=t.exactly
+        if t.kind=='ordered_selection':return f'From {n} distinct labelled tiles, arrange {k} in order with no repetition. How many different ordered selections are possible?'
+        if t.kind=='unordered_selection':return f'Choose {k} distinct tiles from {n} labelled tiles. Order does not matter. How many different subsets are possible?'
+        if t.kind=='multiset_arrangements':return 'Arrange all tiles from groups with counts '+', '.join(map(str,t.groups))+'. Tiles within a group are identical; groups are distinct. How many distinct ordered arrangements are possible?'
+        base=f'A box contains {n} distinct labelled tokens, of which {m} are marked. '
+        if t.kind=='one_draw':return base+'Draw one token uniformly at random. Find the exact probability that it is marked.'
+        if t.kind=='with_replacement':return base+f'Make {d} independent uniform draws, returning the token after every draw. Find the exact probability of exactly {r} marked draws.'
+        return base+f'Choose a uniformly random unordered subset of {d} distinct tokens, with no replacement. Find the exact probability that exactly {r} selected tokens are marked.'
     if item.operation=='integrate_polynomial' and item.integral:
         b=item.integral.bounds;f=_poly(item.integral.coefficients)
         return 'Find the indefinite integral with an arbitrary constant: integral ('+f+') dx.' if b is None else 'Evaluate the exact signed definite integral from '+str(b[0])+' to '+str(b[1])+' of ('+f+') dx.'

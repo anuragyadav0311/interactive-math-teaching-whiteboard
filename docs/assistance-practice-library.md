@@ -403,3 +403,34 @@ receipt, student PDF key segregation, account sign-out, desktop/mobile controls,
 ordinary graph/answer placement, peer convergence/reload, and normal board
 traffic while generation is pending. No default provider/network/credentials,
 public deployment or source push in this scope.
+
+### Independently checked elementary counting and finite probability
+
+The first 18 indexed mappings remain intact. Two finite-mathematics families
+are now added: counting/combinatorics under discrete mathematics and elementary
+finite probability under probability/statistics. All three designed difficulty
+tiers per family are generated from an approved exact historical rule section
+and independently checked: ordered/unordered distinct selections, distinct
+multiset arrangements, uniform single draw, independent repeated draws with
+replacement, and uniform distinct subsets without replacement. Every probability
+question specifies the equally likely sampling model. The teacher's structured
+integer edit requires a fresh proof; exact rational probabilities and integer
+outcome counts are checked independently throughout. See
+`assistance-finite-math.md` for limits, proofs, rights, and acceptance.
+
+The immutable local corpus now covers **11 sections** (10,585 bytes,
+SHA-256 `1c913ddd622ddef8e02e6cd44363ca80feae16ab5484432eb1437e907b95cb5f`),
+**eight topic families, 24 mapped difficulty tiers** (4,789-byte curriculum index,
+SHA-256 `2791c782ae96915093a45af4f5bc606b58fe391ef0a788230b99e7b329c84de1`),
+and **35 browseable topic/subskill entries** (24 verified, 11 reference-only).
+The newly reviewed US-public-domain works are De Morgan's exact 1858
+*Elements of Arithmetic*, counting section, and Jevons's exact 1883
+*The Principles of Science*, finite probability section. No full book or
+historical exercise is ingested; selected short concept rules guide original
+fresh question recipes. Broader probability distributions, statistical inference,
+proof writing, relations and number theory remain reference-only. No claim of
+all-maths coverage, general retrieval or arbitrary model-generated questions.
+Teacher flow remains branch → topic → difficulty → quantity → Generate,
+without mandatory source selection; optional collapsed provenance and
+explicit advanced source selection remain. Topic-only requests carry no
+historical book text, board data, private image, or external model request.

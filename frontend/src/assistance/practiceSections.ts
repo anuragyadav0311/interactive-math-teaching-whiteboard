@@ -188,8 +188,52 @@ export const practiceSections=[
     ],
     "recipe": "polynomial_integral_theorem",
     "content_sha256": "03aa2e504779176a5b6a414dfe60f57be16be95a91943d3e24cc96f52ec20cb0"
+  },
+  {
+    "id": "demorgan-1858-counting",
+    "title": "Elements of Arithmetic",
+    "author": "Augustus De Morgan (1806–1871)",
+    "edition": "Walton & Maberly, 1858 printing (Seventeenth Thousand)",
+    "section": "Book I, Section IX, On Permutations and Combinations, §§204–211, pp. 118–123",
+    "source_url": "https://www.gutenberg.org/files/68662/68662-h/68662-h.htm",
+    "rights_url": "https://www.gutenberg.org/ebooks/68662",
+    "excerpt": "Each of these combinations may be written in several different orders",
+    "rule": "P(n,k)=n!/(n-k)!; C(n,k)=P(n,k)/k!; multiset=n!/(g1!*...*gm!)",
+    "concept": "Ordered selections, combinations and repeated-group arrangements",
+    "family": "counting",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "finite_counting",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-27",
+    "content_sha256": "dc61ffd84f4e86108ba181eead7b5400523f830f9cc6ec8692bc72b30bd86340"
+  },
+  {
+    "id": "jevons-1883-finite-probability",
+    "title": "The Principles of Science: A Treatise on Logic and Scientific Method",
+    "author": "William Stanley Jevons (1835–1882)",
+    "edition": "Macmillan, 1883 stereotyped edition",
+    "section": "Book II, Chapter X, Fundamental Principles and Rules for the Calculation of Probabilities, pp. 200–205",
+    "source_url": "https://www.gutenberg.org/files/74864/74864-h/74864-h.htm",
+    "rights_url": "https://www.gutenberg.org/ebooks/74864",
+    "excerpt": "as far as is known, are equally probable",
+    "rule": "P(event)=favourable labelled outcomes / total equally likely labelled outcomes",
+    "concept": "Finite equally likely sample spaces and exact probability",
+    "family": "probability",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "finite_probability",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-27",
+    "content_sha256": "0f96a046fd0415c5190e52165e3d0e1fd9f5f1313924b405a764ea8cae266cb6"
   }
 ] as const
-export const practiceSectionRevision="ec4db6cc4ea8a73e558ebb02e307e58b8a92f668dae8ef299f4765318045988a"
+export const practiceSectionRevision="1c913ddd622ddef8e02e6cd44363ca80feae16ab5484432eb1437e907b95cb5f"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

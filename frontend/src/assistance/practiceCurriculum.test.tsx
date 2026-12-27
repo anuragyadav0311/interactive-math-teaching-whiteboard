@@ -9,7 +9,7 @@ import {mathBranches} from './mathTopicLibrary.ts'
 
 describe('teacher-first topic index selection',()=>{
   it('maps all active branch, topic and difficulty combinations to reviewed source recipes',()=>{
-    expect(curriculumTopics).toHaveLength(6)
+    expect(curriculumTopics).toHaveLength(8)
     expect(new Set(curriculumTopics.flatMap(topic=>tiers.map(tier=>topic.family+':'+tier)))).toEqual(new Set(families.flatMap(f=>tiers.map(t=>f+':'+t))))
     for(const topic of curriculumTopics)for(const tier of tiers){
       const source=sectionById(topic.tiers[tier].section_id)
@@ -25,8 +25,8 @@ describe('teacher-first topic index selection',()=>{
     expect(topicsForBranch('algebra').map(t=>[t.id,t.available])).toEqual([['linear-equations',true],['quadratic-equations',true],['algebra-functions',false]])
     expect(topicsForBranch('calculus').filter(t=>t.available).map(t=>t.id)).toEqual(['derivatives','critical-points','polynomial-integrals'])
     expect(topicsForBranch('linear-algebra').filter(t=>t.available).map(t=>t.id)).toEqual(['linear-systems'])
-    expect(topicsForBranch('statistics').some(t=>t.available)).toBe(false)
-    expect(topicsForBranch('proofs').some(t=>t.available)).toBe(false)
+    expect(topicsForBranch('statistics').filter(t=>t.available).map(t=>t.id)).toEqual(['finite-probability'])
+    expect(topicsForBranch('proofs').filter(t=>t.available).map(t=>t.id)).toEqual(['finite-counting'])
     for(const branch of Object.keys(mathBranches) as (keyof typeof mathBranches)[])expect(topicsForBranch(branch).some(t=>t.id===firstTopic(branch))).toBe(true)
   })
   it('renders clean four-step local active state and fail-closed unsupported state, with no required book or user data',()=>{
@@ -34,7 +34,7 @@ describe('teacher-first topic index selection',()=>{
     const html=renderToStaticMarkup(<PracticeCurriculumPicker {...props} choice={defaultCurriculumChoice}/>)
     for(const expected of ['1. Maths branch','2. Topic','3. Difficulty','4. Number of questions','Generate private questions','Local library','One-step equations with integers'])expect(html).toContain(expected)
     expect(html).not.toContain('Reviewed formula');expect(html).not.toContain('Choose a book');expect(html).not.toContain('Wentworth');expect(html).not.toContain('source_url')
-    const unsupported=renderToStaticMarkup(<PracticeCurriculumPicker {...props} choice={{...defaultCurriculumChoice,branch:'proofs',topic:firstTopic('proofs')}}/>)
+    const unsupported=renderToStaticMarkup(<PracticeCurriculumPicker {...props} choice={{...defaultCurriculumChoice,branch:'proofs',topic:'proof-logic'}}/>)
     expect(unsupported).toContain('Not yet available for generation');expect(unsupported).toMatch(/class="btn btn-primary practice-curriculum-generate" disabled=""/)
     const busy=renderToStaticMarkup(<PracticeCurriculumPicker {...props} busy={true} choice={defaultCurriculumChoice}/>);expect(busy).toContain('Preparing private questions');expect(busy).toContain('disabled')
   })

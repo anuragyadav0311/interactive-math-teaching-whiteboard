@@ -1,0 +1,13 @@
+import type {FiniteDraft} from './finiteMathPractice.ts'
+
+export default function FinitePracticeEditor({draft,onChange,busy}:{draft:FiniteDraft;onChange:(v:FiniteDraft)=>void;busy:boolean}){
+  const kind=draft.kind
+  const counting=kind==='ordered_selection'||kind==='unordered_selection'||kind==='multiset_arrangements'
+  const field=(label:string,key:'population'|'size'|'marked'|'draws'|'exactly')=><label key={key}>{label}<input aria-label={label} maxLength={3} inputMode="numeric" spellCheck={false} disabled={busy} value={draft[key]} onChange={e=>onChange({...draft,[key]:e.target.value})}/></label>
+  return <section className="practice-system-editor" aria-label="Edit finite mathematics question">
+    <p className="assist-note">{kind==='multiset_arrangements'?'Enter positive integer group counts, with 2–5 groups and at most 24 total items (Challenge needs at least 3 groups).':counting?'Enter whole numbers. Up to 32 distinct labelled objects, with the selected number no greater than the population. The chosen difficulty and order rule still apply.':'Enter whole numbers for 1–32 distinct labelled tokens, 0–population marked, and (when repeated) up to 10 draws. Exactly marked must be between zero and the draws.'}</p>
+    {kind==='multiset_arrangements'?<><label>Number of groups<select disabled={busy} value={draft.groups.length} onChange={e=>{const n=Number(e.target.value);onChange({...draft,groups:Array.from({length:n},(_,i)=>draft.groups[i]??'2')})}}>{[2,3,4,5].map(n=><option key={n} value={n}>{n}</option>)}</select></label><div className="practice-integral-grid">{draft.groups.map((g,i)=><label key={i}>Group {i+1}<input aria-label={'Group count '+(i+1)} maxLength={3} inputMode="numeric" spellCheck={false} disabled={busy} value={g} onChange={e=>onChange({...draft,groups:draft.groups.map((v,j)=>i===j?e.target.value:v)})}/></label>)}</div></>:
+      <div className="practice-integral-grid">{field('Population','population')}{kind==='ordered_selection'||kind==='unordered_selection'?field('Selection size','size'):<>{field('Marked tokens','marked')}{kind!=='one_draw'?<>{field(kind==='with_replacement'?'Independent draws':'Subset size','draws')}{field('Exactly marked','exactly')}</>:null}</>}</div>}
+    <small className="assist-note">{kind==='ordered_selection'?'Order matters, without repetition.':kind==='unordered_selection'?'Order does not matter, without repetition.':kind==='multiset_arrangements'?'All tiles in each group are identical; groups differ.':kind==='one_draw'?'One uniform random token.':kind==='with_replacement'?'Each draw is independent; tokens return to the box.':'Uniform unordered subset without replacement. Impossible marked-count events are valid probability zero.'}</small>
+  </section>
+}

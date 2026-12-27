@@ -5,6 +5,7 @@ from app.assistance.practice import candidate, fingerprint, eligible, TIERS, FAM
 from app.assistance.checker import check
 from app.assistance.linear_systems import solve_system,verify_system_result
 from app.assistance.polynomial_integrals import solve_integral,verify_integral_result
+from app.assistance.finite_math import solve_finite,verify_finite_result
 from app.assistance.exact import prepare_exact
 
 
@@ -29,12 +30,14 @@ def test_deterministic_eligible_family_tier_count(family,tier,seed,count):
                 assert verify_system_result(item.system,solve_system(item.system))['kind']=='linear_system_checked'
             elif item.integral is not None:
                 assert verify_integral_result(item.integral,solve_integral(item.integral))['kind']=='polynomial_integral_checked'
+            elif item.finite is not None:
+                assert verify_finite_result(item.finite,solve_finite(item.finite))['kind']=='finite_math_checked'
             else:
                 assert item.expressions and all(checked(expr, item.operation)['status']=='checked' for expr in item.expressions)
             assert template(item) and all(expr in template(item) for expr in item.expressions)
             used.update(sig);results.append(item);break
     assert len(results)==count
-    assert len(used)==sum(1 if item.system is not None or item.integral is not None else len(item.expressions) for item in results)
+    assert len(used)==sum(1 if item.system is not None or item.integral is not None or item.finite is not None else len(item.expressions) for item in results)
 
 
 def test_source_equivalents_rescaling_and_parameter_cases():

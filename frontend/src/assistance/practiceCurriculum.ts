@@ -119,8 +119,48 @@ export const curriculumTopics=[
         "skill": "Unique, inconsistent and underdetermined systems"
       }
     }
+  },
+  {
+    "id": "finite-counting",
+    "branch": "proofs",
+    "title": "Counting & combinatorics",
+    "family": "counting",
+    "tiers": {
+      "Easy": {
+        "section_id": "demorgan-1858-counting",
+        "skill": "Ordered selections of distinct objects"
+      },
+      "Standard": {
+        "section_id": "demorgan-1858-counting",
+        "skill": "Unordered combinations of distinct objects"
+      },
+      "Challenge": {
+        "section_id": "demorgan-1858-counting",
+        "skill": "Distinct arrangements with repeated groups"
+      }
+    }
+  },
+  {
+    "id": "finite-probability",
+    "branch": "statistics",
+    "title": "Elementary finite probability",
+    "family": "probability",
+    "tiers": {
+      "Easy": {
+        "section_id": "jevons-1883-finite-probability",
+        "skill": "One uniform labelled-token draw"
+      },
+      "Standard": {
+        "section_id": "jevons-1883-finite-probability",
+        "skill": "Exactly marked draws with independent replacement"
+      },
+      "Challenge": {
+        "section_id": "jevons-1883-finite-probability",
+        "skill": "Exactly marked selections without replacement"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="a28d09e054e9c431817de01a94e98c0a1eedda26cf1a58bf408c9e460ae82ff2"
+export const curriculumRevision="2791c782ae96915093a45af4f5bc606b58fe391ef0a788230b99e7b329c84de1"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

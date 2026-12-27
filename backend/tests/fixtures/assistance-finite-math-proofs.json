@@ -1,0 +1,131 @@
+[
+  {
+    "schema_version": 1,
+    "kind": "finite_math_checked",
+    "engine_version": "inkplot-finite-math-v1",
+    "task": {
+      "kind": "ordered_selection",
+      "population": 7,
+      "size": 3
+    },
+    "outcome": "count",
+    "count": "210",
+    "favourable": null,
+    "total": null,
+    "probability": null
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_math_checked",
+    "engine_version": "inkplot-finite-math-v1",
+    "task": {
+      "kind": "unordered_selection",
+      "population": 7,
+      "size": 3
+    },
+    "outcome": "count",
+    "count": "35",
+    "favourable": null,
+    "total": null,
+    "probability": null
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_math_checked",
+    "engine_version": "inkplot-finite-math-v1",
+    "task": {
+      "kind": "multiset_arrangements",
+      "groups": [
+        9,
+        4,
+        2
+      ]
+    },
+    "outcome": "count",
+    "count": "75075",
+    "favourable": null,
+    "total": null,
+    "probability": null
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_math_checked",
+    "engine_version": "inkplot-finite-math-v1",
+    "task": {
+      "kind": "one_draw",
+      "population": 12,
+      "marked": 5
+    },
+    "outcome": "probability",
+    "count": null,
+    "favourable": "5",
+    "total": "12",
+    "probability": "5/12"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_math_checked",
+    "engine_version": "inkplot-finite-math-v1",
+    "task": {
+      "kind": "with_replacement",
+      "population": 5,
+      "marked": 2,
+      "draws": 3,
+      "exactly": 2
+    },
+    "outcome": "probability",
+    "count": null,
+    "favourable": "36",
+    "total": "125",
+    "probability": "36/125"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_math_checked",
+    "engine_version": "inkplot-finite-math-v1",
+    "task": {
+      "kind": "without_replacement",
+      "population": 9,
+      "marked": 4,
+      "draws": 3,
+      "exactly": 2
+    },
+    "outcome": "probability",
+    "count": null,
+    "favourable": "30",
+    "total": "84",
+    "probability": "5/14"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_math_checked",
+    "engine_version": "inkplot-finite-math-v1",
+    "task": {
+      "kind": "without_replacement",
+      "population": 5,
+      "marked": 2,
+      "draws": 3,
+      "exactly": 3
+    },
+    "outcome": "probability",
+    "count": null,
+    "favourable": "0",
+    "total": "10",
+    "probability": "0"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_math_checked",
+    "engine_version": "inkplot-finite-math-v1",
+    "task": {
+      "kind": "ordered_selection",
+      "population": 32,
+      "size": 32
+    },
+    "outcome": "count",
+    "count": "263130836933693530167218012160000000",
+    "favourable": null,
+    "total": null,
+    "probability": null
+  }
+]

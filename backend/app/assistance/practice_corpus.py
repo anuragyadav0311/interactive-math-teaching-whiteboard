@@ -16,14 +16,16 @@ from types import MappingProxyType
 from math import isqrt
 from fractions import Fraction as F
 
-from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate
+from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate
 
 # Pin the entire reviewed manifest, not just user-asserted license fields.
-REVISION = "ec4db6cc4ea8a73e558ebb02e307e58b8a92f668dae8ef299f4765318045988a"
+REVISION = "1c913ddd622ddef8e02e6cd44363ca80feae16ab5484432eb1437e907b95cb5f"
 MAX_CORPUS_BYTES = 12 * 1024
-MAX_SECTIONS = 9
+MAX_SECTIONS = 11
 FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
 RECIPES = {
+    'finite_probability': ('probability', ('Easy','Standard','Challenge'), 'P(event)=favourable labelled outcomes / total equally likely labelled outcomes'),
+    'finite_counting': ('counting', ('Easy','Standard','Challenge'), 'P(n,k)=n!/(n-k)!; C(n,k)=P(n,k)/k!; multiset=n!/(g1!*...*gm!)'),
     'positive_integer_powers': ('derivative', ('Easy',), 'd(x^n)/dx = n*x^(n-1)'),
     'polynomial_sums': ('derivative', ('Standard',), 'd(u+v)/dx = du/dx + dv/dx'),
     'composite_chain': ('derivative', ('Challenge',), 'dy/dx = (dy/du)*(du/dx)'),
@@ -154,6 +156,8 @@ def corpus_candidate(section, tier, seed, index, revision, attempt):
         a=F(pick(2,9,(5,)),5);b=F(pick(-9,-2,(-7,)),7)
         c=F(pick(-11,11,(0,)),3);d=c+(a-b)*root
         return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
+    if section.recipe in ('finite_counting','finite_probability'):
+        return finite_candidate(r,tier,index,section.family,source=True)
     if section.recipe == 'polynomial_integral_theorem':
         return integral_candidate(r,tier,index,source=True)
     if section.recipe == 'linear_elimination':
