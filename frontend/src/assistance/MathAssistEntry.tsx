@@ -66,9 +66,8 @@ export default function MathAssistEntry(props:MathAssistEntryProps){
         setOpened({selection,generation:getSessionGeneration()})
         inspector.open({key,kind:'math-assistance',title:'AI tools',focusOnOpen:true,reveal:true})
       }}>
-      <svg className="icon" width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" data-ai-tools-mark>
-        <path d="M2.8 19 7.4 5.7 12 19M4.7 13.4h5.4M14.4 8h4.6M16.7 8v11M14.4 19H19"/>
-        <path d="M20.8 2.2v4.8M18.4 4.6h4.8" strokeWidth={1.45}/>
+      <svg className="icon" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" data-ai-tools-mark>
+        <path d="M10 5.5c.9 4.4 2.8 6.4 7 7.5-4.2 1.1-6.1 3.1-7 7.5-.9-4.4-2.8-6.4-7-7.5 4.2-1.1 6.1-3.1 7-7.5ZM18.5 3l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z"/>
       </svg><span className="math-toolbar-btn-label">AI tools</span>
     </button>
     {visible&&opened&&inspector.host?<Suspense fallback={createPortal(<p className="workspace-inspector-note" role="status">Opening private math workspace…</p>,inspector.host)}>
