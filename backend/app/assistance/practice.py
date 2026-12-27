@@ -18,8 +18,9 @@ from app.assistance.polynomial_integrals import Integral, parse_integral, Integr
 
 from app.assistance.finite_math import FiniteTask, parse_task, FiniteMathError
 from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheoryError
+from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -37,6 +38,7 @@ class Candidate:
     integral: Integral|None=None
     finite: FiniteTask|None=None
     number: NumberTask|None=None
+    stats: StatsTask|None=None
 
 
 def _n(value):
@@ -68,6 +70,7 @@ def candidate(family,tier,seed,index,revision,attempt):
     if family=='integral':return integral_candidate(r,tier,index)
     if family in ('counting','probability'):return finite_candidate(r,tier,index,family)
     if family=='number-theory':return number_candidate(r,tier,index)
+    if family=='descriptive-statistics':return stats_candidate(r,tier,index)
     if family=='linear':
         root=F(pick(-30,30)) if tier!='Challenge' else F(pick(-34,34),pick(2,7))
         if tier=='Easy':
@@ -246,6 +249,28 @@ def number_candidate(r,tier,index,*,source=False):
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
 
 
+def stats_candidate(r,tier,index,*,source=False):
+    """New signed datasets, deliberately vary parity, ties, zero spread and
+    fraction denominators; never copy historical data tables or exercises."""
+    kind={'Easy':'center_range','Standard':'population_variance','Challenge':'sample_variance'}[tier]
+    n=(5 if index%2==0 else 6)+2*r.randrange(2)
+    magnitude=40 if source else 16
+    if tier=='Easy':
+        values=[F(r.randint(-magnitude,magnitude)) for _ in range(n)]
+        if index%3==0:values[-1]=values[0]
+    elif tier=='Standard':
+        denominator=r.choice((1,2,3,4,5)) if source else r.choice((1,2,3))
+        values=[F(r.randint(-magnitude,magnitude),denominator) for _ in range(n)]
+        if index%5==0:values=[values[0]]*n
+    else:
+        denoms=(2,3,5,7,11) if source else (2,3,4,5)
+        values=[F(r.randint(-magnitude,magnitude),r.choice(denoms)) for _ in range(n)]
+        values[0]=F(2*r.randint(-magnitude//2,magnitude//2)+1,2)
+        if index%4==0:values[-1]=values[0]
+    r.shuffle(values)
+    return Candidate('descriptive_stats',(),mode='stats',stats=parse_stats({'kind':kind,'values':list(map(str,values))}))
+
+
 def critical_candidate(r,tier,index,*,source=False):
     """Original bounded real quadratic/cubic critical-point exercises.
 
@@ -305,6 +330,11 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='descriptive_stats':
+        if item.stats is None or item.number is not None or item.finite is not None or item.system is not None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
+        task=parse_stats(item.stats.wire())
+        return (('descriptive_stats',task.kind,tuple(sorted(task.values))),)
+    if item.stats is not None:raise FamilyError('unsupported_family')
     if item.operation=='number_theory':
         if item.number is None or item.finite is not None or item.system is not None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
         task=parse_number_task(item.number.wire())
@@ -353,6 +383,11 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='descriptive-statistics':
+            if item.operation!='descriptive_stats' or item.mode!='stats' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.integral is not None or item.finite is not None or item.number is not None or not isinstance(item.stats,StatsTask):return False
+            task=parse_stats(item.stats.wire())
+            return (tier=='Easy' and task.kind=='center_range' and all(v.denominator==1 for v in task.values) or tier=='Standard' and task.kind=='population_variance' or tier=='Challenge' and task.kind=='sample_variance')
+        if item.stats is not None:return False
         if family=='number-theory':
             if item.operation!='number_theory' or item.mode!='number' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.integral is not None or item.finite is not None or not isinstance(item.number,NumberTask):return False
             task=parse_number_task(item.number.wire())
@@ -426,11 +461,18 @@ def eligible(item,family,tier):
                     if nonconstant!=(1 if tier=='Easy' else 2):return False
                     if tier=='Easy' and fact[1][0]:return False
         return True
-    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError,IntegralError,FiniteMathError,NumberTheoryError):return False
+    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError,IntegralError,FiniteMathError,NumberTheoryError,StatsError):return False
 
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='descriptive_stats' and item.stats:
+        t=item.stats
+        data=', '.join(map(str,t.values))
+        question=f'Given the exact data [{data}], find the arithmetic mean, median and range.'
+        if t.kind=='population_variance':question+=' Also find the population variance, dividing the squared deviations by n.'
+        elif t.kind=='sample_variance':question+=' Also find the sample variance, dividing the squared deviations by n−1.'
+        return question
     if item.operation=='number_theory' and item.number:
         t=item.number
         if t.kind=='gcd_lcm':return f'Find the greatest common divisor (GCD) and least common multiple (LCM) of {t.first} and {t.second}.'

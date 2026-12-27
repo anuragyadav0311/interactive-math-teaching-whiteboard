@@ -179,8 +179,28 @@ export const curriculumTopics=[
         "skill": "Exact modular powers and finite remainder cycles"
       }
     }
+  },
+  {
+    "id": "descriptive-statistics",
+    "branch": "statistics",
+    "title": "Descriptive statistics",
+    "family": "descriptive-statistics",
+    "tiers": {
+      "Easy": {
+        "section_id": "yule-1911-descriptive-statistics",
+        "skill": "Arithmetic mean, median and range of unsorted integers"
+      },
+      "Standard": {
+        "section_id": "yule-1911-descriptive-statistics",
+        "skill": "Exact population variance with divisor n, signed or rational data"
+      },
+      "Challenge": {
+        "section_id": "yule-1911-descriptive-statistics",
+        "skill": "Exact sample variance with divisor n−1, including rational data"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="bd4d63b618b85bbc1da645634fb4e462c4647420dd435de6d0c4aa79e408188a"
+export const curriculumRevision="a717516f549cd4cfdf4c0667790001a804415f3c4864d442cce3cc57d3967b2a"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

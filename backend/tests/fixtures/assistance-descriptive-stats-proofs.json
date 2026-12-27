@@ -1,0 +1,174 @@
+[
+  {
+    "schema_version": 1,
+    "kind": "descriptive_statistics_checked",
+    "engine_version": "inkplot-descriptive-statistics-v1",
+    "task": {
+      "kind": "center_range",
+      "values": [
+        "8",
+        "-3",
+        "4",
+        "8",
+        "6"
+      ]
+    },
+    "count": 5,
+    "mean": "23/5",
+    "median": "6",
+    "middle": [
+      "6"
+    ],
+    "minimum": "-3",
+    "maximum": "8",
+    "range": "11",
+    "variance": null,
+    "variance_divisor": null
+  },
+  {
+    "schema_version": 1,
+    "kind": "descriptive_statistics_checked",
+    "engine_version": "inkplot-descriptive-statistics-v1",
+    "task": {
+      "kind": "center_range",
+      "values": [
+        "-1",
+        "4",
+        "6",
+        "2"
+      ]
+    },
+    "count": 4,
+    "mean": "11/4",
+    "median": "3",
+    "middle": [
+      "2",
+      "4"
+    ],
+    "minimum": "-1",
+    "maximum": "6",
+    "range": "7",
+    "variance": null,
+    "variance_divisor": null
+  },
+  {
+    "schema_version": 1,
+    "kind": "descriptive_statistics_checked",
+    "engine_version": "inkplot-descriptive-statistics-v1",
+    "task": {
+      "kind": "population_variance",
+      "values": [
+        "2",
+        "4",
+        "6"
+      ]
+    },
+    "count": 3,
+    "mean": "4",
+    "median": "4",
+    "middle": [
+      "4"
+    ],
+    "minimum": "2",
+    "maximum": "6",
+    "range": "4",
+    "variance": "8/3",
+    "variance_divisor": 3
+  },
+  {
+    "schema_version": 1,
+    "kind": "descriptive_statistics_checked",
+    "engine_version": "inkplot-descriptive-statistics-v1",
+    "task": {
+      "kind": "sample_variance",
+      "values": [
+        "2",
+        "4",
+        "6"
+      ]
+    },
+    "count": 3,
+    "mean": "4",
+    "median": "4",
+    "middle": [
+      "4"
+    ],
+    "minimum": "2",
+    "maximum": "6",
+    "range": "4",
+    "variance": "4",
+    "variance_divisor": 2
+  },
+  {
+    "schema_version": 1,
+    "kind": "descriptive_statistics_checked",
+    "engine_version": "inkplot-descriptive-statistics-v1",
+    "task": {
+      "kind": "sample_variance",
+      "values": [
+        "1/2",
+        "-1/2",
+        "3/2",
+        "-3/2"
+      ]
+    },
+    "count": 4,
+    "mean": "0",
+    "median": "0",
+    "middle": [
+      "-1/2",
+      "1/2"
+    ],
+    "minimum": "-3/2",
+    "maximum": "3/2",
+    "range": "3",
+    "variance": "5/3",
+    "variance_divisor": 3
+  },
+  {
+    "schema_version": 1,
+    "kind": "descriptive_statistics_checked",
+    "engine_version": "inkplot-descriptive-statistics-v1",
+    "task": {
+      "kind": "population_variance",
+      "values": [
+        "-5/7"
+      ]
+    },
+    "count": 1,
+    "mean": "-5/7",
+    "median": "-5/7",
+    "middle": [
+      "-5/7"
+    ],
+    "minimum": "-5/7",
+    "maximum": "-5/7",
+    "range": "0",
+    "variance": "0",
+    "variance_divisor": 1
+  },
+  {
+    "schema_version": 1,
+    "kind": "descriptive_statistics_checked",
+    "engine_version": "inkplot-descriptive-statistics-v1",
+    "task": {
+      "kind": "sample_variance",
+      "values": [
+        "-2/3",
+        "-2/3"
+      ]
+    },
+    "count": 2,
+    "mean": "-2/3",
+    "median": "-2/3",
+    "middle": [
+      "-2/3",
+      "-2/3"
+    ],
+    "minimum": "-2/3",
+    "maximum": "-2/3",
+    "range": "0",
+    "variance": "0",
+    "variance_divisor": 1
+  }
+]

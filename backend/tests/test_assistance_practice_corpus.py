@@ -9,6 +9,7 @@ from app.assistance.linear_systems import solve_system,verify_system_result
 from app.assistance.polynomial_integrals import solve_integral,verify_integral_result
 from app.assistance.finite_math import solve_finite,verify_finite_result
 from app.assistance.number_theory import solve_number,verify_number_result
+from app.assistance.descriptive_stats import solve_stats,verify_stats_result
 from app.assistance.practice_corpus import load_sections, validate_manifest, corpus_candidate, select_section, REVISION
 from app.assistance.practice import candidate, eligible, fingerprint, Candidate, _facts
 from test_assistance_s11 import start, action, wait, checked
@@ -20,11 +21,11 @@ MANIFEST=ROOT/'backend/app/assistance/practice_sections.json'
 
 def test_manifest_exact_reviewed_revision_and_frontend_projection():
     raw=MANIFEST.read_bytes();data=json.loads(raw);sections=load_sections()
-    assert len(sections)==12 and sha256(raw).hexdigest()==REVISION
+    assert len(sections)==13 and sha256(raw).hexdigest()==REVISION
     # Byte-for-byte generated client public metadata must match server source.
     ts='// Generated from backend/app/assistance/practice_sections.json; verify with backend corpus tests.\nexport const practiceSections='+json.dumps(data['sections'],ensure_ascii=False,indent=2)+' as const\nexport const practiceSectionRevision='+json.dumps(REVISION)+'\nexport type PracticeSection=typeof practiceSections[number]\nexport const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)\n'
     assert (ROOT/'frontend/src/assistance/practiceSections.ts').read_text()==ts
-    for bad in (b'',raw+b' ',raw.replace(b'Original 1922',b'Original 2026'),b'x'*(12*1024+1)):
+    for bad in (b'',raw+b' ',raw.replace(b'Original 1922',b'Original 2026'),b'x'*(14*1024+1)):
         with pytest.raises(ValueError):validate_manifest(bad)
     with pytest.raises(ValueError):select_section('unreviewed-web-url',['quadratic'],'Easy')
     with pytest.raises(ValueError):select_section('thompson-1914-power',['derivative'],'Challenge')
@@ -57,6 +58,9 @@ def test_source_original_deterministic_sets_real_independent_answers(id,tier,see
                 proof=solve_number(item.number)
                 assert verify_number_result(item.number,proof)==proof
                 classes.append(item.number.kind)
+            elif item.stats is not None:
+                proof=solve_stats(item.stats);assert verify_stats_result(item.stats,proof)==proof
+                classes.append(item.stats.kind)
             else:
                 assert item.expressions and all(checked(expr,item.operation)['status']=='checked' for expr in item.expressions)
             different+=item!=candidate(section.family,tier,seed,index,0,attempt)
@@ -85,6 +89,7 @@ def test_source_original_deterministic_sets_real_independent_answers(id,tier,see
     if section.family=='integral':assert classes==[('indefinite' if tier=='Easy' else 'ordered' if tier=='Standard' else ('indefinite','reversed','equal','ordered')[index%4]) for index in range(10)]
     if section.family=='counting':assert set(classes)=={dict(Easy='ordered_selection',Standard='unordered_selection',Challenge='multiset_arrangements')[tier]}
     if section.family=='probability':assert set(classes)=={dict(Easy='one_draw',Standard='with_replacement',Challenge='without_replacement')[tier]}
+    if section.family=='descriptive-statistics':assert set(classes)=={dict(Easy='center_range',Standard='population_variance',Challenge='sample_variance')[tier]}
     if section.family=='number-theory':assert set(classes)=={dict(Easy='gcd_lcm',Standard='euclidean_remainder',Challenge='modular_power')[tier]}
     if section.family=='system':assert classes==['unique' if tier!='Challenge' else ('unique','underdetermined','inconsistent')[index%3] for index in range(10)]
 

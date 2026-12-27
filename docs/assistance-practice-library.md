@@ -464,3 +464,28 @@ probability distributions, descriptive statistics and statistical inference.
 Actual automatic OCR/provider-dependent math and broad licensed content are
 still separate unfinished work. This finite local library is neither an
 all-maths curriculum nor a live model-powered question service.
+
+### Descriptive-statistics tranche (bounded)
+
+The next family adds three verified topic tiers: exact mean/median/range,
+population variance with explicit divisor n, and sample variance with n-1.
+Each fresh synthetic dataset is generated locally, preserving multiplicity;
+teacher edits require a new checked rational receipt. Calculation uses
+centered deviations; backend subsequent proof uses independent pairwise
+squared differences, rank witnesses and extrema; browser checks raw moments
+with exact BigInt arithmetic. See `assistance-descriptive-statistics.md` for
+domain limits, source rights and actual API/browser/teacher/student PDF checks.
+
+The additional approved section is Yule's exact 1911 first edition of
+*An Introduction to the Theory of Statistics*. Only a nine-word excerpt and
+reviewed mathematical rule are included, with the modern sample divisor
+extension explicitly labeled. No historical exercise or dataset is copied.
+The new corpus has **13 reviewed sections** (12926 bytes; SHA-256
+`5f6aa34b5af6b80a0d20290deacedc232116c2040994b1c288f2db84124d819e`);
+the indexed library has **10 exact families / 30 tier mappings** (6155 bytes;
+SHA-256 `a717516f549cd4cfdf4c0667790001a804415f3c4864d442cce3cc57d3967b2a`)
+and **41 browseable entries** (30 supported, 11 reference-only).
+The earlier nine families remain. General inference, general distributions,
+regression, series, limits, general integration, differential equations and
+other earlier broad gaps are still not supported. This does not imply live
+provider acceptance, automatic mathematical OCR or a comprehensive library.

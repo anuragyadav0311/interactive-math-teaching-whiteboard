@@ -7,6 +7,7 @@ import pytest
 
 from app.assistance.number_theory import parse_number_task,solve_number,verify_number_result
 from app.assistance.practice import candidate,eligible,fingerprint,FAMILIES,Candidate
+from app.assistance.descriptive_stats import parse_stats,verify_stats_result
 from app.assistance.practice_corpus import load_sections,corpus_candidate,REVISION
 from app.assistance.practice_curriculum import REVISION as CURRICULUM_REVISION
 from app.assistance.finite_math import parse_task,verify_finite_result
@@ -102,14 +103,15 @@ def test_forged_number_worker_never_gets_a_verified_key(monkeypatch):
     asyncio.run(run())
 
 
-def test_actual_nine_family_mixed_set_preserves_all_prior_keys(client,classroom,monkeypatch):
+def test_actual_ten_family_mixed_set_preserves_all_prior_keys(client,classroom,monkeypatch):
     owner,room,*_=classroom
     _enable_s3(monkeypatch);monkeypatch.setenv('ASSISTANCE_PRACTICE','1')
     reply=call(client,room,owner,'practice',start(families=list(FAMILIES),tier='Challenge',count=10,seed=43));assert reply.status_code==200,reply.text
     job=wait(client,room,owner,reply.json());assert job['status']=='ready',job
     assert {i['family'] for i in job['items']}==set(FAMILIES)
     for item in job['items']:
-        if item['family']=='number-theory':assert verify_number_result(parse_number_task(item['problem']['number']),item['keys'][0]['number_checked'])
+        if item['family']=='descriptive-statistics':assert verify_stats_result(parse_stats(item['problem']['stats']),item['keys'][0]['stats_checked'])
+        elif item['family']=='number-theory':assert verify_number_result(parse_number_task(item['problem']['number']),item['keys'][0]['number_checked'])
         elif item['family'] in ('counting','probability'):assert verify_finite_result(parse_task(item['problem']['finite']),item['keys'][0]['finite_checked'])
         elif item['family']=='system':assert item['keys'][0]['system_checked']['kind']=='linear_system_checked'
         elif item['family']=='integral':assert item['keys'][0]['integral_checked']['kind']=='polynomial_integral_checked'

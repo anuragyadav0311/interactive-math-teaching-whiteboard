@@ -254,8 +254,30 @@ export const practiceSections=[
     "rights": "Public domain in the USA; original historical edition",
     "reviewed": "2026-12-27",
     "content_sha256": "efc76d17c7248ef28d454bc6018f2f8530d4de3e44d4dc633bffaf3cd8aaf031"
+  },
+  {
+    "id": "yule-1911-descriptive-statistics",
+    "title": "An Introduction to the Theory of Statistics",
+    "author": "George Udny Yule (1871–1951)",
+    "edition": "C. Griffin, limited, first edition, 1911 (University of Michigan scan)",
+    "section": "Averages pp. 106–132; Measures of Dispersion pp. 133–156 (p. 134); modern sample divisor extension",
+    "source_url": "https://books.google.com/books?id=hwwYAAAAMAAJ",
+    "rights_url": "https://ndl.iitkgp.ac.in/ch_document/internet_archive/ia_books/anintroductiont01yulegoog",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "the arithmetic mean of the squares of all deviations",
+    "rule": "mean=sum(x)/n; median=middle order statistic(s); range=max(x)-min(x); variance=sum((x-mean)^2)/n or /(n-1) for stated sample",
+    "concept": "Descriptive statistics: arithmetic mean, median, range and exact population/sample variance",
+    "family": "descriptive-statistics",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "descriptive_statistics",
+    "content_sha256": "c5d9e3d188dd860253ce2f8eef5e85bd5bb7d88eba3f6f6340129c2c8301c255"
   }
 ] as const
-export const practiceSectionRevision="5bd880928fb0c3df966311a7d433bbe46ff5ab16d8cbe7825e62a59bbf14e844"
+export const practiceSectionRevision="5f6aa34b5af6b80a0d20290deacedc232116c2040994b1c288f2db84124d819e"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

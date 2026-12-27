@@ -16,14 +16,19 @@ from types import MappingProxyType
 from math import isqrt
 from fractions import Fraction as F
 
-from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate
+from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate
 
 # Pin the entire reviewed manifest, not just user-asserted license fields.
-REVISION = "5bd880928fb0c3df966311a7d433bbe46ff5ab16d8cbe7825e62a59bbf14e844"
-MAX_CORPUS_BYTES = 12 * 1024
-MAX_SECTIONS = 12
+REVISION = "5f6aa34b5af6b80a0d20290deacedc232116c2040994b1c288f2db84124d819e"
+MAX_CORPUS_BYTES = 14 * 1024
+MAX_SECTIONS = 13
 FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
+# One exact additional historical primary scan and independent open catalogue
+# entry; no broad non-Gutenberg domain allowance or runtime fetching.
+EXTERNAL_SOURCE = ('yule-1911-descriptive-statistics', 'https://books.google.com/books?id=hwwYAAAAMAAJ',
+                   'https://ndl.iitkgp.ac.in/ch_document/internet_archive/ia_books/anintroductiont01yulegoog')
 RECIPES = {
+    'descriptive_statistics': ('descriptive-statistics', ('Easy','Standard','Challenge'), 'mean=sum(x)/n; median=middle order statistic(s); range=max(x)-min(x); variance=sum((x-mean)^2)/n or /(n-1) for stated sample'),
     'number_theory': ('number-theory', ('Easy','Standard','Challenge'), 'gcd(a,b)=gcd(b,a mod b); gcd(a,b)*lcm(a,b)=a*b; x=q*m+r, 0<=r<m; r[k+1]=(r[k]*a) mod m'),
     'finite_probability': ('probability', ('Easy','Standard','Challenge'), 'P(event)=favourable labelled outcomes / total equally likely labelled outcomes'),
     'finite_counting': ('counting', ('Easy','Standard','Challenge'), 'P(n,k)=n!/(n-k)!; C(n,k)=P(n,k)/k!; multiset=n!/(g1!*...*gm!)'),
@@ -75,7 +80,8 @@ def validate_manifest(raw: bytes):
             raise ValueError('Unbounded practice corpus field.')
         if row['id'] in sections or row['family'] not in FAMILIES or not isinstance(row['tiers'], list) or not row['tiers'] or any(t not in TIERS for t in row['tiers']):
             raise ValueError('Invalid practice corpus mapping.')
-        if not row['source_url'].startswith('https://www.gutenberg.org/files/') or not row['rights_url'].startswith('https://www.gutenberg.org/ebooks/') or row['rights'] != 'Public domain in the USA; original historical edition':
+        source_ok=(row['id'],row['source_url'],row['rights_url'])==EXTERNAL_SOURCE or (row['source_url'].startswith('https://www.gutenberg.org/files/') and row['rights_url'].startswith('https://www.gutenberg.org/ebooks/'))
+        if not source_ok or row['rights'] != 'Public domain in the USA; original historical edition':
             raise ValueError('Unreviewed practice corpus rights.')
         author_words[row['author']] = author_words.get(row['author'], 0) + len(row['excerpt'].split())
         if author_words[row['author']] > 25:
@@ -159,6 +165,8 @@ def corpus_candidate(section, tier, seed, index, revision, attempt):
         return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
     if section.recipe in ('finite_counting','finite_probability'):
         return finite_candidate(r,tier,index,section.family,source=True)
+    if section.recipe == 'descriptive_statistics':
+        return stats_candidate(r,tier,index,source=True)
     if section.recipe == 'number_theory':
         return number_candidate(r,tier,index,source=True)
     if section.recipe == 'polynomial_integral_theorem':

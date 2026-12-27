@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_stats":
+            if set(payload)!={"action","stats"}:return 2
+            from app.assistance.descriptive_stats import parse_stats,solve_stats,StatsError
+            try:
+                result={"status":"checked","checked":solve_stats(parse_stats(payload["stats"]))}
+            except StatsError:
+                result={"status":"unsupported","reason":"unsupported_descriptive_stats"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         required={"text","operation","variables","domain","plot_cap","plot_literal"}
         if type(payload) is not dict or not required<=set(payload)<=required|{"action","units","evaluation_point","choice"}:
             return 2
