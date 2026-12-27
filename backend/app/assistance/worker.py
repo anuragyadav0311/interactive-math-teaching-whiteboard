@@ -26,6 +26,19 @@ def main():
         data=sys.stdin.buffer.read(MAX_INPUT+1)
         if len(data)>MAX_INPUT:return 2
         payload=json.loads(data.decode("utf-8"))
+        # A separate structured action cannot fall through to the one-variable
+        # text parser. It uses the same isolated process and byte/time limits.
+        if type(payload) is dict and payload.get("action")=="check_system":
+            if set(payload)!={"action","system"}:return 2
+            from app.assistance.linear_systems import parse_system,solve_system,SystemError
+            try:
+                result={"status":"checked","checked":solve_system(parse_system(payload["system"]))}
+            except SystemError:
+                result={"status":"unsupported","reason":"unsupported_system"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         required={"text","operation","variables","domain","plot_cap","plot_literal"}
         if type(payload) is not dict or not required<=set(payload)<=required|{"action","units","evaluation_point","choice"}:
             return 2
