@@ -66,11 +66,16 @@ def _pairs(values):
 def validate_manifest(raw: bytes):
     if not 0 < len(raw) <= MAX_CORPUS_BYTES or sha256(raw).hexdigest() != REVISION:
         raise ValueError('Unreviewed practice corpus revision.')
-    data = json.loads(raw, object_pairs_hook=_pairs)
+    # Runtime callers always pass the immutable approved hash and cap above.
+    return _validate_manifest_data(json.loads(raw, object_pairs_hook=_pairs), MAX_SECTIONS)
+
+
+def _validate_manifest_data(data, max_sections):
+    """Shared structural rule validation for offline review; not activation."""
     if not isinstance(data, dict) or set(data) != {'schema','sections'} or type(data['schema']) is not int or data['schema'] != 1:
         raise ValueError('Invalid practice corpus manifest.')
     rows = data['sections']
-    if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_SECTIONS:
+    if not isinstance(rows, list) or not 1 <= len(rows) <= max_sections:
         raise ValueError('Unbounded practice corpus.')
     sections = {}
     author_words = {}
@@ -115,7 +120,19 @@ def select_section(section_id: str, families, tier: str):
 def corpus_candidate(section, tier, seed, index, revision, attempt):
     # The section controls actual construction and the input revision controls
     # reproducibility; no general textbook or untrusted natural-language parser.
-    if section != select_section(section.id, [section.family], tier) or not 0 <= index < 10 or not 0 <= revision <= 100 or not 0 <= attempt < ATTEMPTS or not 0 <= seed < 2**32:
+    if section != select_section(section.id, [section.family], tier):
+        raise ValueError('Unapproved source section.')
+    return _candidate_for_recipe(section, tier, seed, index, revision, attempt)
+
+
+def _candidate_for_recipe(section, tier, seed, index, revision, attempt):
+    """Pure bounded recipe for the pinned runtime and offline curator proof sampling.
+
+    No book text executes here. Only the reviewed recipe contract and bounded
+    identifiers/seed control locally written generation code. Not an API or
+    acceptance of an unpinned section by the live practice store.
+    """
+    if not isinstance(section, Section) or section.recipe not in RECIPES or RECIPES[section.recipe][:2] != (section.family, section.tiers) or tier not in section.tiers or not 0 <= index < 10 or not 0 <= revision <= 100 or not 0 <= attempt < ATTEMPTS or not 0 <= seed < 2**32:
         raise ValueError('Invalid source-guided generation bounds.')
     base = f'section-v1:{section.id}:{section.content_sha256}:{tier}:{seed}'
     r = Random(int.from_bytes(sha256(f'{base}:{index}:{revision}:{attempt}'.encode()).digest(),'big'))

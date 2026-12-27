@@ -41,9 +41,13 @@ def _pairs(values):
 
 def validate_index(raw):
     if not 0<len(raw)<=MAX_BYTES or sha256(raw).hexdigest()!=REVISION:raise ValueError('Unreviewed curriculum index revision.')
-    data=json.loads(raw,object_pairs_hook=_pairs)
+    return _validate_index_data(json.loads(raw,object_pairs_hook=_pairs),load_sections())
+
+
+def _validate_index_data(data,sections):
+    """Shared structural mapping check; runtime acceptance still needs its pin."""
     if type(data) is not dict or set(data)!={'schema','topics'} or type(data['schema']) is not int or data['schema']!=1:raise ValueError('Invalid curriculum index.')
-    topics=data['topics'];sections=load_sections();index={};seen_topics=set();seen_families=set()
+    topics=data['topics'];index={};seen_topics=set();seen_families=set()
     if type(topics) is not list or len(topics)!=len(FAMILIES):raise ValueError('Unbounded curriculum index.')
     for row in topics:
         if type(row) is not dict or set(row)!={'id','branch','title','family','tiers'}:raise ValueError('Invalid curriculum entry.')

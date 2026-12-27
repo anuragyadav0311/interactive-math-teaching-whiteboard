@@ -520,3 +520,21 @@ broad probability distributions/statistical inference and provider-dependent
 automatic recognition remain explicitly separate. This is a useful bounded
 local library, not comprehensive all-branches mathematics or a claim of
 live AI-powered question generation.
+
+### Offline curator intake and deterministic candidate generation
+
+See `assistance-library-curator.md` and
+`scripts/review_math_library.py` for the new operator-side metadata intake
+workflow. It separates independently reviewed source and reuse declarations,
+the exact section/recipe contract, pre-indexed eligible topic/tier sections,
+and deterministic review-only candidate manifests and frontend projections.
+The teacher still does not select a required book. New sections can be
+reviewed and later integrated without manually adding source-specific UI
+components. Default preferred section changes require explicit mapping and
+a separate reviewed source commit with new pins; there is no automatic
+book ingestion, source activation, runtime model call or arbitrary URL
+retrieval. Existing catalog content, hashes and preferred mappings are
+unchanged (14 sections, 11 exact families/33 tiers). Actual reviewed existing
+source proof sampling and 24 targeted +70 selected regression tests
+passed; broader curriculum and real provider/recognizer acceptance remain
+separate.
