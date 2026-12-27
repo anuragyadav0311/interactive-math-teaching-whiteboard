@@ -17,6 +17,15 @@ const btn=(p,name)=>p.getByRole('button',{name,exact:true})
 try{
   const env=stack.backendEnv.bind(stack)
   stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'1',ASSISTANCE_INK:'1',ASSISTANCE_TIDY:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_PRACTICE:'1'})
+  if(enabled){
+    const local=stack.backendEnv.bind(stack)
+    // Inert synthetic declarations only, never resolve, connect, authenticate
+    // or use an actual provider. Verify that status reveals no identity data.
+    stack.backendEnv=()=>({...local(),ASSISTANCE_PROVIDER_CONFIG_JSON:JSON.stringify({mode:'local',declarations:[
+      {mode:'local',identity:{transport_id:'mock-local',model_id:'opaque-local/model',revision:'artifact-02'},endpoint:'http://127.0.0.1:11434/v1/interpret',pinned_addresses:['127.0.0.1'],operator_approved:true},
+      {mode:'hosted',identity:{transport_id:'mock-hosted',model_id:'opaque-hosted/model',revision:'artifact-01'},endpoint:'https://api.example.com/v1/interpret',pinned_addresses:['8.8.8.8'],secret_ref:'PROVIDER_HOSTED_SERVER_REF',operator_approved:true}
+    ]})})
+  }
   await stack.start({frontendMode:'fastapi'})
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-crash-reporter','--disable-breakpad']})
   const post=(path,token,body={})=>apiRequest(stack.apiUrl,'POST',path,{token,body})
@@ -48,6 +57,24 @@ try{
     const hub=panel.getByRole('region',{name:'AI tools navigation'})
     await until(()=>host.p.evaluate(()=>document.activeElement?.textContent==='Solve & graph tools'),'AI tools first navigation focus')
     check('one host hub advertises local tools honestly, with no automatic OCR/action',await hub.getByText('Automatic reading not connected.').count()===1&&await btn(hub,'Image & ink').count()===1&&await btn(peer.p,'AI tools').count()===0)
+    const settingsTab=host.p.getByRole('tab',{name:'AI settings'}),toolsTab=host.p.getByRole('tab',{name:'Tools',exact:true})
+    const settings=host.p.getByRole('region',{name:'AI settings'})
+    const stores=()=>host.p.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}))
+    await panel.getByLabel('Private formula').fill('x+1=2')
+    const beforeSettings=await stores()
+    await settingsTab.click();await settings.waitFor()
+    check('dedicated settings tab shows local/hosted redacted declarations without actual connection',await settings.getByText('No AI model connected').count()===1&&(await settings.textContent()).includes('Hosted API / Local AI server')&&await settings.locator('input').count()===0&&!(await settings.textContent()).includes('opaque-local/model')&&!(await settings.textContent()).includes('PROVIDER_HOSTED_SERVER_REF')&&!(await settings.textContent()).includes('127.0.0.1'))
+    await settings.getByLabel('Preferred provider mode').selectOption('hosted')
+    check('teacher preference cannot override operator-selected local mode',(await settings.getByRole('status',{name:'Preferred provider availability'}).textContent()).includes('not selected by the deployment operator'))
+    await settings.getByLabel('Preferred provider mode').selectOption('local')
+    await settings.getByLabel('Image and equation recognition preference').selectOption('ask')
+    check('declared and approved local mode plus ask preference still cannot send to an unconnected model',(await settings.getByRole('status',{name:'Preferred provider availability'}).textContent()).includes('no real inference adapter is connected')&&await stores()===beforeSettings&&host.requests.every(([method,path])=>!path.includes('/assistance/v1/')||method==='GET'))
+    await toolsTab.click();await panel.waitFor()
+    check('settings navigation preserves current private workspace formula',await panel.getByLabel('Private formula').inputValue()==='x+1=2')
+    await settingsTab.click();await settings.waitFor()
+    check('preferences persist only during this open workspace',await settings.getByLabel('Image and equation recognition preference').inputValue()==='ask')
+    await toolsTab.click();await panel.waitFor()
+    await panel.getByLabel('Private formula').fill('')
     await btn(hub,'Image & ink').focus();await host.p.keyboard.press('Enter')
     const visual=panel.getByRole('region',{name:'Private image or ink sources'})
     await until(()=>host.p.evaluate(()=>document.activeElement?.getAttribute('aria-label')==='Private image or ink sources'),'keyboard navigation to image and ink')
@@ -58,6 +85,9 @@ try{
     await until(()=>host.p.evaluate(()=>document.activeElement?.getAttribute('aria-label')==='AI tools'),'opener focus return')
     check('actual compiled AI hub opens with Enter, focuses chosen tool and restores opener on Escape',host.requests.every(([method,path])=>!path.includes('/assistance/v1/')||method==='GET')&&peer.requests.every(([,path])=>!path.includes('/assistance/v1/')))
     await assist.click();await panel.waitFor()
+    await settingsTab.click();await settings.waitFor()
+    check('closing and reopening resets non-authoritative preferences without storage',await settings.getByLabel('Preferred provider mode').inputValue()==='disabled'&&await settings.getByLabel('Image and equation recognition preference').inputValue()==='never')
+    await toolsTab.click();await panel.waitFor()
     const practice=host.p.getByRole('dialog',{name:'Similar practice questions'})
     const practiceAction=btn(panel,'Practice questions')
     const studyPath=await glyph(practiceAction)
@@ -76,6 +106,10 @@ try{
     const bounds=await hub.evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth,buttons:[...e.querySelectorAll('button')].map(b=>({height:b.getBoundingClientRect().height,inside:b.getBoundingClientRect().left>=e.getBoundingClientRect().left-1&&b.getBoundingClientRect().right<=e.getBoundingClientRect().right+1}))}))
     check('mobile AI tools controls stay within panel with 44px touch targets',bounds.scroll<=bounds.client+1&&bounds.buttons.length>=2&&bounds.buttons.every(b=>b.height>=44&&b.inside),bounds)
     await host.p.screenshot({path:join(evidence,'mobile-ai-tools.png')})
+    await settingsTab.click();await settings.waitFor()
+    const settingsBounds=await settings.evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth,controls:[...e.querySelectorAll('select,button')].map(b=>({height:b.getBoundingClientRect().height,inside:b.getBoundingClientRect().left>=e.getBoundingClientRect().left-1&&b.getBoundingClientRect().right<=e.getBoundingClientRect().right+1}))}))
+    check('mobile settings controls do not overflow and remain at least 44px high',settingsBounds.scroll<=settingsBounds.client+1&&settingsBounds.controls.every(b=>b.height>=44&&b.inside),settingsBounds)
+    await host.p.screenshot({path:join(evidence,'mobile-ai-settings.png')})
   }else{
     await sleep(500)
     check('final compiled ordinary toolbar has existing equation but no Math assist and zero private requests',await btn(host.p,'Insert equation').count()===1&&await btn(host.p,'AI tools').count()===0&&host.requests.every(([,path])=>!path.includes('/assistance/v1/')))

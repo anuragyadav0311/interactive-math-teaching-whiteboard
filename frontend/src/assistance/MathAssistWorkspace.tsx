@@ -17,12 +17,14 @@ import { PublicPlacement } from './PublicPlacement.tsx'
 import { ApiError } from '../services/api.ts'
 import { currentTidyRows } from './inkTidySource.ts'
 import { createGraphRevealIntent,type GraphRevealIntent } from './graphRevealIntent.ts'
+import AISettingsPanel from './AISettingsPanel.tsx'
+import { initialProviderPreferences } from './providerPreferences.ts'
 import './workspace.css'
 
 const VisualEditor=lazy(()=>import('./PrivateVisualEditor.tsx'))
 const TidyPanel=lazy(()=>import('./InkTidyPanel.tsx'))
 const Plot=lazy(async()=>({default:(await import('./PrivateGraphPreview.tsx')).PrivateGraphPreview}))
-const TABS=[{id:'workspace',label:'Private workspace'}]
+const TABS=[{id:'workspace',label:'Tools'},{id:'settings',label:'AI settings'}]
 const noop=()=>{}
 const requestFailure=(error:unknown,fallback:string)=>error instanceof ApiError&&error.status===429
   ?'Private workspace is busy or the recent draft limit was reached. Close another private workspace or try again after earlier receipts expire.'
@@ -95,6 +97,8 @@ function DomainInputs({form,patch,complexCorrection=false}:{form:WorkspaceForm;p
 export default function MathAssistWorkspace(props:Props){
   const {selection,capabilities,api,roomId,sessionGeneration}=props
   const [scope]=useState(createPrivateTabScope)
+  const [activeTab,setActiveTab]=useState<'workspace'|'settings'>('workspace')
+  const [providerPreferences,setProviderPreferences]=useState(initialProviderPreferences)
   const [jobs]=useState(()=>new PrivateWorkspaceJobs(scope,()=>isSessionCurrent(sessionGeneration),workspaceTransport(roomId)))
   const [form,setForm]=useState(()=>initialForm(capabilities,selection.items.length===1?selection.items[0].formula??'':''))
   const [ordered,setOrdered]=useState(()=>selection.items.map((_,i)=>i))
@@ -339,7 +343,11 @@ export default function MathAssistWorkspace(props:Props){
     const capture=detachedRef.current||selection.visual?.kind==='image'?empty:selection
     if(!props.onPractice(capture))setHubNotice('Practice is not ready or the selected source changed. Close and reselect, then try again.')
   }
-  return createPortal(<InspectorFrame kind="Math assist" title="AI tools" tabs={TABS} active="workspace" onTab={noop} onClose={props.onClose}>
+  return createPortal(<InspectorFrame kind="Math assist" title="AI tools" tabs={TABS} active={activeTab} onTab={id=>{
+    if(id==='settings'){cancelGraphReveal();setActiveTab('settings')}
+    else if(id==='workspace')setActiveTab('workspace')
+  }} onClose={props.onClose}>
+    <div className="assist-tab-surface" hidden={activeTab!=='workspace'}>
     <div className="assist-workspace" role="dialog" aria-modal="false" aria-label="Private math assistance" onKeyDown={e=>{
       e.stopPropagation()
       if(e.key==='Escape'&&!reviewOpen){e.preventDefault();props.onClose()}
@@ -347,15 +355,16 @@ export default function MathAssistWorkspace(props:Props){
       <p className="assist-privacy"><Icon name="eyeOff" size={16}/><span><strong>Private to you.</strong> Drafts stay out of the classroom and saved board. {capabilities.place?'Only a separate confirmed public selection can be shared.':''}</span></p>
       {!visualMode&&!tidyMode&&!reviewOpen&&!stale?<section className="assist-hub" aria-label="AI tools navigation">
         {!busy?<div className="assist-hub-actions">
+          <p className="assist-hub-group-label">Solve &amp; create</p>
           <button ref={hubFocus} type="button" className="assist-hub-tool" onClick={()=>goTo(textarea.current??reviewFocus.current??typedAlternative.current??visualSection.current)}>
             <Icon name="graph" size={19}/><span>{capabilities.checked&&capabilities.plot?'Solve & graph tools':capabilities.checked?'Solve & check tools':'Graph tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
           </button>
-          {capabilities.image||capabilities.ink?<button type="button" className="assist-hub-tool" onClick={()=>goTo(visualSection.current)}>
-            <Icon name="pen" size={19}/><span>{capabilities.image&&capabilities.ink?'Image & ink':capabilities.image?'Image review':'Ink tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
-          </button>:null}
           {props.practiceAvailable?<button type="button" className="assist-hub-tool" onClick={beginPractice}>
             <Icon name="practiceStudy" size={16}/><span>Practice questions</span><Icon name="chevronDown" className="assist-hub-chevron"/>
           </button>:null}
+          {capabilities.image||capabilities.ink?<><p className="assist-hub-group-label">Read &amp; refine</p><button type="button" className="assist-hub-tool" onClick={()=>goTo(visualSection.current)}>
+            <Icon name="pen" size={19}/><span>{capabilities.image&&capabilities.ink?'Image & ink':capabilities.image?'Image review':'Ink tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
+          </button></>:null}
         </div>:null}
         <div className="assist-availability">
           <p className="assist-hub-status"><Icon name="info" size={16}/><strong>Automatic reading not connected.</strong></p>
@@ -456,7 +465,10 @@ export default function MathAssistWorkspace(props:Props){
         </ol></details>:null}
         </>}
       </>}
-    </div>
+    </div></div>
+    {activeTab==='settings'?<div className="assist-workspace" onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();props.onClose()}}}>
+      <AISettingsPanel capabilities={capabilities} preferences={providerPreferences} onChange={setProviderPreferences}/>
+    </div>:null}
     {reviewOpen?<BoardWorkspaceDialog mode="assistance-source" onClose={()=>setReviewOpen(false)} api={api} equations={[]} graphs={[]} canEdit={false} canHighlight={false} gridEnabled={false} onGridChange={noop}
       privateSourceReview={<div className="assist-source-review"><p>Include sources explicitly and arrange their order. More than one source requires you to compose the formula yourself.</p>
         {ordered.map((i,pos)=><div key={selection.items[i].id} className="assist-source-row">
