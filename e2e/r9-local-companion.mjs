@@ -9,6 +9,10 @@ import {Stack,apiRequest,FRONTEND_DIR,REPO_ROOT,sleep} from './lib/stack.mjs'
 const {chromium,webkit}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
 const enabled=process.env.INKPLOT_LOCAL_DISABLED!=='1'
 const engine=process.env.INKPLOT_LOCAL_ENGINE??'chromium'
+const viewportWidth=Number(process.env.INKPLOT_LOCAL_VIEWPORT??1440)
+const theme=process.env.INKPLOT_LOCAL_THEME??'light'
+assert(['light','dark'].includes(theme),'verified theme only')
+assert([390,1440].includes(viewportWidth),'verified viewport only')
 const native=process.env.INKPLOT_LOCAL_NATIVE==='1'
 const actualMetadata=process.env.INKPLOT_LOCAL_METADATA_ONLY==='1'
 let pairingCode='a'.repeat(43)
@@ -49,13 +53,14 @@ server.serve_forever()`
   const invite=await post('/rooms/'+room.id+'/invitations',owner.access_token)
   await post('/rooms/join',student.access_token,{token:invite.token});await post('/rooms/'+room.id+'/members/'+student.user.id+'/admit',owner.access_token)
   async function open(actor){
-    const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'}),p=await context.newPage(),frames=[],requests=[]
+    const context=await browser.newContext({viewport:{width:viewportWidth,height:viewportWidth===390?844:900},reducedMotion:'reduce'}),p=await context.newPage(),frames=[],requests=[]
     p.on('pageerror',e=>errors.push(e.message))
     p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)}))
     p.on('request',r=>requests.push({url:r.url(),method:r.method(),body:r.postData(),headers:r.headers()}))
-    await p.addInitScript(t=>localStorage.setItem('math-classroom-auth-token-v1',t),actor.access_token)
+    await p.addInitScript(({token,theme})=>{localStorage.setItem('math-classroom-auth-token-v1',token);localStorage.setItem('math-classroom-theme',theme)},{token:actor.access_token,theme})
     await p.goto(stack.webUrl+'/classroom/'+room.room_code)
     await until(()=>frames.some(f=>JSON.parse(f).payload?.joinReady),'real room join')
+    await until(()=>p.evaluate(t=>document.documentElement.dataset.theme===t,theme),'actual theme preference applied')
     return {p,requests}
   }
   const host=await open(owner),peer=await open(student),p=host.p
@@ -74,12 +79,21 @@ server.serve_forever()`
     await btn(settings,'Pair local companion').click()
     await settings.getByLabel('Installed local vision model').waitFor()
     check('actual fixed loopback pair and metadata discovery',localRequests().some(r=>r.url.endsWith('/v1/pair'))&&localRequests().some(r=>r.url.endsWith('/v1/models')))
-    await settings.getByLabel('Installed local vision model').selectOption(native?'apple-vision:literal-text':actualMetadata?process.env.INKPLOT_LOCAL_SELECTED_MODEL:'local-test:1b')
+    const installed=settings.getByLabel('Installed local vision model');await installed.focus();check('selected local model control receives keyboard focus',await installed.evaluate(e=>document.activeElement===e));await installed.selectOption(native?'apple-vision:literal-text':actualMetadata?process.env.INKPLOT_LOCAL_SELECTED_MODEL:'local-test:1b')
     await settings.getByLabel('Image and equation recognition preference').selectOption('ask')
     check('installed model selected, no content send from mode/model/feature choice',localRequests().every(r=>!r.url.endsWith('/recognize')))
+    check('local settings have no horizontal overflow',await settings.evaluate(e=>e.scrollWidth<=e.clientWidth+2))
     await settings.screenshot({path:join(evidence,'settings.png')})
     if(actualMetadata){
-      check('actual installed model and pinned revision selected without inference',await settings.getByLabel('Installed local vision model').inputValue()===process.env.INKPLOT_LOCAL_SELECTED_MODEL&&await settings.getByText(new RegExp(process.env.INKPLOT_LOCAL_SELECTED_DIGEST.slice(0,12))).count()===1)
+      const details=settings.locator('summary').filter({hasText:'Model details'});await details.focus();await details.press('Enter')
+      check('actual installed model and pinned revision selected without inference',await settings.getByLabel('Installed local vision model').inputValue()===process.env.INKPLOT_LOCAL_SELECTED_MODEL&&await settings.getByText(new RegExp(process.env.INKPLOT_LOCAL_SELECTED_DIGEST.slice(0,12))).isVisible())
+      const fontMetrics=await settings.locator('.assist-reader-details > summary, .assist-settings-card > summary').evaluateAll(nodes=>nodes.map(e=>({text:e.textContent,font:parseFloat(getComputedStyle(e).fontSize),height:e.getBoundingClientRect().height,weight:Number(getComputedStyle(e).fontWeight)})))
+      check('all disclosure summaries use 14px readable font, 44px touch target and medium weight',fontMetrics.length>=3&&fontMetrics.every(x=>x.font>=14&&x.height>=44&&x.weight>=500))
+      check('expanded model detail copy is 14px and comfortably spaced',await details.locator('..').locator('p').evaluateAll(nodes=>nodes.length>=2&&nodes.every(e=>parseFloat(getComputedStyle(e).fontSize)>=14&&parseFloat(getComputedStyle(e).lineHeight)>=20)))
+      await p.screenshot({path:join(evidence,'expanded-model-details.png')})
+      await details.press('Enter');check('local advanced model details keyboard-collapsible',await details.locator('..').evaluate(e=>!e.open))
+      const privacy=settings.locator('summary').filter({hasText:'Privacy and session'});await privacy.focus();await privacy.press('Enter');check('privacy details keyboard-expandable and readable',await privacy.locator('..').evaluate(e=>e.open)&&await privacy.locator('..').locator('p').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=14));await privacy.press('Enter')
+      await installed.scrollIntoViewIfNeeded()
       await p.screenshot({path:join(evidence,'actual-installed-model.png')})
       await btn(settings,'Disconnect').click();await until(()=>localRequests().some(r=>r.url.endsWith('/revoke')),'local session revoke')
       check('actual local metadata connection revoked with zero inference',localRequests().every(r=>!r.url.endsWith('/recognize')))
@@ -120,6 +134,6 @@ server.serve_forever()`
     }
   }
   check('no JavaScript errors',errors.length===0)
-  await writeFile(join(evidence,'result.json'),JSON.stringify({engine,enabled,native,actualMetadata,checks,errors},null,2))
+  await writeFile(join(evidence,'result.json'),JSON.stringify({engine,enabled,native,actualMetadata,viewportWidth,theme,checks,errors},null,2))
   console.log('LOCAL_COMPANION_BROWSER_PASS',checks.length)
 }finally{clearTimeout(end);companion?.kill(native||actualMetadata?'SIGINT':'SIGTERM');await browser?.close();await stack.stop()}

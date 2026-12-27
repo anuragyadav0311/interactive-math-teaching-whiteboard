@@ -40,3 +40,160 @@ Hosted declarations require a canonical HTTPS public DNS host and approved exact
 ## Safe deterministic local preview profile
 
 For an explicitly requested isolated local preview, set frontend `VITE_INKPLOT_ASSISTANCE_UI=1` and backend `ASSISTANCE_CORE/EXACT/CHECKED/PLOT/RECHECK/PLACE/IMAGE/INK/TIDY/PRACTICE=1`, `ASSISTANCE_HOSTED=0`, no provider JSON, use a disposable synthetic SQLite database and new loopback-only ports. No production/main default changes, no Tailscale/public exposure, credentials or actual model call; terminate exact owned processes on expiry/stop. The separate preview launcher must remain dormant until the reviewed hub runtime and asset gates pass and the owner requests its bounded session.
+
+## Explicit visual reader modes (later M9 implementation)
+
+The original operator declarations above are still inert for prose/word
+problems, model-assisted authoring and unsupported language features. Three
+separate visual reading routes now exist, all default off and all requiring
+explicit source-specific crop consent and teacher review.
+
+1. **Local on this device (primary for remote InkPlot deployment).** Use
+   the lightweight Python command from [local-companion/README.md](../local-companion/README.md)
+   on the teacher's own machine, then pair in AI settings. No separate app,
+   tray UI, installer, public bind or tunnel. Ollama remains private and its
+   existing installed models are discovered locally. Optional macOS literal
+   text extraction can work without an Ollama model. The classroom server
+   cannot access a remote teacher's localhost. This route is the way to use
+   the teacher's model when InkPlot is hosted somewhere else.
+2. **Local on InkPlot server (developer/self-host only).** Optional when
+   the operator has an already-running local-only Ollama reachable at the
+   backend's own `127.0.0.1:11434` in the *same network namespace*. It never
+   guesses a Docker mapping, starts a daemon, pulls a model, uses a cloud tag,
+   probes private addresses, or changes any global Ollama config. An explicit
+   readiness check in settings reports configured, ready, offline, not
+   installed or ineligible. The teacher selects an approved ready model.
+   The exact approved manifest digest and vision capability are rechecked
+   through the trusted existing daemon before and after a reading. The
+   daemon must itself be configured local-only by its owner. Unknown cloud
+   state is not a proof of privacy; do not enable this mode on an untrusted
+   daemon. No existing different loaded model is deliberately evicted.
+3. **Hosted API (separately approved adapter).** Choose among the profiles
+   approved by the server operator. No browser URL or credential input.
+   The generic `inkplot-visual-v1` adapter contract is implemented and
+   exercised with synthetic transports, but no specific commercial provider
+   account, paid entitlement, API credential or vendor-native adapter has
+   been selected/tested live. Selecting a configured profile does not imply
+   connection success or authorize a transfer.
+
+### Optional server-local Ollama configuration
+
+Enable the existing AI UI, CORE/EXACT and IMAGE and/or INK, then set
+`ASSISTANCE_SAME_HOST_OLLAMA=1` and provide a JSON document through
+`ASSISTANCE_SAME_HOST_OLLAMA_CONFIG_JSON`. Example structure
+(**replace placeholder digest with the exact reviewed locally installed manifest
+digest**; this template is intentionally not runnable as-is):
+
+```json
+{
+  "endpoint": "http://127.0.0.1:11434",
+  "same_network_namespace_confirmed": true,
+  "local_only_runtime_confirmed": true,
+  "max_model_bytes": 3000000000,
+  "profiles": [
+    {
+      "id": "approved_local_reader",
+      "label": "Approved local model",
+      "model_name": "your-installed-model:fixed-tag",
+      "manifest_digest": "REPLACE_WITH_EXACT_64_HEX_DIGEST",
+      "sources": ["image", "ink"]
+    }
+  ]
+}
+```
+
+The existing runtime must genuinely be local-only and accessible from the
+backend process, not merely from the user's laptop. When using Docker,
+its loopback is normally the container namespace; use the primary
+teacher-device companion for remote hosting rather than making Ollama
+public or granting broad host access. The model's pin, resource availability
+and currently loaded models must pass; an unavailable reader remains
+offline and no startup/pull or automatic fallback occurs. Browser closure
+cancels the request/result; already-submitted inference may run until the
+existing daemon notices a disconnected client. InkPlot will never kill the
+operator's daemon.
+
+### Optional hosted profile configuration
+
+Set `ASSISTANCE_HOSTED=1`, `ASSISTANCE_HOSTED_VISUAL=1`, CORE/EXACT and
+IMAGE/INK, and configure `ASSISTANCE_HOSTED_VISUAL_CONFIG_JSON` on the
+backend only. The following is a schema example with an intentionally
+invalid placeholder IP; the exact approved HTTPS origin, fixed path, public
+DNS answers and immutable provider model revision must be verified by the
+operator before actual use.
+
+```json
+{
+  "allowed_origins": ["https://your-approved-adapter.com"],
+  "profiles": [{
+    "id": "approved_hosted_reader",
+    "label": "Approved hosted model",
+    "protocol": "inkplot-visual-v1",
+    "declaration": {
+      "mode": "hosted",
+      "operator_approved": true,
+      "identity": {
+        "transport_id": "approved_adapter",
+        "model_id": "reviewed-model",
+        "revision": "immutable-revision"
+      },
+      "endpoint": "https://your-approved-adapter.com/v1/read",
+      "pinned_addresses": ["REPLACE_WITH_APPROVED_PUBLIC_IP"],
+      "secret_ref": "OPERATOR_HOSTED_READER_KEY"
+    },
+    "sources": ["image", "ink"]
+  }]
+}
+```
+
+The secret reference identifies an operator-provisioned environment value
+available only to the backend (never commit it, put it in frontend build
+variables, send it in chat, include it in a profile label, or paste it into
+teacher settings). The adapter is provider-neutral but not a magic wrapper
+around arbitrary proprietary APIs; a chosen vendor must support the exact
+contract or the operator must approve a compatible adapter. No actual
+provider has been authorized by this implementation. The following describes
+the exact network contract for that future adapter, not a live vendor call.
+
+* POST only to the exact approved HTTPS origin and fixed path, public
+  resolved addresses must all match explicit pins; connect directly to an
+  approved numeric address, verify TLS SNI/hostname and CA, no redirects,
+  no ambient proxy or alternate address retry. No model or credential
+  fallback. A changed pin/DNS destination refuses.
+* Server sends only JSON
+  `{schema_version:1,model_id,revision,source,image_base64,task:"transcribe_one_mathematical_reading_no_solve"}`
+  with the approved adapter bearer credential in the HTTPS header. Never
+  forward a room ID, account details, source URL, board state, browser
+  JWT, teacher text prompt or other metadata. The image is always
+  metadata-free bounded static PNG (1 MiB, 1024×1024).
+* Expected exact JSON response, no tools or extra fields:
+  `{schema_version:1,model_id,revision,disposition:"review_required",notation:"2*x+3=7"}`
+  or `{schema_version:1,model_id,revision,disposition:"manual_required",notation:""}`.
+  Reply model/revision must match the approved declaration; no confidence
+  field, generated answer, code or other output establishes mathematical
+  truth. The teacher verifies the reading against the visible crop and
+  the independent checker validates the mathematical operation separately.
+* The backend uses ephemeral in-memory admission (2 requests/minute per
+  authorized room owner, 8/minute and 60/hour global for this reader
+  runtime; at most 2 active hosted calls, 4 admitted body streams; duplicate
+  request IDs refused for 15 minutes). Server-local additionally serializes
+  its daemon requests. Bounded response and deadlines; redacted failures,
+  no content/credential logs, raw provider packet, browser secrets, board
+  persistence, auto-retry or automatic publishing. These process-local
+  safety limits do not replace an actual provider account spend cap, which
+  is required before enabling a paid provider.
+
+Selecting a reader or an "ask each time" preference never sends an image.
+Each actual reading demands a new exact crop/redaction decision, then
+mandatory editable transcription review. Only reviewed text goes to the
+independent mathematical checker; the result stays private until separate
+ordinary board placement is confirmed. Geometric stroke smoothing remains
+lightweight/local, independent of all readers. A specialist handwriting
+recognition package requires licensing, footprint and accuracy verification
+before use; no automatic rewrite based on a general-model response.
+
+Developer tests: `backend/.venv/bin/python -m pytest` in the backend for
+hosted and server-local synthetic contract tests; `node e2e/r9-hosted-visual.mjs`
+and `INKPLOT_SERVER_READER=same_host node e2e/r9-hosted-visual.mjs` exercise
+the actual compiled teacher/student UI and isolated fixture backend.
+No external provider network traffic or credentials are used by these tests.

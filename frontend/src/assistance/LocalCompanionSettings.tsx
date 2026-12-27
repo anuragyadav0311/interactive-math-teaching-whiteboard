@@ -37,25 +37,25 @@ export default function LocalCompanionSettings({state,onChange,isCurrent}:Props)
     finally{if(alive.current&&request.current===controller){request.current=null;setBusy(false)}}
   }
   return <section className="assist-settings-card" aria-label="Teacher-device local model">
-    <h3>Local model on this device</h3>
-    <p className="workspace-inspector-note">Use an installed local Ollama vision model or optional macOS text extraction. Both run on your device; no cloud or model downloads.</p>
-    {state&&state.session.available?<><p role="status"><strong>Paired with local companion</strong> · this private workspace only</p>
-      <label>Local reader<select aria-label="Installed local vision model" value={state.model?.name??''} disabled={busy} onChange={e=>onChange({...state,model:state.models.find(m=>m.name===e.target.value&&m.eligible)??null})}>
+    <h3>Local reader <span className="assist-reader-tag">On this device</span></h3>
+    <p className="workspace-inspector-note">No cloud. Use an installed reader.</p>
+    {state&&state.session.available?<><p role="status" className="assist-reader-ready"><strong>Paired with local companion</strong> · this workspace</p>
+      <label>Local reader<select aria-label="Installed local vision model" value={state.model?.name??''} disabled={busy} onChange={e=>{onChange({...state,model:state.models.find(m=>m.name===e.target.value&&m.eligible)??null});setNotice('')}}>
         <option value="">Choose a model</option>
         {state.models.map(m=><option key={m.name} value={m.name} disabled={!m.eligible}>{m.engine==='macos_text'?'macOS text extraction (not math OCR)':m.name+' · '+(m.size_bytes/1e9).toFixed(2)+' GB'}{m.eligible?'':m.vision?' · over configured size limit':' · no vision'}</option>)}
       </select></label>
-      {state.model?<p className="workspace-inspector-note">{state.model.engine==='macos_text'?'System text OCR detects plain text only; it cannot reconstruct mathematical layout. Review every mark.':'The selected model revision is pinned and local file integrity and memory are checked when reading.'} Revision: {state.model.digest.slice(0,12)}…</p>:null}
+      {state.model?<><p className="workspace-inspector-note">{state.model.engine==='macos_text'?'Text only, not mathematical OCR. Review every mark.':'Ready to request a reading.'}</p><details className="assist-reader-details"><summary>Model details</summary><p>Revision: {state.model.digest.slice(0,12)}…</p><p>Local file integrity and available memory are checked before a model reads a crop. Native macOS text extraction cannot reconstruct mathematical layout.</p></details></>:null}
       <div className="assist-actions"><button type="button" disabled={busy} className="workspace-inspector-action" onClick={()=>void refresh()}>Refresh installed models</button>
         <button type="button" className="workspace-inspector-action" onClick={()=>{request.current?.abort();onChange(null);setBusy(false);setNotice('Disconnected. Restart the companion for a new one-time code.')}}>Disconnect</button></div>
     </>:<>
-      <details><summary>Set up the companion</summary><p className="workspace-inspector-note">On this device, open Terminal in your trusted InkPlot checkout. Start:</p>
+      <details className="assist-reader-details"><summary>How to start the companion</summary><p className="workspace-inspector-note">Open Terminal in your trusted InkPlot checkout:</p>
         <p className="workspace-inspector-note"><code>python3 local-companion/inkplot_local_companion.py --origin {typeof window==='undefined'?'YOUR_ORIGIN':window.location.origin}</code></p>
-        <p className="workspace-inspector-note">The command uses the existing Ollama model folder. On macOS, you can add <code>--macos-text-reading</code> for optional system text extraction, or <code>--macos-text-only</code> to avoid loading Ollama. Keep Terminal running and paste its one-time code below. It expires after 15 minutes. Do not share the code.</p></details>
-      <form className="assist-settings-card" onSubmit={e=>{e.preventDefault();void connect()}}><label>One-time local pairing code<input type="password" autoComplete="off" spellCheck={false} inputMode="text" aria-label="Local pairing code" value={code} maxLength={43} disabled={busy} onChange={e=>setCode(e.target.value)}/></label>
+        <p className="workspace-inspector-note">Uses existing Ollama models. On macOS add <code>--macos-text-reading</code> for text extraction, or <code>--macos-text-only</code> for text only. Keep Terminal running. Paste its one-time code below (valid for 15 minutes).</p></details>
+      <form className="assist-reader-form" onSubmit={e=>{e.preventDefault();void connect()}}><label>One-time local pairing code<input type="password" autoComplete="off" spellCheck={false} inputMode="text" aria-label="Local pairing code" value={code} maxLength={43} disabled={busy} onChange={e=>setCode(e.target.value)}/></label>
         <button type="submit" className="workspace-inspector-action is-primary" disabled={busy||code.length!==43}>{busy?'Connecting…':'Pair local companion'}</button>
       </form>
     </>}
     {notice?<p role="status" className="assist-note">{notice}</p>:null}
-    <p className="workspace-inspector-note">Only a separately approved cropped image or selected ink is sent to the fixed local companion. All recognized notation is unconfirmed until you compare it with the crop. Disconnecting or closing this workspace ends the session.</p>
+    <details className="assist-reader-details"><summary>Privacy and session</summary><p>Only an approved crop goes to the local companion, never the full board or account details. Review the reading. Disconnecting or closing this workspace revokes pairing. The code is private, valid for one pairing, and no model is downloaded.</p></details>
   </section>
 }

@@ -1,6 +1,6 @@
 import type { ProviderDeclarationStatus } from './client.ts'
 
-export const providerModes=['disabled','operator','local','hosted'] as const
+export const providerModes=['disabled','operator','local','same_host','hosted'] as const
 export type ProviderPreferenceMode=typeof providerModes[number]
 export const providerFeatures=['word_problem','image_reading','ink_reading','practice_authoring'] as const
 export type ProviderFeature=typeof providerFeatures[number]
@@ -23,6 +23,7 @@ export function preferFeature(current:ProviderPreferences,feature:unknown,value:
 export type RouteState='disabled'|'operator_missing'|'operator_invalid'|'not_approved'|'not_operator_selected'|'declared_disconnected'
 export function selectedRoute(preferences:ProviderPreferences,status?:ProviderDeclarationStatus):RouteState{
   if(preferences.mode==='disabled')return 'disabled'
+  if(preferences.mode==='same_host')return 'operator_missing'
   if(!status)return 'operator_missing'
   if(status.configuration==='invalid')return 'operator_invalid'
   const requested=preferences.mode==='operator'?status.operator_mode:preferences.mode

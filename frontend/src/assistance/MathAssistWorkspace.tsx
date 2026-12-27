@@ -20,6 +20,8 @@ import { createGraphRevealIntent,type GraphRevealIntent } from './graphRevealInt
 import AISettingsPanel from './AISettingsPanel.tsx'
 import { initialProviderPreferences,type ProviderPreferences } from './providerPreferences.ts'
 import type { LocalSettingsState } from './LocalCompanionSettings.tsx'
+import type { HostedReader,HostedRecognitionRoute } from './hostedVisual.ts'
+import type { SameHostState } from './SameHostSettings.tsx'
 import './workspace.css'
 
 const VisualEditor=lazy(()=>import('./PrivateVisualEditor.tsx'))
@@ -101,9 +103,11 @@ export default function MathAssistWorkspace(props:Props){
   const [activeTab,setActiveTab]=useState<'workspace'|'settings'>('workspace')
   const [providerPreferences,setProviderPreferences]=useState(initialProviderPreferences)
   const [localState,setLocalState]=useState<LocalSettingsState|null>(null)
+  const [hostedProfile,setHostedProfile]=useState<HostedReader|null>(null)
+  const [sameHostState,setSameHostState]=useState<SameHostState|null>(null)
   const localRef=useRef<LocalSettingsState|null>(null)
   const changeLocal=(next:LocalSettingsState|null)=>{const previous=localRef.current;localRef.current=next;setLocalState(next);if(previous&&previous.session!==next?.session)void previous.session.disconnect()}
-  const changeProvider=(next:ProviderPreferences)=>{if(next.mode!=='local')changeLocal(null);setProviderPreferences(next)}
+  const changeProvider=(next:ProviderPreferences)=>{if(next.mode!=='local')changeLocal(null);if(next.mode!=='hosted')setHostedProfile(null);if(next.mode!=='same_host')setSameHostState(null);setProviderPreferences(next)}
   const [jobs]=useState(()=>new PrivateWorkspaceJobs(scope,()=>isSessionCurrent(sessionGeneration),workspaceTransport(roomId)))
   const [form,setForm]=useState(()=>initialForm(capabilities,selection.items.length===1?selection.items[0].formula??'':''))
   const [ordered,setOrdered]=useState(()=>selection.items.map((_,i)=>i))
@@ -151,7 +155,7 @@ export default function MathAssistWorkspace(props:Props){
   const localCurrent=()=>!closed.current&&!staleRef.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()
   const markStale=()=>{
     if(staleRef.current)return
-    staleRef.current=true;changeLocal(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);setStale(true);setForm(f=>({...f,text:''}));setDigests(null)
+    staleRef.current=true;changeLocal(null);setHostedProfile(null);setSameHostState(null);retire();setVisualMode(null);setVisualReviewed(false);setTidyMode(null);setConversionPending(false);setInkReading(null);setStale(true);setForm(f=>({...f,text:''}));setDigests(null)
   }
   const staleHandler=useRef(markStale)
   useEffect(()=>{staleHandler.current=markStale})
@@ -194,6 +198,10 @@ export default function MathAssistWorkspace(props:Props){
   const current=(g:number)=>!closed.current&&generation.current===g&&!staleRef.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()
   const localReady=capabilities.local_companion===true&&providerPreferences.mode==='local'&&localState?.session.available&&!!localState.model
   const visualFeature=visualMode==='selected'&&selection.visual?.kind==='ink'?'ink_reading':'image_reading'
+  const selectedHosted=providerPreferences.mode==='hosted'&&hostedProfile?capabilities.hosted_readers?.find(p=>p.id===hostedProfile.id&&p.revision===hostedProfile.revision):undefined
+  const selectedServer=providerPreferences.mode==='same_host'&&sameHostState?.selected?.state==='ready'&&capabilities.same_host_readers?.some(p=>p.id===sameHostState.selected?.id&&p.revision===sameHostState.selected?.revision)?sameHostState.selected:undefined
+  const selectedServerReader=selectedHosted??selectedServer
+  const hostedRoute:HostedRecognitionRoute|undefined=selectedServerReader&&selectedServerReader.sources.includes(visualFeature==='ink_reading'?'ink':'image')&&providerPreferences.features[visualFeature]==='ask'?{profile:selectedServerReader,roomId,mode:selectedServer?'same_host':'hosted'}:undefined
   const localRoute=localReady&&providerPreferences.features[visualFeature]==='ask'&&localState?.model?{session:localState.session,model:localState.model}:undefined
   const valid=()=>{if(!isSourceCurrent()){markStale();return false}return !staleRef.current&&isSessionCurrent(sessionGeneration)}
   const latestSnapshot=()=>[answer,plot,prepared?.snapshot].filter((s):s is DraftSnapshot=>Boolean(s)).sort((a,b)=>b.input_revision-a.input_revision)[0]
@@ -382,8 +390,8 @@ export default function MathAssistWorkspace(props:Props){
           </button></>:null}
         </div>:null}
         <div className="assist-availability">
-          <p className="assist-hub-status"><Icon name="info" size={16}/><strong>{localReady?'Local reader selected.':'Automatic reading not connected.'}</strong></p>
-          <p className="assist-hub-status">{localReady?'Use a reviewed crop for local image or ink reading. Math tools still verify independently.':'Math tools work without a model. Read images and handwriting manually; enter word problems as formulas.'}</p>
+          <p className="assist-hub-status"><Icon name="info" size={16}/><strong>{localReady?'Local reader selected.':selectedHosted?'Approved hosted reader selected.':selectedServer?'Server-local reader selected.':'Automatic reading not connected.'}</strong></p>
+          <p className="assist-hub-status">{localReady?'Use a reviewed crop for local image or ink reading. Math tools still verify independently.':selectedHosted?'Hosted reading requires separate approval to transfer the displayed crop. Math tools verify independently.':selectedServer?'Server-local reading requires separate crop transfer approval.':'Math tools work without a model. Read images and handwriting manually; enter word problems as formulas.'}</p>
           {capabilities.provider?<p className="assist-hub-status" aria-label="Provider configuration">{capabilities.provider.configuration==='invalid'?'Operator configuration needs review. No model is connected.':`Provider declarations: ${capabilities.provider.declared_modes.length?capabilities.provider.declared_modes.map(mode=>mode==='hosted'?'Hosted':'Local').join(' / '):'none'}. Operator preference: ${capabilities.provider.operator_mode==='disabled'?'disabled':capabilities.provider.operator_mode}. No hosted/server model is connected.`}</p>:null}
         </div>
         {hubNotice?<p role="status" className="workspace-inspector-note">{hubNotice}</p>:null}
@@ -398,7 +406,7 @@ export default function MathAssistWorkspace(props:Props){
           {conversionPending?<p className="workspace-inspector-note">Review the selected ink first. You will then explicitly confirm a separate editable copy; your original strokes remain.</p>:null}
           <VisualEditor key={visualMode} roomId={roomId} scope={scope} api={api}
           source={visualMode==='selected'?selection.visual??null:null} isCurrent={()=>!closed.current&&isSessionCurrent(sessionGeneration)&&isSourceCurrent()}
-          localRoute={localRoute} onAccept={acceptVisual} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
+          localRoute={localRoute} hostedRoute={hostedRoute} onAccept={acceptVisual} onClose={()=>{setVisualMode(null);setConversionPending(false)}}/></Suspense>:<>
         {(capabilities.image||capabilities.ink)&&!busy?<section ref={visualSection} tabIndex={-1} className="assist-source assist-visual-source" aria-label="Private image or ink sources">
           {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
           {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
@@ -482,7 +490,7 @@ export default function MathAssistWorkspace(props:Props){
       </>}
     </div></div>
     {activeTab==='settings'?<div className="assist-workspace" onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();props.onClose()}}}>
-      <AISettingsPanel capabilities={capabilities} preferences={providerPreferences} onChange={changeProvider} localState={localState} onLocalChange={changeLocal} isCurrent={localCurrent}/>
+      <AISettingsPanel capabilities={capabilities} preferences={providerPreferences} onChange={changeProvider} localState={localState} onLocalChange={changeLocal} isCurrent={localCurrent} hostedProfile={selectedHosted??null} onHostedChange={setHostedProfile} sameHostState={sameHostState} onSameHostChange={setSameHostState} roomId={roomId}/>
     </div>:null}
     {reviewOpen?<BoardWorkspaceDialog mode="assistance-source" onClose={()=>setReviewOpen(false)} api={api} equations={[]} graphs={[]} canEdit={false} canHighlight={false} gridEnabled={false} onGridChange={noop}
       privateSourceReview={<div className="assist-source-review"><p>Include sources explicitly and arrange their order. More than one source requires you to compose the formula yourself.</p>

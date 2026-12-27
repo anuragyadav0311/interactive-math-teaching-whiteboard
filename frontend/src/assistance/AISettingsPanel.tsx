@@ -1,4 +1,6 @@
 import LocalCompanionSettings,{type LocalSettingsState} from './LocalCompanionSettings.tsx'
+import type { HostedReader } from './hostedVisual.ts'
+import SameHostSettings,{type SameHostState} from './SameHostSettings.tsx'
 import { Icon } from '../components/ui/Icon.tsx'
 import type { ProviderDeclarationStatus,PrivateCapabilities } from './client.ts'
 import { initialProviderPreferences,preferMode,preferFeature,providerFeatures,providerFeatureState,selectedRoute,type ProviderPreferences,type ProviderFeature,type RouteState } from './providerPreferences.ts'
@@ -13,56 +15,72 @@ const explanation:Record<RouteState,string>={
   declared_disconnected:'The route is declared and operator-approved, but no real inference adapter is connected.',
 }
 const labels:Record<ProviderFeature,{title:string;detail:string}>={
-  word_problem:{title:'Word problem interpretation',detail:'Let a future model propose the mathematical reading of typed prose.'},
-  image_reading:{title:'Image and equation recognition',detail:'Offer reviewable notation from an explicitly cropped and redacted image.'},
-  ink_reading:{title:'Handwriting recognition',detail:'Offer reviewable notation from compatible selected pen strokes.'},
-  practice_authoring:{title:'Model-assisted question authoring',detail:'Propose original exercises from approved topics, subject to independent answer verification.'},
+  word_problem:{title:'Word problem interpretation',detail:'Model-assisted interpretation (when supported).'},
+  image_reading:{title:'Image and equation recognition',detail:'Review notation from a cropped image.'},
+  ink_reading:{title:'Handwriting recognition',detail:'Review notation from selected ink.'},
+  practice_authoring:{title:'Model-assisted question authoring',detail:'Original exercises, independently checked.'},
 }
 function ProviderDetails({status}:{status?:ProviderDeclarationStatus}){
   return <dl className="assist-settings-facts">
-    <div><dt>Operator configuration</dt><dd>{!status?'Not declared':status.configuration==='invalid'?'Needs review':'Declarations validated'}</dd></div>
+    <div><dt>Operator language declarations</dt><dd>{!status?'Not declared':status.configuration==='invalid'?'Needs review':'Declarations validated'}</dd></div>
     <div><dt>Declared modes</dt><dd>{status?.declared_modes.length?status.declared_modes.map(modeName).join(' / '):'None'}</dd></div>
     <div><dt>Approved modes</dt><dd>{status?.approved_modes.length?status.approved_modes.map(modeName).join(' / '):'None'}</dd></div>
     <div><dt>Operator preference</dt><dd>{modeName(status?.operator_mode??'disabled')}</dd></div>
   </dl>
 }
-export default function AISettingsPanel({capabilities,preferences,onChange,localState=null,onLocalChange,isCurrent}:{capabilities:PrivateCapabilities;preferences:ProviderPreferences;onChange:(next:ProviderPreferences)=>void;localState?:LocalSettingsState|null;onLocalChange?:(state:LocalSettingsState|null)=>void;isCurrent?:()=>boolean}){
+export default function AISettingsPanel({capabilities,preferences,onChange,localState=null,onLocalChange,isCurrent,hostedProfile=null,onHostedChange,sameHostState=null,onSameHostChange,roomId}:{capabilities:PrivateCapabilities;preferences:ProviderPreferences;onChange:(next:ProviderPreferences)=>void;localState?:LocalSettingsState|null;onLocalChange?:(state:LocalSettingsState|null)=>void;isCurrent?:()=>boolean;hostedProfile?:HostedReader|null;onHostedChange?:(profile:HostedReader|null)=>void;sameHostState?:SameHostState|null;onSameHostChange?:(state:SameHostState|null)=>void;roomId?:string}){
   const status=capabilities.provider
   const localEnabled=capabilities.local_companion===true&&preferences.mode==='local'&&!!onLocalChange&&!!isCurrent
   const localConnected=localEnabled&&!!localState?.session.available&&!!localState.model
-  return <section className="assist-settings" aria-label="AI settings">
-    <header className="assist-settings-heading"><h3>AI provider</h3><p className="workspace-inspector-note">Choose built-in tools, an approved hosted API, or a device-local model when enabled by the deployment operator.</p></header>
-    <div className="assist-settings-disconnected" role="status">
-      <Icon name="info" size={16}/><div><strong>{localConnected?'Local reader selected':'No AI model connected'}</strong><p>Mathematics, graphing, manual review and verified practice do not need a model.</p></div>
-    </div>
-    <div className="assist-settings-card">
-      <h3>Teacher preference</h3>
-      <label>Preferred provider mode<select aria-label="Preferred provider mode" value={preferences.mode} onChange={e=>onChange(preferMode(preferences,e.target.value))}>
-        <option value="disabled">Disabled — built-in tools only</option><option value="operator">Use operator preference</option><option value="local">Local AI server</option><option value="hosted">Hosted API</option>
-      </select></label>
-      <p className="assist-hub-status" role="status" aria-label="Preferred provider availability">{localEnabled?'Pair a local companion on this device below. Hosted server declarations do not configure this connection.':explanation[selectedRoute(preferences,status)]}</p>
-      <ProviderDetails status={status}/>
-    </div>
-    {localEnabled?<LocalCompanionSettings state={localState} onChange={onLocalChange!} isCurrent={isCurrent!}/>:null}
-    <fieldset className="assist-settings-card assist-settings-policy"><legend>Per-feature model preferences</legend>
-      <p className="workspace-inspector-note">These are not upload permissions. Every model request requires separate explicit consent for its exact data and destination.</p>
-      {providerFeatures.map(feature=>{
+  const hostedEnabled=preferences.mode==='hosted'&&!!onHostedChange&&Boolean(capabilities.hosted_readers?.length)
+  const hostedSelected=hostedEnabled&&!!hostedProfile
+  const sameHostEnabled=preferences.mode==='same_host'&&!!onSameHostChange&&!!isCurrent&&!!roomId&&Boolean(capabilities.same_host_readers?.length)
+  const sameHostSelected=sameHostEnabled&&!!sameHostState?.selected
+  const renderFeature=(feature:ProviderFeature)=>{
         const state=providerFeatureState(preferences,feature,status)
         const localCapable=(feature==='image_reading'&&capabilities.image||feature==='ink_reading'&&capabilities.ink)&&localConnected
+        const hostedCapable=hostedSelected&&(feature==='image_reading'&&hostedProfile?.sources.includes('image')||feature==='ink_reading'&&hostedProfile?.sources.includes('ink'))
+        const serverCapable=sameHostSelected&&(feature==='image_reading'&&sameHostState?.selected?.sources.includes('image')||feature==='ink_reading'&&sameHostState?.selected?.sources.includes('ink'))
         return <label key={feature} className="assist-settings-feature"><span><strong>{labels[feature].title}</strong><small>{labels[feature].detail}</small></span>
           <select aria-label={labels[feature].title+' preference'} value={state.preference} onChange={e=>onChange(preferFeature(preferences,feature,e.target.value))}><option value="never">Do not offer</option><option value="ask">Ask each time (when connected)</option></select>
-          <small className="assist-settings-unavailable">{localCapable?'Local reading available with explicit crop consent':'Unavailable until a model is connected for this feature'}</small>
+          <small className="assist-settings-unavailable">{localCapable?'Local · ask before reading':hostedCapable?'Hosted · ask before transfer':serverCapable?'Server-local · ask before transfer':'Not available for this model'}</small>
         </label>
-      })}
+  }
+  return <section className="assist-settings" aria-label="AI settings">
+    <header className="assist-settings-heading"><h3>AI provider</h3><p className="workspace-inspector-note">Built-in maths works even without a model.</p></header>
+    <div className="assist-settings-disconnected" role="status">
+      <Icon name="info" size={16}/><div><strong>{localConnected?'Local reader selected':hostedSelected?'Approved hosted reader selected':sameHostSelected?'Server-local reader selected':'No AI model connected'}</strong><p>{localConnected?'This device only.':hostedSelected?'Configured; live connection not verified.':sameHostSelected?'Local to the InkPlot server.':'Solve, graph and practice still work.'}</p></div>
+    </div>
+    <div className="assist-settings-card">
+      <h3>Choose a reading mode</h3>
+      <label>Preferred provider mode<select aria-label="Preferred provider mode" value={preferences.mode} onChange={e=>onChange(preferMode(preferences,e.target.value))}>
+        <option value="disabled">Disabled — built-in tools only</option><option value="operator">Use operator preference</option><option value="local">Local on this device</option><option value="same_host">Self-host · local server</option><option value="hosted">Hosted API</option>
+      </select></label>
+      <p className="assist-hub-status" role="status" aria-label="Preferred provider availability">{localEnabled?'Pair on this device.':hostedEnabled?'Choose an approved hosted reader below.':sameHostEnabled?'Check the existing server-local Ollama.':preferences.mode==='same_host'?'No server-local profile enabled.':explanation[selectedRoute(preferences,status)]}</p>
+
+    </div>
+    {localEnabled?<LocalCompanionSettings state={localState} onChange={onLocalChange!} isCurrent={isCurrent!}/>:null}
+    {preferences.mode==='same_host'?(sameHostEnabled?<SameHostSettings roomId={roomId!} state={sameHostState} onChange={onSameHostChange!} isCurrent={isCurrent!}/>:<section className="assist-settings-card"><h3>Server-local reader</h3><p className="workspace-inspector-note">Not configured. For remote InkPlot, choose Local on this device.</p></section>):null}
+    {preferences.mode==='hosted'?<section className="assist-settings-card" aria-label="Approved hosted API reader">
+      <h3>Hosted reader</h3>
+      {hostedEnabled?<><label>Approved profile<select aria-label="Approved hosted profile" value={hostedProfile?.id??''} onChange={e=>onHostedChange?.(capabilities.hosted_readers?.find(p=>p.id===e.target.value)??null)}>
+        <option value="">Choose an approved reader</option>{capabilities.hosted_readers!.map(p=><option value={p.id} key={p.id}>{p.label}</option>)}</select></label>
+        {hostedSelected?<p role="status" className="workspace-inspector-note">Configured · not live-verified. A hosted reading sends only the crop you approve.</p>:null}
+      </>:<p className="workspace-inspector-note">No approved hosted reader yet. Ask the deployment operator to configure one.</p>}
+    </section>:null}
+    <fieldset className="assist-settings-card assist-settings-policy"><legend>Offer AI for</legend>
+      <p className="workspace-inspector-note">Each reading still requires your approval.</p>
+      {providerFeatures.filter(feature=>feature==='image_reading'||feature==='ink_reading').map(renderFeature)}
+      <details className="assist-reader-details"><summary>Other AI capabilities</summary><div className="assist-reader-form">{providerFeatures.filter(feature=>feature==='word_problem'||feature==='practice_authoring').map(renderFeature)}</div></details>
     </fieldset>
     <details className="assist-settings-card">
-      <summary>Operator connection checklist</summary>
-      <div className="assist-settings-setup"><p><strong>Local:</strong> an approved inference runtime and pinned model revision hosted on the server or its permitted private endpoint. Benchmark memory and latency before enabling it.</p>
-        <p><strong>Hosted:</strong> an approved HTTPS API, pinned model revision and network destination, and a server-only credential reference.</p>
+      <summary>Connection details and privacy</summary>
+      <div className="assist-settings-setup"><ProviderDetails status={status}/><p>Language declarations are separate from the visual readers configured above.</p><p><strong>Local:</strong> an explicitly approved reader on your device. The dedicated companion is paired in this workspace; review its output.</p>
+        <p><strong>Server-local:</strong> optional self-host only, never accesses a remote teacher’s localhost.</p><p><strong>Hosted:</strong> an approved HTTPS API, pinned model revision and network destination, and a server-only credential reference.</p>
         <p>Both require a verified adapter, exact data bounds, per-request consent, usage/cost limits, privacy review and benchmark results. No arbitrary URL, hosted API key or operator credential can be entered or retrieved by this teacher view. The local companion lists installed model identities only.</p>
       </div>
     </details>
-    <p className="workspace-inspector-note">Preferences are in memory only for this open private workspace. They reset when it closes; nothing is saved in the board, browser storage, or accounts.</p>
+    <p className="workspace-inspector-note">Preferences reset when you close this workspace.</p>
     <button type="button" className="workspace-inspector-action" onClick={()=>onChange(initialProviderPreferences())}>Reset workspace preferences</button>
   </section>
 }

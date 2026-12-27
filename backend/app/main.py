@@ -16,6 +16,8 @@ load_local_env()
 
 from app.assistance.flags import load_assistance_flags
 from app.assistance.provider_config import operator_provider_state
+from app.assistance.hosted_visual import operator_hosted_visual_runtime
+from app.assistance.same_host_visual import operator_same_host_runtime
 from app.assistance.executor import SymbolicExecutor
 from app.assistance.router import router as assistance_router
 from app.assistance.practice_router import router as practice_router
@@ -64,6 +66,8 @@ async def lifespan(_app: FastAPI):
     # Declaration-only and startup-owned: does not resolve endpoints, keys,
     # models, or install an executor. Invalid config remains disconnected.
     _app.state.assistance_provider_state = operator_provider_state(os.getenv("ASSISTANCE_PROVIDER_CONFIG_JSON"))
+    _app.state.assistance_hosted_visual_runtime = operator_hosted_visual_runtime(os.getenv("ASSISTANCE_HOSTED_VISUAL_CONFIG_JSON")) if load_assistance_flags().hosted_visual else None
+    _app.state.assistance_same_host_runtime=operator_same_host_runtime(os.getenv("ASSISTANCE_SAME_HOST_OLLAMA_CONFIG_JSON")) if load_assistance_flags().same_host_ollama else None
     async def sweep_private_drafts():
         while True:
             await asyncio.sleep(CLEANUP_INTERVAL_SECONDS)
@@ -73,6 +77,10 @@ async def lifespan(_app: FastAPI):
     try:
         yield
     finally:
+        hosted=getattr(_app.state,"assistance_hosted_visual_runtime",None)
+        if hosted is not None:hosted.close()
+        same_host=getattr(_app.state,"assistance_same_host_runtime",None)
+        if same_host is not None:same_host.close()
         fixture=getattr(_app.state,"assistance_fixture_executor",None)
         if fixture is not None:await fixture.close()
         await _app.state.practice_store.close()

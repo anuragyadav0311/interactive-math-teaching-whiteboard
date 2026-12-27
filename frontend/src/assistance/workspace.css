@@ -151,3 +151,20 @@
 .assist-settings-feature .assist-settings-unavailable{font-size:var(--text-xs)}
 .assist-settings-setup{display:grid;gap:8px;color:var(--text-muted);font-size:var(--text-sm)}
 .assist-settings-setup strong{color:var(--text)}
+
+/* Private reader controls: short status, one main action, advanced detail only
+   when requested. Keep text legible in the narrow inspector/mobile sheet. */
+.assist-reader-tag{display:inline-flex;align-items:center;margin-inline-start:4px;padding:2px 6px;border-radius:var(--radius-sm);background:var(--surface-muted);color:var(--text-muted);font-size:var(--text-sm);font-weight:500;white-space:nowrap}
+.assist-reader-ready{color:var(--accent-text);font-size:var(--text-sm);line-height:1.5}
+.assist-reader-details{min-width:0;max-width:100%;border-top:1px solid var(--border);padding-block-start:5px}
+.assist-reader-details>summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);font-size:var(--text-base);font-weight:600}
+.assist-reader-details>summary::before{content:"›";color:var(--text-muted);font-size:1.2em;line-height:1;transform:rotate(0);transition:transform 120ms}
+.assist-reader-details[open]>summary::before{transform:rotate(90deg)}
+.assist-reader-details>summary:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px;border-radius:var(--radius-sm)}
+.assist-reader-details>p,.assist-reader-details>div{font-size:var(--text-base);line-height:1.5;color:var(--text-muted);overflow-wrap:anywhere}
+.assist-reader-details>p+p{margin-block-start:8px}
+.assist-reader-form{display:grid;gap:8px;min-width:0}
+.assist-settings-feature .assist-settings-unavailable{font-size:var(--text-sm)}
+.assist-settings-card .assist-actions>*{min-height:44px}
+.assist-settings-card summary{min-height:44px;font-size:var(--text-base);font-weight:600}
+.assist-settings-setup{font-size:var(--text-base);line-height:1.5}

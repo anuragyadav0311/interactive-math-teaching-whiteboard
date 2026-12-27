@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import math
 import time
+import threading
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -28,6 +29,8 @@ from app.assistance.contracts import (
 from app.assistance.executor import QueueFull
 from app.assistance.flags import load_assistance_flags
 from app.assistance.provider_config import OperatorProviderState
+from app.assistance.hosted_visual import HostedVisualRuntime, HostedVisualError, MAX_HOSTED_BODY, parse_request as parse_hosted_visual
+from app.assistance.same_host_visual import SameHostRuntime
 from app.assistance.exact import GRAMMAR_VERSION
 from app.assistance.symbolic import ENGINE_VERSION
 from app.assistance.checker import CHECKER_VERSION, FRAC, SYMPY
@@ -54,7 +57,7 @@ def _auth(room_id: str, credential: HTTPAuthorizationCredentials | None):
         return authorize_live_owner(db, room_id, credential)
 
 
-async def _read(request: Request) -> bytes:
+async def _read(request: Request, max_bytes=MAX_BODY_BYTES) -> bytes:
     if request.url.query:
         raise AssistanceError(422,"ASSISTANCE_INVALID_REQUEST","Submit private request fields in the JSON body only.")
     if request.headers.get("content-type","").split(";",1)[0].strip().lower() != "application/json":
@@ -65,13 +68,13 @@ async def _read(request: Request) -> bytes:
     if size is not None:
         if not size.isascii() or not size.isdecimal():
             raise AssistanceError(422,"ASSISTANCE_INVALID_REQUEST","Invalid request length.")
-        if len(size) > 10 or int(size) > MAX_BODY_BYTES:
+        if len(size) > 10 or int(size) > max_bytes:
             raise AssistanceError(413,"ASSISTANCE_TOO_LARGE","The private request exceeds its size limit.")
     body = bytearray()
     try:
         async with asyncio.timeout(BODY_TIMEOUT_SECONDS):
             async for chunk in request.stream():
-                if len(body)+len(chunk) > MAX_BODY_BYTES:
+                if len(body)+len(chunk) > max_bytes:
                     raise AssistanceError(413,"ASSISTANCE_TOO_LARGE","The private request exceeds its size limit.")
                 body.extend(chunk)
     except TimeoutError:
@@ -583,6 +586,95 @@ def _route(action):
     return endpoint
 
 
+@router.post("/hosted_visual",include_in_schema=False)
+async def hosted_visual(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    return await _server_visual(room_id,request,credential,same_host=False)
+
+
+@router.post("/same_host_visual",include_in_schema=False)
+async def same_host_visual(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    return await _server_visual(room_id,request,credential,same_host=True)
+
+
+async def _server_visual(room_id,request,credential,same_host):
+    cancel=threading.Event()
+    acquired=False
+    attr="assistance_same_host_runtime" if same_host else "assistance_hosted_visual_runtime"
+    flag="same_host_ollama" if same_host else "hosted_visual"
+    runtime_type=SameHostRuntime if same_host else HostedVisualRuntime
+    try:
+        original=await run_in_threadpool(_auth,room_id,credential)
+        flags=load_assistance_flags()
+        runtime=getattr(request.app.state,attr,None)
+        if not getattr(flags,flag) or type(runtime) is not runtime_type:
+            raise unavailable()
+        if not runtime.body_slots.acquire(blocking=False):raise HostedVisualError("busy")
+        acquired=True
+        raw=await _read(request,MAX_HOSTED_BODY)
+        payload=parse_hosted_visual(raw)
+        del raw
+        def current():
+            if cancel.is_set() or getattr(request.app.state,attr,None) is not runtime:
+                return False
+            flags=load_assistance_flags()
+            if not getattr(flags,flag) or not getattr(flags,payload.source):
+                return False
+            try:return _auth(room_id,credential)==original
+            except Exception:return False
+        job=asyncio.create_task(run_in_threadpool(runtime.recognize,original,payload,current,cancel.is_set))
+        try:
+            while not job.done():
+                await asyncio.sleep(.1)
+                if await request.is_disconnected():cancel.set()
+            result=await job
+            return JSONResponse(result,headers=_PRIVATE_HEADERS)
+        finally:
+            cancel.set()
+            if not job.done():job.add_done_callback(lambda f:None if f.cancelled() else f.exception())
+    except HostedVisualError as error:
+        mapping={"invalid":(422,"ASSISTANCE_INVALID_REQUEST","Invalid or unavailable approved hosted reading input."),
+                 "busy":(429,"ASSISTANCE_BUSY","The approved reader's recent request limit was reached."),
+                 "credential":(503,"ASSISTANCE_UNAVAILABLE","The operator must configure the approved hosted credential."),
+                 "cancelled":(409,"ASSISTANCE_AUTHORITY_CHANGED","Reader request was cancelled or private access changed."),
+                 "offline":(503,"ASSISTANCE_UNAVAILABLE","Ollama is not reachable on the InkPlot server loopback."),
+                 "not_installed":(503,"ASSISTANCE_UNAVAILABLE","The approved server model is not installed."),
+                 "ineligible":(503,"ASSISTANCE_UNAVAILABLE","The approved server model is ineligible or its pinned revision changed."),
+                 "memory":(503,"ASSISTANCE_UNAVAILABLE","Not enough available memory for the selected server-local model.")}
+        status,code,message=mapping.get(error.code,(503,"ASSISTANCE_UNAVAILABLE","The approved reader is unavailable. Review the crop manually."))
+        return _error(status,code,message)
+    except AssistanceError as error:return _error(error.status,error.code,error.message)
+    except HTTPException as error:
+        if error.status_code==401:return _error(401,"ASSISTANCE_AUTH_REQUIRED","Authentication is required.")
+        if error.status_code==404:return _error(404,"ASSISTANCE_NOT_FOUND","Classroom not found.")
+        if error.status_code==403:return _error(403,"ASSISTANCE_OWNER_REQUIRED","Only the admitted room host may use private assistance.")
+        return _error(error.status_code,"ASSISTANCE_UNAVAILABLE","Private assistance is unavailable.")
+    except (ValueError,ValidationError,UnicodeError,RecursionError,ClientDisconnect,SQLAlchemyError):
+        return _error(422,"ASSISTANCE_INVALID_REQUEST","Invalid private assistance request.")
+    finally:
+        cancel.set()
+        if acquired:runtime.body_slots.release()
+
+
+@router.get("/same_host_readers",include_in_schema=False)
+async def same_host_readers(room_id:str,request:Request,credential:HTTPAuthorizationCredentials|None=Depends(bearer_scheme)):
+    try:
+        original=await run_in_threadpool(_auth,room_id,credential)
+        flags=load_assistance_flags()
+        runtime=getattr(request.app.state,"assistance_same_host_runtime",None)
+        if request.url.query or not flags.same_host_ollama or type(runtime) is not SameHostRuntime:raise unavailable()
+        def current():
+            if getattr(request.app.state,"assistance_same_host_runtime",None) is not runtime or not load_assistance_flags().same_host_ollama:return False
+            try:return _auth(room_id,credential)==original
+            except Exception:return False
+        readers=await run_in_threadpool(runtime.discover,flags,current)
+        return JSONResponse({"schema_version":1,"readers":readers},headers=_PRIVATE_HEADERS)
+    except HostedVisualError as error:
+        return _error(429 if error.code=="busy" else 503,"ASSISTANCE_UNAVAILABLE","Server-local reader discovery is unavailable or busy.")
+    except AssistanceError as error:return _error(error.status,error.code,error.message)
+    except HTTPException as error:
+        return _error(error.status_code,"ASSISTANCE_UNAVAILABLE","Private server-local discovery is unavailable.")
+
+
 @router.get("/capabilities", include_in_schema=False)
 async def assistance_capabilities(room_id: str, request: Request,
                                   credential: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)):
@@ -599,9 +691,13 @@ async def assistance_capabilities(room_id: str, request: Request,
             raise AssistanceError(422, "ASSISTANCE_INVALID_REQUEST", "Capability discovery does not accept parameters.")
         provider=getattr(request.app.state,"assistance_provider_state",None)
         provider_status=provider.redacted_status() if type(provider) is OperatorProviderState else None
+        hosted_runtime=getattr(request.app.state,"assistance_hosted_visual_runtime",None)
+        hosted_readers=hosted_runtime.capabilities(flags) if flags.hosted_visual and type(hosted_runtime) is HostedVisualRuntime else []
+        same_host_runtime=getattr(request.app.state,"assistance_same_host_runtime",None)
+        same_host_readers=same_host_runtime.capabilities(flags) if flags.same_host_ollama and type(same_host_runtime) is SameHostRuntime else []
         return JSONResponse({"schema_version": 1, "exact": flags.exact,
                              "checked": flags.checked, "plot": flags.plot,
-                             "language": False,**({"provider":provider_status} if provider_status is not None else {}),**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {}),**({"image":True} if flags.exact and flags.image else {}),**({"ink":True} if flags.exact and flags.ink else {}),**({"tidy":True} if flags.tidy else {}),**({"local_companion":True} if flags.local_companion else {})}, headers=_PRIVATE_HEADERS)
+                             "language": False,**({"provider":provider_status} if provider_status is not None else {}),**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {}),**({"image":True} if flags.exact and flags.image else {}),**({"ink":True} if flags.exact and flags.ink else {}),**({"tidy":True} if flags.tidy else {}),**({"local_companion":True} if flags.local_companion else {}),**({"hosted_readers":hosted_readers} if hosted_readers else {}),**({"same_host_readers":same_host_readers} if same_host_readers else {})}, headers=_PRIVATE_HEADERS)
     except AssistanceError as error:
         return _error(error.status, error.code, error.message)
     except HTTPException as error:

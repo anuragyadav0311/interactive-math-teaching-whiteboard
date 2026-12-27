@@ -103,3 +103,30 @@ ordinary equation COPY; native non-destructive smoothing remains available.
 
 Actual provider endpoint/model/credentials have not been configured,
 inference has not been run, and paid or free quota/price is not assumed.
+
+## Later M9 provider chooser implementation
+
+The original declaration-only settings above were extended with three distinct
+explicit visual reader choices (all default off):
+
+- **Local on this device** (primary for a remotely hosted InkPlot): the
+  existing lightweight command/process pairs to the teacher's own local
+  Ollama models or optional macOS literal text extraction. No separate
+  installable application.
+- **Self-host · local server**: optional existing Ollama on the backend's
+  own approved fixed loopback, only in the same network namespace. Explicit
+  model check/readiness; never probes a remote teacher's localhost or
+  automatically starts/downloads a model.
+- **Hosted API**: server-approved profile, fixed HTTPS destination and
+  immutable revision; separate explicit crop transfer. Generic adapter
+  contract verified with synthetic fixtures only, no real provider
+  credential, entitlement, or vendor-native live inference approved.
+
+The selector, essential readiness, primary action and privacy consent are
+visible; connection details, future features, model revision, setup and
+advanced privacy remain accessible via keyboard-expandable summaries.
+Selecting a profile or enabling “ask each time” does not send anything.
+The source-specific crop is separately confirmed before any reader call,
+and the teacher compares the unconfirmed transcription with the original
+before mathematical checking. No automatic stroke replacement or public
+sharing. See [configuration and actual protocol](assistance-provider-configuration.md).

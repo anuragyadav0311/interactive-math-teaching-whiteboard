@@ -5,6 +5,7 @@ import { abortIfNeeded,decodePrivateRaster,encodePrivateCrop,FULL_CROP,MAX_REDAC
 import type { BoardVisualSelection } from './visualSource.ts'
 import { VisualReadingReview } from './VisualReadingReview.tsx'
 import type { LocalRecognitionRoute } from './localCompanion.ts'
+import { readHostedCrop,type HostedRecognitionRoute } from './hostedVisual.ts'
 import type { VisualReadingProposal } from './visualReading.ts'
 
 const PRIVATE_VISUAL_TTL_MS=5*60_000
@@ -23,20 +24,24 @@ function RectInputs({rect,onChange,prefix}:{rect:RasterRect;onChange:(v:RasterRe
     <input type="number" min={key==='x'||key==='y'?0:1} max={100} step={1} value={percent(rect[key])} aria-label={prefix+' '+['left','top','width','height'][i]+' percent'}
       onChange={e=>onChange(rectPatch(rect,key,Number(e.target.value)))}/></label>)}</div>
 }
-interface Props {roomId:string;scope:string;api:ExcalidrawImperativeAPI;source:BoardVisualSelection|null;localRoute?:LocalRecognitionRoute;isCurrent:()=>boolean;onAccept:(text:string)=>void;onClose:()=>void}
-export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,isCurrent,onAccept,onClose}:Props){
+interface Props {roomId:string;scope:string;api:ExcalidrawImperativeAPI;source:BoardVisualSelection|null;localRoute?:LocalRecognitionRoute;hostedRoute?:HostedRecognitionRoute;isCurrent:()=>boolean;onAccept:(text:string)=>void;onClose:()=>void}
+export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,hostedRoute,isCurrent,onAccept,onClose}:Props){
   const sourceName=source?.kind==='ink'?'Selected ink':source?.kind==='image'?'Selected classroom image':'Private local image'
   const base=useRef<HTMLCanvasElement|null>(null),preview=useRef<HTMLCanvasElement>(null),request=useRef<AbortController|null>(null),alive=useRef(false),expiresAt=useRef(0)
   const [loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
   const [stage,setStage]=useState<'crop'|'reading'>('crop'),[crop,setCrop]=useState<RasterRect>(FULL_CROP)
   const [rotation,setRotation]=useState<CropRotation>(0),[masks,setMasks]=useState<RasterRect[]>([]),[mask,setMask]=useState<RasterRect>(START_MASK)
   const [destination,setDestination]=useState(false),[redactMode,setRedactMode]=useState(false),[drag,setDrag]=useState<RasterRect|null>(null)
-  const [consentedRoute,setConsentedRoute]=useState<LocalRecognitionRoute|null>(null),[localAttempted,setLocalAttempted]=useState(false)
+  const [consentedRoute,setConsentedRoute]=useState<LocalRecognitionRoute|null>(null),[readerAttempted,setReaderAttempted]=useState<'local'|'hosted'|'same_host'|null>(null)
+  const [consentedHosted,setConsentedHosted]=useState<HostedRecognitionRoute|null>(null)
+  const hostedConsent=!!consentedHosted&&consentedHosted.profile.id===hostedRoute?.profile.id&&consentedHosted.profile.revision===hostedRoute.profile.revision&&consentedHosted.roomId===hostedRoute.roomId&&consentedHosted.mode===hostedRoute.mode
+  const setHostedConsent=(approved:boolean)=>setConsentedHosted(approved?hostedRoute??null:null)
   const localConsent=!!consentedRoute&&consentedRoute.session===localRoute?.session&&consentedRoute.model.name===localRoute.model.name&&consentedRoute.model.digest===localRoute.model.digest
   const setLocalConsent=(approved:boolean)=>setConsentedRoute(approved?localRoute??null:null)
   const [proposal,setProposal]=useState<VisualReadingProposal|null>(null)
-  const routeRef=useRef(localRoute)
+  const routeRef=useRef(localRoute),hostedRef=useRef(hostedRoute)
   useLayoutEffect(()=>{const previous=routeRef.current;routeRef.current=localRoute;if(previous?.session!==localRoute?.session||previous?.model.name!==localRoute?.model.name||previous?.model.digest!==localRoute?.model.digest)request.current?.abort()},[localRoute])
+  useLayoutEffect(()=>{const previous=hostedRef.current;hostedRef.current=hostedRoute;if(previous?.profile.id!==hostedRoute?.profile.id||previous?.profile.revision!==hostedRoute?.profile.revision||previous?.roomId!==hostedRoute?.roomId||previous?.mode!==hostedRoute?.mode)request.current?.abort()},[hostedRoute])
   const [dimensions,setDimensions]=useState<{width:number;height:number}|null>(null)
   const dragStart=useRef<{x:number;y:number;pointer:number}|null>(null)
   const release=useCallback(()=>{
@@ -47,7 +52,7 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
     const deadline=expiresAt.current
     const expire=()=>{
       if(!alive.current||expiresAt.current!==deadline||Date.now()<deadline)return
-      release();setBusy(false);setLoaded(false);setStage('crop');setCrop(FULL_CROP);setRotation(0);setMasks([]);setDestination(false);setConsentedRoute(null);setLocalAttempted(false);setProposal(null);setDrag(null);setRedactMode(false);setDimensions(null)
+      release();setBusy(false);setLoaded(false);setStage('crop');setCrop(FULL_CROP);setRotation(0);setMasks([]);setDestination(false);setConsentedRoute(null);setConsentedHosted(null);setReaderAttempted(null);setProposal(null);setDrag(null);setRedactMode(false);setDimensions(null)
       setError('Private crop expired. Load the source again or return to typed input.')
     }
     const timer=setTimeout(expire,Math.max(0,deadline-Date.now()))
@@ -74,7 +79,7 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
     }catch(e){if(alive.current&&!controller.signal.aborted&&request.current===controller)setError(e instanceof Error?e.message:'Could not load the private source.')}
     finally{releaseCanvas(candidate);if(alive.current&&request.current===controller){request.current=null;setBusy(false)}}
   }
-  const update=()=>{setDestination(false);setLocalConsent(false);dragStart.current=null;setDrag(null)}
+  const update=()=>{setDestination(false);setLocalConsent(false);setHostedConsent(false);dragStart.current=null;setDrag(null)}
   const rotate=()=>{update();setRotation(v=>((v+90)%360) as CropRotation);setCrop(rotateRect(crop));setMasks(v=>v.map(rotateRect))}
   const addMask=(r:RasterRect)=>{
     if(!validRect(r)||masks.length>=MAX_REDACTIONS)return
@@ -83,9 +88,9 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
   }
   const point=(e:PointerEvent<HTMLCanvasElement>)=>{const rect=e.currentTarget.getBoundingClientRect();return{x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)}}
   const rectFrom=(a:{x:number;y:number},b:{x:number;y:number})=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)})
-  const finishCrop=async(method:'manual'|'local')=>{
-    const route=routeRef.current
-    if(busy||!dimensions||!preview.current||!isCurrent()||method==='manual'&&!destination||method==='local'&&(!localConsent||!route?.session.available||Math.max(dimensions.width,dimensions.height)>1024))return
+  const finishCrop=async(method:'manual'|'local'|'hosted')=>{
+    const route=routeRef.current,hosted=hostedRef.current
+    if(busy||!dimensions||!preview.current||!isCurrent()||method==='manual'&&!destination||method==='local'&&(!localConsent||!route?.session.available||Math.max(dimensions.width,dimensions.height)>1024)||method==='hosted'&&(!hostedConsent||!hosted||Math.max(dimensions.width,dimensions.height)>1024))return
     const c=preview.current,controller=new AbortController();request.current=controller;setBusy(true);setError('')
     try{
       // Send only the metadata-stripped composited crop, and only after its
@@ -95,21 +100,29 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
       let reading:VisualReadingProposal|null=null
       if(method==='local'&&route){
         if(blob.size>1024*1024)throw new Error('Local reading is limited to a 1 MiB, 1024 × 1024 crop. Crop a smaller area.')
-        setLocalAttempted(true)
+        setReaderAttempted('local')
         reading=await route.session.recognize(route.model,source?.kind==='ink'?'ink':'image',blob,controller.signal)
         if(routeRef.current?.session!==route.session||routeRef.current.model.digest!==route.model.digest||!route.session.available)return
+      }
+      if(method==='hosted'&&hosted){
+        if(blob.size>1024*1024)throw new Error('Hosted reading is limited to a 1 MiB, 1024 × 1024 crop. Crop a smaller area.')
+        setReaderAttempted(hosted.mode==='same_host'?'same_host':'hosted')
+        reading=await readHostedCrop(hosted,source?.kind==='ink'?'ink':'image',blob,controller.signal)
+        if(hostedRef.current?.profile.id!==hosted.profile.id||hostedRef.current.profile.revision!==hosted.profile.revision||hostedRef.current.roomId!==hosted.roomId||hostedRef.current.mode!==hosted.mode)return
       }
       if(!alive.current||controller.signal.aborted||request.current!==controller||!isCurrent())return
       setProposal(reading);releaseCanvas(base.current);base.current=null;setStage('reading');setRedactMode(false);setDrag(null)
     }catch(e){if(alive.current&&request.current===controller&&!controller.signal.aborted)setError(e instanceof Error?e.message:'Could not finalize the crop.')}
     finally{if(alive.current&&request.current===controller){request.current=null;setBusy(false)}}
   }
+  const manualChoice=<><label className="assist-check"><input type="checkbox" checked={destination} disabled={busy} onChange={e=>{setDestination(e.target.checked);if(e.target.checked){setLocalConsent(false);setHostedConsent(false)}}}/>{readerAttempted?'Continue with manual reading. Do not send another image; only my reviewed text will go to the checker.':'Keep this crop in this private tab only. No image goes to the checker or a model; only my reviewed text will be sent.'}</label>
+      <button type="button" className={localRoute||hostedRoute?"workspace-inspector-action":"workspace-inspector-action is-primary"} disabled={busy||!destination||!dimensions} onClick={()=>void finishCrop('manual')}>Confirm crop and review reading</button></>
   return <section className="assist-reading assist-visual-editor" aria-label="Private visual source editor">
     <h3>{sourceName}</h3>
-    {!loaded?<><p className="workspace-inspector-note">{source?.kind==='image'?'Load only the selected room-approved image. If the original board image is cropped, hidden source edges are excluded.':source?.kind==='ink'?'Rasterize only the selected ordinary pen strokes. Other drawings, text, graph content and underlying objects are excluded.':'Choose one still PNG, JPEG or WebP from this device (up to 5 MiB, 8 megapixels). It is not uploaded to the classroom server or added to the board.'}</p>
+    {!loaded?<><p className="workspace-inspector-note">{source?.kind==='image'?'Load only the selected room-approved image. If the original board image is cropped, hidden source edges are excluded.':source?.kind==='ink'?'Rasterize only the selected ordinary pen strokes. Other drawings, text, graph content and underlying objects are excluded.':'Choose one still PNG, JPEG or WebP from this device (up to 5 MiB, 8 megapixels). Loading it stays in this tab; only an explicitly approved hosted reading later transfers cropped pixels.'}</p>
       {source?<button type="button" className="workspace-inspector-action is-primary" disabled={busy} onClick={()=>void acquire()}>Load selected source</button>:
       <label>Choose private image<input aria-label="Choose private image" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void acquire(file)}}/></label>}</>:null}
-    {busy?<p role="status" className="assist-note">{loaded?localConsent?'Reading the local crop…':'Preparing the private crop…':'Decoding private source…'}</p>:null}
+    {busy?<p role="status" className="assist-note">{loaded?localConsent?'Reading the local crop…':hostedConsent?'Waiting for the approved hosted reader…':'Preparing the private crop…':'Decoding private source…'}</p>:null}
     {error?<p className="assist-note" role="alert">{error}</p>:null}
     {loaded?<><p className="workspace-inspector-note">This crop expires after 5 minutes or when the private workspace closes.</p><div className={'assist-visual-review-layout'+(stage==='reading'?' is-reading':'')}>
       <div className="assist-visual-preview">
@@ -123,7 +136,7 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
           {drag?<span className="assist-visual-mask-gesture" style={{left:percent(drag.x)+'%',top:percent(drag.y)+'%',width:percent(drag.width)+'%',height:percent(drag.height)+'%'}}/>:null}
         </div>
       </div>
-      {stage==='reading'?<VisualReadingReview proposal={proposal} localAttempted={localAttempted} onAccept={text=>{if(isCurrent()){release();onAccept(text)}}}/>:null}
+      {stage==='reading'?<VisualReadingReview proposal={proposal} readerAttempted={readerAttempted} onAccept={text=>{if(isCurrent()){release();onAccept(text)}}}/>:null}
     </div>
     {stage==='crop'?<>
       <div className="assist-actions"><button type="button" className="workspace-inspector-action" disabled={busy} onClick={rotate}>Rotate 90°</button><button type="button" className="workspace-inspector-action" disabled={busy} onClick={()=>{update();setCrop(FULL_CROP)}}>Reset crop</button></div>
@@ -135,12 +148,16 @@ export default function PrivateVisualEditor({roomId,scope,api,source,localRoute,
         <RectInputs prefix="Redaction" rect={mask} onChange={setMask}/>
         <button type="button" className="workspace-inspector-action" disabled={masks.length>=MAX_REDACTIONS} onClick={()=>addMask(mask)}>Add opaque redaction</button>
       </fieldset>
-      <label className="assist-check"><input type="checkbox" checked={destination} disabled={busy} onChange={e=>{setDestination(e.target.checked);if(e.target.checked)setLocalConsent(false)}}/>{localAttempted?'Continue with manual reading. Do not send another image; only my reviewed text will go to the checker.':'Keep this crop in this private tab only. No image goes to the checker or a model; only my reviewed text will be sent.'}</label>
-      <button type="button" className="workspace-inspector-action is-primary" disabled={busy||!destination||!dimensions} onClick={()=>void finishCrop('manual')}>Confirm crop and review reading</button>
-      {localRoute?.session.available?<div className="assist-settings-card"><strong>Read with local model</strong><p className="workspace-inspector-note">{localRoute.model.engine==='macos_text'?'macOS literal text extraction (not math OCR)':localRoute.model.name} · this device only. The prepared crop, not your board or account details, is sent to the companion. Verify its transcription before using it.</p>
+      {localRoute?.session.available?<div className="assist-settings-card"><strong>Read with local model</strong><p className="workspace-inspector-note">{localRoute.model.engine==='macos_text'?'macOS literal text extraction (not math OCR)':localRoute.model.name} · this device only. Review the result before checking.</p>
       {dimensions&&Math.max(dimensions.width,dimensions.height)>1024?<p className="workspace-inspector-note">Crop to at most 1024 × 1024 px for local reading.</p>:null}
-      <label className="assist-check"><input type="checkbox" checked={localConsent} disabled={busy} onChange={e=>{setLocalConsent(e.target.checked);if(e.target.checked)setDestination(false)}}/>I approve sending only these cropped and redacted pixels to the selected local model on this device.</label>
+      <label className="assist-check"><input type="checkbox" checked={localConsent} disabled={busy} onChange={e=>{setLocalConsent(e.target.checked);if(e.target.checked){setDestination(false);setHostedConsent(false)}}}/>I approve sending only these cropped and redacted pixels to the selected local model on this device.</label>
       <button type="button" className="workspace-inspector-action is-primary" disabled={busy||!localConsent||!dimensions||Math.max(dimensions.width,dimensions.height)>1024} onClick={()=>void finishCrop('local')}>Read reviewed crop locally</button></div>:null}
+      {hostedRoute?<div className="assist-settings-card"><strong>{hostedRoute.mode==='same_host'?'Read on InkPlot server':'Read with hosted API'}</strong><p className="workspace-inspector-note"><strong>{hostedRoute.profile.label}</strong> · {hostedRoute.mode==='same_host'?'sends the crop to the server’s local model, not a hosted provider.':'sends the displayed crop to the approved external reader.'}</p>
+      <p className="workspace-inspector-note">Remove personal information first. The reader returns a draft, not an answer.</p>
+      {dimensions&&Math.max(dimensions.width,dimensions.height)>1024?<p className="workspace-inspector-note">Crop to at most 1024 × 1024 px.</p>:null}
+      <label className="assist-check"><input type="checkbox" checked={hostedConsent} disabled={busy} onChange={e=>{setHostedConsent(e.target.checked);if(e.target.checked){setDestination(false);setLocalConsent(false)}}}/>I approve sending only this cropped and redacted image {hostedRoute.mode==='same_host'?'to the InkPlot server’s local reader':'via the classroom server to'} {hostedRoute.profile.label}.</label>
+      <button type="button" className="workspace-inspector-action is-primary" disabled={busy||!hostedConsent||!dimensions||Math.max(dimensions.width,dimensions.height)>1024} onClick={()=>void finishCrop('hosted')}>{hostedRoute.mode==='same_host'?'Read approved crop on server':'Read approved crop with hosted API'}</button></div>:null}
+      {localRoute||hostedRoute?<details className="assist-reader-details"><summary>Type the formula manually instead</summary><div className="assist-reader-form">{manualChoice}</div></details>:manualChoice}
     </>:null}</>:null}
     <button type="button" className="workspace-inspector-action" onClick={()=>{release();onClose()}}>Discard private image and return</button>
   </section>

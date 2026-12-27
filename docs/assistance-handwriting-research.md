@@ -112,3 +112,54 @@ passed; one unchanged S9 exact `power` case timed out under concurrent work.
 The same isolated test then passed (1/1); exact combined rerun passed 56/56
 in 14.17 s, one existing Starlette/httpx deprecation warning. No solver
 limit, timeout or test expectation was changed.
+
+## Later M9 decision: dedicated recognition, not a general-model pen tool
+
+The teacher requested an existing lightweight specialist for ordinary handwriting.
+Keep geometric stroke smoothing deterministic, incremental and private; never
+load any model for every movement or silently replace teacher ink. A specialist
+recognizer is an optional explicit read/preview of selected compatible strokes,
+whereas a generative model is reserved for separately approved semantic
+interpretation when it is needed. Current general local/hosted visual readers
+are optional explicit reviewed-fallback routes, not the pen's default behavior.
+
+| Candidate | Actual fit and evidence | Decision |
+| --- | --- | --- |
+| [MathNote OCR 0.2.1](https://pypi.org/project/mathnote-ocr/) | Strongest raw-coordinate candidate: 8.0 MB PyPI wheel, Apache-2.0 declared, bundled 1.2M-param CPU CNN/transformer/GNN, LaTeX and symbol boxes/alternatives/tree, incremental cache and correction. Wheel SHA256 `cc18d5c773cf8db80d3aad0abdae86025951ba4a4e098d5f03f0e19d045105a6`, trusted publishing commit `4adb1695744469328c23c65f1fd805c42aeddf7a`. Alpha; no independent exact-expression benchmark, demo larger unreleased model. Dependencies include Torch, torchvision, NumPy, Pillow, PyYAML and ziamath. | Prioritize a bounded future acceptance only after checkpoint/training-data rights, model loader and all exact compressed+unpacked dependency artifacts are verified. Existing standard Python3.11/3.12 and four targeted T7 project/cache environments have no Torch/torchvision/MathNote dist-info; no ready specialist was found. Mac package-host DNS unavailable, exact committed weights/training dirs not verifiable from the available official sources. Cannot establish the approved incremental ≤1 GiB install gate. No install or download. |
+| [ink-on](https://github.com/kimseungdae/ink-on) | Browser Worker with 7.2 MB quantized CoMER ONNX + ONNX Runtime Web; accepts strokes but rasterizes them. Reported CROHME 2014 exact-expression accuracy 36.41%, ≤1 edit 53.25%. [CoMER upstream](https://github.com/Green-Wood/CoMER) archived, no visible license covering original weights; wrapper code Apache-2.0 is not proof of model rights. | Not suitable for automatic correction or redistribution without verified weight license. No download. |
+| [MyScript SDK](https://developer.myscript.com/docs/) | Native/web math recognition offerings, commercial terms and authorized SDK/credentials required. | Evaluate only following explicit provider/license selection. No paid call or integration. |
+| [Mathpix](https://docs.mathpix.com/reference/post-v3-strokes) | Hosted math strokes/images, exact source transfer and a paid provider/API budget decision. | No credentials or real calls. |
+| Chrome native handwriting recognition / ML Kit Digital Ink | Chrome's native handwriting surface is platform-dependent (not a qualified Mac/Safari browser math engine); ML Kit supports native mobile text/gesture strokes, not a mathematical-layout engine. | Not a portable web formula recognizer. |
+| Seshat / MathBrush | Seshat published GPLv3, older CROHME implementation and Linux qualification with Boost/Xerces; no Mac proof. MathBrush university iOS/iPad application, not a qualified redistributable browser engine. | Not immediate portable drop-ins. |
+
+The actual macOS built-in Vision text reader is now a separate selectable
+**literal text extraction (not math OCR)** in the approved local companion.
+It requires no new model install. In a synthetic benchmark on this Mac,
+inference peak RSS 50.2 MB, cold 49.90 s, warm 19–51 ms within the probe.
+Simple handwritten `2x+3=7` was exact; the same confidence 1.0 applied to a
+lost superscript (`x2 - 5x + 6 =0`) and a fraction incorrectly split over
+three lines. Multiple-problem crop returned two lines. Thus confidence is
+not a mathematical or layout guarantee. Known adjacent letter/digit or
+multiple-line ambiguous results refuse to manual; a suggested single
+line is still editable and unconfirmed.
+
+Actual compiled browser passed the real macOS reader's synthetic crop →
+literal draft → mandatory teacher confirmation/edit → independent checked
+answer2 and private native graph (16 checks), with no crop to the classroom
+backend/peer, no hosted connection and no original ink overwritten. Native
+reading cold path may be slow; generic local Qwen vision inference was not
+attempted when resource checks refused the actual 8 GB host headroom.
+Teacher-device companion is the primary local option when InkPlot is
+hosted elsewhere; optional same-host reader is for explicitly configured
+developer/self-host setup only. The approved hosted visual adapter contract
+and optional same-host bridge were exercised with synthetic reader
+transports, not live provider/model inference. These do not complete
+semantic handwriting recognition or automatic mathematical correction.
+
+Next specialist gate: verify exact license/provenance and incremental size
+before installing any candidate, test in isolated CPU runtime against
+known synthetic digit/operator/negative, superscript, fraction, matrix,
+multi-line, look-alike and out-of-distribution fixtures; measure structural
+exactness, refusal, p50/p95 latency and peak memory. If a specialist fails
+structural accuracy or resource limits, retain deterministic smoothing,
+manual/optional literal reading and separate editable correction preview.

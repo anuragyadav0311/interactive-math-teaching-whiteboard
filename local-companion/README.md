@@ -4,8 +4,9 @@ This is an **optional** teacher-device companion, not an external API, a server-
 localhost proxy, a board synchronization service, or a trusted mathematical
 solver. InkPlot's ordinary mathematics, graphing, manual image review,
 stroke smoothing, and deterministic verified practice work with no model.
-Hosted provider declarations remain disconnected until an operator implements
-and approves a real adapter, endpoint/model and server-only secret.
+Hosted visual profiles now have a separately opt-in generic adapter contract,
+verified only with synthetic transports; real provider selection, credential
+and live benchmark remain pending. See [provider configuration](../docs/assistance-provider-configuration.md).
 
 ## Enable and connect
 
@@ -28,6 +29,12 @@ owner. The explicit flag adds precisely `http://127.0.0.1:17643` to the
 document's `connect-src`; it does not add a public origin, disable existing
 hardening, or allow other localhost services. Builds with CSP meta enabled need
 `VITE_INKPLOT_LOCAL_COMPANION=1` in addition to the AI UI build flag.
+
+For a remotely hosted InkPlot classroom this teacher-device route is primary.
+The optional self-host mode can use an existing backend-local Ollama only
+when they truly share a network namespace; it cannot reach a remote teacher's
+localhost. This helper is just a lightweight local command/process, not a
+separate app or installer.
 
 On the **teacher's own device**, from a trusted checked-out InkPlot source
 directory, with Python 3.11+ and an existing Ollama installation:
