@@ -15,6 +15,7 @@ from app.assistance.contracts import PrivateRequest, StrictModel, Id, Version, M
 from app.assistance.flags import load_assistance_flags
 from app.assistance.practice import Candidate, FAMILIES, TIERS, ATTEMPTS, DOMAIN, candidate, eligible, fingerprint, template, _facts, _poly
 from app.assistance.rational import FamilyError, real_roots
+from app.assistance.practice_corpus import Section, select_section, corpus_candidate, REVISION as CORPUS_REVISION
 from app.assistance.exact import ExactInputError
 from app.assistance.executor import QueueFull
 from app.assistance.state import PrivateScope, busy, conflict, not_found, unavailable, AssistanceError
@@ -46,6 +47,7 @@ class Start(PrivateRequest):
     seed: Seed|None=None
     examples: Annotated[list[Example],Field(max_length=8)]
     confirmed: Literal[True]
+    source_section_id: Annotated[str,Field(min_length=8,max_length=64,pattern=r'^[a-z0-9-]+$')]|None=None
     @field_validator('confirmed',mode='before')
     @classmethod
     def _confirmed(cls,value):
@@ -54,6 +56,7 @@ class Start(PrivateRequest):
     @model_validator(mode='after')
     def _mix(self):
         if len(set(self.families))!=len(self.families):raise ValueError('Duplicate family.')
+        if self.source_section_id is not None:select_section(self.source_section_id,self.families,self.tier)
         return self
 
 class Target(PrivateRequest):
@@ -144,12 +147,15 @@ class Job:
     items:list[Item]=field(repr=False)
     expires:float
     start_digest:bytes=field(repr=False)
+    section:Section|None=None
     status:str='pending'
     reason:str|None=None
     actions:dict=field(default_factory=dict,repr=False)
     task:asyncio.Task|None=field(default=None,repr=False)
     def snapshot(self):
         view={'schema_version':1,'job_id':self.id,'start_id':self.start_id,'seed':self.seed,'tier':self.tier,'requested_count':len(self.items),'verified_count':sum(i.status=='verified' for i in self.items),'status':self.status,'reason':self.reason,'expires_in_ms':max(0,int((self.expires-time.monotonic())*1000)),'items':[i.view() for i in self.items]}
+        if self.section is not None:
+            view.update(source_section_id=self.section.id,source_section_revision=CORPUS_REVISION)
         if len(json.dumps(view,ensure_ascii=True).encode())>MAX_PUBLIC_BYTES:raise unavailable()
         return view
 
@@ -218,7 +224,8 @@ class PracticeStore:
         signatures=_example_signatures(request) if signatures is None else signatures
         seed=request.seed if request.seed is not None else secrets.randbits(32)
         items=[Item(uuid4().hex,request.families[i%len(request.families)],i) for i in range(request.count)]
-        job=Job(scope,uuid4().hex,request.request_id,seed,request.tier,signatures,items,time.monotonic()+TTL,_digest(request))
+        section=select_section(request.source_section_id,request.families,request.tier) if request.source_section_id is not None else None
+        job=Job(scope,uuid4().hex,request.request_id,seed,request.tier,signatures,items,time.monotonic()+TTL,_digest(request),section=section)
         self.jobs[job.id]=job
         self._launch(job,items,executor,authorize)
         return job.snapshot()
@@ -291,7 +298,7 @@ class PracticeStore:
                 for attempt in range(1 if explicit is not None else ATTEMPTS):
                     if not self.active(job):return
                     if time.monotonic()>=deadline:reason='deadline';break
-                    proposed=explicit or candidate(item.family,job.tier,job.seed,item.index,item.revision-1,attempt)
+                    proposed=explicit or (corpus_candidate(job.section,job.tier,job.seed,item.index,item.revision-1,attempt) if job.section else candidate(item.family,job.tier,job.seed,item.index,item.revision-1,attempt))
                     prepared=await self._normalize(job,proposed,item.family,job.tier,deadline)
                     if not self.active(job):return
                     if time.monotonic()>=deadline:reason='deadline';break

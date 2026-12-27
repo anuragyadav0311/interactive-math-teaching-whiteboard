@@ -1,0 +1,142 @@
+"""Reviewed, bounded historical section corpus for original deterministic exercises.
+
+Fixed repository input only. No URLs fetched, book files, model calls, user
+uploads or free-text execution. Section recipe is human-reviewed against the
+exact short mathematical excerpt and independently checked by S11.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import lru_cache
+from hashlib import sha256
+import json
+from pathlib import Path
+from random import Random
+from types import MappingProxyType
+from math import isqrt
+
+from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly
+
+# Pin the entire reviewed manifest, not just user-asserted license fields.
+REVISION = "a2bc978885ec3c9a58eb1c606e0ceca1de98d40ef60eaeba25fc93e5506b58f9"
+MAX_CORPUS_BYTES = 12 * 1024
+MAX_SECTIONS = 8
+FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
+RECIPES = {
+    'positive_integer_powers': ('derivative', ('Easy',), 'd(x^n)/dx = n*x^(n-1)'),
+    'polynomial_sums': ('derivative', ('Standard',), 'd(u+v)/dx = du/dx + dv/dx'),
+    'quadratic_root_classes': ('quadratic', ('Easy','Standard','Challenge'), '(2ax+b)^2 = Δ; Δ = b^2-4ac'),
+}
+
+
+@dataclass(frozen=True)
+class Section:
+    id: str
+    family: str
+    tiers: tuple[str, ...]
+    recipe: str
+    content_sha256: str
+
+
+def _pairs(values):
+    out = {}
+    for key, value in values:
+        if key in out:
+            raise ValueError('Duplicate corpus field.')
+        out[key] = value
+    return out
+
+
+def validate_manifest(raw: bytes):
+    if not 0 < len(raw) <= MAX_CORPUS_BYTES or sha256(raw).hexdigest() != REVISION:
+        raise ValueError('Unreviewed practice corpus revision.')
+    data = json.loads(raw, object_pairs_hook=_pairs)
+    if not isinstance(data, dict) or set(data) != {'schema','sections'} or type(data['schema']) is not int or data['schema'] != 1:
+        raise ValueError('Invalid practice corpus manifest.')
+    rows = data['sections']
+    if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_SECTIONS:
+        raise ValueError('Unbounded practice corpus.')
+    sections = {}
+    author_words = {}
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != FIELDS:
+            raise ValueError('Invalid practice corpus record.')
+        if any(not isinstance(row[k], str) or not 1 <= len(row[k]) <= 240 for k in FIELDS-{'tiers'}):
+            raise ValueError('Unbounded practice corpus field.')
+        if row['id'] in sections or row['family'] not in FAMILIES or not isinstance(row['tiers'], list) or not row['tiers'] or any(t not in TIERS for t in row['tiers']):
+            raise ValueError('Invalid practice corpus mapping.')
+        if not row['source_url'].startswith('https://www.gutenberg.org/files/') or not row['rights_url'].startswith('https://www.gutenberg.org/ebooks/') or row['rights'] != 'Public domain in the USA; original historical edition':
+            raise ValueError('Unreviewed practice corpus rights.')
+        author_words[row['author']] = author_words.get(row['author'], 0) + len(row['excerpt'].split())
+        if author_words[row['author']] > 25:
+            raise ValueError('Excerpt limit exceeded.')
+        if RECIPES.get(row['recipe']) != (row['family'], tuple(row['tiers']), row['rule']):
+            raise ValueError('Unreviewed mathematical rule.')
+        if sha256((row['excerpt']+'\n'+row['rule']).encode()).hexdigest() != row['content_sha256']:
+            raise ValueError('Corpus content changed.')
+        sections[row['id']] = Section(row['id'], row['family'], tuple(row['tiers']), row['recipe'], row['content_sha256'])
+    return MappingProxyType(sections)
+
+
+@lru_cache(maxsize=1)
+def load_sections():
+    # Bounded read; never load entire arbitrary books or fetch from the web.
+    try:
+        with Path(__file__).with_name('practice_sections.json').open('rb') as f:
+            return validate_manifest(f.read(MAX_CORPUS_BYTES+1))
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise ValueError('Reviewed practice corpus unavailable.') from exc
+
+
+def select_section(section_id: str, families, tier: str):
+    section = load_sections().get(section_id)
+    if section is None or list(families) != [section.family] or tier not in section.tiers:
+        raise ValueError('Choose a reviewed section and compatible difficulty.')
+    return section
+
+
+def corpus_candidate(section, tier, seed, index, revision, attempt):
+    # The section controls actual construction and the input revision controls
+    # reproducibility; no general textbook or untrusted natural-language parser.
+    if section != select_section(section.id, [section.family], tier) or not 0 <= index < 10 or not 0 <= revision <= 100 or not 0 <= attempt < ATTEMPTS or not 0 <= seed < 2**32:
+        raise ValueError('Invalid source-guided generation bounds.')
+    base = f'section-v1:{section.id}:{section.content_sha256}:{tier}:{seed}'
+    r = Random(int.from_bytes(sha256(f'{base}:{index}:{revision}:{attempt}'.encode()).digest(),'big'))
+    pick = lambda lo, hi, exclude=(): r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if section.recipe == 'positive_integer_powers':
+        # Distinct powers per initial slot, avoiding textual source examples.
+        # Range and nonunit coefficients are our own bounded exercise design.
+        powers = list(range(7,25)); powers.remove(13)
+        Random(int.from_bytes(sha256(base.encode()).digest(),'big')).shuffle(powers)
+        n = powers[(index+revision*10+attempt*7)%len(powers)]
+        a = pick(-9,9,(0,1,-1))
+        return Candidate('differentiate',(_poly((0,)*n+(a,)),))
+    if section.recipe == 'polynomial_sums':
+        # Apply the reviewed sum rule to independently chosen terms. Exactly
+        # two nonconstant monomials with distinct positive integer powers.
+        n, m = sorted(r.sample(range(1,9),2),reverse=True)
+        values = [0]*(n+1); values[n]=pick(-9,9,(0,));values[m]=pick(-9,9,(0,))
+        values[0]=pick(-12,12,(0,))
+        return Candidate('differentiate',(_poly(values),))
+    # The original section proves factor form and all discriminant classes.
+    # Design fresh expressions; exclude its worked x^2-2x+c example family.
+    if tier == 'Easy':
+        roots=[k for k in range(-12,13) if k not in (0,1,2)]
+        u,v=r.choice([(u,v) for u in roots for v in roots if u<v and u+v!=2])
+        return Candidate('solve',(_poly((u*v,-u-v,1))+'=0',))
+    if tier == 'Standard':
+        a=pick(2,8);u=pick(-12,12,(0,1,-1,a,2*a));v=pick(-12,12,(0,1,2,-1,u))
+        if index%3==0:
+            return Candidate('solve',(_poly((u*u,-2*a*u,a*a))+'=0',))
+        return Candidate('solve',(_poly((u*v,-(a*v+u),a))+'=0',))
+    # Target a balanced mix of two, repeated and no real roots. The
+    # constrained original values are not copied source exercise numbers.
+    a=pick(2,6);k=pick(-6,6,(0,1,-1));b=2*a*k
+    if index%3==1:
+        c=a*k*k
+    elif index%3==2:
+        c=a*k*k+pick(2,12)
+    else:
+        q=pick(2,12,tuple(q for q in range(2,13) if isqrt(a*q)**2==a*q))
+        c=a*k*k-q
+    return Candidate('solve',(_poly((c,b,a))+'=0',),'discriminant')

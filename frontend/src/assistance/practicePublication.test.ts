@@ -2,6 +2,7 @@ import {describe,expect,it} from 'vitest'
 import cases from '../../../backend/tests/fixtures/assistance-v1-contract.json' with {type:'json'}
 import {decodeExactChecked} from './contracts.ts'
 import type {PracticeSnapshot} from './practiceClient.ts'
+import {practiceSectionRevision} from './practiceSections.ts'
 import {projectStudentWorksheet,projectTeacherKey} from './practicePublication.ts'
 import {planPublicationPages,wrapPublicationLines} from './practicePublicationPdf.ts'
 
@@ -16,6 +17,15 @@ function makeJob(count:5|10):PracticeSnapshot {
 }
 
 describe('separate S12 public-question and teacher-key projections',()=>{
+  it('includes exact historical section attribution only in the private teacher projection',()=>{
+    const job={...makeJob(5),source_section_id:'dickson-1922-quadratic',source_section_revision:practiceSectionRevision}
+    const teacher=projectTeacherKey(job,new Set([1])),student=projectStudentWorksheet(job)
+    expect(teacher.questions[0].keyLines.join(' ')).toContain('Leonard E. Dickson')
+    expect(teacher.questions[0].keyLines.join(' ')).toContain('Original 1922 edition')
+    expect(teacher.questions[0].keyLines.join(' ')).toContain('gutenberg.org/files/29785')
+    expect(JSON.stringify(student)).not.toMatch(/Dickson|gutenberg|source_section|1922/)
+    expect(()=>projectTeacherKey({...job,source_section_revision:'old'},new Set())).toThrow()
+  })
   it.each([5,10] as const)('student %s stable numbers never carry solution, claims, IDs, seed or raw wording',count=>{
     const job=makeJob(count),student=projectStudentWorksheet(job),teacher=projectTeacherKey(job,new Set([1]))
     expect(student.questions.map(q=>q.number)).toEqual(Array.from({length:count},(_,i)=>i+1))

@@ -3,6 +3,7 @@
  * formatter boundary. Both outputs are local downloads, never room objects. */
 import type {PracticeSnapshot,PracticeItem,Problem} from './practiceClient.ts'
 import {worksheetLines} from './privateWorksheet.ts'
+import {sectionById,practiceSectionRevision} from './practiceSections.ts'
 
 export type StudentQuestion={readonly number:number;readonly lines:readonly string[]}
 export type StudentWorksheetProjection={readonly kind:'student';readonly questions:readonly StudentQuestion[]}
@@ -55,5 +56,8 @@ function keyLines(item:PracticeItem,includeSteps:boolean):readonly string[]{
 }
 export function projectTeacherKey(job:PracticeSnapshot,selectedQuestionSteps:ReadonlySet<number>):TeacherKeyProjection {
   if(!validNumbering(job)||!['ready','partial'].includes(job.status)||!job.verified_count||job.expires_in_ms<=0)throw new Error('No verified practice key is available.')
-  return {kind:'teacher',summary:`${job.verified_count} of ${job.requested_count} independently checked | ${job.tier} | Seed ${job.seed}`,questions:job.items.map((item,i)=>({number:i+1,questionLines:item.problem?questionLines(item.problem):['No checked question for this slot yet.'],keyLines:keyLines(item,selectedQuestionSteps.has(i+1))}))}
+  const source=job.source_section_id?sectionById(job.source_section_id):undefined
+  if(job.source_section_id&&(!source||job.source_section_revision!==practiceSectionRevision))throw new Error('Reviewed source provenance is unavailable.')
+  const attribution=source?['Original questions guided by: '+source.title+' - '+source.author.replaceAll('–','-')+', '+source.edition+'. '+source.section.replace('§','Section ').replaceAll('–','-')+'.', 'Source: '+source.source_url, 'Teacher edits are separately checked. Source rule: '+source.rule]:[]
+  return {kind:'teacher',summary:`${job.verified_count} of ${job.requested_count} independently checked | ${job.tier} | Seed ${job.seed}`,questions:job.items.map((item,i)=>({number:i+1,questionLines:item.problem?questionLines(item.problem):['No checked question for this slot yet.'],keyLines:[...keyLines(item,selectedQuestionSteps.has(i+1)),...(i===0?attribution:[])]}))}
 }

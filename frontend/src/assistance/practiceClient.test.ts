@@ -3,6 +3,7 @@ import { apiRequest } from '../services/api.ts'
 import { setStoredAuthToken,clearStoredAuthToken } from '../services/session.ts'
 import { decodePractice,startPractice,resumePractice,amendPractice,practiceMutation,practiceSnapshotCurrent,type PracticeSnapshot,type PracticeStart } from './practiceClient.ts'
 vi.mock('../services/api.ts',async load=>({...await load<typeof import('../services/api.ts')>(),apiRequest:vi.fn()}))
+import { practiceSectionRevision } from './practiceSections.ts'
 import { practiceReviewLines } from './practiceReview.ts'
 import cases from '../../../backend/tests/fixtures/assistance-v1-contract.json' with { type:'json' }
 import { decodeExactChecked } from './contracts.ts'
@@ -11,6 +12,11 @@ const formula=checked.reading.expressions[0]
 const snapshot=():PracticeSnapshot=>({schema_version:1,job_id:'private_practice_job_001',start_id:'private_practice_start_1',seed:137,tier:'Easy',requested_count:5,verified_count:1,status:'partial',reason:'Some requested questions could not be checked.',expires_in_ms:5000,items:Array.from({length:5},(_,i)=>({item_id:'private_practice_item_'+i,index:i,family:'quadratic',revision:1,locked:i===0,status:i===0?'verified':'unverified',reason:i===0?null:'exhausted_candidates',problem:i===0?{operation:'solve',mode:'ordinary',expressions:[formula],parameter_base:[],parameter_values:[],wording:'Solve over the reals: '+formula}:null,keys:i===0?[{checked,discriminant:'1'}]:[]}))})
 describe('private teacher practice response and review',()=>{
   it('validates exact independent key and honest missing slots',()=>{const s=snapshot();expect(decodePractice(s)).toEqual(s);const text=practiceReviewLines(s).join('\n');expect(text).toContain('1 of 5 independently checked');expect(text).toContain(formula);expect(text).toContain('Discriminant: 1');expect(text.match(/NOT VERIFIED — no answer key/g)).toHaveLength(4);expect(text).toContain('not human-calibrated');expect(text).toContain('Teacher review: Similarity');expect(text).not.toContain(s.job_id);expect(text).not.toContain(s.start_id);for(const item of s.items)expect(text).not.toContain(item.item_id)})
+  it('validates exact source receipt revision, compatible family and tier, and rejects arbitrary source fields',()=>{
+    const valid={...snapshot(),source_section_id:'dickson-1922-quadratic',source_section_revision:practiceSectionRevision}
+    expect(decodePractice(valid)).toEqual(valid)
+    for(const invalid of [{...valid,source_section_revision:'old'}, {...valid,source_section_id:'some-url'}, {...valid,source_section_id:'thompson-1914-power'}, {...valid,source_section_revision:undefined}, {...valid,book_content:'untrusted'}])expect(()=>decodePractice(invalid)).toThrow()
+  })
   it('rejects key on pending or unverified item, mismatched original, bad count, duplicate IDs and forged provider fields',()=>{
     for(const mutate of [
       (s:PracticeSnapshot)=>{s.items[0].status='unverified'},
@@ -35,6 +41,19 @@ async function start(room:string){
 function deferred<T>(){let resolve!:(v:T)=>void,reject!:(e:unknown)=>void;const promise=new Promise<T>((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}}
 const nextRevision=(value:PracticeSnapshot):PracticeSnapshot=>{const copy=structuredClone(value);copy.items[0].revision++;return copy}
 describe('S12 same-tab practice mutation publication authority',()=>{
+  it('rejects a source selection silently removed or substituted in a subsequent receipt',async()=>{
+    setStoredAuthToken('synthetic-source-owner')
+    const room='MATH-SOURCE-RECEIPT',body={...startBody,source_section_id:'dickson-1922-quadratic'}
+    vi.mocked(apiRequest).mockImplementationOnce(async (_path,options)=>({...ready(JSON.parse(options!.body as string).request_id),source_section_id:body.source_section_id,source_section_revision:practiceSectionRevision}) as never)
+    const job=await startPractice(room,body);expect(practiceSnapshotCurrent(room,job)).toBe(true)
+    const {source_section_id:_id,source_section_revision:_rev,...missing}=job
+    vi.mocked(apiRequest).mockResolvedValueOnce(missing)
+    await expect(resumePractice(room)).rejects.toThrow('reviewed practice section changed')
+    expect(practiceSnapshotCurrent(room,job)).toBe(false)
+    vi.mocked(apiRequest).mockResolvedValueOnce(job);const refreshed=await resumePractice(room)
+    expect(practiceSnapshotCurrent(room,refreshed)).toBe(true)
+    clearStoredAuthToken()
+  })
   it('keeps held/lost mutation identity across read-only reopen and allows only the exact idempotent retry',async()=>{
     setStoredAuthToken('synthetic-s12-first-owner')
     const room='MATH-S12-RECEIPT',job=await start(room),action={kind:'regenerate'} as const,id='synthetic_exact_mutation_1234',held=deferred<PracticeSnapshot>()

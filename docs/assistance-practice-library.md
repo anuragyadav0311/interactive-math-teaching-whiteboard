@@ -99,3 +99,89 @@ exclusion, real chain-rule selection, actual original linear generation
 with five checked keys, no bibliography wire payload, private review/
 regeneration/worksheet/End/locked-saved-board regression. Synthetic local
 rooms only; not a full corpus, model evaluation or production release.
+
+## Actual reviewed source-section generation (phase 2)
+
+This augments, rather than replaces, the original deterministic generator and
+metadata-only bibliography above. It is a small curated offline text corpus,
+not general retrieval-augmented generation, a full book database, or arbitrary
+math question generation.
+
+| Reviewed work | Edition and section | Source-guided implementation |
+| --- | --- | --- |
+| [Calculus Made Easy](https://www.gutenberg.org/files/33283/33283-src/33283-src.htm), Silvanus P. Thompson (1851–1916) | Second enlarged edition, Macmillan, 1914, Chapter IV p. 24 | Positive integer power rule: distinct high-enough exponents and nonunit coefficients, Easy |
+| Same exact edition | Chapter VI p. 35 | Sum rule: two independently selected nonconstant polynomial terms, distinct powers, nonzero constant, Standard |
+| [First Course in the Theory of Equations](https://www.gutenberg.org/files/29785/29785-pdf.pdf#page=23), Leonard E. Dickson (1874–1954) | John Wiley & Sons, 1922, Chapter II §12 pp. 13–14 | Distinct integer roots (Easy); nonmonic and repeated roots (Standard); scheduled positive, zero and negative discriminant classes (Challenge) |
+
+Rights evidence: Project Gutenberg identifies [#33283](https://www.gutenberg.org/ebooks/33283)
+and [#29785](https://www.gutenberg.org/ebooks/29785) as US public-domain books;
+their original title pages establish the 1914 and 1922 editions. The historical
+underlying works are over 95 years old and both named authors died more than
+70 years ago. The [US Copyright Office Circular 15A](https://copyright.gov/circs/circ15a.pdf)
+describes the maximum 95-year term for published works of that period; the
+[Indian Copyright Act, 1957 §22](https://upload.indiacode.nic.in/showfile?actid=AC_CEN_9_30_00006_195714_1517807321712&filename=a1957-14.pdf&type=actfile#page=15)
+provides the ordinary author-death-plus-60-year rule for literary works
+published within the author's lifetime. These facts support reuse of the
+short historical rules in this scope, not any claim about modern editions,
+additional third-party content, all jurisdictions or legal advice.
+No full book, book file, figure, exercise set or answer key was acquired or
+redistributed. Only two short mathematical rule quotations from Thompson
+and one from Dickson are transcribed; the explanatory rule formula and
+fresh coefficients/difficulty structure are the implementation's own.
+
+### Contract and independent verification
+
+- The fixed repository manifest is under 3 KB, with three reviewed sections,
+  exact author/title/edition/page, rights and source URLs, small quoted rule,
+  normalized mathematical concept and SHA-256 per excerpt and formula. The
+  loader pins SHA-256 of the entire approved manifest, caps size/count/fields
+  and permits only reviewed source-rule/recipe pairs. It reads that single file,
+  not an uploaded file, user URL, remote document or arbitrary text. Frontend
+  projection parity is tested byte-for-byte against the manifest.
+- A teacher chooses a section/difficulty explicitly in the practice browser;
+  ordinary topic selection or incompatible family mixes remove the source
+  selection. The only additional request field is the reviewed section ID;
+  the server validates section/family/tier and existing teacher authorization.
+  A source request uses the actual section recipe, not just a changed label
+  or the original general template. Its deterministic seed is bound to exact
+  section content; the unchanged standard generator remains the fallback
+  when no section is selected. No external provider, key or URL is used.
+- Each generated candidate must still pass the existing family/tier oracle,
+  normalized equivalent-question/example rejection and independent S3 exact
+  worker proof. Dickson's worked-example algebraic equivalents are excluded.
+  Retry and regenerate use the same section; the teacher may edit a question
+  with an independent recheck, and the result is explicitly an edited
+  question rather than a historical source exercise.
+- Source ID + exact manifest revision stay in the private no-store teacher
+  receipt and must match on resume and amendment. The teacher review UI and
+  private teacher key PDF cite the section; the student projection remains
+  original questions only, with no private receipts, source selection metadata
+  or answer keys. Existing room/board data and lifecycle authority are unchanged.
+- Source-guided generation currently covers five source/tier mappings across
+  two works, not all maths. Other bibliography remains metadata-only including
+  the modern editions for which ingestion rights are not established.
+  Broadening the corpus requires independently checked additional families,
+  per-section rights review, new provenance-bound recipe validation,
+  attribution and tests before enabling each topic. A true model-driven
+  proposal/retrieval engine, all calculus topics and recognition still need
+  separate implementation and authorization.
+
+### Verification record (2026-12-27)
+
+Initial corpus-only run was 15/17: two Easy cases fell into a worked example
+coefficient family (quadratic coefficient 1, linear coefficient -2). The
+construction was corrected, and explicit normalized checks now exclude the
+historical worked examples. Combined S11 + corpus passed 79/79; final 80/80
+after power-regeneration regression (all ten occupied slots over three seeds).
+Five focused frontend suites passed 22/22 plus TypeScript and scoped lint.
+First compiled browser run was red on a PDF extraction assertion after all
+preceding checks; extraction expected a contiguous line although the actual
+PDF wrapped the source title. Normalized legitimate wrapping and retained
+actual PDF evidence. Rerun passed 31/31; final exact build passed 32/32
+including 390px source review (376px width / 376px scroll), five independent
+source-guided exact keys, real title/author/edition text in the exported teacher
+PDF, question-only student preview and unchanged room/board. No browser JS
+exceptions. Final default-off compiled toolbar passed without any private
+requests. Integrated all-assistance backend 483 passed, 1 skipped, 2 existing
+deprecation warnings; all assistance/frontend toolbar 209/209 across 24
+suites. No weakened verification limits or test expectation for math.

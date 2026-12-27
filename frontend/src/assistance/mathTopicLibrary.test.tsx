@@ -32,8 +32,11 @@ describe('reference bibliography and verified original-topic mapping',()=>{
     expect(referenceBooks.find(book=>book.id==='hammack-book-of-proof')?.rights).toBe('restricted')
   })
   it('renders bibliography, provenance and explicit unavailable topic labels, without a form endpoint or embedded source',()=>{
-    const html=renderToStaticMarkup(<PracticeTopicBrowser onChoose={()=>{}} disabled={false}/>)
+    const html=renderToStaticMarkup(<PracticeTopicBrowser onChoose={()=>{}} onChooseSection={()=>{}} disabled={false}/>)
     expect(html).toContain('metadata only')
+    expect(html).toContain('Generate from reviewed textbook sections')
+    expect(html).toContain('First Course in the Theory of Equations')
+    expect(html).toContain('Rights evidence')
     expect(html).toContain('Reference only')
     expect(html).toContain('generation not implemented')
     expect(html).toContain('License source')

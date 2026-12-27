@@ -1,0 +1,93 @@
+"""Trusted section corpus: exact provenance, original deterministic candidates,
+real independent keys, and private authenticated generation."""
+from pathlib import Path
+import json
+from hashlib import sha256
+from fractions import Fraction
+import pytest
+from app.assistance.practice_corpus import load_sections, validate_manifest, corpus_candidate, select_section, REVISION
+from app.assistance.practice import candidate, eligible, fingerprint, Candidate, _facts
+from test_assistance_s11 import start, action, wait, checked
+from test_assistance_s1 import classroom,call,SCOPE_B
+from test_assistance_s3 import _enable_s3
+
+ROOT=Path(__file__).resolve().parents[2]
+MANIFEST=ROOT/'backend/app/assistance/practice_sections.json'
+
+def test_manifest_exact_reviewed_revision_and_frontend_projection():
+    raw=MANIFEST.read_bytes();data=json.loads(raw);sections=load_sections()
+    assert len(sections)==3 and sha256(raw).hexdigest()==REVISION
+    # Byte-for-byte generated client public metadata must match server source.
+    ts='// Generated from backend/app/assistance/practice_sections.json; verify with backend corpus tests.\nexport const practiceSections='+json.dumps(data['sections'],ensure_ascii=False,indent=2)+' as const\nexport const practiceSectionRevision='+json.dumps(REVISION)+'\nexport type PracticeSection=typeof practiceSections[number]\nexport const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)\n'
+    assert (ROOT/'frontend/src/assistance/practiceSections.ts').read_text()==ts
+    for bad in (b'',raw+b' ',raw.replace(b'Original 1922',b'Original 2026'),b'x'*(12*1024+1)):
+        with pytest.raises(ValueError):validate_manifest(bad)
+    with pytest.raises(ValueError):select_section('unreviewed-web-url',['quadratic'],'Easy')
+    with pytest.raises(ValueError):select_section('thompson-1914-power',['derivative'],'Challenge')
+    with pytest.raises(ValueError):select_section('thompson-1914-power',['derivative','linear'],'Easy')
+
+@pytest.mark.parametrize('id,tier',[(s.id,t) for s in load_sections().values() for t in s.tiers])
+@pytest.mark.parametrize('seed',[0,137,20261226])
+def test_source_original_deterministic_sets_real_independent_answers(id,tier,seed):
+    section=load_sections()[id];used=set();classes=[];different=0
+    for index in range(10):
+        for attempt in range(8):
+            item=corpus_candidate(section,tier,seed,index,0,attempt)
+            assert item==corpus_candidate(section,tier,seed,index,0,attempt)
+            sig=fingerprint(item)
+            if set(sig)&used:continue
+            assert eligible(item,section.family,tier)
+            assert all(checked(expr,item.operation)['status']=='checked' for expr in item.expressions)
+            different+=item!=candidate(section.family,tier,seed,index,0,attempt)
+            if section.family=='quadratic':
+                c,b,a=_facts(item.expressions[0],'solve')[1]
+                d=b*b-4*a*c;classes.append((d>0)-(d<0))
+                assert not (a==1 and b==-2)
+                assert sig not in [fingerprint(Candidate('solve',(source,))) for source in ('x^2-2*x=0','x^2-2*x+1=0','x^2-2*x+2=0')]
+            if section.recipe=='positive_integer_powers':
+                p=_facts(item.expressions[0],'differentiate')[1]
+                assert 7<=len(p)-1<=24 and len(p)-1!=13 and abs(p[-1])>=2
+            used.update(sig);break
+        else:pytest.fail('Ten unique independently checked questions not generated.')
+    assert len(used)==10 and different>=8
+    if section.family=='quadratic' and tier=='Challenge':assert set(classes)=={-1,0,1} and classes==[1,0,-1,1,0,-1,1,0,-1,1]
+
+def test_power_rule_regeneration_can_escape_all_original_ten_powers():
+    # Initial contiguous ten powers intentionally stress retry diversity.
+    section=load_sections()['thompson-1914-power']
+    for seed in (0,137,20261226):
+        items=[corpus_candidate(section,'Easy',seed,i,0,0) for i in range(10)]
+        for index,previous in enumerate(items):
+            blocked={s for item in items for s in fingerprint(item)}
+            for attempt in range(8):
+                new=corpus_candidate(section,'Easy',seed,index,1,attempt)
+                if set(fingerprint(new))&blocked:continue
+                assert eligible(new,'derivative','Easy') and new!=previous
+                assert checked(new.expressions[0],new.operation)['status']=='checked'
+                break
+            else:pytest.fail('Power rule regeneration could not escape the existing ten concepts.')
+
+def test_real_private_source_job_original_regeneration_and_authority(client,classroom,monkeypatch):
+    owner,room,writer,viewer,outsider,*_=classroom
+    _enable_s3(monkeypatch);monkeypatch.setenv('ASSISTANCE_PRACTICE','1')
+    section='dickson-1922-quadratic'
+    request=start(families=['quadratic'],tier='Challenge',source_section_id=section,seed=137)
+    for bad in ({'source_section_id':'https://example.test/book'}, {'source_section_id':'unknown-reviewed-section'}, {'source_section_id':'thompson-1914-power'}, {'families':['linear']}, {'families':['quadratic','derivative']}, {'book_text':'untrusted text'}, {'source_section_revision':'forged'}):
+        assert call(client,room,owner,'practice',{**request,**bad}).status_code==422
+    for account,code in ((writer,403),(viewer,403),(outsider,404)):
+        assert call(client,room,account,'practice',request).status_code==code
+    response=call(client,room,owner,'practice',request);assert response.status_code==200,response.text
+    job=response.json();assert response.headers['cache-control']=='private, no-store'
+    assert job['source_section_id']==section and job['source_section_revision']==REVISION
+    assert call(client,room,owner,'practice',request).json()['job_id']==job['job_id']
+    assert call(client,room,owner,'practice',{k:v for k,v in request.items() if k!='source_section_id'}).status_code==409
+    assert call(client,room,owner,'practice',action(job,'status',tab_scope=SCOPE_B)).status_code==404
+    job=wait(client,room,owner,job);assert job['status']=='ready',job
+    assert [int(Fraction(i['keys'][0]['discriminant'])>0)-int(Fraction(i['keys'][0]['discriminant'])<0) for i in job['items']]==[1,0,-1,1,0]
+    first=job['items'][0];regenerate=action(job,'regenerate',item_id=first['item_id'],revision=first['revision'])
+    job=wait(client,room,owner,call(client,room,owner,'practice',regenerate).json());assert job['status']=='ready' and job['source_section_id']==section
+    assert job['items'][0]['revision']==first['revision']+1 and Fraction(job['items'][0]['keys'][0]['discriminant'])>0
+    assert all(i['keys'][0]['checked']['status']=='exact_checked' for i in job['items'])
+    assert 'excerpt' not in json.dumps(job) and 'source_url' not in json.dumps(job)
+    cancelled=call(client,room,owner,'practice',action(job,'cancel')).json()
+    assert cancelled['status']=='cancelled' and not any(i['keys'] or i['problem'] for i in cancelled['items'])

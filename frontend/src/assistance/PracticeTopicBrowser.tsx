@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { Icon } from '../components/ui/Icon.tsx'
+import { practiceSections,type PracticeSection } from './practiceSections.ts'
+import type { Tier } from './practiceClient.ts'
 import { findTopics,generationPlan,mathBranches,referencesFor,rightsExplanation,type BranchId,type GenerationPlan } from './mathTopicLibrary.ts'
 
-export default function PracticeTopicBrowser({onChoose,disabled}:{onChoose:(plan:GenerationPlan)=>void;disabled:boolean}){
+export default function PracticeTopicBrowser({onChoose,onChooseSection,disabled}:{onChoose:(plan:GenerationPlan)=>void;onChooseSection:(section:PracticeSection,tier:Tier)=>void;disabled:boolean}){
   const [query,setQuery]=useState(''),[branch,setBranch]=useState<BranchId|'all'>('all'),[visibleCount,setVisibleCount]=useState(7)
   const topics=findTopics(query,branch),books=referencesFor(topics),available=topics.filter(topic=>topic.generator).length
+  const sections=practiceSections.filter(section=>(branch==='all'||branch===(section.family==='quadratic'?'algebra':'calculus'))&&(!query.trim()||[section.concept,section.title,section.author,section.rule,section.section].join(' ').toLowerCase().includes(query.trim().toLowerCase())))
   return <details className="practice-library">
     <summary><Icon name="practiceStudy"/><span>Browse maths topics and reference books</span></summary>
     <div className="practice-library-body">
-      <p className="muted-copy">Find a skill and its difficulty. Choose a ready topic to configure the existing original-question generator. The bibliography below links to standard reference texts; no book content has been imported or used to write questions.</p>
+      <p className="muted-copy">Find a skill and its difficulty. Choose a ready topic to configure the existing original-question generator. Choose a reviewed source section to use its mathematical rule in original question generation. Other reference books are bibliography only.</p>
       <div className="practice-library-filters">
         <label>Search maths topics<input type="search" value={query} maxLength={100} onChange={e=>{setQuery(e.target.value);setVisibleCount(7)}} placeholder="e.g. chain rule or linear systems" autoComplete="off"/></label>
         <label>Maths branch<select value={branch} onChange={e=>{const v=e.target.value;if(v==='all'||Object.hasOwn(mathBranches,v)){setBranch(v as BranchId|'all');setVisibleCount(7)}}}><option value="all">All branches</option>{Object.entries(mathBranches).map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>
@@ -22,6 +25,15 @@ export default function PracticeTopicBrowser({onChoose,disabled}:{onChoose:(plan
         {!topics.length?<p className="muted-copy">No matching catalogue topic. Try a broader search. Unlisted topics are not sent to the generator.</p>:null}
       </div>
       {topics.length>visibleCount?<button type="button" className="btn btn-secondary" onClick={()=>setVisibleCount(n=>n+7)}>Show more topics</button>:null}
+      {sections.length?<section className="practice-catalogue practice-section-corpus" aria-label="Reviewed source sections"><h3>Generate from reviewed textbook sections</h3>
+        <p className="muted-copy">A small offline corpus of exact historical rules. Select a compatible difficulty. Questions are new mathematical examples, not copied book exercises. No model or book download.</p>
+        {sections.map(section=><article key={section.id} className="practice-reference-record">
+          <strong>{section.concept}</strong><small>{section.title} · {section.author} · {section.edition}</small>
+          <p>{section.section}</p><blockquote className="practice-section-excerpt">“{section.excerpt}”<code>{section.rule}</code></blockquote>
+          <div className="practice-reference-links"><a href={section.source_url} target="_blank" rel="noopener noreferrer">Exact edition section</a><a href={section.rights_url} target="_blank" rel="noopener noreferrer">Rights evidence</a></div><small>{section.rights}</small>
+          <div className="practice-actions">{section.tiers.map(tier=><button key={tier} type="button" className="btn btn-secondary btn-xs" aria-label={'Use '+section.concept+' — '+tier} disabled={disabled} onClick={()=>onChooseSection(section,tier)}>Use {tier}</button>)}</div>
+        </article>)}
+      </section>:null}
       {books.length?<section className="practice-catalogue" aria-label="Reference bibliography"><h3>Reference bibliography · metadata only</h3>
         {books.map(book=><article key={book.id} className="practice-reference-record">
           <strong>{book.title}</strong><small>{book.author} · {book.edition}</small><p><strong>License:</strong> {book.license}</p>
