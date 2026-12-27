@@ -68,6 +68,15 @@ interface Props {
 }
 type Pending={request:PlacementPreviewRequest;review:PlacementReview;objects:PublicObject[]}
 type Action=PlacementPreviewRequest['projection']['kind']
+type Guided={stage:'graph'}|{stage:'answer';anchor:PlacementPosition}|{stage:'done'}
+/** Guided sharing deliberately uses two ordinary tickets, never one cross-layer
+ * mutation. Anchor the second preview to the confirmed graph's exact public
+ * geometry, not an estimate or the teacher's potentially moved viewport. */
+function answerBelow(objects:PublicObject[]):PlacementPosition|null{
+  if(objects.length!==1||objects[0].kind!=='graph')return null
+  const {x,y,width,height}=objects[0].value.placement
+  return {x,y:y+height+32,width,height}
+}
 function previewError(error:unknown):string{
   if(error instanceof ApiError){
     const code=(error.detail as {code?:unknown}|null)?.code
@@ -97,6 +106,9 @@ export function PublicPlacement(props:Props){
   const [rejected,setRejected]=useState(false)
   const [completed,setCompleted]=useState<Action[]>([])
   const [sharedSteps,setSharedSteps]=useState<number[]>([])
+  const [guide,setGuide]=useState<Guided|null>(null)
+  const guideRef=useRef<Guided|null>(null)
+  const updateGuide=(next:Guided|null)=>{guideRef.current=next;setGuide(next)}
   const active=useRef(true),locked=useRef(false),attempt=useRef<Pending|null>(null),confirmed=useRef(false),latest=useRef(props)
   useEffect(()=>{latest.current=props},[props])
   const current=()=>active.current&&isSessionCurrent(props.sessionGeneration)&&latest.current.isCurrent()
@@ -127,20 +139,21 @@ export function PublicPlacement(props:Props){
   const exact=props.answer?.outcome.status==='exact_checked'?props.answer:null
   const graph=props.plot?.outcome.status==='plot_only'?props.plot:null
   const steps=exact?.outcome.status==='exact_checked'?exact.outcome.steps:[]
-  const start=async(action:Action)=>{
-    if(locked.current||!current())return
+  const pairAvailable=Boolean(exact&&graph&&exact.source_version===graph.source_version&&exact.outcome.status==='exact_checked'&&graph.outcome.status==='plot_only'&&
+    exact.outcome.reading.operation==='solve_and_graph'&&canonical(exact.outcome.reading)===canonical(graph.outcome.reading))
+  const prepareReview=async(action:Action,position?:PlacementPosition)=>{
     const target=action==='graph'?graph:exact
     if(!target||target.outcome.status!=='exact_checked'&&target.outcome.status!=='plot_only')return
     const reading=target.outcome.reading
     if(reading.expressions.length!==1)return
     if(action==='steps'&&!chosen.length)return
-    locked.current=true;setBusy(true);setMessage('');setReceipt(null);setSaved(false);setExpired(false);setUncertain(false);setRejected(false)
+    setMessage('');setReceipt(null);setSaved(false);setExpired(false);setUncertain(false);setRejected(false)
     if(attempt.current&&!confirmed.current)discardRemote(attempt.current)
     attempt.current=null;confirmed.current=false;setPending(null)
     try{
       const projection:PlacementPreviewRequest['projection']=action==='steps'?{kind:'steps',step_indices:[...chosen].sort((a,b)=>a-b),claim_ids:[...new Set(chosen.flatMap(i=>steps[i].claim_ids))]}:{kind:action}
       const request:PlacementPreviewRequest={schema_version:1,kind:'placement_preview',request_id:createPrivateTabScope().slice(0,32),tab_scope:props.scope,target:draftRef(target),projection,
-        source_version:target.source_version,source_digest:await sourceDigest(reading.expressions[0]),sources:props.sourceRefs,position:props.position()}
+        source_version:target.source_version,source_digest:await sourceDigest(reading.expressions[0]),sources:props.sourceRefs,position:position??props.position()}
       if(!current())return
       const review=await privatePlacementPreview(props.roomId,request)
       const next={request,review,objects:[] as PublicObject[]}
@@ -149,6 +162,11 @@ export function PublicPlacement(props:Props){
       if(!current()){discardRemote(next);return}
       attempt.current=next;setPending(next)
     }catch(error){if(current())setMessage(previewError(error))}
+  }
+  const start=async(action:Action,position?:PlacementPosition,follow:Guided|null=null)=>{
+    if(locked.current||!current())return
+    locked.current=true;setBusy(true);updateGuide(follow)
+    try{await prepareReview(action,position)}
     finally{locked.current=false;if(current())setBusy(false)}
   }
   const confirm=async()=>{
@@ -161,7 +179,26 @@ export function PublicPlacement(props:Props){
     confirmed.current=true
     try{
       const value=await privatePlacementCommit(props.roomId,{schema_version:1,kind:'place',tab_scope:props.scope,request_id:p.review.request_id,target:p.review.target,projection:p.request.projection,ticket_id:p.review.ticket_id,public_digest:p.review.public_digest},p.review)
-      if(current()){setReceipt(value);setUncertain(false);setCompleted(c=>[...new Set([...c,p.review.projection])]);if(p.request.projection.kind==='steps'){const selected=p.request.projection.step_indices??[];setSharedSteps(c=>[...new Set([...c,...selected])]);setChosen([])}}
+      if(current()){
+        setReceipt(value);setUncertain(false);setCompleted(c=>[...new Set([...c,p.review.projection])])
+        if(p.request.projection.kind==='steps'){const selected=p.request.projection.step_indices??[];setSharedSteps(c=>[...new Set([...c,...selected])]);setChosen([])}
+        // The teacher explicitly chose a graph-and-answer guided review. Only
+        // after this ordinary graph is known live do we prepare a fresh answer
+        // ticket. It uses the new board base and still requires its own click.
+        // Changed/removed or uncertain graph receipts never advance the guide.
+        if(guideRef.current?.stage==='graph'&&p.request.projection.kind==='graph'){
+          const anchor=value.status==='accepted_live'&&pairAvailable?answerBelow(p.objects):null
+          if(anchor&&current()){
+            updateGuide({stage:'answer',anchor})
+            await prepareReview('answer',anchor)
+          }else{
+            updateGuide(null)
+            setMessage('The graph receipt is no longer a current live graph. Review the live board before adding the answer separately.')
+          }
+        }else if(guideRef.current?.stage==='answer'&&p.request.projection.kind==='answer'){
+          updateGuide(value.status==='accepted_live'?{stage:'done'}:null)
+        }
+      }
     }catch(error){
       if(current()){
         const code=error instanceof ApiError?(error.detail as {code?:unknown}|null)?.code:undefined
@@ -180,6 +217,8 @@ export function PublicPlacement(props:Props){
   const dismiss=()=>{
     if(locked.current)return
     if(attempt.current&&!confirmed.current)discardRemote(attempt.current)
+    const unsafeToRetry=uncertain||Boolean(receipt)
+    if(guideRef.current?.stage!=='answer'||unsafeToRetry)updateGuide(null)
     attempt.current=null;confirmed.current=false;setPending(null);setReceipt(null);setMessage('');setSaved(false);setExpired(false);setUncertain(false);setRejected(false)
   }
   const privatePdf=async()=>{
@@ -193,8 +232,17 @@ export function PublicPlacement(props:Props){
   if(!graph&&!exact)return null
   return <section className="assist-reading assist-placement" aria-label="Share checked content">
     <h3>Share to classroom</h3>
-    <p className="workspace-inspector-note">Choose separately what becomes public. No private draft, proof, teacher comment or hidden answer is included. Only confirmed ordinary board objects are shared. Graph only includes the curves or surfaces and their domain restrictions; answer markers and constructions stay private.</p>
-    {!pending?<><div className="assist-actions">
+    <p className="workspace-inspector-note">Only reviewed, confirmed ordinary board objects become public. No private draft, proof, teacher comment or hidden answer is included. Graph only includes the curves or surfaces and their domain restrictions; answer markers and constructions stay private.</p>
+    {guide?<div role="status" className="assist-note" aria-label="Guided solution progress">
+      {guide.stage==='graph'?<><strong>1 of 2 · Review graph</strong><p>Confirm the exact graph. A fresh answer preview will open automatically below it; you will confirm that separately.</p></>:guide.stage==='answer'?<><strong>2 of 2 · Graph acknowledged live; review answer</strong><p>The checked answer is not public yet. Confirm its exact location below the graph after reviewing it. Existing content may move the proposed answer farther down.</p></>:<><strong>Graph and answer both acknowledged live</strong><p>These were two confirmed ordinary insertions, not one atomic action. Each follows normal classroom autosave.</p></>}
+    </div>:null}
+    {!pending?<>
+      {pairAvailable&&!completed.includes('graph')&&!completed.includes('answer')?<button disabled={busy} className="workspace-inspector-action is-primary" onClick={()=>void start('graph',undefined,{stage:'graph'})}>Review graph + checked answer</button>:null}
+      {guide?.stage==='answer'&&!completed.includes('answer')?<div className="assist-actions">
+        <button disabled={busy} className="workspace-inspector-action is-primary" onClick={()=>void start('answer',guide.anchor,guide)}>Review checked answer below graph</button>
+        <button disabled={busy} className="workspace-inspector-action" onClick={()=>updateGuide(null)}>Stop guided review</button>
+      </div>:null}
+      <div className="assist-actions">
       {graph?<button disabled={busy||completed.includes('graph')} className="workspace-inspector-action" onClick={()=>void start('graph')}>Add graph</button>:null}
       {exact?<button disabled={busy||completed.includes('answer')} className="workspace-inspector-action" onClick={()=>void start('answer')}>Add answer</button>:null}
       {exact?<button disabled={busy} className="workspace-inspector-action" onClick={()=>void privatePdf()}>Save private worksheet PDF</button>:null}
@@ -204,7 +252,7 @@ export function PublicPlacement(props:Props){
       <button disabled={busy||!chosen.length} className="workspace-inspector-action" onClick={()=>void start('steps')}>Add selected steps</button></fieldset>:null}</>:null}
     {pending?<div className="assist-public-review" role="region" aria-label="Exact public preview">
       <strong>{receipt?'Public selection':rejected?'Public preview is no longer current':expired?'Public preview expired':'Private preview — not yet shared'}</strong>
-      <p>{pending.objects.some(o=>o.kind==='graph'?o.value.placement.y>pending.request.position.y:Number(o.value.y)>pending.request.position.y)?'Placement is adjusted below existing classroom content to avoid covering it. ':''}Only these {pending.objects.length===1?'contents':'objects'} will be added as editable ordinary classroom content.</p>
+      <p>{pending.objects.some(o=>o.kind==='graph'?o.value.placement.y>pending.request.position.y:Number(o.value.y)>pending.request.position.y)?'Placement is adjusted below existing classroom content to avoid covering it. ':''}Only these {pending.objects.length===1?'contents':'objects'} will be added as editable ordinary classroom content. {guide?.stage==='graph'?'The answer is not shared by this confirmation.':guide?.stage==='answer'?'This confirmation adds only the checked answer.':''}</p>
       {!receipt&&!expired?pending.objects.map((o,i)=><div className="assist-public-object" key={pending.review.items[i].object_id}><PreviewObject object={o}/></div>):null}
       {!receipt&&!expired?<details><summary>Exact ordinary object data</summary><pre className="assist-public-text">{pending.review.items.map(i=>JSON.stringify(JSON.parse(i.payload),null,2)).join('\n\n')}</pre></details>:null}
       {receipt?<p role="status">{receipt.status==='accepted_live'?'Acknowledged live by the room.':receipt.status==='accepted_then_removed'?'Previously accepted; a later classroom edit removed the item.':'Previously accepted; a later classroom edit changed the item.'}{receipt.duplicate?' Existing receipt; no duplicate was added.':''} {saved?'Matching public content confirmed in the saved lesson.':'Durability follows normal classroom autosave; no separate save was performed.'}</p>:null}
