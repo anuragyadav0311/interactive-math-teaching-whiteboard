@@ -8,6 +8,8 @@ import { mkdir,writeFile,readdir,readFile } from 'node:fs/promises'
 import { Stack,apiRequest,FRONTEND_DIR,sleep } from './lib/stack.mjs'
 const {chromium}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
 const enabled=process.env.INKPLOT_S6_DISABLED!=='1'
+const deviceScaleFactor=Number(process.env.INKPLOT_S6_DPR??1)
+assert([1,2].includes(deviceScaleFactor),'native icon DPR must be 1 or 2')
 process.env.VITE_INKPLOT_ASSISTANCE_UI=enabled?'1':'0'
 const stack=new Stack(),checks=[]
 let browser
@@ -15,7 +17,7 @@ const timeout=setTimeout(async()=>{try{await browser?.close();await stack.stop()
 const check=(name,ok,details={})=>{console.log(ok?'PASS':'FAIL',name,JSON.stringify(details));assert(ok,name);checks.push(name)}
 const until=async(fn,label)=>{const end=performance.now()+12000;while(performance.now()<end){const v=await fn();if(v)return v;await sleep(40)}throw Error('Missing '+label)}
 const btn=(p,name)=>p.getByRole('button',{name,exact:true})
-const yPaths=['M.8 19.3h5.35M3.1 19 8.2 4.7h1.55l5.0 14.6M10.3 19.3h5.3M8.2 4.7l5.0 14.6M5.05 13.8h6.05','M16.3 4.7c2 .4 4.2.4 6.0 0M17.95 5.1v13.8M20.65 5.1v13.8M16.3 19.3c2-.4 4.2-.4 6 0']
+const yPaths=['M1.0 20.25h5M3.25 20.25 7.75 5.25H10.5L14.9 20.25M10.8 20.25h4.9M7.75 5.25l4.5 15M5.15 14.25h5.3','M17.25 5.25c1.6.28 3.5.28 5.25 0M18.75 5.5v14.5M21.75 5.5v14.5M17.25 20.25c1.6-.28 3.5-.28 5.25 0']
 try{
   const env=stack.backendEnv.bind(stack)
   stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'1',ASSISTANCE_INK:'1',ASSISTANCE_TIDY:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_PRACTICE:'1'})
@@ -38,7 +40,7 @@ try{
   await post('/rooms/join',guest.access_token,{token:invite.token});await post('/rooms/'+room.id+'/members/'+guest.user.id+'/admit',owner.access_token)
   await apiRequest(stack.apiUrl,'PATCH','/rooms/'+room.id+'/members/'+guest.user.id+'/permissions',{token:owner.access_token,body:{can_write:true}})
   async function open(actor){
-    const p=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'}),frames=[],requests=[]
+    const p=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor,reducedMotion:'reduce'}),frames=[],requests=[]
     p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)}))
     p.on('request',r=>requests.push([r.method(),new URL(r.url()).pathname]))
     await p.addInitScript(t=>localStorage.setItem('math-classroom-auth-token-v1',t),actor.access_token)
@@ -54,7 +56,7 @@ try{
     const math=await glyph(assist),equation=await glyph(btn(host.p,'Insert equation'))
     check('actual compiled host toolbar has distinct existing glyph for Math assist and unchanged Sigma Insert equation',await assist.count()===1&&math&&equation&&math!==equation&&await btn(peer.p,'AI tools').count()===0,{math,equation})
     const markInfo=()=>assist.locator('svg[data-ai-tools-mark]').evaluate(e=>({paths:[...e.querySelectorAll('path')].map(v=>v.getAttribute('d')),stroke:e.getAttribute('stroke-width'),hidden:e.getAttribute('aria-hidden'),focusable:e.getAttribute('focusable'),grid:e.getAttribute('viewBox'),width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height,text:e.querySelectorAll('text').length,pointer:getComputedStyle(e).pointerEvents}))
-    const exactMark=m=>JSON.stringify(m.paths)===JSON.stringify(yPaths)&&m.stroke==='1.07'&&m.hidden==='true'&&m.focusable==='false'&&m.grid==='0 0 24 24'&&m.width===16&&m.height===16&&m.text===0&&m.pointer==='none'
+    const exactMark=m=>JSON.stringify(m.paths)===JSON.stringify(yPaths)&&m.stroke==='1.5'&&m.hidden==='true'&&m.focusable==='false'&&m.grid==='0 0 24 24'&&m.width===16&&m.height===16&&m.text===0&&m.pointer==='none'
     const initialMark=await markInfo();check('exact selected Y serif outlines, actual native 16px size, no font or focus surface',exactMark(initialMark),initialMark)
     await host.p.locator('.math-toolbar').screenshot({path:join(evidence,'compiled-toolbar.png')})
     await assist.focus();await host.p.keyboard.press('Enter')
@@ -117,7 +119,7 @@ try{
     await host.p.screenshot({path:join(evidence,'mobile-ai-settings.png')})
     await btn(host.p,'Close inspector').click();await panel.waitFor({state:'hidden'})
     const headerInfo=()=>host.p.locator('.workspace-inspector-frame:has(.assist-workspace) .workspace-inspector-glyph').evaluate(e=>{const pseudo=getComputedStyle(e,'::before');return {mask:decodeURIComponent(pseudo.maskImage),width:parseFloat(pseudo.width),height:parseFloat(pseudo.height),content:pseudo.content,oldGlyph:getComputedStyle(e.querySelector('svg')).display,color:pseudo.backgroundColor}})
-    const exactHeader=m=>yPaths.every(d=>m.mask.includes(d))&&m.mask.includes("stroke-width='1.07'")&&m.width===17&&m.height===17&&m.oldGlyph==='none'&&m.content==='""'
+    const exactHeader=m=>yPaths.every(d=>m.mask.includes(d))&&m.mask.includes("stroke-width='1.5'")&&m.width===17&&m.height===17&&m.oldGlyph==='none'&&m.content==='""'
     const settle=width=>until(()=>host.p.evaluate(async width=>{
       const expected=width===390?'mobile':'desktop',snap=()=>{const b=document.querySelector('button[aria-label="AI tools"]'),t=b?.closest('.math-toolbar'),rail=document.querySelector('[data-workspace-rail="'+expected+'"]');if(!b?.isConnected||!t?.isConnected||!rail?.isConnected||innerWidth!==width||Boolean(document.querySelector('.excalidraw--mobile'))!==(expected==='mobile'))return null;const r=t.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth+1?{x:r.x,y:r.y,width:r.width,height:r.height}:null};const a=snap();if(!a)return null;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const b=snap();return b&&Object.keys(a).every(k=>Math.abs(a[k]-b[k])<1)?b:null
     },width),'stable actual toolbar '+width)
@@ -143,5 +145,5 @@ try{
     await writeFile(join(evidence,'default-off-asset-digests.json'),JSON.stringify(files,null,2)+'\n')
 
   }
-  await writeFile(join(evidence,'result.json'),JSON.stringify({checks,enabled},null,2))
+  await writeFile(join(evidence,'result.json'),JSON.stringify({checks,enabled,deviceScaleFactor},null,2))
 }finally{clearTimeout(timeout);await browser?.close();await stack.stop()}
