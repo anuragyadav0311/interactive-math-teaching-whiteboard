@@ -354,7 +354,7 @@ export default function MathAssistWorkspace(props:Props){
             <Icon name="pen" size={19}/><span>{capabilities.image&&capabilities.ink?'Image & ink':capabilities.image?'Image review':'Ink tools'}</span><Icon name="chevronDown" className="assist-hub-chevron"/>
           </button>:null}
           {props.practiceAvailable?<button type="button" className="assist-hub-tool" onClick={beginPractice}>
-            <Icon name="copy" size={19}/><span>Practice questions</span><Icon name="chevronDown" className="assist-hub-chevron"/>
+            <Icon name="practiceStudy" size={16}/><span>Practice questions</span><Icon name="chevronDown" className="assist-hub-chevron"/>
           </button>:null}
         </div>:null}
         <div className="assist-availability">
@@ -379,7 +379,7 @@ export default function MathAssistWorkspace(props:Props){
           {visualReviewed?<p className="workspace-inspector-note">Visual reading reviewed. Private image bytes have been released; only your copied formula remains.</p>:<h3>Image or ink</h3>}
           {!detached&&selection.visual?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('selected')}>{visualReviewed?'Review selected source again':selection.visual.kind==='image'?'Review selected image':'Review selected ink'}</button>:null}
           {capabilities.image?<button type="button" className="workspace-inspector-action" onClick={()=>startVisual('local')}>Use a private local image</button>:null}
-          {tidyEligible&&!detached?<div className="assist-actions"><button type="button" className="workspace-inspector-action" onClick={()=>{if(valid())setTidyMode('smooth')}}>Smooth strokes</button>
+          {tidyEligible&&!detached?<div className="assist-actions"><button type="button" className="workspace-inspector-action" onClick={()=>{if(valid())setTidyMode('smooth')}}><Icon name="inkSmoothing"/><span>Smooth strokes</span></button>
             <button type="button" className="workspace-inspector-action" onClick={startConvert}>Convert to text / math</button></div>:null}
           {!detached&&selection.visual&&!visualReviewed?<button ref={typedAlternative} type="button" className="workspace-inspector-action" onClick={useTyped}>Use typed input instead</button>:null}
           {!selection.visual&&!visualReviewed?<p className="workspace-inspector-note">{capabilities.image&&capabilities.ink?'Select one classroom image or ordinary pen strokes':capabilities.image?'Select one classroom image':'Select ordinary pen strokes'} before opening AI tools. No full board capture.</p>:null}

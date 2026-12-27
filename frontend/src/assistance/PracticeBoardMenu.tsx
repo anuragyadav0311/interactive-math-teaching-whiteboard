@@ -40,6 +40,6 @@ export default function PracticeBoardMenu({actions,roomId,api,equations}:{action
       return true
     })
   },[roomId,available])
-  const augmented:BoardMenuAction[]=available?[...actions,{key:'practice',icon:'function',label:'Similar practice questions…',run:()=>{launchLivePractice(roomId)}}]:[...actions]
+  const augmented:BoardMenuAction[]=available?[...actions,{key:'practice',icon:'practiceStudy',label:'Similar practice questions…',run:()=>{launchLivePractice(roomId)}}]:[...actions]
   return <><WorkspaceBoardMenu actions={augmented}/>{opened?<Suspense fallback={null}><Dialog roomId={roomId} live={opened} onClose={close}/></Suspense>:null}</>
 }

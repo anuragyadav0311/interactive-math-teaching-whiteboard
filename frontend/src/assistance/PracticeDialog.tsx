@@ -3,6 +3,7 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { EquationObject } from '../types/board.ts'
 import type { LessonRecord } from '../types/lesson.ts'
 import { ApiError } from '../services/api.ts'
+import { Icon } from '../components/ui/Icon.tsx'
 import { fetchRoomLesson } from '../services/lessons.ts'
 import { getSessionGeneration,isSessionCurrent,subscribeSession } from '../services/session.ts'
 import { createPrivateTabScope } from './contracts.ts'
@@ -179,7 +180,7 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
           {visual&&live?.capture.visual?.kind==='ink'?<PrivateVisualEditor roomId={roomId} scope={scope} api={live.api} source={live.capture.visual} isCurrent={()=>current()&&sourceCurrent()} onClose={()=>setVisual(false)} onAccept={text=>{add(review(createPrivateTabScope().slice(0,32),'',text,'ink'));setVisual(false)}}/>:null}
           <label className="assist-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I reviewed the selected examples and removed personal details. Use only these formulas and chosen topics.</label>
         </section>
-        <button type="button" className="btn btn-primary" disabled={busy||!confirmed||!choice.length||!validSeed||sources.some(s=>!s.expression.trim()||s.expression.length>512)} onClick={()=>void generate()}>Generate private questions</button>
+        <button type="button" className="btn btn-primary" disabled={busy||!confirmed||!choice.length||!validSeed||sources.some(s=>!s.expression.trim()||s.expression.length>512)} onClick={()=>void generate()}><Icon name="practiceStudy"/><span>Generate private questions</span></button>
         {error?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void refresh()}>Resume previous request</button>:null}
       </>:null}
       {visibleJob?<><div className="practice-summary"><strong role="status">{publicationBlocked?'Awaiting confirmation of the previous change':`${visibleJob.verified_count} of ${visibleJob.requested_count} independently checked`}</strong><span>{visibleJob.tier} · Seed {visibleJob.seed}</span></div><p className="assist-note">{publicationBlocked?'A previous change is not confirmed. Refresh or retry the same action before viewing or exporting keys.':visibleJob.status==='pending'?'Checking asynchronously. You can close this review and end the classroom normally. Reopen from this tab on the saved board.':visibleJob.status==='partial'?'Some slots are unchecked. Retry an individual slot, or discard this set and choose a broader topic. No unchecked key will be included.':'Review similarity, difficulty and wording before use. Answers and steps are private.'}</p>

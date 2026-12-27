@@ -211,6 +211,8 @@ try{
   if(!on){check('default off hides both S10 actions in a genuine selected ordinary pen',await btn(panel(p),'Smooth strokes').count()===0&&await btn(panel(p),'Convert to text / math').count()===0)}
   else{
     check('two distinct explicit host ink commands; admitted writer gets none',await btn(panel(p),'Smooth strokes').count()===1&&await btn(panel(p),'Convert to text / math').count()===1&&await btn(peer.p,'AI tools').count()===0)
+    const smoothingMark=btn(panel(p),'Smooth strokes').locator('svg')
+    check('smoothing action has the chosen decorative 16px insight-nib outline',await smoothingMark.count()===1&&await smoothingMark.getAttribute('aria-hidden')==='true'&&await smoothingMark.getAttribute('width')==='16'&&await smoothingMark.getAttribute('stroke-width')==='1.75'&&(await smoothingMark.locator('path').first().getAttribute('d'))?.startsWith('M3.5 20.4 6 11.6'))
     const before=await lessons(),peerBefore=JSON.stringify(latest(peer))
     await btn(panel(p),'Smooth strokes').click();await smooth(p).waitFor();await smooth(p).getByLabel('Smoothing strength').fill('100');await smooth(p).getByLabel('Ink preview zoom').selectOption('200')
     await until(()=>btn(smooth(p),'Preview smoothed copy position').isEnabled(),'2× exact original/proposal native pixels')
