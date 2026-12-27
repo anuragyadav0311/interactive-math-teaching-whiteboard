@@ -39,6 +39,18 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_integral":
+            if set(payload)!={"action","integral"}:return 2
+            from app.assistance.polynomial_integrals import parse_integral,solve_integral,verify_symbolic_identity,IntegralError
+            try:
+                integral=parse_integral(payload["integral"])
+                result={"status":"checked","checked":verify_symbolic_identity(integral,solve_integral(integral))}
+            except IntegralError:
+                result={"status":"unsupported","reason":"unsupported_integral"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         required={"text","operation","variables","domain","plot_cap","plot_literal"}
         if type(payload) is not dict or not required<=set(payload)<=required|{"action","units","evaluation_point","choice"}:
             return 2
