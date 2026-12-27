@@ -19,8 +19,9 @@ from app.assistance.polynomial_integrals import Integral, parse_integral, Integr
 from app.assistance.finite_math import FiniteTask, parse_task, FiniteMathError
 from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheoryError
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
+from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -39,6 +40,7 @@ class Candidate:
     finite: FiniteTask|None=None
     number: NumberTask|None=None
     stats: StatsTask|None=None
+    sequence: SequenceTask|None=None
 
 
 def _n(value):
@@ -71,6 +73,7 @@ def candidate(family,tier,seed,index,revision,attempt):
     if family in ('counting','probability'):return finite_candidate(r,tier,index,family)
     if family=='number-theory':return number_candidate(r,tier,index)
     if family=='descriptive-statistics':return stats_candidate(r,tier,index)
+    if family=='finite-sequences':return sequence_candidate(r,tier,index)
     if family=='linear':
         root=F(pick(-30,30)) if tier!='Challenge' else F(pick(-34,34),pick(2,7))
         if tier=='Easy':
@@ -249,6 +252,28 @@ def number_candidate(r,tier,index,*,source=False):
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
 
 
+def sequence_candidate(r,tier,index,*,source=False):
+    """Original finite tasks, no historical exercises or unknown rules."""
+    n=r.randint(2,20) if tier!='Challenge' else r.randint(1,24)
+    # Historical-source recipe deliberately starts outside its worked small
+    # examples; other deterministic generators use a separate magnitude.
+    first=F(r.choice((-1,1))*r.randint(31,85) if source else r.randint(-12,12))
+    if tier=='Easy':
+        kind='arithmetic';step=F(r.randint(-15,15))
+    elif tier=='Standard':
+        kind='geometric';step=F(r.choice((0,1,2,3,4)))
+    else:
+        kind='geometric'
+        first/=r.choice((2,3,5,7))
+        # Cycle through signed, zero, constant, fractional, and growing
+        # ratios so each generated set includes explicit edge cases.
+        options=(F(-2),F(0),F(1),F(-1,2),F(3,2),F(2,3),F(-3,2))
+        step=options[index%len(options)]
+        if index%5==4:
+            kind='arithmetic';step=F(r.randint(-25,25),r.choice((2,3,5,7)))
+    return Candidate('finite_sequence',(),mode='sequence',sequence=parse_sequence({'kind':kind,'first':str(first),'step':str(step),'n':n}))
+
+
 def stats_candidate(r,tier,index,*,source=False):
     """New signed datasets, deliberately vary parity, ties, zero spread and
     fraction denominators; never copy historical data tables or exercises."""
@@ -330,6 +355,11 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='finite_sequence':
+        if item.sequence is None or item.stats is not None or item.number is not None or item.finite is not None or item.system is not None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
+        task=parse_sequence(item.sequence.wire())
+        return (('finite_sequence',task.kind,sequence_terms(task)),)
+    if item.sequence is not None:raise FamilyError('unsupported_family')
     if item.operation=='descriptive_stats':
         if item.stats is None or item.number is not None or item.finite is not None or item.system is not None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
         task=parse_stats(item.stats.wire())
@@ -383,6 +413,11 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='finite-sequences':
+            if item.operation!='finite_sequence' or item.mode!='sequence' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.integral is not None or item.finite is not None or item.number is not None or item.stats is not None or not isinstance(item.sequence,SequenceTask):return False
+            task=parse_sequence(item.sequence.wire())
+            return (tier=='Easy' and task.kind=='arithmetic' and task.first.denominator==task.step.denominator==1 or tier=='Standard' and task.kind=='geometric' and task.first.denominator==task.step.denominator==1 and 0<=task.step<=4 or tier=='Challenge' and task.kind in ('arithmetic','geometric'))
+        if item.sequence is not None:return False
         if family=='descriptive-statistics':
             if item.operation!='descriptive_stats' or item.mode!='stats' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.integral is not None or item.finite is not None or item.number is not None or not isinstance(item.stats,StatsTask):return False
             task=parse_stats(item.stats.wire())
@@ -461,11 +496,15 @@ def eligible(item,family,tier):
                     if nonconstant!=(1 if tier=='Easy' else 2):return False
                     if tier=='Easy' and fact[1][0]:return False
         return True
-    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError,IntegralError,FiniteMathError,NumberTheoryError,StatsError):return False
+    except (ExactInputError,FamilyError,ValueError,TypeError,ZeroDivisionError,SystemError,IntegralError,FiniteMathError,NumberTheoryError,StatsError,SequenceError):return False
 
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='finite_sequence' and item.sequence:
+        t=item.sequence
+        label='common difference' if t.kind=='arithmetic' else 'common multiplier'
+        return f'Given the {t.kind} sequence with first term {t.first} and {label} {t.step}, find term {t.n} and the finite sum of the first {t.n} terms.'
     if item.operation=='descriptive_stats' and item.stats:
         t=item.stats
         data=', '.join(map(str,t.values))

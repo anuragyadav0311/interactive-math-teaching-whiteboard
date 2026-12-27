@@ -277,6 +277,28 @@
       ],
       "recipe": "descriptive_statistics",
       "content_sha256": "c5d9e3d188dd860253ce2f8eef5e85bd5bb7d88eba3f6f6340129c2c8301c255"
+    },
+    {
+      "id": "wentworth-1904-finite-sequences",
+      "title": "The First Steps in Algebra",
+      "author": "G. A. Wentworth (1835–1906)",
+      "edition": "Ginn & Company, Boston, 1904 printing (copyright 1894)",
+      "section": "Ch. XIII, §§165–171, pp. 189–194; Ch. XIV, §§173–178, pp. 197–200; explicit zero/constant multiplier extension",
+      "source_url": "https://www.gutenberg.org/files/36670/36670-pdf.pdf",
+      "rights_url": "https://www.gutenberg.org/ebooks/36670",
+      "rights": "Public domain in the USA; original historical edition",
+      "reviewed": "2026-12-28",
+      "excerpt": "the common ratio",
+      "rule": "AP: t_n=a+(n-1)d; S_n=n(a+t_n)/2; GP: t_1=a; t_n=a*q^(n-1) for n>1; S_n=a(1-q^n)/(1-q) for q!=1; S_n=n*a for q=1",
+      "concept": "Finite arithmetic/geometric sequence terms and sums",
+      "family": "finite-sequences",
+      "tiers": [
+        "Easy",
+        "Standard",
+        "Challenge"
+      ],
+      "recipe": "finite_sequences",
+      "content_sha256": "7db87e17f6f6d63a892ee737bcb19e2732ed83d3e98e725ef78a92ed8fdad622"
     }
   ]
 }

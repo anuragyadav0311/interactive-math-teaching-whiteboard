@@ -489,3 +489,34 @@ The earlier nine families remain. General inference, general distributions,
 regression, series, limits, general integration, differential equations and
 other earlier broad gaps are still not supported. This does not imply live
 provider acceptance, automatic mathematical OCR or a comprehensive library.
+
+### Finite-sequence tranche (bounded)
+
+Add signed integer arithmetic sequences, explicit integer-multiplier
+geometric sequences and signed rational arithmetic/geometric sequences.
+Each question specifies first term, common difference/multiplier and the
+finite index; teacher receives independently verified nth term and partial
+sum; student receives the question only. Zero, one and negative geometric
+multipliers and singleton cases are explicit, not unguarded division or
+ambiguous powers. No infinite series, general recurrence solving or inferred
+sequence rule. Source is the reviewed exact Wentworth *The First Steps in
+Algebra*, 1904 printing, chapters XIII–XIV (3-word excerpt + original checked
+mathematical rules with explicit modern bounded multiplier cases).
+See `assistance-finite-sequences.md` for actual domain/proof/source/teacher
+and student PDF behavior and 45/45 real compiled browser checks.
+
+There are now **14 reviewed sections** (14024 bytes, SHA-256
+`6fb5d1a6ada6c8d0ac06fba09c563f53fa04d0fbb70448c20ceaf47d087714f1`),
+**11 exact families / 33 difficulty mappings** (6900 bytes, SHA-256
+`0468f2353242676b438988c84e7e88101dfad6c8cea5325287db9978c3d7c2b3`),
+and **44 browseable entries (33 supported/11 reference-only)**. Existing
+five-/ten-question limits remain. A mixed practice set cannot select more
+families than questions; no selected topic silently disappears. All
+previous ten families remain, including the earlier descriptive statistics
+family. Remaining unsupported calculus (limits, infinite series, general
+integrals/differential equations, multivariable), general functions and
+inequalities, standalone matrices/vectors/eigenvalues, proof and logic,
+broad probability distributions/statistical inference and provider-dependent
+automatic recognition remain explicitly separate. This is a useful bounded
+local library, not comprehensive all-branches mathematics or a claim of
+live AI-powered question generation.

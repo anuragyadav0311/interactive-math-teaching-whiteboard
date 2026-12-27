@@ -9,7 +9,7 @@ import {mathBranches} from './mathTopicLibrary.ts'
 
 describe('teacher-first topic index selection',()=>{
   it('maps all active branch, topic and difficulty combinations to reviewed source recipes',()=>{
-    expect(curriculumTopics).toHaveLength(10)
+    expect(curriculumTopics).toHaveLength(11)
     expect(new Set(curriculumTopics.flatMap(topic=>tiers.map(tier=>topic.family+':'+tier)))).toEqual(new Set(families.flatMap(f=>tiers.map(t=>f+':'+t))))
     for(const topic of curriculumTopics)for(const tier of tiers){
       const source=sectionById(topic.tiers[tier].section_id)
@@ -22,7 +22,7 @@ describe('teacher-first topic index selection',()=>{
     expect(curriculumSelection({branch:'statistics',topic:'statistics-probability',tier:'Challenge',count:10})).toBeNull()
   })
   it('filters branch and distinguishes supported and reference-only topics without fake availability',()=>{
-    expect(topicsForBranch('algebra').map(t=>[t.id,t.available])).toEqual([['linear-equations',true],['quadratic-equations',true],['algebra-functions',false]])
+    expect(topicsForBranch('algebra').map(t=>[t.id,t.available])).toEqual([['linear-equations',true],['quadratic-equations',true],['finite-sequences',true],['algebra-functions',false]])
     expect(topicsForBranch('calculus').filter(t=>t.available).map(t=>t.id)).toEqual(['derivatives','critical-points','polynomial-integrals'])
     expect(topicsForBranch('linear-algebra').filter(t=>t.available).map(t=>t.id)).toEqual(['linear-systems'])
     expect(topicsForBranch('statistics').filter(t=>t.available).map(t=>t.id)).toEqual(['finite-probability','descriptive-statistics'])

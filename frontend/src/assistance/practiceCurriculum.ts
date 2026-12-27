@@ -199,8 +199,28 @@ export const curriculumTopics=[
         "skill": "Exact sample variance with divisor n−1, including rational data"
       }
     }
+  },
+  {
+    "id": "finite-sequences",
+    "branch": "algebra",
+    "title": "Finite sequences and sums",
+    "family": "finite-sequences",
+    "tiers": {
+      "Easy": {
+        "section_id": "wentworth-1904-finite-sequences",
+        "skill": "Arithmetic sequence integer term and partial sum"
+      },
+      "Standard": {
+        "section_id": "wentworth-1904-finite-sequences",
+        "skill": "Geometric sequence with explicit nonnegative integer multiplier and finite sum"
+      },
+      "Challenge": {
+        "section_id": "wentworth-1904-finite-sequences",
+        "skill": "Signed rational arithmetic or geometric sequences and finite sums including zero and constant multiplier"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="a717516f549cd4cfdf4c0667790001a804415f3c4864d442cce3cc57d3967b2a"
+export const curriculumRevision="0468f2353242676b438988c84e7e88101dfad6c8cea5325287db9978c3d7c2b3"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

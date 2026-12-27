@@ -1,3 +1,4 @@
+import {sequenceQuestionLines,sequenceProofLines} from './finiteSequencePractice.ts'
 import {statsQuestionLines,statsProofLines} from './descriptiveStatsPractice.ts'
 /** Deliberate one-way data projections. No answer-bearing object, raw wording,
  * seed, ID, revision, graph, receipt or source provenance crosses the student
@@ -24,6 +25,7 @@ function safeFormula(value:string):string {
 /** Reconstruct only the requested skill and verified structured expressions;
  * neither arbitrary prose nor solution strings are read by this function. */
 function questionLines(problem:Problem):readonly string[]{
+  if(problem.operation==='finite_sequence')return sequenceQuestionLines(problem.sequence)
   if(problem.operation==='descriptive_stats')return statsQuestionLines(problem.stats)
   if(problem.operation==='number_theory')return numberQuestionLines(problem.number)
   if(problem.operation==='finite_math')return finiteQuestionLines(problem.finite)
@@ -57,6 +59,7 @@ function keyLines(item:PracticeItem,includeSteps:boolean):readonly string[]{
     if(key.discriminant!==null)lines.push('Discriminant: '+key.discriminant)
     if('system_checked' in key){if(item.problem?.operation!=='solve_system')throw new Error('Invalid structured practice key.');lines.push(...systemProofLines(key.system_checked,includeSteps,item.problem.system));return}
     if('integral_checked' in key){if(item.problem?.operation!=='integrate_polynomial')throw new Error('Invalid structured practice key.');lines.push(...integralProofLines(key.integral_checked,includeSteps,item.problem.integral));return}
+    if('sequence_checked' in key){if(item.problem?.operation!=='finite_sequence')throw new Error('Invalid finite sequence practice key.');lines.push(...sequenceProofLines(key.sequence_checked,includeSteps,item.problem.sequence));return}
     if('stats_checked' in key){if(item.problem?.operation!=='descriptive_stats')throw new Error('Invalid descriptive statistics practice key.');lines.push(...statsProofLines(key.stats_checked,includeSteps,item.problem.stats));return}
     if('number_checked' in key){if(item.problem?.operation!=='number_theory')throw new Error('Invalid number theory practice key.');lines.push(...numberProofLines(key.number_checked,includeSteps,item.problem.number));return}
     if('finite_checked' in key){if(item.problem?.operation!=='finite_math')throw new Error('Invalid finite practice key.');lines.push(...finiteProofLines(key.finite_checked,includeSteps,item.problem.finite));return}

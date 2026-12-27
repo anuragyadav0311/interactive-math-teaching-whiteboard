@@ -8,6 +8,7 @@ from app.assistance.polynomial_integrals import solve_integral,verify_integral_r
 from app.assistance.finite_math import solve_finite,verify_finite_result
 from app.assistance.number_theory import solve_number,verify_number_result
 from app.assistance.descriptive_stats import solve_stats,verify_stats_result
+from app.assistance.finite_sequences import solve_sequence,verify_sequence_result
 from app.assistance.exact import prepare_exact
 
 
@@ -36,6 +37,8 @@ def test_deterministic_eligible_family_tier_count(family,tier,seed,count):
                 assert verify_finite_result(item.finite,solve_finite(item.finite))['kind']=='finite_math_checked'
             elif item.number is not None:
                 assert verify_number_result(item.number,solve_number(item.number))['kind']=='number_theory_checked'
+            elif item.sequence is not None:
+                assert verify_sequence_result(item.sequence,solve_sequence(item.sequence))['kind']=='finite_sequence_checked'
             elif item.stats is not None:
                 assert verify_stats_result(item.stats,solve_stats(item.stats))['kind']=='descriptive_statistics_checked'
             else:
@@ -43,7 +46,7 @@ def test_deterministic_eligible_family_tier_count(family,tier,seed,count):
             assert template(item) and all(expr in template(item) for expr in item.expressions)
             used.update(sig);results.append(item);break
     assert len(results)==count
-    assert len(used)==sum(1 if item.system is not None or item.integral is not None or item.finite is not None or item.number is not None or item.stats is not None else len(item.expressions) for item in results)
+    assert len(used)==sum(1 if item.system is not None or item.integral is not None or item.finite is not None or item.number is not None or item.stats is not None or item.sequence is not None else len(item.expressions) for item in results)
 
 
 def test_source_equivalents_rescaling_and_parameter_cases():

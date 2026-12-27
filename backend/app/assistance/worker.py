@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_sequence":
+            if set(payload)!={"action","sequence"}:return 2
+            from app.assistance.finite_sequences import parse_sequence,solve_sequence,SequenceError
+            try:
+                result={"status":"checked","checked":solve_sequence(parse_sequence(payload["sequence"]))}
+            except SequenceError:
+                result={"status":"unsupported","reason":"unsupported_finite_sequence"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         if type(payload) is dict and payload.get("action")=="check_stats":
             if set(payload)!={"action","stats"}:return 2
             from app.assistance.descriptive_stats import parse_stats,solve_stats,StatsError

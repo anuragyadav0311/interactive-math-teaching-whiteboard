@@ -1,0 +1,132 @@
+[
+  {
+    "schema_version": 1,
+    "kind": "finite_sequence_checked",
+    "engine_version": "inkplot-finite-sequences-v1",
+    "task": {
+      "kind": "arithmetic",
+      "first": "8",
+      "step": "-3",
+      "n": 5
+    },
+    "nth": "-4",
+    "sum": "10"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_sequence_checked",
+    "engine_version": "inkplot-finite-sequences-v1",
+    "task": {
+      "kind": "arithmetic",
+      "first": "-5/7",
+      "step": "3/2",
+      "n": 3
+    },
+    "nth": "16/7",
+    "sum": "33/14"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_sequence_checked",
+    "engine_version": "inkplot-finite-sequences-v1",
+    "task": {
+      "kind": "arithmetic",
+      "first": "-2/3",
+      "step": "0",
+      "n": 1
+    },
+    "nth": "-2/3",
+    "sum": "-2/3"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_sequence_checked",
+    "engine_version": "inkplot-finite-sequences-v1",
+    "task": {
+      "kind": "geometric",
+      "first": "3",
+      "step": "2",
+      "n": 4
+    },
+    "nth": "24",
+    "sum": "45"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_sequence_checked",
+    "engine_version": "inkplot-finite-sequences-v1",
+    "task": {
+      "kind": "geometric",
+      "first": "3/2",
+      "step": "-1/2",
+      "n": 4
+    },
+    "nth": "-3/16",
+    "sum": "15/16"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_sequence_checked",
+    "engine_version": "inkplot-finite-sequences-v1",
+    "task": {
+      "kind": "geometric",
+      "first": "5/6",
+      "step": "0",
+      "n": 4
+    },
+    "nth": "0",
+    "sum": "5/6"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_sequence_checked",
+    "engine_version": "inkplot-finite-sequences-v1",
+    "task": {
+      "kind": "geometric",
+      "first": "5/6",
+      "step": "0",
+      "n": 1
+    },
+    "nth": "5/6",
+    "sum": "5/6"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_sequence_checked",
+    "engine_version": "inkplot-finite-sequences-v1",
+    "task": {
+      "kind": "geometric",
+      "first": "-5/6",
+      "step": "1",
+      "n": 4
+    },
+    "nth": "-5/6",
+    "sum": "-10/3"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_sequence_checked",
+    "engine_version": "inkplot-finite-sequences-v1",
+    "task": {
+      "kind": "geometric",
+      "first": "0",
+      "step": "-32/15",
+      "n": 24
+    },
+    "nth": "0",
+    "sum": "0"
+  },
+  {
+    "schema_version": 1,
+    "kind": "finite_sequence_checked",
+    "engine_version": "inkplot-finite-sequences-v1",
+    "task": {
+      "kind": "geometric",
+      "first": "1",
+      "step": "-1",
+      "n": 12
+    },
+    "nth": "-1",
+    "sum": "0"
+  }
+]
