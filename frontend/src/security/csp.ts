@@ -33,9 +33,10 @@
 
 export interface CspOptions {
   apiUrl: string
+  localCompanion?: boolean
 }
 
-export function buildContentSecurityPolicy({ apiUrl }: CspOptions): string {
+export function buildContentSecurityPolicy({ apiUrl, localCompanion = false }: CspOptions): string {
   let httpOrigin: string
   try {
     httpOrigin = new URL(apiUrl).origin
@@ -51,7 +52,7 @@ export function buildContentSecurityPolicy({ apiUrl }: CspOptions): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data: https://esm.sh",
-    `connect-src 'self' ${httpOrigin} ${wsOrigin}`,
+    `connect-src 'self' ${httpOrigin} ${wsOrigin}${localCompanion ? " http://127.0.0.1:17643" : ""}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

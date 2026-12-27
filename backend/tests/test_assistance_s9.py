@@ -76,6 +76,10 @@ def test_real_room_file_format_limits_and_capabilities(client,classroom,monkeypa
     code,token=room['room_code'],owner['access_token']
     caps=client.get(f'/rooms/{code}/assistance/v1/capabilities',headers=auth_headers(token))
     assert caps.json()['image'] is True and caps.json()['ink'] is True and caps.json()['language'] is False
+    assert 'local_companion' not in caps.json()
+    monkeypatch.setenv('ASSISTANCE_LOCAL_COMPANION','1')
+    assert client.get(f'/rooms/{code}/assistance/v1/capabilities',headers=auth_headers(token)).json()['local_companion'] is True
+    assert client.get(f'/rooms/{code}/assistance/v1/capabilities',headers=auth_headers(viewer['access_token'])).status_code==403
     # GIF is a supported ordinary board attachment but not private S9 input.
     gif=base64.b64decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')
     assert _upload(client,code,token,'gif-one','data:image/gif;base64,'+base64.b64encode(gif).decode()).status_code==201
@@ -90,7 +94,7 @@ def test_real_room_file_format_limits_and_capabilities(client,classroom,monkeypa
         monkeypatch.setenv('ASSISTANCE_INK','0')
         monkeypatch.setenv('ASSISTANCE_IMAGE','0')
         caps=client.get(f'/rooms/{code}/assistance/v1/capabilities',headers=auth_headers(token)).json()
-        assert 'image' not in caps and 'ink' not in caps
+        assert 'image' not in caps and 'ink' not in caps and 'local_companion' not in caps
 
 
 def test_source_changes_during_actual_binary_read_are_rejected(client,classroom,monkeypatch):
@@ -140,3 +144,23 @@ def test_existing_room_file_limit_is_stricter_than_private_upload_and_large_head
         large=PNG_1X1+b'\0'*(2*1024*1024)
         result=_upload(client,code,token,'too-large-file','data:image/png;base64,'+base64.b64encode(large).decode())
         assert result.status_code in (413,422)
+
+
+def test_local_companion_flag_is_explicit_and_csp_only_exact_loopback(monkeypatch):
+    from app.assistance.flags import load_assistance_flags
+    from app.core.http_hardening import frontend_csp
+    for name in ("CORE","EXACT","IMAGE","INK","LOCAL_COMPANION"):
+        monkeypatch.delenv("ASSISTANCE_"+name,raising=False)
+    base=frontend_csp("https://inkplot.example")
+    monkeypatch.setenv("ASSISTANCE_LOCAL_COMPANION","1")
+    assert not load_assistance_flags().local_companion
+    assert frontend_csp("https://inkplot.example")==base
+    monkeypatch.setenv("ASSISTANCE_CORE","1")
+    monkeypatch.setenv("ASSISTANCE_EXACT","1")
+    assert not load_assistance_flags().local_companion
+    monkeypatch.setenv("ASSISTANCE_IMAGE","1")
+    assert load_assistance_flags().local_companion
+    assert frontend_csp("https://inkplot.example")==base.replace("wss://inkplot.example;","wss://inkplot.example http://127.0.0.1:17643;")
+    monkeypatch.setenv("ASSISTANCE_LOCAL_COMPANION","0")
+    assert not load_assistance_flags().local_companion
+    assert frontend_csp("https://inkplot.example")==base

@@ -23,6 +23,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
 from app.core.config import settings
+from app.assistance.flags import load_assistance_flags
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
@@ -55,6 +56,8 @@ def frontend_csp(origin: str = "") -> str:
     """
     ws_origin = origin.replace("https://", "wss://", 1).replace("http://", "ws://", 1)
     connect_sources = "'self'" + (f" {origin} {ws_origin}" if origin else "")
+    if load_assistance_flags().local_companion:
+        connect_sources += " http://127.0.0.1:17643"
     return (
         "default-src 'self'; "
         "script-src 'self' blob: 'wasm-unsafe-eval'; "

@@ -3,16 +3,15 @@ import { EquationRenderer } from '../components/Equation/EquationRenderer.tsx'
 import { decodeVisualReading,visualDraftLatex,type VisualReadingProposal } from './visualReading.ts'
 
 /** A visual reading is unconfirmed source text, never a checked result. The
- * production caller supplies no proposal while OCR/model choice is deferred.
- * Synthetic fixture proposals may exercise this presentation in isolation. */
-export function VisualReadingReview({proposal,onAccept}:{proposal:VisualReadingProposal|null;onAccept:(text:string)=>void}){
+ * local companion may propose a reading; it is never automatically accepted. */
+export function VisualReadingReview({proposal,onAccept,localAttempted=false}:{proposal:VisualReadingProposal|null;onAccept:(text:string)=>void;localAttempted?:boolean}){
   let reading:VisualReadingProposal|null=null,invalid=false
   try{if(proposal)reading=decodeVisualReading(proposal)}catch{invalid=true}
   // A changed candidate never retains old text/confirmation. Invalid proposals
   // fall back to an empty manual review, with no trust in their fields.
-  return <VisualReadingInput key={reading?JSON.stringify(reading):invalid?'invalid':'manual'} reading={reading} invalid={invalid} onAccept={onAccept}/>
+  return <VisualReadingInput key={reading?JSON.stringify(reading):invalid?'invalid':'manual'} reading={reading} invalid={invalid} localAttempted={localAttempted} onAccept={onAccept}/>
 }
-function VisualReadingInput({reading,invalid,onAccept}:{reading:VisualReadingProposal|null;invalid:boolean;onAccept:(text:string)=>void}){
+function VisualReadingInput({reading,invalid,onAccept,localAttempted}:{reading:VisualReadingProposal|null;invalid:boolean;onAccept:(text:string)=>void;localAttempted:boolean}){
   const [formula,setFormula]=useState(()=>reading?.disposition==='review_required'?reading.notation:'')
   const [confirmed,setConfirmed]=useState(false)
   const [resolving,setResolving]=useState(()=>reading?.disposition!=='review_required')
@@ -26,7 +25,7 @@ function VisualReadingInput({reading,invalid,onAccept}:{reading:VisualReadingPro
         <strong>Uncertain symbols</strong>
         {reading.uncertain.map(u=><p key={u.start}><code>{Array.from(reading.notation).slice(u.start,u.end).join('')}</code> — {u.alternatives.join(' or ')}</p>)}
         <button type="button" className="workspace-inspector-action" onClick={()=>{setResolving(true);setConfirmed(false)}}>Resolve symbols manually</button>
-      </div>:null}</>:<p className="workspace-inspector-note">{invalid?'The proposed reading was not usable.':'Automatic image reading is not configured.'} Type one problem from the crop yourself. No image leaves this tab.</p>}
+      </div>:null}</>:<p className="workspace-inspector-note">{invalid?'The proposed reading was not usable.':localAttempted?'Local reading was unavailable or not selected again.':'Automatic image reading is not configured.'} Type one problem from the crop yourself. {localAttempted?'No further image is sent.':'No image leaves this tab.'}</p>}
     <label>Editable visual reading<textarea aria-label="Editable visual reading" value={formula} maxLength={2000} rows={3} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
       onChange={e=>{setFormula(e.target.value);setConfirmed(false);setResolving(true)}} placeholder="e.g. x^2 - 5*x + 6 = 0"/></label>
     <div className="assist-visual-typeset" aria-label="Typeset draft">

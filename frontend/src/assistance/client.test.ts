@@ -86,3 +86,14 @@ it('keeps provider declarations redacted and disconnected; refuses extra or acti
   vi.mocked(apiRequest).mockResolvedValueOnce({...good,provider:invalidConfig})
   expect(await privateCapabilities('MATH-TEST')).toEqual({...good,provider:invalidConfig})
 })
+
+it('local teacher companion capability must be exact opt-in with an enabled visual source',async()=>{
+  const {privateCapabilities}=await import('./client.ts')
+  const good={schema_version:1,exact:true,checked:true,plot:false,language:false,image:true,local_companion:true}
+  vi.mocked(apiRequest).mockResolvedValueOnce(good)
+  expect(await privateCapabilities('MATH-TEST')).toEqual(good)
+  for(const invalid of [{...good,image:undefined},{...good,local_companion:false},{...good,local_companion:'true'},{...good,local_companion:{url:'http://127.0.0.1:17643'}},{...good,exact:false}]){
+    vi.mocked(apiRequest).mockResolvedValueOnce(invalid)
+    await expect(privateCapabilities('MATH-TEST')).rejects.toThrow('unavailable')
+  }
+})

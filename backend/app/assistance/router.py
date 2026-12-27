@@ -601,7 +601,7 @@ async def assistance_capabilities(room_id: str, request: Request,
         provider_status=provider.redacted_status() if type(provider) is OperatorProviderState else None
         return JSONResponse({"schema_version": 1, "exact": flags.exact,
                              "checked": flags.checked, "plot": flags.plot,
-                             "language": False,**({"provider":provider_status} if provider_status is not None else {}),**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {}),**({"image":True} if flags.exact and flags.image else {}),**({"ink":True} if flags.exact and flags.ink else {}),**({"tidy":True} if flags.tidy else {})}, headers=_PRIVATE_HEADERS)
+                             "language": False,**({"provider":provider_status} if provider_status is not None else {}),**({"recheck":True} if flags.recheck else {}),**({"place":True} if flags.place else {}),**({"image":True} if flags.exact and flags.image else {}),**({"ink":True} if flags.exact and flags.ink else {}),**({"tidy":True} if flags.tidy else {}),**({"local_companion":True} if flags.local_companion else {})}, headers=_PRIVATE_HEADERS)
     except AssistanceError as error:
         return _error(error.status, error.code, error.message)
     except HTTPException as error:

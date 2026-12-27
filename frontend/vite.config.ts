@@ -21,6 +21,7 @@ function cspMetaPlugin(): Plugin {
       if (process.env.VITE_CSP !== '1') return html
       const policy = buildContentSecurityPolicy({
         apiUrl: process.env.VITE_API_URL ?? 'http://localhost:8000',
+        localCompanion: process.env.VITE_INKPLOT_ASSISTANCE_UI === '1' && process.env.VITE_INKPLOT_LOCAL_COMPANION === '1',
       })
       return html.replace(
         '</head>',

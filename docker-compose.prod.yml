@@ -19,6 +19,9 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile.production
+      args:
+        VITE_INKPLOT_ASSISTANCE_UI: ${VITE_INKPLOT_ASSISTANCE_UI:-0}
+        VITE_INKPLOT_LOCAL_COMPANION: ${ASSISTANCE_LOCAL_COMPANION:-0}
     # One symbolic child is limited to 512 MiB address space; the API container
     # also has an aggregate initial safety ceiling, tune only with capacity evidence.
     mem_limit: ${INKPLOT_API_MEMORY_LIMIT:-2g}
@@ -41,6 +44,7 @@ services:
       ASSISTANCE_PLACE: ${ASSISTANCE_PLACE:-0}
       ASSISTANCE_IMAGE: ${ASSISTANCE_IMAGE:-0}
       ASSISTANCE_INK: ${ASSISTANCE_INK:-0}
+      ASSISTANCE_LOCAL_COMPANION: ${ASSISTANCE_LOCAL_COMPANION:-0}
       ASSISTANCE_TIDY: ${ASSISTANCE_TIDY:-0}
       ASSISTANCE_PRACTICE: ${ASSISTANCE_PRACTICE:-0}
       # Optional declarations only; does not activate a language adapter.

@@ -56,3 +56,11 @@ describe('buildContentSecurityPolicy', () => {
     expect(() => buildContentSecurityPolicy({ apiUrl: 'not a url' })).not.toThrow()
   })
 })
+
+describe('local companion opt-in CSP',()=>{
+  it('allows only the fixed loopback companion in connect-src when explicitly enabled',()=>{
+    const base=buildContentSecurityPolicy({apiUrl:'https://inkplot.example'})
+    expect(buildContentSecurityPolicy({apiUrl:'https://inkplot.example',localCompanion:true})).toBe(base.replace('wss://inkplot.example;','wss://inkplot.example http://127.0.0.1:17643;'))
+    expect(base).not.toContain('17643')
+  })
+})
