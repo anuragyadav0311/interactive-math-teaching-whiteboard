@@ -17,6 +17,9 @@ import { projectStudentWorksheet,projectTeacherKey,type StudentWorksheetProjecti
 import { downloadStudentWorksheet,downloadTeacherKey } from './practicePublicationPdf.ts'
 import StudentWorksheetPreview from './StudentWorksheetPreview.tsx'
 import PracticeTopicBrowser from './PracticeTopicBrowser.tsx'
+import PracticeCurriculumPicker from './PracticeCurriculumPicker.tsx'
+import {defaultCurriculumChoice,curriculumSelection,type CurriculumChoice} from './practiceCurriculumSelection.ts'
+import {curriculumTopicById} from './practiceCurriculum.ts'
 import { sectionById,type PracticeSection } from './practiceSections.ts'
 import './workspace.css'
 import './practice.css'
@@ -121,6 +124,7 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
   const [sessionAtOpen]=useState(getSessionGeneration)
   const [sources,setSources]=useState(()=>initialReviews(live)),[choice,setChoice]=useState<Family[]>(['linear']),[tier,setTier]=useState<Tier>('Easy'),[count,setCount]=useState<5|10>(5),[seed,setSeed]=useState(''),[confirmed,setConfirmed]=useState(false)
   const [sourceSection,setSourceSection]=useState<PracticeSection|null>(null)
+  const [practiceMode,setPracticeMode]=useState<'topic'|'custom'>(()=>initialReviews(live).length||live?.capture.visual?.kind==='ink'?'custom':'topic'),[quickChoice,setQuickChoice]=useState<CurriculumChoice>(()=>({...defaultCurriculumChoice}))
   const [editingId,setEditingId]=useState<string|null>(null),[pollTick,setPollTick]=useState(0),[scope]=useState(practiceScope)
   const [job,setJob]=useState<PracticeSnapshot|null>(null),[deadline,setDeadline]=useState(0),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[savedCopy,setSavedCopy]=useState<LessonRecord|null>(null),[visual,setVisual]=useState(false)
   const [student,setStudent]=useState<StudentWorksheetProjection|null>(null),studentRef=useRef<StudentWorksheetProjection|null>(null),[selectedSteps,setSelectedSteps]=useState<ReadonlySet<number>>(()=>new Set(Array.from({length:10},(_,i)=>i+1))),[mutationUncertain,setMutationUncertain]=useState(()=>Boolean(practiceMutation(roomId)))
@@ -175,6 +179,15 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
       receive(value);if(current()){resetSteps();setMutationUncertain(false);setSources([]);setSavedCopy(null);setConfirmed(false)}
     }catch(e){if(current())setError(message(e))}finally{operation.current=false;if(current())setBusy(false)}
   }
+  const generateTopic=async()=>{
+    const selected=curriculumSelection(quickChoice)
+    if(operation.current||!selected)return
+    operation.current=true;setBusy(true);setError('')
+    try{
+      const value=await startPractice(roomId,{count:quickChoice.count,tier:quickChoice.tier,families:[selected.family],seed:null,examples:[],confirmed:true,curriculum_topic_id:selected.topic.id})
+      receive(value);if(current()){resetSteps();setMutationUncertain(false);setConfirmed(false)}
+    }catch(e){if(current())setError(message(e))}finally{operation.current=false;if(current())setBusy(false)}
+  }
   const amend=async(item:PracticeItem,action:ItemAction)=>{
     if(!job||operation.current||job.status==='pending')return false
     const wire=JSON.stringify(action),prior=practiceMutation(roomId)
@@ -204,6 +217,8 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
       {loading?<p role="status">Opening private practice…</p>:null}
       {error?<p role="alert" className="error-banner">{error}</p>:null}
       {!loading&&!visibleJob?<>
+        <div className="practice-mode" role="group" aria-label="Practice creation mode"><button type="button" aria-pressed={practiceMode==='topic'} disabled={busy} onClick={()=>setPracticeMode('topic')}>By topic</button><button type="button" aria-pressed={practiceMode==='custom'} disabled={busy} onClick={()=>setPracticeMode('custom')}>Advanced options</button></div>
+        {practiceMode==='topic'?<><PracticeCurriculumPicker choice={quickChoice} onChange={setQuickChoice} busy={busy} onGenerate={()=>void generateTopic()}/>{sources.length?<p className="muted-copy">Your reviewed examples remain in Advanced options; topic-only generation does not send them.</p>:null}</>:<>
         <p>Choose the skill or review specific examples. Supported exact real scalar maths and structured 2×2/3×3 linear systems and bounded polynomial integrals; English templates, no external model. Only reviewed mathematical text is submitted, never a board or an image.</p>
         <div className="practice-config"><label>Questions<select value={count} onChange={e=>{setCount(Number(e.target.value) as 5|10);setConfirmed(false)}}><option value={5}>5</option><option value={10}>10</option></select></label><label>Difficulty<select value={tier} onChange={e=>changeTier(e.target.value as Tier)}>{tiers.map(t=><option key={t}>{t}</option>)}</select></label><label>Seed (optional)<input type="text" inputMode="numeric" maxLength={10} value={seed} onChange={e=>{setSeed(e.target.value);setConfirmed(false)}} placeholder="Random"/></label></div>
         <p className="muted-copy">{description[tier]} Designed difficulty, not calibrated by human trials.</p>
@@ -218,10 +233,11 @@ export default function PracticeDialog({roomId,live,saved,onClose}:{roomId:strin
           <label className="assist-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I reviewed the selected examples and removed personal details. Use only these formulas and chosen topics.</label>
         </section>
         <button type="button" className="btn btn-primary" disabled={busy||!confirmed||!choice.length||!validSeed||sources.some(s=>!s.expression.trim()||s.expression.length>512)} onClick={()=>void generate()}><Icon name="practiceStudy"/><span>Generate private questions</span></button>
+        </>}
         {error?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void refresh()}>Resume previous request</button>:null}
       </>:null}
-      {visibleJob?<><div className="practice-summary"><strong role="status">{publicationBlocked?'Awaiting confirmation of the previous change':`${visibleJob.verified_count} of ${visibleJob.requested_count} independently checked`}</strong><span>{visibleJob.tier} · Seed {visibleJob.seed}</span></div><p className="assist-note">{publicationBlocked?'A previous change is not confirmed. Refresh or retry the same action before viewing or exporting keys.':visibleJob.status==='pending'?'Checking asynchronously. You can close this review and end the classroom normally. Reopen from this tab on the saved board.':visibleJob.status==='partial'?'Some slots are unchecked. Retry an individual slot, or discard this set and choose a broader topic. No unchecked key will be included.':'Review similarity, difficulty and wording before use. Answers and steps are private.'}</p>
-        {jobSection?<section className="practice-source-selected" aria-label="Practice source provenance"><div><strong>Source-guided practice · {jobSection.concept}</strong><p>{jobSection.title} · {jobSection.author} · {jobSection.edition}</p><small>{jobSection.section} · Independent keys. Teacher edits are separately checked.</small></div><a href={jobSection.source_url} target="_blank" rel="noopener noreferrer">Read source</a></section>:null}
+      {visibleJob?<><div className="practice-summary"><strong role="status">{publicationBlocked?'Awaiting confirmation of the previous change':`${visibleJob.verified_count} of ${visibleJob.requested_count} independently checked`}</strong><span>{visibleJob.curriculum_topic_id?`${curriculumTopicById(visibleJob.curriculum_topic_id)?.title??'Selected topic'} · ${visibleJob.tier}`:`${visibleJob.tier} · Seed ${visibleJob.seed}`}</span></div><p className="assist-note">{publicationBlocked?'A previous change is not confirmed. Refresh or retry the same action before viewing or exporting keys.':visibleJob.status==='pending'?'Checking asynchronously. You can close this review and end the classroom normally. Reopen from this tab on the saved board.':visibleJob.status==='partial'?'Some slots are unchecked. Retry an individual slot, or discard this set and choose a broader topic. No unchecked key will be included.':'Review similarity, difficulty and wording before use. Answers and steps are private.'}</p>
+        {jobSection?visibleJob.curriculum_topic_id?<details className="practice-library practice-curriculum-provenance"><summary><Icon name="practiceStudy"/><span>Library source &amp; details</span></summary><section className="practice-source-selected" aria-label="Practice source provenance"><div><strong>{jobSection.concept}</strong><p>{jobSection.title} · {jobSection.author} · {jobSection.edition}</p><small>{jobSection.section} · {jobSection.rights}. Original questions independently checked; teacher edits checked separately.</small></div><a href={jobSection.source_url} target="_blank" rel="noopener noreferrer">Read source</a></section></details>:<section className="practice-source-selected" aria-label="Practice source provenance"><div><strong>Source-guided practice · {jobSection.concept}</strong><p>{jobSection.title} · {jobSection.author} · {jobSection.edition}</p><small>{jobSection.section} · Independent keys. Teacher edits are separately checked.</small></div><a href={jobSection.source_url} target="_blank" rel="noopener noreferrer">Read source</a></section>:null}
         <div className="practice-items">{visibleJob.items.map(item=><ItemCard key={item.item_id+':'+item.revision} item={item} busy={busy||visibleJob.status==='pending'||Boolean(editingId&&editingId!==item.item_id)} edit={editingId===item.item_id} onEdit={v=>setEditingId(v?item.item_id:null)} onAction={a=>amend(item,a)} keysAllowed={!publicationBlocked} includeSteps={selectedSteps.has(item.index+1)} onIncludeSteps={value=>setSelectedSteps(previous=>{const next=new Set(previous);if(value)next.add(item.index+1);else next.delete(item.index+1);return next})}/>)}</div>
         <div className="practice-actions"><button type="button" className="btn btn-primary" disabled={!canPublish} onClick={previewStudent}>Preview student worksheet</button><button type="button" className="btn btn-secondary" disabled={busy||Boolean(editingId)||publicationBlocked||visibleJob.status==='pending'||!visibleJob.verified_count} onClick={()=>void download()}>Export private teacher review PDF</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void refresh()}>Refresh</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void discard()}>{visibleJob.status==='pending'?'Cancel generation':'Discard private set'}</button></div>
       </>:null}

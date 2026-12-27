@@ -56,3 +56,14 @@
 .practice-integral-grid label{min-width:0}
 .practice-integral-grid input{min-width:0;min-height:44px;text-align:center;font-variant-numeric:tabular-nums}
 .practice-system-editor .practice-config select{min-height:44px}
+.practice-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--surface-muted);border:1px solid var(--border);border-radius:var(--radius-md)}
+.practice-mode button{min-height:44px;border:1px solid transparent;background:transparent;color:var(--text-muted);border-radius:var(--radius-sm);font:inherit;font-weight:600;cursor:pointer}
+.practice-mode button[aria-pressed=true]{border-color:var(--border-strong);background:var(--surface);color:var(--accent-text);box-shadow:var(--shadow-card)}
+.practice-curriculum{display:grid;gap:16px;min-width:0;border:1px solid var(--border);border-radius:var(--radius-md);padding:16px;background:var(--surface)}
+.practice-curriculum-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}.practice-curriculum-head h3{font-size:var(--text-lg);margin:0 0 5px;letter-spacing:-.015em}.practice-curriculum-head p{margin:0;line-height:1.45}
+.practice-curriculum-badge{flex:none;color:var(--accent-text);font-weight:600;font-size:var(--text-xs);background:var(--accent-soft);border:1px solid var(--accent-border);padding:5px 8px;border-radius:var(--radius-sm)}
+.practice-curriculum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.practice-curriculum-grid select{min-height:44px}
+.practice-curriculum-skill{display:grid;gap:5px;padding:12px;background:var(--surface-muted);border:1px solid var(--border);border-radius:var(--radius-sm);overflow-wrap:anywhere}.practice-curriculum-skill strong{font-size:var(--text-base);color:var(--text)}.practice-curriculum-skill small{font-size:var(--text-xs);color:var(--text-muted);line-height:1.45}.practice-curriculum-skill.pending strong{color:var(--text-muted)}
+.practice-curriculum-generate{min-height:44px;width:100%;justify-content:center}.practice-curriculum-privacy{margin:0;font-size:var(--text-xs);line-height:1.45}
+.practice-curriculum-provenance .practice-source-selected{margin:8px}
+@media(max-width:480px){.practice-curriculum{padding:12px;gap:12px}.practice-curriculum-head{flex-wrap:wrap;gap:6px}.practice-curriculum-badge{display:none}.practice-curriculum-grid{grid-template-columns:minmax(0,1fr);gap:9px}.practice-mode button{font-size:var(--text-sm)}}

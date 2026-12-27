@@ -18,6 +18,7 @@ from app.assistance.rational import FamilyError, real_roots, Oracle
 from app.assistance.linear_systems import parse_system, verify_system_result, SystemError
 from app.assistance.polynomial_integrals import parse_integral, verify_integral_result, IntegralError
 from app.assistance.practice_corpus import Section, select_section, corpus_candidate, REVISION as CORPUS_REVISION
+from app.assistance.practice_curriculum import select_curriculum,REVISION as CURRICULUM_REVISION
 from app.assistance.exact import ExactInputError
 from app.assistance.executor import QueueFull
 from app.assistance.state import PrivateScope, busy, conflict, not_found, unavailable, AssistanceError
@@ -50,6 +51,7 @@ class Start(PrivateRequest):
     examples: Annotated[list[Example],Field(max_length=8)]
     confirmed: Literal[True]
     source_section_id: Annotated[str,Field(min_length=8,max_length=64,pattern=r'^[a-z0-9-]+$')]|None=None
+    curriculum_topic_id: Annotated[str,Field(min_length=5,max_length=64,pattern=r'^[a-z0-9-]+$')]|None=None
     @field_validator('confirmed',mode='before')
     @classmethod
     def _confirmed(cls,value):
@@ -58,7 +60,10 @@ class Start(PrivateRequest):
     @model_validator(mode='after')
     def _mix(self):
         if len(set(self.families))!=len(self.families):raise ValueError('Duplicate family.')
-        if self.source_section_id is not None:select_section(self.source_section_id,self.families,self.tier)
+        if self.curriculum_topic_id is not None:
+            if self.source_section_id is not None or self.examples:raise ValueError('Choose a topic-only request or explicitly reviewed advanced examples/source.')
+            select_curriculum(self.curriculum_topic_id,self.families,self.tier)
+        elif self.source_section_id is not None:select_section(self.source_section_id,self.families,self.tier)
         return self
 
 class Target(PrivateRequest):
@@ -172,6 +177,7 @@ class Job:
     expires:float
     start_digest:bytes=field(repr=False)
     section:Section|None=None
+    curriculum_topic_id:str|None=None
     status:str='pending'
     reason:str|None=None
     actions:dict=field(default_factory=dict,repr=False)
@@ -180,6 +186,7 @@ class Job:
         view={'schema_version':1,'job_id':self.id,'start_id':self.start_id,'seed':self.seed,'tier':self.tier,'requested_count':len(self.items),'verified_count':sum(i.status=='verified' for i in self.items),'status':self.status,'reason':self.reason,'expires_in_ms':max(0,int((self.expires-time.monotonic())*1000)),'items':[i.view() for i in self.items]}
         if self.section is not None:
             view.update(source_section_id=self.section.id,source_section_revision=CORPUS_REVISION)
+        if self.curriculum_topic_id is not None:view.update(curriculum_topic_id=self.curriculum_topic_id,curriculum_revision=CURRICULUM_REVISION)
         if len(json.dumps(view,ensure_ascii=True).encode())>MAX_PUBLIC_BYTES:raise unavailable()
         return view
 
@@ -256,8 +263,8 @@ class PracticeStore:
         signatures=_example_signatures(request) if signatures is None else signatures
         seed=request.seed if request.seed is not None else secrets.randbits(32)
         items=[Item(uuid4().hex,request.families[i%len(request.families)],i) for i in range(request.count)]
-        section=select_section(request.source_section_id,request.families,request.tier) if request.source_section_id is not None else None
-        job=Job(scope,uuid4().hex,request.request_id,seed,request.tier,signatures,items,time.monotonic()+TTL,_digest(request),section=section)
+        section=select_curriculum(request.curriculum_topic_id,request.families,request.tier).section if request.curriculum_topic_id is not None else select_section(request.source_section_id,request.families,request.tier) if request.source_section_id is not None else None
+        job=Job(scope,uuid4().hex,request.request_id,seed,request.tier,signatures,items,time.monotonic()+TTL,_digest(request),section=section,curriculum_topic_id=request.curriculum_topic_id)
         self.jobs[job.id]=job
         self._launch(job,items,executor,authorize)
         return job.snapshot()

@@ -1,0 +1,21 @@
+import type {Tier} from './practiceClient.ts'
+import {tiers} from './practiceClient.ts'
+import {mathBranches,mathTopics,type BranchId} from './mathTopicLibrary.ts'
+import {Icon} from '../components/ui/Icon.tsx'
+import {topicsForBranch,firstTopic,curriculumSelection,type CurriculumChoice} from './practiceCurriculumSelection.ts'
+
+export default function PracticeCurriculumPicker({choice,onChange,busy,onGenerate}:{choice:CurriculumChoice;onChange:(v:CurriculumChoice)=>void;busy:boolean;onGenerate:()=>void}){
+  const selection=curriculumSelection(choice),topics=topicsForBranch(choice.branch),reference=mathTopics.find(topic=>topic.id===choice.topic&&!topic.generator&&topic.branch===choice.branch)
+  return <section className="practice-curriculum" aria-label="Generate by maths topic">
+    <div className="practice-curriculum-head"><div><h3>Choose your practice</h3><p className="muted-copy">Choose a skill. Every answer is checked using the reviewed local library.</p></div><span className="practice-curriculum-badge">Local library</span></div>
+    <div className="practice-curriculum-grid">
+      <label>1. Maths branch<select value={choice.branch} disabled={busy} onChange={e=>{const branch=e.target.value as BranchId;if(Object.hasOwn(mathBranches,branch))onChange({...choice,branch,topic:firstTopic(branch)})}}>{Object.entries(mathBranches).map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>
+      <label>2. Topic<select value={choice.topic} disabled={busy} onChange={e=>{if(topics.some(t=>t.id===e.target.value))onChange({...choice,topic:e.target.value})}}>{topics.map(t=><option key={t.id} value={t.id}>{t.title}{t.available?'':' · not ready'}</option>)}</select></label>
+      <label>3. Difficulty<select value={choice.tier} disabled={busy||!selection} onChange={e=>{const tier=e.target.value as Tier;if(tiers.includes(tier))onChange({...choice,tier})}}>{tiers.map(tier=><option key={tier} value={tier}>{tier}</option>)}</select></label>
+      <label>4. Number of questions<select value={choice.count} disabled={busy||!selection} onChange={e=>onChange({...choice,count:e.target.value==='10'?10:5})}><option value={5}>5 questions</option><option value={10}>10 questions</option></select></label>
+    </div>
+    {selection?<div className="practice-curriculum-skill" role="status"><strong>{selection.skill}</strong><small>Original questions, verified independently. Difficulty is designed, not human-calibrated.</small></div>:<div className="practice-curriculum-skill pending" role="status"><strong>Not yet available for generation</strong><small>{reference?.description??'Choose a supported topic to generate checked questions.'} No unchecked questions will be created.</small></div>}
+    <button type="button" className="btn btn-primary practice-curriculum-generate" disabled={busy||!selection} onClick={onGenerate}><Icon name="practiceStudy"/><span>{busy?'Preparing private questions…':'Generate private questions'}</span></button>
+    <p className="muted-copy practice-curriculum-privacy">Original local questions. Verification takes a few moments. No board, image or external AI request.</p>
+  </section>
+}

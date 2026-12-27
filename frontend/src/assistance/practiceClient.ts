@@ -3,6 +3,7 @@ import { apiRequest,ApiError } from '../services/api.ts'
 import { getSessionGeneration,isSessionCurrent,subscribeSession } from '../services/session.ts'
 import { createPrivateTabScope,decodeExactChecked,type ExactChecked } from './contracts.ts'
 import { sectionById,practiceSectionRevision } from './practiceSections.ts'
+import {curriculumTopicById,curriculumRevision} from './practiceCurriculum.ts'
 import { decodeSystemInput,decodeSystemProof,type SystemInput,type SystemProof } from './linearSystemPractice.ts'
 import { decodeIntegralInput,decodeIntegralProof,integralTierSuitable,type IntegralInput,type IntegralProof } from './polynomialIntegralPractice.ts'
 export const families=['linear','quadratic','derivative','critical','system','integral'] as const
@@ -16,8 +17,8 @@ export type IntegralProblem={operation:'integrate_polynomial';expressions:[];mod
 export type Problem=ScalarProblem|SystemProblem|IntegralProblem
 export type PracticeKey={checked:ExactChecked;discriminant:string|null}|{system_checked:SystemProof;discriminant:null}|{integral_checked:IntegralProof;discriminant:null}
 export type PracticeItem={item_id:string;index:number;family:Family;revision:number;locked:boolean;status:'pending'|'verified'|'unverified'|'cancelled';reason:string|null;problem:Problem|null;keys:PracticeKey[]}
-export type PracticeSnapshot={schema_version:1;job_id:string;start_id:string;seed:number;tier:Tier;requested_count:5|10;verified_count:number;status:'pending'|'ready'|'partial'|'cancelled';reason:string|null;expires_in_ms:number;items:PracticeItem[];source_section_id?:string;source_section_revision?:string}
-export type PracticeStart={count:5|10;tier:Tier;families:Family[];seed:number|null;examples:Example[];confirmed:true;source_section_id?:string}
+export type PracticeSnapshot={schema_version:1;job_id:string;start_id:string;seed:number;tier:Tier;requested_count:5|10;verified_count:number;status:'pending'|'ready'|'partial'|'cancelled';reason:string|null;expires_in_ms:number;items:PracticeItem[];source_section_id?:string;source_section_revision?:string;curriculum_topic_id?:string;curriculum_revision?:string}
+export type PracticeStart={count:5|10;tier:Tier;families:Family[];seed:number|null;examples:Example[];confirmed:true;source_section_id?:string;curriculum_topic_id?:string}
 export type ItemEdit={expression:string}|{parameter_base:number[];parameter_values:number[]}|{system:SystemInput}|{integral:IntegralInput}
 export type ItemAction={kind:'lock';locked:boolean}|{kind:'regenerate'}|({kind:'edit'}&ItemEdit)
 const obj=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)
@@ -30,9 +31,12 @@ const fail=()=>{throw new Error('Private practice response is unavailable or inv
 export function decodePractice(value:unknown):PracticeSnapshot{
   if(!obj(value))return fail()
   const sourceKeys=Object.hasOwn(value,'source_section_id')||Object.hasOwn(value,'source_section_revision')?['source_section_id','source_section_revision']:[]
-  if(!exact(value,['schema_version','job_id','start_id','seed','tier','requested_count','verified_count','status','reason','expires_in_ms','items',...sourceKeys])||value.schema_version!==1||!id(value.job_id)||!id(value.start_id)||!integer(value.seed,0,2**32-1)||!tiers.includes(value.tier as Tier)||value.requested_count!==5&&value.requested_count!==10||!integer(value.verified_count,0,value.requested_count)||!['pending','ready','partial','cancelled'].includes(String(value.status))||!nullable(value.reason,160)||!integer(value.expires_in_ms,0,900_000)||!Array.isArray(value.items)||value.items.length!==value.requested_count||new TextEncoder().encode(JSON.stringify(value)).length>192*1024)return fail()
+  const curriculumKeys=Object.hasOwn(value,'curriculum_topic_id')||Object.hasOwn(value,'curriculum_revision')?['curriculum_topic_id','curriculum_revision']:[]
+  if(!exact(value,['schema_version','job_id','start_id','seed','tier','requested_count','verified_count','status','reason','expires_in_ms','items',...sourceKeys,...curriculumKeys])||value.schema_version!==1||!id(value.job_id)||!id(value.start_id)||!integer(value.seed,0,2**32-1)||!tiers.includes(value.tier as Tier)||value.requested_count!==5&&value.requested_count!==10||!integer(value.verified_count,0,value.requested_count)||!['pending','ready','partial','cancelled'].includes(String(value.status))||!nullable(value.reason,160)||!integer(value.expires_in_ms,0,900_000)||!Array.isArray(value.items)||value.items.length!==value.requested_count||new TextEncoder().encode(JSON.stringify(value)).length>192*1024)return fail()
   const source=sourceKeys.length&&typeof value.source_section_id==='string'?sectionById(value.source_section_id):undefined
   if(sourceKeys.length&&(!source||value.source_section_revision!==practiceSectionRevision||!(source.tiers as readonly string[]).includes(String(value.tier))))return fail()
+  const curriculum=curriculumKeys.length&&typeof value.curriculum_topic_id==='string'?curriculumTopicById(value.curriculum_topic_id):undefined
+  if(curriculumKeys.length&&(!curriculum||!source||value.curriculum_revision!==curriculumRevision||curriculum.family!==source.family||curriculum.tiers[value.tier as Tier]?.section_id!==source.id))return fail()
   const ids=new Set<string>();let count=0
   for(let index=0;index<value.items.length;index++){
     const item:unknown=value.items[index]
@@ -91,7 +95,7 @@ const path=(room:string)=>{
 }
 let accountProbe:Promise<boolean>|null=null,scope='',generation=-1
 export type PracticeMutationReceipt={readonly id:string;readonly item:string;readonly revision:number;readonly wire:string}
-type PracticeHandle={startId:string;jobId:string|null;body:PracticeStart|null;sourceSectionId:string|undefined;deadline:number;mutation:PracticeMutationReceipt|null;latest:Map<string,{revision:number;status:PracticeItem['status']}>|null}
+type PracticeHandle={startId:string;jobId:string|null;body:PracticeStart|null;sourceSectionId:string|undefined;curriculumTopicId:string|undefined;deadline:number;mutation:PracticeMutationReceipt|null;latest:Map<string,{revision:number;status:PracticeItem['status']}>|null}
 const handles=new Map<string,PracticeHandle>()
 const receiptListeners=new Set<()=>void>()
 const notifyPractice=()=>{for(const listener of receiptListeners)listener()}
@@ -99,7 +103,7 @@ export function subscribePracticeReceipt(listener:()=>void):()=>void{receiptList
 /** A late status response from an older revision cannot resurrect an old
  * checked key after another in-flight request has confirmed a new revision. */
 function rememberSnapshot(handle:PracticeHandle,value:PracticeSnapshot){
-  if(value.source_section_id!==handle.sourceSectionId){handle.latest=null;notifyPractice();throw new Error('The reviewed practice section changed. Refresh before publishing.')}
+  if(value.source_section_id!==handle.sourceSectionId||value.curriculum_topic_id!==handle.curriculumTopicId){handle.latest=null;notifyPractice();throw new Error('The reviewed practice section changed. Refresh before publishing.')}
   const previous=handle.latest
   if(previous&&(previous.size!==value.items.length||value.items.some(item=>{
     const old=previous.get(item.item_id)
@@ -131,7 +135,7 @@ export function practiceMutation(room:string):PracticeMutationReceipt|null{
 export function practiceSnapshotCurrent(room:string,value:PracticeSnapshot|null):boolean{
   if(!value||generation!==getSessionGeneration())return false
   const h=handles.get(key(room)),latest=h?.latest
-  return Boolean(h&&h.deadline>Date.now()&&h.jobId===value.job_id&&h.startId===value.start_id&&h.sourceSectionId===value.source_section_id&&(!h.sourceSectionId||value.source_section_revision===practiceSectionRevision)&&!h.mutation&&latest&&latest.size===value.items.length&&value.items.every(item=>{const previous=latest.get(item.item_id);return previous?.revision===item.revision&&previous.status===item.status}))
+  return Boolean(h&&h.deadline>Date.now()&&h.jobId===value.job_id&&h.startId===value.start_id&&h.sourceSectionId===value.source_section_id&&h.curriculumTopicId===value.curriculum_topic_id&&(!h.sourceSectionId||value.source_section_revision===practiceSectionRevision)&&(!h.curriculumTopicId||value.curriculum_revision===curriculumRevision)&&!h.mutation&&latest&&latest.size===value.items.length&&value.items.every(item=>{const previous=latest.get(item.item_id);return previous?.revision===item.revision&&previous.status===item.status}))
 }
 async function send(room:string,body:Record<string,unknown>,t=tab()):Promise<PracticeSnapshot>{
   const started=Date.now()
@@ -140,11 +144,13 @@ async function send(room:string,body:Record<string,unknown>,t=tab()):Promise<Pra
   return {...value,expires_in_ms:Math.max(0,value.expires_in_ms-(Date.now()-started))}
 }
 export async function startPractice(room:string,body:PracticeStart):Promise<PracticeSnapshot>{
+  const curriculum=body.curriculum_topic_id?curriculumTopicById(body.curriculum_topic_id):undefined
+  if(body.curriculum_topic_id&&(!curriculum||body.source_section_id||body.examples.length||body.families.length!==1||body.families[0]!==curriculum.family||!curriculum.tiers[body.tier]))throw new Error('Choose a supported topic and difficulty.')
   const t=tab(),k=key(room);let h=handles.get(k)
   if(h&&h.deadline<=Date.now()){handles.delete(k);h=undefined}
   if(h&&h.jobId)throw new Error('Discard the current private practice set before starting another.')
   if(h&&JSON.stringify(h.body)!==JSON.stringify(body))throw new Error('Retry the same request first, or discard the unconfirmed request.')
-  if(!h){if(handles.size>=4)throw new Error('Too many private sets. Discard an existing one.');h={startId:createPrivateTabScope().slice(0,32),jobId:null,body,sourceSectionId:body.source_section_id,deadline:Date.now()+900_000,mutation:null,latest:null};handles.set(k,h)}
+  if(!h){if(handles.size>=4)throw new Error('Too many private sets. Discard an existing one.');h={startId:createPrivateTabScope().slice(0,32),jobId:null,body,sourceSectionId:curriculum?.tiers[body.tier].section_id??body.source_section_id,curriculumTopicId:body.curriculum_topic_id,deadline:Date.now()+900_000,mutation:null,latest:null};handles.set(k,h)}
   try{
     const value=await send(room,{kind:'start',request_id:h.startId,...body},t)
     if(handles.get(k)!==h||value.start_id!==h.startId)throw new Error('Private request changed.')

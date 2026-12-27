@@ -334,3 +334,72 @@ reviewed sections, 18 source-tier mappings, six verified families and 29
 browseable topics across five branches form the current bounded library.
 General calculus and standalone matrix operations remain reference-only;
 this is not full mathematics coverage. See `assistance-polynomial-integrals.md`.
+
+### Teacher-first pre-indexed library workflow
+
+The normal teacher-facing practice dialog now opens on **By topic** without
+requiring any book/source choice: maths branch → topic → designed difficulty
+→ number (5 or 10) → explicit Generate. The existing selected-equation or ink
+assistant continues to open its explicit reviewed-example workflow by default;
+Advanced options preserves the old mixed-family, typed/selected/saved example,
+optional seed and explicit reviewed-source selection, including confirmation
+and private lifecycle. Switching modes retains reviewed examples but never
+sends them in a topic-only request. Unsupported reference topics visibly
+remain disabled for generation; their bookkeeping is not misrepresented as
+verified maths, and the broader corpus is not complete.
+
+The immutable local curriculum index (`practice_curriculum.json`, 3,549 bytes,
+SHA-256 `a28d09e054e9c431817de01a94e98c0a1eedda26cf1a58bf408c9e460ae82ff2`)
+pre-binds six topic groups in their actual maths branches to 18 compatible
+source section/difficulty generator recipes. Each mapping is checked against
+the exact pinned rights-reviewed section manifest; missing, inconsistent,
+unsupported or altered recipes fail closed. Its frontend mirror is checked
+byte-for-byte. The backend loads and indexes the manifest once per process;
+topic-only lookup is bounded and constant-size, not runtime book reading or
+model retrieval. The server selects the exact approved section itself; topic
+and curriculum revision plus source and source revision are bound to all
+private receipts. The existing worker still validates each original candidate,
+including mathematical equivalence/deduplication, and each regeneration or
+edit gets a fresh verified key. Topic-only mode rejects additional arbitrary
+examples or explicit source override, which are available separately in the
+advanced, reviewed workflow. Teacher provenance is compact and collapsed in
+normal mode and remains in the private teacher PDF; student projection cannot
+receive private source metadata or keys.
+
+Timing: actual local API representative runs (start receipt / complete set):
+5 Easy linear 5.2ms / 2.013s; 10 Challenge derivatives 5.6ms / 3.999s;
+5 Challenge systems 4.7ms / 1.127s; 10 Standard integrals 8.2ms / 3.353s.
+Actual compiled browser 10 Standard integrals, pending receipt 49ms / all keys
+verified 4.856s on first run and 3.844s on final compact visual run. These
+measurements are local synthetic workloads, not an instant generation SLA.
+The UI shows bounded honest progress while independent verification runs.
+
+A preverified answer pool was evaluated but deliberately not added at this
+stage. It would require a finite immutable synthetic-only corpus of original
+variants, per-entry exact source/recipe/engine/proof revision binding, strict
+proof schema and fresh verification, safe per-job deduplication, no user or
+tenant content ever in shared caches, clear invalidation on source or solver
+change and enough actual variation. Current cached index avoids book lookup
+and measured verification is 1–4 seconds. Publishing stored answers or
+trading independent verification for instant appearance is not justified;
+the fresh source-backed generation and per-question proof remain authoritative.
+
+Verification of this exact teacher-first scope: 23/23 index and real topic-only
+role, source-receipt, replay, regeneration and explicit advanced-source tests.
+Whole backend assistance 683 passed, 1 skipped, 2 prior dependency warnings
+(165.24s). Frontend all assistance/toolbar 223/223 in 27 suites, TypeScript
+and scoped oxlint clean; after only shortening mobile copy and omitting a
+redundant mobile badge, focused receipt/selection tests 12/12, TS/lint clean.
+Actual newly compiled curriculum browser 19/19 twice including final 390px
+form screenshot (376px width/scroll width, all dropdowns 314×44px, Generate
+fully visible), keyboard topic and Enter generation, source selection,
+unsupported statistics, source/teacher PDF, student projection, private
+classroom authority and preserved advanced examples; no JS error or outside
+book/model request. Existing advanced workflow browser 62/62; actual toolbar
+17/17, selected ink 6/6, private publication 28/28 and full end-to-end flow
+18/18. Those cover old explicit source review, individual edit/regeneration,
+manual ink and image, same-tab saved review, actual held mutation and lost
+receipt, student PDF key segregation, account sign-out, desktop/mobile controls,
+ordinary graph/answer placement, peer convergence/reload, and normal board
+traffic while generation is pending. No default provider/network/credentials,
+public deployment or source push in this scope.

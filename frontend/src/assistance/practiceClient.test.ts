@@ -7,6 +7,7 @@ import { practiceSectionRevision } from './practiceSections.ts'
 import { practiceReviewLines } from './practiceReview.ts'
 import cases from '../../../backend/tests/fixtures/assistance-v1-contract.json' with { type:'json' }
 import { decodeExactChecked } from './contracts.ts'
+import {curriculumRevision} from './practiceCurriculum.ts'
 const checked=decodeExactChecked(cases.valid_responses.find(c=>c.name.startsWith('exact_checked'))!.value.outcome)
 const formula=checked.reading.expressions[0]
 const snapshot=():PracticeSnapshot=>({schema_version:1,job_id:'private_practice_job_001',start_id:'private_practice_start_1',seed:137,tier:'Easy',requested_count:5,verified_count:1,status:'partial',reason:'Some requested questions could not be checked.',expires_in_ms:5000,items:Array.from({length:5},(_,i)=>({item_id:'private_practice_item_'+i,index:i,family:'quadratic',revision:1,locked:i===0,status:i===0?'verified':'unverified',reason:i===0?null:'exhausted_candidates',problem:i===0?{operation:'solve',mode:'ordinary',expressions:[formula],parameter_base:[],parameter_values:[],wording:'Solve over the reals: '+formula}:null,keys:i===0?[{checked,discriminant:'1'}]:[]}))})
@@ -16,6 +17,11 @@ describe('private teacher practice response and review',()=>{
     const valid={...snapshot(),source_section_id:'dickson-1922-quadratic',source_section_revision:practiceSectionRevision}
     expect(decodePractice(valid)).toEqual(valid)
     for(const invalid of [{...valid,source_section_revision:'old'}, {...valid,source_section_id:'some-url'}, {...valid,source_section_id:'thompson-1914-power'}, {...valid,source_section_revision:undefined}, {...valid,book_content:'untrusted'}])expect(()=>decodePractice(invalid)).toThrow()
+  })
+  it('binds the exact curriculum revision, source and family; rejects forged or unsupported topic receipts',()=>{
+    const valid={...snapshot(),source_section_id:'dickson-1922-quadratic',source_section_revision:practiceSectionRevision,curriculum_topic_id:'quadratic-equations',curriculum_revision:curriculumRevision}
+    expect(decodePractice(valid)).toEqual(valid)
+    for(const bad of [{...valid,curriculum_revision:'old'},{...valid,curriculum_topic_id:'derivatives'},{...valid,curriculum_topic_id:'calculus-series'},{...valid,curriculum_revision:undefined},{...valid,source_section_id:'thompson-1914-power'},{...valid,source_section_revision:undefined}])expect(()=>decodePractice(bad)).toThrow()
   })
   it('requires complete matching real stationary point claims in checked critical practice keys',()=>{
     const expression='x^2-4*x+5',rootId='critical_roots_fixture_1',pointId='critical_point_fixture_1'
@@ -71,6 +77,16 @@ describe('S12 same-tab practice mutation publication authority',()=>{
     expect(practiceSnapshotCurrent(room,job)).toBe(false)
     vi.mocked(apiRequest).mockResolvedValueOnce(job);const refreshed=await resumePractice(room)
     expect(practiceSnapshotCurrent(room,refreshed)).toBe(true)
+    clearStoredAuthToken()
+  })
+  it('automatically expects the exact resolved source and rejects a topic silently dropped after start',async()=>{
+    setStoredAuthToken('synthetic-curriculum-owner');const room='MATH-CURRICULUM-RECEIPT',body={...startBody,curriculum_topic_id:'quadratic-equations'}
+    vi.mocked(apiRequest).mockImplementationOnce(async (_path,options)=>({...ready(JSON.parse(options!.body as string).request_id),source_section_id:'dickson-1922-quadratic',source_section_revision:practiceSectionRevision,curriculum_topic_id:body.curriculum_topic_id,curriculum_revision:curriculumRevision}) as never)
+    const value=await startPractice(room,body);expect(practiceSnapshotCurrent(room,value)).toBe(true)
+    const {curriculum_topic_id:_topic,curriculum_revision:_revision,...dropped}=value
+    vi.mocked(apiRequest).mockResolvedValueOnce(dropped);await expect(resumePractice(room)).rejects.toThrow('reviewed practice section changed');expect(practiceSnapshotCurrent(room,value)).toBe(false)
+    vi.mocked(apiRequest).mockResolvedValueOnce(value);expect(practiceSnapshotCurrent(room,await resumePractice(room))).toBe(true)
+    const calls=vi.mocked(apiRequest).mock.calls.length;await expect(startPractice('MATH-INVALID', {...body,examples:[{operation:'solve',expression:'x=2'}]})).rejects.toThrow('Choose a supported topic');expect(vi.mocked(apiRequest).mock.calls).toHaveLength(calls)
     clearStoredAuthToken()
   })
   it('keeps held/lost mutation identity across read-only reopen and allows only the exact idempotent retry',async()=>{

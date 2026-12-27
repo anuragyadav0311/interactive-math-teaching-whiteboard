@@ -74,7 +74,7 @@ export function referencesFor(topics:readonly CatalogueTopic[]):readonly Referen
   const ids=new Set(topics.flatMap(topic=>topic.referenceIds))
   return referenceBooks.filter(book=>ids.has(book.id))
 }
-/** Fail closed: only the fifteen independently verified family/difficulty pairs can
+/** Fail closed: only the independently verified family/difficulty pairs can
  * configure the real practice request. No arbitrary source or book payload. */
 export function generationPlan(topicId:string):GenerationPlan|null{
   const plan=mathTopics.find(topic=>topic.id===topicId)?.generator
