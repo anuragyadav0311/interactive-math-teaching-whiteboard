@@ -1,3 +1,4 @@
+import {surfaceQuestionLines,surfaceProofLines} from './quadraticSurfacePractice.ts'
 import {seriesQuestionLines,seriesProofLines} from './infiniteSeriesPractice.ts'
 import {areaQuestionLines,areaProofLines} from './areaPractice.ts'
 import {tangentQuestionLines,tangentProofLines} from './tangentPractice.ts'
@@ -29,6 +30,7 @@ function safeFormula(value:string):string {
 /** Reconstruct only the requested skill and verified structured expressions;
  * neither arbitrary prose nor solution strings are read by this function. */
 function questionLines(problem:Problem):readonly string[]{
+  if(problem.operation==='quadratic_surface')return surfaceQuestionLines(problem.surface)
   if(problem.operation==='infinite_series')return seriesQuestionLines(problem.series)
   if(problem.operation==='polynomial_area')return areaQuestionLines(problem.area)
   if(problem.operation==='tangent_lines')return tangentQuestionLines(problem.tangent)
@@ -67,6 +69,7 @@ function keyLines(item:PracticeItem,includeSteps:boolean):readonly string[]{
     if(key.discriminant!==null)lines.push('Discriminant: '+key.discriminant)
     if('system_checked' in key){if(item.problem?.operation!=='solve_system')throw new Error('Invalid structured practice key.');lines.push(...systemProofLines(key.system_checked,includeSteps,item.problem.system));return}
     if('integral_checked' in key){if(item.problem?.operation!=='integrate_polynomial')throw new Error('Invalid structured practice key.');lines.push(...integralProofLines(key.integral_checked,includeSteps,item.problem.integral));return}
+    if('surface_checked' in key){if(item.problem?.operation!=='quadratic_surface')throw new Error('Invalid quadratic-surface practice key.');lines.push(...surfaceProofLines(key.surface_checked,includeSteps,item.problem.surface));return}
     if('series_checked' in key){if(item.problem?.operation!=='infinite_series')throw new Error('Invalid infinite-series practice key.');lines.push(...seriesProofLines(key.series_checked,includeSteps,item.problem.series));return}
     if('area_checked' in key){if(item.problem?.operation!=='polynomial_area')throw new Error('Invalid geometric-area practice key.');lines.push(...areaProofLines(key.area_checked,includeSteps,item.problem.area));return}
     if('tangent_checked' in key){if(item.problem?.operation!=='tangent_lines')throw new Error('Invalid tangent line practice key.');lines.push(...tangentProofLines(key.tangent_checked,includeSteps,item.problem.tangent));return}
@@ -86,10 +89,14 @@ function keyLines(item:PracticeItem,includeSteps:boolean):readonly string[]{
   lines.push('Difficulty is a designed family progression, not human-calibrated.','Teacher review: Similarity ______   Difficulty ______   Comments ______')
   return lines
 }
+/** Keep reviewed source metadata searchable in the native PDF without
+ * rewriting question or solution glyphs. Current sources use Latin labels. */
+const printableSourceLabel=(value:string)=>value.replaceAll('æ','ae').replaceAll('Æ','Ae')
+  .replaceAll('–','-').replaceAll('—','-').replace(/§§\s*/g,'Sections ').replace(/§\s*/g,'Section ')
 export function projectTeacherKey(job:PracticeSnapshot,selectedQuestionSteps:ReadonlySet<number>):TeacherKeyProjection {
   if(!validNumbering(job)||!['ready','partial'].includes(job.status)||!job.verified_count||job.expires_in_ms<=0)throw new Error('No verified practice key is available.')
   const source=job.source_section_id?sectionById(job.source_section_id):undefined
   if(job.source_section_id&&(!source||job.source_section_revision!==practiceSectionRevision))throw new Error('Reviewed source provenance is unavailable.')
-  const attribution=source?['Original questions guided by: '+source.title+' - '+source.author.replaceAll('–','-')+', '+source.edition+'. '+source.section.replace('§','Section ').replaceAll('–','-')+'.', 'Source: '+source.source_url, 'Teacher edits are separately checked. Source rule: '+source.rule]:[]
+  const attribution=source?['Original questions guided by: '+printableSourceLabel(source.title)+' - '+printableSourceLabel(source.author)+', '+printableSourceLabel(source.edition)+'. '+printableSourceLabel(source.section)+'.', 'Source: '+source.source_url, 'Teacher edits are separately checked. Source rule: '+source.rule]:[]
   return {kind:'teacher',summary:`${job.verified_count} of ${job.requested_count} independently checked | ${job.tier} | Seed ${job.seed}`,questions:job.items.map((item,i)=>({number:i+1,questionLines:item.problem?questionLines(item.problem):['No checked question for this slot yet.'],keyLines:[...keyLines(item,selectedQuestionSteps.has(i+1)),...(i===0?attribution:[])]}))}
 }

@@ -21,12 +21,13 @@ from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheo
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
+from app.assistance.quadratic_surfaces import SurfaceTask,parse_surface,surface_tier_suitable
 from app.assistance.infinite_series import SeriesTask,parse_series,series_tier_suitable
 from app.assistance.polynomial_area import AreaTask,parse_area,area_tier_suitable
 from app.assistance.tangent_lines import TangentTask,parse_tangent,tangent_tier_suitable
 from app.assistance.finite_limits import LimitTask,parse_limit,limit_tier_suitable
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -50,6 +51,7 @@ class Candidate:
     tangent: TangentTask|None=None
     area: AreaTask|None=None
     series: SeriesTask|None=None
+    surface: SurfaceTask|None=None
 
 
 def _n(value):
@@ -77,6 +79,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='quadratic-surfaces':return surface_candidate(r,tier,index)
     if family=='infinite-series':return series_candidate(r,tier,index)
     if family=='polynomial-area':return area_candidate(r,tier,index)
     if family=='tangent-lines':return tangent_candidate(r,tier,index)
@@ -263,6 +266,34 @@ def number_candidate(r,tier,index,*,source=False):
         else:m=r.randint(2,97);base=r.randint(-9999,9999);exponent=r.randint(2,10**9)
         raw={'kind':'modular_power','base':base,'exponent':exponent,'modulus':m}
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
+
+
+def surface_candidate(r,tier,index,*,source=False):
+    coeff=tuple(range(-7,-1))+tuple(range(2,8)) if source else (-5,-3,-2,1,2,3,5)
+    nz=lambda:r.choice(coeff)
+    # A mixed term ensures the exercise really distinguishes holding x
+    # constant from holding y constant. Challenge regularly has a horizontal plane.
+    c,lx,ly,xx,xy,yy=r.randint(-12,12),nz(),nz(),nz(),nz(),nz()
+    if tier=='Easy':
+        kind='partial_x';x,y=F(r.randint(-5,5)),F(r.randint(-5,5))
+    else:
+        x=F(2*r.randint(-4,4)+1,2);y=F(r.randint(-8,8),r.choice((1,2,3)))
+        kind='gradient' if tier=='Standard' else 'plane'
+        if kind=='plane' and index%3==0:
+            lx=-2*xx*x-xy*y
+            ly=-xy*x-2*yy*y
+    task=parse_surface({'kind':kind,'coefficients':list(map(str,(c,lx,ly,xx,xy,yy))),'at':[str(x),str(y)]})
+    return Candidate('quadratic_surface',(),mode='surface',surface=task)
+
+
+def _surface_formula(c):
+    terms=[]
+    for value,symbol in zip(c,('','x','y','x^2','x*y','y^2'),strict=True):
+        if not value:continue
+        magnitude=abs(value)
+        terms.append(('-' if value<0 else '+' if terms else '')+
+                     (symbol if symbol and magnitude==1 else str(magnitude)+('*'+symbol if symbol else '')))
+    return ''.join(terms) or '0'
 
 
 def series_candidate(r,tier,index,*,source=False):
@@ -470,6 +501,12 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='quadratic_surface':
+        if item.surface is None or item.mode!='surface' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
+        task=parse_surface(item.surface.wire());c=task.coefficients
+        signature=(c[1],c[3],c[4]) if task.kind=='partial_x' else c[1:] if task.kind=='gradient' else c
+        return (('quadratic_surface',task.kind,task.at,signature),)
+    if item.surface is not None:raise FamilyError('unsupported_family')
     if item.operation=='infinite_series':
         if item.series is None or item.mode!='series' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
         task=parse_series(item.series.wire())
@@ -551,6 +588,10 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='quadratic-surfaces':
+            if item.operation!='quadratic_surface' or item.mode!='surface' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series)) or not isinstance(item.surface,SurfaceTask):return False
+            return surface_tier_suitable(item.surface,tier)
+        if item.surface is not None:return False
         if family=='infinite-series':
             if item.operation!='infinite_series' or item.mode!='series' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area)) or not isinstance(item.series,SeriesTask):return False
             return series_tier_suitable(item.series,tier)
@@ -655,6 +696,12 @@ def eligible(item,family,tier):
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='quadratic_surface' and item.surface:
+        t=item.surface
+        action={'partial_x':'find the partial derivative with respect to x, holding y constant.',
+                'gradient':'find the gradient in (x, y) component order.',
+                'plane':'find the tangent plane to z=f(x,y).'}[t.kind]
+        return f'For f(x,y)={_surface_formula(t.coefficients)} at (x,y)=({t.at[0]}, {t.at[1]}), '+action
     if item.operation=='infinite_series' and item.series:
         t=item.series
         if t.kind=='p_series':return f'Does the infinite series of 1/n^({t.parameter}) from n=1 converge? Classify and justify; no sum is requested.'

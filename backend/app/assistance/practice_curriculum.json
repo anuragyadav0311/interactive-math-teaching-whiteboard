@@ -300,6 +300,26 @@
           "skill": "Classify the p-series with a rational exponent; distinguish the harmonic and term-test cases"
         }
       }
+    },
+    {
+      "id": "quadratic-surface-calculus",
+      "branch": "calculus",
+      "title": "Partial derivatives, gradients and tangent planes",
+      "family": "quadratic-surfaces",
+      "tiers": {
+        "Easy": {
+          "section_id": "love-1911-surface-partials",
+          "skill": "Evaluate the x partial of a mixed quadratic while holding y constant"
+        },
+        "Standard": {
+          "section_id": "love-1911-surface-partials",
+          "skill": "Evaluate the two-component gradient at an exact fractional point"
+        },
+        "Challenge": {
+          "section_id": "love-1911-surface-partials",
+          "skill": "Find the tangent plane at an exact point, including a horizontal plane"
+        }
+      }
     }
   ]
 }

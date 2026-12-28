@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_surface":
+            if set(payload)!={"action","surface"}:return 2
+            from app.assistance.quadratic_surfaces import parse_surface,solve_surface,SurfaceError
+            try:
+                result={"status":"checked","checked":solve_surface(parse_surface(payload["surface"]))}
+            except SurfaceError:
+                result={"status":"unsupported","reason":"unsupported_quadratic_surfaces"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         if type(payload) is dict and payload.get("action")=="check_series":
             if set(payload)!={"action","series"}:return 2
             from app.assistance.infinite_series import parse_series,solve_series,SeriesError

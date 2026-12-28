@@ -299,8 +299,28 @@ export const curriculumTopics=[
         "skill": "Classify the p-series with a rational exponent; distinguish the harmonic and term-test cases"
       }
     }
+  },
+  {
+    "id": "quadratic-surface-calculus",
+    "branch": "calculus",
+    "title": "Partial derivatives, gradients and tangent planes",
+    "family": "quadratic-surfaces",
+    "tiers": {
+      "Easy": {
+        "section_id": "love-1911-surface-partials",
+        "skill": "Evaluate the x partial of a mixed quadratic while holding y constant"
+      },
+      "Standard": {
+        "section_id": "love-1911-surface-partials",
+        "skill": "Evaluate the two-component gradient at an exact fractional point"
+      },
+      "Challenge": {
+        "section_id": "love-1911-surface-partials",
+        "skill": "Find the tangent plane at an exact point, including a horizontal plane"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="8c81c893356b8948df3b34b5efb902c3fae68970872f9da80176771c00593bd4"
+export const curriculumRevision="d45e5a627f6a4137b0981c348a159ebbb6534aa1609bf9a9614188b7e543f0c3"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

@@ -20,6 +20,7 @@ from app.assistance.polynomial_integrals import parse_integral, verify_integral_
 from app.assistance.finite_math import parse_task, verify_finite_result, FiniteMathError, COUNT_KINDS, PROBABILITY_KINDS
 from app.assistance.number_theory import parse_number_task,verify_number_result,NumberTheoryError
 from app.assistance.descriptive_stats import parse_stats,verify_stats_result,StatsError
+from app.assistance.quadratic_surfaces import parse_surface,verify_surface_result
 from app.assistance.infinite_series import parse_series,verify_series_result
 from app.assistance.polynomial_area import parse_area,verify_area_result
 from app.assistance.tangent_lines import parse_tangent,verify_tangent_result
@@ -41,7 +42,7 @@ MAX_ACTIVE=2
 MAX_ACTIONS=64
 MAX_PUBLIC_BYTES=192*1024
 MAX_ITEM_BYTES=16*1024
-Family=Literal['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series']
+Family=Literal['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces']
 Tier=Literal['Easy','Standard','Challenge']
 SmallInt=Annotated[int,Field(ge=-512,le=512)]
 Seed=Annotated[int,Field(ge=0,le=2**32-1)]
@@ -181,6 +182,15 @@ class SequenceInput(StrictModel):
         parse_sequence(self.model_dump())
         return self
 
+class SurfaceInput(StrictModel):
+    kind:Literal['partial_x','gradient','plane']
+    coefficients:Annotated[list[RationalLiteral],Field(min_length=6,max_length=6)]
+    at:Annotated[list[RationalLiteral],Field(min_length=2,max_length=2)]
+    @model_validator(mode='after')
+    def _surface(self):
+        parse_surface(self.model_dump())
+        return self
+
 class SeriesInputBase(StrictModel):
     @model_validator(mode='after')
     def _series(self):
@@ -256,9 +266,10 @@ class Edit(ItemAction):
     tangent:TangentInput|None=None
     area:AreaInput|None=None
     series:SeriesInput|None=None
+    surface:SurfaceInput|None=None
     @model_validator(mode='after')
     def _edit(self):
-        if sum(v is not None for v in (self.expression,self.parameter_base,self.system,self.integral,self.finite,self.number,self.stats,self.sequence,self.limit,self.tangent,self.area,self.series))!=1 or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
+        if sum(v is not None for v in (self.expression,self.parameter_base,self.system,self.integral,self.finite,self.number,self.stats,self.sequence,self.limit,self.tangent,self.area,self.series,self.surface))!=1 or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
         return self
 
 ADAPTER=TypeAdapter(Annotated[Start|Status|Lock|Regenerate|Edit,Field(discriminator='kind')])
@@ -273,7 +284,7 @@ def enabled():
 
 
 def _invalid():
-    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or a structured system or polynomial integral or elementary finite math, number theory, descriptive statistics, finite sequence or finite-point limit or tangent-line or geometric-area or infinite-series edit. Remove incompatible samples.')
+    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or a structured system or polynomial integral or elementary finite math, number theory, descriptive statistics, finite sequence or finite-point limit or tangent-line or geometric-area or infinite-series or quadratic-surface edit. Remove incompatible samples.')
 
 
 def _example_signatures(request):
@@ -318,6 +329,7 @@ class Item:
         if problem is not None and problem.tangent is not None:view['tangent']=problem.tangent.wire()
         if problem is not None and problem.area is not None:view['area']=problem.area.wire()
         if problem is not None and problem.series is not None:view['series']=problem.series.wire()
+        if problem is not None and problem.surface is not None:view['surface']=problem.surface.wire()
         return {'item_id':self.id,'index':self.index,'family':self.family,'revision':self.revision,'locked':self.locked,
                 'status':self.status,'reason':self.reason,'problem':view,'keys':self.keys if self.status=='verified' else []}
 
@@ -348,6 +360,10 @@ class Job:
 
 
 def _edited(item,request):
+    if request.surface is not None:
+        if item.family!='quadratic-surfaces':raise _invalid()
+        return Candidate('quadratic_surface',(),mode='surface',surface=parse_surface(request.surface.model_dump()))
+    if item.family=='quadratic-surfaces':raise _invalid()
     if request.series is not None:
         if item.family!='infinite-series':raise _invalid()
         return Candidate('infinite_series',(),mode='series',series=parse_series(request.series.model_dump()))
@@ -529,6 +545,8 @@ class PracticeStore:
             field,problem,verify='stats',proposed.stats,verify_stats_result
         elif proposed.sequence is not None:
             field,problem,verify='sequence',proposed.sequence,verify_sequence_result
+        elif proposed.surface is not None:
+            field,problem,verify='surface',proposed.surface,verify_surface_result
         elif proposed.series is not None:
             field,problem,verify='series',proposed.series,verify_series_result
         elif proposed.area is not None:
@@ -573,7 +591,7 @@ class PracticeStore:
                     sig,expected=prepared
                     if len(set(sig))!=len(sig) or set(sig)&used:reason='duplicate_or_source_copy';continue
                     keys=[]
-                    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None or proposed.limit is not None or proposed.tangent is not None or proposed.area is not None or proposed.series is not None:
+                    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None or proposed.limit is not None or proposed.tangent is not None or proposed.area is not None or proposed.series is not None or proposed.surface is not None:
                         if not await authorize() or not self.active(job):self._retire(job);return
                         key=await self._check_structured(job,proposed,executor,deadline)
                         if not await authorize() or not self.active(job):self._retire(job);return
@@ -612,7 +630,7 @@ def _eligible_signature(proposed,family,tier):
     # Bounded lossless parser/rational normalization only, off the API loop.
     if not eligible(proposed,family,tier):return None
     signatures=fingerprint(proposed)
-    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None or proposed.limit is not None or proposed.tangent is not None or proposed.area is not None or proposed.series is not None:return signatures,()
+    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None or proposed.limit is not None or proposed.tangent is not None or proposed.area is not None or proposed.series is not None or proposed.surface is not None:return signatures,()
     # Compute the independent expected fact from the exact unscaled original
     # polynomial here, not as a second parse on the asyncio request loop.
     def expectation(expression):

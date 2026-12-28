@@ -697,3 +697,47 @@ cases compared with independent arithmetic or SymPy improper-integral
 limits; 39/39 focused web tests; TypeScript and scoped lint clean; 21/21
 compiled Chrome checks with real separate teacher/student PDFs; curator
 30 checked originals and four byte-identical review-only outputs.
+
+## Calculus A5: quadratic surfaces
+
+Choose **Calculus → Partial derivatives, gradients and tangent planes**.
+Easy evaluates the x partial for an integer mixed quadratic at an integer
+point while holding y fixed. Standard evaluates both components of its
+gradient at a fractional point. Challenge finds a tangent plane at a
+fractional point, including horizontal planes where the gradient vanishes.
+No automatic graph insertion or external model is needed.
+
+Historical source: [A. E. H. Love, Infinitesimal Calculus,
+Encyclopædia Britannica, historical eleventh edition (1911), §§ 39–44](https://www.gutenberg.org/files/40009/40009-h/40009-h.htm)
+and [Gutenberg public-domain-USA catalogue](https://www.gutenberg.org/ebooks/40009).
+Five words of concept provenance only; first-party fixed polynomial
+coefficient and point recipes supply each exercise. The catalogue count
+now totals 16 exact families, 48 difficulty mappings and 20 reviewed
+sections. General vector fields, multiple integrals and higher
+derivatives remain reference only.
+
+The worker uses the partial power rule. With the other coordinate held
+fixed, exact centered differences independently identify each partial for
+a quadratic. The API uses those and incidence to certify the plane; the
+browser recomputes with exact rational BigInt operations. Private teacher
+PDFs keep historical citations searchable through familiar Latin
+ligature/section spellings, without changing displayed maths glyphs.
+Student PDFs receive only reconstituted question lines.
+
+Verification: 685/685 affected backend regressions, including 240
+independent SymPy derivative/plane comparisons and 72 horizontal-plane
+samples. Full web suite: 2,283/2,283 (125 files), TypeScript and scoped
+lint clean. Compiled Mac Chrome 21/21 including access boundaries,
+responsive exact edits and real teacher/student PDF checks. Offline
+curator verified 30 originals and reproduced all four pinned bytes.
+
+### Initial calculus increment boundary
+
+Locally verified A1–A5 now cover finite limits and continuity; tangents
+and normals alongside established differentiation and critical points;
+geometric area including crossings plus existing signed integration;
+bounded geometric/p-series convergence; and exact quadratic-surface
+partials, gradients and tangent planes. This is a useful initial
+syllabus, not all calculus. The next approval sequence is the broader
+B algebra/trigonometry tranche. Existing weighted or general AI/OCR
+acceptance, deployment and physical Windows testing are distinct gates.

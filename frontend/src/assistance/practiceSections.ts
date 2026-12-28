@@ -405,8 +405,30 @@ export const practiceSections=[
     ],
     "recipe": "infinite_p_series",
     "content_sha256": "a89f9f016b4dde49d28e887aefb796ef039e468297753932a8ad211e8a2bf6f2"
+  },
+  {
+    "id": "love-1911-surface-partials",
+    "title": "Infinitesimal Calculus, Encyclopædia Britannica",
+    "author": "A. E. H. Love (1863–1940)",
+    "edition": "Encyclopædia Britannica, historical 11th edition (1911)",
+    "section": "Differential Calculus, §§ 39–44, pp. 546–547",
+    "source_url": "https://www.gutenberg.org/files/40009/40009-h/40009-h.htm",
+    "rights_url": "https://www.gutenberg.org/ebooks/40009",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "we regard y as constant",
+    "rule": "At (a,b), compute x and y partials holding the other variable fixed; tangent plane z=f(a,b)+fx(a,b)*(x-a)+fy(a,b)*(y-b)",
+    "concept": "Partial differentiation with the other coordinate held constant and the tangent plane",
+    "family": "quadratic-surfaces",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "quadratic_surface_partials",
+    "content_sha256": "89d90fdd42ff60506e8b9fb26d8414369a9039ae3233e8a7da0aab2b2f9b98a0"
   }
 ] as const
-export const practiceSectionRevision="1d0886f7a4acfcae61422f7f80af25410125cc87b7072cb2e5f9ac3d0d51be09"
+export const practiceSectionRevision="74866f000caec34564ffd6eb3955356500383bbfb890cfea23e60a44df7b6770"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)
