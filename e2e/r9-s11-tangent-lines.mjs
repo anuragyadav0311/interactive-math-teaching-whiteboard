@@ -61,7 +61,7 @@ try{
     await picker(p).getByLabel('1. Maths branch').selectOption('calculus')
     if(tier==='Easy'){
       await picker(p).getByLabel('2. Topic').selectOption('calculus-series')
-      check('unsupported infinite series remains unavailable',await button(picker(p),'Generate private questions').isDisabled())
+      check('unsupported advanced series remains unavailable',await button(picker(p),'Generate private questions').isDisabled())
     }
     await picker(p).getByLabel('2. Topic').selectOption(topic)
     await picker(p).getByLabel('3. Difficulty').selectOption(tier)

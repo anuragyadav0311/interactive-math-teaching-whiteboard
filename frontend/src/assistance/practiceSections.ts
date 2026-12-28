@@ -364,8 +364,49 @@ export const practiceSections=[
     ],
     "recipe": "polynomial_geometric_area",
     "content_sha256": "541becbf76afc5153a654fb9fd17e0026ee46a062dc250c0100231535d21c526"
+  },
+  {
+    "id": "hardy-1921-geometric-series",
+    "title": "A Course of Pure Mathematics",
+    "author": "G. H. Hardy (1877–1947)",
+    "edition": "Cambridge University Press, historical third edition (1921)",
+    "section": "Chapter IV, § 88, pp. 188–189",
+    "source_url": "https://www.gutenberg.org/files/38769/38769-pdf.pdf#page=204",
+    "rights_url": "https://www.gutenberg.org/ebooks/38769",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "is convergent if and only if",
+    "rule": "For a!=0, sum of a*r^n for n>=0 is a/(1-r) if abs(r)<1 and otherwise diverges",
+    "concept": "Finite geometric partial sum and the exact real infinite-series boundary",
+    "family": "infinite-series",
+    "tiers": [
+      "Easy",
+      "Standard"
+    ],
+    "recipe": "infinite_geometric",
+    "content_sha256": "151f27c81cd941033b732056853da63e9cb412a0aa911cdf8b8dd0a01a86496f"
+  },
+  {
+    "id": "hardy-1921-p-series",
+    "title": "A Course of Pure Mathematics",
+    "author": "G. H. Hardy (1877–1947)",
+    "edition": "Cambridge University Press, historical third edition (1921)",
+    "section": "Chapter VIII, §§ 174–175, pp. 393–396",
+    "source_url": "https://www.gutenberg.org/files/38769/38769-pdf.pdf#page=411",
+    "rights_url": "https://www.gutenberg.org/ebooks/38769",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "where s is any rational number",
+    "rule": "For sum of 1/n^p starting at n=1, convergence iff p>1 by the integral and term tests",
+    "concept": "Rational exponent and the p-series convergence boundary",
+    "family": "infinite-series",
+    "tiers": [
+      "Challenge"
+    ],
+    "recipe": "infinite_p_series",
+    "content_sha256": "a89f9f016b4dde49d28e887aefb796ef039e468297753932a8ad211e8a2bf6f2"
   }
 ] as const
-export const practiceSectionRevision="bed40abbf5959b43ce2f2cb5111efff759c30b36b82588cc944f5eac9c68b897"
+export const practiceSectionRevision="1d0886f7a4acfcae61422f7f80af25410125cc87b7072cb2e5f9ac3d0d51be09"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

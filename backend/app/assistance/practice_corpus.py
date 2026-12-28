@@ -16,18 +16,20 @@ from types import MappingProxyType
 from math import isqrt
 from fractions import Fraction as F
 
-from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate, sequence_candidate, limit_candidate, tangent_candidate, area_candidate
+from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate, sequence_candidate, limit_candidate, tangent_candidate, area_candidate, series_candidate
 
 # Pin the entire reviewed manifest, not just user-asserted license fields.
-REVISION = "bed40abbf5959b43ce2f2cb5111efff759c30b36b82588cc944f5eac9c68b897"
-MAX_CORPUS_BYTES = 17 * 1024
-MAX_SECTIONS = 17
+REVISION = "1d0886f7a4acfcae61422f7f80af25410125cc87b7072cb2e5f9ac3d0d51be09"
+MAX_CORPUS_BYTES = 19 * 1024
+MAX_SECTIONS = 19
 FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
 # One exact additional historical primary scan and independent open catalogue
 # entry; no broad non-Gutenberg domain allowance or runtime fetching.
 EXTERNAL_SOURCE = ('yule-1911-descriptive-statistics', 'https://books.google.com/books?id=hwwYAAAAMAAJ',
                    'https://ndl.iitkgp.ac.in/ch_document/internet_archive/ia_books/anintroductiont01yulegoog')
 RECIPES = {
+    'infinite_geometric': ('infinite-series', ('Easy','Standard'), "For a!=0, sum of a*r^n for n>=0 is a/(1-r) if abs(r)<1 and otherwise diverges"),
+    'infinite_p_series': ('infinite-series', ('Challenge',), "For sum of 1/n^p starting at n=1, convergence iff p>1 by the integral and term tests"),
     'polynomial_geometric_area': ('polynomial-area', ('Easy','Standard','Challenge'), "Split [a,b] at interior roots of f-g; total area = sum over strips of abs(integral of f-g)"),
     'polynomial_tangent_normal': ('tangent-lines', ('Easy','Standard','Challenge'), "m=f'(a); tangent y-f(a)=m*(x-a); normal y-f(a)=(-1/m)*(x-a) if m!=0 else x=a"),
     'finite_point_limits': ('finite-limits', ('Easy','Standard','Challenge'), 'lim polynomial=P(a); cancel a verified x-a factor away from a; continuity iff left=right=f(a)'),
@@ -186,6 +188,8 @@ def _candidate_for_recipe(section, tier, seed, index, revision, attempt):
         return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
     if section.recipe in ('finite_counting','finite_probability'):
         return finite_candidate(r,tier,index,section.family,source=True)
+    if section.recipe in ('infinite_geometric','infinite_p_series'):
+        return series_candidate(r,tier,index,source=True)
     if section.recipe == 'polynomial_geometric_area':
         return area_candidate(r,tier,index,source=True)
     if section.recipe == 'polynomial_tangent_normal':

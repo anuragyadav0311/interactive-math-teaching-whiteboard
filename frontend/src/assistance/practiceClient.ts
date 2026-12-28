@@ -9,11 +9,12 @@ import { decodeIntegralInput,decodeIntegralProof,integralTierSuitable,type Integ
 import {decodeFiniteInput,decodeFiniteProof,finiteTierSuitable,type FiniteInput,type FiniteProof} from './finiteMathPractice.ts'
 import {decodeNumberInput,decodeNumberProof,numberTierSuitable,type NumberInput,type NumberProof} from './numberTheoryPractice.ts'
 import {decodeStatsInput,decodeStatsProof,statsTierSuitable,type StatsInput,type StatsProof} from './descriptiveStatsPractice.ts'
+import {decodeSeriesInput,decodeSeriesProof,seriesTierSuitable,type SeriesInput,type SeriesProof} from './infiniteSeriesPractice.ts'
 import {decodeAreaInput,decodeAreaProof,areaTierSuitable,type AreaInput,type AreaProof} from './areaPractice.ts'
 import {decodeTangentInput,decodeTangentProof,tangentTierSuitable,type TangentInput,type TangentProof} from './tangentPractice.ts'
 import {decodeLimitInput,decodeLimitProof,limitTierSuitable,type LimitInput,type LimitProof} from './finiteLimitPractice.ts'
 import {decodeSequenceInput,decodeSequenceProof,sequenceTierSuitable,type SequenceInput,type SequenceProof} from './finiteSequencePractice.ts'
-export const families=['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area'] as const
+export const families=['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series'] as const
 export const tiers=['Easy','Standard','Challenge'] as const
 export type Family=typeof families[number]
 export type Tier=typeof tiers[number]
@@ -25,15 +26,16 @@ export type FiniteProblem={operation:'finite_math';expressions:[];mode:'finite';
 export type NumberProblem={operation:'number_theory';expressions:[];mode:'number';parameter_base:[];parameter_values:[];wording:string;number:NumberInput}
 export type StatsProblem={operation:'descriptive_stats';expressions:[];mode:'stats';parameter_base:[];parameter_values:[];wording:string;stats:StatsInput}
 export type SequenceProblem={operation:'finite_sequence';expressions:[];mode:'sequence';parameter_base:[];parameter_values:[];wording:string;sequence:SequenceInput}
+export type SeriesProblem={operation:'infinite_series';expressions:[];mode:'series';parameter_base:[];parameter_values:[];wording:string;series:SeriesInput}
 export type AreaProblem={operation:'polynomial_area';expressions:[];mode:'area';parameter_base:[];parameter_values:[];wording:string;area:AreaInput}
 export type TangentProblem={operation:'tangent_lines';expressions:[];mode:'tangent';parameter_base:[];parameter_values:[];wording:string;tangent:TangentInput}
 export type LimitProblem={operation:'finite_limit';expressions:[];mode:'limit';parameter_base:[];parameter_values:[];wording:string;limit:LimitInput}
-export type Problem=ScalarProblem|SystemProblem|IntegralProblem|FiniteProblem|NumberProblem|StatsProblem|SequenceProblem|LimitProblem|TangentProblem|AreaProblem
-export type PracticeKey={checked:ExactChecked;discriminant:string|null}|{system_checked:SystemProof;discriminant:null}|{integral_checked:IntegralProof;discriminant:null}|{finite_checked:FiniteProof;discriminant:null}|{number_checked:NumberProof;discriminant:null}|{stats_checked:StatsProof;discriminant:null}|{sequence_checked:SequenceProof;discriminant:null}|{limit_checked:LimitProof;discriminant:null}|{tangent_checked:TangentProof;discriminant:null}|{area_checked:AreaProof;discriminant:null}
+export type Problem=ScalarProblem|SystemProblem|IntegralProblem|FiniteProblem|NumberProblem|StatsProblem|SequenceProblem|LimitProblem|TangentProblem|AreaProblem|SeriesProblem
+export type PracticeKey={checked:ExactChecked;discriminant:string|null}|{system_checked:SystemProof;discriminant:null}|{integral_checked:IntegralProof;discriminant:null}|{finite_checked:FiniteProof;discriminant:null}|{number_checked:NumberProof;discriminant:null}|{stats_checked:StatsProof;discriminant:null}|{sequence_checked:SequenceProof;discriminant:null}|{limit_checked:LimitProof;discriminant:null}|{tangent_checked:TangentProof;discriminant:null}|{area_checked:AreaProof;discriminant:null}|{series_checked:SeriesProof;discriminant:null}
 export type PracticeItem={item_id:string;index:number;family:Family;revision:number;locked:boolean;status:'pending'|'verified'|'unverified'|'cancelled';reason:string|null;problem:Problem|null;keys:PracticeKey[]}
 export type PracticeSnapshot={schema_version:1;job_id:string;start_id:string;seed:number;tier:Tier;requested_count:5|10;verified_count:number;status:'pending'|'ready'|'partial'|'cancelled';reason:string|null;expires_in_ms:number;items:PracticeItem[];source_section_id?:string;source_section_revision?:string;curriculum_topic_id?:string;curriculum_revision?:string}
 export type PracticeStart={count:5|10;tier:Tier;families:Family[];seed:number|null;examples:Example[];confirmed:true;source_section_id?:string;curriculum_topic_id?:string}
-export type ItemEdit={expression:string}|{parameter_base:number[];parameter_values:number[]}|{system:SystemInput}|{integral:IntegralInput}|{finite:FiniteInput}|{number:NumberInput}|{stats:StatsInput}|{sequence:SequenceInput}|{limit:LimitInput}|{tangent:TangentInput}|{area:AreaInput}
+export type ItemEdit={expression:string}|{parameter_base:number[];parameter_values:number[]}|{system:SystemInput}|{integral:IntegralInput}|{finite:FiniteInput}|{number:NumberInput}|{stats:StatsInput}|{sequence:SequenceInput}|{limit:LimitInput}|{tangent:TangentInput}|{area:AreaInput}|{series:SeriesInput}
 export type ItemAction={kind:'lock';locked:boolean}|{kind:'regenerate'}|({kind:'edit'}&ItemEdit)
 const obj=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)
 const id=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{16,64}$/.test(v)
@@ -60,7 +62,15 @@ export function decodePractice(value:unknown):PracticeSnapshot{
     if(item.problem!==null){
       const p=item.problem
       if(!obj(p))return fail()
-      if(item.family==='polynomial-area'){
+      if(item.family==='infinite-series'){
+        if(!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording','series'])||p.operation!=='infinite_series'||p.mode!=='series'||!Array.isArray(p.expressions)||p.expressions.length||!Array.isArray(p.parameter_base)||p.parameter_base.length||!Array.isArray(p.parameter_values)||p.parameter_values.length||!string(p.wording,3000))return fail()
+        const series=decodeSeriesInput(p.series)
+        if(item.status==='verified'){
+          const key:unknown=item.keys[0]
+          if(item.keys.length!==1||!obj(key)||!exact(key,['series_checked','discriminant'])||key.discriminant!==null||!seriesTierSuitable(series,value.tier as Tier))return fail()
+          decodeSeriesProof(key.series_checked,series);count++
+        }
+      }else if(item.family==='polynomial-area'){
         if(!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording','area'])||p.operation!=='polynomial_area'||p.mode!=='area'||!Array.isArray(p.expressions)||p.expressions.length||!Array.isArray(p.parameter_base)||p.parameter_base.length||!Array.isArray(p.parameter_values)||p.parameter_values.length||!string(p.wording,3000))return fail()
         const area=decodeAreaInput(p.area)
         if(item.status==='verified'){

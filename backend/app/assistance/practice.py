@@ -21,11 +21,12 @@ from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheo
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
+from app.assistance.infinite_series import SeriesTask,parse_series,series_tier_suitable
 from app.assistance.polynomial_area import AreaTask,parse_area,area_tier_suitable
 from app.assistance.tangent_lines import TangentTask,parse_tangent,tangent_tier_suitable
 from app.assistance.finite_limits import LimitTask,parse_limit,limit_tier_suitable
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -48,6 +49,7 @@ class Candidate:
     limit: LimitTask|None=None
     tangent: TangentTask|None=None
     area: AreaTask|None=None
+    series: SeriesTask|None=None
 
 
 def _n(value):
@@ -75,6 +77,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='infinite-series':return series_candidate(r,tier,index)
     if family=='polynomial-area':return area_candidate(r,tier,index)
     if family=='tangent-lines':return tangent_candidate(r,tier,index)
     if family=='finite-limits':return limit_candidate(r,tier,index)
@@ -262,6 +265,29 @@ def number_candidate(r,tier,index,*,source=False):
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
 
 
+def series_candidate(r,tier,index,*,source=False):
+    # Original rational examples. Challenge's exponent pools are disjoint
+    # and partition five skills: p=1 has a single canonical exercise.
+    sources=(range(19,46) if source else range(2,30))
+    if tier=='Easy':
+        den=r.choice((3,5,7,11,13,17,19))
+        ratio=F(0) if index%7==0 else F(r.randint(1,den-1),den)
+        raw={'kind':'positive_geometric','ratio':str(ratio),'first':str(r.choice(sources))}
+    elif tier=='Standard':
+        den=r.choice((3,5,7,11,13,17))
+        ratio=(F(-r.randint(1,den-1),den),F(1),F(-1),
+               F(1)+F(r.randint(1,17),den),-F(1)-F(r.randint(1,17),den),
+               F(r.randint(1,den-1),den))[index%6]
+        raw={'kind':'signed_geometric','ratio':str(ratio),'first':str(F(r.choice(sources),r.choice((1,2,3)))*r.choice((-1,1)))}
+    else:
+        den=r.choice((5,7,11,13,17,19,23,29))
+        mode=(0,1,2,3,4,1,3,0,1,4)[index]
+        power=(F(1)+F(r.randint(1,den-1),den),F(r.randint(1,den-1),den),F(1),
+               -F(r.randint(1,35),den),F(0) if index==4 else F(r.randint(2,9)))[mode]
+        raw={'kind':'p_series','power':str(power)}
+    return Candidate('infinite_series',(),mode='series',series=parse_series(raw))
+
+
 def area_candidate(r,tier,index,*,source=False):
     # Geometry is constructed from compact signed rectangles/strips; the
     # generated task exposes only expanded curves and bounds, not the roots.
@@ -444,6 +470,11 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='infinite_series':
+        if item.series is None or item.mode!='series' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
+        task=parse_series(item.series.wire())
+        return (('infinite_series',task.kind,task.parameter,task.first),)
+    if item.series is not None:raise FamilyError('unsupported_family')
     if item.operation=='polynomial_area':
         if item.area is None or item.mode!='area' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
         task=parse_area(item.area.wire());diff=task.difference
@@ -520,6 +551,10 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='infinite-series':
+            if item.operation!='infinite_series' or item.mode!='series' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area)) or not isinstance(item.series,SeriesTask):return False
+            return series_tier_suitable(item.series,tier)
+        if item.series is not None:return False
         if family=='polynomial-area':
             if item.operation!='polynomial_area' or item.mode!='area' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent)) or not isinstance(item.area,AreaTask):return False
             return area_tier_suitable(item.area,tier)
@@ -620,6 +655,10 @@ def eligible(item,family,tier):
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='infinite_series' and item.series:
+        t=item.series
+        if t.kind=='p_series':return f'Does the infinite series of 1/n^({t.parameter}) from n=1 converge? Classify and justify; no sum is requested.'
+        return f'An infinite geometric series starts at {t.first} with common ratio {t.parameter}. Decide convergence and find its exact sum if convergent.'
     if item.operation=='polynomial_area' and item.area:
         t=item.area
         return f'Find the total geometric area between f(x)={_poly(t.first)} and g(x)={_poly(t.second)} on [{t.bounds[0]}, {t.bounds[1]}].'

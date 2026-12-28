@@ -279,8 +279,28 @@ export const curriculumTopics=[
         "skill": "Split into three strips at two exact intersections of polynomial curves"
       }
     }
+  },
+  {
+    "id": "geometric-and-p-series",
+    "branch": "calculus",
+    "title": "Geometric and p-series convergence",
+    "family": "infinite-series",
+    "tiers": {
+      "Easy": {
+        "section_id": "hardy-1921-geometric-series",
+        "skill": "Exact sum of an infinite geometric series with a nonnegative ratio below one"
+      },
+      "Standard": {
+        "section_id": "hardy-1921-geometric-series",
+        "skill": "Classify signed real ratios including the oscillation and growth boundaries; sum when convergent"
+      },
+      "Challenge": {
+        "section_id": "hardy-1921-p-series",
+        "skill": "Classify the p-series with a rational exponent; distinguish the harmonic and term-test cases"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="86bae0920d21dbc53f2370347ccc06c5c975b18a9b315827be929f63a97be23e"
+export const curriculumRevision="8c81c893356b8948df3b34b5efb902c3fae68970872f9da80176771c00593bd4"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

@@ -664,3 +664,36 @@ SymPy area calculations and 350 bounded Challenge cases;
 21/21 actual compiled Chrome checks with private teacher/student PDFs;
 30 independent curator questions and exact four-output mirror agreement.
 No provider, public deployment or GitHub push from this tranche.
+
+## Calculus A4: geometric and p-series convergence
+
+Choose **Calculus → Geometric and p-series convergence**. Easy uses a
+nonnegative ratio below one and an exact geometric sum. Standard includes
+signed ratios, unit-magnitude cases, and growing/alternating terms. It
+asks for the sum only when the series converges. Challenge classifies
+rational-exponent p-series, including the harmonic and nondecaying cases,
+without promising a generic exact p-series sum.
+
+Sources: [Hardy, *A Course of Pure Mathematics*, 1921 third edition,
+§ 88](https://www.gutenberg.org/files/38769/38769-pdf.pdf#page=204) and
+[§§ 174–175](https://www.gutenberg.org/files/38769/38769-pdf.pdf#page=411),
+[Gutenberg rights catalogue](https://www.gutenberg.org/ebooks/38769).
+Two six-word concept excerpts, separate exact section mappings, no book
+exercise or notation rendering copied. There are 15 exact families, 45
+difficulty mappings and 19 reviewed sections after this tranche.
+
+The worker applies the exact convergence predicates and real geometric
+sum. The API verifies inequalities via rational numerators and
+denominators and proves a purported sum via its linear fixed-point
+identity. The browser checks the receipt again with exact BigInt
+arithmetic. An identical harmonic question cannot fill another slot.
+Private teacher and student outputs remain one-way projections. No
+arbitrary series/analytic continuation, Taylor/remainder bounds,
+differential equations, higher-degree operator, or model dependency was
+added. Existing finite sequence and signed integral tools are unchanged.
+
+Verification: 630/630 affected backend tests; 240 source/original exact
+cases compared with independent arithmetic or SymPy improper-integral
+limits; 39/39 focused web tests; TypeScript and scoped lint clean; 21/21
+compiled Chrome checks with real separate teacher/student PDFs; curator
+30 checked originals and four byte-identical review-only outputs.
