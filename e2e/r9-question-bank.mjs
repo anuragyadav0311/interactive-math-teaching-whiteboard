@@ -12,6 +12,22 @@ const watchdog=setTimeout(async()=>{console.error('Question bank watchdog');try{
 const check=(name,ok,details={})=>{console.log(ok?'PASS':'FAIL',name,JSON.stringify(details));assert(ok,name);checks.push(name)}
 const until=async(fn,label,ms=30000)=>{const end=performance.now()+ms;while(performance.now()<end){const x=await fn();if(x)return x;await sleep(40)}throw Error('Missing '+label)}
 const btn=(p,name)=>p.getByRole('button',{name,exact:true})
+// Owned, real deflated PPTX fixture. No external content, no disk input.
+// Embedded note/relationship canaries must never be read or contacted.
+const localPptx=()=>execFileSync('python3',['-c',`from zipfile import ZipFile,ZIP_DEFLATED
+from io import BytesIO
+import sys
+b=BytesIO()
+with ZipFile(b,"w",ZIP_DEFLATED) as z:
+ z.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>')
+ z.writestr("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>')
+ z.writestr("ppt/presentation.xml", '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>')
+ z.writestr("ppt/_rels/presentation.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>')
+ z.writestr("ppt/slides/slide1.xml", '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>PRIVATE PPTX CANARY</a:t></a:r></a:p><a:p><a:r><a:t>Quadratic equation</a:t></a:r></a:p><a:p><a:r><a:t>Solve: x^2 - </a:t></a:r><a:r><a:t>12*x + 27 = 0</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>')
+ z.writestr("ppt/notesSlides/notesSlide1.xml", '<notes>PRIVATE NOTES CANARY</notes>')
+ z.writestr("ppt/slides/_rels/slide1.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Target="https://never-contact.example.invalid/pptx" TargetMode="External"/></Relationships>')
+sys.stdout.buffer.write(b.getvalue())
+`])
 process.env.VITE_INKPLOT_ASSISTANCE_UI='1'
 try{
   const env=stack.backendEnv.bind(stack);stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_RECHECK:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'0',ASSISTANCE_INK:'1',ASSISTANCE_PRACTICE:'1',ASSISTANCE_QUESTION_BANK:on?'1':'0'})
@@ -71,9 +87,22 @@ try{
     await bank.getByLabel('Question bank difficulty').selectOption('Easy')
     await bank.getByLabel('Question bank count').selectOption('5')
     await bank.getByText('Exclude examples you already taught (optional)',{exact:true}).click()
-    await bank.getByLabel('Local slide text').fill('PRIVATE SLIDE CANARY\nSolve: x^2 - 12*x + 27 = 0')
+    await bank.getByLabel('Choose PowerPoint locally').setInputFiles({name:'Not-a-presentation.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:Buffer.from('not a real presentation')})
+    await btn(bank,'Read slide text on this device').click()
+    await bank.getByText(/Unable to read this file locally/).waitFor()
+    check('malformed PPTX fails locally without replacing the excerpt',await bank.getByLabel('Local slide text').inputValue()==='')
+    await bank.getByLabel('Choose PowerPoint locally').setInputFiles({name:'Synthetic-class.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:localPptx()})
+    check('selecting a file does not read or apply content before explicit action',await bank.getByLabel('Local slide text').inputValue()==='')
+    await btn(bank,'Read slide text on this device').click()
+    await bank.getByText(/Read 1 slide part locally/).waitFor()
+    const excerpt=await bank.getByLabel('Local slide text').inputValue()
+    check('real deflated PPTX reassembles split text runs and ignores notes/relationship URLs',excerpt==='PRIVATE PPTX CANARY\nQuadratic equation\nSolve: x^2 - 12*x + 27 = 0'&&!excerpt.includes('PRIVATE NOTES')&&!excerpt.includes('never-contact'))
+    check('reader presents editable excerpt first and does not silently exclude',await bank.getByText(/exact exercise match excluded locally/).count()===0)
     await btn(bank,'Review and exclude literal matches').click()
-    check('local full-formula matching excludes one reviewed source id',await bank.getByText(/1 exact formula match excluded locally/).count()===1)
+    check('local PowerPoint exact exercise matching excludes one reviewed source ID',await bank.getByText(/1 exact exercise match excluded locally/).count()===1)
+    check('local topic suggestions can be reviewed without any request',await btn(bank,'Use Quadratic equations').count()===1)
+    await btn(bank,'Use Quadratic equations').click()
+    check('reviewed matching topic updates teacher filter',await bank.getByLabel('Question bank topic').inputValue()==='quadratic-equations')
     check('filtering and slide text have not posted any bank request',teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/question-bank')).length===baselinePosts)
     await p.setViewportSize({width:390,height:844})
     check('narrow bank view fits and controls remain reachable',await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+2)&&await bank.getByRole('combobox').evaluateAll(e=>e.every(el=>el.getBoundingClientRect().height>=44)))
@@ -82,7 +111,7 @@ try{
     const first=await until(()=>teacher.receipts[baselineReceipts],'first bank receipt')
     check('five actual stored questions are returned with original citation and no generated practice job',first.questions.length===5&&first.available===8&&first.questions.every(q=>q.id.startsWith('wentworth-1904-72-')&&q.id!=='wentworth-1904-72-01')&&teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
     const sent=JSON.parse(teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/question-bank'))[baselinePosts].body)
-    check('teacher excerpt is never transmitted: only exact excluded source id and filters',JSON.stringify(sent.exclude_ids)==='["wentworth-1904-72-01"]'&&!JSON.stringify(teacher.requests).includes('PRIVATE SLIDE CANARY'))
+    check('teacher excerpt is never transmitted: only exact excluded source id and filters',JSON.stringify(sent.exclude_ids)==='["wentworth-1904-72-01"]'&&!JSON.stringify(teacher.requests).includes('PRIVATE PPTX CANARY')&&!JSON.stringify(teacher.requests).includes('PRIVATE NOTES CANARY')&&!JSON.stringify(teacher.requests).includes('never-contact.example.invalid'))
     await btn(bank,'Show private answer key').click()
     check('teacher explicitly reveals five independently stored keys',await bank.getByLabel('Private checked answer').count()===5)
     await btn(bank,'Preview student worksheet').click()
@@ -103,7 +132,7 @@ try{
     await btn(bank,'Generate original variants instead').click()
     check('fallback is explicitly chosen and leaves existing generator topic available',await btn(dialog,'Original variants').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').inputValue()==='quadratic-equations')
     check('clicking fallback alone generates nothing',teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
-    check('no external requests or participant bank exposure during review',teacher.requests.every(r=>!r.origin.includes('gutenberg')&&!r.origin.includes('wikimedia'))&&student.requests.every(r=>!r.path.includes('/question-bank'))&&student.frames.every(f=>!f.includes('wentworth-1904')&&!f.includes('PRIVATE SLIDE CANARY')))
+    check('no external requests or participant bank exposure during review',teacher.requests.every(r=>!r.origin.includes('gutenberg')&&!r.origin.includes('wikimedia')&&!r.origin.includes('never-contact.example.invalid'))&&student.requests.every(r=>!r.path.includes('/question-bank'))&&student.frames.every(f=>!f.includes('wentworth-1904')&&!f.includes('PRIVATE PPTX CANARY')&&!f.includes('PRIVATE NOTES CANARY')))
   }
   check('no browser JavaScript errors',errors.length===0,{errors})
   console.log(`Question bank browser: ${checks.length}/${checks.length} passed mode=${on?'on':'off'}`)

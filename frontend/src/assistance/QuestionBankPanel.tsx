@@ -4,6 +4,7 @@ import {getSessionGeneration,isSessionCurrent} from '../services/session.ts'
 import {questionBankCatalogue,retrieveBank,matchLocalExcerpt,bankTiers,type BankCatalogue,type BankSelection,type BankTier} from './questionBankClient.ts'
 import {downloadStudentWorksheet,downloadTeacherKey} from './practicePublicationPdf.ts'
 import {bankStudentProjection,bankTeacherProjection} from './questionBankPublication.ts'
+import {PPTX_FILE_LIMIT,readLocalPptx} from './localPptx.ts'
 import StudentWorksheetPreview from './StudentWorksheetPreview.tsx'
 
 const msg=(e:unknown)=>e instanceof Error?e.message:'The reviewed library is unavailable.'
@@ -15,6 +16,7 @@ export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onF
   const [branch,setBranch]=useState('calculus'),[topic,setTopic]=useState(''),[tier,setTier]=useState<BankTier>('Easy'),[n,setN]=useState(5)
   const [result,setResult]=useState<BankSelection|null>(null),[seen,setSeen]=useState<ReadonlySet<string>>(()=>new Set())
   const [showAnswers,setShowAnswers]=useState(false),[student,setStudent]=useState(false)
+  const [slides,setSlides]=useState<File|null>(null),[slideStatus,setSlideStatus]=useState(''),slideInput=useRef<HTMLInputElement|null>(null)
   const [excerpt,setExcerpt]=useState(''),[matching,setMatching]=useState<{ids:string[];topics:string[]}|null>(null)
   const current=()=>alive.current&&isSessionCurrent(generation.current)
   const clear=()=>{run.current++;resultRef.current=null;setResult(null);setShowAnswers(false);setStudent(false)}
@@ -53,6 +55,19 @@ export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onF
     }catch(e){if(isCurrent())setError(msg(e))}
     finally{operation.current=false;if(isCurrent())setBusy(false)}
   }
+  const readSlides=async()=>{
+    if(!slides||operation.current||!current())return
+    operation.current=true;clear();const marker=run.current;setBusy(true);setError('');setSlideStatus('')
+    try{
+      const v=await readLocalPptx(slides)
+      if(!current()||marker!==run.current)return
+      setExcerpt(v.excerpt);setMatching(null);setSlides(null)
+      if(slideInput.current)slideInput.current.value=''
+      setSlideStatus(`Read ${v.slides} slide part${v.slides===1?'':'s'} locally. Review the extracted text below before excluding matches.`+(v.truncated?' The excerpt limit was reached; review or paste the remaining examples separately.':''))
+    }catch(e){if(current()&&marker===run.current)setSlideStatus('Unable to read this file locally. '+msg(e))}
+    finally{operation.current=false;if(current()&&marker===run.current)setBusy(false)}
+  }
+  const clearExcerpt=()=>{setExcerpt('');setMatching(null);setSlides(null);setSlideStatus('');if(slideInput.current)slideInput.current.value='';clear()}
   const changeBranch=(value:string)=>{clear();setBranch(value);const first=catalogue?.topics.find(t=>t.branch===value);setTopic(first?.id??'');setTier(chooseTier(first))}
   const changeTopic=(value:string)=>{clear();setTopic(value);setTier(chooseTier(catalogue?.topics.find(t=>t.id===value)))}
   if(student&&result?.questions.length)return <StudentWorksheetPreview projection={bankStudentProjection(result)} busy={busy} error={error} onBack={()=>{setStudent(false);setShowAnswers(false)}} onExport={()=>void file(false)}/>
@@ -69,10 +84,21 @@ export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onF
     </div>
     <div className={'practice-curriculum-skill'+(available?'':' pending')} role="status"><strong>{available} stored exercise{available===1?'':'s'} at this difficulty</strong><small>{selected?.description??'No direct exercises have been imported for this branch yet.'} Levels are reviewed skill tiers, not student-calibrated.</small></div>
     <details className="practice-library bank-match"><summary>Exclude examples you already taught (optional)</summary>
-      <p className="muted-copy">Paste complete formulas from your slides, one per line. Matching happens only in this tab. It finds literal formula matches, not all equivalent, handwritten or photographed questions. No PPT file upload is required.</p>
+      <p className="muted-copy">Choose a PowerPoint file or paste complete formulas, one per line. Everything stays in this tab; only selected stored-question IDs are sent. Review the text before excluding any matches. The reader does not recognize images, math graphics or equivalent formulas.</p>
+      <div className="bank-slide-picker"><label>Optional PowerPoint (.pptx)
+        <input ref={slideInput} aria-label="Choose PowerPoint locally" type="file" accept=".pptx" disabled={busy} onChange={e=>{
+          const chosen=e.currentTarget.files?.[0]??null
+          setSlides(null);setSlideStatus('')
+          if(chosen){if(!/\.pptx$/i.test(chosen.name)||chosen.size<=0||chosen.size>PPTX_FILE_LIMIT){setSlideStatus('Choose a .pptx file up to 12 MiB.');e.currentTarget.value=''}else setSlides(chosen)}
+        }}/>
+      </label><button type="button" className="btn btn-secondary" disabled={busy||!slides} onClick={()=>void readSlides()}>Read slide text on this device</button>
+      <small className="muted-copy">12 MiB maximum. Selectable text only; hidden slide parts may be included. This replaces the local excerpt, never uploads the file or follows links.</small></div>
+      {slideStatus?<p role="status">{slideStatus}</p>:null}
       <label>Local slide text<textarea value={excerpt} maxLength={16000} rows={3} disabled={busy} onChange={e=>{setExcerpt(e.target.value);setMatching(null);clear()}} placeholder="e.g. x^2 - 12*x + 27 = 0"/></label>
-      <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy||!excerpt.trim()} onClick={()=>{clear();setMatching(matchLocalExcerpt(catalogue,excerpt))}}>Review and exclude literal matches</button><button type="button" className="btn btn-secondary" disabled={busy||!excerpt} onClick={()=>{setExcerpt('');setMatching(null);clear()}}>Clear excerpt</button></div>
-      {matching?<p role="status">{matching.ids.length} exact formula match{matching.ids.length===1?'':'es'} excluded locally.{matching.topics.length?' Related topics: '+matching.topics.map(id=>catalogue.topics.find(t=>t.id===id)?.title).join(', '):''}</p>:null}
+      <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy||!excerpt.trim()} onClick={()=>{clear();setMatching(matchLocalExcerpt(catalogue,excerpt))}}>Review and exclude literal matches</button><button type="button" className="btn btn-secondary" disabled={busy||(!excerpt&&!slides&&!slideStatus)} onClick={clearExcerpt}>Clear excerpt</button></div>
+      {matching?<><p role="status">{matching.ids.length} exact exercise match{matching.ids.length===1?'':'es'} excluded locally.</p>
+      {matching.topics.length?<div className="bank-topic-suggestions"><small>Possible matching topics (teacher review required)</small>
+      {matching.topics.map(id=>{const t=catalogue.topics.find(row=>row.id===id);return t?<button type="button" className="btn btn-secondary" key={id} disabled={busy} onClick={()=>{clear();setBranch(t.branch);setTopic(t.id);setTier(chooseTier(t))}}>Use {t.title}</button>:null})}</div>:null}</>:null}
     </details>
     <button type="button" className="btn btn-primary practice-curriculum-generate" disabled={busy||!selected||!available||excluded.size>256} onClick={()=>void fetchSet()}><Icon name="practiceStudy"/><span>{busy?'Retrieving private questions…':'Retrieve stored questions'}</span></button>
     <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>onFallback(topic,tier)}>Generate original variants instead</button>{seen.size?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>{setSeen(new Set());clear()}}>Allow previously retrieved exercises</button>:null}</div>

@@ -23,6 +23,8 @@ describe('direct source bank contract',()=>{
     expect(matchLocalExcerpt(catalogue,'Differentiate: x^13\nSolve: x^2 - 12*x + 27 = 0').ids).toEqual(['source-first','source-second'])
     expect(matchLocalExcerpt(catalogue,'x^130\n2*x^13\n0').ids).toEqual([])
     expect(matchLocalExcerpt(catalogue,'x^2-12*x+27\n0').ids).toEqual([])
+    expect(matchLocalExcerpt(catalogue,'Solving a quadratic equation').topics).toEqual(['quadratic-equations'])
+    expect(matchLocalExcerpt(catalogue,'Solving a quadratic equation').ids).toEqual([])
   })
   it('constructs a separate student projection with attribution but no key or private editorial note',()=>{
     const student=JSON.stringify(bankStudentProjection(value)),teacher=JSON.stringify(bankTeacherProjection(value))

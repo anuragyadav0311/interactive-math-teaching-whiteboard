@@ -40,12 +40,13 @@ and Advanced options remain explicit, unchanged fallback paths.
    The first tranche does NOT cover the whole syllabus. The two then-uncovered
    branches initially showed zero imported exercises; see the current tranche below.
 5. **Optional teacher slide matching.** Local-only pasted complete formulas
-   (one per line) can exclude exact literal matches; the input is never
-   sent. An explicit, resource-bounded PPTX text extractor plus structured
-   review, topic suggestion and duplicate filtering is a next-stage gate;
-   image OCR/semantic equivalents are not silently inferred. No uploaded
-   slide corpus, model usage, or durable classroom data. Teacher must
-   consent to use of any materials.
+   (one per line) or explicitly selected .pptx text are reviewed in the
+   teacher's tab, with exact literal exclusion and optional topic suggestions.
+   The bounded local PPTX parser is implemented and Chromium-tested, not
+   uploaded. Image OCR/semantic equivalents are not silently inferred.
+   No uploaded slide corpus, model usage, or durable classroom data.
+   Teacher must consent to use of materials; actual Safari/Windows evidence
+   remains separate. See the precise verification receipt below.
 6. **Final release gate.** Exact-current tests: source/answer proofs,
    authenticity, rights/attribution, duplicate and domain controls,
    role/lifecycle/no-store, compiled teacher and student paths, existing
@@ -266,3 +267,52 @@ compiled browser 19/19 with bank on and 3/3 bank off. Checked actual new
 Whitworth retrieval, all five branches nonempty, unsupported tier disabled,
 previous exact distinct retrieval/attribution/role/fallback/no-leak controls.
 No production data, published deployment, model use or remote inference.
+
+
+## Local teacher PowerPoint extraction and reviewed matching
+
+The teacher may select a .pptx of at most 12 MiB, then explicitly press
+**Read slide text on this device**. The file chooser alone reads nothing.
+The reader is client-only, no server upload, model, network, external
+relationship, macro execution or durable file/excerpt store. It accepts a
+bounded ordinary ZIP with 512 entries, at most 100 numbered slide XML parts,
+256 KiB declared expansion per slide and 1 MiB aggregate slide XML;
+native deflate receives bounded 4 KiB input chunks and stops when the
+declared output limit is exceeded. Central/local names, offsets, methods,
+actual lengths, data descriptors, non-overlap and slide CRC32 are checked.
+Reject encryption, ZIP64, unsafe names, duplicate parts, symlinks, macros,
+DTD/entity declarations and malformed XML. It reads DrawingML shape/table
+text, joins split runs, preserves paragraph and line-break boundaries, and
+ignores speaker notes, external URLs, media and embedded files. Ordered
+by slide part number (not a guarantee of presentation order); hidden
+slide parts may be included, and the teacher must review the extracted
+text. The 16,000-character display cap is explicit and any truncation
+is disclosed. Older .ppt, PDFs, charts/indexed graphics, OCR, complex
+math markup, equivalent formulas and semantic paraphrase matching are
+not silently interpreted. Unsupported browser deflate displays a clear
+paste fallback; no server fallback is performed.
+
+After reading (or manually entering text), teacher independently reviews
+the editable excerpt and clicks literal-match exclusion. Actual complete
+formula (or stored exact question text) identifiers are excluded; only
+bounded existing source IDs and ordinary retrieval filters are sent, never
+the PPTX or original text. Keyword-based possible topics are reviewed and
+teacher chooses a topic explicitly; no automatic retrieval, generation
+or alteration. The existing original generator, answer-key separation,
+role/room and features-off boundaries remain intact.
+
+Verification: 18/18 actual isolated local ZIP fixture tests including
+stored/deflated entries, valid data descriptor, standard CRC32, rejected
+unsafe paths, local name mismatches, encrypted/unsupported method, ZIP64,
+symlinks, macros, overlapping headers, DTD/entity declarations, declared
+and actual expansion mismatch, duplicate parts, malformed and oversized
+files, slide and aggregate caps. Combined focused frontend 33/33, scoped
+TypeScript/lint and production build green. Actual Chrome compiled private
+teacher/student test 25/25 enabled and 3/3 disabled. Real owned synthetic
+deflated PPTX file chooser does not read before explicit action; malformed
+file fails without excerpt mutation; split text runs join into a complete
+quadratic expression, notes and external URL ignored, no automatic
+exclusion, teacher reviews and selects topic, exact source ID excluded,
+no raw slide material in actual API bodies/student frames, no browser
+external request or JS exception, 390px layout and existing PDF flow.
+Physical Safari/Windows and teacher-supplied slides are not claimed.

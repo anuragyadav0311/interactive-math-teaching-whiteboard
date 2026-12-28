@@ -69,12 +69,33 @@ export async function retrieveBank(room:string,catalogue:BankCatalogue,topic:str
 /** Optional literal teacher-excerpt matching only. Words remain in this tab.
  * A short scalar RHS is never an exclusion. This is not OCR or semantic similarity. */
 const normalize=(s:string)=>s.normalize('NFKC').replace(/[−–]/g,'-').replace(/[×·]/g,'*').replace(/\*\*/g,'^').replace(/\s+/g,'')
+const topicKeywords:Readonly<Record<string,readonly string[]>>={
+  'powers':['power rule','fractional powers'], 'polynomial-derivatives':['polynomial derivative','differentiating polynomials'],
+  'products-quotients':['product rule','quotient rule'], 'chain-rule':['chain rule'],
+  'higher-derivatives':['second derivative','higher derivative'], 'trig-derivatives':['trigonometric derivative','logarithmic derivative'],
+  'partial-derivatives':['partial derivative'], 'indefinite-integrals':['indefinite integral','antiderivative'],
+  'integration-methods':['integration by parts','integration by substitution','partial fractions'],
+  'trig-integrals':['trigonometric integral'], 'exponential-log-integrals':['exponential integral','logarithmic integral'],
+  'finite-limits':['finite limit','indeterminate form','two-sided limit'],'infinite-limits':['limit at infinity'],
+  'area-mean':['area under the curve','area between curves','mean ordinate','definite integral'],
+  'improper-integrals':['improper integral'],'volume-revolution':['volume of revolution','disk method'],
+  'geometric-series':['geometric series'],'stationary-points':['stationary point','local extrema','local maximum','local minimum'],
+  'quadratic-equations':['quadratic equation'],'rational-equations':['rational equation'],
+  'collect-terms':['collect like terms','collecting like terms'],'projection-trig':['trigonometric projection','projection angle'],
+  'linear-systems':['simultaneous equations','linear system'],'linear-systems-fractions':['fractional linear system'],
+  'solid-volume':['prism volume','solid geometry','pyramid volume'],
+  'letter-probability':['finite sample space','letter probability'],'position-probability':['position probability','adjacent positions'],
+  'binomial-probability':['binomial distribution','bernoulli trial'],'multinomial-probability':['multinomial distribution'],
+  'number-divisibility':['greatest common divisor','least common multiple','euclidean algorithm'],
+  'combinatorial-counting':['permutations and combinations','combinatorial counting'],'combinatorial-parity':['parity','odd sum','even sum']
+}
+const hasTopicWords=(plain:string,phrase:string)=>plain.includes(phrase.toLowerCase())
 export function matchLocalExcerpt(catalogue:BankCatalogue,source:string):{ids:string[];topics:string[]} {
   const input=source.slice(0,16000),plain=input.toLowerCase()
   // One complete formula per line (or semicolon-separated). No substring
   // matching: a different coefficient, exponent or surrounding expression
   // must not be excluded just because it contains a reviewed expression.
-  const chunks=new Set(input.split(/[;\n]/).map(line=>normalize(line.replace(/^\s*(?:differentiate|solve|integrate|simplify|example)\s*[:.-]?\s*/i,''))).filter(Boolean))
+  const chunks=new Set(input.split(/[;\n]/).flatMap(line=>[normalize(line),normalize(line.replace(/^\s*(?:differentiate|solve|integrate|simplify|example)\s*[:.-]?\s*/i,''))]).filter(Boolean))
   const ids=catalogue.matching.filter(row=>{
     const e=row.expressions
     const topic=catalogue.topics.find(t=>t.id===row.topic)
@@ -86,6 +107,6 @@ export function matchLocalExcerpt(catalogue:BankCatalogue,source:string):{ids:st
     }
     return pairs.length>0&&pairs.every(found)
   }).map(row=>row.id)
-  const topics=catalogue.topics.filter(t=>plain.includes(t.title.toLowerCase())||catalogue.matching.some(r=>r.topic===t.id&&ids.includes(r.id))).map(t=>t.id)
+  const topics=catalogue.topics.filter(t=>hasTopicWords(plain,t.title)||topicKeywords[t.id]?.some(keyword=>hasTopicWords(plain,keyword))||catalogue.matching.some(r=>r.topic===t.id&&ids.includes(r.id))).map(t=>t.id)
   return {ids,topics}
 }

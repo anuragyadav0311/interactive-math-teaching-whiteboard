@@ -94,3 +94,13 @@
 .practice-mode.bank-enabled{grid-template-columns:repeat(3,minmax(0,1fr));}.practice-mode.bank-enabled button{padding:6px;line-height:1.2;}
 .bank-match>p,.bank-match>label,.bank-match>.practice-actions{margin:8px 12px 12px;}
 .bank-match>textarea{max-width:100%;}.bank-exercise{min-width:0;}
+
+.bank-slide-picker {display:grid;gap:8px;margin:8px 12px 12px;min-width:0;}
+.bank-slide-picker label {display:grid;gap:6px;min-width:0;}
+.bank-slide-picker input {max-width:100%;min-width:0;}
+.bank-slide-picker button {justify-self:start;min-height:44px;}
+.bank-slide-picker small {line-height:1.45;}
+
+.bank-topic-suggestions {display:flex;flex-wrap:wrap;gap:6px;margin:8px 12px 12px;}
+.bank-topic-suggestions>small {flex-basis:100%;line-height:1.45;}
+.bank-topic-suggestions button {min-height:44px;white-space:normal;text-align:left;}
