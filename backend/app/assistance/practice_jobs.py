@@ -20,6 +20,7 @@ from app.assistance.polynomial_integrals import parse_integral, verify_integral_
 from app.assistance.finite_math import parse_task, verify_finite_result, FiniteMathError, COUNT_KINDS, PROBABILITY_KINDS
 from app.assistance.number_theory import parse_number_task,verify_number_result,NumberTheoryError
 from app.assistance.descriptive_stats import parse_stats,verify_stats_result,StatsError
+from app.assistance.propositional_logic import parse_logic,verify_logic_result
 from app.assistance.partition_probability import parse_partition,verify_partition_result
 from app.assistance.matrix_basics import parse_matrix_task,verify_matrix_result
 from app.assistance.vector_geometry import parse_geometry,verify_geometry_result
@@ -47,7 +48,7 @@ MAX_ACTIVE=2
 MAX_ACTIONS=64
 MAX_PUBLIC_BYTES=192*1024
 MAX_ITEM_BYTES=16*1024
-Family=Literal['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities','vector-geometry','matrix-basics','partition-probability']
+Family=Literal['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities','vector-geometry','matrix-basics','partition-probability','propositional-logic']
 Tier=Literal['Easy','Standard','Challenge']
 SmallInt=Annotated[int,Field(ge=-512,le=512)]
 Seed=Annotated[int,Field(ge=0,le=2**32-1)]
@@ -185,6 +186,17 @@ class SequenceInput(StrictModel):
     @model_validator(mode='after')
     def _sequence(self):
         parse_sequence(self.model_dump())
+        return self
+
+Proposition=Annotated[str,Field(min_length=1,max_length=160)]
+class LogicInput(StrictModel):
+    kind:Literal['evaluate','classify','equivalence']
+    left:Proposition
+    right:Proposition|None
+    assigned:Annotated[list[bool],Field(min_length=2,max_length=2)]|None
+    @model_validator(mode='after')
+    def _logic(self):
+        parse_logic(self.model_dump())
         return self
 
 class PartitionInput(StrictModel):
@@ -334,9 +346,10 @@ class Edit(ItemAction):
     geometry:GeometryInput|None=None
     matrix_task:MatrixTaskInput|None=None
     partition:PartitionInput|None=None
+    logic:LogicInput|None=None
     @model_validator(mode='after')
     def _edit(self):
-        if sum(v is not None for v in (self.expression,self.parameter_base,self.system,self.integral,self.finite,self.number,self.stats,self.sequence,self.limit,self.tangent,self.area,self.series,self.surface,self.unit_circle,self.inequality,self.geometry,self.matrix_task,self.partition))!=1 or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
+        if sum(v is not None for v in (self.expression,self.parameter_base,self.system,self.integral,self.finite,self.number,self.stats,self.sequence,self.limit,self.tangent,self.area,self.series,self.surface,self.unit_circle,self.inequality,self.geometry,self.matrix_task,self.partition,self.logic))!=1 or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
         return self
 
 ADAPTER=TypeAdapter(Annotated[Start|Status|Lock|Regenerate|Edit,Field(discriminator='kind')])
@@ -351,7 +364,7 @@ def enabled():
 
 
 def _invalid():
-    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or a structured system or polynomial integral or elementary finite math, number theory, descriptive statistics, finite sequence or finite-point limit or tangent-line or geometric-area or infinite-series or quadratic-surface or unit-circle or linear-inequality or vector-geometry or bounded matrix or conditional probability edit. Remove incompatible samples.')
+    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or a structured system or polynomial integral or elementary finite math, number theory, descriptive statistics, finite sequence or finite-point limit or tangent-line or geometric-area or infinite-series or quadratic-surface or unit-circle or linear-inequality or vector-geometry or bounded matrix or conditional probability or propositional logic edit. Remove incompatible samples.')
 
 
 def _example_signatures(request):
@@ -402,6 +415,7 @@ class Item:
         if problem is not None and problem.geometry is not None:view['geometry']=problem.geometry.wire()
         if problem is not None and problem.matrix_task is not None:view['matrix_task']=problem.matrix_task.wire()
         if problem is not None and problem.partition is not None:view['partition']=problem.partition.wire()
+        if problem is not None and problem.logic is not None:view['logic']=problem.logic.wire()
         return {'item_id':self.id,'index':self.index,'family':self.family,'revision':self.revision,'locked':self.locked,
                 'status':self.status,'reason':self.reason,'problem':view,'keys':self.keys if self.status=='verified' else []}
 
@@ -432,6 +446,10 @@ class Job:
 
 
 def _edited(item,request):
+    if request.logic is not None:
+        if item.family!='propositional-logic':raise _invalid()
+        return Candidate('propositional_logic',(),mode='logic',logic=parse_logic(request.logic.model_dump()))
+    if item.family=='propositional-logic':raise _invalid()
     if request.partition is not None:
         if item.family!='partition-probability':raise _invalid()
         return Candidate('partition_probability',(),mode='partition',partition=parse_partition(request.partition.model_dump()))
@@ -637,6 +655,8 @@ class PracticeStore:
             field,problem,verify='stats',proposed.stats,verify_stats_result
         elif proposed.sequence is not None:
             field,problem,verify='sequence',proposed.sequence,verify_sequence_result
+        elif proposed.logic is not None:
+            field,problem,verify='logic',proposed.logic,verify_logic_result
         elif proposed.partition is not None:
             field,problem,verify='partition',proposed.partition,verify_partition_result
         elif proposed.matrix_task is not None:
@@ -693,7 +713,7 @@ class PracticeStore:
                     sig,expected=prepared
                     if len(set(sig))!=len(sig) or set(sig)&used:reason='duplicate_or_source_copy';continue
                     keys=[]
-                    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None or proposed.limit is not None or proposed.tangent is not None or proposed.area is not None or proposed.series is not None or proposed.surface is not None or proposed.unit_circle is not None or proposed.inequality is not None or proposed.geometry is not None or proposed.matrix_task is not None or proposed.partition is not None:
+                    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None or proposed.limit is not None or proposed.tangent is not None or proposed.area is not None or proposed.series is not None or proposed.surface is not None or proposed.unit_circle is not None or proposed.inequality is not None or proposed.geometry is not None or proposed.matrix_task is not None or proposed.partition is not None or proposed.logic is not None:
                         if not await authorize() or not self.active(job):self._retire(job);return
                         key=await self._check_structured(job,proposed,executor,deadline)
                         if not await authorize() or not self.active(job):self._retire(job);return
@@ -732,7 +752,7 @@ def _eligible_signature(proposed,family,tier):
     # Bounded lossless parser/rational normalization only, off the API loop.
     if not eligible(proposed,family,tier):return None
     signatures=fingerprint(proposed)
-    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None or proposed.limit is not None or proposed.tangent is not None or proposed.area is not None or proposed.series is not None or proposed.surface is not None or proposed.unit_circle is not None or proposed.inequality is not None or proposed.geometry is not None or proposed.matrix_task is not None or proposed.partition is not None:return signatures,()
+    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None or proposed.limit is not None or proposed.tangent is not None or proposed.area is not None or proposed.series is not None or proposed.surface is not None or proposed.unit_circle is not None or proposed.inequality is not None or proposed.geometry is not None or proposed.matrix_task is not None or proposed.partition is not None or proposed.logic is not None:return signatures,()
     # Compute the independent expected fact from the exact unscaled original
     # polynomial here, not as a second parse on the asyncio request loop.
     def expectation(expression):

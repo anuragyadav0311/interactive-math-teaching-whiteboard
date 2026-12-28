@@ -537,8 +537,30 @@ export const practiceSections=[
     ],
     "recipe": "conditional_partition_probability",
     "content_sha256": "7534fe1c8f4721cf407fd8416b18e67417f316fd5f77e0446099d608d34b252f"
+  },
+  {
+    "id": "whitehead-russell-1910-propositional-equivalence",
+    "title": "Principia Mathematica, Volume I",
+    "author": "Alfred North Whitehead (1861–1947) and Bertrand Russell (1872–1970)",
+    "edition": "Cambridge University Press, Volume I, original 1910 edition",
+    "section": "Introduction, Ch. I; Part I, Section A: The Theory of Deduction, §§1–4, pp. 94–127",
+    "source_url": "https://www.gutenberg.org/files/78050/78050-h/78050-h.htm",
+    "rights_url": "https://www.gutenberg.org/ebooks/78050",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "Equivalence and Formal Rules",
+    "rule": "Evaluate propositional connectives on every valuation; equal truth tables prove equivalence, and a disagreeing valuation is a counterexample",
+    "concept": "Classical propositional evaluation, truth tables, and equivalence",
+    "family": "propositional-logic",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "finite_propositional_truth",
+    "content_sha256": "5b7c4563148a6471a05643965189fd077a93b47a5fd610eb3a7f91edc41eb8c8"
   }
 ] as const
-export const practiceSectionRevision="dac41eff08eacae1fcb38fda0c3e39a399fc90541b0eec4fb9fe47ca1483d783"
+export const practiceSectionRevision="a0091e40b699e4cfd7d39bba86e46659ac65c3e25ac91393f917027d4ec1365e"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

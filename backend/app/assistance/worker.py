@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_logic":
+            if set(payload)!={"action","logic"}:return 2
+            from app.assistance.propositional_logic import parse_logic,solve_logic,LogicError
+            try:
+                result={"status":"checked","checked":solve_logic(parse_logic(payload["logic"]))}
+            except LogicError:
+                result={"status":"unsupported","reason":"unsupported_propositional_logic"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         if type(payload) is dict and payload.get("action")=="check_partition":
             if set(payload)!={"action","partition"}:return 2
             from app.assistance.partition_probability import parse_partition,solve_partition,PartitionError

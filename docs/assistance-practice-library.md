@@ -900,3 +900,45 @@ enumeration and actual owner/replay/permission checks. Full frontend
 Chrome 24/24, 390px controls at 44px, separate intended PDFs and no
 participant key leak; 30 checked offline originals and four exact mirrors.
 Current catalogue: 21 families, 63 tier mappings, 25 reviewed sections.
+
+## Discrete mathematics and number theory E: finite propositional logic
+
+Choose **Proofs & discrete maths → Propositional logic and truth
+tables**. Easy evaluates a formula over two given truth values. Standard
+classifies one three-variable formula over all eight assignments.
+Challenge checks equivalence of two formulas and gives an actual
+counterexample when they differ. The editor supports `not`, `and`,
+`or`, `implies`, `iff` and parentheses. It requires parentheses to
+disambiguate chained implications and equivalences. Quantifiers,
+predicate logic, open-ended proofs and arbitrary syntax are not
+supported by this generator.
+
+Source: [Whitehead and Russell, *Principia Mathematica*, Volume I,
+Cambridge original edition (1910), introduction and Part I §§1–4](https://www.gutenberg.org/files/78050/78050-h/78050-h.htm);
+[exact Gutenberg record](https://www.gutenberg.org/ebooks/78050).
+The four-word section heading is attributed; not a copy of book
+exercises, proof text or figures. Original bounded exercises use
+introductory classical truth-functional semantics, not the book's type system.
+
+The worker evaluates each assignment independently. The API implements
+Boolean bitset semantics and reconstructs the first disagreeing
+valuation. The browser rechecks the complete proof before keys or PDFs.
+Affected backend 825/825 including 240 independent SymPy exercises.
+Full web 2,306/2,306 (131 files), TypeScript and scoped lint clean;
+21/21 actual compiled Chrome checks, including a 390px edit and actual
+PDF counterexample only in the private teacher version. Curator 30/30
+with all four pinned projections matching.
+
+## Initial A–E catalogue slice
+
+22 active families × 3 tiers = 66 specific topic/difficulty mappings,
+backed by 26 reviewed historical sections. Introductions now cover
+A: bounded calculus; B: algebra and exact trigonometry; C: linear
+systems, vector geometry and exact two-by-two matrices; D: elementary
+probability, descriptive statistics and conditional/Bayes probability;
+E: finite counting, elementary number theory and propositional logic.
+The date-stamped entries above trace earlier increments. These are
+friendly starting paths, not all mathematics. A topic not implemented
+stays visibly reference-only. The offline curate/review/install policy,
+teacher consent, private answer proofs and deployment/Windows gates
+remain separate requirements.

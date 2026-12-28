@@ -420,6 +420,26 @@
           "skill": "Update the probability of a group after observing a mark"
         }
       }
+    },
+    {
+      "id": "propositional-logic-and-truth-tables",
+      "branch": "proofs",
+      "title": "Propositional logic and truth tables",
+      "family": "propositional-logic",
+      "tiers": {
+        "Easy": {
+          "section_id": "whitehead-russell-1910-propositional-equivalence",
+          "skill": "Evaluate a two-variable formula at a given truth assignment"
+        },
+        "Standard": {
+          "section_id": "whitehead-russell-1910-propositional-equivalence",
+          "skill": "Classify a three-variable formula as a tautology, contradiction or contingent"
+        },
+        "Challenge": {
+          "section_id": "whitehead-russell-1910-propositional-equivalence",
+          "skill": "Compare two formulas on every valuation and find a counterexample when they differ"
+        }
+      }
     }
   ]
 }

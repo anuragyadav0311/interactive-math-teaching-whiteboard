@@ -7,7 +7,7 @@ import {sectionById} from './practiceSections.ts'
 describe('reference bibliography and verified original-topic mapping',()=>{
   it('covers each implemented family and difficulty exactly once, leaving other topics unavailable',()=>{
     const ready=mathTopics.filter(topic=>topic.generator)
-    expect(ready).toHaveLength(63)
+    expect(ready).toHaveLength(66)
     expect(new Set(ready.map(topic=>topic.generator!.family+':'+topic.generator!.tier))).toEqual(new Set(families.flatMap(family=>tiers.map(tier=>family+':'+tier))))
     for(const topic of mathTopics)expect(generationPlan(topic.id)).toEqual(topic.generator)
     expect(generationPlan('calculus-integrals')).toBeNull()
@@ -60,6 +60,7 @@ describe('reference bibliography and verified original-topic mapping',()=>{
     expect(html).toContain('Show more topics')
     expect(generationPlan('algebra-functions')).toBeNull()
     expect(practiceSourceBranch(sectionById('blackburn-1871-exact-unit-circle')!)).toBe('algebra')
+    expect(practiceSourceBranch(sectionById('whitehead-russell-1910-propositional-equivalence')!)).toBe('proofs')
     expect(practiceSourceBranch(sectionById('laplace-1902-conditional-probability')!)).toBe('statistics')
     expect(practiceSourceBranch(sectionById('cayley-1858-matrix-determinants')!)).toBe('linear-algebra')
     expect(practiceSourceBranch(sectionById('wilson-1901-vector-products')!)).toBe('linear-algebra')

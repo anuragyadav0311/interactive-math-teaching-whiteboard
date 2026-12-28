@@ -9,7 +9,7 @@ import {mathBranches} from './mathTopicLibrary.ts'
 
 describe('teacher-first topic index selection',()=>{
   it('maps all active branch, topic and difficulty combinations to reviewed source recipes',()=>{
-    expect(curriculumTopics).toHaveLength(21)
+    expect(curriculumTopics).toHaveLength(22)
     expect(new Set(curriculumTopics.flatMap(topic=>tiers.map(tier=>topic.family+':'+tier)))).toEqual(new Set(families.flatMap(f=>tiers.map(t=>f+':'+t))))
     for(const topic of curriculumTopics)for(const tier of tiers){
       const source=sectionById(topic.tiers[tier].section_id)
@@ -26,7 +26,7 @@ describe('teacher-first topic index selection',()=>{
     expect(topicsForBranch('calculus').filter(t=>t.available).map(t=>t.id)).toEqual(['derivatives','critical-points','polynomial-integrals','limits-and-continuity','tangents-and-normals','area-between-curves','geometric-and-p-series','quadratic-surface-calculus'])
     expect(topicsForBranch('linear-algebra').filter(t=>t.available).map(t=>t.id)).toEqual(['linear-systems','vector-products-and-planes','two-by-two-matrix-skills'])
     expect(topicsForBranch('statistics').filter(t=>t.available).map(t=>t.id)).toEqual(['finite-probability','descriptive-statistics','conditional-and-bayes-probability'])
-    expect(topicsForBranch('proofs').filter(t=>t.available).map(t=>t.id)).toEqual(['finite-counting','elementary-number-theory'])
+    expect(topicsForBranch('proofs').filter(t=>t.available).map(t=>t.id)).toEqual(['finite-counting','elementary-number-theory','propositional-logic-and-truth-tables'])
     for(const branch of Object.keys(mathBranches) as (keyof typeof mathBranches)[])expect(topicsForBranch(branch).some(t=>t.id===firstTopic(branch))).toBe(true)
   })
   it('renders clean four-step local active state and fail-closed unsupported state, with no required book or user data',()=>{

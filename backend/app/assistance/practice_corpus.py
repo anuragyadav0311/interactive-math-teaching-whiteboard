@@ -16,12 +16,12 @@ from types import MappingProxyType
 from math import isqrt
 from fractions import Fraction as F
 
-from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate, sequence_candidate, limit_candidate, tangent_candidate, area_candidate, series_candidate, surface_candidate, unit_circle_candidate, inequality_candidate, geometry_candidate, matrix_candidate, partition_candidate
+from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate, sequence_candidate, limit_candidate, tangent_candidate, area_candidate, series_candidate, surface_candidate, unit_circle_candidate, inequality_candidate, geometry_candidate, matrix_candidate, partition_candidate, logic_candidate
 
 # Pin the entire reviewed manifest, not just user-asserted license fields.
-REVISION = "dac41eff08eacae1fcb38fda0c3e39a399fc90541b0eec4fb9fe47ca1483d783"
-MAX_CORPUS_BYTES = 26 * 1024
-MAX_SECTIONS = 25
+REVISION = "a0091e40b699e4cfd7d39bba86e46659ac65c3e25ac91393f917027d4ec1365e"
+MAX_CORPUS_BYTES = 27 * 1024
+MAX_SECTIONS = 26
 FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
 # One exact additional historical primary scan and independent open catalogue
 # entry; no broad non-Gutenberg domain allowance or runtime fetching.
@@ -31,6 +31,7 @@ VECTOR_SOURCE = ('wilson-1901-vector-products', 'https://archive.org/download/cu
                  'https://commons.wikimedia.org/wiki/File:Vector_analysis;_a_text-book_for_the_use_of_students_of_mathematics_and_physics,_founded_upon_the_lectures_of_J._Willard_Gibbs_.._(IA_cu31924001246341).pdf')
 MATRIX_SOURCE = ('cayley-1858-matrix-determinants', 'https://upload.wikimedia.org/wikipedia/commons/1/1a/A_Memoir_on_the_Theory_of_Matrices_%28IA_jstor-108649%29.pdf', 'https://www.jstor.org/stable/108649')
 RECIPES = {
+    'finite_propositional_truth': ('propositional-logic', ('Easy','Standard','Challenge'), 'Evaluate propositional connectives on every valuation; equal truth tables prove equivalence, and a disagreeing valuation is a counterexample'),
     'conditional_partition_probability': ('partition-probability', ('Easy','Standard','Challenge'), 'For disjoint exhaustive groups use weights p(group)*p(marked given group); add for the total and normalize by a nonzero total for posterior probability'),
     'exact_two_by_two_matrices': ('matrix-basics', ('Easy','Standard','Challenge'), 'For A=[[a,b],[c,d]], det=A determinant ad-bc; invert only when nonzero; real eigenvalues solve t^2-(a+d)t+det=0 with multiplicity and rank checks'),
     'exact_vector_geometry': ('vector-geometry', ('Easy','Standard','Challenge'), 'Use exact scalar and oriented vector products; substitute the parametric line into the plane and prove its unique, absent or contained intersection'),
@@ -197,6 +198,8 @@ def _candidate_for_recipe(section, tier, seed, index, revision, attempt):
         return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
     if section.recipe in ('finite_counting','finite_probability'):
         return finite_candidate(r,tier,index,section.family,source=True)
+    if section.recipe == 'finite_propositional_truth':
+        return logic_candidate(r,tier,index,source=True)
     if section.recipe == 'conditional_partition_probability':
         return partition_candidate(r,tier,index,source=True)
     if section.recipe == 'exact_two_by_two_matrices':

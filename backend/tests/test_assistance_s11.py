@@ -8,6 +8,7 @@ from app.assistance.polynomial_integrals import solve_integral,verify_integral_r
 from app.assistance.finite_math import solve_finite,verify_finite_result
 from app.assistance.number_theory import solve_number,verify_number_result
 from app.assistance.descriptive_stats import solve_stats,verify_stats_result
+from app.assistance.propositional_logic import solve_logic,verify_logic_result
 from app.assistance.partition_probability import solve_partition,verify_partition_result
 from app.assistance.matrix_basics import solve_matrix_task,verify_matrix_result
 from app.assistance.vector_geometry import solve_geometry,verify_geometry_result
@@ -47,6 +48,9 @@ def test_deterministic_eligible_family_tier_count(family,tier,seed,count):
                 assert verify_finite_result(item.finite,solve_finite(item.finite))['kind']=='finite_math_checked'
             elif item.number is not None:
                 assert verify_number_result(item.number,solve_number(item.number))['kind']=='number_theory_checked'
+            elif item.logic is not None:
+                proof=solve_logic(item.logic)
+                assert verify_logic_result(item.logic,proof)['kind']=='propositional_logic_checked'
             elif item.partition is not None:
                 proof=solve_partition(item.partition)
                 assert verify_partition_result(item.partition,proof)['kind']=='partition_probability_checked'
@@ -79,7 +83,7 @@ def test_deterministic_eligible_family_tier_count(family,tier,seed,count):
             assert template(item) and all(expr in template(item) for expr in item.expressions)
             used.update(sig);results.append(item);break
     assert len(results)==count
-    assert len(used)==sum(1 if item.system is not None or item.integral is not None or item.finite is not None or item.number is not None or item.stats is not None or item.sequence is not None or item.limit is not None or item.tangent is not None or item.area is not None or item.series is not None or item.surface is not None or item.unit_circle is not None or item.inequality is not None or item.geometry is not None or item.matrix_task is not None or item.partition is not None else len(item.expressions) for item in results)
+    assert len(used)==sum(1 if item.system is not None or item.integral is not None or item.finite is not None or item.number is not None or item.stats is not None or item.sequence is not None or item.limit is not None or item.tangent is not None or item.area is not None or item.series is not None or item.surface is not None or item.unit_circle is not None or item.inequality is not None or item.geometry is not None or item.matrix_task is not None or item.partition is not None or item.logic is not None else len(item.expressions) for item in results)
 
 
 def test_source_equivalents_rescaling_and_parameter_cases():

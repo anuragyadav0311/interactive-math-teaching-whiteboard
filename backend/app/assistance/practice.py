@@ -21,6 +21,7 @@ from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheo
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
+from app.assistance.propositional_logic import LogicTask,parse_logic,logic_tier_suitable,logic_signature
 from app.assistance.partition_probability import Partition,parse_partition,partition_tier_suitable,partition_signature
 from app.assistance.matrix_basics import MatrixTask,parse_matrix_task,matrix_tier_suitable
 from app.assistance.vector_geometry import GeometryTask,parse_geometry,geometry_tier_suitable,geometry_signature
@@ -32,7 +33,7 @@ from app.assistance.polynomial_area import AreaTask,parse_area,area_tier_suitabl
 from app.assistance.tangent_lines import TangentTask,parse_tangent,tangent_tier_suitable
 from app.assistance.finite_limits import LimitTask,parse_limit,limit_tier_suitable
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities','vector-geometry','matrix-basics','partition-probability')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities','vector-geometry','matrix-basics','partition-probability','propositional-logic')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -62,6 +63,7 @@ class Candidate:
     geometry: GeometryTask|None=None
     matrix_task: MatrixTask|None=None
     partition: Partition|None=None
+    logic: LogicTask|None=None
 
 
 def _n(value):
@@ -89,6 +91,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='propositional-logic':return logic_candidate(r,tier,index)
     if family=='partition-probability':return partition_candidate(r,tier,index)
     if family=='matrix-basics':return matrix_candidate(r,tier,index)
     if family=='vector-geometry':return geometry_candidate(r,tier,index)
@@ -281,6 +284,42 @@ def number_candidate(r,tier,index,*,source=False):
         else:m=r.randint(2,97);base=r.randint(-9999,9999);exponent=r.randint(2,10**9)
         raw={'kind':'modular_power','base':base,'exponent':exponent,'modulus':m}
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
+
+
+def logic_candidate(r,tier,index,*,source=False):
+    def op(a,k,b):return f'({a} {k} {b})'
+    p,q,v=r.sample(('p','q','r'),3)
+    right=values=None
+    if tier=='Easy':
+        kind='evaluate';p,q=r.sample(('p','q'),2)
+        values=[bool(r.randrange(2)),bool(r.randrange(2))]
+        unary=('not ' if r.randrange(2) else '')
+        left=op(p,('and','or','implies','iff')[index%4],unary+q)
+        if index==0:left='p and q';values=[True,True]
+        if index==1:left='p and q';values=[False,False]
+    elif tier=='Standard':
+        kind='classify'
+        join=('and','or','implies','iff')
+        f=op(p,r.choice(join),op(q,r.choice(join),v))
+        if source and r.randrange(2):f='not '+f
+        semantics=index%3
+        left=op(f,'or','not '+f) if semantics==0 else op(f,'and','not '+f) if semantics==1 else f
+    else:
+        kind='equivalence';g=r.choice(('', 'not '))+v
+        j=index%5
+        if j==0:
+            a,b=r.choice((('and','or'),('or','and')))
+            left=op(p,a,op(q,b,g));right=op(op(p,a,q),b,op(p,a,g))
+        elif j==1:
+            left=op(p,'implies',op(q,'or',g));right=op(op(q,'or',g),'implies',p)
+        elif j==2:
+            left='not '+op(p,'and',op(q,'or',g));right=op('not '+p,'or',op('not '+q,'and',v if g.startswith('not ') else 'not '+v))
+        elif j==3:
+            left=op(p,'implies',op(q,'and',g));right=op(op(p,'implies',q),'and',op(p,'implies',g))
+        else:
+            left=op(p,'and',op(q,'or',g));right=op(op(p,'or',q),'and',op(p,'or',g))
+    t=parse_logic({'kind':kind,'left':left,'right':right,'assigned':values})
+    return Candidate('propositional_logic',(),mode='logic',logic=t)
 
 
 def partition_candidate(r,tier,index,*,source=False):
@@ -642,6 +681,10 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='propositional_logic':
+        if item.logic is None or item.mode!='logic' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle,item.inequality,item.geometry,item.matrix_task,item.partition)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
+        return (('propositional_logic',item.logic.kind,logic_signature(item.logic)),)
+    if item.logic is not None:raise FamilyError('unsupported_family')
     if item.operation=='partition_probability':
         if item.partition is None or item.mode!='partition' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle,item.inequality,item.geometry,item.matrix_task)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
         return (('partition_probability',item.partition.kind,partition_signature(item.partition)),)
@@ -760,6 +803,10 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='propositional-logic':
+            if item.operation!='propositional_logic' or item.mode!='logic' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle,item.inequality,item.geometry,item.matrix_task,item.partition)) or not isinstance(item.logic,LogicTask):return False
+            return logic_tier_suitable(item.logic,tier)
+        if item.logic is not None:return False
         if family=='partition-probability':
             if item.operation!='partition_probability' or item.mode!='partition' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle,item.inequality,item.geometry,item.matrix_task)) or not isinstance(item.partition,Partition):return False
             return partition_tier_suitable(item.partition,tier)
@@ -888,6 +935,11 @@ def eligible(item,family,tier):
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='propositional_logic' and item.logic:
+        t=item.logic.wire()
+        if t['kind']=='evaluate':return f"Evaluate {t['left']} when p={str(t['assigned'][0]).lower()} and q={str(t['assigned'][1]).lower()}."
+        if t['kind']=='classify':return f"Classify {t['left']} as a tautology, contradiction or contingent formula."
+        return f"Are {t['left']} and {t['right']} logically equivalent? If not, give a counterexample."
     if item.operation=='partition_probability' and item.partition:
         t=item.partition;rows='; '.join(f"Box {'ABC'[i]}: {p} chance to choose, {r} chance of a marked token then" for i,(p,r) in enumerate(zip(t.priors,t.rates,strict=True)))
         asks={'joint':'Find the probability of choosing box '+('ABC'[t.target] if t.target is not None else '')+' and drawing a marked token.', 'total':'Find the total probability of drawing a marked token.', 'posterior':'Given that the token is marked, find the probability it came from box '+('ABC'[t.target] if t.target is not None else '')+'.'}

@@ -419,8 +419,28 @@ export const curriculumTopics=[
         "skill": "Update the probability of a group after observing a mark"
       }
     }
+  },
+  {
+    "id": "propositional-logic-and-truth-tables",
+    "branch": "proofs",
+    "title": "Propositional logic and truth tables",
+    "family": "propositional-logic",
+    "tiers": {
+      "Easy": {
+        "section_id": "whitehead-russell-1910-propositional-equivalence",
+        "skill": "Evaluate a two-variable formula at a given truth assignment"
+      },
+      "Standard": {
+        "section_id": "whitehead-russell-1910-propositional-equivalence",
+        "skill": "Classify a three-variable formula as a tautology, contradiction or contingent"
+      },
+      "Challenge": {
+        "section_id": "whitehead-russell-1910-propositional-equivalence",
+        "skill": "Compare two formulas on every valuation and find a counterexample when they differ"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="61c65522b472c43f5af4b2f8df1d4fde9eeb8120aa1860a3fe81e6da7a282c38"
+export const curriculumRevision="4c1b666d0e5bdad527c3bf248c57fc26f9155b91ab3b34ba3cbda889a7d3d583"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

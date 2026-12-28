@@ -29,6 +29,7 @@ from app.assistance.polynomial_integrals import solve_integral, verify_integral_
 from app.assistance.finite_math import solve_finite, verify_finite_result
 from app.assistance.number_theory import solve_number, verify_number_result
 from app.assistance.descriptive_stats import solve_stats, verify_stats_result
+from app.assistance.propositional_logic import solve_logic,verify_logic_result
 from app.assistance.partition_probability import solve_partition,verify_partition_result
 from app.assistance.matrix_basics import solve_matrix_task,verify_matrix_result
 from app.assistance.vector_geometry import solve_geometry,verify_geometry_result
@@ -264,6 +265,7 @@ def verify_question(item):
         (item.series, solve_series, verify_series_result),
         (item.surface, solve_surface, verify_surface_result),
         (item.unit_circle, solve_unit_circle, verify_unit_circle_result),
+        (item.logic, solve_logic, verify_logic_result),
         (item.partition, solve_partition, verify_partition_result),
         (item.matrix_task, solve_matrix_task, verify_matrix_result),
         (item.geometry, solve_geometry, verify_geometry_result),

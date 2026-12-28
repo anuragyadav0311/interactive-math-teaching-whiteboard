@@ -1,3 +1,4 @@
+import {logicQuestionLines,logicProofLines} from './propositionalLogicPractice.ts'
 import {partitionQuestionLines,partitionProofLines} from './partitionProbabilityPractice.ts'
 import {matrixTaskQuestionLines,matrixTaskProofLines} from './matrixBasicsPractice.ts'
 import {geometryQuestionLines,geometryProofLines} from './vectorGeometryPractice.ts'
@@ -35,6 +36,7 @@ function safeFormula(value:string):string {
 /** Reconstruct only the requested skill and verified structured expressions;
  * neither arbitrary prose nor solution strings are read by this function. */
 function questionLines(problem:Problem):readonly string[]{
+  if(problem.operation==='propositional_logic')return logicQuestionLines(problem.logic)
   if(problem.operation==='partition_probability')return partitionQuestionLines(problem.partition)
   if(problem.operation==='matrix_basics')return matrixTaskQuestionLines(problem.matrix_task)
   if(problem.operation==='vector_geometry')return geometryQuestionLines(problem.geometry)
@@ -79,6 +81,7 @@ function keyLines(item:PracticeItem,includeSteps:boolean):readonly string[]{
     if(key.discriminant!==null)lines.push('Discriminant: '+key.discriminant)
     if('system_checked' in key){if(item.problem?.operation!=='solve_system')throw new Error('Invalid structured practice key.');lines.push(...systemProofLines(key.system_checked,includeSteps,item.problem.system));return}
     if('integral_checked' in key){if(item.problem?.operation!=='integrate_polynomial')throw new Error('Invalid structured practice key.');lines.push(...integralProofLines(key.integral_checked,includeSteps,item.problem.integral));return}
+    if('logic_checked' in key){if(item.problem?.operation!=='propositional_logic')throw new Error('Invalid propositional logic practice key.');lines.push(...logicProofLines(key.logic_checked,includeSteps,item.problem.logic));return}
     if('partition_checked' in key){if(item.problem?.operation!=='partition_probability')throw new Error('Invalid conditional probability practice key.');lines.push(...partitionProofLines(key.partition_checked,includeSteps,item.problem.partition));return}
     if('matrix_task_checked' in key){if(item.problem?.operation!=='matrix_basics')throw new Error('Invalid two-by-two matrix practice key.');lines.push(...matrixTaskProofLines(key.matrix_task_checked,includeSteps,item.problem.matrix_task));return}
     if('geometry_checked' in key){if(item.problem?.operation!=='vector_geometry')throw new Error('Invalid vector practice key.');lines.push(...geometryProofLines(key.geometry_checked,includeSteps,item.problem.geometry));return}
