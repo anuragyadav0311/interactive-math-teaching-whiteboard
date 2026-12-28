@@ -1,12 +1,13 @@
 import { describe,expect,it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { families,tiers } from './practiceClient.ts'
-import { findTopics,generationPlan,mathTopics,referenceBooks,referencesFor } from './mathTopicLibrary.ts'
+import { findTopics,generationPlan,mathTopics,practiceSourceBranch,referenceBooks,referencesFor } from './mathTopicLibrary.ts'
 import PracticeTopicBrowser from './PracticeTopicBrowser.tsx'
+import {sectionById} from './practiceSections.ts'
 describe('reference bibliography and verified original-topic mapping',()=>{
   it('covers each implemented family and difficulty exactly once, leaving other topics unavailable',()=>{
     const ready=mathTopics.filter(topic=>topic.generator)
-    expect(ready).toHaveLength(48)
+    expect(ready).toHaveLength(51)
     expect(new Set(ready.map(topic=>topic.generator!.family+':'+topic.generator!.tier))).toEqual(new Set(families.flatMap(family=>tiers.map(tier=>family+':'+tier))))
     for(const topic of mathTopics)expect(generationPlan(topic.id)).toEqual(topic.generator)
     expect(generationPlan('calculus-integrals')).toBeNull()
@@ -56,7 +57,12 @@ describe('reference bibliography and verified original-topic mapping',()=>{
     expect(html).toContain('Chain rule for composite functions')
     expect(html).toContain('Rights evidence')
     expect(html).toContain('Reference only')
-    expect(html).toContain('generation not implemented')
+    expect(html).toContain('Show more topics')
+    expect(generationPlan('algebra-functions')).toBeNull()
+    expect(practiceSourceBranch(sectionById('blackburn-1871-exact-unit-circle')!)).toBe('algebra')
+    for(const id of ['whitehead-1911-finite-limits','hardy-1921-geometric-area','hardy-1921-p-series','love-1911-surface-partials']){
+      expect(practiceSourceBranch(sectionById(id)!)).toBe('calculus')
+    }
     expect(html).toContain('License source')
     expect(html).toContain('rel="noopener noreferrer"')
     expect(html).not.toContain('<iframe')

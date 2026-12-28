@@ -16,18 +16,19 @@ from types import MappingProxyType
 from math import isqrt
 from fractions import Fraction as F
 
-from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate, sequence_candidate, limit_candidate, tangent_candidate, area_candidate, series_candidate, surface_candidate
+from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate, sequence_candidate, limit_candidate, tangent_candidate, area_candidate, series_candidate, surface_candidate, unit_circle_candidate
 
 # Pin the entire reviewed manifest, not just user-asserted license fields.
-REVISION = "74866f000caec34564ffd6eb3955356500383bbfb890cfea23e60a44df7b6770"
-MAX_CORPUS_BYTES = 20 * 1024
-MAX_SECTIONS = 20
+REVISION = "10454feece63d642c3b1312eb0958cc96c03e775e1715eb5cae1ce7ffdf4b048"
+MAX_CORPUS_BYTES = 21 * 1024
+MAX_SECTIONS = 21
 FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
 # One exact additional historical primary scan and independent open catalogue
 # entry; no broad non-Gutenberg domain allowance or runtime fetching.
 EXTERNAL_SOURCE = ('yule-1911-descriptive-statistics', 'https://books.google.com/books?id=hwwYAAAAMAAJ',
                    'https://ndl.iitkgp.ac.in/ch_document/internet_archive/ia_books/anintroductiont01yulegoog')
 RECIPES = {
+    'exact_unit_circle': ('unit-circle', ('Easy','Standard','Challenge'), "Reduce real angles by full turns; exact sine, cosine and tangent use circular coordinates and quadrant signs"),
     'quadratic_surface_partials': ('quadratic-surfaces', ('Easy','Standard','Challenge'), "At (a,b), compute x and y partials holding the other variable fixed; tangent plane z=f(a,b)+fx(a,b)*(x-a)+fy(a,b)*(y-b)"),
     'infinite_geometric': ('infinite-series', ('Easy','Standard'), "For a!=0, sum of a*r^n for n>=0 is a/(1-r) if abs(r)<1 and otherwise diverges"),
     'infinite_p_series': ('infinite-series', ('Challenge',), "For sum of 1/n^p starting at n=1, convergence iff p>1 by the integral and term tests"),
@@ -189,6 +190,8 @@ def _candidate_for_recipe(section, tier, seed, index, revision, attempt):
         return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
     if section.recipe in ('finite_counting','finite_probability'):
         return finite_candidate(r,tier,index,section.family,source=True)
+    if section.recipe == 'exact_unit_circle':
+        return unit_circle_candidate(r,tier,index,revision,attempt,base,source=True)
     if section.recipe == 'quadratic_surface_partials':
         return surface_candidate(r,tier,index,source=True)
     if section.recipe in ('infinite_geometric','infinite_p_series'):

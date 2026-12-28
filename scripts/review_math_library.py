@@ -29,6 +29,7 @@ from app.assistance.polynomial_integrals import solve_integral, verify_integral_
 from app.assistance.finite_math import solve_finite, verify_finite_result
 from app.assistance.number_theory import solve_number, verify_number_result
 from app.assistance.descriptive_stats import solve_stats, verify_stats_result
+from app.assistance.unit_circle import solve_unit_circle, verify_unit_circle_result
 from app.assistance.quadratic_surfaces import solve_surface, verify_surface_result
 from app.assistance.infinite_series import solve_series, verify_series_result
 from app.assistance.polynomial_area import solve_area, verify_area_result
@@ -258,6 +259,7 @@ def verify_question(item):
         (item.area, solve_area, verify_area_result),
         (item.series, solve_series, verify_series_result),
         (item.surface, solve_surface, verify_surface_result),
+        (item.unit_circle, solve_unit_circle, verify_unit_circle_result),
     ):
         if task is not None:
             checked = solve(task)

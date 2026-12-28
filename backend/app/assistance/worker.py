@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_unit_circle":
+            if set(payload)!={"action","unit_circle"}:return 2
+            from app.assistance.unit_circle import parse_unit_circle,solve_unit_circle,UnitCircleError
+            try:
+                result={"status":"checked","checked":solve_unit_circle(parse_unit_circle(payload["unit_circle"]))}
+            except UnitCircleError:
+                result={"status":"unsupported","reason":"unsupported_unit_circle"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         if type(payload) is dict and payload.get("action")=="check_surface":
             if set(payload)!={"action","surface"}:return 2
             from app.assistance.quadratic_surfaces import parse_surface,solve_surface,SurfaceError

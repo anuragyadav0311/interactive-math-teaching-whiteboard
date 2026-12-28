@@ -21,13 +21,14 @@ from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheo
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
+from app.assistance.unit_circle import ACUTE,FUNCTIONS,SPECIAL,UnitCircleTask,parse_unit_circle,targets,unit_circle_tier_suitable
 from app.assistance.quadratic_surfaces import SurfaceTask,parse_surface,surface_tier_suitable
 from app.assistance.infinite_series import SeriesTask,parse_series,series_tier_suitable
 from app.assistance.polynomial_area import AreaTask,parse_area,area_tier_suitable
 from app.assistance.tangent_lines import TangentTask,parse_tangent,tangent_tier_suitable
 from app.assistance.finite_limits import LimitTask,parse_limit,limit_tier_suitable
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -52,6 +53,7 @@ class Candidate:
     area: AreaTask|None=None
     series: SeriesTask|None=None
     surface: SurfaceTask|None=None
+    unit_circle: UnitCircleTask|None=None
 
 
 def _n(value):
@@ -79,6 +81,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='unit-circle':return unit_circle_candidate(r,tier,index,revision,attempt,f'unit-circle:{seed}')
     if family=='quadratic-surfaces':return surface_candidate(r,tier,index)
     if family=='infinite-series':return series_candidate(r,tier,index)
     if family=='polynomial-area':return area_candidate(r,tier,index)
@@ -266,6 +269,22 @@ def number_candidate(r,tier,index,*,source=False):
         else:m=r.randint(2,97);base=r.randint(-9999,9999);exponent=r.randint(2,10**9)
         raw={'kind':'modular_power','base':base,'exponent':exponent,'modulus':m}
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
+
+
+def unit_circle_candidate(r,tier,index,revision,attempt,order_key,*,source=False):
+    # Each set uses one seeded permutation, not duplicate fills from changing
+    # an angle by a whole turn or switching degree/radian notation.
+    angles=ACUTE if tier=='Easy' else tuple(a for a in SPECIAL if a not in ACUTE)
+    choices=[(f,target) for f in FUNCTIONS for target in targets(f)] if tier=='Challenge' else [
+        (f,angle) for f in FUNCTIONS for angle in angles]
+    order=Random(int.from_bytes(sha256(f'{order_key}:{tier}'.encode()).digest(),'big'));order.shuffle(choices)
+    fn,value=choices[(index+revision*11+attempt*7)%len(choices)]
+    if tier=='Challenge':
+        raw={'kind':'one_turn','function':fn,'target':value}
+    else:
+        turn=0 if tier=='Easy' else r.choice((-3,-2,-1,1,2) if source else (-2,-1,0,1,2))
+        raw={'kind':'first_quadrant' if tier=='Easy' else 'signed_angle','function':fn,'angle_degrees':value+360*turn}
+    return Candidate('unit_circle',(),mode='unit_circle',unit_circle=parse_unit_circle(raw))
 
 
 def surface_candidate(r,tier,index,*,source=False):
@@ -501,6 +520,11 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='unit_circle':
+        if item.unit_circle is None or item.mode!='unit_circle' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
+        t=parse_unit_circle(item.unit_circle.wire())
+        return (('unit_circle',t.kind,t.function,t.target if t.angle_degrees is None else t.angle_degrees%360),)
+    if item.unit_circle is not None:raise FamilyError('unsupported_family')
     if item.operation=='quadratic_surface':
         if item.surface is None or item.mode!='surface' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
         task=parse_surface(item.surface.wire());c=task.coefficients
@@ -588,6 +612,10 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='unit-circle':
+            if item.operation!='unit_circle' or item.mode!='unit_circle' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface)) or not isinstance(item.unit_circle,UnitCircleTask):return False
+            return unit_circle_tier_suitable(item.unit_circle,tier)
+        if item.unit_circle is not None:return False
         if family=='quadratic-surfaces':
             if item.operation!='quadratic_surface' or item.mode!='surface' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series)) or not isinstance(item.surface,SurfaceTask):return False
             return surface_tier_suitable(item.surface,tier)
@@ -696,6 +724,12 @@ def eligible(item,family,tier):
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='unit_circle' and item.unit_circle:
+        t=item.unit_circle
+        if t.kind=='one_turn':return f'Find every angle x in [0, 2*pi) with {t.function}(x)={t.target}. Give exact radians.'
+        if t.kind=='first_quadrant':return f'Find the exact value of {t.function}({t.angle_degrees} degrees), or state undefined.'
+        q=F(t.angle_degrees,180)
+        return f'Find the exact value of {t.function}(({q})*pi), or state undefined.'
     if item.operation=='quadratic_surface' and item.surface:
         t=item.surface
         action={'partial_x':'find the partial derivative with respect to x, holding y constant.',

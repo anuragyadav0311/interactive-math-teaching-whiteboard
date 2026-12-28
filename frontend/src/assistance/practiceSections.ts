@@ -427,8 +427,30 @@ export const practiceSections=[
     ],
     "recipe": "quadratic_surface_partials",
     "content_sha256": "89d90fdd42ff60506e8b9fb26d8414369a9039ae3233e8a7da0aab2b2f9b98a0"
+  },
+  {
+    "id": "blackburn-1871-exact-unit-circle",
+    "title": "Elements of Plane Trigonometry",
+    "author": "Hugh Blackburn (1823–1909)",
+    "edition": "Macmillan and Co., original 1871 edition",
+    "section": "Chapter V, Circular Functions, pp. 28–33",
+    "source_url": "https://www.gutenberg.org/files/32973/32973-pdf.pdf#page=34",
+    "rights_url": "https://www.gutenberg.org/ebooks/32973",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "measured in the positive direction",
+    "rule": "Reduce real angles by full turns; exact sine, cosine and tangent use circular coordinates and quadrant signs",
+    "concept": "Circular trigonometric ratios, signs, special angles and one-turn inverse questions",
+    "family": "unit-circle",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "exact_unit_circle",
+    "content_sha256": "dac1a85b03929ce37f578f341960c45170ad3f3820de59dbc8ab798970756ac6"
   }
 ] as const
-export const practiceSectionRevision="74866f000caec34564ffd6eb3955356500383bbfb890cfea23e60a44df7b6770"
+export const practiceSectionRevision="10454feece63d642c3b1312eb0958cc96c03e775e1715eb5cae1ce7ffdf4b048"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

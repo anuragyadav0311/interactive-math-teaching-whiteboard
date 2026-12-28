@@ -9,13 +9,14 @@ import { decodeIntegralInput,decodeIntegralProof,integralTierSuitable,type Integ
 import {decodeFiniteInput,decodeFiniteProof,finiteTierSuitable,type FiniteInput,type FiniteProof} from './finiteMathPractice.ts'
 import {decodeNumberInput,decodeNumberProof,numberTierSuitable,type NumberInput,type NumberProof} from './numberTheoryPractice.ts'
 import {decodeStatsInput,decodeStatsProof,statsTierSuitable,type StatsInput,type StatsProof} from './descriptiveStatsPractice.ts'
+import {decodeUnitCircleInput,decodeUnitCircleProof,unitCircleTierSuitable,type UnitCircleInput,type UnitCircleProof} from './unitCirclePractice.ts'
 import {decodeSurfaceInput,decodeSurfaceProof,surfaceTierSuitable,type SurfaceInput,type SurfaceProof} from './quadraticSurfacePractice.ts'
 import {decodeSeriesInput,decodeSeriesProof,seriesTierSuitable,type SeriesInput,type SeriesProof} from './infiniteSeriesPractice.ts'
 import {decodeAreaInput,decodeAreaProof,areaTierSuitable,type AreaInput,type AreaProof} from './areaPractice.ts'
 import {decodeTangentInput,decodeTangentProof,tangentTierSuitable,type TangentInput,type TangentProof} from './tangentPractice.ts'
 import {decodeLimitInput,decodeLimitProof,limitTierSuitable,type LimitInput,type LimitProof} from './finiteLimitPractice.ts'
 import {decodeSequenceInput,decodeSequenceProof,sequenceTierSuitable,type SequenceInput,type SequenceProof} from './finiteSequencePractice.ts'
-export const families=['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces'] as const
+export const families=['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle'] as const
 export const tiers=['Easy','Standard','Challenge'] as const
 export type Family=typeof families[number]
 export type Tier=typeof tiers[number]
@@ -27,17 +28,18 @@ export type FiniteProblem={operation:'finite_math';expressions:[];mode:'finite';
 export type NumberProblem={operation:'number_theory';expressions:[];mode:'number';parameter_base:[];parameter_values:[];wording:string;number:NumberInput}
 export type StatsProblem={operation:'descriptive_stats';expressions:[];mode:'stats';parameter_base:[];parameter_values:[];wording:string;stats:StatsInput}
 export type SequenceProblem={operation:'finite_sequence';expressions:[];mode:'sequence';parameter_base:[];parameter_values:[];wording:string;sequence:SequenceInput}
+export type UnitCircleProblem={operation:'unit_circle';expressions:[];mode:'unit_circle';parameter_base:[];parameter_values:[];wording:string;unit_circle:UnitCircleInput}
 export type SurfaceProblem={operation:'quadratic_surface';expressions:[];mode:'surface';parameter_base:[];parameter_values:[];wording:string;surface:SurfaceInput}
 export type SeriesProblem={operation:'infinite_series';expressions:[];mode:'series';parameter_base:[];parameter_values:[];wording:string;series:SeriesInput}
 export type AreaProblem={operation:'polynomial_area';expressions:[];mode:'area';parameter_base:[];parameter_values:[];wording:string;area:AreaInput}
 export type TangentProblem={operation:'tangent_lines';expressions:[];mode:'tangent';parameter_base:[];parameter_values:[];wording:string;tangent:TangentInput}
 export type LimitProblem={operation:'finite_limit';expressions:[];mode:'limit';parameter_base:[];parameter_values:[];wording:string;limit:LimitInput}
-export type Problem=ScalarProblem|SystemProblem|IntegralProblem|FiniteProblem|NumberProblem|StatsProblem|SequenceProblem|LimitProblem|TangentProblem|AreaProblem|SeriesProblem|SurfaceProblem
-export type PracticeKey={checked:ExactChecked;discriminant:string|null}|{system_checked:SystemProof;discriminant:null}|{integral_checked:IntegralProof;discriminant:null}|{finite_checked:FiniteProof;discriminant:null}|{number_checked:NumberProof;discriminant:null}|{stats_checked:StatsProof;discriminant:null}|{sequence_checked:SequenceProof;discriminant:null}|{limit_checked:LimitProof;discriminant:null}|{tangent_checked:TangentProof;discriminant:null}|{area_checked:AreaProof;discriminant:null}|{series_checked:SeriesProof;discriminant:null}|{surface_checked:SurfaceProof;discriminant:null}
+export type Problem=ScalarProblem|SystemProblem|IntegralProblem|FiniteProblem|NumberProblem|StatsProblem|SequenceProblem|LimitProblem|TangentProblem|AreaProblem|SeriesProblem|SurfaceProblem|UnitCircleProblem
+export type PracticeKey={checked:ExactChecked;discriminant:string|null}|{system_checked:SystemProof;discriminant:null}|{integral_checked:IntegralProof;discriminant:null}|{finite_checked:FiniteProof;discriminant:null}|{number_checked:NumberProof;discriminant:null}|{stats_checked:StatsProof;discriminant:null}|{sequence_checked:SequenceProof;discriminant:null}|{limit_checked:LimitProof;discriminant:null}|{tangent_checked:TangentProof;discriminant:null}|{area_checked:AreaProof;discriminant:null}|{series_checked:SeriesProof;discriminant:null}|{surface_checked:SurfaceProof;discriminant:null}|{unit_circle_checked:UnitCircleProof;discriminant:null}
 export type PracticeItem={item_id:string;index:number;family:Family;revision:number;locked:boolean;status:'pending'|'verified'|'unverified'|'cancelled';reason:string|null;problem:Problem|null;keys:PracticeKey[]}
 export type PracticeSnapshot={schema_version:1;job_id:string;start_id:string;seed:number;tier:Tier;requested_count:5|10;verified_count:number;status:'pending'|'ready'|'partial'|'cancelled';reason:string|null;expires_in_ms:number;items:PracticeItem[];source_section_id?:string;source_section_revision?:string;curriculum_topic_id?:string;curriculum_revision?:string}
 export type PracticeStart={count:5|10;tier:Tier;families:Family[];seed:number|null;examples:Example[];confirmed:true;source_section_id?:string;curriculum_topic_id?:string}
-export type ItemEdit={expression:string}|{parameter_base:number[];parameter_values:number[]}|{system:SystemInput}|{integral:IntegralInput}|{finite:FiniteInput}|{number:NumberInput}|{stats:StatsInput}|{sequence:SequenceInput}|{limit:LimitInput}|{tangent:TangentInput}|{area:AreaInput}|{series:SeriesInput}|{surface:SurfaceInput}
+export type ItemEdit={expression:string}|{parameter_base:number[];parameter_values:number[]}|{system:SystemInput}|{integral:IntegralInput}|{finite:FiniteInput}|{number:NumberInput}|{stats:StatsInput}|{sequence:SequenceInput}|{limit:LimitInput}|{tangent:TangentInput}|{area:AreaInput}|{series:SeriesInput}|{surface:SurfaceInput}|{unit_circle:UnitCircleInput}
 export type ItemAction={kind:'lock';locked:boolean}|{kind:'regenerate'}|({kind:'edit'}&ItemEdit)
 const obj=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)
 const id=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{16,64}$/.test(v)
@@ -64,7 +66,15 @@ export function decodePractice(value:unknown):PracticeSnapshot{
     if(item.problem!==null){
       const p=item.problem
       if(!obj(p))return fail()
-      if(item.family==='quadratic-surfaces'){
+      if(item.family==='unit-circle'){
+        if(!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording','unit_circle'])||p.operation!=='unit_circle'||p.mode!=='unit_circle'||!Array.isArray(p.expressions)||p.expressions.length||!Array.isArray(p.parameter_base)||p.parameter_base.length||!Array.isArray(p.parameter_values)||p.parameter_values.length||!string(p.wording,3000))return fail()
+        const unit_circle=decodeUnitCircleInput(p.unit_circle)
+        if(item.status==='verified'){
+          const key:unknown=item.keys[0]
+          if(item.keys.length!==1||!obj(key)||!exact(key,['unit_circle_checked','discriminant'])||key.discriminant!==null||!unitCircleTierSuitable(unit_circle,value.tier as Tier))return fail()
+          decodeUnitCircleProof(key.unit_circle_checked,unit_circle);count++
+        }
+      }else if(item.family==='quadratic-surfaces'){
         if(!exact(p,['operation','expressions','mode','parameter_base','parameter_values','wording','surface'])||p.operation!=='quadratic_surface'||p.mode!=='surface'||!Array.isArray(p.expressions)||p.expressions.length||!Array.isArray(p.parameter_base)||p.parameter_base.length||!Array.isArray(p.parameter_values)||p.parameter_values.length||!string(p.wording,3000))return fail()
         const surface=decodeSurfaceInput(p.surface)
         if(item.status==='verified'){

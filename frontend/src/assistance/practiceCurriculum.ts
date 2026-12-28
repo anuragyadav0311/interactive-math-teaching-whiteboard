@@ -319,8 +319,28 @@ export const curriculumTopics=[
         "skill": "Find the tangent plane at an exact point, including a horizontal plane"
       }
     }
+  },
+  {
+    "id": "exact-unit-circle",
+    "branch": "algebra",
+    "title": "Exact unit-circle trigonometry",
+    "family": "unit-circle",
+    "tiers": {
+      "Easy": {
+        "section_id": "blackburn-1871-exact-unit-circle",
+        "skill": "Find exact sine, cosine or tangent at a first-quadrant special angle"
+      },
+      "Standard": {
+        "section_id": "blackburn-1871-exact-unit-circle",
+        "skill": "Reduce signed coterminal radians and determine the exact ratio or undefined tangent"
+      },
+      "Challenge": {
+        "section_id": "blackburn-1871-exact-unit-circle",
+        "skill": "Find every exact radian solution in one half-open full turn"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="d45e5a627f6a4137b0981c348a159ebbb6534aa1609bf9a9614188b7e543f0c3"
+export const curriculumRevision="2848311b46655a4730a6f5824fd9045e258c5523a166fbb4639fea9edc5f91ec"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

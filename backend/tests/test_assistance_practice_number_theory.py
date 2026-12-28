@@ -106,7 +106,7 @@ def test_forged_number_worker_never_gets_a_verified_key(monkeypatch):
 def test_actual_ten_family_mixed_set_preserves_all_prior_keys(client,classroom,monkeypatch):
     owner,room,*_=classroom
     _enable_s3(monkeypatch);monkeypatch.setenv('ASSISTANCE_PRACTICE','1')
-    prior=[f for f in FAMILIES if f not in ('finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces')]
+    prior=[f for f in FAMILIES if f not in ('finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle')]
     reply=call(client,room,owner,'practice',start(families=prior,tier='Challenge',count=10,seed=43));assert reply.status_code==200,reply.text
     job=wait(client,room,owner,reply.json());assert job['status']=='ready',job
     assert {i['family'] for i in job['items']}==set(prior)

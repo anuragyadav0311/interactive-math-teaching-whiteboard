@@ -320,6 +320,26 @@
           "skill": "Find the tangent plane at an exact point, including a horizontal plane"
         }
       }
+    },
+    {
+      "id": "exact-unit-circle",
+      "branch": "algebra",
+      "title": "Exact unit-circle trigonometry",
+      "family": "unit-circle",
+      "tiers": {
+        "Easy": {
+          "section_id": "blackburn-1871-exact-unit-circle",
+          "skill": "Find exact sine, cosine or tangent at a first-quadrant special angle"
+        },
+        "Standard": {
+          "section_id": "blackburn-1871-exact-unit-circle",
+          "skill": "Reduce signed coterminal radians and determine the exact ratio or undefined tangent"
+        },
+        "Challenge": {
+          "section_id": "blackburn-1871-exact-unit-circle",
+          "skill": "Find every exact radian solution in one half-open full turn"
+        }
+      }
     }
   ]
 }

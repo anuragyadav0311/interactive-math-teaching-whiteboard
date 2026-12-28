@@ -741,3 +741,37 @@ partials, gradients and tangent planes. This is a useful initial
 syllabus, not all calculus. The next approval sequence is the broader
 B algebra/trigonometry tranche. Existing weighted or general AI/OCR
 acceptance, deployment and physical Windows testing are distinct gates.
+
+## Algebra/trigonometry B1: exact unit circle
+
+Choose **Algebra & functions → Exact unit-circle trigonometry**. Easy
+uses first-quadrant special values in degrees (including the boundary
+axes). Standard uses signed/coterminal radians and the exact value or
+undefined tangent. Challenge finds every exact solution in one turn
+from 0 inclusive to 2*pi exclusive. Only supported ratios and 30/45-degree
+unit-circle angles are accepted, not arbitrary trigonometric expressions,
+identity proofs or numerical inverse approximations. Periodicity cannot
+count equivalent questions as different slots.
+
+The primary historical reference is [Hugh Blackburn, *Elements of Plane
+Trigonometry*, original Macmillan 1871 edition, Chapter V pp. 28–33](https://www.gutenberg.org/files/32973/32973-pdf.pdf#page=34)
+and [Gutenberg public-domain-USA catalogue](https://www.gutenberg.org/ebooks/32973).
+Five words for source attribution only; no historical exercises or
+figures copied. Exact trigonometric quadrants are independent of any
+textbook problems. Total verified coverage: 17 families, 51 difficulty
+mappings, and 21 reviewed source sections.
+
+The worker reflects across the unit-circle quadrants. The API
+independently uses exact complex rotations in the quadratic fields for
+30° and 45°, and certifies all one-turn solutions. The browser checks
+again using exact integer surds. Radian display remains searchable in
+teacher/student PDFs; only the teacher key includes answers and the
+historical attribution. Advanced source browsing now derives each source's
+branch from the pinned curriculum instead of a stale fixed family list.
+Mobile editor controls meet the 44px minimum and support signed entry.
+
+Verification: 745/745 affected backend tests, including 240 exact
+angle-vs-SymPy checks, all 25 inverse cases and all three private tiers;
+2,287/2,287 full web tests (126 files), clean TypeScript and scoped lint,
+compiled Mac Chrome 23/23 with real separate PDFs and advanced taxonomy,
+and 30 checked curator exercises with all four exact pinned output files.

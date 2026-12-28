@@ -54,7 +54,8 @@
 
 .practice-integral-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));gap:6px;min-width:0}
 .practice-integral-grid label{min-width:0}
-.practice-integral-grid input{min-width:0;min-height:44px;text-align:center;font-variant-numeric:tabular-nums}
+.practice-integral-grid :is(input,select){min-width:0;min-height:44px}
+.practice-integral-grid input{text-align:center;font-variant-numeric:tabular-nums}
 .practice-system-editor .practice-config select,.practice-system-editor>label>select{min-height:44px}
 .practice-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--surface-muted);border:1px solid var(--border);border-radius:var(--radius-md)}
 .practice-mode button{min-height:44px;border:1px solid transparent;background:transparent;color:var(--text-muted);border-radius:var(--radius-sm);font:inherit;font-weight:600;cursor:pointer}
