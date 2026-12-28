@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {join} from 'node:path'
 import {mkdir} from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {Stack,apiRequest,FRONTEND_DIR,sleep} from './lib/stack.mjs'
 const {chromium}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
@@ -66,13 +67,49 @@ try{
   }else{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
-    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('235 stored',{exact:true}).count()===1)
+    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('298 stored',{exact:true}).count()===1)
     check('all five branches have actual authentic exercise coverage', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).filter(t=>/\([1-9][0-9]*\)$/.test(t)).length===5)
+    const seeded=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_catalogue.json',import.meta.url),'utf8'))
+    const tiers=['Easy','Standard','Challenge']
+    const branchLabels={'calculus':'Calculus','algebra':'Algebra & functions','linear-algebra':'Linear algebra & geometry','statistics':'Probability & statistics','proofs':'Proofs & discrete maths'}
+    const options=await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()
+    check('actual five branch labels and counts match the pinned catalogue',JSON.stringify(options)===JSON.stringify(Object.entries(branchLabels).map(([id,label])=>label+' ('+seeded.questions.filter(q=>q.branch===id).length+')')))
+    let topicCount=0,tierCount=0
+    for(const branch of Object.keys(branchLabels)){
+      await bank.getByLabel('Question bank maths branch').selectOption(branch)
+      const topics=seeded.topics.filter(t=>t.branch===branch)
+      const actual=await bank.getByLabel('Question bank topic').locator('option').allTextContents()
+      assert.deepEqual(actual,topics.map(t=>t.title+' ('+seeded.questions.filter(q=>q.topic===t.id).length+')'))
+      for(const t of topics){
+        await bank.getByLabel('Question bank topic').selectOption(t.id);topicCount++
+        for(const tier of tiers){
+          await bank.getByLabel('Question bank difficulty').selectOption(tier);tierCount++
+          const count=seeded.questions.filter(q=>q.topic===t.id&&q.tier===tier).length
+          assert.equal(await bank.getByText(count+' stored exercise'+(count===1?'':'s')+' at this difficulty',{exact:true}).count(),1)
+          assert.equal(await btn(bank,'Retrieve stored questions').isDisabled(),count===0)
+        }
+      }
+    }
+    check('every exact seeded topic and difficulty is visible; every zero tier is disabled',topicCount===seeded.topics.length&&tierCount===seeded.topics.length*3,{topicCount,tierCount})
+    await bank.getByLabel('Question bank maths branch').selectOption('statistics')
+    await bank.getByLabel('Question bank topic').selectOption('statistics-centers')
+    await bank.getByLabel('Question bank difficulty').selectOption('Easy')
+    await btn(bank,'Retrieve stored questions').click()
+    const stats=await until(()=>teacher.receipts[0],'statistics receipt')
+    check('actual modern public-domain textbook questions decode and retain separate teacher answer',stats.questions.length===3&&stats.questions.every(q=>q.source.title.startsWith('Online Statistics Education')&&q.answer.length===2))
+    await bank.getByText(/3 of .* stored exercises retrieved/).waitFor()
+    await btn(bank,'Preview student worksheet').click()
+    const statsDownload=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click()
+    const statsPdf=join(evidence,'statistics-student.pdf');await (await statsDownload).saveAs(statsPdf)
+    const statsText=execFileSync('pdftotext',[statsPdf,'-'],{encoding:'utf8'})
+    check('actual modern-source student PDF preserves readable attribution and no private key',statsText.includes('Online Statistics Education')&&!statsText.includes('PRIVATE TEACHER KEY')&&!statsText.includes('Mean:'))
+    await btn(p,'Back to teacher review').click()
+    await btn(bank,'Allow previously retrieved exercises').click()
     await bank.getByLabel('Question bank maths branch').selectOption('statistics')
     await bank.getByLabel('Question bank topic').selectOption('letter-probability')
     await bank.getByLabel('Question bank difficulty').selectOption('Easy')
     await btn(bank,'Retrieve stored questions').click()
-    const finite=await until(()=>teacher.receipts[0],'finite source receipt')
+    const finite=await until(()=>teacher.receipts[1],'finite source receipt')
     check('actual probability retrieval decodes approved historical source and honest count',finite.questions.length===1&&finite.questions[0].source.title==='Choice and Chance'&&finite.questions[0].answer[0].endsWith('1/2'))
     await bank.getByText(/1 of .* stored exercises retrieved/).waitFor()
     await btn(bank,'Allow previously retrieved exercises').click()

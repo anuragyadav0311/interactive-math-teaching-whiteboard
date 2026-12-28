@@ -1,5 +1,6 @@
 """Verified static question-bank and actual owner-only route coverage."""
 from copy import deepcopy
+from collections import Counter
 from hashlib import sha256
 import importlib.util
 import json
@@ -30,8 +31,8 @@ def test_entire_bank_reproducible_and_independently_certified():
     raw=compiler.canonical_bytes(actual)
     assert raw==compiler.OUTPUT.read_bytes()
     assert sha256(raw).hexdigest()==bank.REVISION
-    assert len(actual["questions"])==235
-    assert len({r["fingerprint"] for r in actual["questions"]})==235
+    assert len(actual["questions"])==298
+    assert len({r["fingerprint"] for r in actual["questions"]})==298
     assert all(r["answer"] and r["verification"] and r["locator"] for r in actual["questions"])
     assert all("Domain exclusions:" not in " ".join(r["question"]) for r in actual["questions"])
     correction=next(q for q in actual["questions"] if q["id"]=="thompson-1914-xv-1")
@@ -68,17 +69,19 @@ def test_extended_source_certificates_and_wrong_keys_fail_closed():
     modes={"limit","area-mean","area-between","improper-area","extrema","projection","prism-volume",
            "pyramid-volume","gcd","lcm","word-vowels","word-same","word-draw","word-cross","positions",
            "binomial","multinomial","dice-match","choose","arrange","choose-product","count-product","multiset","parity"}
+    modes.update(compiler.STAT_KINDS,{"continuity-nature","implicit-derivative","telescoping-series","determinant","determinant-proof","system3"})
     for kind in modes:
         doc=deepcopy(bank)
         row=deepcopy(next(q for q in review if q["kind"]==kind))
         doc["questions"]=[row]
         actual=compiler.compile_bank(doc)
         assert len(actual["questions"])==1
-        row["expected"][0]="999999"
+        row["expected"][0]="jump" if kind=="continuity-nature" else "9999.99" if "." in row["expected"][0] else "999999"
         with pytest.raises(compiler.ReviewError):compiler.compile_bank(doc)
     record=next(q for q in review if q["id"]=="whitworth-1886-265")
     assert record["expected"]==["1/6"]
     assert next(q for q in review if q["id"]=="thompson-1914-xviii-5")["expected"]==["4/7","1/21"]
+    assert next(q for q in review if q["id"]=="lane-web-2-normal-12")["expected"]==["0.2037","0.2049"]
 
 
 def test_tampered_artifact_rejected_without_loading(monkeypatch,tmp_path):
@@ -90,10 +93,20 @@ def test_tampered_artifact_rejected_without_loading(monkeypatch,tmp_path):
 
 def test_exact_coverage_index_and_unique_exclusions():
     cat=bank.catalogue()
-    assert cat["count"]==len(cat["matching"])==235 and cat["sources"]==6
-    assert sum(r["count"] for r in cat["branches"])==235
+    assert cat["count"]==len(cat["matching"])==298 and cat["sources"]==8
+    assert sum(r["count"] for r in cat["branches"])==298
     assert not any("answer" in m or "verification" in m for m in cat["matching"])
-    assert {b["id"]:b["count"] for b in cat["branches"]}=={'calculus': 95, 'algebra': 61, 'linear-algebra': 37, 'proofs': 24, 'statistics': 18}
+    source=json.loads(compiler.OUTPUT.read_bytes())
+    pools=Counter((q["topic"],q["tier"]) for q in source["questions"])
+    for t in cat["topics"]:
+        assert t["counts"]=={tier:pools[t["id"],tier] for tier in bank.TIERS}
+    assert all(t["branch"] in bank.BRANCHES for t in cat["topics"])
+    # Matrix matching strings must contain their actual operands, not the
+    # generic instruction shared by other source problems.
+    matched=next(m for m in cat["matching"] if m["id"]=="dickson-1922-126-3")
+    assert "2, 7, 3" in matched["expressions"][0] and "Evaluate the determinant." not in matched["expressions"]
+    assert len({tuple(m["expressions"]) for m in cat["matching"] if m["id"].startswith("dickson-1922-")})==13
+    assert {b["id"]:b["count"] for b in cat["branches"]}=={'calculus': 110, 'algebra': 61, 'linear-algebra': 50, 'proofs': 24, 'statistics': 53}
     query={"schema_version":1,"revision":cat["revision"],"topic":"geometric-series","tier":"Easy","count":10,"exclude_ids":[]}
     got=bank.select(bank.Query.model_validate(query))
     assert got["available"]==1 and len(got["questions"])==1
@@ -152,3 +165,28 @@ def test_private_room_route_flags_auth_strict_payload_and_saved_board(client,cla
     assert client.get(base+"/lesson",headers=host).json()==before
     monkeypatch.delenv("ASSISTANCE_QUESTION_BANK",raising=False)
     assert client.post(path,headers=host,json=query).status_code==503
+
+
+def test_review_only_pack_staging_does_not_activate_or_overwrite(tmp_path):
+    spec=importlib.util.spec_from_file_location("review_stage_pack",ROOT/"docs/question-bank/stage_pack.py")
+    stager=importlib.util.module_from_spec(spec);spec.loader.exec_module(stager)
+    full=compiler.read_json(compiler.SOURCE);before=compiler.OUTPUT.read_bytes()
+    base=deepcopy(full)
+    last=base["questions"].pop()
+    pack={"schema":1,"sources":[],"topics":[],"questions":[last]}
+    candidate,receipt=stager.stage(base,pack)
+    assert candidate==full and receipt["prior_count"]==len(full["questions"])-1
+    assert receipt["new_count"]==1 and receipt["merged_count"]==len(full["questions"]) and receipt["activated"] is False
+    target=tmp_path/"candidate-review.json";stager.save_new(target,candidate)
+    assert compiler.read_json(target)==full
+    with pytest.raises(FileExistsError):stager.save_new(target,candidate)
+    alias=tmp_path/"alias.json";alias.symlink_to(compiler.OUTPUT)
+    with pytest.raises(stager.compiler.ReviewError):stager.save_new(alias,candidate)
+    with pytest.raises(stager.compiler.ReviewError):stager.stage(full,pack)
+    changed=deepcopy(pack);changed["questions"][0]["expected"][0]="999999"
+    with pytest.raises(stager.compiler.ReviewError):stager.stage(base,changed)
+    changed=deepcopy(pack);changed["sources"]=[{**full["sources"][0],"title":"Changed edition"}]
+    with pytest.raises(stager.compiler.ReviewError):stager.stage(base,changed)
+    changed=deepcopy(pack);changed["questions"][0]["id"]+="duplicate";changed["questions"][0]["locator"]+=" altered"
+    with pytest.raises(stager.compiler.ReviewError):stager.stage(full,changed)
+    assert compiler.OUTPUT.read_bytes()==before

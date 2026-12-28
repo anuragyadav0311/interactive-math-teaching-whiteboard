@@ -5175,9 +5175,1377 @@
       "tier": "Challenge",
       "topic": "combinatorial-parity",
       "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Mean: 24/5",
+        "Median: 5"
+      ],
+      "branch": "statistics",
+      "fingerprint": "6926b049c2df0a76ac8efe8751ae55fbeeaa88ed6229f9412a5d55b28d646456",
+      "id": "lane-web-2-summary-4a",
+      "locator": "Summarizing Distributions (chapter 3), exercise 4, variable A",
+      "match_expressions": [
+        "Find the arithmetic mean and median for variable A: 8, 5, 7, 1, 3."
+      ],
+      "question": [
+        "Find the arithmetic mean and median for variable A: 8, 5, 7, 1, 3."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-centers",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Mean: 21/5",
+        "Median: 4"
+      ],
+      "branch": "statistics",
+      "fingerprint": "6385cfdbaa4850690ad6afc9624c9445e4ff4fde576dc278754b3ded746740cf",
+      "id": "lane-web-2-summary-4b",
+      "locator": "Summarizing Distributions (chapter 3), exercise 4, variable B",
+      "match_expressions": [
+        "Find the arithmetic mean and median for variable B: 4, 4, 6, 3, 4."
+      ],
+      "question": [
+        "Find the arithmetic mean and median for variable B: 4, 4, 6, 3, 4."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-centers",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Mean: 16/5",
+        "Median: 3"
+      ],
+      "branch": "statistics",
+      "fingerprint": "2d166f5a92f6ff5372b84942d280a63c0f7c9964bf41ed82f270f79e474eb2a1",
+      "id": "lane-web-2-summary-4c",
+      "locator": "Summarizing Distributions (chapter 3), exercise 4, variable C",
+      "match_expressions": [
+        "Find the arithmetic mean and median for variable C: 6, 2, 3, 4, 1."
+      ],
+      "question": [
+        "Find the arithmetic mean and median for variable C: 6, 2, 3, 4, 1."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-centers",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Mean: 21",
+        "Variance: 144",
+        "Standard deviation: 12"
+      ],
+      "branch": "statistics",
+      "fingerprint": "6df258547ab81cce6309d80dffb8badebea44cf5601e16530ecacd92c172d3d9",
+      "id": "lane-web-2-summary-5a",
+      "locator": "Summarizing Distributions (chapter 3), exercise 5(a)",
+      "match_expressions": [
+        "Thirty distances in yards have mean 7, variance 16 and standard deviation 4. After converting to feet by multiplying each observation by 3, calculate the new mean, variance and standard deviation."
+      ],
+      "question": [
+        "Thirty distances in yards have mean 7, variance 16 and standard deviation 4. After converting to feet by multiplying each observation by 3, calculate the new mean, variance and standard deviation."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-transform",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Mean: 17",
+        "Variance: 144",
+        "Standard deviation: 12"
+      ],
+      "branch": "statistics",
+      "fingerprint": "7c44ec67e6ead644916cbeb7860056c8c0fc450475750f739a547f2ea8833a3e",
+      "id": "lane-web-2-summary-5b",
+      "locator": "Summarizing Distributions (chapter 3), exercise 5(b)",
+      "match_expressions": [
+        "The same sample has original mean 7, variance 16 and standard deviation 4 in yards. If all observations are multiplied by 3 and then decreased by 4 feet, find the resulting mean, variance and standard deviation."
+      ],
+      "question": [
+        "The same sample has original mean 7, variance 16 and standard deviation 4 in yards. If all observations are multiplied by 3 and then decreased by 4 feet, find the resulting mean, variance and standard deviation."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-transform",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Squared-deviation minimizer: 26/5",
+        "Absolute-deviation minimizer: 4"
+      ],
+      "branch": "statistics",
+      "fingerprint": "e61615efdf5317b21bddbabff39fb49cf8acf3f1072b9e38471e7823c95d0139",
+      "id": "lane-web-2-summary-9",
+      "locator": "Summarizing Distributions (chapter 3), exercise 9(a,b)",
+      "match_expressions": [
+        "For the values 1, 3, 4, 6 and 12, find the value v minimizing the sum of squared differences (X - v)^2, and the value v minimizing the sum of absolute differences |X - v|."
+      ],
+      "question": [
+        "For the values 1, 3, 4, 6 and 12, find the value v minimizing the sum of squared differences (X - v)^2, and the value v minimizing the sum of absolute differences |X - v|."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Challenge",
+      "topic": "statistics-centers",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Geometric mean: 44.67 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "9c6c5ca9d65b3ec8fcb0dd84d20dd237a029fef17702ebcb2b75c3d839929ce6",
+      "id": "lane-web-2-summary-17",
+      "locator": "Summarizing Distributions (chapter 3), exercise 17",
+      "match_expressions": [
+        "The mean of log base 10 applied to a collection of positive numbers is 1.65. Find the geometric mean of the original values, to two decimal places."
+      ],
+      "question": [
+        "The mean of log base 10 applied to a collection of positive numbers is 1.65. Find the geometric mean of the original values, to two decimal places."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Challenge",
+      "topic": "statistics-centers",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Correlation (pounds/yards): 29/50",
+        "Correlation (kilograms/meters): 29/50"
+      ],
+      "branch": "statistics",
+      "fingerprint": "15f0bfc693ee38db4e2ea574b7f55099c0af4ae8c496719e83d22912c456b983",
+      "id": "lane-web-2-bivariate-4",
+      "locator": "Describing Bivariate Data (chapter 4), exercise 4(a,b)",
+      "match_expressions": [
+        "Weight in pounds and height in feet have Pearson correlation 0.58. Find the correlation if height is measured in yards instead, and if weight and height are measured in kilograms and meters."
+      ],
+      "question": [
+        "Weight in pounds and height in feet have Pearson correlation 0.58. Find the correlation if height is measured in yards instead, and if weight and height are measured in kilograms and meters."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-covariance",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Variance of sum: 109",
+        "Variance of difference: 13"
+      ],
+      "branch": "statistics",
+      "fingerprint": "450747c5649614a5c434e0b94bee597f2882d90b72da204d79567fc5aa0bede2",
+      "id": "lane-web-2-bivariate-9",
+      "locator": "Describing Bivariate Data (chapter 4), exercise 9(a,b)",
+      "match_expressions": [
+        "Two parts of a 50-point test each have variances 25 and 36 respectively; their scores have correlation 0.8. Find the variance when the scores are added and when the second score is subtracted from the first."
+      ],
+      "question": [
+        "Two parts of a 50-point test each have variances 25 and 36 respectively; their scores have correlation 0.8. Find the variance when the scores are added and when the second score is subtracted from the first."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-covariance",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Percentage: 53.98 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "5bf186fd86d014afa3d6d7accd04800762bbdfbff2a9a5da514edf2ca39a276f",
+      "id": "lane-web-2-normal-1a",
+      "locator": "Normal Distributions, exercise 1(a)",
+      "match_expressions": [
+        "Assume a normally distributed variable with mean 35 and standard deviation 10. Find the percentage above 34. Round to 2 decimals."
+      ],
+      "question": [
+        "Assume a normally distributed variable with mean 35 and standard deviation 10. Find the percentage above 34. Round to 2 decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Percentage: 75.80 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "7513a343ba6c1e2e5825c7815b6a8277e11157e162d4d52b05537f08b9563407",
+      "id": "lane-web-2-normal-1b",
+      "locator": "Normal Distributions, exercise 1(b)",
+      "match_expressions": [
+        "Assume a normally distributed variable with mean 35 and standard deviation 10. Find the percentage below 42. Round to 2 decimals."
+      ],
+      "question": [
+        "Assume a normally distributed variable with mean 35 and standard deviation 10. Find the percentage below 42. Round to 2 decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Percentage: 21.82 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "d8881e04bbe39029591c49118bb9ba0ae2bc7f21398ddd70c4e043859dce1703",
+      "id": "lane-web-2-normal-1c",
+      "locator": "Normal Distributions, exercise 1(c)",
+      "match_expressions": [
+        "Assume a normally distributed variable with mean 35 and standard deviation 10. Find the percentage between 28 and 34. Round to 2 decimals."
+      ],
+      "question": [
+        "Assume a normally distributed variable with mean 35 and standard deviation 10. Find the percentage between 28 and 34. Round to 2 decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Probability: 0.6827 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "7ec737d1bdb2323ec436433a2fa3fdb1b4e2f290d310c91e512ea5082ebca192",
+      "id": "lane-web-2-normal-4a",
+      "locator": "Normal Distributions, exercise 4(a)",
+      "match_expressions": [
+        "Assume a normally distributed variable with mean 0 and standard deviation 1. Find the proportion within one standard deviation of its mean. Round to 4 decimals."
+      ],
+      "question": [
+        "Assume a normally distributed variable with mean 0 and standard deviation 1. Find the proportion within one standard deviation of its mean. Round to 4 decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Probability: 0.0455 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "98c461f2f1d32fc57f379114199925778af782771f67e9f8fe976c5cb2956019",
+      "id": "lane-web-2-normal-4b",
+      "locator": "Normal Distributions, exercise 4(b)",
+      "match_expressions": [
+        "Assume a normally distributed variable with mean 0 and standard deviation 1. Find the proportion more than two standard deviations from its mean. Round to 4 decimals."
+      ],
+      "question": [
+        "Assume a normally distributed variable with mean 0 and standard deviation 1. Find the proportion more than two standard deviations from its mean. Round to 4 decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Probability: 0.0878 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "16559cc0e09e1683aa8cb2db9ebb11bb3eedd2e7406f534d9bacebcaa4cd03b9",
+      "id": "lane-web-2-normal-4c",
+      "locator": "Normal Distributions, exercise 4(c)",
+      "match_expressions": [
+        "Assume a normally distributed variable with mean 0 and standard deviation 1. Find the proportion between 1.25 and 2.1 standard deviations above its mean. Round to 4 decimals."
+      ],
+      "question": [
+        "Assume a normally distributed variable with mean 0 and standard deviation 1. Find the proportion between 1.25 and 2.1 standard deviations above its mean. Round to 4 decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Probability: 0.0808 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "7a3c69fbf0aeb507f7aeb478624e80b160f9bfe125ab3d8320276f19c153311d",
+      "id": "lane-web-2-normal-9",
+      "locator": "Normal Distributions, exercise 9",
+      "match_expressions": [
+        "Assume a normally distributed variable with mean 120 and standard deviation 5. Find the probability above 127. Round to 4 decimals."
+      ],
+      "question": [
+        "Assume a normally distributed variable with mean 120 and standard deviation 5. Find the probability above 127. Round to 4 decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Score: 78.29 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "19fbf7487fb612bc7c2b51b7a8bece28096cece2e0646bb72b364ae5ebd4efef",
+      "id": "lane-web-2-normal-5a",
+      "locator": "Normal Distributions, exercise 5(a)",
+      "match_expressions": [
+        "A test score is normally distributed with mean 70 and standard deviation 8. Compute the 85th percentile, rounded to two decimals."
+      ],
+      "question": [
+        "A test score is normally distributed with mean 70 and standard deviation 8. Compute the 85th percentile, rounded to two decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Score: 63.82 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "2acfcd546c0a076be9ec50a52d85522ae7f15ac30ce523b83b98830c88c6ae4f",
+      "id": "lane-web-2-normal-5b",
+      "locator": "Normal Distributions, exercise 5(b)",
+      "match_expressions": [
+        "A test score is normally distributed with mean 70 and standard deviation 8. Compute the 22nd percentile, rounded to two decimals."
+      ],
+      "question": [
+        "A test score is normally distributed with mean 70 and standard deviation 8. Compute the 22nd percentile, rounded to two decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Score: 27.10 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "9a7d130026cfc95d639e8d3310974fc69a96891b13c459d7fe53424afcd8fd34",
+      "id": "lane-web-2-normal-11a",
+      "locator": "Normal Distributions, exercise 11(a)",
+      "match_expressions": [
+        "A test score is normally distributed with mean 25 and standard deviation 4. Compute the threshold for the highest 30% (certificate), rounded to two decimals."
+      ],
+      "question": [
+        "A test score is normally distributed with mean 25 and standard deviation 4. Compute the threshold for the highest 30% (certificate), rounded to two decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Score: 31.58 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "2bc0d927dc64da90cfcfb501322fc0d27956f46b06b0c84d42aeeca8888f3cc3",
+      "id": "lane-web-2-normal-11b",
+      "locator": "Normal Distributions, exercise 11(b)",
+      "match_expressions": [
+        "A test score is normally distributed with mean 25 and standard deviation 4. Compute the threshold for the highest 5% (history contest), rounded to two decimals."
+      ],
+      "question": [
+        "A test score is normally distributed with mean 25 and standard deviation 4. Compute the threshold for the highest 5% (history contest), rounded to two decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Lower endpoint: 58.78 (approximately)",
+        "Upper endpoint: 81.22 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "166510f738563d8e7e43dade7b928a0dffb6e436d61f02d1b61ec977b2b6afe2",
+      "id": "lane-web-2-normal-6",
+      "locator": "Normal Distributions, exercise 6",
+      "match_expressions": [
+        "A normal distribution has mean 70 and standard deviation 12. Determine the two limits containing the middle 65% of observations, to two decimals."
+      ],
+      "question": [
+        "A normal distribution has mean 70 and standard deviation 12. Determine the two limits containing the middle 65% of observations, to two decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Challenge",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Z-score: 2"
+      ],
+      "branch": "statistics",
+      "fingerprint": "f7e4591eacae890055f713963e9426e3d31ed233c03467079b0dcd336712354f",
+      "id": "lane-web-2-normal-7a",
+      "locator": "Normal Distributions, exercise 7(a)",
+      "match_expressions": [
+        "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 28."
+      ],
+      "question": [
+        "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 28."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Z-score: -1/2"
+      ],
+      "branch": "statistics",
+      "fingerprint": "a27d63e57ecdea6e94ae716d8a25d5e761025594eb3a81ff11818031b64363ca",
+      "id": "lane-web-2-normal-7b",
+      "locator": "Normal Distributions, exercise 7(b)",
+      "match_expressions": [
+        "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 18."
+      ],
+      "question": [
+        "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 18."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Z-score: -5/2"
+      ],
+      "branch": "statistics",
+      "fingerprint": "6c34499d5b7151ccb7455a64c0c8bc66f2ccd052d16556a3160ce426e8276cff",
+      "id": "lane-web-2-normal-7c",
+      "locator": "Normal Distributions, exercise 7(c)",
+      "match_expressions": [
+        "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 10."
+      ],
+      "question": [
+        "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 10."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Z-score: 3/4"
+      ],
+      "branch": "statistics",
+      "fingerprint": "dc9e96712a9ce32eb270cb55f3797f088b7bb2323e085da33ec8967b625ac250",
+      "id": "lane-web-2-normal-7d",
+      "locator": "Normal Distributions, exercise 7(d)",
+      "match_expressions": [
+        "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 23."
+      ],
+      "question": [
+        "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 23."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Normal approximation (continuity corrected): 0.2037 (approximately)",
+        "Exact binomial probability (rounded): 0.2049 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "ba58328995cec16a71c5e2f9811bb17c0cf6719048b63515436024e21b913c99",
+      "id": "lane-web-2-normal-12",
+      "locator": "Normal Distributions, exercise 12",
+      "match_expressions": [
+        "Use a continuity-corrected normal approximation to find the probability of 15 through 18 heads inclusive in 25 independent fair coin tosses. Compare with the exact binomial probability. Round both to four decimals."
+      ],
+      "question": [
+        "Use a continuity-corrected normal approximation to find the probability of 15 through 18 heads inclusive in 25 independent fair coin tosses. Compare with the exact binomial probability. Round both to four decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Challenge",
+      "topic": "statistics-normal",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Lower endpoint: 12.39 (approximately)",
+        "Upper endpoint: 16.05 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "f32609879615680881e00fc39fd39f9bfffd91beaeacce4db19ef4f5c2c4a005",
+      "id": "lane-web-2-estimation-11a",
+      "locator": "Estimation, exercise 11(a)",
+      "match_expressions": [
+        "A normal population has known standard deviation 2.8. Sample: 8, 9, 10, 13, 14, 16, 17, 20, 21. Find the 95 percent confidence interval for the population mean, to two decimals."
+      ],
+      "question": [
+        "A normal population has known standard deviation 2.8. Sample: 8, 9, 10, 13, 14, 16, 17, 20, 21. Find the 95 percent confidence interval for the population mean, to two decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Challenge",
+      "topic": "statistics-confidence",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Lower endpoint: 11.82 (approximately)",
+        "Upper endpoint: 16.63 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "dd32300fa13ba52eb14f39473f2193ba84752b7a267bbac43d3018707e78a550",
+      "id": "lane-web-2-estimation-11b",
+      "locator": "Estimation, exercise 11(b)",
+      "match_expressions": [
+        "A normal population has known standard deviation 2.8. Sample: 8, 9, 10, 13, 14, 16, 17, 20, 21. Find the 99 percent confidence interval for the population mean, to two decimals."
+      ],
+      "question": [
+        "A normal population has known standard deviation 2.8. Sample: 8, 9, 10, 13, 14, 16, 17, 20, 21. Find the 99 percent confidence interval for the population mean, to two decimals."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Challenge",
+      "topic": "statistics-confidence",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Predicted score: 21"
+      ],
+      "branch": "statistics",
+      "fingerprint": "5b6c22286cc6e1c88bf54d23ce659fe008950780ab34a09c0c915f959be5f555",
+      "id": "lane-web-2-regression-2a",
+      "locator": "Regression, exercise 2(a)",
+      "match_expressions": [
+        "A regression line based on 25 observations is predicted Y = 2X + 9. What is the predicted score for X = 6?"
+      ],
+      "question": [
+        "A regression line based on 25 observations is predicted Y = 2X + 9. What is the predicted score for X = 6?"
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-regression",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Original input: 5/2"
+      ],
+      "branch": "statistics",
+      "fingerprint": "310c4c42861cd8ff0bd1295a9b208fb07a0904f26ce4cc6bbf9165894a3fa334",
+      "id": "lane-web-2-regression-2b",
+      "locator": "Regression, exercise 2(b)",
+      "match_expressions": [
+        "The regression line is predicted Y = 2X + 9 based on 25 observations. If the predicted score is 14, find X."
+      ],
+      "question": [
+        "The regression line is predicted Y = 2X + 9 based on 25 observations. If the predicted score is 14, find X."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Easy",
+      "topic": "statistics-regression",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "R-squared: 1/3"
+      ],
+      "branch": "statistics",
+      "fingerprint": "b316db42367e05969d429ed7d7ada33103057472074408651556810f3c5a14da",
+      "id": "lane-web-2-regression-5a",
+      "locator": "Regression, exercise 5(a)",
+      "match_expressions": [
+        "In a regression analysis, the explained sum of squares is 100 and the error sum of squares is 200. Find R-squared."
+      ],
+      "question": [
+        "In a regression analysis, the explained sum of squares is 100 and the error sum of squares is 200. Find R-squared."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-regression",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Explained sum of squares: 400"
+      ],
+      "branch": "statistics",
+      "fingerprint": "5490278773bc90b14f68d39dcd208d776c5b14204a3716c678467095e6d52f42",
+      "id": "lane-web-2-regression-5b",
+      "locator": "Regression, exercise 5(b)",
+      "match_expressions": [
+        "A regression explains 40 percent of the variance, and the total sum of squares is 1000. Find the explained sum of squares."
+      ],
+      "question": [
+        "A regression explains 40 percent of the variance, and the total sum of squares is 1000. Find the explained sum of squares."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-regression",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Total sum of squares: 800.00 (approximately)",
+        "Standard error of estimate: 3.23 (approximately)",
+        "R-squared: 0.375 (approximately)"
+      ],
+      "branch": "statistics",
+      "fingerprint": "b707337bbee0268e55cf4a48c25aac470ff3bd506d609ede89600851dd6e039f",
+      "id": "lane-web-2-regression-9",
+      "locator": "Regression, exercise 9(a,b,c)",
+      "match_expressions": [
+        "The explained sum of squares is 300, the error sum of squares is 500 and there are 50 observations. Find total sum of squares, standard error of estimate (two decimals), and R-squared (three decimals)."
+      ],
+      "question": [
+        "The explained sum of squares is 300, the error sum of squares is 500 and there are 50 observations. Find total sum of squares, standard error of estimate (two decimals), and R-squared (three decimals)."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Challenge",
+      "topic": "statistics-regression",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Mean Y: 68/5"
+      ],
+      "branch": "statistics",
+      "fingerprint": "1dd2ac787be9c836ec0699ca0a1b3c57783a65b4d5bf0f0637a07d7e27d61b60",
+      "id": "lane-web-2-regression-11b",
+      "locator": "Regression, exercise 11(b)",
+      "match_expressions": [
+        "A regression line predicting children's TV hours from parents' TV hours is Y = 4 + 1.2X, based on 12 observations. If mean X is 8, find mean Y."
+      ],
+      "question": [
+        "A regression line predicting children's TV hours from parents' TV hours is Y = 4 + 1.2X, based on 12 observations. If mean X is 8, find mean Y."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Standard",
+      "topic": "statistics-regression",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Slope: -18/25",
+        "Intercept: 96/5"
+      ],
+      "branch": "statistics",
+      "fingerprint": "9e1db2e804ff88997bb8ab74e1259de67a4627f0c45f93c709ba0beb0552710c",
+      "id": "lane-web-2-regression-12",
+      "locator": "Regression, exercise 12",
+      "match_expressions": [
+        "Given mean X = 10, mean Y = 12, standard deviation of X = 2.5, standard deviation of Y = 3 and Pearson r = -0.6, compute the regression line predicting Y from X."
+      ],
+      "question": [
+        "Given mean X = 10, mean Y = 12, standard deviation of X = 2.5, standard deviation of Y = 3 and Pearson r = -0.6, compute the regression line predicting Y from X."
+      ],
+      "review_note": "",
+      "source_id": "lane-web-2",
+      "tier": "Challenge",
+      "topic": "statistics-regression",
+      "verification": "Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision."
+    },
+    {
+      "answer": [
+        "Antiderivative: log(x)^(a+1)/(a+1) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "bd832eb0f8c0453d3675289fb15ea516d0048d00c248830683e73398b92a49dc",
+      "id": "thompson-1914-xix-7",
+      "locator": "Exercises XIX, no. 7, printed p. 231",
+      "match_expressions": [
+        "log(x)^a/x"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "log(x)^a/x",
+        "Assume x > 0.",
+        "Use x > 1 and a not equal to -1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: log(log(x)^2)/2 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "7ac36384516217b88f9cf6d48ad39fa54d746ba8740635931f4fbade6767a508",
+      "id": "thompson-1914-xix-8",
+      "locator": "Exercises XIX, no. 8, printed p. 231",
+      "match_expressions": [
+        "1/(x*log(x))"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "1/(x*log(x))",
+        "Assume x > 0.",
+        "Use x > 0 and x not equal to 1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: log((x-1)^2)+3*log((x+2)^2)/2 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "1949b8bbe83ced50ecbef507e9d952675b6d2e32293883dc8a1bded95dcdc46a",
+      "id": "thompson-1914-xix-9",
+      "locator": "Exercises XIX, no. 9, printed p. 231",
+      "match_expressions": [
+        "(5*x+1)/(x^2+x-2)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "(5*x+1)/(x^2+x-2)",
+        "Exclude the poles x = 1 and x = -2; take a connected real interval."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: log((x-1)^2)/4+log((x-2)^2)/10+3*log((x+3)^2)/20 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "d6138cab00bf60a94c8175621d6e57857189fa49ee945bf6517931902a2d9ff2",
+      "id": "thompson-1914-xix-10",
+      "locator": "Exercises XIX, no. 10, printed p. 231",
+      "match_expressions": [
+        "(x^2-3)/(x^3-7*x+6)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "(x^2-3)/(x^3-7*x+6)",
+        "Exclude the poles x = 1, x = 2 and x = -3."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: b*log(((x-a)/(x+a))^2)/(4*a) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "3c3ca0df2f2d005e69a78542a5961fe7c0cf6014e8fba3197b7593817200b311",
+      "id": "thompson-1914-xix-11",
+      "locator": "Exercises XIX, no. 11, printed p. 231",
+      "match_expressions": [
+        "b/(x^2-a^2)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "b/(x^2-a^2)",
+        "Assume a > 0.",
+        "Choose a connected real interval with x not equal to a or -a."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: log((x^2-1)^2)/2-log(x^2+1) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "db1c1e9814b309eea32c891122245537c9011e5f033d328c1ef27873c63edd9e",
+      "id": "thompson-1914-xix-12",
+      "locator": "Exercises XIX, no. 12, printed p. 231",
+      "match_expressions": [
+        "4*x/(x^4-1)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "4*x/(x^4-1)",
+        "Exclude x = 1 and x = -1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: log(((1+x)/(1-x))^2)/8+atan(x)/2 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "f0315ca45c1e1b82f19c6f51e22c58e7387bf15ec2b094f208824d8d10b96c10",
+      "id": "thompson-1914-xix-13",
+      "locator": "Exercises XIX, no. 13, printed p. 231",
+      "match_expressions": [
+        "1/(1-x^4)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "1/(1-x^4)",
+        "Exclude x = -1 and x = 1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: log((a^(1/2)-(a-b*x^2)^(1/2))/(x*a^(1/2)))/a^(1/2) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "4a8717bef74647155c9208e91f18584cb8a9137c05aa84f61f4d3fade44bd9b9",
+      "id": "thompson-1914-xix-14",
+      "locator": "Exercises XIX, no. 14, printed p. 231",
+      "match_expressions": [
+        "1/(x*(a-b*x^2)^(1/2))"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "1/(x*(a-b*x^2)^(1/2))",
+        "Assume a, b, x > 0.",
+        "Use 0 < x < sqrt(a/b)."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Removable discontinuity.",
+        "The two finite one-sided limits are equal to 1, but the assigned value is missing or different."
+      ],
+      "branch": "calculus",
+      "fingerprint": "c12c0e6b0d3042ec6449429eaf64ce296ad169653679009fcdbca9a4d05919c1",
+      "id": "hardy-1921-xxxvii-19-1",
+      "locator": "Examples XXXVII, no. 19, function 1, printed p. 215",
+      "match_expressions": [
+        "sin(x)/x"
+      ],
+      "question": [
+        "Classify the discontinuity at x = 0.",
+        "sin(x)/x"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Easy",
+      "topic": "continuity-nature",
+      "verification": "Exact one-sided limits and original assigned value; continuity classification independently verified."
+    },
+    {
+      "answer": [
+        "Removable discontinuity.",
+        "The two finite one-sided limits are equal to -1, but the assigned value is missing or different."
+      ],
+      "branch": "calculus",
+      "fingerprint": "444b5f23c6e4ec808fef230545fdea3879d620bc776c49154b521064f122c4ce",
+      "id": "hardy-1921-xxxvii-19-2",
+      "locator": "Examples XXXVII, no. 19, function 2, printed p. 215",
+      "match_expressions": [
+        "floor(x)+floor(-x)"
+      ],
+      "question": [
+        "Classify the discontinuity at x = 0.",
+        "floor(x)+floor(-x)"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Standard",
+      "topic": "continuity-nature",
+      "verification": "Exact one-sided limits and original assigned value; continuity classification independently verified."
+    },
+    {
+      "answer": [
+        "Infinite discontinuity.",
+        "At least one one-sided limit is infinite."
+      ],
+      "branch": "calculus",
+      "fingerprint": "fe7252db637894ad6225e89532ca751c867e3105f5590eb7ef55616484265324",
+      "id": "hardy-1921-xxxvii-19-3",
+      "locator": "Examples XXXVII, no. 19, function 3, printed p. 215",
+      "match_expressions": [
+        "csc(x)"
+      ],
+      "question": [
+        "Classify the discontinuity at x = 0.",
+        "csc(x)"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Standard",
+      "topic": "continuity-nature",
+      "verification": "Exact one-sided limits and original assigned value; continuity classification independently verified."
+    },
+    {
+      "answer": [
+        "dy/dx: -(a*x+h*y+g)/(h*x+b*y+f)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "db046efbabe943a01dd071a6d3f473ac7bb3fc8bf0c691d0dbaf47a7360d15c4",
+      "id": "hardy-1921-xliii-3-1",
+      "locator": "Examples XLIII, no. 3, part 1, printed p. 255",
+      "match_expressions": [
+        "a*x^2+2*h*x*y+b*y^2+2*g*x+2*f*y+c"
+      ],
+      "question": [
+        "Find dy/dx by implicit differentiation, where the derivative exists.",
+        "a*x^2+2*h*x*y+b*y^2+2*g*x+2*f*y+c = 0"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Challenge",
+      "topic": "implicit-derivatives",
+      "verification": "Exact chain-rule residual and separate implicit differentiation; requires the partial derivative with respect to y to be nonzero."
+    },
+    {
+      "answer": [
+        "dy/dx: -(x^4-2*a*x*y^2)/(y^4-2*a*x^2*y)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "96c7d7c935c744904b2605d4598ac412e3c35bffe88ac6057fd34a40936c1523",
+      "id": "hardy-1921-xliii-3-2",
+      "locator": "Examples XLIII, no. 3, part 2, printed p. 255",
+      "match_expressions": [
+        "x^5+y^5-5*a*x^2*y^2"
+      ],
+      "question": [
+        "Find dy/dx by implicit differentiation, where the derivative exists.",
+        "x^5+y^5-5*a*x^2*y^2 = 0"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Challenge",
+      "topic": "implicit-derivatives",
+      "verification": "Exact chain-rule residual and separate implicit differentiation; requires the partial derivative with respect to y to be nonzero."
+    },
+    {
+      "answer": [
+        "Sum: 1/2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "c37962ff9e51aab377303205b5eb85a41262f82e633f2e7b1c8a387f3c10f57d",
+      "id": "hardy-1921-ix-misc-23-1",
+      "locator": "Ch. IX miscellaneous examples, no. 23, series 1, printed p. 487",
+      "match_expressions": [
+        "1/(4*n^2-1)"
+      ],
+      "question": [
+        "Find the sum of the infinite series for n = 1, 2, 3, ... .",
+        "1/(4*n^2-1)",
+        "Assume n > 0.",
+        "Use positive integer n."
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Challenge",
+      "topic": "telescoping-series",
+      "verification": "Exact telescoping identity and limit of finite partial sums; independent reviewed answer."
+    },
+    {
+      "answer": [
+        "Sum: 1/4"
+      ],
+      "branch": "calculus",
+      "fingerprint": "de7b50712a5e0319ebd401c786a4c50f1c84a892515be1b19a7556864b07a90d",
+      "id": "hardy-1921-ix-misc-23-3",
+      "locator": "Ch. IX miscellaneous examples, no. 23, series 3, printed p. 487",
+      "match_expressions": [
+        "1/((2*n+1)^2-1)"
+      ],
+      "question": [
+        "Find the sum of the infinite series for n = 1, 2, 3, ... .",
+        "1/((2*n+1)^2-1)",
+        "Assume n > 0.",
+        "Use positive integer n."
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Challenge",
+      "topic": "telescoping-series",
+      "verification": "Exact telescoping identity and limit of finite partial sums; independent reviewed answer."
+    },
+    {
+      "answer": [
+        "Determinant: -3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "b7e720762028033a053cbe568da7fc09f11a91e5619020b76be70985f21d433d",
+      "id": "dickson-1922-126-3",
+      "locator": "Ch. VIII, exercise 3, printed p. 126",
+      "match_expressions": [
+        "Evaluate the determinant by row or column reduction and expansion. [ 2, 7, 3 ] [ 5, 9, 8 ] [ 0, 3, 0 ]"
+      ],
+      "question": [
+        "Evaluate the determinant by row or column reduction and expansion.",
+        "[ 2, 7, 3 ]",
+        "[ 5, 9, 8 ]",
+        "[ 0, 3, 0 ]"
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Easy",
+      "topic": "determinants",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: -8"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "9c28467d6598aa84a3339f44c4c79d9f5bb9027135e36745afdd444590c75da9",
+      "id": "dickson-1922-126-4",
+      "locator": "Ch. VIII, exercise 4, printed p. 126",
+      "match_expressions": [
+        "Evaluate the determinant by row or column reduction and expansion. [ 5, 7, 0 ] [ 6, 8, 0 ] [ 3, 9, 4 ]"
+      ],
+      "question": [
+        "Evaluate the determinant by row or column reduction and expansion.",
+        "[ 5, 7, 0 ]",
+        "[ 6, 8, 0 ]",
+        "[ 3, 9, 4 ]"
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Easy",
+      "topic": "determinants",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: -42"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "d59035a65a33224a574e3cc92080be552e526bb8eb9895ca48679638b8485d5f",
+      "id": "dickson-1922-128-3",
+      "locator": "Ch. VIII, exercise 3, printed p. 128",
+      "match_expressions": [
+        "Evaluate the determinant by row or column reduction and expansion. [ 2, -1, 3, -2 ] [ 1, 7, 1, -1 ] [ 3, 5, -5, 3 ] [ 4, -3, 2, -1 ]"
+      ],
+      "question": [
+        "Evaluate the determinant by row or column reduction and expansion.",
+        "[ 2, -1, 3, -2 ]",
+        "[ 1, 7, 1, -1 ]",
+        "[ 3, 5, -5, 3 ]",
+        "[ 4, -3, 2, -1 ]"
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Challenge",
+      "topic": "determinants",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: 1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "eba8ba3017504a94dc87b15eaf90f0a1d426ff2b94fdc28c3f6cad44b3c7fe84",
+      "id": "dickson-1922-128-4",
+      "locator": "Ch. VIII, exercise 4, printed p. 128",
+      "match_expressions": [
+        "Evaluate the determinant by row or column reduction and expansion. [ 1, 1, 1, 1 ] [ 1, 2, 3, 4 ] [ 1, 3, 6, 10 ] [ 1, 4, 10, 20 ]"
+      ],
+      "question": [
+        "Evaluate the determinant by row or column reduction and expansion.",
+        "[ 1, 1, 1, 1 ]",
+        "[ 1, 2, 3, 4 ]",
+        "[ 1, 3, 6, 10 ]",
+        "[ 1, 4, 10, 20 ]"
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Challenge",
+      "topic": "determinants",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: 0",
+        "The first two rows are proportional (both multiples of [a, b, c]); multilinearity and the vanishing of a determinant with two identical rows imply zero."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "fa380094caccc9aa57d458502b217cc006bcc4873e8b19140b11cb733605d5fc",
+      "id": "dickson-1922-126-1",
+      "locator": "Ch. VIII, exercise 1, printed p. 126",
+      "match_expressions": [
+        "Prove the determinant identity by expansion, factorization or reduction. [ 3*a, 3*b, 3*c ] [ 5*a, 5*b, 5*c ] [ d, e, f ] Show that the determinant equals 0."
+      ],
+      "question": [
+        "Prove the determinant identity by expansion, factorization or reduction.",
+        "[ 3*a, 3*b, 3*c ]",
+        "[ 5*a, 5*b, 5*c ]",
+        "[ d, e, f ]",
+        "Show that the determinant equals 0."
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Easy",
+      "topic": "determinants",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: 0",
+        "The first and third columns are proportional, so subtracting 3/2 times column one from column three leaves a zero column."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "d51f19c3eb774a6d18cd40bcfc83064a110ce952ee6acd2b693e0f635b28b05e",
+      "id": "dickson-1922-126-2",
+      "locator": "Ch. VIII, exercise 2, printed p. 126",
+      "match_expressions": [
+        "Prove the determinant identity by expansion, factorization or reduction. [ 2*r, l, 3*r ] [ 2*s, m, 3*s ] [ 2*t, n, 3*t ] Show that the determinant equals 0."
+      ],
+      "question": [
+        "Prove the determinant identity by expansion, factorization or reduction.",
+        "[ 2*r, l, 3*r ]",
+        "[ 2*s, m, 3*s ]",
+        "[ 2*t, n, 3*t ]",
+        "Show that the determinant equals 0."
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Easy",
+      "topic": "determinants",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: (b-a)*(c-a)*(c-b)",
+        "The determinant vanishes when any two column parameters coincide, so each pairwise difference is a factor. Their total degree equals the determinant's degree; comparing the ascending diagonal monomial fixes the coefficient and sign."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "742ff46b4fa5ca2d95318669bab27f3a61a4f7f320466a9192bc5cbba0e51171",
+      "id": "dickson-1922-122-3",
+      "locator": "Ch. VIII, exercise 3, printed p. 122",
+      "match_expressions": [
+        "Prove the determinant identity by expansion, factorization or reduction. [ 1, 1, 1 ] [ a, b, c ] [ a^2, b^2, c^2 ] Show that the determinant equals (b-a)*(c-a)*(c-b)."
+      ],
+      "question": [
+        "Prove the determinant identity by expansion, factorization or reduction.",
+        "[ 1, 1, 1 ]",
+        "[ a, b, c ]",
+        "[ a^2, b^2, c^2 ]",
+        "Show that the determinant equals (b-a)*(c-a)*(c-b)."
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Standard",
+      "topic": "determinants",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: a*b*c*d*(a-b)*(a-c)*(a-d)*(b-c)*(b-d)*(c-d)",
+        "Factor a, b, c, d out of the four columns. The remaining Vandermonde determinant factors into the six pairwise differences; the even number of sign reversals does not change the sign."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "886c708b45b279cf1ed3140da9395fef503f1164dfdb4551a430c5052d31796a",
+      "id": "dickson-1922-126-5",
+      "locator": "Ch. VIII, exercise 5, printed p. 126",
+      "match_expressions": [
+        "Prove the determinant identity by expansion, factorization or reduction. [ a, b, c, d ] [ a^2, b^2, c^2, d^2 ] [ a^3, b^3, c^3, d^3 ] [ a^4, b^4, c^4, d^4 ] Show that the determinant equals a*b*c*d*(a-b)*(a-c)*(a-d)*(b-c)*(b-d)*(c-d)."
+      ],
+      "question": [
+        "Prove the determinant identity by expansion, factorization or reduction.",
+        "[ a, b, c, d ]",
+        "[ a^2, b^2, c^2, d^2 ]",
+        "[ a^3, b^3, c^3, d^3 ]",
+        "[ a^4, b^4, c^4, d^4 ]",
+        "Show that the determinant equals a*b*c*d*(a-b)*(a-c)*(a-d)*(b-c)*(b-d)*(c-d)."
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Challenge",
+      "topic": "determinants",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: (a-b)*(a-c)*(a-d)*(b-c)*(b-d)*(c-d)",
+        "The determinant vanishes when any two column parameters coincide, so each pairwise difference is a factor. Their total degree equals the determinant's degree; comparing the ascending diagonal monomial fixes the coefficient and sign."
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "e1be742141995585286e8927eb7077d73887f1b2e781632e4e534162ae43cc48",
+      "id": "dickson-1922-128-2",
+      "locator": "Ch. VIII, exercise 2, printed p. 128",
+      "match_expressions": [
+        "Prove the determinant identity by expansion, factorization or reduction. [ 1, 1, 1, 1 ] [ a, b, c, d ] [ a^2, b^2, c^2, d^2 ] [ a^3, b^3, c^3, d^3 ] Show that the determinant equals (a-b)*(a-c)*(a-d)*(b-c)*(b-d)*(c-d)."
+      ],
+      "question": [
+        "Prove the determinant identity by expansion, factorization or reduction.",
+        "[ 1, 1, 1, 1 ]",
+        "[ a, b, c, d ]",
+        "[ a^2, b^2, c^2, d^2 ]",
+        "[ a^3, b^3, c^3, d^3 ]",
+        "Show that the determinant equals (a-b)*(a-c)*(a-d)*(b-c)*(b-d)*(c-d)."
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Challenge",
+      "topic": "determinants",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: 11",
+        "x = -8, y = -7, z = 26"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "f9028bd24f6167caee7d36e887ae6ae8fa9bf0e35cd24aed4abcc6e1e01c43a4",
+      "id": "dickson-1922-129-1",
+      "locator": "Ch. VIII, exercise 1, printed p. 129",
+      "match_expressions": [
+        "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively. [ 1, 1, 1, 11 ] [ 2, -6, -1, 0 ] [ 3, 4, 2, 0 ]"
+      ],
+      "question": [
+        "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively.",
+        "[ 1, 1, 1, 11 ]",
+        "[ 2, -6, -1, 0 ]",
+        "[ 3, 4, 2, 0 ]"
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Challenge",
+      "topic": "linear-systems-three",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: 1",
+        "x = 3, y = -5, z = 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "5f8c185f9580972035c18497611de958254a510246270a21b7d8a107c3d5387f",
+      "id": "dickson-1922-129-2",
+      "locator": "Ch. VIII, exercise 2, printed p. 129",
+      "match_expressions": [
+        "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively. [ 1, 1, 1, 0 ] [ 1, 2, 3, -1 ] [ 1, 3, 6, 0 ]"
+      ],
+      "question": [
+        "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively.",
+        "[ 1, 1, 1, 0 ]",
+        "[ 1, 2, 3, -1 ]",
+        "[ 1, 3, 6, 0 ]"
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Challenge",
+      "topic": "linear-systems-three",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: -44",
+        "x = 6, y = 3, z = 12"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "3bb59f90a44e6951cdbd9b4c279ecb84b182b546c793e913e8013a673fa4f773",
+      "id": "dickson-1922-129-3",
+      "locator": "Ch. VIII, exercise 3, printed p. 129",
+      "match_expressions": [
+        "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively. [ 1, -2, 1, 12 ] [ 1, 2, 3, 48 ] [ 6, 4, 3, 84 ]"
+      ],
+      "question": [
+        "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively.",
+        "[ 1, -2, 1, 12 ]",
+        "[ 1, 2, 3, 48 ]",
+        "[ 6, 4, 3, 84 ]"
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Challenge",
+      "topic": "linear-systems-three",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Determinant: 19",
+        "x = 5, y = 4, z = 3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "a21f80a07d3213a8b4e3d63560c2ea445f58f0b31715f7e2663aec1e75a4c76a",
+      "id": "dickson-1922-129-4",
+      "locator": "Ch. VIII, exercise 4, printed p. 129",
+      "match_expressions": [
+        "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively. [ 3, -2, 0, 7 ] [ 0, 3, -2, 6 ] [ -2, 0, 3, -1 ]"
+      ],
+      "question": [
+        "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively.",
+        "[ 3, -2, 0, 7 ]",
+        "[ 0, 3, -2, 6 ]",
+        "[ -2, 0, 3, -1 ]"
+      ],
+      "review_note": "",
+      "source_id": "dickson-1922",
+      "tier": "Challenge",
+      "topic": "linear-systems-three",
+      "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
     }
   ],
-  "review_sha256": "e84f4ff883f08d34b40d70cb2207ee3cd63d7df37f3a23f6d97d998b47ca200b",
+  "review_sha256": "684388d84bbd44f13982dbc08b1de2e0f16be06cb7e63924bbc63413afa4e269",
   "schema": 1,
   "sources": [
     {
@@ -5245,6 +6613,28 @@
       "source_url": "https://www.gutenberg.org/files/29807/29807-pdf.pdf",
       "title": "Solid Geometry with Problems and Applications",
       "year": 1919
+    },
+    {
+      "author": "David M. Lane (project lead), Rice University",
+      "edition": "Official web version 2.0 (undated; retrieved 2026-12-29)",
+      "id": "lane-web-2",
+      "reviewed": "2026-12-29",
+      "rights": "Public domain; explicit publisher dedication",
+      "rights_url": "https://onlinestatbook.com/",
+      "source_url": "https://onlinestatbook.com/2/index.html",
+      "title": "Online Statistics Education: A Multimedia Course of Study",
+      "year": 0
+    },
+    {
+      "author": "Leonard E. Dickson (1874\u20131954)",
+      "edition": "John Wiley & Sons, first edition (1922)",
+      "id": "dickson-1922",
+      "reviewed": "2026-12-29",
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://www.gutenberg.org/ebooks/29785",
+      "source_url": "https://www.gutenberg.org/files/29785/29785-pdf.pdf",
+      "title": "First Course in the Theory of Equations",
+      "year": 1922
     }
   ],
   "topics": [
@@ -5439,6 +6829,72 @@
       "description": "Count subsets by odd and even sum",
       "id": "combinatorial-parity",
       "title": "Combinatorial parity"
+    },
+    {
+      "branch": "statistics",
+      "description": "Central tendency, including minimizers of absolute and squared deviations",
+      "id": "statistics-centers",
+      "title": "Descriptive statistics: mean and median"
+    },
+    {
+      "branch": "statistics",
+      "description": "New mean, variance and standard deviation under a change of scale or location",
+      "id": "statistics-transform",
+      "title": "Transforming statistical moments"
+    },
+    {
+      "branch": "statistics",
+      "description": "Invariant correlation and variance of sums/differences",
+      "id": "statistics-covariance",
+      "title": "Correlation and covariance"
+    },
+    {
+      "branch": "statistics",
+      "description": "Z-scores, probabilities, percentile thresholds and normal approximation",
+      "id": "statistics-normal",
+      "title": "Normal distribution and percentiles"
+    },
+    {
+      "branch": "statistics",
+      "description": "Known-population-standard-deviation confidence intervals",
+      "id": "statistics-confidence",
+      "title": "Confidence intervals"
+    },
+    {
+      "branch": "statistics",
+      "description": "Prediction, inverse prediction, explained sums and summary-statistic regression lines",
+      "id": "statistics-regression",
+      "title": "Linear regression and explained variation"
+    },
+    {
+      "branch": "calculus",
+      "description": "Classify one-sided limits against defined function value",
+      "id": "continuity-nature",
+      "title": "Continuity and removable/infinite discontinuities"
+    },
+    {
+      "branch": "calculus",
+      "description": "Find dy/dx without solving algebraically for y",
+      "id": "implicit-derivatives",
+      "title": "Implicit differentiation"
+    },
+    {
+      "branch": "calculus",
+      "description": "Evaluate sums by exact partial-sum limits",
+      "id": "telescoping-series",
+      "title": "Infinite telescoping series"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Numeric determinants of order three/four and polynomial identities",
+      "id": "determinants",
+      "title": "Determinants and determinant identities"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact determinant-based solutions and all equation residuals",
+      "id": "linear-systems-three",
+      "title": "Three-variable linear systems by Cramer rule"
     }
   ]
 }

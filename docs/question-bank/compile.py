@@ -13,8 +13,9 @@ import ast
 from collections import Counter
 from fractions import Fraction
 from functools import reduce
-from itertools import combinations, product
+from itertools import combinations, permutations, product
 import math
+import statistics
 import hashlib
 import json
 from pathlib import Path
@@ -28,6 +29,11 @@ SOURCE = ROOT / "docs/question-bank/reviewed-exercises.json"
 OUTPUT = ROOT / "backend/app/assistance/question_bank_catalogue.json"
 # Rights approval is explicitly bound to the reviewed historical editions.
 APPROVED = {
+    # Current public-domain dedication explicitly permits unlimited reuse of
+    # the project's own chapter problems. No third-party permission-only
+    # questions, copied answer key, or real participant case study datasets.
+    "dickson-1922": (1922, "https://www.gutenberg.org/ebooks/29785", "https://www.gutenberg.org/files/29785/29785-pdf.pdf"),
+    "lane-web-2": (0, "https://onlinestatbook.com/", "https://onlinestatbook.com/2/index.html"),
     "thompson-1914": (1914, "https://www.gutenberg.org/ebooks/33283",
                      "https://www.gutenberg.org/files/33283/33283-src/33283-src.htm"),
     "slaught-lennes-1919": (1919, "https://www.gutenberg.org/ebooks/29807",
@@ -44,7 +50,7 @@ APPROVED = {
 BRANCHES = ("calculus", "algebra", "linear-algebra", "statistics", "proofs")
 TIERS = ("Easy", "Standard", "Challenge")
 FUN = {"sin":s.sin,"cos":s.cos,"tan":s.tan,"sec":s.sec,"acos":s.acos,"atan":s.atan,
-       "log":s.log,"exp":s.exp,"asin":s.asin,"cot":s.cot,"csc":s.csc}
+       "log":s.log,"exp":s.exp,"asin":s.asin,"cot":s.cot,"csc":s.csc,"floor":s.floor}
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 NAME = re.compile(r"(?:[a-zA-Z]|theta)\Z")
 
@@ -317,9 +323,217 @@ def finite_verify(row, topic):
             "review_note":"","fingerprint":fingerprint(kind,parts),"match_expressions":shown}
 
 
+STAT_KINDS={"centers","center-minimizers","stat-transform","variance-sum","geometric-mean-log",
+    "normal-probability","normal-quantile","normal-z","normal-ci","normal-binomial","correlation-invariance",
+    "regression-predict","regression-mean","regression-inverse","regression-r2","regression-explained","regression-sums","regression-summary"}
+
+def stat_verify(row,topic):
+    kind=row["kind"];fs=row["expressions"];key=row["expected"]
+    require(type(fs) is list and 1<=len(fs)<=32 and type(key) is list and 1<=len(key)<=4 and
+            not row["positive"] and not row["variables"] and bool(row["note"]),"Invalid statistics record")
+    for item in fs:text(item,128)
+    def q(raw):
+        require(type(raw) is str and re.fullmatch(r"-?[0-9]{1,8}(?:(?:\.[0-9]{1,8})|(?:/[0-9]{1,8}))?",raw),"Expected bounded exact numeric operand")
+        f=Fraction(raw);require(abs(f)<=1000000,"Numeric magnitude not reviewed");return f
+    values=[q(x) for x in key]
+    labels=[];approx=False
+    if kind in ("centers","center-minimizers"):
+        require(2<=len(fs)<=32,"Invalid sample size")
+        data=list(map(q,fs));n=len(data);mean=sum(data)/n
+        ordered=sorted(data);med=(ordered[(n-1)//2]+ordered[n//2])/2
+        require(mean==statistics.mean(data) and med==statistics.median(data),"Independent center differs")
+        if kind=="center-minimizers":
+            # Sum of squared deviations is convex with derivative
+            # 2*(n*v-sum(data)); absolute deviation has median minimizer.
+            z=s.Symbol("v",real=True)
+            require(equal(s.diff(sum((s.Rational(a)-z)**2 for a in data),z).subs(z,s.Rational(mean)),0),"Squared-deviation stationary proof differs")
+            require(n%2==1 and sum(x<=med for x in data)>n//2 and sum(x>=med for x in data)>n//2,"Absolute-deviation median proof differs")
+        got=[mean,med];labels=["Mean" if kind=="centers" else "Squared-deviation minimizer","Median" if kind=="centers" else "Absolute-deviation minimizer"]
+        parts=sorted(map(str,data))
+    elif kind=="stat-transform":
+        require(len(fs)==5,"Invalid affine transformation")
+        mean,var,sd,a,b=map(q,fs);require(var==sd*sd and sd>=0 and a!=0,"Invalid source moments")
+        got=[a*mean+b,a*a*var,abs(a)*sd];require(got[1]==got[2]**2,"Variance check differs")
+        labels=["Mean","Variance","Standard deviation"];parts=fs
+    elif kind=="variance-sum":
+        require(len(fs)==3,"Invalid two-variable variance")
+        va,vb,r=map(q,fs);require(va>0 and vb>0 and abs(r)<=1,"Invalid variance or correlation")
+        prod=s.sqrt(s.Rational(va*vb));require(prod.is_Rational,"Unsupported irrational variance key")
+        cov=r*Fraction(int(prod.p),int(prod.q))
+        got=[va+vb+2*cov,va+vb-2*cov]
+        require(min(got)>=0 and sum(got)==2*(va+vb),"Variance/covariance check differs")
+        labels=["Variance of sum","Variance of difference"];parts=fs
+    elif kind=="correlation-invariance":
+        require(len(fs)==1,"Invalid correlation")
+        r=q(fs[0]);require(abs(r)<=1,"Impossible Pearson r")
+        got=[r,r];labels=["Correlation (pounds/yards)","Correlation (kilograms/meters)"];parts=fs
+    elif kind=="geometric-mean-log":
+        require(len(fs)==1,"Invalid log mean")
+        u=q(fs[0]);got=[10**float(u)];labels=["Geometric mean"];approx=True;parts=fs
+        require(abs(math.log10(float(values[0]))-float(u))<=0.0001,"Independent inverse-log check differs")
+    elif kind in ("normal-probability","normal-quantile","normal-z","normal-ci","normal-binomial"):
+        # Approximate normal answers are explicit decimal results, certified by
+        # Python's normal CDF and a separate erf identity/inverse residual.
+        std=statistics.NormalDist()
+        def phi(z):
+            a=std.cdf(z)
+            # Independent bounded numerical integration of the density, rather
+            # than comparing two wrappers around the same error function.
+            require(abs(z)<=12,"Extreme-tail normal problem outside review bound")
+            steps=1024;h=z/steps
+            density=lambda t:math.exp(-t*t/2)/math.sqrt(2*math.pi)
+            b=0.5+h/3*(density(0)+density(z)+4*sum(density(h*i) for i in range(1,steps,2))+2*sum(density(h*i) for i in range(2,steps,2)))
+            require(abs(a-b)<1e-7,"Independent quadrature CDF check differs")
+            return a
+        def quant(p):
+            require(0<float(p)<1,"Invalid quantile")
+            z=std.inv_cdf(float(p));require(abs(phi(z)-float(p))<1e-10,"Inverse CDF residual differs")
+            return z
+        if kind=="normal-probability":
+            require(len(fs) in (5,6),"Invalid normal area")
+            mu,sigma=q(fs[0]),q(fs[1]);mode=fs[2];scale=q(fs[3])
+            require(sigma>0 and scale in (1,100) and mode in ("above","below","between","outside"),"Invalid normal area parameters")
+            if mode=="between":
+                require(len(fs)==6 and q(fs[4])<q(fs[5]),"Invalid interval")
+                a,b=(float((q(x)-mu)/sigma) for x in fs[4:])
+                probability=phi(b)-phi(a)
+            else:
+                require(len(fs)==5,"Invalid threshold")
+                z=float((q(fs[4])-mu)/sigma)
+                probability=1-phi(z) if mode=="above" else phi(z) if mode=="below" else 2*(1-phi(abs(z)))
+            got=[probability*float(scale)];labels=["Percentage" if scale==100 else "Probability"];approx=True
+        elif kind=="normal-quantile":
+            require(len(fs) in (3,4),"Invalid percentile")
+            mu,sigma,p=map(q,fs[:3]);require(sigma>0 and 0<p<1,"Invalid normal percentile")
+            if len(fs)==4:
+                require(fs[3]=="central","Unknown interval")
+                z=quant((1+p)/2);got=[float(mu)-float(sigma)*z,float(mu)+float(sigma)*z]
+                labels=["Lower endpoint","Upper endpoint"]
+            else:
+                got=[float(mu)+float(sigma)*quant(p)];labels=["Score"]
+            approx=True
+        elif kind=="normal-z":
+            require(len(fs)==3,"Invalid Z-score")
+            mu,sigma,x=map(q,fs);require(sigma>0,"Invalid standard deviation")
+            got=[(x-mu)/sigma];labels=["Z-score"]
+        elif kind=="normal-ci":
+            require(len(fs)>=4,"Invalid confidence interval")
+            sigma,p=q(fs[0]),q(fs[1]);data=list(map(q,fs[2:]));require(sigma>0 and 0<p<1,"Invalid known-population CI parameters")
+            n=len(data);mean=sum(data)/n;require(mean==statistics.mean(data),"Independent sample mean differs")
+            margin=quant((1+p)/2)*float(sigma)/math.sqrt(n)
+            got=[float(mean)-margin,float(mean)+margin];labels=["Lower endpoint","Upper endpoint"];approx=True
+        else:
+            require(len(fs)==4,"Invalid binomial approximation")
+            n,lo,hi=(int(q(x)) for x in fs[:3]);p=q(fs[3])
+            require(1<=lo<=hi<=n<=60 and 0<p<1 and all(q(x).denominator==1 for x in fs[:3]),"Invalid binomial approximation")
+            mean=float(n*p);sd=math.sqrt(float(n*p*(1-p)))
+            normal=phi((hi+0.5-mean)/sd)-phi((lo-0.5-mean)/sd)
+            exact=sum(Fraction(math.comb(n,k))*p**k*(1-p)**(n-k) for k in range(lo,hi+1))
+            require(exact==sum(Fraction(math.factorial(n),math.factorial(k)*math.factorial(n-k))*p**k*(1-p)**(n-k) for k in range(lo,hi+1)),"Exact binomial sum differs")
+            got=[normal,float(exact)];labels=["Normal approximation (continuity corrected)","Exact binomial probability (rounded)"];approx=True
+        parts=fs
+    else:
+        data=list(map(q,fs));parts=fs
+        if kind in ("regression-predict","regression-mean","regression-inverse"):
+            require(len(data)==3 and data[0]!=0,"Invalid regression line")
+            slope,intercept,score=data
+            got=[slope*score+intercept if kind in ("regression-predict","regression-mean") else (score-intercept)/slope]
+            require((got[0]-intercept)/slope==score if kind in ("regression-predict","regression-mean") else slope*got[0]+intercept==score,"Inverse regression check differs")
+            labels=["Mean Y" if kind=="regression-mean" else "Predicted score" if kind=="regression-predict" else "Original input"]
+        elif kind=="regression-r2":
+            require(len(data)==2 and min(data)>=0 and sum(data)>0,"Invalid sums of squares")
+            got=[data[0]/sum(data)];labels=["R-squared"]
+            require(got[0]==1-data[1]/sum(data),"Complementary variance check differs")
+        elif kind=="regression-explained":
+            require(len(data)==2 and data[0]>0 and 0<=data[1]<=1,"Invalid total or R-squared")
+            got=[data[0]*data[1]];labels=["Explained sum of squares"]
+        elif kind=="regression-sums":
+            require(len(data)==3 and min(data[:2])>=0 and sum(data[:2])>0 and data[2]>2,"Invalid regression sums")
+            a,b,n=data;total=a+b;got=[float(total),math.sqrt(float(b/(n-2))),float(a/total)]
+            labels=["Total sum of squares","Standard error of estimate","R-squared"];approx=True
+        else:
+            require(kind=="regression-summary" and len(data)==5,"Invalid regression summary")
+            mx,my,sx,sy,r=data;require(sx>0 and sy>0 and abs(r)<=1,"Invalid sample spread/correlation")
+            slope=r*sy/sx;intercept=my-slope*mx
+            got=[slope,intercept];require(slope*mx+intercept==my,"Centroid residual differs")
+            labels=["Slope","Intercept"]
+    require(len(got)==len(values)==len(labels),"Incorrect reviewed statistics answer count")
+    if approx:
+        require(all(re.fullmatch(r"-?[0-9]{1,8}\.[0-9]{2,6}",v) for v in key),"Approximate statistics must declare decimal precision")
+        require(all(abs(float(g)-float(v))<=0.5*10**(-len(raw.split(".")[-1]))+1e-10 for g,v,raw in zip(got,values,key,strict=True)),"Rounded reviewed answer disagrees with independent calculation")
+    else:require(got==values,"Exact reviewed statistics answer differs")
+    answer=[label+": "+raw+(" (approximately)" if approx else "") for label,raw in zip(labels,key,strict=True)]
+    return {"id":row["id"],"source_id":row["source_id"],"locator":row["locator"],"topic":row["topic"],
+        "branch":topic["branch"],"tier":row["tier"],"question":[row["note"]],"answer":answer,
+        "verification":"Reviewed numerical key checked independently using exact rational identities or bounded normal CDF/inverse residual and stated rounding precision.",
+        "review_note":"","fingerprint":fingerprint(kind,parts),"match_expressions":[row["note"]]}
+
+
+def matrix_verify(row,topic):
+    kind=row["kind"];fs=row["expressions"];ans=row["expected"]
+    require(type(fs) is list and 2<=len(fs)<=4 and not row["positive"] and not row["variables"] and row["note"],"Invalid matrix problem")
+    n=len(fs);m=Math([]);rows=[]
+    for raw in fs:
+        text(raw,256);items=raw.split(",")
+        require(len(items)==n+(1 if kind=="system3" else 0),"Invalid matrix dimensions")
+        rows.append([m.parse(item) for item in items])
+    M=s.Matrix(rows);A=M[:,:n]
+    # Independently evaluate Leibniz formula and fraction-free determinant.
+    def independent_det(X):
+        order=X.rows;terms=[]
+        for p in permutations(range(order)):
+            inversions=sum(p[i]>p[j] for i in range(order) for j in range(i+1,order))
+            terms.append((-1)**inversions*s.prod(X[i,p[i]] for i in range(order)))
+        val=s.expand(sum(terms));require(equal(val,X.det(method="bareiss")),"Independent determinant check differs")
+        return val
+    D=independent_det(A)
+    if kind=="system3":
+        require(n==3 and len(ans)==3 and D!=0 and all(q.is_Rational for q in M),"Invalid nonsingular source system")
+        B=M[:,n];wants=[m.parse(a) for a in ans];checked=[]
+        for i in range(n):
+            C=A.copy();C[:,i]=B
+            checked.append(independent_det(C)/D)
+        require(checked==wants and A*s.Matrix(wants)==B and tuple(wants) in s.linsolve((A,B)),"Reviewed Cramer solution differs")
+        keys=["Determinant: "+str(D),"x = "+ans[0]+", y = "+ans[1]+", z = "+ans[2]]
+    else:
+        require(len(ans)==1 and equal(D,m.parse(ans[0])),"Reviewed determinant differs")
+        keys=["Determinant: "+ans[0]]
+        if kind=="determinant-proof":
+            require(bool(D.free_symbols) or D==0,"Invalid identity")
+            if row["id"]=="dickson-1922-126-1":keys.append("The first two rows are proportional (both multiples of [a, b, c]); multilinearity and the vanishing of a determinant with two identical rows imply zero.")
+            elif row["id"]=="dickson-1922-126-2":keys.append("The first and third columns are proportional, so subtracting 3/2 times column one from column three leaves a zero column.")
+            elif row["id"]=="dickson-1922-126-5":keys.append("Factor a, b, c, d out of the four columns. The remaining Vandermonde determinant factors into the six pairwise differences; the even number of sign reversals does not change the sign.")
+            else:keys.append("The determinant vanishes when any two column parameters coincide, so each pairwise difference is a factor. Their total degree equals the determinant's degree; comparing the ascending diagonal monomial fixes the coefficient and sign.")
+    prompt=[row["note"],*["[ "+", ".join(raw.split(","))+" ]" for raw in fs]]
+    if kind=="determinant-proof":prompt.append("Show that the determinant equals "+ans[0]+".")
+    return {"id":row["id"],"source_id":row["source_id"],"locator":row["locator"],"topic":row["topic"],
+        "branch":topic["branch"],"tier":row["tier"],"question":prompt,"answer":keys,
+        "verification":"Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically.",
+        "review_note":"","fingerprint":fingerprint(kind,[[str(t) for t in r] for r in rows]),
+        "match_expressions":[" ".join(prompt)]}
+
+
 def verify(row, topic):
     kind=row["kind"]
     if kind in FINITE_KINDS:return finite_verify(row,topic)
+    if kind in STAT_KINDS:return stat_verify(row,topic)
+    if kind in ("determinant","determinant-proof","system3"):return matrix_verify(row,topic)
+    if kind=="continuity-nature":
+        require(len(row["expressions"])==2 and len(row["expected"])==1 and row["variables"]==["x"] and not row["positive"],"Invalid continuity record")
+        m=Math([]);x=m.symbol("x");formula,point=row["expressions"];f=m.parse(formula);a=m.parse(point)
+        left=s.limit(f,x,a,dir="-");right=s.limit(f,x,a,dir="+");at=f.subs(x,a)
+        if left in (-s.oo,s.oo) or right in (-s.oo,s.oo):
+            result="infinite";reason="At least one one-sided limit is infinite."
+        else:
+            require(left.is_real is True and right.is_real is True and equal(left,right) and
+                    (at.has(s.zoo,s.nan,s.oo,-s.oo) or not equal(at,left)),"Discontinuity classification not certified")
+            result="removable";reason="The two finite one-sided limits are equal to "+str(left)+", but the assigned value is missing or different."
+        require(row["expected"]==[result],"Reviewed classification differs")
+        return {"id":row["id"],"source_id":row["source_id"],"locator":row["locator"],"topic":row["topic"],
+            "branch":topic["branch"],"tier":row["tier"],"question":["Classify the discontinuity at x = "+point+".",formula],"answer":[result.capitalize()+" discontinuity.",reason],
+            "verification":"Exact one-sided limits and original assigned value; continuity classification independently verified.",
+            "review_note":"","fingerprint":fingerprint(kind,[canonical(f,[x]),str(a)]),
+            "match_expressions":[formula]}
     m=Math(row["positive"])
     fs=row["expressions"]; expected=row["expected"]; variables=row["variables"]
     require(type(fs) is list and 1<=len(fs)<=4 and type(expected) is list and
@@ -361,6 +575,23 @@ def verify(row, topic):
         keys=["Antiderivative: "+line(expected[0])+" + C"]
         parts=[canonical(f[0],x)]
         method="Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    elif kind=="implicit-derivative":
+        require(len(f)==len(a)==1 and len(x)==2 and set(x)<=f[0].free_symbols,"Invalid implicit differentiation")
+        fx=s.diff(f[0],x[0]);fy=s.diff(f[0],x[1])
+        require(fy!=0 and equal(fx+fy*a[0],0) and equal(s.idiff(f[0],x[1],x[0]),a[0]),"Implicit derivative differs")
+        prompt=["Find dy/dx by implicit differentiation, where the derivative exists.",shown[0]+" = 0"]
+        keys=["dy/dx: "+line(expected[0])]
+        parts=[canonical(f[0],x)]
+        method="Exact chain-rule residual and separate implicit differentiation; requires the partial derivative with respect to y to be nonzero."
+    elif kind=="telescoping-series":
+        require(len(f)==2 and len(x)==len(a)==1,"Invalid telescoping series")
+        n=x[0];term,tel=f
+        require(equal(tel-tel.subs(n,n+1),term),"Telescoping identity fails")
+        tail=s.limit(tel,n,s.oo)
+        require(equal(tel.subs(n,1)-tail,a[0]),"Independent partial-sum limit differs")
+        prompt=["Find the sum of the infinite series for n = 1, 2, 3, ... .",shown[0]]
+        keys=["Sum: "+line(expected[0])];parts=[canonical(term,x)];shown=[shown[0]]
+        method="Exact telescoping identity and limit of finite partial sums; independent reviewed answer."
     elif kind=="limit":
         require(len(f)==2 and len(x)==len(a)==1 and x[0] not in f[1].free_symbols,"Invalid limit shape")
         z=x[0];at=f[1]
@@ -528,7 +759,7 @@ def verify(row, topic):
 
 def compile_bank(doc):
     exact_keys(doc,"schema sources topics questions")
-    require(doc["schema"]==1 and type(doc["sources"]) is list and
+    require(type(doc["schema"]) is int and doc["schema"]==1 and type(doc["sources"]) is list and 1<=len(doc["sources"])<=100 and
             type(doc["topics"]) is list and type(doc["questions"]) is list and
             0<len(doc["questions"])<=3000 and 0<len(doc["topics"])<=120,"Invalid review manifest")
     sources={}
@@ -537,7 +768,8 @@ def compile_bank(doc):
         k=slug(row["id"])
         require(k not in sources and APPROVED.get(k)==(row["year"],row["rights_url"],row["source_url"]),
                 "Source edition/right is not explicitly approved")
-        require(row["rights"]=="Public domain in the USA; underlying historical work", "Unknown source-rights declaration")
+        expected_rights="Public domain; explicit publisher dedication" if k=="lane-web-2" else "Public domain in the USA; underlying historical work"
+        require(row["rights"]==expected_rights, "Unknown source-rights declaration")
         for field in ("title","author","edition","reviewed"):text(row[field],180)
         sources[k]=row
     require(sources,"No approved sources")

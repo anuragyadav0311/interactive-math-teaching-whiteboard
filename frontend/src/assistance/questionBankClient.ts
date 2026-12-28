@@ -23,7 +23,7 @@ const bad=()=>{throw new Error('Invalid or unavailable reviewed question bank.')
 const tiers=bankTiers as readonly string[]
 function safeSource(v:unknown):boolean {
   if(!exact(v,['title','author','edition','rights','url'])||!txt(v.title,180)||!txt(v.author,180)||!txt(v.edition,180)||!txt(v.rights,240)||!txt(v.url,300))return false
-  try {const u=new URL(v.url);return !u.username&&!u.password&&!u.search&&!u.hash&&(u.origin==='https://www.gutenberg.org'&&u.pathname.startsWith('/files/')||u.href==='https://upload.wikimedia.org/wikipedia/commons/2/2b/Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf')}catch{return false}
+  try {const u=new URL(v.url);return !u.username&&!u.password&&!u.search&&!u.hash&&(u.origin==='https://www.gutenberg.org'&&u.pathname.startsWith('/files/')||u.href==='https://onlinestatbook.com/2/index.html'||u.href==='https://upload.wikimedia.org/wikipedia/commons/2/2b/Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf')}catch{return false}
 }
 export function decodeBankCatalogue(value:unknown):BankCatalogue{
   if(!exact(value,['schema_version','revision','count','sources','branches','topics','matching'])||value.schema_version!==1||!rev(value.revision)||!count(value.count,1)||!count(value.sources,1,100)||!Array.isArray(value.branches)||value.branches.length!==5||!Array.isArray(value.topics)||value.topics.length>120||!Array.isArray(value.matching)||value.matching.length!==value.count)return bad()
@@ -76,7 +76,7 @@ const topicKeywords:Readonly<Record<string,readonly string[]>>={
   'partial-derivatives':['partial derivative'], 'indefinite-integrals':['indefinite integral','antiderivative'],
   'integration-methods':['integration by parts','integration by substitution','partial fractions'],
   'trig-integrals':['trigonometric integral'], 'exponential-log-integrals':['exponential integral','logarithmic integral'],
-  'finite-limits':['finite limit','indeterminate form','two-sided limit'],'infinite-limits':['limit at infinity'],
+  'continuity-nature':['removable discontinuity','infinite discontinuity','continuity'],'implicit-derivatives':['implicit differentiation','implicit derivative'],'telescoping-series':['telescoping series'], 'finite-limits':['finite limit','indeterminate form','two-sided limit'],'infinite-limits':['limit at infinity'],
   'area-mean':['area under the curve','area between curves','mean ordinate','definite integral'],
   'improper-integrals':['improper integral'],'volume-revolution':['volume of revolution','disk method'],
   'geometric-series':['geometric series'],'stationary-points':['stationary point','local extrema','local maximum','local minimum'],
@@ -84,6 +84,10 @@ const topicKeywords:Readonly<Record<string,readonly string[]>>={
   'collect-terms':['collect like terms','collecting like terms'],'projection-trig':['trigonometric projection','projection angle'],
   'linear-systems':['simultaneous equations','linear system'],'linear-systems-fractions':['fractional linear system'],
   'solid-volume':['prism volume','solid geometry','pyramid volume'],
+  'determinants':['determinant','vandermonde determinant'],'linear-systems-three':['three-variable system','cramer rule'],
+  'statistics-centers':['central tendency','mean and median','geometric mean'],'statistics-transform':['variance transformation','standard deviation transformation'],
+  'statistics-covariance':['covariance','pearson correlation'],'statistics-normal':['normal distribution','z-score','normal approximation'],
+  'statistics-confidence':['confidence interval'],'statistics-regression':['linear regression','regression line'],
   'letter-probability':['finite sample space','letter probability'],'position-probability':['position probability','adjacent positions'],
   'binomial-probability':['binomial distribution','bernoulli trial'],'multinomial-probability':['multinomial distribution'],
   'number-divisibility':['greatest common divisor','least common multiple','euclidean algorithm'],

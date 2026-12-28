@@ -208,7 +208,7 @@ one. The original XVIII.1 ambiguous signed-area answer is not imported.
 As with the initial sources, only these exact historical underlying works
 are included, no modern protected edition or full scanned textbook.
 
-### Current exact coverage
+### Historical second-tranche coverage
 
 | Branch | Topic | Easy | Standard | Challenge |
 | --- | --- | ---: | ---: | ---: |
@@ -245,7 +245,7 @@ are included, no modern protected edition or full scanned textbook.
 | Discrete mathematics | Combinations and ordered arrangements | 3 | 4 | 3 |
 | Discrete mathematics | Combinatorial parity | 0 | 1 | 1 |
 
-Current branch totals: calculus 95, algebra/functions 61, linear algebra/geometry
+Second-tranche branch totals: calculus 95, algebra/functions 61, linear algebra/geometry
 37, probability/statistics 18, discrete mathematics 24. These are **235 actual
 stored source exercises**, not 235 templates or AI-generated questions.
 Source-level subparts are counted individually where the original enumerates
@@ -316,3 +316,189 @@ exclusion, teacher reviews and selects topic, exact source ID excluded,
 no raw slide material in actual API bodies/student frames, no browser
 external request or JS exception, 390px layout and existing PDF flow.
 Physical Safari/Windows and teacher-supplied slides are not claimed.
+
+
+## Bounded direct-catalogue acceptance: 298 stored exercises, 43 topics, eight works
+
+This closes the **initial bounded catalogue**, not an all-textbook/full-maths
+promise. Additional content addresses continuity, implicit calculus,
+non-geometric telescoping sums, the remaining eight Thompson XIX integration
+problems, actual descriptive/inferential introductory statistics and
+determinant/Cramer systems. All 14 source problems in Thompson XIX are now
+represented, including connected real domains of logarithmic/rational
+primitives; no expansion by inventing parameter variants. The source
+bibliography for the earlier original generator remains a separate
+reference resource.
+
+New sources:
+
+- **David M. Lane (project lead), Online Statistics Education: A Multimedia
+  Course of Study**, Rice University, University of Houston–Clear Lake and
+  Tufts University, official web version 2.0 (undated, reviewed 2026-12-29).
+  [The official project explicitly dedicates the work to public domain and
+  permits unrestricted reproduction](https://onlinestatbook.com/).
+  Source-matching links: [Chapter 3](https://onlinestatbook.com/2/summarizing_distributions/ch3_exercises.html),
+  [bivariate data](https://onlinestatbook.com/2/describing_bivariate_data/ch4_exercises.html),
+  [normal distributions](https://onlinestatbook.com/2/normal_distribution/ch6_exercises.html),
+  [estimation](https://onlinestatbook.com/2/estimation/ch8_exercises.html),
+  [regression](https://onlinestatbook.com/2/regression/regression_exercises.html).
+  Only the author's own stand-alone numerical exercise subparts are
+  transcribed, not actual participant data/case studies, optional
+  permission-only third-party exercise sections or the instructor answer
+  manual. Exact rational answers, source data and independently checked
+  decimal estimates (normal CDF checked independently by bounded
+  quadrature and inverse residual) are reviewed and clearly rounded.
+- **Leonard E. Dickson, First Course in the Theory of Equations**,
+  John Wiley & Sons, 1922 original, author 1874–1954,
+  [Project Gutenberg PP 29785, exact PD USA edition](https://www.gutenberg.org/ebooks/29785).
+  Ch. VIII printed pp.122, 126, 128 and 129, numerical 3×3/4×4 determinants,
+  source asked-for symbolic identities and complete three-variable systems.
+  Independent determinant expansion and fraction-free elimination,
+  Cramer and exact residuals with separate solve; original proof prompts and
+  short verified derivations preserved.
+
+The current publisher OpenStax licensing page explicitly prohibits
+generative-AI offering use without permission and is CC BY-NC-SA;
+[its reuse terms](https://openstax.org/books/calculus-volume-1/pages/1-introduction)
+were reviewed but no current material was ingested. Other unverified,
+inaccessible, protected or restricted editions remain reference-only.
+No title is counted as imported unless a retained exercise was verified.
+
+### Actual source counts
+
+| Work | Verified stored exercise records |
+| --- | ---: |
+| Silvanus P. Thompson (1851–1916) • Calculus Made Easy | 93 |
+| G. A. Wentworth (1835–1906) • The First Steps in Algebra | 80 |
+| G. H. Hardy (1877–1947) • A Course of Pure Mathematics | 17 |
+| Augustus De Morgan (1806–1871) • Elements of Arithmetic | 12 |
+| William Allen Whitworth (1840–1905) • Choice and Chance | 30 |
+| H. E. Slaught (1861–1937) and N. J. Lennes (1874–1951) • Solid Geometry with Problems and Applications | 18 |
+| David M. Lane (project lead), Rice University • Online Statistics Education: A Multimedia Course of Study | 35 |
+| Leonard E. Dickson (1874–1954) • First Course in the Theory of Equations | 13 |
+
+### Current actual branch and topic/difficulty counts
+
+| Branch | Easy | Standard | Challenge | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Calculus | 23 | 41 | 46 | 110 |
+| Algebra & functions | 24 | 22 | 15 | 61 |
+| Linear algebra & geometry | 15 | 19 | 16 | 50 |
+| Probability & statistics | 15 | 25 | 13 | 53 |
+| Discrete maths & number theory | 7 | 8 | 9 | 24 |
+
+| Branch | Topic | Easy | Standard | Challenge |
+| --- | --- | ---: | ---: | ---: |
+| Calculus | Power rule and fractional powers | 1 | 6 | 7 |
+| Calculus | Polynomial derivatives | 4 | 0 | 0 |
+| Calculus | Product and quotient rules | 1 | 2 | 3 |
+| Calculus | Chain rule and nested powers | 2 | 3 | 4 |
+| Calculus | Higher derivatives | 1 | 1 | 1 |
+| Calculus | Trigonometric and logarithmic derivatives | 3 | 7 | 3 |
+| Calculus | Partial derivatives | 0 | 1 | 1 |
+| Calculus | Indefinite integrals | 5 | 4 | 2 |
+| Calculus | Trigonometric integrals | 1 | 2 | 2 |
+| Calculus | Exponential and logarithmic integrals | 1 | 2 | 1 |
+| Calculus | Infinite geometric series | 1 | 0 | 0 |
+| Algebra & functions | Quadratic equations | 9 | 11 | 0 |
+| Algebra & functions | Rational equations and restrictions | 0 | 4 | 12 |
+| Algebra & functions | Collecting like terms | 10 | 6 | 3 |
+| Linear algebra & geometry | Two-variable linear systems | 8 | 8 | 0 |
+| Linear algebra & geometry | Linear systems with fractions | 0 | 2 | 7 |
+| Calculus | Finite limits and indeterminate forms | 1 | 1 | 5 |
+| Calculus | Limits at infinity | 0 | 2 | 1 |
+| Calculus | Integration by parts and substitution | 0 | 4 | 10 |
+| Calculus | Definite integration and mean values | 1 | 1 | 1 |
+| Calculus | Improper integrals | 0 | 0 | 1 |
+| Calculus | Volumes of revolution | 0 | 1 | 0 |
+| Calculus | Stationary points and local extrema | 0 | 2 | 0 |
+| Algebra & functions | Trigonometric projection | 5 | 1 | 0 |
+| Linear algebra & geometry | Solid geometry and volume | 3 | 8 | 1 |
+| Probability & statistics | Finite sample space and letter probability | 1 | 6 | 2 |
+| Probability & statistics | Position and matching probability | 1 | 2 | 1 |
+| Probability & statistics | Bernoulli and binomial probability | 0 | 3 | 1 |
+| Probability & statistics | Multinomial probability | 0 | 0 | 1 |
+| Discrete maths & number theory | Greatest common divisor and least common multiple | 4 | 3 | 5 |
+| Discrete maths & number theory | Combinations and ordered arrangements | 3 | 4 | 3 |
+| Discrete maths & number theory | Combinatorial parity | 0 | 1 | 1 |
+| Probability & statistics | Descriptive statistics: mean and median | 3 | 0 | 2 |
+| Probability & statistics | Transforming statistical moments | 0 | 2 | 0 |
+| Probability & statistics | Correlation and covariance | 1 | 1 | 0 |
+| Probability & statistics | Normal distribution and percentiles | 7 | 8 | 2 |
+| Probability & statistics | Confidence intervals | 0 | 0 | 2 |
+| Probability & statistics | Linear regression and explained variation | 2 | 3 | 2 |
+| Calculus | Continuity and removable/infinite discontinuities | 1 | 2 | 0 |
+| Calculus | Implicit differentiation | 0 | 0 | 2 |
+| Calculus | Infinite telescoping series | 0 | 0 | 2 |
+| Linear algebra & geometry | Determinants and determinant identities | 4 | 1 | 4 |
+| Linear algebra & geometry | Three-variable linear systems by Cramer rule | 0 | 0 | 4 |
+
+**Remaining unrepresented subject coverage.** Every one of A–E has actual
+direct questions. Calculus still needs broad continuous functions on
+intervals, rigorous epsilon-delta/IVT proofs, general limits and asymptotic
+techniques, related rates/tangents/optimization in more varied contexts,
+full convergence/alternating/power/Taylor series, multiple integrals,
+gradients/directional derivatives, Lagrange multipliers and vector
+calculus. Algebra/functions has no general inequalities, polynomial
+degrees beyond current quadratics, logarithm/equation/inequality families,
+general trigonometric equations/identities or broad functions. Linear
+algebra/geometry has determinant/linear systems and solid geometry but no
+broad vector operations, inverse matrices, eigensystems, vector spaces,
+rank/null-space or analytic geometry course yet. Probability/statistics has
+exact finite and repeated trials, introductory moments, normal distribution,
+known-sigma interval and simple linear summaries; general sampling,
+t/chi-square tests, other distributions, hypothesis testing, ANOVA,
+multiple regression and broader applied statistics are not imported.
+Discrete maths includes GCD/LCM, arrangements, finite count and parity;
+formal proofs/induction/contradiction, congruences/modular arithmetic,
+recurrences, sets/logic, relations, graph theory and general number theory
+need separately reviewed exercise packs. Empty tier choices must be shown
+as zero and disabled; no invented content, AI or silent substitution.
+
+### Extending safely without a model
+
+The data store is the deterministic immutable indexed catalogue loaded once
+per process; each retrieval selects actual stored question IDs from the
+topic/tier pool. No AI or solving occurs at retrieval. For future approved
+source packs, use exact source edition/rights allowlist, local text/OCR
+transcription reviewed against original exercise locators and original
+parameters (not arbitrary scanned copyrighted books), independently
+authored keys, topic/difficulty classification and duplicate checks.
+For a new exercise kind, implement an independently checked bounded
+certificate first; unsupported proofs or uncertain extraction stay out.
+
+The new offline stage_pack.py accepts a structured local JSON pack of
+sources, topics and up to 500 reviewed exercises. It compiles the exact
+prior manifest and merged candidate, rejects identity/source redefinition,
+answer mismatch, unsupported maths, stale rights, equivalent questions or
+duplicate locator, and exclusively creates a new review-only manifest
+for inspection, never overwriting the existing review source, runtime
+artifact or pin. No network, provider, source scanning service or action
+on actual source file until explicit reviewed adoption.
+
+    backend/.venv/bin/python docs/question-bank/stage_pack.py --pack REVIEWED_LOCAL_PACK.json --out NEW_CANDIDATE_REVIEW.json
+
+The existing bounded compiler then verifies the explicit reviewed candidate
+and writes the deterministic artifact only with --write. Changing the
+runtime pin remains an intentional reviewed source change. Current caps
+(3,000 records, 120 topics, 2 MB manifest/artifact, 500 questions per pack,
+10 per retrieval and 256 exclusions per open session) are engineering
+limits, not a cap on the envisioned curriculum. Beyond them, version
+reviewed packs in shards or migrate the same immutable IDs/provenance and
+indexes to a static SQLite/SQL database; measure memory, matching latency,
+pagination and uniqueness before increasing limits. No automatically
+generated substitutes and no paid AI/API required.
+
+### Exact final bounded content artifact
+
+SHA-256 f74bcc39e09397672cd401776729967e4af90b333c651d1308131a0888334ee3.
+Offline compiler certified all 298 with no equivalent duplicate signatures.
+The new stats binomial attempted key 0.2026 was rejected and independently
+corrected to 0.2049 (exact 3437005/16777216, normal approximation 0.2037).
+The actual browser verified all five branch labels and counts, all 43
+topic labels and all 129 topic/difficulty counts; zero tiers disabled.
+Actual modern publisher-declared public-domain source retrieval works
+with three exact mean/median records and teacher key; original historical
+source retrieval, local PPTX, exact exclusions/no duplicates, PDFs and
+original fallback preserved. Full integration acceptance is a separately
+recorded result, not represented by only this focused test.

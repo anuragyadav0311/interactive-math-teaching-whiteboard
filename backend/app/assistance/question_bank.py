@@ -19,7 +19,7 @@ from app.assistance.contracts import StrictModel, Digest, _pairs, _nonfinite
 from app.assistance.flags import load_assistance_flags
 from app.assistance.state import AssistanceError
 
-REVISION = "277331855cd53e402e7f1e0d06a3b4db62c2043d4d0bf059fb7e3daf2691dbf2"
+REVISION = "f74bcc39e09397672cd401776729967e4af90b333c651d1308131a0888334ee3"
 FILE = Path(__file__).with_name("question_bank_catalogue.json")
 MAX_FILE_BYTES=2_000_000
 MAX_EXCLUSIONS=256

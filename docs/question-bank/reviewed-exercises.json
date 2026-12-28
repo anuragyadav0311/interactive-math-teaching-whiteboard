@@ -66,6 +66,28 @@
       "rights_url": "https://www.gutenberg.org/ebooks/29807",
       "source_url": "https://www.gutenberg.org/files/29807/29807-pdf.pdf",
       "reviewed": "2026-12-29"
+    },
+    {
+      "id": "lane-web-2",
+      "title": "Online Statistics Education: A Multimedia Course of Study",
+      "author": "David M. Lane (project lead), Rice University",
+      "edition": "Official web version 2.0 (undated; retrieved 2026-12-29)",
+      "year": 0,
+      "rights": "Public domain; explicit publisher dedication",
+      "rights_url": "https://onlinestatbook.com/",
+      "source_url": "https://onlinestatbook.com/2/index.html",
+      "reviewed": "2026-12-29"
+    },
+    {
+      "id": "dickson-1922",
+      "title": "First Course in the Theory of Equations",
+      "author": "Leonard E. Dickson (1874\u20131954)",
+      "edition": "John Wiley & Sons, first edition (1922)",
+      "year": 1922,
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://www.gutenberg.org/ebooks/29785",
+      "source_url": "https://www.gutenberg.org/files/29785/29785-pdf.pdf",
+      "reviewed": "2026-12-29"
     }
   ],
   "topics": [
@@ -260,6 +282,72 @@
       "branch": "proofs",
       "title": "Combinatorial parity",
       "description": "Count subsets by odd and even sum"
+    },
+    {
+      "id": "statistics-centers",
+      "branch": "statistics",
+      "title": "Descriptive statistics: mean and median",
+      "description": "Central tendency, including minimizers of absolute and squared deviations"
+    },
+    {
+      "id": "statistics-transform",
+      "branch": "statistics",
+      "title": "Transforming statistical moments",
+      "description": "New mean, variance and standard deviation under a change of scale or location"
+    },
+    {
+      "id": "statistics-covariance",
+      "branch": "statistics",
+      "title": "Correlation and covariance",
+      "description": "Invariant correlation and variance of sums/differences"
+    },
+    {
+      "id": "statistics-normal",
+      "branch": "statistics",
+      "title": "Normal distribution and percentiles",
+      "description": "Z-scores, probabilities, percentile thresholds and normal approximation"
+    },
+    {
+      "id": "statistics-confidence",
+      "branch": "statistics",
+      "title": "Confidence intervals",
+      "description": "Known-population-standard-deviation confidence intervals"
+    },
+    {
+      "id": "statistics-regression",
+      "branch": "statistics",
+      "title": "Linear regression and explained variation",
+      "description": "Prediction, inverse prediction, explained sums and summary-statistic regression lines"
+    },
+    {
+      "id": "continuity-nature",
+      "branch": "calculus",
+      "title": "Continuity and removable/infinite discontinuities",
+      "description": "Classify one-sided limits against defined function value"
+    },
+    {
+      "id": "implicit-derivatives",
+      "branch": "calculus",
+      "title": "Implicit differentiation",
+      "description": "Find dy/dx without solving algebraically for y"
+    },
+    {
+      "id": "telescoping-series",
+      "branch": "calculus",
+      "title": "Infinite telescoping series",
+      "description": "Evaluate sums by exact partial-sum limits"
+    },
+    {
+      "id": "determinants",
+      "branch": "linear-algebra",
+      "title": "Determinants and determinant identities",
+      "description": "Numeric determinants of order three/four and polynomial identities"
+    },
+    {
+      "id": "linear-systems-three",
+      "branch": "linear-algebra",
+      "title": "Three-variable linear systems by Cramer rule",
+      "description": "Exact determinant-based solutions and all equation residuals"
     }
   ],
   "questions": [
@@ -4949,6 +5037,1296 @@
       ],
       "positive": [],
       "note": "Choose three different integers from 30 consecutive integers. How many choices have even sum?"
+    },
+    {
+      "id": "lane-web-2-summary-4a",
+      "source_id": "lane-web-2",
+      "locator": "Summarizing Distributions (chapter 3), exercise 4, variable A",
+      "topic": "statistics-centers",
+      "tier": "Easy",
+      "kind": "centers",
+      "expressions": [
+        "8",
+        "5",
+        "7",
+        "1",
+        "3"
+      ],
+      "variables": [],
+      "expected": [
+        "24/5",
+        "5"
+      ],
+      "positive": [],
+      "note": "Find the arithmetic mean and median for variable A: 8, 5, 7, 1, 3."
+    },
+    {
+      "id": "lane-web-2-summary-4b",
+      "source_id": "lane-web-2",
+      "locator": "Summarizing Distributions (chapter 3), exercise 4, variable B",
+      "topic": "statistics-centers",
+      "tier": "Easy",
+      "kind": "centers",
+      "expressions": [
+        "4",
+        "4",
+        "6",
+        "3",
+        "4"
+      ],
+      "variables": [],
+      "expected": [
+        "21/5",
+        "4"
+      ],
+      "positive": [],
+      "note": "Find the arithmetic mean and median for variable B: 4, 4, 6, 3, 4."
+    },
+    {
+      "id": "lane-web-2-summary-4c",
+      "source_id": "lane-web-2",
+      "locator": "Summarizing Distributions (chapter 3), exercise 4, variable C",
+      "topic": "statistics-centers",
+      "tier": "Easy",
+      "kind": "centers",
+      "expressions": [
+        "6",
+        "2",
+        "3",
+        "4",
+        "1"
+      ],
+      "variables": [],
+      "expected": [
+        "16/5",
+        "3"
+      ],
+      "positive": [],
+      "note": "Find the arithmetic mean and median for variable C: 6, 2, 3, 4, 1."
+    },
+    {
+      "id": "lane-web-2-summary-5a",
+      "source_id": "lane-web-2",
+      "locator": "Summarizing Distributions (chapter 3), exercise 5(a)",
+      "topic": "statistics-transform",
+      "tier": "Standard",
+      "kind": "stat-transform",
+      "expressions": [
+        "7",
+        "16",
+        "4",
+        "3",
+        "0"
+      ],
+      "variables": [],
+      "expected": [
+        "21",
+        "144",
+        "12"
+      ],
+      "positive": [],
+      "note": "Thirty distances in yards have mean 7, variance 16 and standard deviation 4. After converting to feet by multiplying each observation by 3, calculate the new mean, variance and standard deviation."
+    },
+    {
+      "id": "lane-web-2-summary-5b",
+      "source_id": "lane-web-2",
+      "locator": "Summarizing Distributions (chapter 3), exercise 5(b)",
+      "topic": "statistics-transform",
+      "tier": "Standard",
+      "kind": "stat-transform",
+      "expressions": [
+        "7",
+        "16",
+        "4",
+        "3",
+        "-4"
+      ],
+      "variables": [],
+      "expected": [
+        "17",
+        "144",
+        "12"
+      ],
+      "positive": [],
+      "note": "The same sample has original mean 7, variance 16 and standard deviation 4 in yards. If all observations are multiplied by 3 and then decreased by 4 feet, find the resulting mean, variance and standard deviation."
+    },
+    {
+      "id": "lane-web-2-summary-9",
+      "source_id": "lane-web-2",
+      "locator": "Summarizing Distributions (chapter 3), exercise 9(a,b)",
+      "topic": "statistics-centers",
+      "tier": "Challenge",
+      "kind": "center-minimizers",
+      "expressions": [
+        "1",
+        "3",
+        "4",
+        "6",
+        "12"
+      ],
+      "variables": [],
+      "expected": [
+        "26/5",
+        "4"
+      ],
+      "positive": [],
+      "note": "For the values 1, 3, 4, 6 and 12, find the value v minimizing the sum of squared differences (X - v)^2, and the value v minimizing the sum of absolute differences |X - v|."
+    },
+    {
+      "id": "lane-web-2-summary-17",
+      "source_id": "lane-web-2",
+      "locator": "Summarizing Distributions (chapter 3), exercise 17",
+      "topic": "statistics-centers",
+      "tier": "Challenge",
+      "kind": "geometric-mean-log",
+      "expressions": [
+        "1.65"
+      ],
+      "variables": [],
+      "expected": [
+        "44.67"
+      ],
+      "positive": [],
+      "note": "The mean of log base 10 applied to a collection of positive numbers is 1.65. Find the geometric mean of the original values, to two decimal places."
+    },
+    {
+      "id": "lane-web-2-bivariate-4",
+      "source_id": "lane-web-2",
+      "locator": "Describing Bivariate Data (chapter 4), exercise 4(a,b)",
+      "topic": "statistics-covariance",
+      "tier": "Easy",
+      "kind": "correlation-invariance",
+      "expressions": [
+        "0.58"
+      ],
+      "variables": [],
+      "expected": [
+        "29/50",
+        "29/50"
+      ],
+      "positive": [],
+      "note": "Weight in pounds and height in feet have Pearson correlation 0.58. Find the correlation if height is measured in yards instead, and if weight and height are measured in kilograms and meters."
+    },
+    {
+      "id": "lane-web-2-bivariate-9",
+      "source_id": "lane-web-2",
+      "locator": "Describing Bivariate Data (chapter 4), exercise 9(a,b)",
+      "topic": "statistics-covariance",
+      "tier": "Standard",
+      "kind": "variance-sum",
+      "expressions": [
+        "25",
+        "36",
+        "0.8"
+      ],
+      "variables": [],
+      "expected": [
+        "109",
+        "13"
+      ],
+      "positive": [],
+      "note": "Two parts of a 50-point test each have variances 25 and 36 respectively; their scores have correlation 0.8. Find the variance when the scores are added and when the second score is subtracted from the first."
+    },
+    {
+      "id": "lane-web-2-normal-1a",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 1(a)",
+      "topic": "statistics-normal",
+      "tier": "Easy",
+      "kind": "normal-probability",
+      "expressions": [
+        "35",
+        "10",
+        "above",
+        "100",
+        "34"
+      ],
+      "variables": [],
+      "expected": [
+        "53.98"
+      ],
+      "positive": [],
+      "note": "Assume a normally distributed variable with mean 35 and standard deviation 10. Find the percentage above 34. Round to 2 decimals."
+    },
+    {
+      "id": "lane-web-2-normal-1b",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 1(b)",
+      "topic": "statistics-normal",
+      "tier": "Easy",
+      "kind": "normal-probability",
+      "expressions": [
+        "35",
+        "10",
+        "below",
+        "100",
+        "42"
+      ],
+      "variables": [],
+      "expected": [
+        "75.80"
+      ],
+      "positive": [],
+      "note": "Assume a normally distributed variable with mean 35 and standard deviation 10. Find the percentage below 42. Round to 2 decimals."
+    },
+    {
+      "id": "lane-web-2-normal-1c",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 1(c)",
+      "topic": "statistics-normal",
+      "tier": "Standard",
+      "kind": "normal-probability",
+      "expressions": [
+        "35",
+        "10",
+        "between",
+        "100",
+        "28",
+        "34"
+      ],
+      "variables": [],
+      "expected": [
+        "21.82"
+      ],
+      "positive": [],
+      "note": "Assume a normally distributed variable with mean 35 and standard deviation 10. Find the percentage between 28 and 34. Round to 2 decimals."
+    },
+    {
+      "id": "lane-web-2-normal-4a",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 4(a)",
+      "topic": "statistics-normal",
+      "tier": "Easy",
+      "kind": "normal-probability",
+      "expressions": [
+        "0",
+        "1",
+        "between",
+        "1",
+        "-1",
+        "1"
+      ],
+      "variables": [],
+      "expected": [
+        "0.6827"
+      ],
+      "positive": [],
+      "note": "Assume a normally distributed variable with mean 0 and standard deviation 1. Find the proportion within one standard deviation of its mean. Round to 4 decimals."
+    },
+    {
+      "id": "lane-web-2-normal-4b",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 4(b)",
+      "topic": "statistics-normal",
+      "tier": "Standard",
+      "kind": "normal-probability",
+      "expressions": [
+        "0",
+        "1",
+        "outside",
+        "1",
+        "2"
+      ],
+      "variables": [],
+      "expected": [
+        "0.0455"
+      ],
+      "positive": [],
+      "note": "Assume a normally distributed variable with mean 0 and standard deviation 1. Find the proportion more than two standard deviations from its mean. Round to 4 decimals."
+    },
+    {
+      "id": "lane-web-2-normal-4c",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 4(c)",
+      "topic": "statistics-normal",
+      "tier": "Standard",
+      "kind": "normal-probability",
+      "expressions": [
+        "0",
+        "1",
+        "between",
+        "1",
+        "1.25",
+        "2.1"
+      ],
+      "variables": [],
+      "expected": [
+        "0.0878"
+      ],
+      "positive": [],
+      "note": "Assume a normally distributed variable with mean 0 and standard deviation 1. Find the proportion between 1.25 and 2.1 standard deviations above its mean. Round to 4 decimals."
+    },
+    {
+      "id": "lane-web-2-normal-9",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 9",
+      "topic": "statistics-normal",
+      "tier": "Standard",
+      "kind": "normal-probability",
+      "expressions": [
+        "120",
+        "5",
+        "above",
+        "1",
+        "127"
+      ],
+      "variables": [],
+      "expected": [
+        "0.0808"
+      ],
+      "positive": [],
+      "note": "Assume a normally distributed variable with mean 120 and standard deviation 5. Find the probability above 127. Round to 4 decimals."
+    },
+    {
+      "id": "lane-web-2-normal-5a",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 5(a)",
+      "topic": "statistics-normal",
+      "tier": "Standard",
+      "kind": "normal-quantile",
+      "expressions": [
+        "70",
+        "8",
+        "0.85"
+      ],
+      "variables": [],
+      "expected": [
+        "78.29"
+      ],
+      "positive": [],
+      "note": "A test score is normally distributed with mean 70 and standard deviation 8. Compute the 85th percentile, rounded to two decimals."
+    },
+    {
+      "id": "lane-web-2-normal-5b",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 5(b)",
+      "topic": "statistics-normal",
+      "tier": "Standard",
+      "kind": "normal-quantile",
+      "expressions": [
+        "70",
+        "8",
+        "0.22"
+      ],
+      "variables": [],
+      "expected": [
+        "63.82"
+      ],
+      "positive": [],
+      "note": "A test score is normally distributed with mean 70 and standard deviation 8. Compute the 22nd percentile, rounded to two decimals."
+    },
+    {
+      "id": "lane-web-2-normal-11a",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 11(a)",
+      "topic": "statistics-normal",
+      "tier": "Standard",
+      "kind": "normal-quantile",
+      "expressions": [
+        "25",
+        "4",
+        "0.70"
+      ],
+      "variables": [],
+      "expected": [
+        "27.10"
+      ],
+      "positive": [],
+      "note": "A test score is normally distributed with mean 25 and standard deviation 4. Compute the threshold for the highest 30% (certificate), rounded to two decimals."
+    },
+    {
+      "id": "lane-web-2-normal-11b",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 11(b)",
+      "topic": "statistics-normal",
+      "tier": "Standard",
+      "kind": "normal-quantile",
+      "expressions": [
+        "25",
+        "4",
+        "0.95"
+      ],
+      "variables": [],
+      "expected": [
+        "31.58"
+      ],
+      "positive": [],
+      "note": "A test score is normally distributed with mean 25 and standard deviation 4. Compute the threshold for the highest 5% (history contest), rounded to two decimals."
+    },
+    {
+      "id": "lane-web-2-normal-6",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 6",
+      "topic": "statistics-normal",
+      "tier": "Challenge",
+      "kind": "normal-quantile",
+      "expressions": [
+        "70",
+        "12",
+        "0.65",
+        "central"
+      ],
+      "variables": [],
+      "expected": [
+        "58.78",
+        "81.22"
+      ],
+      "positive": [],
+      "note": "A normal distribution has mean 70 and standard deviation 12. Determine the two limits containing the middle 65% of observations, to two decimals."
+    },
+    {
+      "id": "lane-web-2-normal-7a",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 7(a)",
+      "topic": "statistics-normal",
+      "tier": "Easy",
+      "kind": "normal-z",
+      "expressions": [
+        "20",
+        "4",
+        "28"
+      ],
+      "variables": [],
+      "expected": [
+        "2"
+      ],
+      "positive": [],
+      "note": "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 28."
+    },
+    {
+      "id": "lane-web-2-normal-7b",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 7(b)",
+      "topic": "statistics-normal",
+      "tier": "Easy",
+      "kind": "normal-z",
+      "expressions": [
+        "20",
+        "4",
+        "18"
+      ],
+      "variables": [],
+      "expected": [
+        "-1/2"
+      ],
+      "positive": [],
+      "note": "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 18."
+    },
+    {
+      "id": "lane-web-2-normal-7c",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 7(c)",
+      "topic": "statistics-normal",
+      "tier": "Easy",
+      "kind": "normal-z",
+      "expressions": [
+        "20",
+        "4",
+        "10"
+      ],
+      "variables": [],
+      "expected": [
+        "-5/2"
+      ],
+      "positive": [],
+      "note": "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 10."
+    },
+    {
+      "id": "lane-web-2-normal-7d",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 7(d)",
+      "topic": "statistics-normal",
+      "tier": "Easy",
+      "kind": "normal-z",
+      "expressions": [
+        "20",
+        "4",
+        "23"
+      ],
+      "variables": [],
+      "expected": [
+        "3/4"
+      ],
+      "positive": [],
+      "note": "A normally distributed variable has mean 20 and standard deviation 4. Compute the z-score for 23."
+    },
+    {
+      "id": "lane-web-2-normal-12",
+      "source_id": "lane-web-2",
+      "locator": "Normal Distributions, exercise 12",
+      "topic": "statistics-normal",
+      "tier": "Challenge",
+      "kind": "normal-binomial",
+      "expressions": [
+        "25",
+        "15",
+        "18",
+        "1/2"
+      ],
+      "variables": [],
+      "expected": [
+        "0.2037",
+        "0.2049"
+      ],
+      "positive": [],
+      "note": "Use a continuity-corrected normal approximation to find the probability of 15 through 18 heads inclusive in 25 independent fair coin tosses. Compare with the exact binomial probability. Round both to four decimals."
+    },
+    {
+      "id": "lane-web-2-estimation-11a",
+      "source_id": "lane-web-2",
+      "locator": "Estimation, exercise 11(a)",
+      "topic": "statistics-confidence",
+      "tier": "Challenge",
+      "kind": "normal-ci",
+      "expressions": [
+        "2.8",
+        "0.95",
+        "8",
+        "9",
+        "10",
+        "13",
+        "14",
+        "16",
+        "17",
+        "20",
+        "21"
+      ],
+      "variables": [],
+      "expected": [
+        "12.39",
+        "16.05"
+      ],
+      "positive": [],
+      "note": "A normal population has known standard deviation 2.8. Sample: 8, 9, 10, 13, 14, 16, 17, 20, 21. Find the 95 percent confidence interval for the population mean, to two decimals."
+    },
+    {
+      "id": "lane-web-2-estimation-11b",
+      "source_id": "lane-web-2",
+      "locator": "Estimation, exercise 11(b)",
+      "topic": "statistics-confidence",
+      "tier": "Challenge",
+      "kind": "normal-ci",
+      "expressions": [
+        "2.8",
+        "0.99",
+        "8",
+        "9",
+        "10",
+        "13",
+        "14",
+        "16",
+        "17",
+        "20",
+        "21"
+      ],
+      "variables": [],
+      "expected": [
+        "11.82",
+        "16.63"
+      ],
+      "positive": [],
+      "note": "A normal population has known standard deviation 2.8. Sample: 8, 9, 10, 13, 14, 16, 17, 20, 21. Find the 99 percent confidence interval for the population mean, to two decimals."
+    },
+    {
+      "id": "lane-web-2-regression-2a",
+      "source_id": "lane-web-2",
+      "locator": "Regression, exercise 2(a)",
+      "topic": "statistics-regression",
+      "tier": "Easy",
+      "kind": "regression-predict",
+      "expressions": [
+        "2",
+        "9",
+        "6"
+      ],
+      "variables": [],
+      "expected": [
+        "21"
+      ],
+      "positive": [],
+      "note": "A regression line based on 25 observations is predicted Y = 2X + 9. What is the predicted score for X = 6?"
+    },
+    {
+      "id": "lane-web-2-regression-2b",
+      "source_id": "lane-web-2",
+      "locator": "Regression, exercise 2(b)",
+      "topic": "statistics-regression",
+      "tier": "Easy",
+      "kind": "regression-inverse",
+      "expressions": [
+        "2",
+        "9",
+        "14"
+      ],
+      "variables": [],
+      "expected": [
+        "5/2"
+      ],
+      "positive": [],
+      "note": "The regression line is predicted Y = 2X + 9 based on 25 observations. If the predicted score is 14, find X."
+    },
+    {
+      "id": "lane-web-2-regression-5a",
+      "source_id": "lane-web-2",
+      "locator": "Regression, exercise 5(a)",
+      "topic": "statistics-regression",
+      "tier": "Standard",
+      "kind": "regression-r2",
+      "expressions": [
+        "100",
+        "200"
+      ],
+      "variables": [],
+      "expected": [
+        "1/3"
+      ],
+      "positive": [],
+      "note": "In a regression analysis, the explained sum of squares is 100 and the error sum of squares is 200. Find R-squared."
+    },
+    {
+      "id": "lane-web-2-regression-5b",
+      "source_id": "lane-web-2",
+      "locator": "Regression, exercise 5(b)",
+      "topic": "statistics-regression",
+      "tier": "Standard",
+      "kind": "regression-explained",
+      "expressions": [
+        "1000",
+        "2/5"
+      ],
+      "variables": [],
+      "expected": [
+        "400"
+      ],
+      "positive": [],
+      "note": "A regression explains 40 percent of the variance, and the total sum of squares is 1000. Find the explained sum of squares."
+    },
+    {
+      "id": "lane-web-2-regression-9",
+      "source_id": "lane-web-2",
+      "locator": "Regression, exercise 9(a,b,c)",
+      "topic": "statistics-regression",
+      "tier": "Challenge",
+      "kind": "regression-sums",
+      "expressions": [
+        "300",
+        "500",
+        "50"
+      ],
+      "variables": [],
+      "expected": [
+        "800.00",
+        "3.23",
+        "0.375"
+      ],
+      "positive": [],
+      "note": "The explained sum of squares is 300, the error sum of squares is 500 and there are 50 observations. Find total sum of squares, standard error of estimate (two decimals), and R-squared (three decimals)."
+    },
+    {
+      "id": "lane-web-2-regression-11b",
+      "source_id": "lane-web-2",
+      "locator": "Regression, exercise 11(b)",
+      "topic": "statistics-regression",
+      "tier": "Standard",
+      "kind": "regression-mean",
+      "expressions": [
+        "6/5",
+        "4",
+        "8"
+      ],
+      "variables": [],
+      "expected": [
+        "68/5"
+      ],
+      "positive": [],
+      "note": "A regression line predicting children's TV hours from parents' TV hours is Y = 4 + 1.2X, based on 12 observations. If mean X is 8, find mean Y."
+    },
+    {
+      "id": "lane-web-2-regression-12",
+      "source_id": "lane-web-2",
+      "locator": "Regression, exercise 12",
+      "topic": "statistics-regression",
+      "tier": "Challenge",
+      "kind": "regression-summary",
+      "expressions": [
+        "10",
+        "12",
+        "5/2",
+        "3",
+        "-3/5"
+      ],
+      "variables": [],
+      "expected": [
+        "-18/25",
+        "96/5"
+      ],
+      "positive": [],
+      "note": "Given mean X = 10, mean Y = 12, standard deviation of X = 2.5, standard deviation of Y = 3 and Pearson r = -0.6, compute the regression line predicting Y from X."
+    },
+    {
+      "id": "thompson-1914-xix-7",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 7, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Challenge",
+      "kind": "antiderivative",
+      "expressions": [
+        "log(x)^a/x"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "log(x)^(a+1)/(a+1)"
+      ],
+      "positive": [
+        "x"
+      ],
+      "note": "Use x > 1 and a not equal to -1."
+    },
+    {
+      "id": "thompson-1914-xix-8",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 8, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Standard",
+      "kind": "antiderivative",
+      "expressions": [
+        "1/(x*log(x))"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "log(log(x)^2)/2"
+      ],
+      "positive": [
+        "x"
+      ],
+      "note": "Use x > 0 and x not equal to 1."
+    },
+    {
+      "id": "thompson-1914-xix-9",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 9, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Challenge",
+      "kind": "antiderivative",
+      "expressions": [
+        "(5*x+1)/(x^2+x-2)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "log((x-1)^2)+3*log((x+2)^2)/2"
+      ],
+      "positive": [],
+      "note": "Exclude the poles x = 1 and x = -2; take a connected real interval."
+    },
+    {
+      "id": "thompson-1914-xix-10",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 10, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Challenge",
+      "kind": "antiderivative",
+      "expressions": [
+        "(x^2-3)/(x^3-7*x+6)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "log((x-1)^2)/4+log((x-2)^2)/10+3*log((x+3)^2)/20"
+      ],
+      "positive": [],
+      "note": "Exclude the poles x = 1, x = 2 and x = -3."
+    },
+    {
+      "id": "thompson-1914-xix-11",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 11, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Challenge",
+      "kind": "antiderivative",
+      "expressions": [
+        "b/(x^2-a^2)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "b*log(((x-a)/(x+a))^2)/(4*a)"
+      ],
+      "positive": [
+        "a"
+      ],
+      "note": "Choose a connected real interval with x not equal to a or -a."
+    },
+    {
+      "id": "thompson-1914-xix-12",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 12, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Challenge",
+      "kind": "antiderivative",
+      "expressions": [
+        "4*x/(x^4-1)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "log((x^2-1)^2)/2-log(x^2+1)"
+      ],
+      "positive": [],
+      "note": "Exclude x = 1 and x = -1."
+    },
+    {
+      "id": "thompson-1914-xix-13",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 13, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Challenge",
+      "kind": "antiderivative",
+      "expressions": [
+        "1/(1-x^4)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "log(((1+x)/(1-x))^2)/8+atan(x)/2"
+      ],
+      "positive": [],
+      "note": "Exclude x = -1 and x = 1."
+    },
+    {
+      "id": "thompson-1914-xix-14",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 14, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Challenge",
+      "kind": "antiderivative",
+      "expressions": [
+        "1/(x*(a-b*x^2)^(1/2))"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "log((a^(1/2)-(a-b*x^2)^(1/2))/(x*a^(1/2)))/a^(1/2)"
+      ],
+      "positive": [
+        "a",
+        "b",
+        "x"
+      ],
+      "note": "Use 0 < x < sqrt(a/b)."
+    },
+    {
+      "id": "hardy-1921-xxxvii-19-1",
+      "source_id": "hardy-1921",
+      "locator": "Examples XXXVII, no. 19, function 1, printed p. 215",
+      "topic": "continuity-nature",
+      "tier": "Easy",
+      "kind": "continuity-nature",
+      "expressions": [
+        "sin(x)/x",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "removable"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-xxxvii-19-2",
+      "source_id": "hardy-1921",
+      "locator": "Examples XXXVII, no. 19, function 2, printed p. 215",
+      "topic": "continuity-nature",
+      "tier": "Standard",
+      "kind": "continuity-nature",
+      "expressions": [
+        "floor(x)+floor(-x)",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "removable"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-xxxvii-19-3",
+      "source_id": "hardy-1921",
+      "locator": "Examples XXXVII, no. 19, function 3, printed p. 215",
+      "topic": "continuity-nature",
+      "tier": "Standard",
+      "kind": "continuity-nature",
+      "expressions": [
+        "csc(x)",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "infinite"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-xliii-3-1",
+      "source_id": "hardy-1921",
+      "locator": "Examples XLIII, no. 3, part 1, printed p. 255",
+      "topic": "implicit-derivatives",
+      "tier": "Challenge",
+      "kind": "implicit-derivative",
+      "expressions": [
+        "a*x^2+2*h*x*y+b*y^2+2*g*x+2*f*y+c"
+      ],
+      "variables": [
+        "x",
+        "y"
+      ],
+      "expected": [
+        "-(a*x+h*y+g)/(h*x+b*y+f)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-xliii-3-2",
+      "source_id": "hardy-1921",
+      "locator": "Examples XLIII, no. 3, part 2, printed p. 255",
+      "topic": "implicit-derivatives",
+      "tier": "Challenge",
+      "kind": "implicit-derivative",
+      "expressions": [
+        "x^5+y^5-5*a*x^2*y^2"
+      ],
+      "variables": [
+        "x",
+        "y"
+      ],
+      "expected": [
+        "-(x^4-2*a*x*y^2)/(y^4-2*a*x^2*y)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-ix-misc-23-1",
+      "source_id": "hardy-1921",
+      "locator": "Ch. IX miscellaneous examples, no. 23, series 1, printed p. 487",
+      "topic": "telescoping-series",
+      "tier": "Challenge",
+      "kind": "telescoping-series",
+      "expressions": [
+        "1/(4*n^2-1)",
+        "1/(2*(2*n-1))"
+      ],
+      "variables": [
+        "n"
+      ],
+      "expected": [
+        "1/2"
+      ],
+      "positive": [
+        "n"
+      ],
+      "note": "Use positive integer n."
+    },
+    {
+      "id": "hardy-1921-ix-misc-23-3",
+      "source_id": "hardy-1921",
+      "locator": "Ch. IX miscellaneous examples, no. 23, series 3, printed p. 487",
+      "topic": "telescoping-series",
+      "tier": "Challenge",
+      "kind": "telescoping-series",
+      "expressions": [
+        "1/((2*n+1)^2-1)",
+        "1/(4*n)"
+      ],
+      "variables": [
+        "n"
+      ],
+      "expected": [
+        "1/4"
+      ],
+      "positive": [
+        "n"
+      ],
+      "note": "Use positive integer n."
+    },
+    {
+      "id": "dickson-1922-126-3",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 3, printed p. 126",
+      "topic": "determinants",
+      "tier": "Easy",
+      "kind": "determinant",
+      "expressions": [
+        "2,7,3",
+        "5,9,8",
+        "0,3,0"
+      ],
+      "variables": [],
+      "expected": [
+        "-3"
+      ],
+      "positive": [],
+      "note": "Evaluate the determinant by row or column reduction and expansion."
+    },
+    {
+      "id": "dickson-1922-126-4",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 4, printed p. 126",
+      "topic": "determinants",
+      "tier": "Easy",
+      "kind": "determinant",
+      "expressions": [
+        "5,7,0",
+        "6,8,0",
+        "3,9,4"
+      ],
+      "variables": [],
+      "expected": [
+        "-8"
+      ],
+      "positive": [],
+      "note": "Evaluate the determinant by row or column reduction and expansion."
+    },
+    {
+      "id": "dickson-1922-128-3",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 3, printed p. 128",
+      "topic": "determinants",
+      "tier": "Challenge",
+      "kind": "determinant",
+      "expressions": [
+        "2,-1,3,-2",
+        "1,7,1,-1",
+        "3,5,-5,3",
+        "4,-3,2,-1"
+      ],
+      "variables": [],
+      "expected": [
+        "-42"
+      ],
+      "positive": [],
+      "note": "Evaluate the determinant by row or column reduction and expansion."
+    },
+    {
+      "id": "dickson-1922-128-4",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 4, printed p. 128",
+      "topic": "determinants",
+      "tier": "Challenge",
+      "kind": "determinant",
+      "expressions": [
+        "1,1,1,1",
+        "1,2,3,4",
+        "1,3,6,10",
+        "1,4,10,20"
+      ],
+      "variables": [],
+      "expected": [
+        "1"
+      ],
+      "positive": [],
+      "note": "Evaluate the determinant by row or column reduction and expansion."
+    },
+    {
+      "id": "dickson-1922-126-1",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 1, printed p. 126",
+      "topic": "determinants",
+      "tier": "Easy",
+      "kind": "determinant-proof",
+      "expressions": [
+        "3*a,3*b,3*c",
+        "5*a,5*b,5*c",
+        "d,e,f"
+      ],
+      "variables": [],
+      "expected": [
+        "0"
+      ],
+      "positive": [],
+      "note": "Prove the determinant identity by expansion, factorization or reduction."
+    },
+    {
+      "id": "dickson-1922-126-2",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 2, printed p. 126",
+      "topic": "determinants",
+      "tier": "Easy",
+      "kind": "determinant-proof",
+      "expressions": [
+        "2*r,l,3*r",
+        "2*s,m,3*s",
+        "2*t,n,3*t"
+      ],
+      "variables": [],
+      "expected": [
+        "0"
+      ],
+      "positive": [],
+      "note": "Prove the determinant identity by expansion, factorization or reduction."
+    },
+    {
+      "id": "dickson-1922-122-3",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 3, printed p. 122",
+      "topic": "determinants",
+      "tier": "Standard",
+      "kind": "determinant-proof",
+      "expressions": [
+        "1,1,1",
+        "a,b,c",
+        "a^2,b^2,c^2"
+      ],
+      "variables": [],
+      "expected": [
+        "(b-a)*(c-a)*(c-b)"
+      ],
+      "positive": [],
+      "note": "Prove the determinant identity by expansion, factorization or reduction."
+    },
+    {
+      "id": "dickson-1922-126-5",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 5, printed p. 126",
+      "topic": "determinants",
+      "tier": "Challenge",
+      "kind": "determinant-proof",
+      "expressions": [
+        "a,b,c,d",
+        "a^2,b^2,c^2,d^2",
+        "a^3,b^3,c^3,d^3",
+        "a^4,b^4,c^4,d^4"
+      ],
+      "variables": [],
+      "expected": [
+        "a*b*c*d*(a-b)*(a-c)*(a-d)*(b-c)*(b-d)*(c-d)"
+      ],
+      "positive": [],
+      "note": "Prove the determinant identity by expansion, factorization or reduction."
+    },
+    {
+      "id": "dickson-1922-128-2",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 2, printed p. 128",
+      "topic": "determinants",
+      "tier": "Challenge",
+      "kind": "determinant-proof",
+      "expressions": [
+        "1,1,1,1",
+        "a,b,c,d",
+        "a^2,b^2,c^2,d^2",
+        "a^3,b^3,c^3,d^3"
+      ],
+      "variables": [],
+      "expected": [
+        "(a-b)*(a-c)*(a-d)*(b-c)*(b-d)*(c-d)"
+      ],
+      "positive": [],
+      "note": "Prove the determinant identity by expansion, factorization or reduction."
+    },
+    {
+      "id": "dickson-1922-129-1",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 1, printed p. 129",
+      "topic": "linear-systems-three",
+      "tier": "Challenge",
+      "kind": "system3",
+      "expressions": [
+        "1,1,1,11",
+        "2,-6,-1,0",
+        "3,4,2,0"
+      ],
+      "variables": [],
+      "expected": [
+        "-8",
+        "-7",
+        "26"
+      ],
+      "positive": [],
+      "note": "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively."
+    },
+    {
+      "id": "dickson-1922-129-2",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 2, printed p. 129",
+      "topic": "linear-systems-three",
+      "tier": "Challenge",
+      "kind": "system3",
+      "expressions": [
+        "1,1,1,0",
+        "1,2,3,-1",
+        "1,3,6,0"
+      ],
+      "variables": [],
+      "expected": [
+        "3",
+        "-5",
+        "2"
+      ],
+      "positive": [],
+      "note": "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively."
+    },
+    {
+      "id": "dickson-1922-129-3",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 3, printed p. 129",
+      "topic": "linear-systems-three",
+      "tier": "Challenge",
+      "kind": "system3",
+      "expressions": [
+        "1,-2,1,12",
+        "1,2,3,48",
+        "6,4,3,84"
+      ],
+      "variables": [],
+      "expected": [
+        "6",
+        "3",
+        "12"
+      ],
+      "positive": [],
+      "note": "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively."
+    },
+    {
+      "id": "dickson-1922-129-4",
+      "source_id": "dickson-1922",
+      "locator": "Ch. VIII, exercise 4, printed p. 129",
+      "topic": "linear-systems-three",
+      "tier": "Challenge",
+      "kind": "system3",
+      "expressions": [
+        "3,-2,0,7",
+        "0,3,-2,6",
+        "-2,0,3,-1"
+      ],
+      "variables": [],
+      "expected": [
+        "5",
+        "4",
+        "3"
+      ],
+      "positive": [],
+      "note": "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively."
     }
   ]
 }
