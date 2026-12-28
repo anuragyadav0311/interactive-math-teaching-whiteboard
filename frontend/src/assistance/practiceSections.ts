@@ -449,8 +449,30 @@ export const practiceSections=[
     ],
     "recipe": "exact_unit_circle",
     "content_sha256": "dac1a85b03929ce37f578f341960c45170ad3f3820de59dbc8ab798970756ac6"
+  },
+  {
+    "id": "hardy-1921-order-and-division",
+    "title": "A Course of Pure Mathematics",
+    "author": "G. H. Hardy (1877–1947)",
+    "edition": "Cambridge University Press, historical third edition (1921)",
+    "section": "Chapter I, §§ 9–11, pp. 17–21, order and signed division",
+    "source_url": "https://www.gutenberg.org/files/38769/38769-pdf.pdf#page=36",
+    "rights_url": "https://www.gutenberg.org/ebooks/38769",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "the reciprocal of a negative number",
+    "rule": "Subtract matching terms, reverse the order when dividing by a negative, then intersect the solution intervals",
+    "concept": "Real order, signed arithmetic and intervals solving affine inequalities",
+    "family": "linear-inequalities",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "linear_real_inequalities",
+    "content_sha256": "7c07d0e83f31a9565f3c722c662d97e6f3b47d0feec54a48801054472d7dfe36"
   }
 ] as const
-export const practiceSectionRevision="10454feece63d642c3b1312eb0958cc96c03e775e1715eb5cae1ce7ffdf4b048"
+export const practiceSectionRevision="c25147171d3d219d2eb3f6465b1ba6e9fdb0d26e4afbb0981ba2e697c81b33a3"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

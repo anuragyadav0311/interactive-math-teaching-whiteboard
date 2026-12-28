@@ -21,6 +21,7 @@ from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheo
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
+from app.assistance.linear_inequalities import FLIP as INEQUALITY_FLIP, InequalityTask,parse_inequality,inequality_tier_suitable
 from app.assistance.unit_circle import ACUTE,FUNCTIONS,SPECIAL,UnitCircleTask,parse_unit_circle,targets,unit_circle_tier_suitable
 from app.assistance.quadratic_surfaces import SurfaceTask,parse_surface,surface_tier_suitable
 from app.assistance.infinite_series import SeriesTask,parse_series,series_tier_suitable
@@ -28,7 +29,7 @@ from app.assistance.polynomial_area import AreaTask,parse_area,area_tier_suitabl
 from app.assistance.tangent_lines import TangentTask,parse_tangent,tangent_tier_suitable
 from app.assistance.finite_limits import LimitTask,parse_limit,limit_tier_suitable
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -54,6 +55,7 @@ class Candidate:
     series: SeriesTask|None=None
     surface: SurfaceTask|None=None
     unit_circle: UnitCircleTask|None=None
+    inequality: InequalityTask|None=None
 
 
 def _n(value):
@@ -81,6 +83,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='linear-inequalities':return inequality_candidate(r,tier,index)
     if family=='unit-circle':return unit_circle_candidate(r,tier,index,revision,attempt,f'unit-circle:{seed}')
     if family=='quadratic-surfaces':return surface_candidate(r,tier,index)
     if family=='infinite-series':return series_candidate(r,tier,index)
@@ -269,6 +272,39 @@ def number_candidate(r,tier,index,*,source=False):
         else:m=r.randint(2,97);base=r.randint(-9999,9999);exponent=r.randint(2,10**9)
         raw={'kind':'modular_power','base':base,'exponent':exponent,'modulus':m}
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
+
+
+def inequality_candidate(r,tier,index,*,source=False):
+    # Construct original affine comparisons; no bound or classification is
+    # treated as proof. Include explicit open, closed and degenerate intersections.
+    ops=('<','<=','>','>=')
+    def c(a,b,k,v,op):return {'left':list(map(str,(a,b))),'right':list(map(str,(k,v))),'op':op}
+    def nz():return r.choice((-8,-6,-4,-3,-2,2,3,4,6,8))
+    def root():return F(r.randint(-21,21) if source else r.randint(-14,14),r.choice((2,3,5,7)))
+    def authored(bound,desired):
+        left=F(r.randint(-6,6),r.choice((1,2,3)))
+        n=F(nz());right=left-n;constant=F(r.randint(-18,18))
+        return c(left,constant,right,constant+n*bound,desired if n>0 else INEQUALITY_FLIP[desired])
+    if tier=='Easy':
+        kind='single';a=r.randint(2,9);b=r.randint(-18,18)
+        clauses=[c(a,b,0,r.randint(-27,27) if source else r.randint(-20,20),r.choice(ops))]
+    elif tier=='Standard':
+        kind='both_sides';a=F(2*r.randint(-10,9)+1,2);n=r.randint(1,8);b=r.randint(-18,18)
+        clauses=[c(a,b,a+n,b-n*root(),r.choice(ops))]
+    else:
+        kind='intersection';bound=root();other=bound+F(r.randint(1,10),r.choice((2,3,5)))
+        truth=lambda:c(2,7,2,7,'<=')
+        if index in (0,1,5):clauses=[authored(bound,r.choice(('>','>='))),authored(other,r.choice(('<','<=')))]
+        elif index==2:clauses=[authored(bound,'>'),authored(bound,'<=')]
+        elif index==3:clauses=[truth(),c(-1,4,-1,5,'<')]
+        elif index==4:clauses=[truth(),authored(bound,r.choice(ops))]
+        elif index==6:clauses=[authored(bound,r.choice(('<','<='))),authored(other,'<=')]
+        elif index==7:clauses=[authored(other,'>'),authored(bound,'<')]
+        elif index==8:clauses=[authored(bound,'>='),authored(bound,'<=')]
+        else:clauses=[authored(bound,r.choice(('>','>='))),authored(other,'>')]
+        if r.randrange(2):clauses.reverse()
+    task=parse_inequality({'kind':kind,'clauses':clauses})
+    return Candidate('linear_inequality',(),mode='inequality',inequality=task)
 
 
 def unit_circle_candidate(r,tier,index,revision,attempt,order_key,*,source=False):
@@ -520,6 +556,16 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='linear_inequality':
+        if item.inequality is None or item.mode!='inequality' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
+        task=parse_inequality(item.inequality.wire())
+        pairs=[]
+        for c in task.clauses:
+            a=c.left[0]-c.right[0];b=c.right[1]-c.left[1]
+            if a:pairs.append((c.op if a>0 else INEQUALITY_FLIP[c.op],b/a))
+            else:pairs.append((c.op,F((b>0)-(b<0))))
+        return (('linear_inequality',task.kind,tuple(sorted(pairs))),)
+    if item.inequality is not None:raise FamilyError('unsupported_family')
     if item.operation=='unit_circle':
         if item.unit_circle is None or item.mode!='unit_circle' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
         t=parse_unit_circle(item.unit_circle.wire())
@@ -612,6 +658,10 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='linear-inequalities':
+            if item.operation!='linear_inequality' or item.mode!='inequality' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle)) or not isinstance(item.inequality,InequalityTask):return False
+            return inequality_tier_suitable(item.inequality,tier)
+        if item.inequality is not None:return False
         if family=='unit-circle':
             if item.operation!='unit_circle' or item.mode!='unit_circle' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface)) or not isinstance(item.unit_circle,UnitCircleTask):return False
             return unit_circle_tier_suitable(item.unit_circle,tier)
@@ -724,6 +774,10 @@ def eligible(item,family,tier):
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='linear_inequality' and item.inequality:
+        t=item.inequality
+        statement=[_poly((c.left[1],c.left[0]))+' '+c.op+' '+_poly((c.right[1],c.right[0])) for c in t.clauses]
+        return 'Solve over the reals: '+' AND '.join(statement)+'. State the exact solution set.'
     if item.operation=='unit_circle' and item.unit_circle:
         t=item.unit_circle
         if t.kind=='one_turn':return f'Find every angle x in [0, 2*pi) with {t.function}(x)={t.target}. Give exact radians.'

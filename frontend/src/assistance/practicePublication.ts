@@ -1,3 +1,4 @@
+import {inequalityQuestionLines,inequalityProofLines} from './inequalityPractice.ts'
 import {unitCircleQuestionLines,unitCircleProofLines} from './unitCirclePractice.ts'
 import {surfaceQuestionLines,surfaceProofLines} from './quadraticSurfacePractice.ts'
 import {seriesQuestionLines,seriesProofLines} from './infiniteSeriesPractice.ts'
@@ -31,6 +32,7 @@ function safeFormula(value:string):string {
 /** Reconstruct only the requested skill and verified structured expressions;
  * neither arbitrary prose nor solution strings are read by this function. */
 function questionLines(problem:Problem):readonly string[]{
+  if(problem.operation==='linear_inequality')return inequalityQuestionLines(problem.inequality)
   if(problem.operation==='unit_circle')return unitCircleQuestionLines(problem.unit_circle)
   if(problem.operation==='quadratic_surface')return surfaceQuestionLines(problem.surface)
   if(problem.operation==='infinite_series')return seriesQuestionLines(problem.series)
@@ -71,6 +73,7 @@ function keyLines(item:PracticeItem,includeSteps:boolean):readonly string[]{
     if(key.discriminant!==null)lines.push('Discriminant: '+key.discriminant)
     if('system_checked' in key){if(item.problem?.operation!=='solve_system')throw new Error('Invalid structured practice key.');lines.push(...systemProofLines(key.system_checked,includeSteps,item.problem.system));return}
     if('integral_checked' in key){if(item.problem?.operation!=='integrate_polynomial')throw new Error('Invalid structured practice key.');lines.push(...integralProofLines(key.integral_checked,includeSteps,item.problem.integral));return}
+    if('inequality_checked' in key){if(item.problem?.operation!=='linear_inequality')throw new Error('Invalid linear-inequality practice key.');lines.push(...inequalityProofLines(key.inequality_checked,includeSteps,item.problem.inequality));return}
     if('unit_circle_checked' in key){if(item.problem?.operation!=='unit_circle')throw new Error('Invalid unit-circle practice key.');lines.push(...unitCircleProofLines(key.unit_circle_checked,includeSteps,item.problem.unit_circle));return}
     if('surface_checked' in key){if(item.problem?.operation!=='quadratic_surface')throw new Error('Invalid quadratic-surface practice key.');lines.push(...surfaceProofLines(key.surface_checked,includeSteps,item.problem.surface));return}
     if('series_checked' in key){if(item.problem?.operation!=='infinite_series')throw new Error('Invalid infinite-series practice key.');lines.push(...seriesProofLines(key.series_checked,includeSteps,item.problem.series));return}

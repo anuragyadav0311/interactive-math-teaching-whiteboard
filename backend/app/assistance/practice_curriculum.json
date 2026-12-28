@@ -340,6 +340,26 @@
           "skill": "Find every exact radian solution in one half-open full turn"
         }
       }
+    },
+    {
+      "id": "linear-inequality-intervals",
+      "branch": "algebra",
+      "title": "Linear inequalities and intervals",
+      "family": "linear-inequalities",
+      "tiers": {
+        "Easy": {
+          "section_id": "hardy-1921-order-and-division",
+          "skill": "Isolate x in a one-sided integer comparison and mark the endpoint"
+        },
+        "Standard": {
+          "section_id": "hardy-1921-order-and-division",
+          "skill": "Move rational terms between both sides and reverse the comparison for a negative coefficient"
+        },
+        "Challenge": {
+          "section_id": "hardy-1921-order-and-division",
+          "skill": "Intersect two affine solution sets, including singleton, empty and all-real results"
+        }
+      }
     }
   ]
 }

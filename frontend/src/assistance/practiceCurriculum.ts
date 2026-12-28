@@ -339,8 +339,28 @@ export const curriculumTopics=[
         "skill": "Find every exact radian solution in one half-open full turn"
       }
     }
+  },
+  {
+    "id": "linear-inequality-intervals",
+    "branch": "algebra",
+    "title": "Linear inequalities and intervals",
+    "family": "linear-inequalities",
+    "tiers": {
+      "Easy": {
+        "section_id": "hardy-1921-order-and-division",
+        "skill": "Isolate x in a one-sided integer comparison and mark the endpoint"
+      },
+      "Standard": {
+        "section_id": "hardy-1921-order-and-division",
+        "skill": "Move rational terms between both sides and reverse the comparison for a negative coefficient"
+      },
+      "Challenge": {
+        "section_id": "hardy-1921-order-and-division",
+        "skill": "Intersect two affine solution sets, including singleton, empty and all-real results"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="2848311b46655a4730a6f5824fd9045e258c5523a166fbb4639fea9edc5f91ec"
+export const curriculumRevision="94eac689d377a271b740d2d264b8d69c895216e82930d994842c930c93008424"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

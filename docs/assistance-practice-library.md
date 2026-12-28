@@ -775,3 +775,35 @@ angle-vs-SymPy checks, all 25 inverse cases and all three private tiers;
 2,287/2,287 full web tests (126 files), clean TypeScript and scoped lint,
 compiled Mac Chrome 23/23 with real separate PDFs and advanced taxonomy,
 and 30 checked curator exercises with all four exact pinned output files.
+
+## Algebra/trigonometry B2: linear inequalities
+
+Choose **Algebra & functions → Linear inequalities and solution sets**.
+Easy uses one comparison with a positive integer coefficient. Standard
+uses rational coefficients on both sides and reverses the comparison
+when isolating `x` requires division by a negative number. Challenge
+intersects two comparisons; an open/closed interval, empty set, single
+point and all real numbers are distinct outcomes. This does not claim
+nonlinear inequalities, absolute-value cases or systems of inequalities
+in several variables. The editor exposes four exact coefficients and
+the sign per comparison rather than accepting unrestricted expressions.
+
+The historical reference is [G. H. Hardy, *A Course of Pure Mathematics*,
+3rd edition (1921), Chapter I §§9–11, pp. 17–21](https://www.gutenberg.org/files/38769/38769-pdf.pdf#page=36)
+and the [Gutenberg public-domain-USA catalogue](https://www.gutenberg.org/ebooks/38769).
+Only six words for source attribution; all question variants are original.
+
+The exact worker isolates each comparison and intersects its results.
+The independent API checks affine sign cells and the membership of each
+endpoint without trusting the worker's flips. The browser also recomputes
+the result from exact rational BigInt arithmetic. A retired key is hidden
+during an invalid or pending edit. The teacher's PDF contains checked
+answers and source, while the student PDF contains only the questions.
+
+Verification: 803/803 affected Python tests, including 240 independent
+SymPy comparisons and 360 compound stress cases; 2,291/2,291 full web
+test cases (127 files), TypeScript and scoped lint clean; 21/21 actual
+compiled Chrome checks including the 390px editor and separate PDFs.
+The offline curator generated 30 approved original cases and reproduced
+all four source and curriculum files byte-for-byte. Current catalogue:
+18 supported families, 54 difficulty mappings and 22 reviewed sections.
