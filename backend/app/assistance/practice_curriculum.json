@@ -260,6 +260,26 @@
           "skill": "Find tangent and normal lines at a fractional point, including vertical normals"
         }
       }
+    },
+    {
+      "id": "area-between-curves",
+      "branch": "calculus",
+      "title": "Area between curves",
+      "family": "polynomial-area",
+      "tiers": {
+        "Easy": {
+          "section_id": "hardy-1921-geometric-area",
+          "skill": "Find geometric area between two lines that do not cross inside the interval"
+        },
+        "Standard": {
+          "section_id": "hardy-1921-geometric-area",
+          "skill": "Split at the one interior intersection of two lines"
+        },
+        "Challenge": {
+          "section_id": "hardy-1921-geometric-area",
+          "skill": "Split into three strips at two exact intersections of polynomial curves"
+        }
+      }
     }
   ]
 }

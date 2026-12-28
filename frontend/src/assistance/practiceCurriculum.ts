@@ -259,8 +259,28 @@ export const curriculumTopics=[
         "skill": "Find tangent and normal lines at a fractional point, including vertical normals"
       }
     }
+  },
+  {
+    "id": "area-between-curves",
+    "branch": "calculus",
+    "title": "Area between curves",
+    "family": "polynomial-area",
+    "tiers": {
+      "Easy": {
+        "section_id": "hardy-1921-geometric-area",
+        "skill": "Find geometric area between two lines that do not cross inside the interval"
+      },
+      "Standard": {
+        "section_id": "hardy-1921-geometric-area",
+        "skill": "Split at the one interior intersection of two lines"
+      },
+      "Challenge": {
+        "section_id": "hardy-1921-geometric-area",
+        "skill": "Split into three strips at two exact intersections of polynomial curves"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="88cb0c258596717d4139e9e13c7852e342bf5cd1457bb924c367ecafbe58a9ea"
+export const curriculumRevision="86bae0920d21dbc53f2370347ccc06c5c975b18a9b315827be929f63a97be23e"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

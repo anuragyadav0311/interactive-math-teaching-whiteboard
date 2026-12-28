@@ -343,6 +343,28 @@
       ],
       "recipe": "polynomial_tangent_normal",
       "content_sha256": "b9eef41720b5de4a9a6b99af9da031bf6989463242ce8cdcf796b7f89dae5391"
+    },
+    {
+      "id": "hardy-1921-geometric-area",
+      "title": "A Course of Pure Mathematics",
+      "author": "G. H. Hardy (1877–1947)",
+      "edition": "Cambridge University Press, historical third edition (1921)",
+      "section": "Chapter VI, Derivatives and Integrals, pp. 304–306",
+      "source_url": "https://www.gutenberg.org/files/38769/38769-pdf.pdf#page=322",
+      "rights_url": "https://www.gutenberg.org/ebooks/38769",
+      "rights": "Public domain in the USA; original historical edition",
+      "reviewed": "2026-12-28",
+      "excerpt": "when every part is counted positive",
+      "rule": "Split [a,b] at interior roots of f-g; total area = sum over strips of abs(integral of f-g)",
+      "concept": "Geometric area over a finite interval without signed cancellation",
+      "family": "polynomial-area",
+      "tiers": [
+        "Easy",
+        "Standard",
+        "Challenge"
+      ],
+      "recipe": "polynomial_geometric_area",
+      "content_sha256": "541becbf76afc5153a654fb9fd17e0026ee46a062dc250c0100231535d21c526"
     }
   ]
 }

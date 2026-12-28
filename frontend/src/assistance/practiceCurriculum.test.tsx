@@ -9,7 +9,7 @@ import {mathBranches} from './mathTopicLibrary.ts'
 
 describe('teacher-first topic index selection',()=>{
   it('maps all active branch, topic and difficulty combinations to reviewed source recipes',()=>{
-    expect(curriculumTopics).toHaveLength(13)
+    expect(curriculumTopics).toHaveLength(14)
     expect(new Set(curriculumTopics.flatMap(topic=>tiers.map(tier=>topic.family+':'+tier)))).toEqual(new Set(families.flatMap(f=>tiers.map(t=>f+':'+t))))
     for(const topic of curriculumTopics)for(const tier of tiers){
       const source=sectionById(topic.tiers[tier].section_id)
@@ -23,7 +23,7 @@ describe('teacher-first topic index selection',()=>{
   })
   it('filters branch and distinguishes supported and reference-only topics without fake availability',()=>{
     expect(topicsForBranch('algebra').map(t=>[t.id,t.available])).toEqual([['linear-equations',true],['quadratic-equations',true],['finite-sequences',true],['algebra-functions',false]])
-    expect(topicsForBranch('calculus').filter(t=>t.available).map(t=>t.id)).toEqual(['derivatives','critical-points','polynomial-integrals','limits-and-continuity','tangents-and-normals'])
+    expect(topicsForBranch('calculus').filter(t=>t.available).map(t=>t.id)).toEqual(['derivatives','critical-points','polynomial-integrals','limits-and-continuity','tangents-and-normals','area-between-curves'])
     expect(topicsForBranch('linear-algebra').filter(t=>t.available).map(t=>t.id)).toEqual(['linear-systems'])
     expect(topicsForBranch('statistics').filter(t=>t.available).map(t=>t.id)).toEqual(['finite-probability','descriptive-statistics'])
     expect(topicsForBranch('proofs').filter(t=>t.available).map(t=>t.id)).toEqual(['finite-counting','elementary-number-theory'])

@@ -1,3 +1,4 @@
+import {areaQuestionLines,areaProofLines} from './areaPractice.ts'
 import {tangentQuestionLines,tangentProofLines} from './tangentPractice.ts'
 import {limitQuestionLines,limitProofLines} from './finiteLimitPractice.ts'
 import {sequenceQuestionLines,sequenceProofLines} from './finiteSequencePractice.ts'
@@ -27,6 +28,7 @@ function safeFormula(value:string):string {
 /** Reconstruct only the requested skill and verified structured expressions;
  * neither arbitrary prose nor solution strings are read by this function. */
 function questionLines(problem:Problem):readonly string[]{
+  if(problem.operation==='polynomial_area')return areaQuestionLines(problem.area)
   if(problem.operation==='tangent_lines')return tangentQuestionLines(problem.tangent)
   if(problem.operation==='finite_limit')return limitQuestionLines(problem.limit)
   if(problem.operation==='finite_sequence')return sequenceQuestionLines(problem.sequence)
@@ -63,6 +65,7 @@ function keyLines(item:PracticeItem,includeSteps:boolean):readonly string[]{
     if(key.discriminant!==null)lines.push('Discriminant: '+key.discriminant)
     if('system_checked' in key){if(item.problem?.operation!=='solve_system')throw new Error('Invalid structured practice key.');lines.push(...systemProofLines(key.system_checked,includeSteps,item.problem.system));return}
     if('integral_checked' in key){if(item.problem?.operation!=='integrate_polynomial')throw new Error('Invalid structured practice key.');lines.push(...integralProofLines(key.integral_checked,includeSteps,item.problem.integral));return}
+    if('area_checked' in key){if(item.problem?.operation!=='polynomial_area')throw new Error('Invalid geometric-area practice key.');lines.push(...areaProofLines(key.area_checked,includeSteps,item.problem.area));return}
     if('tangent_checked' in key){if(item.problem?.operation!=='tangent_lines')throw new Error('Invalid tangent line practice key.');lines.push(...tangentProofLines(key.tangent_checked,includeSteps,item.problem.tangent));return}
     if('limit_checked' in key){if(item.problem?.operation!=='finite_limit')throw new Error('Invalid finite-point limit practice key.');lines.push(...limitProofLines(key.limit_checked,includeSteps,item.problem.limit));return}
     if('sequence_checked' in key){if(item.problem?.operation!=='finite_sequence')throw new Error('Invalid finite sequence practice key.');lines.push(...sequenceProofLines(key.sequence_checked,includeSteps,item.problem.sequence));return}

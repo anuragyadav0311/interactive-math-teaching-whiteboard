@@ -29,6 +29,7 @@ from app.assistance.polynomial_integrals import solve_integral, verify_integral_
 from app.assistance.finite_math import solve_finite, verify_finite_result
 from app.assistance.number_theory import solve_number, verify_number_result
 from app.assistance.descriptive_stats import solve_stats, verify_stats_result
+from app.assistance.polynomial_area import solve_area, verify_area_result
 from app.assistance.tangent_lines import solve_tangent, verify_tangent_result
 from app.assistance.finite_limits import solve_limit, verify_limit_result
 from app.assistance.finite_sequences import solve_sequence, verify_sequence_result
@@ -252,6 +253,7 @@ def verify_question(item):
         (item.sequence, solve_sequence, verify_sequence_result),
         (item.limit, solve_limit, verify_limit_result),
         (item.tangent, solve_tangent, verify_tangent_result),
+        (item.area, solve_area, verify_area_result),
     ):
         if task is not None:
             checked = solve(task)

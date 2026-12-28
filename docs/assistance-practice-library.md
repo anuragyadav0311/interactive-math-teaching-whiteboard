@@ -630,3 +630,37 @@ worker refusal; TypeScript and scoped lint clean; 31/31 focused web tests;
 21/21 actual compiled Chrome checks and teacher/student PDF text extraction.
 The offline curator independently checked 30 questions and all four
 review-only manifests/mirrors matched the active bytes. No deployment.
+
+## Calculus A3: geometric area between curves
+
+Use **Calculus → Area between curves**. Easy asks about two straight
+lines with no interior crossing (including a shared endpoint). Standard
+has one exact interior crossing; Challenge has two distinct rational
+crossings and three strips. Bounds are ordered, and each strip contributes
+its positive area. Summing a signed integral is not equivalent when curves
+cross. Existing signed polynomial integral questions are unchanged.
+
+The topic uses [Hardy, *A Course of Pure Mathematics*, historical third
+edition (1921), Chapter VI, § 145 and Examples LIV](https://www.gutenberg.org/files/38769/38769-pdf.pdf#page=322)
+and [Gutenberg public-domain-USA evidence](https://www.gutenberg.org/ebooks/38769).
+Six words are retained as provenance for counting each part positively.
+All curve pairs and questions are constructed by InkPlot, not copied from
+the book. The catalogue now has 14 exact families, 42 tier mappings, and
+17 reviewed sections. Bounds remain fixed and small; no provider involved.
+
+The worker obtains bounded exact split points and integrates the
+polynomial difference by the power rule. The API independently certifies
+all roots with factor identities and verifies each positive strip by
+Simpson's exact identity for quadratics. The browser verifies the receipt
+again using exact fractions. Invalid or mismatched roots, zero-width
+intervals, coincident lines and unsupported irrational/multiple quadratic
+roots are rejected rather than rounded or guessed. Only the teacher's
+private review receives the roots, upper curve, and exact strip sums;
+student worksheets get only questions.
+
+Verification: 566/566 affected backend tests, including 240 separate
+SymPy area calculations and 350 bounded Challenge cases;
+35/35 focused web tests, clean TypeScript and scoped lint;
+21/21 actual compiled Chrome checks with private teacher/student PDFs;
+30 independent curator questions and exact four-output mirror agreement.
+No provider, public deployment or GitHub push from this tranche.

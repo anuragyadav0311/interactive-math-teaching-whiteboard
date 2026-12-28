@@ -342,8 +342,30 @@ export const practiceSections=[
     ],
     "recipe": "polynomial_tangent_normal",
     "content_sha256": "b9eef41720b5de4a9a6b99af9da031bf6989463242ce8cdcf796b7f89dae5391"
+  },
+  {
+    "id": "hardy-1921-geometric-area",
+    "title": "A Course of Pure Mathematics",
+    "author": "G. H. Hardy (1877–1947)",
+    "edition": "Cambridge University Press, historical third edition (1921)",
+    "section": "Chapter VI, Derivatives and Integrals, pp. 304–306",
+    "source_url": "https://www.gutenberg.org/files/38769/38769-pdf.pdf#page=322",
+    "rights_url": "https://www.gutenberg.org/ebooks/38769",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "when every part is counted positive",
+    "rule": "Split [a,b] at interior roots of f-g; total area = sum over strips of abs(integral of f-g)",
+    "concept": "Geometric area over a finite interval without signed cancellation",
+    "family": "polynomial-area",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "polynomial_geometric_area",
+    "content_sha256": "541becbf76afc5153a654fb9fd17e0026ee46a062dc250c0100231535d21c526"
   }
 ] as const
-export const practiceSectionRevision="605fe3769de0b9c96fa03dcac833f1c3e439373f866f2657ca56977356531da2"
+export const practiceSectionRevision="bed40abbf5959b43ce2f2cb5111efff759c30b36b82588cc944f5eac9c68b897"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

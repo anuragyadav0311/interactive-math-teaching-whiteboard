@@ -21,10 +21,11 @@ from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheo
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
+from app.assistance.polynomial_area import AreaTask,parse_area,area_tier_suitable
 from app.assistance.tangent_lines import TangentTask,parse_tangent,tangent_tier_suitable
 from app.assistance.finite_limits import LimitTask,parse_limit,limit_tier_suitable
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -46,6 +47,7 @@ class Candidate:
     sequence: SequenceTask|None=None
     limit: LimitTask|None=None
     tangent: TangentTask|None=None
+    area: AreaTask|None=None
 
 
 def _n(value):
@@ -73,6 +75,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='polynomial-area':return area_candidate(r,tier,index)
     if family=='tangent-lines':return tangent_candidate(r,tier,index)
     if family=='finite-limits':return limit_candidate(r,tier,index)
     if family=='system':return system_candidate(r,tier,index)
@@ -259,6 +262,37 @@ def number_candidate(r,tier,index,*,source=False):
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
 
 
+def area_candidate(r,tier,index,*,source=False):
+    # Geometry is constructed from compact signed rectangles/strips; the
+    # generated task exposes only expanded curves and bounds, not the roots.
+    sign=F(r.choice((-1,1)))
+    base=tuple(range(-6,0))+tuple(range(1,6)) if source else tuple(range(-6,6))
+    if tier=='Easy':
+        kind='no_crossing';lo=F(r.choice(base));hi=lo+r.randint(1,5)
+        slope=F(r.randint(1,7) if index%5==0 else r.randint(0,7))
+        height=F(0 if index%5==0 else r.randint(1,12))
+        if index%2==0:d=(height-lo*slope,slope)
+        else:d=(height+hi*slope,-slope)
+    elif tier=='Standard':
+        kind='one_crossing';root=F(2*r.choice(base)+1,2)
+        lo=root-F(r.choice((1,3,5,7)),2);hi=root+F(r.choice((1,3,5,7,9)),2)
+        slope=F(r.randint(1,8),r.choice((1,2,3)))
+        d=(-slope*root,slope)
+    else:
+        kind='two_crossings';a=F(2*r.randint(-4,2)+1,2)
+        b=a+F(r.randint(1,7),2)
+        lo=a-F(r.randint(1,6),2);hi=b+F(r.randint(1,6),2)
+        lead=F(r.randint(1,7),r.choice((1,2,3)))
+        d=(lead*a*b,-lead*(a+b),lead)
+    second=[F(r.randint(-7,7)) for _ in d]
+    first=[v+sign*c for v,c in zip(second,d,strict=True)]
+    def wire(values):
+        while len(values)>1 and values[-1]==0:values.pop()
+        return list(map(str,values))
+    task=parse_area({'kind':kind,'first':wire(first),'second':wire(second),'bounds':[str(lo),str(hi)]})
+    return Candidate('polynomial_area',(),mode='area',area=task)
+
+
 def tangent_candidate(r,tier,index,*,source=False):
     # Original constructed polynomials. A separate bounded worker obtains the
     # point/line and the API independently certifies it before display.
@@ -410,6 +444,12 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='polynomial_area':
+        if item.area is None or item.mode!='area' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
+        task=parse_area(item.area.wire());diff=task.difference
+        # Swap the two curves or translate both together: same mathematical task.
+        return (('polynomial_area',task.kind,task.bounds,min(diff,tuple(-x for x in diff))),)
+    if item.area is not None:raise FamilyError('unsupported_family')
     if item.operation=='tangent_lines':
         if item.tangent is None or item.mode!='tangent' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
         task=parse_tangent(item.tangent.wire())
@@ -480,6 +520,10 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='polynomial-area':
+            if item.operation!='polynomial_area' or item.mode!='area' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent)) or not isinstance(item.area,AreaTask):return False
+            return area_tier_suitable(item.area,tier)
+        if item.area is not None:return False
         if family=='tangent-lines':
             if item.operation!='tangent_lines' or item.mode!='tangent' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit)) or not isinstance(item.tangent,TangentTask):return False
             return tangent_tier_suitable(item.tangent,tier)
@@ -576,6 +620,9 @@ def eligible(item,family,tier):
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='polynomial_area' and item.area:
+        t=item.area
+        return f'Find the total geometric area between f(x)={_poly(t.first)} and g(x)={_poly(t.second)} on [{t.bounds[0]}, {t.bounds[1]}].'
     if item.operation=='tangent_lines' and item.tangent:
         t=item.tangent
         request={'slope':'find the point and the tangent slope.',

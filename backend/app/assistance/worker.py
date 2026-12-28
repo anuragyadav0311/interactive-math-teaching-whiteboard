@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_area":
+            if set(payload)!={"action","area"}:return 2
+            from app.assistance.polynomial_area import parse_area,solve_area,AreaError
+            try:
+                result={"status":"checked","checked":solve_area(parse_area(payload["area"]))}
+            except AreaError:
+                result={"status":"unsupported","reason":"unsupported_polynomial_area"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         if type(payload) is dict and payload.get("action")=="check_tangent":
             if set(payload)!={"action","tangent"}:return 2
             from app.assistance.tangent_lines import parse_tangent,solve_tangent,TangentError
