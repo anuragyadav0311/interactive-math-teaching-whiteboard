@@ -633,7 +633,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise Refusal("recognition busy")
                 try:
                     state.authorized(auth)
-                    self.respond(200,{"schema_version":1,"models":state.runtime.models()})
+                    models=state.runtime.models()
+                    # Discovery may wait on the local runtime. Never return its
+                    # metadata to a lease that expired or was retired meanwhile.
+                    if self.server.state is not state or not self.exact_origin():
+                        raise Refusal("request refused")
+                    state.authorized(auth)
+                    self.respond(200,{"schema_version":1,"models":models})
                 finally:
                     state.discovery.release()
                 return

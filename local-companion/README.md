@@ -143,3 +143,13 @@ or account data. The proposed formula, domain and goal must be compared and
 accepted for editing; only the separate exact maths checker certifies
 mathematics. The companion cannot certify semantic intent. Small text
 models may refuse often; do not disable the refusal/grounding checks.
+
+### Discovery lease boundary
+
+Model-list discovery can wait on the local runtime. The companion
+revalidates the exact paired lease and approved origin after discovery,
+immediately before returning any model metadata. A disconnect,
+expiry or replacement during a pending lookup must not emit that
+result. The same browser still discards results from a retired workspace.
+Tests use only a disposable loopback listener and a synthetic model list;
+they never start real model inference.

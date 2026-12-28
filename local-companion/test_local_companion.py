@@ -153,4 +153,111 @@ class TestHTTP(unittest.TestCase):
         self.assertEqual(self.req("/v1/revoke",token,{})[0],200)
         self.assertEqual(self.req("/v1/models",token)[0],400)
 
+
+class TestDiscoveryAuthorization(unittest.TestCase):
+    def setUp(self):
+        class DiscoveryRuntime(FakeRuntime):
+            def __init__(self):
+                super().__init__()
+                self.calls=0
+                self.allow_response=threading.Event()
+            def models(self):
+                self.calls+=1
+                self.entered.set()
+                if not self.allow_response.wait(3):
+                    raise AssertionError("fixture did not retire or complete the lease")
+                return super().models()
+        self.rt=DiscoveryRuntime()
+        self.state=c.State(ORIGIN,self.rt)
+        with patch.object(c,"PORT",0):
+            self.server=c.Server(self.state)
+        self.port=self.server.server_address[1]
+        self.origin_port=patch.object(c,"PORT",self.port)
+        self.origin_port.start()
+        self.addCleanup(self.origin_port.stop)
+        self.server_thread=threading.Thread(target=self.server.serve_forever,daemon=True)
+        self.server_thread.start()
+        self.addCleanup(self.shutdown)
+        status,_,body=self.request("/v1/pair","Pairing "+self.state.code,{})
+        self.assertEqual(status,200)
+        self.auth="Bearer "+body["token"]
+
+    def shutdown(self):
+        self.rt.allow_response.set()
+        self.state.revoke()
+        self.server.shutdown()
+        self.server.server_close()
+        self.server_thread.join(5)
+        self.assertFalse(self.server_thread.is_alive())
+
+    def request(self,path,auth,body=None,origin=ORIGIN):
+        headers={"Origin":origin,"Authorization":auth}
+        data=None
+        if body is not None:
+            headers["Content-Type"]="application/json"
+            data=json.dumps(body).encode()
+        conn=http.client.HTTPConnection(c.HOST,self.port,timeout=5)
+        try:
+            conn.request("GET" if body is None else "POST",path,data,headers)
+            reply=conn.getresponse()
+            return reply.status,dict(reply.getheaders()),json.loads(reply.read())
+        finally:
+            conn.close()
+
+    def finish_interrupted_metadata(self,retire):
+        responses=[]
+        receiving=threading.Thread(target=lambda:responses.append(self.request("/v1/models",self.auth)),daemon=True)
+        receiving.start()
+        try:
+            self.assertTrue(self.rt.entered.wait(2))
+            retire()
+        finally:
+            self.rt.allow_response.set()
+            receiving.join(5)
+        self.assertFalse(receiving.is_alive())
+        self.assertEqual(len(responses),1)
+        status,headers,body=responses[0]
+        self.assertEqual(status,400)
+        self.assertEqual(headers["Cache-Control"],"no-store")
+        self.assertEqual(set(body),{"error"})
+        self.assertNotIn(NAME,json.dumps(body))
+        self.assertEqual(self.rt.calls,1)
+
+    def test_current_lease_only_at_exact_origin(self):
+        self.rt.allow_response.set()
+        status,headers,_=self.request("/v1/models",self.auth,origin="https://different.example.test")
+        self.assertEqual(status,403)
+        self.assertNotIn("Access-Control-Allow-Origin",headers)
+        self.assertEqual(self.rt.calls,0)
+        status,headers,data=self.request("/v1/models",self.auth)
+        self.assertEqual(status,200)
+        self.assertEqual(headers["Access-Control-Allow-Origin"],ORIGIN)
+        self.assertEqual(data["models"],FakeRuntime().models())
+
+    def test_revocation_during_expected_discovery_retires_metadata(self):
+        def revoke():
+            self.assertEqual(self.request("/v1/revoke",self.auth,{})[0],200)
+        self.finish_interrupted_metadata(revoke)
+        self.assertEqual(self.request("/v1/models",self.auth)[0],400)
+
+    def test_expiry_during_expected_discovery_retires_metadata(self):
+        def expire():
+            with self.state.lock:
+                self.state.expires=time.monotonic()-1
+        self.finish_interrupted_metadata(expire)
+        self.assertEqual(self.request("/v1/models",self.auth)[0],400)
+
+    def test_changed_lease_during_expected_discovery_retires_old_token(self):
+        replacement="b"*43
+        self.assertNotEqual(self.auth,"Bearer "+replacement)
+        def replace():
+            # Test-fixture rollover only; do not add a public refresh endpoint.
+            with self.state.lock:
+                self.state.token=replacement
+                self.state.expires=time.monotonic()+c.SESSION_SECONDS
+        self.finish_interrupted_metadata(replace)
+        self.assertEqual(self.request("/v1/models",self.auth)[0],400)
+        self.assertEqual(self.request("/v1/models","Bearer "+replacement,origin="https://different.example.test")[0],403)
+
+
 if __name__=="__main__": unittest.main()
