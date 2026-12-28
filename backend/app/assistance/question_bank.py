@@ -19,11 +19,11 @@ from app.assistance.contracts import StrictModel, Digest, _pairs, _nonfinite
 from app.assistance.flags import load_assistance_flags
 from app.assistance.state import AssistanceError
 
-REVISION = "f74bcc39e09397672cd401776729967e4af90b333c651d1308131a0888334ee3"
+REVISION = "6dc4e988e9468551aa6db2592929594a6c3202f47e3fb4f04c82faf95fbe91d2"
 FILE = Path(__file__).with_name("question_bank_catalogue.json")
 MAX_FILE_BYTES=2_000_000
 MAX_EXCLUSIONS=256
-BRANCHES={"calculus":"Calculus","algebra":"Algebra & functions","linear-algebra":"Linear algebra & geometry","statistics":"Probability & statistics","proofs":"Proofs & discrete maths"}
+BRANCHES={"calculus":"Calculus","algebra":"Algebra & functions","linear-algebra":"Linear algebra & geometry","statistics":"Probability & statistics","proofs":"Proofs & discrete maths","engineering":"Engineering mathematics"}
 TIERS=("Easy","Standard","Challenge")
 Slug=Annotated[str,StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",max_length=80)]
 
@@ -93,8 +93,16 @@ def _index():
 
 def catalogue():
     topics,sources,questions,pools=_index()
+    # Content-only source summary for the teacher's separate library. No answer
+    # data or instructor material appears in source metadata.
+    source_summary=[]
+    for key,source in sources.items():
+        rows=[q for q in questions.values() if q["source_id"]==key]
+        if not rows:raise _unavailable()
+        source_summary.append({"id":key,"count":len(rows),"branches":{b:sum(q["branch"]==b for q in rows) for b in BRANCHES},
+            "source":{"title":source["title"],"author":source["author"],"edition":source["edition"],"rights":source["rights"],"url":source["source_url"]}})
     return {"schema_version":1,"revision":REVISION,
-        "count":len(questions),"sources":len(sources),
+        "count":len(questions),"sources":len(sources),"source_summary":source_summary,
         "branches":[{"id":branch,"title":title,"count":sum(q["branch"]==branch for q in questions.values())}
                     for branch,title in BRANCHES.items()],
         "topics":[{**row,"counts":{tier:len(pools.get((row["id"],tier),())) for tier in TIERS}}

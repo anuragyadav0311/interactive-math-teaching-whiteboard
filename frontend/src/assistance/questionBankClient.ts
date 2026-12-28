@@ -7,8 +7,10 @@ export type BankTier=typeof bankTiers[number]
 export type BankBranch={id:string;title:string;count:number}
 export type BankTopic={id:string;branch:string;title:string;description:string;counts:Record<BankTier,number>}
 export type BankMatch={id:string;topic:string;expressions:string[]}
-export type BankCatalogue={schema_version:1;revision:string;count:number;sources:number;branches:BankBranch[];topics:BankTopic[];matching:BankMatch[]}
-export type BankRecord={id:string;question:string[];answer:string[];verification:string;review_note:string;locator:string;source:{title:string;author:string;edition:string;rights:string;url:string}}
+export type BankSource={title:string;author:string;edition:string;rights:string;url:string}
+export type BankSourceSummary={id:string;count:number;branches:Record<string,number>;source:BankSource}
+export type BankCatalogue={schema_version:1;revision:string;count:number;sources:number;branches:BankBranch[];topics:BankTopic[];matching:BankMatch[];source_summary?:BankSourceSummary[]}
+export type BankRecord={id:string;question:string[];answer:string[];verification:string;review_note:string;locator:string;source:BankSource}
 export type BankSelection={schema_version:1;revision:string;topic:string;tier:BankTier;requested:number;available:number;questions:BankRecord[]}
 
 const object=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)
@@ -21,14 +23,26 @@ const lines=(v:unknown,max=10):v is string[]=>Array.isArray(v)&&v.length>0&&v.le
 const unique=(ids:string[])=>new Set(ids).size===ids.length
 const bad=()=>{throw new Error('Invalid or unavailable reviewed question bank.')}
 const tiers=bankTiers as readonly string[]
+const reviewedAuthorPdfs=new Set(['differential-equations-for-engineers','numerical-methods-for-engineers','matrix-algebra-for-engineers','vector-calculus-for-engineers'].map(name=>'https://www.math.hkust.edu.hk/~machas/'+name+'.pdf'))
+const ccByRights='CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/'
 function safeSource(v:unknown):boolean {
   if(!exact(v,['title','author','edition','rights','url'])||!txt(v.title,180)||!txt(v.author,180)||!txt(v.edition,180)||!txt(v.rights,240)||!txt(v.url,300))return false
-  try {const u=new URL(v.url);return !u.username&&!u.password&&!u.search&&!u.hash&&(u.origin==='https://www.gutenberg.org'&&u.pathname.startsWith('/files/')||u.href==='https://onlinestatbook.com/2/index.html'||u.href==='https://upload.wikimedia.org/wikipedia/commons/2/2b/Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf')}catch{return false}
+  try {const u=new URL(v.url);return !u.username&&!u.password&&!u.search&&!u.hash&&(u.origin==='https://www.gutenberg.org'&&u.pathname.startsWith('/files/')||u.href==='https://onlinestatbook.com/2/index.html'||reviewedAuthorPdfs.has(u.href)&&v.rights===ccByRights&&v.author==='Jeffrey Robert Chasnov'||u.href==='https://upload.wikimedia.org/wikipedia/commons/2/2b/Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf')}catch{return false}
 }
 export function decodeBankCatalogue(value:unknown):BankCatalogue{
-  if(!exact(value,['schema_version','revision','count','sources','branches','topics','matching'])||value.schema_version!==1||!rev(value.revision)||!count(value.count,1)||!count(value.sources,1,100)||!Array.isArray(value.branches)||value.branches.length!==5||!Array.isArray(value.topics)||value.topics.length>120||!Array.isArray(value.matching)||value.matching.length!==value.count)return bad()
+  if(!(exact(value,['schema_version','revision','count','sources','branches','topics','matching'])||exact(value,['schema_version','revision','count','sources','branches','topics','matching','source_summary']))||value.schema_version!==1||!rev(value.revision)||!count(value.count,1)||!count(value.sources,1,100)||!Array.isArray(value.branches)||![5,6].includes(value.branches.length)||!Array.isArray(value.topics)||value.topics.length>120||!Array.isArray(value.matching)||value.matching.length!==value.count)return bad()
   const branches=value.branches
   if(branches.some(b=>!exact(b,['id','title','count'])||!slug(b.id)||!txt(b.title,100)||!count(b.count))||!unique(branches.map(b=>b.id))||branches.reduce((sum,b)=>sum+b.count,0)!==value.count)return bad()
+  const expectedBranches=['calculus','algebra','linear-algebra','statistics','proofs',...(branches.length===6?['engineering']:[])]
+  if(!expectedBranches.every(id=>branches.some(b=>b.id===id)))return bad()
+  if(Object.hasOwn(value,'source_summary')){
+    const sourceSummary=value.source_summary
+    if(!Array.isArray(sourceSummary)||sourceSummary.length!==value.sources||sourceSummary.some(r=>{
+      if(!exact(r,['id','count','branches','source'])||!slug(r.id)||!count(r.count,1)||!exact(r.branches,expectedBranches)||!safeSource(r.source))return true
+      const byBranch=r.branches
+      return expectedBranches.some(k=>!count(byBranch[k]))||expectedBranches.reduce((sum,k)=>sum+Number(byBranch[k]),0)!==r.count
+    })||!unique(sourceSummary.map(r=>r.id))||sourceSummary.reduce((sum,r)=>sum+r.count,0)!==value.count||branches.some(b=>sourceSummary.reduce((sum,r)=>sum+Number(r.branches[b.id]),0)!==b.count))return bad()
+  }else if(branches.length!==5)return bad()
   const topics=value.topics
   if(topics.some(t=>{
     if(!exact(t,['id','branch','title','description','counts'])||!slug(t.id)||!branches.some(b=>b.id===t.branch)||!txt(t.title,100)||!txt(t.description,240)||!exact(t.counts,['Easy','Standard','Challenge']))return true
@@ -70,6 +84,7 @@ export async function retrieveBank(room:string,catalogue:BankCatalogue,topic:str
  * A short scalar RHS is never an exclusion. This is not OCR or semantic similarity. */
 const normalize=(s:string)=>s.normalize('NFKC').replace(/[−–]/g,'-').replace(/[×·]/g,'*').replace(/\*\*/g,'^').replace(/\s+/g,'')
 const topicKeywords:Readonly<Record<string,readonly string[]>>={
+  'eng-first-order':['separable ode','first-order differential equation','integrating factor'],'eng-characteristic':['characteristic equation','characteristic root'],'eng-second-order':['second-order differential equation','initial value problem','particular solution'],'eng-laplace':['laplace transform','inverse laplace'],'eng-fourier':['fourier series','square wave'],'eng-pde':['partial differential equation','diffusion equation','heat equation'],'eng-vector-calculus':['gradient','divergence','curl','laplacian'],'eng-matrix-operations':['matrix inverse','matrix multiplication','lu decomposition'],'eng-eigen':['eigenvalue','eigenvector'],'eng-root-finding':['bisection','newton method','secant method'],'eng-interpolation':['interpolation','gauss-legendre','quadrature'],
   'powers':['power rule','fractional powers'], 'polynomial-derivatives':['polynomial derivative','differentiating polynomials'],
   'products-quotients':['product rule','quotient rule'], 'chain-rule':['chain rule'],
   'higher-derivatives':['second derivative','higher derivative'], 'trig-derivatives':['trigonometric derivative','logarithmic derivative'],

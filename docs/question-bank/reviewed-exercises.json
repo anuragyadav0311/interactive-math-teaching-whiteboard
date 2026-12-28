@@ -88,6 +88,50 @@
       "rights_url": "https://www.gutenberg.org/ebooks/29785",
       "source_url": "https://www.gutenberg.org/files/29785/29785-pdf.pdf",
       "reviewed": "2026-12-29"
+    },
+    {
+      "id": "chasnov-ode-2022",
+      "title": "Differential Equations for Engineers",
+      "author": "Jeffrey Robert Chasnov",
+      "edition": "HKUST author lecture notes (2019-2022)",
+      "year": 2022,
+      "rights": "CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/",
+      "rights_url": "https://creativecommons.org/licenses/by/3.0/hk/",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/differential-equations-for-engineers.pdf",
+      "reviewed": "2026-12-29"
+    },
+    {
+      "id": "chasnov-numerical-2022",
+      "title": "Numerical Methods for Engineers",
+      "author": "Jeffrey Robert Chasnov",
+      "edition": "HKUST author lecture notes (2020-2022)",
+      "year": 2022,
+      "rights": "CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/",
+      "rights_url": "https://creativecommons.org/licenses/by/3.0/hk/",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "reviewed": "2026-12-29"
+    },
+    {
+      "id": "chasnov-matrix-2022",
+      "title": "Matrix Algebra for Engineers",
+      "author": "Jeffrey Robert Chasnov",
+      "edition": "HKUST author lecture notes (2018-2022)",
+      "year": 2022,
+      "rights": "CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/",
+      "rights_url": "https://creativecommons.org/licenses/by/3.0/hk/",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/matrix-algebra-for-engineers.pdf",
+      "reviewed": "2026-12-29"
+    },
+    {
+      "id": "chasnov-vector-2022",
+      "title": "Vector Calculus for Engineers",
+      "author": "Jeffrey Robert Chasnov",
+      "edition": "HKUST author lecture notes (2019-2022)",
+      "year": 2022,
+      "rights": "CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/",
+      "rights_url": "https://creativecommons.org/licenses/by/3.0/hk/",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "reviewed": "2026-12-29"
     }
   ],
   "topics": [
@@ -348,6 +392,72 @@
       "branch": "linear-algebra",
       "title": "Three-variable linear systems by Cramer rule",
       "description": "Exact determinant-based solutions and all equation residuals"
+    },
+    {
+      "id": "eng-first-order",
+      "branch": "engineering",
+      "title": "First-order differential equations",
+      "description": "Separable and linear ordinary differential equations with exact initial conditions."
+    },
+    {
+      "id": "eng-characteristic",
+      "branch": "engineering",
+      "title": "Characteristic equations",
+      "description": "Characteristic roots including repeated and complex pairs."
+    },
+    {
+      "id": "eng-second-order",
+      "branch": "engineering",
+      "title": "Second-order differential equations",
+      "description": "Linear constant-coefficient initial-value and particular-solution problems."
+    },
+    {
+      "id": "eng-laplace",
+      "branch": "engineering",
+      "title": "Laplace transforms",
+      "description": "Forward and inverse transforms with exact mathematical verification."
+    },
+    {
+      "id": "eng-fourier",
+      "branch": "engineering",
+      "title": "Fourier series",
+      "description": "Trigonometric Fourier coefficients and piecewise periodic functions."
+    },
+    {
+      "id": "eng-pde",
+      "branch": "engineering",
+      "title": "PDE and diffusion modes",
+      "description": "Time factors of separated diffusion equation modes."
+    },
+    {
+      "id": "eng-vector-calculus",
+      "branch": "engineering",
+      "title": "Vector differential operators",
+      "description": "Cartesian gradient, divergence, curl and scalar Laplacian."
+    },
+    {
+      "id": "eng-matrix-operations",
+      "branch": "engineering",
+      "title": "Matrix operations and inverses",
+      "description": "Exact matrix arithmetic, inverse, triangular factorization."
+    },
+    {
+      "id": "eng-eigen",
+      "branch": "engineering",
+      "title": "Eigenvalues and eigenvectors",
+      "description": "Characteristic polynomial, complex roots and exact eigenvector checks."
+    },
+    {
+      "id": "eng-root-finding",
+      "branch": "engineering",
+      "title": "Numerical root finding",
+      "description": "Bisection, Newton and secant method exact iterations."
+    },
+    {
+      "id": "eng-interpolation",
+      "branch": "engineering",
+      "title": "Interpolation and quadrature",
+      "description": "Exact interpolation and Gaussian quadrature identities."
     }
   ],
   "questions": [
@@ -6327,6 +6437,1002 @@
       ],
       "positive": [],
       "note": "Solve the system by determinants. Columns are the coefficients of x, y, z and the right-hand side respectively."
+    },
+    {
+      "id": "chasnov-ode-l4-1a",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 4 problem 1(a), printed p. 10",
+      "topic": "eng-first-order",
+      "tier": "Standard",
+      "kind": "eng-ode-separable",
+      "expressions": [
+        "4*x*y^(1/2)",
+        "0",
+        "1"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "(x^2+1)^2"
+      ],
+      "positive": [],
+      "note": "Independent variable x; positive solution."
+    },
+    {
+      "id": "chasnov-ode-l6-1a",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 6 problem 1(a), printed p. 15",
+      "topic": "eng-first-order",
+      "tier": "Easy",
+      "kind": "eng-ode-linear",
+      "expressions": [
+        "1",
+        "x",
+        "0",
+        "-1"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "x-1"
+      ],
+      "positive": [],
+      "note": "Independent variable x."
+    },
+    {
+      "id": "chasnov-ode-l6-1b",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 6 problem 1(b), printed p. 15",
+      "topic": "eng-first-order",
+      "tier": "Standard",
+      "kind": "eng-ode-linear",
+      "expressions": [
+        "2*x",
+        "2*x",
+        "0",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "1-exp(-x^2)"
+      ],
+      "positive": [],
+      "note": "Independent variable x."
+    },
+    {
+      "id": "chasnov-ode-l13-1a",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 13 problem 1(a), printed p. 33",
+      "topic": "eng-characteristic",
+      "tier": "Easy",
+      "kind": "eng-ode-characteristic",
+      "expressions": [
+        "0",
+        "-1"
+      ],
+      "variables": [],
+      "expected": [
+        "-1",
+        "1"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-ode-l13-1b",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 13 problem 1(b), printed p. 33",
+      "topic": "eng-characteristic",
+      "tier": "Standard",
+      "kind": "eng-ode-characteristic",
+      "expressions": [
+        "0",
+        "1"
+      ],
+      "variables": [],
+      "expected": [
+        "-i",
+        "i"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-ode-l13-1c",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 13 problem 1(c), printed p. 33",
+      "topic": "eng-characteristic",
+      "tier": "Easy",
+      "kind": "eng-ode-characteristic",
+      "expressions": [
+        "-2",
+        "1"
+      ],
+      "variables": [],
+      "expected": [
+        "1",
+        "1"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-ode-l14-1",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 14 problem 1, printed p. 36",
+      "topic": "eng-second-order",
+      "tier": "Standard",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "4",
+        "3",
+        "0",
+        "1",
+        "0"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "(3*exp(-t)-exp(-3*t))/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-ode-l14-2",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 14 problem 2, printed p. 36",
+      "topic": "eng-second-order",
+      "tier": "Challenge",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "0",
+        "-1",
+        "0",
+        "a",
+        "b"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "((a+b)*exp(t)+(a-b)*exp(-t))/2"
+      ],
+      "positive": [],
+      "note": "Initial position a and initial velocity b denote the original x0 and u0."
+    },
+    {
+      "id": "chasnov-ode-l16-1",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 16 problem 1, printed p. 39",
+      "topic": "eng-second-order",
+      "tier": "Challenge",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "-2",
+        "5",
+        "0",
+        "1",
+        "0"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "exp(t)*(cos(2*t)-sin(2*t)/2)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-ode-l16-2",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 16 problem 2, printed p. 39",
+      "topic": "eng-second-order",
+      "tier": "Standard",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "0",
+        "1",
+        "0",
+        "a",
+        "b"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "a*cos(t)+b*sin(t)"
+      ],
+      "positive": [],
+      "note": "Initial position a and initial velocity b denote the original x0 and u0."
+    },
+    {
+      "id": "chasnov-ode-l18-1",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 18 problem 1, printed p. 42",
+      "topic": "eng-second-order",
+      "tier": "Standard",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "-2",
+        "1",
+        "0",
+        "1",
+        "0"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "(1-t)*exp(t)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-ode-l20-1",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 20 problem 1, printed p. 48",
+      "topic": "eng-second-order",
+      "tier": "Challenge",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "5",
+        "6",
+        "exp(-t)",
+        "0",
+        "0"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "exp(-t)/2-exp(-2*t)+exp(-3*t)/2"
+      ],
+      "positive": [],
+      "note": "The identical Lecture 31 problem is not stored twice."
+    },
+    {
+      "id": "chasnov-ode-l22-1a",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 22 problem 1(a), printed p. 52",
+      "topic": "eng-second-order",
+      "tier": "Challenge",
+      "kind": "eng-ode2-particular",
+      "expressions": [
+        "-3",
+        "-4",
+        "2*cos(t)"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "-5*cos(t)/17-3*sin(t)/17"
+      ],
+      "positive": [],
+      "note": "Use a cosine/sine ansatz."
+    },
+    {
+      "id": "chasnov-ode-l23-1",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 23 problem 1, printed p. 54",
+      "topic": "eng-second-order",
+      "tier": "Easy",
+      "kind": "eng-ode2-particular",
+      "expressions": [
+        "1",
+        "1",
+        "t"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "t-1"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-ode-l29-1",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 29 problem 1, printed p. 68",
+      "topic": "eng-laplace",
+      "tier": "Standard",
+      "kind": "eng-laplace",
+      "expressions": [
+        "sin(b*t)"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "b/(s^2+b^2)"
+      ],
+      "positive": [
+        "s",
+        "b"
+      ],
+      "note": "Assume b>0; output transform variable s>0."
+    },
+    {
+      "id": "chasnov-ode-quiz-laplace-1",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Practice quiz: Laplace transform method, problem 1, printed p. 73",
+      "topic": "eng-laplace",
+      "tier": "Standard",
+      "kind": "eng-laplace",
+      "expressions": [
+        "exp(-t)*cos(pi*t)"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "(s+1)/((s+1)^2+pi^2)"
+      ],
+      "positive": [
+        "s"
+      ],
+      "note": "Find the transform, without using multiple-choice options."
+    },
+    {
+      "id": "chasnov-ode-quiz-laplace-3",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Practice quiz: Laplace transform method, problem 3, printed p. 73",
+      "topic": "eng-laplace",
+      "tier": "Challenge",
+      "kind": "eng-inverse-laplace",
+      "expressions": [
+        "1/((s+1)*(s+2)*(s+3))"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "exp(-t)/2-exp(-2*t)+exp(-3*t)/2"
+      ],
+      "positive": [
+        "s"
+      ],
+      "note": ""
+    },
+    {
+      "id": "chasnov-ode-l51-1",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Lecture 51 problem 1, printed p. 121",
+      "topic": "eng-fourier",
+      "tier": "Challenge",
+      "kind": "eng-fourier-square",
+      "expressions": [
+        "-1",
+        "1",
+        "pi"
+      ],
+      "variables": [
+        "x",
+        "n"
+      ],
+      "expected": [
+        "0",
+        "0",
+        "2*(1-(-1)^n)/(pi*n)"
+      ],
+      "positive": [
+        "n"
+      ],
+      "note": "The original plotted square wave is described explicitly as a piecewise formula."
+    },
+    {
+      "id": "chasnov-ode-quiz-diffusion-1",
+      "source_id": "chasnov-ode-2022",
+      "locator": "Practice quiz: diffusion equation, problem 1, printed p. 134",
+      "topic": "eng-pde",
+      "tier": "Standard",
+      "kind": "eng-heat-time",
+      "expressions": [
+        "(n*pi/L)^2",
+        "D"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "exp(-n^2*pi^2*D*t/L^2)"
+      ],
+      "positive": [
+        "n",
+        "L",
+        "D"
+      ],
+      "note": "n is a positive integer; L and D are positive."
+    },
+    {
+      "id": "chasnov-vector-l17-1a",
+      "source_id": "chasnov-vector-2022",
+      "locator": "Lecture 17 problem 1(a), printed p. 39",
+      "topic": "eng-vector-calculus",
+      "tier": "Easy",
+      "kind": "eng-gradient",
+      "expressions": [
+        "x^2+y^2+z^2"
+      ],
+      "variables": [
+        "x",
+        "y",
+        "z"
+      ],
+      "expected": [
+        "2*x",
+        "2*y",
+        "2*z"
+      ],
+      "positive": [],
+      "note": "Write in Cartesian components (equivalent to 2r-vector)."
+    },
+    {
+      "id": "chasnov-vector-l17-1b",
+      "source_id": "chasnov-vector-2022",
+      "locator": "Lecture 17 problem 1(b), printed p. 39",
+      "topic": "eng-vector-calculus",
+      "tier": "Standard",
+      "kind": "eng-gradient",
+      "expressions": [
+        "(x^2+y^2+z^2)^(1/2)"
+      ],
+      "variables": [
+        "x",
+        "y",
+        "z"
+      ],
+      "expected": [
+        "x/(x^2+y^2+z^2)^(1/2)",
+        "y/(x^2+y^2+z^2)^(1/2)",
+        "z/(x^2+y^2+z^2)^(1/2)"
+      ],
+      "positive": [],
+      "note": "Assume the position vector is nonzero."
+    },
+    {
+      "id": "chasnov-vector-l17-1c",
+      "source_id": "chasnov-vector-2022",
+      "locator": "Lecture 17 problem 1(c), printed p. 39",
+      "topic": "eng-vector-calculus",
+      "tier": "Challenge",
+      "kind": "eng-gradient",
+      "expressions": [
+        "(x^2+y^2+z^2)^(-1/2)"
+      ],
+      "variables": [
+        "x",
+        "y",
+        "z"
+      ],
+      "expected": [
+        "-x/(x^2+y^2+z^2)^(3/2)",
+        "-y/(x^2+y^2+z^2)^(3/2)",
+        "-z/(x^2+y^2+z^2)^(3/2)"
+      ],
+      "positive": [],
+      "note": "Assume the position vector is nonzero."
+    },
+    {
+      "id": "chasnov-vector-l18-1a",
+      "source_id": "chasnov-vector-2022",
+      "locator": "Lecture 18 problem 1(a), printed p. 41",
+      "topic": "eng-vector-calculus",
+      "tier": "Easy",
+      "kind": "eng-divergence",
+      "expressions": [
+        "x*y",
+        "y*z",
+        "z*x"
+      ],
+      "variables": [
+        "x",
+        "y",
+        "z"
+      ],
+      "expected": [
+        "x+y+z"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-vector-l18-1b",
+      "source_id": "chasnov-vector-2022",
+      "locator": "Lecture 18 problem 1(b), printed p. 41",
+      "topic": "eng-vector-calculus",
+      "tier": "Easy",
+      "kind": "eng-divergence",
+      "expressions": [
+        "y*z",
+        "x*z",
+        "x*y"
+      ],
+      "variables": [
+        "x",
+        "y",
+        "z"
+      ],
+      "expected": [
+        "0"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-vector-l19-1a",
+      "source_id": "chasnov-vector-2022",
+      "locator": "Lecture 19 problem 1(a), printed p. 43",
+      "topic": "eng-vector-calculus",
+      "tier": "Standard",
+      "kind": "eng-curl",
+      "expressions": [
+        "x*y",
+        "y*z",
+        "z*x"
+      ],
+      "variables": [
+        "x",
+        "y",
+        "z"
+      ],
+      "expected": [
+        "-y",
+        "-z",
+        "-x"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-vector-l19-1b",
+      "source_id": "chasnov-vector-2022",
+      "locator": "Lecture 19 problem 1(b), printed p. 43",
+      "topic": "eng-vector-calculus",
+      "tier": "Standard",
+      "kind": "eng-curl",
+      "expressions": [
+        "y*z",
+        "x*z",
+        "x*y"
+      ],
+      "variables": [
+        "x",
+        "y",
+        "z"
+      ],
+      "expected": [
+        "0",
+        "0",
+        "0"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-vector-l20-1",
+      "source_id": "chasnov-vector-2022",
+      "locator": "Lecture 20 problem 1, printed p. 45",
+      "topic": "eng-vector-calculus",
+      "tier": "Challenge",
+      "kind": "eng-laplacian",
+      "expressions": [
+        "(x^2+y^2+z^2)^(-1/2)"
+      ],
+      "variables": [
+        "x",
+        "y",
+        "z"
+      ],
+      "expected": [
+        "0"
+      ],
+      "positive": [],
+      "note": "Exclude the origin."
+    },
+    {
+      "id": "chasnov-matrix-l2-1-bminus2a",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 2 problem 1, B-2A subtask, printed p. 5",
+      "topic": "eng-matrix-operations",
+      "tier": "Easy",
+      "kind": "eng-matrix-operation",
+      "expressions": [
+        "2,-1,1;1,-1,1",
+        "B-2*A",
+        "4,-2,1;2,-4,-2"
+      ],
+      "variables": [],
+      "expected": [
+        "0,0,-1;0,-2,-4"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-matrix-l2-1-threec-e",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 2 problem 1, 3C-E subtask, printed p. 5",
+      "topic": "eng-matrix-operations",
+      "tier": "Easy",
+      "kind": "eng-matrix-operation",
+      "expressions": [
+        "1,2;2,1",
+        "3*A-B",
+        "1;2"
+      ],
+      "variables": [],
+      "expected": [
+        "undefined"
+      ],
+      "positive": [],
+      "note": "A and B shown here are the original C and E, respectively."
+    },
+    {
+      "id": "chasnov-matrix-l2-1-ac",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 2 problem 1, AC subtask, printed p. 5",
+      "topic": "eng-matrix-operations",
+      "tier": "Easy",
+      "kind": "eng-matrix-operation",
+      "expressions": [
+        "2,-1,1;1,-1,1",
+        "A*B",
+        "1,2;2,1"
+      ],
+      "variables": [],
+      "expected": [
+        "undefined"
+      ],
+      "positive": [],
+      "note": "B shown here is the original C."
+    },
+    {
+      "id": "chasnov-matrix-l2-1-cd",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 2 problem 1, CD subtask, printed p. 5",
+      "topic": "eng-matrix-operations",
+      "tier": "Standard",
+      "kind": "eng-matrix-operation",
+      "expressions": [
+        "1,2;2,1",
+        "A*B",
+        "3,4;4,3"
+      ],
+      "variables": [],
+      "expected": [
+        "11,10;10,11"
+      ],
+      "positive": [],
+      "note": "A and B shown here are the original C and D."
+    },
+    {
+      "id": "chasnov-matrix-l2-1-cb",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 2 problem 1, CB subtask, printed p. 5",
+      "topic": "eng-matrix-operations",
+      "tier": "Standard",
+      "kind": "eng-matrix-operation",
+      "expressions": [
+        "1,2;2,1",
+        "A*B",
+        "4,-2,1;2,-4,-2"
+      ],
+      "variables": [],
+      "expected": [
+        "8,-10,-3;10,-8,0"
+      ],
+      "positive": [],
+      "note": "A shown here is the original C."
+    },
+    {
+      "id": "chasnov-matrix-l2-3-ad",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 2 problem 3, AD subtask, printed p. 5",
+      "topic": "eng-matrix-operations",
+      "tier": "Standard",
+      "kind": "eng-matrix-operation",
+      "expressions": [
+        "1,1,1;1,2,3;1,3,4",
+        "A*B",
+        "2,0,0;0,3,0;0,0,4"
+      ],
+      "variables": [],
+      "expected": [
+        "2,3,4;2,6,12;2,9,16"
+      ],
+      "positive": [],
+      "note": "B shown here is the original diagonal D."
+    },
+    {
+      "id": "chasnov-matrix-l2-3-da",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 2 problem 3, DA subtask, printed p. 5",
+      "topic": "eng-matrix-operations",
+      "tier": "Standard",
+      "kind": "eng-matrix-operation",
+      "expressions": [
+        "1,1,1;1,2,3;1,3,4",
+        "B*A",
+        "2,0,0;0,3,0;0,0,4"
+      ],
+      "variables": [],
+      "expected": [
+        "2,2,2;3,6,9;4,12,16"
+      ],
+      "positive": [],
+      "note": "B shown here is the original diagonal D."
+    },
+    {
+      "id": "chasnov-matrix-l6-1a",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 6 problem 1, first matrix, printed p. 14",
+      "topic": "eng-matrix-operations",
+      "tier": "Easy",
+      "kind": "eng-matrix-inverse",
+      "expressions": [
+        "5,6;4,5"
+      ],
+      "variables": [],
+      "expected": [
+        "5,-6;-4,5"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-matrix-l6-1b",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 6 problem 1, second matrix, printed p. 14",
+      "topic": "eng-matrix-operations",
+      "tier": "Standard",
+      "kind": "eng-matrix-inverse",
+      "expressions": [
+        "6,4;3,3"
+      ],
+      "variables": [],
+      "expected": [
+        "1/2,-2/3;-1/2,1"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-matrix-l12-1",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 12 problem 1, printed p. 31",
+      "topic": "eng-matrix-operations",
+      "tier": "Challenge",
+      "kind": "eng-matrix-inverse",
+      "expressions": [
+        "3,-7,-2;-3,5,1;6,-4,0"
+      ],
+      "variables": [],
+      "expected": [
+        "2/3,4/3,1/2;1,2,1/2;-3,-5,-1"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-matrix-l14-1",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 14 problem 1, printed p. 37",
+      "topic": "eng-matrix-operations",
+      "tier": "Challenge",
+      "kind": "eng-matrix-lu",
+      "expressions": [
+        "3,-7,-2;-3,5,1;6,-4,0"
+      ],
+      "variables": [],
+      "expected": [
+        "1,0,0;-1,1,0;2,-5,1",
+        "3,-7,-2;0,-2,-1;0,0,-1"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-matrix-l33-1",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 33 problem 1, printed p. 91",
+      "topic": "eng-eigen",
+      "tier": "Standard",
+      "kind": "eng-eigenvectors",
+      "expressions": [
+        "2,7;7,2"
+      ],
+      "variables": [],
+      "expected": [
+        "-5;1,-1",
+        "9;1,1"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-matrix-l33-2",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 33 problem 2, printed p. 91",
+      "topic": "eng-eigen",
+      "tier": "Challenge",
+      "kind": "eng-eigenvectors",
+      "expressions": [
+        "2,1,0;1,2,1;0,1,2"
+      ],
+      "variables": [],
+      "expected": [
+        "2-(2)^(1/2);1,-(2)^(1/2),1",
+        "2;1,0,-1",
+        "2+(2)^(1/2);1,(2)^(1/2),1"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-matrix-l34-1",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 34 problem 1, printed p. 93",
+      "topic": "eng-eigen",
+      "tier": "Standard",
+      "kind": "eng-eigenvalues",
+      "expressions": [
+        "1,1;-1,1"
+      ],
+      "variables": [],
+      "expected": [
+        "1-i",
+        "1+i"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-numerical-l13-1",
+      "source_id": "chasnov-numerical-2022",
+      "locator": "Lecture 13 problem 1, printed p. 32",
+      "topic": "eng-root-finding",
+      "tier": "Easy",
+      "kind": "eng-numerical-root",
+      "expressions": [
+        "x^2-3",
+        "1",
+        "2",
+        "4",
+        "bisection"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "13/8"
+      ],
+      "positive": [],
+      "note": "Use unrounded intermediate iterates; estimate the positive square root of 3."
+    },
+    {
+      "id": "chasnov-numerical-l14-1",
+      "source_id": "chasnov-numerical-2022",
+      "locator": "Lecture 14 problem 1, printed p. 34",
+      "topic": "eng-root-finding",
+      "tier": "Standard",
+      "kind": "eng-numerical-root",
+      "expressions": [
+        "x^2-3",
+        "1",
+        "2",
+        "3",
+        "newton"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "97/56"
+      ],
+      "positive": [],
+      "note": "Use unrounded intermediate iterates; estimate the positive square root of 3."
+    },
+    {
+      "id": "chasnov-numerical-l15-1",
+      "source_id": "chasnov-numerical-2022",
+      "locator": "Lecture 15 problem 1, printed p. 36",
+      "topic": "eng-root-finding",
+      "tier": "Challenge",
+      "kind": "eng-numerical-root",
+      "expressions": [
+        "x^2-3",
+        "1",
+        "2",
+        "4",
+        "secant"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "1067/616"
+      ],
+      "positive": [],
+      "note": "Use unrounded intermediate iterates; estimate the positive square root of 3."
+    },
+    {
+      "id": "chasnov-numerical-l43-1a",
+      "source_id": "chasnov-numerical-2022",
+      "locator": "Lecture 43 problem 1(a), printed p. 96",
+      "topic": "eng-interpolation",
+      "tier": "Standard",
+      "kind": "eng-interpolation",
+      "expressions": [
+        "0,0;1,1;2,1",
+        "1/2",
+        "3/2"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "-x^2/2+3*x/2",
+        "5/8",
+        "9/8"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-numerical-l43-1b",
+      "source_id": "chasnov-numerical-2022",
+      "locator": "Lecture 43 problem 1(b), printed p. 96",
+      "topic": "eng-interpolation",
+      "tier": "Easy",
+      "kind": "eng-interpolation",
+      "expressions": [
+        "0,0;1,1;2,1",
+        "1/2",
+        "3/2"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "x",
+        "1",
+        "1/2",
+        "1"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-numerical-l40-1",
+      "source_id": "chasnov-numerical-2022",
+      "locator": "Lecture 40 problem 1, printed p. 90",
+      "topic": "eng-interpolation",
+      "tier": "Challenge",
+      "kind": "eng-gauss-legendre",
+      "expressions": [
+        "3"
+      ],
+      "variables": [],
+      "expected": [
+        "-(3/5)^(1/2),0,(3/5)^(1/2)",
+        "5/9,8/9,5/9"
+      ],
+      "positive": [],
+      "note": ""
     }
   ]
 }

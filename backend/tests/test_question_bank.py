@@ -31,8 +31,8 @@ def test_entire_bank_reproducible_and_independently_certified():
     raw=compiler.canonical_bytes(actual)
     assert raw==compiler.OUTPUT.read_bytes()
     assert sha256(raw).hexdigest()==bank.REVISION
-    assert len(actual["questions"])==298
-    assert len({r["fingerprint"] for r in actual["questions"]})==298
+    assert len(actual["questions"])==345
+    assert len({r["fingerprint"] for r in actual["questions"]})==345
     assert all(r["answer"] and r["verification"] and r["locator"] for r in actual["questions"])
     assert all("Domain exclusions:" not in " ".join(r["question"]) for r in actual["questions"])
     correction=next(q for q in actual["questions"] if q["id"]=="thompson-1914-xv-1")
@@ -69,7 +69,7 @@ def test_extended_source_certificates_and_wrong_keys_fail_closed():
     modes={"limit","area-mean","area-between","improper-area","extrema","projection","prism-volume",
            "pyramid-volume","gcd","lcm","word-vowels","word-same","word-draw","word-cross","positions",
            "binomial","multinomial","dice-match","choose","arrange","choose-product","count-product","multiset","parity"}
-    modes.update(compiler.STAT_KINDS,{"continuity-nature","implicit-derivative","telescoping-series","determinant","determinant-proof","system3"})
+    modes.update(compiler.ENGINEERING_KINDS,compiler.STAT_KINDS,{"continuity-nature","implicit-derivative","telescoping-series","determinant","determinant-proof","system3"})
     for kind in modes:
         doc=deepcopy(bank)
         row=deepcopy(next(q for q in review if q["kind"]==kind))
@@ -93,8 +93,12 @@ def test_tampered_artifact_rejected_without_loading(monkeypatch,tmp_path):
 
 def test_exact_coverage_index_and_unique_exclusions():
     cat=bank.catalogue()
-    assert cat["count"]==len(cat["matching"])==298 and cat["sources"]==8
-    assert sum(r["count"] for r in cat["branches"])==298
+    assert cat["count"]==len(cat["matching"])==345 and cat["sources"]==12
+    assert sum(r["count"] for r in cat["branches"])==345
+    assert {r["id"]:r["branches"]["engineering"] for r in cat["source_summary"] if r["branches"]["engineering"]}=={
+        "chasnov-ode-2022":19,"chasnov-vector-2022":8,"chasnov-matrix-2022":14,"chasnov-numerical-2022":6}
+    assert sum(r["count"] for r in cat["source_summary"])==345
+    assert all(set(r)=={"id","count","branches","source"} and "answer" not in r["source"] for r in cat["source_summary"])
     assert not any("answer" in m or "verification" in m for m in cat["matching"])
     source=json.loads(compiler.OUTPUT.read_bytes())
     pools=Counter((q["topic"],q["tier"]) for q in source["questions"])
@@ -106,7 +110,7 @@ def test_exact_coverage_index_and_unique_exclusions():
     matched=next(m for m in cat["matching"] if m["id"]=="dickson-1922-126-3")
     assert "2, 7, 3" in matched["expressions"][0] and "Evaluate the determinant." not in matched["expressions"]
     assert len({tuple(m["expressions"]) for m in cat["matching"] if m["id"].startswith("dickson-1922-")})==13
-    assert {b["id"]:b["count"] for b in cat["branches"]}=={'calculus': 110, 'algebra': 61, 'linear-algebra': 50, 'proofs': 24, 'statistics': 53}
+    assert {b["id"]:b["count"] for b in cat["branches"]}=={'calculus': 110, 'algebra': 61, 'linear-algebra': 50, 'proofs': 24, 'statistics': 53, 'engineering': 47}
     query={"schema_version":1,"revision":cat["revision"],"topic":"geometric-series","tier":"Easy","count":10,"exclude_ids":[]}
     got=bank.select(bank.Query.model_validate(query))
     assert got["available"]==1 and len(got["questions"])==1

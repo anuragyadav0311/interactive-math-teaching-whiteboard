@@ -6,6 +6,7 @@ import {downloadStudentWorksheet,downloadTeacherKey} from './practicePublication
 import {bankStudentProjection,bankTeacherProjection} from './questionBankPublication.ts'
 import {PPTX_FILE_LIMIT,readLocalPptx} from './localPptx.ts'
 import StudentWorksheetPreview from './StudentWorksheetPreview.tsx'
+import {engineeringReferences} from './engineeringReferences.ts'
 
 const msg=(e:unknown)=>e instanceof Error?e.message:'The reviewed library is unavailable.'
 const chooseTier=(t:BankCatalogue['topics'][number]|undefined):BankTier=>bankTiers.find(k=>(t?.counts[k]??0)>0)??'Easy'
@@ -83,6 +84,11 @@ export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onF
       <label>Number of questions<select aria-label="Question bank count" value={n} disabled={busy} onChange={e=>{clear();setN(Number(e.target.value))}}>{[1,3,5,10].map(k=><option key={k}>{k}</option>)}</select></label>
     </div>
     <div className={'practice-curriculum-skill'+(available?'':' pending')} role="status"><strong>{available} stored exercise{available===1?'':'s'} at this difficulty</strong><small>{selected?.description??'No direct exercises have been imported for this branch yet.'} Levels are reviewed skill tiers, not student-calibrated.</small></div>
+    {catalogue.source_summary?<details className="practice-library bank-sources"><summary>Browse source library</summary>
+      <p className="muted-copy">Only rights-reviewed imported exercises count toward retrieval. Source counts describe this selected maths branch, not every question in each book.</p>
+      <section className="bank-source-list" aria-label="Imported source books">{catalogue.source_summary.filter(r=>r.branches[branch]>0).map(r=><article key={r.id} className="practice-reference-record"><div className="bank-source-title"><strong>{r.source.title}</strong><span>{r.branches[branch]} stored</span></div><small>{r.source.author} · {r.source.edition}</small><p>{r.source.rights}</p><a href={r.source.url} target="_blank" rel="noopener noreferrer">Read original source</a></article>)}</section>
+      {branch==='engineering'?<details className="bank-reference-only"><summary>Reference books and future source candidates</summary><p className="muted-copy">Metadata only; these titles have not supplied stored exercises. Commercial books require explicit reuse permission. Open-license books still need exercise-level verification.</p><section className="bank-source-list" aria-label="Engineering reference books">{engineeringReferences.map(r=><article key={r.title+r.author+r.edition} className="practice-reference-record"><strong>{r.title}</strong><small>{r.author} · {r.edition}</small><p>{r.status}</p><a href={r.url} target="_blank" rel="noopener noreferrer">Book reference</a></article>)}</section></details>:null}
+    </details>:null}
     <details className="practice-library bank-match"><summary>Exclude examples you already taught (optional)</summary>
       <p className="muted-copy">Choose a PowerPoint file or paste complete formulas, one per line. Everything stays in this tab; only selected stored-question IDs are sent. Review the text before excluding any matches. The reader does not recognize images, math graphics or equivalent formulas.</p>
       <div className="bank-slide-picker"><label>Optional PowerPoint (.pptx)

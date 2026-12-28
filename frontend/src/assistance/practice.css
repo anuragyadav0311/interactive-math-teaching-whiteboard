@@ -104,3 +104,5 @@
 .bank-topic-suggestions {display:flex;flex-wrap:wrap;gap:6px;margin:8px 12px 12px;}
 .bank-topic-suggestions>small {flex-basis:100%;line-height:1.45;}
 .bank-topic-suggestions button {min-height:44px;white-space:normal;text-align:left;}
+
+.bank-sources>p,.bank-reference-only>p{margin:8px 12px;line-height:1.5}.bank-sources>summary,.bank-reference-only>summary{cursor:pointer;font-size:.88rem;font-weight:600}.bank-source-list{display:grid;gap:8px;margin:8px 12px;min-width:0}.bank-source-list .practice-reference-record{min-width:0;overflow-wrap:anywhere}.bank-source-title{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:baseline}.bank-source-title span{font-size:.82rem;color:var(--text-muted)}.bank-reference-only{margin:12px;padding-top:8px;border-top:1px solid var(--border)}

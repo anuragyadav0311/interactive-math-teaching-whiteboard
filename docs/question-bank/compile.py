@@ -32,6 +32,12 @@ APPROVED = {
     # Current public-domain dedication explicitly permits unlimited reuse of
     # the project's own chapter problems. No third-party permission-only
     # questions, copied answer key, or real participant case study datasets.
+    # Exact author-origin lecture problem sets, official HKUST PDF copyright
+    # pages grant CC BY 3.0 HK. No external/mirrored/attributed third-party exercises.
+    **{"chasnov-"+key+"-2022": (2022, "https://creativecommons.org/licenses/by/3.0/hk/",
+       "https://www.math.hkust.edu.hk/~machas/"+pdf+".pdf") for key,pdf in {
+           "ode":"differential-equations-for-engineers", "numerical":"numerical-methods-for-engineers",
+           "matrix":"matrix-algebra-for-engineers", "vector":"vector-calculus-for-engineers"}.items()},
     "dickson-1922": (1922, "https://www.gutenberg.org/ebooks/29785", "https://www.gutenberg.org/files/29785/29785-pdf.pdf"),
     "lane-web-2": (0, "https://onlinestatbook.com/", "https://onlinestatbook.com/2/index.html"),
     "thompson-1914": (1914, "https://www.gutenberg.org/ebooks/33283",
@@ -47,7 +53,7 @@ APPROVED = {
     "wentworth-1904": (1904, "https://www.gutenberg.org/ebooks/36670",
                      "https://www.gutenberg.org/files/36670/36670-pdf.pdf"),
 }
-BRANCHES = ("calculus", "algebra", "linear-algebra", "statistics", "proofs")
+BRANCHES = ("calculus", "algebra", "linear-algebra", "statistics", "proofs", "engineering")
 TIERS = ("Easy", "Standard", "Challenge")
 FUN = {"sin":s.sin,"cos":s.cos,"tan":s.tan,"sec":s.sec,"acos":s.acos,"atan":s.atan,
        "log":s.log,"exp":s.exp,"asin":s.asin,"cot":s.cot,"csc":s.csc,"floor":s.floor}
@@ -102,7 +108,8 @@ def read_json(path):
 
 class Math:
     """Strict bounded arithmetic AST; no eval, sympify strings or user input."""
-    def __init__(self, positive):
+    def __init__(self, positive, *, allow_complex=False):
+        self.allow_complex=allow_complex
         require(type(positive) is list and len(positive)<=6 and all(
             type(k) is str and NAME.fullmatch(k) for k in positive) and
             len(set(positive))==len(positive),"Invalid positive-domain variables")
@@ -128,7 +135,7 @@ class Math:
                 require(type(n.value) is int and abs(n.value)<=1_000_000,"Only exact bounded integer literals")
                 return s.Integer(n.value)
             if isinstance(n,ast.Name):
-                return s.pi if n.id=="pi" else self.symbol(n.id)
+                return s.pi if n.id=="pi" else s.I if n.id=="i" and self.allow_complex else self.symbol(n.id)
             if isinstance(n,ast.UnaryOp) and type(n.op) in (ast.UAdd,ast.USub):
                 val=go(n.operand); return val if isinstance(n.op,ast.UAdd) else -val
             if isinstance(n,ast.BinOp):
@@ -513,8 +520,140 @@ def matrix_verify(row,topic):
         "match_expressions":[" ".join(prompt)]}
 
 
+ENGINEERING_KINDS={"eng-ode-linear","eng-ode-separable","eng-ode-characteristic","eng-ode2-ivp","eng-ode2-particular",
+    "eng-laplace","eng-inverse-laplace","eng-fourier-square","eng-heat-time","eng-gradient","eng-divergence","eng-curl","eng-laplacian",
+    "eng-matrix-inverse","eng-matrix-lu","eng-eigenvalues","eng-eigenvectors","eng-matrix-operation",
+    "eng-numerical-root","eng-interpolation","eng-gauss-legendre"}
+
+
+def engineering_verify(row,topic):
+    # Independently checked author-origin exercise records only, never evaluated
+    # from arbitrary instructor inputs. Keep operation grammar explicit and bounded.
+    kind=row["kind"];fs=row["expressions"];ans=row["expected"];variables=row["variables"]
+    require(type(fs) is list and 1<=len(fs)<=9 and type(ans) is list and 1<=len(ans)<=9 and type(variables) is list and len(variables)<=3,"Invalid engineering record shape")
+    m=Math(row["positive"],allow_complex=kind in ("eng-ode-characteristic","eng-eigenvalues","eng-eigenvectors"))
+    vs=[m.symbol(v) for v in variables];parse=m.parse
+    simple=lambda a:[parse(v) for v in a]
+    check=lambda got,want:require(len(got)==len(want) and all(equal(g,a) for g,a in zip(got,want,strict=True)),"Engineering reviewed key differs")
+    def mat(raw):
+        require(type(raw) is str and len(raw)<=512,"Invalid engineering matrix")
+        rows=[simple(r.split(",")) for r in raw.split(";")]
+        require(1<=len(rows)<=4 and 1<=len(rows[0])<=4 and all(len(r)==len(rows[0]) for r in rows),"Invalid matrix dimensions")
+        return s.Matrix(rows)
+    def matrix_lines(a):return ["[ "+", ".join(r.split(","))+" ]" for r in a.split(";")]
+    def check_matrix(got,want):
+        require(got.shape==want.shape,"Engineering matrix dimensions differ");check(list(got),list(want))
+    def form(f):return str(f).replace("**","^")
+    prompt=[];key=[];shown=list(fs);method="";finger=[]
+    if kind in ("eng-ode-linear","eng-ode-separable","eng-ode2-ivp","eng-ode2-particular","eng-heat-time"):
+        require(len(vs)==1 and len(ans)==1,"Invalid IVP record")
+        t=vs[0];sol=parse(ans[0]);vals=simple(fs);y=m.symbol("y")
+        if kind=="eng-ode-linear":
+            require(len(vals)==4 and vals[0].is_polynomial(t) and not vals[2].free_symbols,"Invalid linear IVP")
+            p,g,x0,y0=vals;check([s.diff(sol,t)+p*sol,sol.subs(t,x0)],[g,y0]);prompt=[f"Solve the first-order linear initial-value problem.",f"y' + ({fs[0]})y = {fs[1]}",f"y({fs[2]}) = {fs[3]}"]
+        elif kind=="eng-ode-separable":
+            require(len(vals)==3 and y in vals[0].free_symbols,"Invalid separable IVP")
+            rhs,x0,y0=vals;check([s.diff(sol,t),sol.subs(t,x0)],[rhs.subs(y,sol),y0]);require(s.ask(s.Q.positive(sol)) is True,"Uncertified positive solution domain")
+            prompt=["Solve the separable first-order initial-value problem on its positive solution interval.","y' = "+fs[0],f"y({fs[1]}) = {fs[2]}"]
+        elif kind=="eng-heat-time":
+            require(len(vals)==2 and (vals[0]*vals[1]).is_positive is True,"Invalid diffusion mode")
+            check([s.diff(sol,t)+(vals[0]*vals[1])*sol,sol.subs(t,0)],[0,1]);prompt=["Find the time eigenfunction, normalized to T(0) = 1.",f"T' + ({fs[0]})({fs[1]}) T = 0"]
+        else:
+            require(len(vals)==(5 if kind=="eng-ode2-ivp" else 3) and all(t not in q.free_symbols for q in vals[:2]),"Invalid constant-coefficient ODE")
+            p,q,g=vals[:3];check([s.diff(sol,t,2)+p*s.diff(sol,t)+q*sol],[g]);prompt=["Solve the second-order initial-value problem." if kind=="eng-ode2-ivp" else "Find a particular solution.",f"y'' + ({fs[0]})y' + ({fs[1]})y = {fs[2]}"]
+            if kind=="eng-ode2-ivp":check([sol.subs(t,0),s.diff(sol,t).subs(t,0)],vals[3:]);prompt.append(f"y(0) = {fs[3]}, y'(0) = {fs[4]}")
+        key=["Solution: "+ans[0]];method="Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+        if kind=="eng-ode-separable":method="Exact substituted nonlinear residual, initial value and strict positive solution domain; locally Lipschitz on y>0."
+        finger=[canonical(v,vs) for v in vals]
+    elif kind=="eng-ode-characteristic":
+        require(len(fs)==2 and len(ans)==2 and not variables,"Invalid characteristic equation")
+        p,q=simple(fs);r1,r2=simple(ans);check([r1+r2,r1*r2],[-p,q]);check([r1**2+p*r1+q,r2**2+p*r2+q],[0,0]);prompt=["Find both characteristic roots, retaining multiplicity.",f"y'' + ({fs[0]})y' + ({fs[1]})y = 0"]
+        key=["Roots: "+", ".join(ans)];method="Exact characteristic polynomial and Vieta sum/product; both roots and multiplicity verified.";finger=[str(p),str(q)]
+    elif kind in ("eng-laplace","eng-inverse-laplace"):
+        require(len(vs)==2 and len(fs)==len(ans)==1,"Invalid transform record")
+        t,z=vs;original=parse(fs[0] if kind=="eng-laplace" else ans[0]);target=parse(ans[0] if kind=="eng-laplace" else fs[0]);require(z not in original.free_symbols and t not in target.free_symbols and z.is_positive,"Restrict transform to s>0")
+        transformed=s.laplace_transform(original,t,z,noconds=True)
+        integral=s.integrate(s.exp(-z*t)*original,(t,0,s.oo));check([transformed,integral],[target,target]);prompt=["Find the Laplace transform for s>0." if kind=="eng-laplace" else "Find the inverse Laplace transform for t>=0.",fs[0]];key=["Transform: "+ans[0] if kind=="eng-laplace" else "Inverse transform: "+ans[0]];method="Independent Laplace-transform algorithm and direct convergent improper integration; exact equality.";finger=[canonical(original,[t]),canonical(target,[z])]
+    elif kind=="eng-fourier-square":
+        require(fs==["-1","1","pi"] and variables==["x","n"] and len(ans)==3,"Invalid reviewed square wave")
+        x,n=vs;N=s.Symbol("N",positive=True,integer=True);a0=s.integrate(-1,(x,-s.pi,0))+s.integrate(1,(x,0,s.pi));an=s.integrate(-s.cos(N*x),(x,-s.pi,0))+s.integrate(s.cos(N*x),(x,0,s.pi));bn=s.integrate(-s.sin(N*x),(x,-s.pi,0))+s.integrate(s.sin(N*x),(x,0,s.pi));check([a0/s.pi,an/s.pi,bn/s.pi],[parse(v).subs(n,N) for v in ans]);prompt=["Find the full Fourier series of the 2*pi-periodic square wave.","f(x) = -1 for -pi < x < 0; +1 for 0 < x < pi.","At discontinuities use the midpoint of the two limits."];key=["a0 = "+ans[0],"an = "+ans[1],"bn = "+ans[2],"f(x) = sum over n>=1 of bn*sin(n*x). At jumps the sum is 0."];method="Exact piecewise integrals over one period with integer harmonics; odd symmetry and midpoint at jumps.";finger=list(fs)
+    elif kind in ("eng-gradient","eng-divergence","eng-curl","eng-laplacian"):
+        require(variables==["x","y","z"] and len(fs)==(1 if kind in ("eng-gradient","eng-laplacian") else 3),"Invalid vector calculus record")
+        x,y,z=vs;fields=simple(fs);a=simple(ans)
+        if kind=="eng-gradient":got=[s.diff(fields[0],v) for v in vs];label="Gradient";prompt=["Find the gradient of the scalar field.",fs[0]]
+        elif kind=="eng-laplacian":got=[sum(s.diff(fields[0],v,2) for v in vs)];label="Laplacian";prompt=["Find the scalar Laplacian.",fs[0]]
+        elif kind=="eng-divergence":got=[sum(s.diff(f,v) for f,v in zip(fields,vs))];label="Divergence";prompt=["Find the divergence of the vector field.","F = ("+", ".join(fs)+")"]
+        else:
+            a1,a2,a3=fields;got=[s.diff(a3,y)-s.diff(a2,z),s.diff(a1,z)-s.diff(a3,x),s.diff(a2,x)-s.diff(a1,y)];label="Curl";prompt=["Find the curl of the vector field.","F = ("+", ".join(fs)+")"]
+        check(got,a);key=[label+": "+(", ".join(ans) if len(ans)>1 else ans[0])];method="Exact Cartesian partial derivatives in all three components; independently reviewed vector/scalar answer.";finger=[canonical(f,vs) for f in fields]
+    elif kind in ("eng-matrix-inverse","eng-matrix-lu","eng-eigenvalues","eng-eigenvectors","eng-matrix-operation"):
+        require(not variables,"Matrix record uses exact entries only")
+        A=mat(fs[0]);prompt=["Find the inverse." if kind=="eng-matrix-inverse" else "Find a unit-lower/upper LU factorization without pivoting." if kind=="eng-matrix-lu" else "Find the eigenvalues"+(' and a nonzero eigenvector for each.' if kind=="eng-eigenvectors" else '.') if kind.startswith("eng-eigen") else "Perform the indicated matrix operation.",*matrix_lines(fs[0])]
+        if kind=="eng-matrix-inverse":
+            require(len(fs)==len(ans)==1 and A.rows==A.cols,"Invalid inverse record");B=mat(ans[0]);check_matrix(A*B,s.eye(A.rows));check_matrix(B*A,s.eye(A.rows));check_matrix(A.inv(),B);key=["Inverse:",*matrix_lines(ans[0])]
+        elif kind=="eng-matrix-lu":
+            require(len(fs)==1 and len(ans)==2 and A.rows==A.cols,"Invalid LU record");L,U=map(mat,ans);require(L.is_lower and U.is_upper and all(L[i,i]==1 for i in range(L.rows)),"Wrong LU triangular factors");check_matrix(L*U,A);key=["L:",*matrix_lines(ans[0]),"U:",*matrix_lines(ans[1])]
+        elif kind.startswith("eng-eigen"):
+            require(len(fs)==1 and A.rows==A.cols and len(ans)==A.rows,"Invalid eigenvalue multiplicity");roots=[];key=[]
+            for raw in ans:
+                if kind=="eng-eigenvectors":
+                    root,rawv=raw.split(";",1);r=parse(root);v=s.Matrix(simple(rawv.split(",")));require(v.rows==A.rows and any(x!=0 for x in v),"Invalid zero/shape eigenvector");check(list(A*v),list(r*v));key.append("lambda = "+root+"; eigenvector ("+rawv+")")
+                else:r=parse(raw);key.append("lambda = "+raw)
+                roots.append(r)
+            if kind=="eng-eigenvectors":require(len(set(roots))==len(roots),"Repeated eigenvalues require separate eigenspace review")
+            q=s.Symbol("q");check([s.expand(s.prod(q-r for r in roots))],[A.charpoly(q).as_expr()]);
+        else:
+            require(len(fs)==3 and len(ans)==1,"Invalid matrix operation");op=fs[1];B=mat(fs[2]);prompt.insert(1,"A =");prompt.extend(["B =",*matrix_lines(fs[2]),"Compute "+op+" if defined."])
+            if op in ("A*B","B*A"):
+                left,right=(A,B) if op=="A*B" else (B,A)
+                if left.cols!=right.rows:require(ans==["undefined"],"Wrong undefined operation key");key=["Undefined: incompatible inner dimensions."]
+                else:check_matrix(left*right,mat(ans[0]));key=["Result:",*matrix_lines(ans[0])]
+            elif op in ("B-2*A","3*A-B"):
+                if A.shape!=B.shape:require(ans==["undefined"],"Wrong undefined operation key");key=["Undefined: unequal matrix shapes."]
+                else:check_matrix(B-2*A if op=="B-2*A" else 3*A-B,mat(ans[0]));key=["Result:",*matrix_lines(ans[0])]
+            else:raise ReviewError("Unknown matrix operation")
+        method="Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable.";finger=list(fs)
+    elif kind=="eng-numerical-root":
+        require(variables==["x"] and len(fs)==5 and len(ans)==1,"Invalid numerical root record")
+        x=vs[0];formula=parse(fs[0]);a,b,n=simple(fs[1:4]);op=fs[4];require(n.is_Integer and 1<=n<=12 and formula.is_polynomial(x) and a.is_Rational and b.is_Rational,"Outside checked iteration budget")
+        f=lambda q:formula.subs(x,q);steps=[]
+        if op=="bisection":
+            require(a<b and f(a)*f(b)<0 and n>=2,"Require a bracket")
+            for _ in range(2,int(n)+1):
+                c=(a+b)/2;steps.append(c)
+                if f(a)*f(c)<=0:b=c
+                else:a=c
+            result=steps[-1]
+        elif op=="newton":
+            d=s.diff(formula,x);result=a
+            for _ in range(int(n)):require(d.subs(x,result)!=0,"Zero Newton denominator");result=s.cancel(result-f(result)/d.subs(x,result));steps.append(result)
+        elif op=="secant":
+            require(a!=b and n>=2,"Need two starting points")
+            for _ in range(2,int(n)+1):require(f(b)!=f(a),"Zero secant denominator");a,b=b,s.cancel(b-f(b)*(b-a)/(f(b)-f(a)));steps.append(b)
+            result=b
+        else:raise ReviewError("Unknown numerical method")
+        check([result],[parse(ans[0])]);prompt=["Apply the "+op+" method to estimate the positive solution.",fs[0]+" = 0",f"x0 = {fs[1]}"+("" if op=="newton" else ", x1 = "+fs[2])+f"; compute x{fs[3]}."];key=["Iterates: "+", ".join(form(v) for v in steps),"Final exact iterate: "+ans[0]];method="Exact rational recurrence with denominator/bracketing guards; compared with separately reviewed iterate.";finger=list(fs)
+    elif kind=="eng-interpolation":
+        require(variables==["x"] and fs==["0,0;1,1;2,1","1/2","3/2"] and len(ans) in (3,4),"Invalid interpolation record")
+        x=vs[0];points=[tuple(simple(p.split(","))) for p in fs[0].split(";")];q1,q2=simple(fs[1:]);a=simple(ans)
+        if len(ans)==3:
+            poly=a[0];check([poly.subs(x,u) for u,_ in points],[v for _,v in points]);check([s.interpolate(points,x),poly.subs(x,q1),poly.subs(x,q2)],a);prompt=["Find the quadratic interpolant through (0,0), (1,1), (2,1).", "Evaluate at x = 1/2 and 3/2."];key=["Polynomial: "+ans[0],"Values: "+", ".join(ans[1:])]
+        else:
+            left,right=a[:2];require(s.degree(left,x)==1 and s.degree(right,x) in (0,1),"Expected piecewise linear functions");check([left.subs(x,0),left.subs(x,1),right.subs(x,1),right.subs(x,2),left.subs(x,q1),right.subs(x,q2)],[0,1,1,1,*a[2:]]);prompt=["Find the two piecewise-linear interpolants through (0,0), (1,1), (2,1).","Evaluate at x = 1/2 and 3/2."];key=["On [0,1]: "+ans[0],"On [1,2]: "+ans[1],"Values: "+", ".join(ans[2:])]
+        method="Exact interpolation residual at every node and both requested evaluation points; quadratic cross-checked with independent interpolation.";finger=[*fs,str(len(ans))]
+    elif kind=="eng-gauss-legendre":
+        require(fs==["3"] and len(ans)==2 and not variables,"Invalid Gaussian quadrature record");nodes=simple(ans[0].split(","));weights=simple(ans[1].split(","));require(len(nodes)==len(weights)==3 and all(w.is_positive for w in weights),"Invalid positive quadrature weights")
+        check([sum(w*x**k for x,w in zip(nodes,weights)) for k in range(6)],[s.Rational(2,k+1) if k%2==0 else 0 for k in range(6)]);require(all(s.legendre(3,v)==0 or equal(s.legendre(3,v),0) for v in nodes),"Nodes must be Legendre roots");prompt=["Compute the nodes and weights for three-point Gauss-Legendre quadrature on [-1,1].","Use symmetry."];key=["Nodes: "+ans[0],"Weights: "+ans[1]];method="Independent Legendre roots and exact moments through degree five.";finger=list(fs)
+    else:raise ReviewError("Unknown engineering verification kind")
+    if row["note"]:prompt.append(row["note"])
+    # Only complete formula lines; no scalar answer is used for teacher-slide matching.
+    return {"id":row["id"],"source_id":row["source_id"],"locator":row["locator"],"topic":row["topic"],"branch":topic["branch"],"tier":row["tier"],
+            "question":prompt,"answer":key,"verification":method,"review_note":"","fingerprint":fingerprint(kind,finger),"match_expressions":[" ".join(prompt)]}
+
+
 def verify(row, topic):
     kind=row["kind"]
+    if kind in ENGINEERING_KINDS:return engineering_verify(row,topic)
     if kind in FINITE_KINDS:return finite_verify(row,topic)
     if kind in STAT_KINDS:return stat_verify(row,topic)
     if kind in ("determinant","determinant-proof","system3"):return matrix_verify(row,topic)
@@ -768,7 +907,8 @@ def compile_bank(doc):
         k=slug(row["id"])
         require(k not in sources and APPROVED.get(k)==(row["year"],row["rights_url"],row["source_url"]),
                 "Source edition/right is not explicitly approved")
-        expected_rights="Public domain; explicit publisher dedication" if k=="lane-web-2" else "Public domain in the USA; underlying historical work"
+        expected_rights=("CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/" if k in {"chasnov-ode-2022","chasnov-numerical-2022","chasnov-matrix-2022","chasnov-vector-2022"} else
+                         "Public domain; explicit publisher dedication" if k=="lane-web-2" else "Public domain in the USA; underlying historical work")
         require(row["rights"]==expected_rights, "Unknown source-rights declaration")
         for field in ("title","author","edition","reviewed"):text(row[field],180)
         sources[k]=row

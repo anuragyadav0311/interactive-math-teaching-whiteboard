@@ -19,6 +19,19 @@ describe('direct source bank contract',()=>{
     expect(()=>decodeBankSelection(value,{...q,exclude_ids:['source-first']},catalogue)).toThrow()
     expect(()=>decodeBankSelection({...value,questions:[{...value.questions[0],source:{...value.questions[0].source,url:'https://example.invalid/'}}]},q,catalogue)).toThrow()
   })
+  it('validates optional exact source counts and exact licensed engineering sources without accepting arbitrary links',()=>{
+    const rights='CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/'
+    const source={title:'Differential Equations for Engineers',author:'Jeffrey Robert Chasnov',edition:'HKUST author notes 2019-2022',rights,url:'https://www.math.hkust.edu.hk/~machas/differential-equations-for-engineers.pdf'}
+    const licensed={...value,questions:[{...value.questions[0],source}]}
+    expect(decodeBankSelection(licensed,q,catalogue).questions[0].source).toEqual(source)
+    expect(()=>decodeBankSelection({...licensed,questions:[{...licensed.questions[0],source:{...source,url:source.url+'?unreviewed=1'}}]},q,catalogue)).toThrow()
+    expect(()=>decodeBankSelection({...licensed,questions:[{...licensed.questions[0],source:{...source,rights:'Unreviewed'}}]},q,catalogue)).toThrow()
+    const summary={id:'author-reviewed',count:2,branches:{calculus:1,algebra:1,'linear-algebra':0,statistics:0,proofs:0},source}
+    expect(decodeBankCatalogue({...catalogue,source_summary:[summary]}).source_summary).toHaveLength(1)
+    expect(()=>decodeBankCatalogue({...catalogue,source_summary:[{...summary,count:1}]})).toThrow()
+    expect(()=>decodeBankCatalogue({...catalogue,source_summary:[{...summary,branches:{...summary.branches,algebra:0,proofs:1}}]})).toThrow()
+    const student=JSON.stringify(bankStudentProjection(licensed));expect(student).toContain('CC BY 3.0 HK');expect(student).toContain('https://creativecommons.org/licenses/by/3.0/hk/');expect(student).toContain(source.url);expect(student).not.toContain('PRIVATE_ANSWER_CANARY')
+  })
   it('requires complete literal formulas locally; an answer or substring does not exclude',()=>{
     expect(matchLocalExcerpt(catalogue,'Differentiate: x^13\nSolve: x^2 - 12*x + 27 = 0').ids).toEqual(['source-first','source-second'])
     expect(matchLocalExcerpt(catalogue,'x^130\n2*x^13\n0').ids).toEqual([])

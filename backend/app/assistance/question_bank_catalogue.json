@@ -6543,9 +6543,1129 @@
       "tier": "Challenge",
       "topic": "linear-systems-three",
       "verification": "Exact Leibniz expansion and separate fraction-free determinant; Cramer determinant, exact residual and linear solve for systems; polynomial identity checked symbolically."
+    },
+    {
+      "answer": [
+        "Solution: (x^2+1)^2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "dcf023c52396f126a5f1f776b9db039998f4539acab6cd20b9ca66f8ea13df6c",
+      "id": "chasnov-ode-l4-1a",
+      "locator": "Lecture 4 problem 1(a), printed p. 10",
+      "match_expressions": [
+        "Solve the separable first-order initial-value problem on its positive solution interval. y' = 4*x*y^(1/2) y(0) = 1 Independent variable x; positive solution."
+      ],
+      "question": [
+        "Solve the separable first-order initial-value problem on its positive solution interval.",
+        "y' = 4*x*y^(1/2)",
+        "y(0) = 1",
+        "Independent variable x; positive solution."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Standard",
+      "topic": "eng-first-order",
+      "verification": "Exact substituted nonlinear residual, initial value and strict positive solution domain; locally Lipschitz on y>0."
+    },
+    {
+      "answer": [
+        "Solution: x-1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "8079379a837a1b3609f46a3af3c16a4089cbdafafb862f7c9099da93df903e43",
+      "id": "chasnov-ode-l6-1a",
+      "locator": "Lecture 6 problem 1(a), printed p. 15",
+      "match_expressions": [
+        "Solve the first-order linear initial-value problem. y' + (1)y = x y(0) = -1 Independent variable x."
+      ],
+      "question": [
+        "Solve the first-order linear initial-value problem.",
+        "y' + (1)y = x",
+        "y(0) = -1",
+        "Independent variable x."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Easy",
+      "topic": "eng-first-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: 1-exp(-x^2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "ff0e600aa44d83b9814e1b20a70e4f4f7573234c905b10418334bacfeb699477",
+      "id": "chasnov-ode-l6-1b",
+      "locator": "Lecture 6 problem 1(b), printed p. 15",
+      "match_expressions": [
+        "Solve the first-order linear initial-value problem. y' + (2*x)y = 2*x y(0) = 0 Independent variable x."
+      ],
+      "question": [
+        "Solve the first-order linear initial-value problem.",
+        "y' + (2*x)y = 2*x",
+        "y(0) = 0",
+        "Independent variable x."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Standard",
+      "topic": "eng-first-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Roots: -1, 1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "54a511b3f143affc47206bf4ad76d33441d26fd5ddc9c8af2b980981ad22fe35",
+      "id": "chasnov-ode-l13-1a",
+      "locator": "Lecture 13 problem 1(a), printed p. 33",
+      "match_expressions": [
+        "Find both characteristic roots, retaining multiplicity. y'' + (0)y' + (-1)y = 0"
+      ],
+      "question": [
+        "Find both characteristic roots, retaining multiplicity.",
+        "y'' + (0)y' + (-1)y = 0"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Easy",
+      "topic": "eng-characteristic",
+      "verification": "Exact characteristic polynomial and Vieta sum/product; both roots and multiplicity verified."
+    },
+    {
+      "answer": [
+        "Roots: -i, i"
+      ],
+      "branch": "engineering",
+      "fingerprint": "1b8d9f7bee0a5fb210bf203e14e79da6412b61ff01b540d83534fb20bb43f8b8",
+      "id": "chasnov-ode-l13-1b",
+      "locator": "Lecture 13 problem 1(b), printed p. 33",
+      "match_expressions": [
+        "Find both characteristic roots, retaining multiplicity. y'' + (0)y' + (1)y = 0"
+      ],
+      "question": [
+        "Find both characteristic roots, retaining multiplicity.",
+        "y'' + (0)y' + (1)y = 0"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Standard",
+      "topic": "eng-characteristic",
+      "verification": "Exact characteristic polynomial and Vieta sum/product; both roots and multiplicity verified."
+    },
+    {
+      "answer": [
+        "Roots: 1, 1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "bd97be30b8314c0e6a55e38631a7de86edbb39debf14c56c1253da8254a0f00e",
+      "id": "chasnov-ode-l13-1c",
+      "locator": "Lecture 13 problem 1(c), printed p. 33",
+      "match_expressions": [
+        "Find both characteristic roots, retaining multiplicity. y'' + (-2)y' + (1)y = 0"
+      ],
+      "question": [
+        "Find both characteristic roots, retaining multiplicity.",
+        "y'' + (-2)y' + (1)y = 0"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Easy",
+      "topic": "eng-characteristic",
+      "verification": "Exact characteristic polynomial and Vieta sum/product; both roots and multiplicity verified."
+    },
+    {
+      "answer": [
+        "Solution: (3*exp(-t)-exp(-3*t))/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "6ad573fe952c947e74b549a887928ebd61a322e2668ed98a4ef460c089fc85ec",
+      "id": "chasnov-ode-l14-1",
+      "locator": "Lecture 14 problem 1, printed p. 36",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (4)y' + (3)y = 0 y(0) = 1, y'(0) = 0"
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (4)y' + (3)y = 0",
+        "y(0) = 1, y'(0) = 0"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Standard",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: ((a+b)*exp(t)+(a-b)*exp(-t))/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "09cd094c9d88e59fa29ba025c6a6c78417347d2442391803c95f289a61757227",
+      "id": "chasnov-ode-l14-2",
+      "locator": "Lecture 14 problem 2, printed p. 36",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (0)y' + (-1)y = 0 y(0) = a, y'(0) = b Initial position a and initial velocity b denote the original x0 and u0."
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (0)y' + (-1)y = 0",
+        "y(0) = a, y'(0) = b",
+        "Initial position a and initial velocity b denote the original x0 and u0."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Challenge",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: exp(t)*(cos(2*t)-sin(2*t)/2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "5dfe74ccf7cc7ffd7aae64aabee84b657a850cef41b89a0f6c5d7f24ca681935",
+      "id": "chasnov-ode-l16-1",
+      "locator": "Lecture 16 problem 1, printed p. 39",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (-2)y' + (5)y = 0 y(0) = 1, y'(0) = 0"
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (-2)y' + (5)y = 0",
+        "y(0) = 1, y'(0) = 0"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Challenge",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: a*cos(t)+b*sin(t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "3981f0f977673e2feefd61e8d474106153b85ec3af1ee5fee7d30ffb024847e6",
+      "id": "chasnov-ode-l16-2",
+      "locator": "Lecture 16 problem 2, printed p. 39",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (0)y' + (1)y = 0 y(0) = a, y'(0) = b Initial position a and initial velocity b denote the original x0 and u0."
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (0)y' + (1)y = 0",
+        "y(0) = a, y'(0) = b",
+        "Initial position a and initial velocity b denote the original x0 and u0."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Standard",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: (1-t)*exp(t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d64af81e49ce6c35433cb863e1ec3938d68f21c4504660d41213f64b1f751dbc",
+      "id": "chasnov-ode-l18-1",
+      "locator": "Lecture 18 problem 1, printed p. 42",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (-2)y' + (1)y = 0 y(0) = 1, y'(0) = 0"
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (-2)y' + (1)y = 0",
+        "y(0) = 1, y'(0) = 0"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Standard",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: exp(-t)/2-exp(-2*t)+exp(-3*t)/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d80135fb9d24d1a8faf66672b20a86fd9272e6c1a9cfce417132cb33abeded62",
+      "id": "chasnov-ode-l20-1",
+      "locator": "Lecture 20 problem 1, printed p. 48",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (5)y' + (6)y = exp(-t) y(0) = 0, y'(0) = 0 The identical Lecture 31 problem is not stored twice."
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (5)y' + (6)y = exp(-t)",
+        "y(0) = 0, y'(0) = 0",
+        "The identical Lecture 31 problem is not stored twice."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Challenge",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: -5*cos(t)/17-3*sin(t)/17"
+      ],
+      "branch": "engineering",
+      "fingerprint": "3d42cceb8e369de3b86629561125da1d57ea718816d0485fb7eb0679b9a97113",
+      "id": "chasnov-ode-l22-1a",
+      "locator": "Lecture 22 problem 1(a), printed p. 52",
+      "match_expressions": [
+        "Find a particular solution. y'' + (-3)y' + (-4)y = 2*cos(t) Use a cosine/sine ansatz."
+      ],
+      "question": [
+        "Find a particular solution.",
+        "y'' + (-3)y' + (-4)y = 2*cos(t)",
+        "Use a cosine/sine ansatz."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Challenge",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: t-1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "0f8661dbf9d09945c67bb21066148f6847755664cec802ee7497a0f0f05f17fd",
+      "id": "chasnov-ode-l23-1",
+      "locator": "Lecture 23 problem 1, printed p. 54",
+      "match_expressions": [
+        "Find a particular solution. y'' + (1)y' + (1)y = t"
+      ],
+      "question": [
+        "Find a particular solution.",
+        "y'' + (1)y' + (1)y = t"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Easy",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Transform: b/(s^2+b^2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "cfd347f814586e56b110204e2ee30036ceb075425ed652385c20b20a405c8038",
+      "id": "chasnov-ode-l29-1",
+      "locator": "Lecture 29 problem 1, printed p. 68",
+      "match_expressions": [
+        "Find the Laplace transform for s>0. sin(b*t) Assume b>0; output transform variable s>0."
+      ],
+      "question": [
+        "Find the Laplace transform for s>0.",
+        "sin(b*t)",
+        "Assume b>0; output transform variable s>0."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Standard",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "Transform: (s+1)/((s+1)^2+pi^2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "1f6f8ff96266dc056ab37698ec85a721301fa7d1cd85c0a4930d51b287af0240",
+      "id": "chasnov-ode-quiz-laplace-1",
+      "locator": "Practice quiz: Laplace transform method, problem 1, printed p. 73",
+      "match_expressions": [
+        "Find the Laplace transform for s>0. exp(-t)*cos(pi*t) Find the transform, without using multiple-choice options."
+      ],
+      "question": [
+        "Find the Laplace transform for s>0.",
+        "exp(-t)*cos(pi*t)",
+        "Find the transform, without using multiple-choice options."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Standard",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "Inverse transform: exp(-t)/2-exp(-2*t)+exp(-3*t)/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "2d494d2847ab965b7201b3aa43989b984b6bae965e108abd5d47bc4276a02267",
+      "id": "chasnov-ode-quiz-laplace-3",
+      "locator": "Practice quiz: Laplace transform method, problem 3, printed p. 73",
+      "match_expressions": [
+        "Find the inverse Laplace transform for t>=0. 1/((s+1)*(s+2)*(s+3))"
+      ],
+      "question": [
+        "Find the inverse Laplace transform for t>=0.",
+        "1/((s+1)*(s+2)*(s+3))"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Challenge",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "a0 = 0",
+        "an = 0",
+        "bn = 2*(1-(-1)^n)/(pi*n)",
+        "f(x) = sum over n>=1 of bn*sin(n*x). At jumps the sum is 0."
+      ],
+      "branch": "engineering",
+      "fingerprint": "8d04ca9a2e0b68176c5c3e65896be72d3f7872fc7be8439d9445b9ee0cad0b0f",
+      "id": "chasnov-ode-l51-1",
+      "locator": "Lecture 51 problem 1, printed p. 121",
+      "match_expressions": [
+        "Find the full Fourier series of the 2*pi-periodic square wave. f(x) = -1 for -pi < x < 0; +1 for 0 < x < pi. At discontinuities use the midpoint of the two limits. The original plotted square wave is described explicitly as a piecewise formula."
+      ],
+      "question": [
+        "Find the full Fourier series of the 2*pi-periodic square wave.",
+        "f(x) = -1 for -pi < x < 0; +1 for 0 < x < pi.",
+        "At discontinuities use the midpoint of the two limits.",
+        "The original plotted square wave is described explicitly as a piecewise formula."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Challenge",
+      "topic": "eng-fourier",
+      "verification": "Exact piecewise integrals over one period with integer harmonics; odd symmetry and midpoint at jumps."
+    },
+    {
+      "answer": [
+        "Solution: exp(-n^2*pi^2*D*t/L^2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "17c452668200a100087d0758c02d7f6a0e443b59a073d31c1d8cf4fa9c7fef5a",
+      "id": "chasnov-ode-quiz-diffusion-1",
+      "locator": "Practice quiz: diffusion equation, problem 1, printed p. 134",
+      "match_expressions": [
+        "Find the time eigenfunction, normalized to T(0) = 1. T' + ((n*pi/L)^2)(D) T = 0 n is a positive integer; L and D are positive."
+      ],
+      "question": [
+        "Find the time eigenfunction, normalized to T(0) = 1.",
+        "T' + ((n*pi/L)^2)(D) T = 0",
+        "n is a positive integer; L and D are positive."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-ode-2022",
+      "tier": "Standard",
+      "topic": "eng-pde",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Gradient: 2*x, 2*y, 2*z"
+      ],
+      "branch": "engineering",
+      "fingerprint": "0bc507c9c6676352e284dea1833e7d99d514b2839faadc9f0a460822fb4616cf",
+      "id": "chasnov-vector-l17-1a",
+      "locator": "Lecture 17 problem 1(a), printed p. 39",
+      "match_expressions": [
+        "Find the gradient of the scalar field. x^2+y^2+z^2 Write in Cartesian components (equivalent to 2r-vector)."
+      ],
+      "question": [
+        "Find the gradient of the scalar field.",
+        "x^2+y^2+z^2",
+        "Write in Cartesian components (equivalent to 2r-vector)."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-vector-2022",
+      "tier": "Easy",
+      "topic": "eng-vector-calculus",
+      "verification": "Exact Cartesian partial derivatives in all three components; independently reviewed vector/scalar answer."
+    },
+    {
+      "answer": [
+        "Gradient: x/(x^2+y^2+z^2)^(1/2), y/(x^2+y^2+z^2)^(1/2), z/(x^2+y^2+z^2)^(1/2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "50b8577384586c3684bcfe426c39cfd9588d4c1cba6fa10b907dc8f9820b6184",
+      "id": "chasnov-vector-l17-1b",
+      "locator": "Lecture 17 problem 1(b), printed p. 39",
+      "match_expressions": [
+        "Find the gradient of the scalar field. (x^2+y^2+z^2)^(1/2) Assume the position vector is nonzero."
+      ],
+      "question": [
+        "Find the gradient of the scalar field.",
+        "(x^2+y^2+z^2)^(1/2)",
+        "Assume the position vector is nonzero."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-vector-2022",
+      "tier": "Standard",
+      "topic": "eng-vector-calculus",
+      "verification": "Exact Cartesian partial derivatives in all three components; independently reviewed vector/scalar answer."
+    },
+    {
+      "answer": [
+        "Gradient: -x/(x^2+y^2+z^2)^(3/2), -y/(x^2+y^2+z^2)^(3/2), -z/(x^2+y^2+z^2)^(3/2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "2ad9dd778290583a6d6a2c8b5cea2b8d32bb5bfa3a287f0786eabc3ec1ca770b",
+      "id": "chasnov-vector-l17-1c",
+      "locator": "Lecture 17 problem 1(c), printed p. 39",
+      "match_expressions": [
+        "Find the gradient of the scalar field. (x^2+y^2+z^2)^(-1/2) Assume the position vector is nonzero."
+      ],
+      "question": [
+        "Find the gradient of the scalar field.",
+        "(x^2+y^2+z^2)^(-1/2)",
+        "Assume the position vector is nonzero."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-vector-2022",
+      "tier": "Challenge",
+      "topic": "eng-vector-calculus",
+      "verification": "Exact Cartesian partial derivatives in all three components; independently reviewed vector/scalar answer."
+    },
+    {
+      "answer": [
+        "Divergence: x+y+z"
+      ],
+      "branch": "engineering",
+      "fingerprint": "690f810a49c4624a1301be320aff2d9fc5f3d6932687d2d4d739e43eeba1611b",
+      "id": "chasnov-vector-l18-1a",
+      "locator": "Lecture 18 problem 1(a), printed p. 41",
+      "match_expressions": [
+        "Find the divergence of the vector field. F = (x*y, y*z, z*x)"
+      ],
+      "question": [
+        "Find the divergence of the vector field.",
+        "F = (x*y, y*z, z*x)"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-vector-2022",
+      "tier": "Easy",
+      "topic": "eng-vector-calculus",
+      "verification": "Exact Cartesian partial derivatives in all three components; independently reviewed vector/scalar answer."
+    },
+    {
+      "answer": [
+        "Divergence: 0"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d7adc6ab59f40b6cb369b2b04eef2bf1253b42481fcb698826794497a3a1ac49",
+      "id": "chasnov-vector-l18-1b",
+      "locator": "Lecture 18 problem 1(b), printed p. 41",
+      "match_expressions": [
+        "Find the divergence of the vector field. F = (y*z, x*z, x*y)"
+      ],
+      "question": [
+        "Find the divergence of the vector field.",
+        "F = (y*z, x*z, x*y)"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-vector-2022",
+      "tier": "Easy",
+      "topic": "eng-vector-calculus",
+      "verification": "Exact Cartesian partial derivatives in all three components; independently reviewed vector/scalar answer."
+    },
+    {
+      "answer": [
+        "Curl: -y, -z, -x"
+      ],
+      "branch": "engineering",
+      "fingerprint": "27672c84647253c213098fd0e7218101c38691538934c5faa3414f9777991472",
+      "id": "chasnov-vector-l19-1a",
+      "locator": "Lecture 19 problem 1(a), printed p. 43",
+      "match_expressions": [
+        "Find the curl of the vector field. F = (x*y, y*z, z*x)"
+      ],
+      "question": [
+        "Find the curl of the vector field.",
+        "F = (x*y, y*z, z*x)"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-vector-2022",
+      "tier": "Standard",
+      "topic": "eng-vector-calculus",
+      "verification": "Exact Cartesian partial derivatives in all three components; independently reviewed vector/scalar answer."
+    },
+    {
+      "answer": [
+        "Curl: 0, 0, 0"
+      ],
+      "branch": "engineering",
+      "fingerprint": "62828a94e73b023658ac39de9cb621bd5037095d4406a02d71595baafd4fbea0",
+      "id": "chasnov-vector-l19-1b",
+      "locator": "Lecture 19 problem 1(b), printed p. 43",
+      "match_expressions": [
+        "Find the curl of the vector field. F = (y*z, x*z, x*y)"
+      ],
+      "question": [
+        "Find the curl of the vector field.",
+        "F = (y*z, x*z, x*y)"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-vector-2022",
+      "tier": "Standard",
+      "topic": "eng-vector-calculus",
+      "verification": "Exact Cartesian partial derivatives in all three components; independently reviewed vector/scalar answer."
+    },
+    {
+      "answer": [
+        "Laplacian: 0"
+      ],
+      "branch": "engineering",
+      "fingerprint": "93c2719a6001f79c09e949d37ca7397c0eafbc96a97bf8ed72e885b17d3abb5e",
+      "id": "chasnov-vector-l20-1",
+      "locator": "Lecture 20 problem 1, printed p. 45",
+      "match_expressions": [
+        "Find the scalar Laplacian. (x^2+y^2+z^2)^(-1/2) Exclude the origin."
+      ],
+      "question": [
+        "Find the scalar Laplacian.",
+        "(x^2+y^2+z^2)^(-1/2)",
+        "Exclude the origin."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-vector-2022",
+      "tier": "Challenge",
+      "topic": "eng-vector-calculus",
+      "verification": "Exact Cartesian partial derivatives in all three components; independently reviewed vector/scalar answer."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 0, 0, -1 ]",
+        "[ 0, -2, -4 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "5925bd1c3756974975e7e60b6525374245cff66cf785a54f9966424e984badf9",
+      "id": "chasnov-matrix-l2-1-bminus2a",
+      "locator": "Lecture 2 problem 1, B-2A subtask, printed p. 5",
+      "match_expressions": [
+        "Perform the indicated matrix operation. A = [ 2, -1, 1 ] [ 1, -1, 1 ] B = [ 4, -2, 1 ] [ 2, -4, -2 ] Compute B-2*A if defined."
+      ],
+      "question": [
+        "Perform the indicated matrix operation.",
+        "A =",
+        "[ 2, -1, 1 ]",
+        "[ 1, -1, 1 ]",
+        "B =",
+        "[ 4, -2, 1 ]",
+        "[ 2, -4, -2 ]",
+        "Compute B-2*A if defined."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Easy",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "Undefined: unequal matrix shapes."
+      ],
+      "branch": "engineering",
+      "fingerprint": "18f4a46b1e26cd75d12ed57e2c588d6c7bcca72790a81a13bac55e7e897b924f",
+      "id": "chasnov-matrix-l2-1-threec-e",
+      "locator": "Lecture 2 problem 1, 3C-E subtask, printed p. 5",
+      "match_expressions": [
+        "Perform the indicated matrix operation. A = [ 1, 2 ] [ 2, 1 ] B = [ 1 ] [ 2 ] Compute 3*A-B if defined. A and B shown here are the original C and E, respectively."
+      ],
+      "question": [
+        "Perform the indicated matrix operation.",
+        "A =",
+        "[ 1, 2 ]",
+        "[ 2, 1 ]",
+        "B =",
+        "[ 1 ]",
+        "[ 2 ]",
+        "Compute 3*A-B if defined.",
+        "A and B shown here are the original C and E, respectively."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Easy",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "Undefined: incompatible inner dimensions."
+      ],
+      "branch": "engineering",
+      "fingerprint": "d44e1c3cc2e41cb34866e042981d66e10689402f38df3bb77fdbe785bea29dd7",
+      "id": "chasnov-matrix-l2-1-ac",
+      "locator": "Lecture 2 problem 1, AC subtask, printed p. 5",
+      "match_expressions": [
+        "Perform the indicated matrix operation. A = [ 2, -1, 1 ] [ 1, -1, 1 ] B = [ 1, 2 ] [ 2, 1 ] Compute A*B if defined. B shown here is the original C."
+      ],
+      "question": [
+        "Perform the indicated matrix operation.",
+        "A =",
+        "[ 2, -1, 1 ]",
+        "[ 1, -1, 1 ]",
+        "B =",
+        "[ 1, 2 ]",
+        "[ 2, 1 ]",
+        "Compute A*B if defined.",
+        "B shown here is the original C."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Easy",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 11, 10 ]",
+        "[ 10, 11 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "03a3f5c9c10664f72de41f5c6443d8d0e0ec05fe295dcb388cd339cc09c12fd7",
+      "id": "chasnov-matrix-l2-1-cd",
+      "locator": "Lecture 2 problem 1, CD subtask, printed p. 5",
+      "match_expressions": [
+        "Perform the indicated matrix operation. A = [ 1, 2 ] [ 2, 1 ] B = [ 3, 4 ] [ 4, 3 ] Compute A*B if defined. A and B shown here are the original C and D."
+      ],
+      "question": [
+        "Perform the indicated matrix operation.",
+        "A =",
+        "[ 1, 2 ]",
+        "[ 2, 1 ]",
+        "B =",
+        "[ 3, 4 ]",
+        "[ 4, 3 ]",
+        "Compute A*B if defined.",
+        "A and B shown here are the original C and D."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Standard",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 8, -10, -3 ]",
+        "[ 10, -8, 0 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "5965d0fedf0830aff17a933008adb0ad3ace5ff59d2ea5ab6a46a39ea8159ddc",
+      "id": "chasnov-matrix-l2-1-cb",
+      "locator": "Lecture 2 problem 1, CB subtask, printed p. 5",
+      "match_expressions": [
+        "Perform the indicated matrix operation. A = [ 1, 2 ] [ 2, 1 ] B = [ 4, -2, 1 ] [ 2, -4, -2 ] Compute A*B if defined. A shown here is the original C."
+      ],
+      "question": [
+        "Perform the indicated matrix operation.",
+        "A =",
+        "[ 1, 2 ]",
+        "[ 2, 1 ]",
+        "B =",
+        "[ 4, -2, 1 ]",
+        "[ 2, -4, -2 ]",
+        "Compute A*B if defined.",
+        "A shown here is the original C."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Standard",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2, 3, 4 ]",
+        "[ 2, 6, 12 ]",
+        "[ 2, 9, 16 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "f157d76eb3fb7d042a98524d8e473058776c80ca44f89105d282c803204774c6",
+      "id": "chasnov-matrix-l2-3-ad",
+      "locator": "Lecture 2 problem 3, AD subtask, printed p. 5",
+      "match_expressions": [
+        "Perform the indicated matrix operation. A = [ 1, 1, 1 ] [ 1, 2, 3 ] [ 1, 3, 4 ] B = [ 2, 0, 0 ] [ 0, 3, 0 ] [ 0, 0, 4 ] Compute A*B if defined. B shown here is the original diagonal D."
+      ],
+      "question": [
+        "Perform the indicated matrix operation.",
+        "A =",
+        "[ 1, 1, 1 ]",
+        "[ 1, 2, 3 ]",
+        "[ 1, 3, 4 ]",
+        "B =",
+        "[ 2, 0, 0 ]",
+        "[ 0, 3, 0 ]",
+        "[ 0, 0, 4 ]",
+        "Compute A*B if defined.",
+        "B shown here is the original diagonal D."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Standard",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "Result:",
+        "[ 2, 2, 2 ]",
+        "[ 3, 6, 9 ]",
+        "[ 4, 12, 16 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "c4adc5325ad78f0e9e5df323a4be0a3d05fc581a086e694709ae99ef1ea400d9",
+      "id": "chasnov-matrix-l2-3-da",
+      "locator": "Lecture 2 problem 3, DA subtask, printed p. 5",
+      "match_expressions": [
+        "Perform the indicated matrix operation. A = [ 1, 1, 1 ] [ 1, 2, 3 ] [ 1, 3, 4 ] B = [ 2, 0, 0 ] [ 0, 3, 0 ] [ 0, 0, 4 ] Compute B*A if defined. B shown here is the original diagonal D."
+      ],
+      "question": [
+        "Perform the indicated matrix operation.",
+        "A =",
+        "[ 1, 1, 1 ]",
+        "[ 1, 2, 3 ]",
+        "[ 1, 3, 4 ]",
+        "B =",
+        "[ 2, 0, 0 ]",
+        "[ 0, 3, 0 ]",
+        "[ 0, 0, 4 ]",
+        "Compute B*A if defined.",
+        "B shown here is the original diagonal D."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Standard",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "Inverse:",
+        "[ 5, -6 ]",
+        "[ -4, 5 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "38afd9d1a28dda44b199b9a09c0716d36cb07da3f0d14e37a1ad13d524c28788",
+      "id": "chasnov-matrix-l6-1a",
+      "locator": "Lecture 6 problem 1, first matrix, printed p. 14",
+      "match_expressions": [
+        "Find the inverse. [ 5, 6 ] [ 4, 5 ]"
+      ],
+      "question": [
+        "Find the inverse.",
+        "[ 5, 6 ]",
+        "[ 4, 5 ]"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Easy",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "Inverse:",
+        "[ 1/2, -2/3 ]",
+        "[ -1/2, 1 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "71fdaf19878b9cbd32b6a0fdcc6f7cc91e08574d426f9e76963189342e5bd2fa",
+      "id": "chasnov-matrix-l6-1b",
+      "locator": "Lecture 6 problem 1, second matrix, printed p. 14",
+      "match_expressions": [
+        "Find the inverse. [ 6, 4 ] [ 3, 3 ]"
+      ],
+      "question": [
+        "Find the inverse.",
+        "[ 6, 4 ]",
+        "[ 3, 3 ]"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Standard",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "Inverse:",
+        "[ 2/3, 4/3, 1/2 ]",
+        "[ 1, 2, 1/2 ]",
+        "[ -3, -5, -1 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "76200e90d3528e5756d6631340bbfebf40c026bbb5829329f01a2057eb755ef0",
+      "id": "chasnov-matrix-l12-1",
+      "locator": "Lecture 12 problem 1, printed p. 31",
+      "match_expressions": [
+        "Find the inverse. [ 3, -7, -2 ] [ -3, 5, 1 ] [ 6, -4, 0 ]"
+      ],
+      "question": [
+        "Find the inverse.",
+        "[ 3, -7, -2 ]",
+        "[ -3, 5, 1 ]",
+        "[ 6, -4, 0 ]"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Challenge",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "L:",
+        "[ 1, 0, 0 ]",
+        "[ -1, 1, 0 ]",
+        "[ 2, -5, 1 ]",
+        "U:",
+        "[ 3, -7, -2 ]",
+        "[ 0, -2, -1 ]",
+        "[ 0, 0, -1 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "844ce647de9702a052e0da164f7e2e80c6fa5a91b184246050120a7c4e985238",
+      "id": "chasnov-matrix-l14-1",
+      "locator": "Lecture 14 problem 1, printed p. 37",
+      "match_expressions": [
+        "Find a unit-lower/upper LU factorization without pivoting. [ 3, -7, -2 ] [ -3, 5, 1 ] [ 6, -4, 0 ]"
+      ],
+      "question": [
+        "Find a unit-lower/upper LU factorization without pivoting.",
+        "[ 3, -7, -2 ]",
+        "[ -3, 5, 1 ]",
+        "[ 6, -4, 0 ]"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Challenge",
+      "topic": "eng-matrix-operations",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "lambda = -5; eigenvector (1,-1)",
+        "lambda = 9; eigenvector (1,1)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "92acce4f8de6cac5792065a1418e7fcb97ffb31aa7a6cb620d43e2cd98ab8d45",
+      "id": "chasnov-matrix-l33-1",
+      "locator": "Lecture 33 problem 1, printed p. 91",
+      "match_expressions": [
+        "Find the eigenvalues and a nonzero eigenvector for each. [ 2, 7 ] [ 7, 2 ]"
+      ],
+      "question": [
+        "Find the eigenvalues and a nonzero eigenvector for each.",
+        "[ 2, 7 ]",
+        "[ 7, 2 ]"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Standard",
+      "topic": "eng-eigen",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "lambda = 2-(2)^(1/2); eigenvector (1,-(2)^(1/2),1)",
+        "lambda = 2; eigenvector (1,0,-1)",
+        "lambda = 2+(2)^(1/2); eigenvector (1,(2)^(1/2),1)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d438898d83dd739f813c3771277f715879b280f6acab97aa9568f33de35c368e",
+      "id": "chasnov-matrix-l33-2",
+      "locator": "Lecture 33 problem 2, printed p. 91",
+      "match_expressions": [
+        "Find the eigenvalues and a nonzero eigenvector for each. [ 2, 1, 0 ] [ 1, 2, 1 ] [ 0, 1, 2 ]"
+      ],
+      "question": [
+        "Find the eigenvalues and a nonzero eigenvector for each.",
+        "[ 2, 1, 0 ]",
+        "[ 1, 2, 1 ]",
+        "[ 0, 1, 2 ]"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Challenge",
+      "topic": "eng-eigen",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "lambda = 1-i",
+        "lambda = 1+i"
+      ],
+      "branch": "engineering",
+      "fingerprint": "4c45c1db8cad909597570f2a4568bbfce818f363bc308bd2d45a5426c4b0ac2b",
+      "id": "chasnov-matrix-l34-1",
+      "locator": "Lecture 34 problem 1, printed p. 93",
+      "match_expressions": [
+        "Find the eigenvalues. [ 1, 1 ] [ -1, 1 ]"
+      ],
+      "question": [
+        "Find the eigenvalues.",
+        "[ 1, 1 ]",
+        "[ -1, 1 ]"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Standard",
+      "topic": "eng-eigen",
+      "verification": "Exact matrix arithmetic, inverse both identities, LU factor residual, characteristic polynomial and nonzero eigenvector residual as applicable."
+    },
+    {
+      "answer": [
+        "Iterates: 3/2, 7/4, 13/8",
+        "Final exact iterate: 13/8"
+      ],
+      "branch": "engineering",
+      "fingerprint": "aa291ac8ff40943532bbc3ed2553e712e64b5915ddf7c7c3907b8eb8a99b2726",
+      "id": "chasnov-numerical-l13-1",
+      "locator": "Lecture 13 problem 1, printed p. 32",
+      "match_expressions": [
+        "Apply the bisection method to estimate the positive solution. x^2-3 = 0 x0 = 1, x1 = 2; compute x4. Use unrounded intermediate iterates; estimate the positive square root of 3."
+      ],
+      "question": [
+        "Apply the bisection method to estimate the positive solution.",
+        "x^2-3 = 0",
+        "x0 = 1, x1 = 2; compute x4.",
+        "Use unrounded intermediate iterates; estimate the positive square root of 3."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-numerical-2022",
+      "tier": "Easy",
+      "topic": "eng-root-finding",
+      "verification": "Exact rational recurrence with denominator/bracketing guards; compared with separately reviewed iterate."
+    },
+    {
+      "answer": [
+        "Iterates: 2, 7/4, 97/56",
+        "Final exact iterate: 97/56"
+      ],
+      "branch": "engineering",
+      "fingerprint": "770b6626b885898ad8497df69775bd152224c4113aec5a8d31b566d4fa027c81",
+      "id": "chasnov-numerical-l14-1",
+      "locator": "Lecture 14 problem 1, printed p. 34",
+      "match_expressions": [
+        "Apply the newton method to estimate the positive solution. x^2-3 = 0 x0 = 1; compute x3. Use unrounded intermediate iterates; estimate the positive square root of 3."
+      ],
+      "question": [
+        "Apply the newton method to estimate the positive solution.",
+        "x^2-3 = 0",
+        "x0 = 1; compute x3.",
+        "Use unrounded intermediate iterates; estimate the positive square root of 3."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-numerical-2022",
+      "tier": "Standard",
+      "topic": "eng-root-finding",
+      "verification": "Exact rational recurrence with denominator/bracketing guards; compared with separately reviewed iterate."
+    },
+    {
+      "answer": [
+        "Iterates: 5/3, 19/11, 97/56",
+        "Final exact iterate: 1067/616"
+      ],
+      "branch": "engineering",
+      "fingerprint": "5148509f96560bc54d0b463f153b5b2ecd376d620abf5005e38dffb3d7d250ea",
+      "id": "chasnov-numerical-l15-1",
+      "locator": "Lecture 15 problem 1, printed p. 36",
+      "match_expressions": [
+        "Apply the secant method to estimate the positive solution. x^2-3 = 0 x0 = 1, x1 = 2; compute x4. Use unrounded intermediate iterates; estimate the positive square root of 3."
+      ],
+      "question": [
+        "Apply the secant method to estimate the positive solution.",
+        "x^2-3 = 0",
+        "x0 = 1, x1 = 2; compute x4.",
+        "Use unrounded intermediate iterates; estimate the positive square root of 3."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-numerical-2022",
+      "tier": "Challenge",
+      "topic": "eng-root-finding",
+      "verification": "Exact rational recurrence with denominator/bracketing guards; compared with separately reviewed iterate."
+    },
+    {
+      "answer": [
+        "Polynomial: -x^2/2+3*x/2",
+        "Values: 5/8, 9/8"
+      ],
+      "branch": "engineering",
+      "fingerprint": "0461f1ecdfa650a38315d0edd6929a0678e1d4e97c9c2700a431c297eff745fd",
+      "id": "chasnov-numerical-l43-1a",
+      "locator": "Lecture 43 problem 1(a), printed p. 96",
+      "match_expressions": [
+        "Find the quadratic interpolant through (0,0), (1,1), (2,1). Evaluate at x = 1/2 and 3/2."
+      ],
+      "question": [
+        "Find the quadratic interpolant through (0,0), (1,1), (2,1).",
+        "Evaluate at x = 1/2 and 3/2."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-numerical-2022",
+      "tier": "Standard",
+      "topic": "eng-interpolation",
+      "verification": "Exact interpolation residual at every node and both requested evaluation points; quadratic cross-checked with independent interpolation."
+    },
+    {
+      "answer": [
+        "On [0,1]: x",
+        "On [1,2]: 1",
+        "Values: 1/2, 1"
+      ],
+      "branch": "engineering",
+      "fingerprint": "4a439fa03d14870f7f649e580fced922cc3322883d35d71427417a19556b4b9c",
+      "id": "chasnov-numerical-l43-1b",
+      "locator": "Lecture 43 problem 1(b), printed p. 96",
+      "match_expressions": [
+        "Find the two piecewise-linear interpolants through (0,0), (1,1), (2,1). Evaluate at x = 1/2 and 3/2."
+      ],
+      "question": [
+        "Find the two piecewise-linear interpolants through (0,0), (1,1), (2,1).",
+        "Evaluate at x = 1/2 and 3/2."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-numerical-2022",
+      "tier": "Easy",
+      "topic": "eng-interpolation",
+      "verification": "Exact interpolation residual at every node and both requested evaluation points; quadratic cross-checked with independent interpolation."
+    },
+    {
+      "answer": [
+        "Nodes: -(3/5)^(1/2),0,(3/5)^(1/2)",
+        "Weights: 5/9,8/9,5/9"
+      ],
+      "branch": "engineering",
+      "fingerprint": "4f8c6f08156c7a5f8a5bc05489fa8541dd3669c5f021cfdc4bf2c61c7a6de1b1",
+      "id": "chasnov-numerical-l40-1",
+      "locator": "Lecture 40 problem 1, printed p. 90",
+      "match_expressions": [
+        "Compute the nodes and weights for three-point Gauss-Legendre quadrature on [-1,1]. Use symmetry."
+      ],
+      "question": [
+        "Compute the nodes and weights for three-point Gauss-Legendre quadrature on [-1,1].",
+        "Use symmetry."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-numerical-2022",
+      "tier": "Challenge",
+      "topic": "eng-interpolation",
+      "verification": "Independent Legendre roots and exact moments through degree five."
     }
   ],
-  "review_sha256": "684388d84bbd44f13982dbc08b1de2e0f16be06cb7e63924bbc63413afa4e269",
+  "review_sha256": "1a62c4dff6030f34ca2a236cd1540a04d57c757d57160bab100fbe3cdf7c5b30",
   "schema": 1,
   "sources": [
     {
@@ -6635,6 +7755,50 @@
       "source_url": "https://www.gutenberg.org/files/29785/29785-pdf.pdf",
       "title": "First Course in the Theory of Equations",
       "year": 1922
+    },
+    {
+      "author": "Jeffrey Robert Chasnov",
+      "edition": "HKUST author lecture notes (2019-2022)",
+      "id": "chasnov-ode-2022",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/",
+      "rights_url": "https://creativecommons.org/licenses/by/3.0/hk/",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/differential-equations-for-engineers.pdf",
+      "title": "Differential Equations for Engineers",
+      "year": 2022
+    },
+    {
+      "author": "Jeffrey Robert Chasnov",
+      "edition": "HKUST author lecture notes (2020-2022)",
+      "id": "chasnov-numerical-2022",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/",
+      "rights_url": "https://creativecommons.org/licenses/by/3.0/hk/",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/numerical-methods-for-engineers.pdf",
+      "title": "Numerical Methods for Engineers",
+      "year": 2022
+    },
+    {
+      "author": "Jeffrey Robert Chasnov",
+      "edition": "HKUST author lecture notes (2018-2022)",
+      "id": "chasnov-matrix-2022",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/",
+      "rights_url": "https://creativecommons.org/licenses/by/3.0/hk/",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/matrix-algebra-for-engineers.pdf",
+      "title": "Matrix Algebra for Engineers",
+      "year": 2022
+    },
+    {
+      "author": "Jeffrey Robert Chasnov",
+      "edition": "HKUST author lecture notes (2019-2022)",
+      "id": "chasnov-vector-2022",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/",
+      "rights_url": "https://creativecommons.org/licenses/by/3.0/hk/",
+      "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
+      "title": "Vector Calculus for Engineers",
+      "year": 2022
     }
   ],
   "topics": [
@@ -6895,6 +8059,72 @@
       "description": "Exact determinant-based solutions and all equation residuals",
       "id": "linear-systems-three",
       "title": "Three-variable linear systems by Cramer rule"
+    },
+    {
+      "branch": "engineering",
+      "description": "Separable and linear ordinary differential equations with exact initial conditions.",
+      "id": "eng-first-order",
+      "title": "First-order differential equations"
+    },
+    {
+      "branch": "engineering",
+      "description": "Characteristic roots including repeated and complex pairs.",
+      "id": "eng-characteristic",
+      "title": "Characteristic equations"
+    },
+    {
+      "branch": "engineering",
+      "description": "Linear constant-coefficient initial-value and particular-solution problems.",
+      "id": "eng-second-order",
+      "title": "Second-order differential equations"
+    },
+    {
+      "branch": "engineering",
+      "description": "Forward and inverse transforms with exact mathematical verification.",
+      "id": "eng-laplace",
+      "title": "Laplace transforms"
+    },
+    {
+      "branch": "engineering",
+      "description": "Trigonometric Fourier coefficients and piecewise periodic functions.",
+      "id": "eng-fourier",
+      "title": "Fourier series"
+    },
+    {
+      "branch": "engineering",
+      "description": "Time factors of separated diffusion equation modes.",
+      "id": "eng-pde",
+      "title": "PDE and diffusion modes"
+    },
+    {
+      "branch": "engineering",
+      "description": "Cartesian gradient, divergence, curl and scalar Laplacian.",
+      "id": "eng-vector-calculus",
+      "title": "Vector differential operators"
+    },
+    {
+      "branch": "engineering",
+      "description": "Exact matrix arithmetic, inverse, triangular factorization.",
+      "id": "eng-matrix-operations",
+      "title": "Matrix operations and inverses"
+    },
+    {
+      "branch": "engineering",
+      "description": "Characteristic polynomial, complex roots and exact eigenvector checks.",
+      "id": "eng-eigen",
+      "title": "Eigenvalues and eigenvectors"
+    },
+    {
+      "branch": "engineering",
+      "description": "Bisection, Newton and secant method exact iterations.",
+      "id": "eng-root-finding",
+      "title": "Numerical root finding"
+    },
+    {
+      "branch": "engineering",
+      "description": "Exact interpolation and Gaussian quadrature identities.",
+      "id": "eng-interpolation",
+      "title": "Interpolation and quadrature"
     }
   ]
 }
