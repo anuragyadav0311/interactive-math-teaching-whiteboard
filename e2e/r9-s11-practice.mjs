@@ -116,8 +116,12 @@ try{
   const corpusBrowse=dlg(p).locator('.practice-library');await corpusBrowse.locator('summary').click()
   await corpusBrowse.getByLabel('Search maths topics').fill('quadratic')
   const section=corpusBrowse.getByRole('region',{name:'Reviewed source sections'})
-  await section.getByText('Quadratic roots and discriminants',{exact:true}).waitFor()
-  check('reviewed textbook corpus has exact historical edition, short rule and rights evidence visible before selection',await section.getByText(/Original 1922 edition/).count()===1&&await section.getByText(/Public domain in the USA/).count()===1&&await section.getByRole('link',{name:'Rights evidence'}).getAttribute('href')==='https://www.gutenberg.org/ebooks/29785')
+  // The expanded catalogue also has Love's quadratic surface section. The
+  // provenance assertion must identify the exact Dickson record, not assume
+  // there is only one public-domain source in the whole search result.
+  const dickson=section.locator('article.practice-reference-record').filter({has:p.getByText('Quadratic roots and discriminants',{exact:true})})
+  await dickson.waitFor()
+  check('reviewed textbook corpus has exact historical edition, short rule and rights evidence visible before selection',await dickson.count()===1&&await dickson.getByText(/Original 1922 edition/).count()===1&&await dickson.getByText(/Public domain in the USA/).count()===1&&await dickson.getByText('(2ax+b)^2 = Δ; Δ = b^2-4ac',{exact:true}).count()===1&&await dickson.getByRole('link',{name:'Rights evidence'}).getAttribute('href')==='https://www.gutenberg.org/ebooks/29785')
   await btn(section,'Use Quadratic roots and discriminants — Challenge').click()
   const selected=dlg(p).getByRole('region',{name:'Selected textbook section'});await selected.waitFor()
   check('source selection is explicit and still requires confirmation',await btn(dlg(p),'Generate private questions').isDisabled()&&await dlg(p).getByLabel('Difficulty').inputValue()==='Challenge'&&await dlg(p).getByRole('checkbox',{name:'Quadratic equations',exact:true}).isChecked())

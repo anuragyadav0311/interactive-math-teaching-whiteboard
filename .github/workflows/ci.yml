@@ -232,6 +232,13 @@ jobs:
           node e2e/r8-class-teaching.mjs
           R8_OBJECTS_ONLY=1 node e2e/r8-class-teaching.mjs
 
+      - name: Verify direct question bank, teacher-only retrieval and default-off fallback
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          node e2e/r9-question-bank.mjs
+          node e2e/r9-question-bank.mjs --off
+
       - name: Install the lockfile-selected managed WebKit
         working-directory: frontend
         env:
