@@ -400,6 +400,26 @@
           "skill": "Find rational real eigenvalues and eigenspace dimensions or prove no real eigenvalues exist"
         }
       }
+    },
+    {
+      "id": "conditional-and-bayes-probability",
+      "branch": "statistics",
+      "title": "Conditional probability and Bayes’ rule",
+      "family": "partition-probability",
+      "tiers": {
+        "Easy": {
+          "section_id": "laplace-1902-conditional-probability",
+          "skill": "Calculate the joint probability of a group and a mark"
+        },
+        "Standard": {
+          "section_id": "laplace-1902-conditional-probability",
+          "skill": "Find the probability of a mark over all possible groups"
+        },
+        "Challenge": {
+          "section_id": "laplace-1902-conditional-probability",
+          "skill": "Update the probability of a group after observing a mark"
+        }
+      }
     }
   ]
 }

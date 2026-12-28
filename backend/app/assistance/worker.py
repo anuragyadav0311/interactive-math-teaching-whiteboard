@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_partition":
+            if set(payload)!={"action","partition"}:return 2
+            from app.assistance.partition_probability import parse_partition,solve_partition,PartitionError
+            try:
+                result={"status":"checked","checked":solve_partition(parse_partition(payload["partition"]))}
+            except PartitionError:
+                result={"status":"unsupported","reason":"unsupported_partition_probability"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         if type(payload) is dict and payload.get("action")=="check_matrix_task":
             if set(payload)!={"action","matrix_task"}:return 2
             from app.assistance.matrix_basics import parse_matrix_task,solve_matrix_task,MatrixTaskError

@@ -516,6 +516,28 @@
       ],
       "recipe": "exact_two_by_two_matrices",
       "content_sha256": "e6415b07a228fac75ca10cccb6672fe2ab67658e503e47fa39feed99eb1147a2"
+    },
+    {
+      "id": "laplace-1902-conditional-probability",
+      "title": "A Philosophical Essay on Probabilities",
+      "author": "Pierre Simon de Laplace (1749–1827)",
+      "edition": "Truscott and Emory first English edition, John Wiley & Sons (1902)",
+      "section": "Chapter III, General Principles, pp. 11–19, Third through Seventh Principles",
+      "source_url": "https://www.gutenberg.org/files/58881/58881-h/58881-h.htm",
+      "rights_url": "https://www.gutenberg.org/ebooks/58881",
+      "rights": "Public domain in the USA; original historical edition",
+      "reviewed": "2026-12-28",
+      "excerpt": "the product of this probability by the possibility of the cause itself",
+      "rule": "For disjoint exhaustive groups use weights p(group)*p(marked given group); add for the total and normalize by a nonzero total for posterior probability",
+      "concept": "Joint, total and inverse probability over a bounded partition",
+      "family": "partition-probability",
+      "tiers": [
+        "Easy",
+        "Standard",
+        "Challenge"
+      ],
+      "recipe": "conditional_partition_probability",
+      "content_sha256": "7534fe1c8f4721cf407fd8416b18e67417f316fd5f77e0446099d608d34b252f"
     }
   ]
 }

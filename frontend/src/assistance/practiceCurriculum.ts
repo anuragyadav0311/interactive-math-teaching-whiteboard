@@ -399,8 +399,28 @@ export const curriculumTopics=[
         "skill": "Find rational real eigenvalues and eigenspace dimensions or prove no real eigenvalues exist"
       }
     }
+  },
+  {
+    "id": "conditional-and-bayes-probability",
+    "branch": "statistics",
+    "title": "Conditional probability and Bayes’ rule",
+    "family": "partition-probability",
+    "tiers": {
+      "Easy": {
+        "section_id": "laplace-1902-conditional-probability",
+        "skill": "Calculate the joint probability of a group and a mark"
+      },
+      "Standard": {
+        "section_id": "laplace-1902-conditional-probability",
+        "skill": "Find the probability of a mark over all possible groups"
+      },
+      "Challenge": {
+        "section_id": "laplace-1902-conditional-probability",
+        "skill": "Update the probability of a group after observing a mark"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="f3a82dde1ce13a80a3350d0728c98a853d4ad2c776662755b68db540641d5438"
+export const curriculumRevision="61c65522b472c43f5af4b2f8df1d4fde9eeb8120aa1860a3fe81e6da7a282c38"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

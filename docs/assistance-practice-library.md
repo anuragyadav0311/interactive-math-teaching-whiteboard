@@ -871,3 +871,32 @@ compiled Mac Chrome 22/22 including exact edited matrices, refusal of
 irrational real values, responsive inputs and both real PDFs. Curator
 30/30 with four matching pinned files. Current catalogue: 20 families,
 60 tier mappings, 24 historical sections.
+
+## Probability and statistics D: joint, total and inverse probabilities
+
+Choose **Probability & statistics → Conditional probability and Bayes’
+rule**. Easy multiplies within one ordered path of a two-box experiment.
+Standard adds the disjoint marked outcomes across two boxes. Challenge
+reverses the condition to ask which of three boxes a marked token came
+from. Choice probabilities are positive and sum to one. Zero/one
+likelihoods are valid: the joint or total can be zero, and a selected
+box can have zero posterior with positive overall evidence. Conditioning
+on impossible evidence is explicitly blocked. No distributions, statistical
+inference, personalized prediction or arbitrary user data are involved.
+
+The reviewed source is [Laplace, *A Philosophical Essay on Probabilities*,
+Truscott and Emory translation, first English edition (1902), chapter III,
+pp. 11–19](https://www.gutenberg.org/files/58881/58881-h/58881-h.htm)
+and the [Gutenberg record](https://www.gutenberg.org/ebooks/58881).
+Thirteen words are attributed; all exercises are original.
+
+The worker uses weighted rational branch probabilities. The API certifies
+the result by separately constructing integer counts in a uniform sample
+space and independently checking the stated denominator. The browser
+checks the receipt again using rational BigInt. Backend: 770/770 affected,
+with 240 generated exercises independently verified by explicit ticket
+enumeration and actual owner/replay/permission checks. Full frontend
+2,302/2,302 (130 files), TypeScript and scoped lint passed. Actual compiled
+Chrome 24/24, 390px controls at 44px, separate intended PDFs and no
+participant key leak; 30 checked offline originals and four exact mirrors.
+Current catalogue: 21 families, 63 tier mappings, 25 reviewed sections.
