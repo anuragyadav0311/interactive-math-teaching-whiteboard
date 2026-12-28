@@ -220,6 +220,26 @@
           "skill": "Signed rational arithmetic or geometric sequences and finite sums including zero and constant multiplier"
         }
       }
+    },
+    {
+      "id": "limits-and-continuity",
+      "branch": "calculus",
+      "title": "Limits and continuity",
+      "family": "finite-limits",
+      "tiers": {
+        "Easy": {
+          "section_id": "whitehead-1911-finite-limits",
+          "skill": "Exact polynomial substitution at a finite integer point"
+        },
+        "Standard": {
+          "section_id": "whitehead-1911-finite-limits",
+          "skill": "Cancel a verified linear factor and distinguish a hole from its finite limit"
+        },
+        "Challenge": {
+          "section_id": "whitehead-1911-finite-limits",
+          "skill": "Compare one-sided limits and the assigned value across a piecewise junction"
+        }
+      }
     }
   ]
 }

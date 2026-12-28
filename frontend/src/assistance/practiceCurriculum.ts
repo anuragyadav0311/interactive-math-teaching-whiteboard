@@ -219,8 +219,28 @@ export const curriculumTopics=[
         "skill": "Signed rational arithmetic or geometric sequences and finite sums including zero and constant multiplier"
       }
     }
+  },
+  {
+    "id": "limits-and-continuity",
+    "branch": "calculus",
+    "title": "Limits and continuity",
+    "family": "finite-limits",
+    "tiers": {
+      "Easy": {
+        "section_id": "whitehead-1911-finite-limits",
+        "skill": "Exact polynomial substitution at a finite integer point"
+      },
+      "Standard": {
+        "section_id": "whitehead-1911-finite-limits",
+        "skill": "Cancel a verified linear factor and distinguish a hole from its finite limit"
+      },
+      "Challenge": {
+        "section_id": "whitehead-1911-finite-limits",
+        "skill": "Compare one-sided limits and the assigned value across a piecewise junction"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="0468f2353242676b438988c84e7e88101dfad6c8cea5325287db9978c3d7c2b3"
+export const curriculumRevision="cea34143f20630b45a7b7dbc4ea52e44e00325eb98cb0d43556d5d2a66b315e5"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

@@ -298,8 +298,30 @@ export const practiceSections=[
     ],
     "recipe": "finite_sequences",
     "content_sha256": "7db87e17f6f6d63a892ee737bcb19e2732ed83d3e98e725ef78a92ed8fdad622"
+  },
+  {
+    "id": "whitehead-1911-finite-limits",
+    "title": "An Introduction to Mathematics",
+    "author": "Alfred North Whitehead (1861–1947)",
+    "edition": "Williams & Norgate / Henry Holt, original 1911 edition",
+    "section": "Chapter XV, The Differential Calculus, pp. 189–191",
+    "source_url": "https://www.gutenberg.org/files/41568/41568-pdf.pdf#page=194",
+    "rights_url": "https://www.gutenberg.org/ebooks/41568",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "that limit is equal to its value at a",
+    "rule": "lim polynomial=P(a); cancel a verified x-a factor away from a; continuity iff left=right=f(a)",
+    "concept": "Finite-point limits and continuity",
+    "family": "finite-limits",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "finite_point_limits",
+    "content_sha256": "9fc3511042addf0ca8fdc67451416e4a590f4ad697950d4e613f4302040f7df7"
   }
 ] as const
-export const practiceSectionRevision="6fb5d1a6ada6c8d0ac06fba09c563f53fa04d0fbb70448c20ceaf47d087714f1"
+export const practiceSectionRevision="c521c9c7c81138edbdcffe84c99190074aef66056df7fe06f98ad1c41c7a17f7"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

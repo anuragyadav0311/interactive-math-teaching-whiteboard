@@ -21,7 +21,9 @@ from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheo
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences')
+from app.assistance.finite_limits import LimitTask,parse_limit,limit_tier_suitable
+
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -41,6 +43,7 @@ class Candidate:
     number: NumberTask|None=None
     stats: StatsTask|None=None
     sequence: SequenceTask|None=None
+    limit: LimitTask|None=None
 
 
 def _n(value):
@@ -68,6 +71,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='finite-limits':return limit_candidate(r,tier,index)
     if family=='system':return system_candidate(r,tier,index)
     if family=='integral':return integral_candidate(r,tier,index)
     if family in ('counting','probability'):return finite_candidate(r,tier,index,family)
@@ -252,6 +256,28 @@ def number_candidate(r,tier,index,*,source=False):
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
 
 
+def limit_candidate(r,tier,index,*,source=False):
+    """Original exact limits; a separate worker must establish all answers."""
+    at=r.choice(tuple(range(-9,0))+tuple(range(1,10))) if source else r.randint(-9,9)
+    nz=lambda: r.choice((-8,-7,-5,-3,-2,2,3,5,7,8))
+    if tier=='Easy':
+        raw={'kind':'polynomial','at':str(at),'coefficients':list(map(str,(r.randint(-20,20),nz(),nz())))}
+    elif tier=='Standard':
+        q=(r.randint(-19,19),nz()) if index%2==0 else (r.randint(-19,19),nz(),nz())
+        p=tuple((q[i-1] if i>0 else 0)-(at*q[i] if i<len(q) else 0) for i in range(len(q)+1))
+        raw={'kind':'removable','at':str(at),'coefficients':list(map(str,p)),'denominator_scale':str(r.choice((-4,-3,-2,2,3,4)))}
+    else:
+        at=F(2*at+1,2)
+        left_slope,right_slope=F(nz(),3),F(nz(),5)
+        left_limit=F(r.randint(-20,20),3)
+        right_limit=left_limit+nz() if index%4==0 else left_limit
+        value=None if index%4==1 else left_limit+nz() if index%4==2 else left_limit
+        raw={'kind':'piecewise','at':str(at),'left':list(map(str,(left_limit-left_slope*at,left_slope))),
+             'right':list(map(str,(right_limit-right_slope*at,right_slope))),
+             'at_value':None if value is None else str(value)}
+    return Candidate('finite_limit',(),mode='limit',limit=parse_limit(raw))
+
+
 def sequence_candidate(r,tier,index,*,source=False):
     """Original finite tasks, no historical exercises or unknown rules."""
     n=r.randint(2,20) if tier!='Challenge' else r.randint(1,24)
@@ -355,6 +381,13 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='finite_limit':
+        if item.limit is None or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
+        task=parse_limit(item.limit.wire())
+        # Scaling numerator and denominator equally preserves the problem.
+        first=tuple(c/task.denominator_scale for c in task.left) if task.kind=='removable' else task.left
+        return (('finite_limit',task.kind,task.at,first,task.right,task.at_value),)
+    if item.limit is not None:raise FamilyError('unsupported_family')
     if item.operation=='finite_sequence':
         if item.sequence is None or item.stats is not None or item.number is not None or item.finite is not None or item.system is not None or item.integral is not None or item.expressions:raise FamilyError('unsupported_family')
         task=parse_sequence(item.sequence.wire())
@@ -413,6 +446,10 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='finite-limits':
+            if item.operation!='finite_limit' or item.mode!='limit' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence)) or not isinstance(item.limit,LimitTask):return False
+            return limit_tier_suitable(item.limit,tier)
+        if item.limit is not None:return False
         if family=='finite-sequences':
             if item.operation!='finite_sequence' or item.mode!='sequence' or item.expressions or item.parameter or item.parameter_base or item.system is not None or item.integral is not None or item.finite is not None or item.number is not None or item.stats is not None or not isinstance(item.sequence,SequenceTask):return False
             task=parse_sequence(item.sequence.wire())
@@ -501,6 +538,16 @@ def eligible(item,family,tier):
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='finite_limit' and item.limit:
+        t=item.limit
+        if t.kind=='piecewise':
+            value='undefined' if t.at_value is None else str(t.at_value)
+            definition=f'f(x)={_poly(t.left)} for x<{t.at}; f(x)={_poly(t.right)} for x>{t.at}; f({t.at})={value}.'
+        elif t.kind=='removable':
+            definition=f'f(x)=({_poly(t.left)})/(({t.denominator_scale})*({_poly((-t.at,1))})) for x≠{t.at}; f({t.at}) is undefined.'
+        else:
+            definition=f'f(x)={_poly(t.left)}.'
+        return definition+f' At x={t.at}, find the left and right limits, the two-sided limit if it exists, and decide continuity.'
     if item.operation=='finite_sequence' and item.sequence:
         t=item.sequence
         label='common difference' if t.kind=='arithmetic' else 'common multiplier'

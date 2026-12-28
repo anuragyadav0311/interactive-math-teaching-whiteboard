@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_limit":
+            if set(payload)!={"action","limit"}:return 2
+            from app.assistance.finite_limits import parse_limit,solve_limit,LimitError
+            try:
+                result={"status":"checked","checked":solve_limit(parse_limit(payload["limit"]))}
+            except LimitError:
+                result={"status":"unsupported","reason":"unsupported_finite_limit"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         if type(payload) is dict and payload.get("action")=="check_sequence":
             if set(payload)!={"action","sequence"}:return 2
             from app.assistance.finite_sequences import parse_sequence,solve_sequence,SequenceError

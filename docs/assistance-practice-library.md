@@ -538,3 +538,54 @@ unchanged (14 sections, 11 exact families/33 tiers). Actual reviewed existing
 source proof sampling and 24 targeted +70 selected regression tests
 passed; broader curriculum and real provider/recognizer acceptance remain
 separate.
+
+## Calculus A1: finite-point limits and continuity
+
+The branch/topic/difficulty workflow now includes **Limits and continuity**.
+This is 12 verified families, 36 tier mappings and 15 exact reviewed source
+sections; it is not a claim of arbitrary limits or a complete calculus
+curriculum.
+
+- Easy: polynomial substitution at a finite integer point; evaluate both
+  one-sided limits and test the function value.
+- Standard: expanded quadratic/cubic numerator divisible by a nonzero
+  multiple of x−a. The original rational function stays undefined at the
+  puncture even if the exact limit is finite or zero.
+- Challenge: two polynomial branches at a finite rational junction and a
+  separate assigned or absent junction value. Construct and distinguish
+  jump, removable hole, mismatched assigned value and continuous cases.
+
+[Whitehead, An Introduction to Mathematics](https://www.gutenberg.org/files/41568/41568-pdf.pdf#page=194),
+Alfred North Whitehead (1861–1947), Williams & Norgate / Henry Holt (1911),
+Chapter XV, pp. 189–191. The [Gutenberg catalogue](https://www.gutenberg.org/ebooks/41568)
+identifies this original work as public domain in the USA. The catalogue and
+chapter are the source evidence, with a nine-word concept excerpt only; no
+book files, problems, answers or layouts are imported. The linear factor
+and piecewise examples are first-party, parameterized and independently
+checked. Modern OpenStax texts remain reference-only (see their current
+publisher permissions above).
+
+The isolated worker checks the finite structured inputs and evaluates with
+Horner arithmetic and synthetic division. The API recomputes independently
+via exact shifted polynomial coefficients and refuses mismatched receipts;
+the browser further checks every field and exact rational value before
+display. The student worksheet receives only structured questions, while
+the local private teacher export contains source and checked answers. Editing
+replaces the current key only after another independent check. Existing
+teacher recognition and classroom privacy boundaries are unchanged.
+
+Unsupported: arbitrary expressions, limits at infinity, transcendental
+and pole behaviour, general limit proofs, infinite series, and
+multivariable limits. Current finite-series and polynomial-integral
+contracts stay unchanged. No provider or API credential is needed.
+
+Verification: affected backend suite 453/453, including 300 exact
+generated answers compared against SymPy, real owner-only worker edits,
+forged-receipt refusal and corpus/curator regressions. One initial curator
+test hardcoded the previous catalogue size (14 existing plus two synthetic
+rows); the final test checks 15 plus two without loosening policy.
+TypeScript and focused lint clean; six web suites 28/28. Compiled Chrome
+20/20 with separate teacher and student rooms, no external requests or JS
+errors, actual three-tier generation, safe mobile editing (376 px
+client/scroll widths, controls ≥44 px), and separate real PDFs. No push or
+deployment from this tranche.

@@ -18,7 +18,7 @@ MANIFEST=ROOT/'backend/app/assistance/practice_curriculum.json'
 
 def test_exact_pinned_index_complete_and_frontend_mirror():
     raw=MANIFEST.read_bytes();rows=json.loads(raw)['topics'];index=load_index()
-    assert sha256(raw).hexdigest()==REVISION and len(index)==33
+    assert sha256(raw).hexdigest()==REVISION and len(index)==36
     assert {(v.family,v.tier) for v in index.values()}=={(f,t) for f in FAMILIES for t in TIERS}
     assert load_index() is index
     ts='// Generated from backend/app/assistance/practice_curriculum.json; verify in backend corpus tests.\nexport const curriculumTopics='+json.dumps(rows,ensure_ascii=False,indent=2)+' as const\nexport const curriculumRevision='+json.dumps(REVISION)+'\nexport type CurriculumTopic=typeof curriculumTopics[number]\nexport const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)\n'
@@ -48,6 +48,7 @@ def test_every_indexed_selection_resolves_real_source_and_unique_original_candid
     ('derivatives','Challenge',10,'derivative','thompson-1914-chain'),
     ('linear-systems','Challenge',5,'system','wentworth-1904-systems'),
     ('polynomial-integrals','Standard',10,'integral','demorgan-1899-polynomial-integrals'),
+    ('limits-and-continuity','Challenge',10,'finite-limits','whitehead-1911-finite-limits'),
 ])
 def test_actual_topic_only_generation_receipt_and_unchanged_advanced_authority(client,classroom,monkeypatch,topic,tier,count,family,source):
     owner,room,writer,viewer,outsider,*_=classroom

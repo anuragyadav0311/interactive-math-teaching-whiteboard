@@ -16,18 +16,19 @@ from types import MappingProxyType
 from math import isqrt
 from fractions import Fraction as F
 
-from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate, sequence_candidate
+from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate, sequence_candidate, limit_candidate
 
 # Pin the entire reviewed manifest, not just user-asserted license fields.
-REVISION = "6fb5d1a6ada6c8d0ac06fba09c563f53fa04d0fbb70448c20ceaf47d087714f1"
-MAX_CORPUS_BYTES = 14 * 1024
-MAX_SECTIONS = 14
+REVISION = "c521c9c7c81138edbdcffe84c99190074aef66056df7fe06f98ad1c41c7a17f7"
+MAX_CORPUS_BYTES = 16 * 1024
+MAX_SECTIONS = 15
 FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
 # One exact additional historical primary scan and independent open catalogue
 # entry; no broad non-Gutenberg domain allowance or runtime fetching.
 EXTERNAL_SOURCE = ('yule-1911-descriptive-statistics', 'https://books.google.com/books?id=hwwYAAAAMAAJ',
                    'https://ndl.iitkgp.ac.in/ch_document/internet_archive/ia_books/anintroductiont01yulegoog')
 RECIPES = {
+    'finite_point_limits': ('finite-limits', ('Easy','Standard','Challenge'), 'lim polynomial=P(a); cancel a verified x-a factor away from a; continuity iff left=right=f(a)'),
     'finite_sequences': ('finite-sequences', ('Easy','Standard','Challenge'), 'AP: t_n=a+(n-1)d; S_n=n(a+t_n)/2; GP: t_1=a; t_n=a*q^(n-1) for n>1; S_n=a(1-q^n)/(1-q) for q!=1; S_n=n*a for q=1'),
     'descriptive_statistics': ('descriptive-statistics', ('Easy','Standard','Challenge'), 'mean=sum(x)/n; median=middle order statistic(s); range=max(x)-min(x); variance=sum((x-mean)^2)/n or /(n-1) for stated sample'),
     'number_theory': ('number-theory', ('Easy','Standard','Challenge'), 'gcd(a,b)=gcd(b,a mod b); gcd(a,b)*lcm(a,b)=a*b; x=q*m+r, 0<=r<m; r[k+1]=(r[k]*a) mod m'),
@@ -183,6 +184,8 @@ def _candidate_for_recipe(section, tier, seed, index, revision, attempt):
         return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
     if section.recipe in ('finite_counting','finite_probability'):
         return finite_candidate(r,tier,index,section.family,source=True)
+    if section.recipe == 'finite_point_limits':
+        return limit_candidate(r,tier,index,source=True)
     if section.recipe == 'finite_sequences':
         return sequence_candidate(r,tier,index,source=True)
     if section.recipe == 'descriptive_statistics':

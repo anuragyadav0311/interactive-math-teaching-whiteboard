@@ -50,7 +50,7 @@ def test_actual_current_source_recheck_no_activation():
     assert report["checked_questions"] == 10
     assert report["candidate"]["sections_sha256"] == corpus.REVISION
     assert report["candidate"]["curriculum_sha256"] == curriculum.REVISION
-    assert report["eligible_topic_tiers"] == 33
+    assert report["eligible_topic_tiers"] == 36
     assert files["practice_sections.review.json"] == (ROOT/"backend/app/assistance/practice_sections.json").read_bytes()
     assert files["practice_curriculum.review.json"] == (ROOT/"backend/app/assistance/practice_curriculum.json").read_bytes()
     assert files["practiceSections.review.ts"] == (ROOT/"frontend/src/assistance/practiceSections.ts").read_bytes()
@@ -68,7 +68,7 @@ def test_synthetic_intake_deterministic_all_eligible_index_runtime_stays_pinned(
     approval_rows["approvals"]=[dict(reversed(tuple(r.items()))) for r in approval_rows["approvals"]]
     again,_=curator.prepare_bundle(plan([b_rev,a_rev],list(reversed(p["select"]))),approval_rows)
     assert files==again and report["checked_questions"]==60
-    assert report["candidate"]["section_count"]==16 and report["candidate"]["required_runtime_section_cap"]==16
+    assert report["candidate"]["section_count"]==17 and report["candidate"]["required_runtime_section_cap"]==17
     assert report["candidate"]["sections_sha256"]!=corpus.REVISION and report["candidate"]["curriculum_sha256"]!=curriculum.REVISION
     candidates=json.loads(files["eligible_sources.review.json"])["mappings"]
     easy=next(r for r in candidates if r["topic_id"]=="finite-sequences" and r["tier"]=="Easy")
@@ -77,7 +77,7 @@ def test_synthetic_intake_deterministic_all_eligible_index_runtime_stays_pinned(
     with pytest.raises(ValueError,match="Unreviewed"):curriculum.validate_index(files["practice_curriculum.review.json"])
     with pytest.raises(ValueError):corpus.select_section(a["id"],["finite-sequences"],"Easy")
     assert curriculum.select_curriculum("finite-sequences",["finite-sequences"],"Easy").section.id=="wentworth-1904-finite-sequences"
-    assert len(corpus.load_sections())==14
+    assert len(corpus.load_sections())==15
     # A corrupted report or arbitrary output name cannot create a bundle.
     bad=deepcopy(files);bad["practiceSections.review.ts"]+=b"\n"
     with pytest.raises(curator.ReviewError,match="digest"):curator.write_review_bundle(tmp_path/"bad-digest",bad)
@@ -155,7 +155,7 @@ def test_bounded_inputs_stale_review_and_output_symlink_refusal(tmp_path):
 def test_inventory_exposes_exact_approved_recipe_contract_and_no_write(capsys):
     assert curator.main(["inventory"])==0
     value=json.loads(capsys.readouterr().out)
-    assert value["status"]=="READ_ONLY_EXISTING_CATALOGUE" and value["section_count"]==14
+    assert value["status"]=="READ_ONLY_EXISTING_CATALOGUE" and value["section_count"]==15
     assert value["baseline"]==plan()["baseline"]
-    assert len(value["topics"])==11 and {r["id"] for r in value["recipes"]}==set(corpus.RECIPES)
+    assert len(value["topics"])==12 and {r["id"] for r in value["recipes"]}==set(corpus.RECIPES)
     assert value["review_policy"]["rights_basis"]==curator.BASIS

@@ -6,10 +6,12 @@ import PracticeTopicBrowser from './PracticeTopicBrowser.tsx'
 describe('reference bibliography and verified original-topic mapping',()=>{
   it('covers each implemented family and difficulty exactly once, leaving other topics unavailable',()=>{
     const ready=mathTopics.filter(topic=>topic.generator)
-    expect(ready).toHaveLength(33)
+    expect(ready).toHaveLength(36)
     expect(new Set(ready.map(topic=>topic.generator!.family+':'+topic.generator!.tier))).toEqual(new Set(families.flatMap(family=>tiers.map(tier=>family+':'+tier))))
     for(const topic of mathTopics)expect(generationPlan(topic.id)).toEqual(topic.generator)
     expect(generationPlan('calculus-integrals')).toBeNull()
+    expect(generationPlan('calculus-limits')).toBeNull()
+    expect(generationPlan('limit-piecewise')).toEqual({family:'finite-limits',tier:'Challenge'})
     expect(generationPlan('linear-algebra-systems')).toEqual({family:'system',tier:'Easy'})
     expect(generationPlan('linear-algebra-matrices')).toBeNull()
     expect(generationPlan('counting-multiset')).toEqual({family:'counting',tier:'Challenge'})

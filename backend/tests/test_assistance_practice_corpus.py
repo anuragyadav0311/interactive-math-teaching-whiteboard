@@ -10,6 +10,7 @@ from app.assistance.polynomial_integrals import solve_integral,verify_integral_r
 from app.assistance.finite_math import solve_finite,verify_finite_result
 from app.assistance.number_theory import solve_number,verify_number_result
 from app.assistance.descriptive_stats import solve_stats,verify_stats_result
+from app.assistance.finite_limits import solve_limit,verify_limit_result
 from app.assistance.finite_sequences import solve_sequence,verify_sequence_result
 from app.assistance.practice_corpus import load_sections, validate_manifest, corpus_candidate, select_section, REVISION
 from app.assistance.practice import candidate, eligible, fingerprint, Candidate, _facts
@@ -22,11 +23,11 @@ MANIFEST=ROOT/'backend/app/assistance/practice_sections.json'
 
 def test_manifest_exact_reviewed_revision_and_frontend_projection():
     raw=MANIFEST.read_bytes();data=json.loads(raw);sections=load_sections()
-    assert len(sections)==14 and sha256(raw).hexdigest()==REVISION
+    assert len(sections)==15 and sha256(raw).hexdigest()==REVISION
     # Byte-for-byte generated client public metadata must match server source.
     ts='// Generated from backend/app/assistance/practice_sections.json; verify with backend corpus tests.\nexport const practiceSections='+json.dumps(data['sections'],ensure_ascii=False,indent=2)+' as const\nexport const practiceSectionRevision='+json.dumps(REVISION)+'\nexport type PracticeSection=typeof practiceSections[number]\nexport const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)\n'
     assert (ROOT/'frontend/src/assistance/practiceSections.ts').read_text()==ts
-    for bad in (b'',raw+b' ',raw.replace(b'Original 1922',b'Original 2026'),b'x'*(14*1024+1)):
+    for bad in (b'',raw+b' ',raw.replace(b'Original 1922',b'Original 2026'),b'x'*(16*1024+1)):
         with pytest.raises(ValueError):validate_manifest(bad)
     with pytest.raises(ValueError):select_section('unreviewed-web-url',['quadratic'],'Easy')
     with pytest.raises(ValueError):select_section('thompson-1914-power',['derivative'],'Challenge')
@@ -59,6 +60,8 @@ def test_source_original_deterministic_sets_real_independent_answers(id,tier,see
                 proof=solve_number(item.number)
                 assert verify_number_result(item.number,proof)==proof
                 classes.append(item.number.kind)
+            elif item.limit is not None:
+                assert verify_limit_result(item.limit,solve_limit(item.limit))['kind']=='finite_limit_checked'
             elif item.sequence is not None:
                 proof=solve_sequence(item.sequence);assert verify_sequence_result(item.sequence,proof)==proof
                 classes.append(item.sequence.kind)

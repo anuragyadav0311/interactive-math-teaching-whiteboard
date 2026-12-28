@@ -20,6 +20,7 @@ from app.assistance.polynomial_integrals import parse_integral, verify_integral_
 from app.assistance.finite_math import parse_task, verify_finite_result, FiniteMathError, COUNT_KINDS, PROBABILITY_KINDS
 from app.assistance.number_theory import parse_number_task,verify_number_result,NumberTheoryError
 from app.assistance.descriptive_stats import parse_stats,verify_stats_result,StatsError
+from app.assistance.finite_limits import parse_limit,verify_limit_result
 from app.assistance.finite_sequences import parse_sequence,verify_sequence_result,SequenceError
 from app.assistance.practice_corpus import Section, select_section, corpus_candidate, REVISION as CORPUS_REVISION
 from app.assistance.practice_curriculum import select_curriculum,REVISION as CURRICULUM_REVISION
@@ -37,7 +38,7 @@ MAX_ACTIVE=2
 MAX_ACTIONS=64
 MAX_PUBLIC_BYTES=192*1024
 MAX_ITEM_BYTES=16*1024
-Family=Literal['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences']
+Family=Literal['linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits']
 Tier=Literal['Easy','Standard','Challenge']
 SmallInt=Annotated[int,Field(ge=-512,le=512)]
 Seed=Annotated[int,Field(ge=0,le=2**32-1)]
@@ -177,6 +178,30 @@ class SequenceInput(StrictModel):
         parse_sequence(self.model_dump())
         return self
 
+class LimitInputBase(StrictModel):
+    at:RationalLiteral
+    @model_validator(mode='after')
+    def _limit(self):
+        parse_limit(self.model_dump())
+        return self
+
+class PolynomialLimitInput(LimitInputBase):
+    kind:Literal['polynomial']
+    coefficients:Annotated[list[RationalLiteral],Field(min_length=2,max_length=3)]
+
+class RemovableLimitInput(LimitInputBase):
+    kind:Literal['removable']
+    coefficients:Annotated[list[RationalLiteral],Field(min_length=3,max_length=4)]
+    denominator_scale:RationalLiteral
+
+class PiecewiseLimitInput(LimitInputBase):
+    kind:Literal['piecewise']
+    left:Annotated[list[RationalLiteral],Field(min_length=1,max_length=3)]
+    right:Annotated[list[RationalLiteral],Field(min_length=1,max_length=3)]
+    at_value:RationalLiteral|None
+
+LimitInput=Annotated[PolynomialLimitInput|RemovableLimitInput|PiecewiseLimitInput,Field(discriminator='kind')]
+
 class Edit(ItemAction):
     kind: Literal['edit']
     expression: MathText|None=None
@@ -188,9 +213,10 @@ class Edit(ItemAction):
     number:NumberInput|None=None
     stats:StatsInput|None=None
     sequence:SequenceInput|None=None
+    limit:LimitInput|None=None
     @model_validator(mode='after')
     def _edit(self):
-        if sum(v is not None for v in (self.expression,self.parameter_base,self.system,self.integral,self.finite,self.number,self.stats,self.sequence))!=1 or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
+        if sum(v is not None for v in (self.expression,self.parameter_base,self.system,self.integral,self.finite,self.number,self.stats,self.sequence,self.limit))!=1 or (self.parameter_base is None)!=(self.parameter_values is None):raise ValueError('Choose one exact edit form.')
         return self
 
 ADAPTER=TypeAdapter(Annotated[Start|Status|Lock|Regenerate|Edit,Field(discriminator='kind')])
@@ -205,7 +231,7 @@ def enabled():
 
 
 def _invalid():
-    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or a structured system or polynomial integral or elementary finite math, number theory, descriptive statistics or finite sequence edit. Remove incompatible samples.')
+    return AssistanceError(422,'PRACTICE_UNSUPPORTED_EXAMPLE','Use a reviewed supported equation, derivative or critical-point polynomial in x, or a structured system or polynomial integral or elementary finite math, number theory, descriptive statistics, finite sequence or finite-point limit edit. Remove incompatible samples.')
 
 
 def _example_signatures(request):
@@ -246,6 +272,7 @@ class Item:
         if problem is not None and problem.number is not None:view['number']=problem.number.wire()
         if problem is not None and problem.stats is not None:view['stats']=problem.stats.wire()
         if problem is not None and problem.sequence is not None:view['sequence']=problem.sequence.wire()
+        if problem is not None and problem.limit is not None:view['limit']=problem.limit.wire()
         return {'item_id':self.id,'index':self.index,'family':self.family,'revision':self.revision,'locked':self.locked,
                 'status':self.status,'reason':self.reason,'problem':view,'keys':self.keys if self.status=='verified' else []}
 
@@ -276,6 +303,10 @@ class Job:
 
 
 def _edited(item,request):
+    if request.limit is not None:
+        if item.family!='finite-limits':raise _invalid()
+        return Candidate('finite_limit',(),mode='limit',limit=parse_limit(request.limit.model_dump()))
+    if item.family=='finite-limits':raise _invalid()
     if request.sequence is not None:
         if item.family!='finite-sequences':raise _invalid()
         return Candidate('finite_sequence',(),mode='sequence',sequence=parse_sequence(request.sequence.model_dump()))
@@ -441,6 +472,8 @@ class PracticeStore:
             field,problem,verify='stats',proposed.stats,verify_stats_result
         elif proposed.sequence is not None:
             field,problem,verify='sequence',proposed.sequence,verify_sequence_result
+        elif proposed.limit is not None:
+            field,problem,verify='limit',proposed.limit,verify_limit_result
         else:return None
         result=asyncio.get_running_loop().create_future()
         active=lambda:self.active(job) and time.monotonic()<deadline
@@ -477,7 +510,7 @@ class PracticeStore:
                     sig,expected=prepared
                     if len(set(sig))!=len(sig) or set(sig)&used:reason='duplicate_or_source_copy';continue
                     keys=[]
-                    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None:
+                    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None or proposed.limit is not None:
                         if not await authorize() or not self.active(job):self._retire(job);return
                         key=await self._check_structured(job,proposed,executor,deadline)
                         if not await authorize() or not self.active(job):self._retire(job);return
@@ -516,7 +549,7 @@ def _eligible_signature(proposed,family,tier):
     # Bounded lossless parser/rational normalization only, off the API loop.
     if not eligible(proposed,family,tier):return None
     signatures=fingerprint(proposed)
-    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None:return signatures,()
+    if proposed.system is not None or proposed.integral is not None or proposed.finite is not None or proposed.number is not None or proposed.stats is not None or proposed.sequence is not None or proposed.limit is not None:return signatures,()
     # Compute the independent expected fact from the exact unscaled original
     # polynomial here, not as a second parse on the asyncio request loop.
     def expectation(expression):
