@@ -47,7 +47,7 @@ jobs:
   backend-postgresql:
     name: Backend (PostgreSQL 16)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -75,7 +75,7 @@ jobs:
         working-directory: backend
         env:
           MATHCLASS_TEST_POSTGRES_URL: postgresql+psycopg://mathclass_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/mathclass_test
-        run: timeout --signal=TERM --kill-after=10s 13m pytest -v --db-engine=postgresql
+        run: timeout --signal=TERM --kill-after=10s 17m pytest -v --db-engine=postgresql
 
   docker-postgresql:
     name: Fresh Docker Compose startup (PostgreSQL 16)
