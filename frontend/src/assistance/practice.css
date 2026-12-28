@@ -71,3 +71,26 @@
 
 .practice-inequality-clause{min-width:0;margin:8px 0;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px}
 .practice-probability-target{min-height:44px}
+
+
+/* Source-backed bank: the existing practice dialog keeps a compact mode
+   switch; student preview unmounts the teacher answer cards. */
+.bank-panel .practice-curriculum-head {align-items:flex-start;gap:12px;}
+.bank-panel .practice-curriculum-head p {max-width:52ch;}
+.bank-panel .practice-curriculum-grid {align-items:start;}
+.bank-match>summary,.bank-exercise details>summary {cursor:pointer;font-size:.84rem;font-weight:600;}
+.bank-match textarea {width:100%;box-sizing:border-box;resize:vertical;}
+.bank-exercise {border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:10px;background:var(--surface);}
+.bank-exercise-top {display:flex;justify-content:space-between;gap:12px;font-size:.9rem;margin-bottom:7px;}
+.bank-exercise-top span {opacity:.72;font-size:.8rem;}
+.bank-exercise p {margin:5px 0;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere;}
+.bank-exercise p.bank-formula {font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:1rem;padding:8px 10px;border-radius:6px;background:var(--surface-muted);}
+.bank-exercise details {margin-top:8px;color:var(--text-muted);}
+.bank-exercise details p {font-size:.82rem;}
+.bank-answer {margin-top:10px;padding:10px;border-left:2px solid var(--accent);background:var(--surface-muted);border-radius:6px;}
+.bank-panel .practice-actions {flex-wrap:wrap;}
+@media(max-width:480px){.bank-panel .practice-curriculum-badge{white-space:normal;text-align:center}.bank-exercise{padding:10px}.bank-panel .practice-actions{gap:6px}}
+
+.practice-mode.bank-enabled{grid-template-columns:repeat(3,minmax(0,1fr));}.practice-mode.bank-enabled button{padding:6px;line-height:1.2;}
+.bank-match>p,.bank-match>label,.bank-match>.practice-actions{margin:8px 12px 12px;}
+.bank-match>textarea{max-width:100%;}.bank-exercise{min-width:0;}

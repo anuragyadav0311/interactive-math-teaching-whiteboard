@@ -265,10 +265,15 @@ function reset(){const hadHandles=handles.size>0;handles.clear();scope='';accoun
 function tab(){const current=getSessionGeneration();if(generation!==current){reset();scope=createPrivateTabScope();generation=current}return {scope,generation}}
 subscribeSession(()=>reset())
 const key=(room:string)=>room.toUpperCase()
-function capability(value:unknown){return obj(value)&&exact(value,['schema_version','practice'])&&value.schema_version===1&&value.practice===true}
+function capability(value:unknown){return obj(value)&&(exact(value,['schema_version','practice'])||exact(value,['schema_version','practice','question_bank'])&&value.question_bank===true)&&value.schema_version===1&&value.practice===true}
+export async function practiceFeatures(room:string):Promise<{practice:boolean;questionBank:boolean}>{
+  const t=tab(),value=await apiRequest<unknown>(path(room),{cache:'no-store'})
+  const practice=capability(value)&&isSessionCurrent(t.generation)
+  return {practice,questionBank:practice&&obj(value)&&value.question_bank===true}
+}
 export async function practiceCapability(room?:string):Promise<boolean>{
   const t=tab()
-  if(room)return capability(await apiRequest<unknown>(path(room),{cache:'no-store'}))&&isSessionCurrent(t.generation)
+  if(room)return (await practiceFeatures(room)).practice
   if(!accountProbe)accountProbe=apiRequest<unknown>('/assistance/v1/practice-capability',{cache:'no-store'}).then(v=>capability(v)&&isSessionCurrent(t.generation),()=>false)
   return accountProbe
 }

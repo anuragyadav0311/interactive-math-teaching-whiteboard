@@ -1,0 +1,3582 @@
+{
+  "duplicate_ids": [],
+  "questions": [
+    {
+      "answer": [
+        "Derivative: 13*x^12"
+      ],
+      "branch": "calculus",
+      "fingerprint": "a3d9d0a2b93f5675e6ddd4f9c84750ec4c17b3c23b083232443d550f84e4e8a6",
+      "id": "thompson-1914-i-1",
+      "locator": "Exercises I, no. 1, printed p. 24",
+      "match_expressions": [
+        "x^13"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "x^13"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: -3/2*x^(-5/2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "3ba5f942c10420dde2c96c22a4902040105fd5062224f1ac3a4a0af57b728aaf",
+      "id": "thompson-1914-i-2",
+      "locator": "Exercises I, no. 2, printed p. 24",
+      "match_expressions": [
+        "x^(-3/2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "x^(-3/2)",
+        "Assume x > 0."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 2*a*x^(2*a-1)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "5c67ce5d57530efbdd97ad5c1dc0d7042cdb2d09fc4f4558076f797cccdac253",
+      "id": "thompson-1914-i-3",
+      "locator": "Exercises I, no. 3, printed p. 24",
+      "match_expressions": [
+        "x^(2*a)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "x^(2*a)",
+        "Assume x > 0."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 12/5*t^(7/5)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "c6aa8f23349185831508cb6e7b01f339e3f7bf2b93b7b59796e0f43b961df32b",
+      "id": "thompson-1914-i-4",
+      "locator": "Exercises I, no. 4, printed p. 24",
+      "match_expressions": [
+        "t^(12/5)"
+      ],
+      "question": [
+        "Differentiate with respect to t.",
+        "t^(12/5)",
+        "Assume t > 0."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 1/3*u^(-2/3)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "6322fcaa4e2fa9b49d2ca1c84f867a14d7faf4f7689a1d11802b0c1c2465ce51",
+      "id": "thompson-1914-i-5",
+      "locator": "Exercises I, no. 5, printed p. 24",
+      "match_expressions": [
+        "u^(1/3)"
+      ],
+      "question": [
+        "Differentiate with respect to u.",
+        "u^(1/3)",
+        "Assume u > 0.",
+        "Original root notation is written as fractional powers; positive real branch stated where needed."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: -5/2*x^(-7/2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "3350056581b0bf811292bb3daffba923cde1f770990269fb9b38fdf6a6c2fa20",
+      "id": "thompson-1914-i-6",
+      "locator": "Exercises I, no. 6, printed p. 24",
+      "match_expressions": [
+        "(x^(-5))^(1/2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(x^(-5))^(1/2)",
+        "Assume x > 0.",
+        "Original root notation is written as fractional powers; positive real branch stated where needed."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: -8/5*x^(-13/5)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "278770d234097dd35d47719c09fd8ab56b2ef262b35f86ba7072e6c49584a7cb",
+      "id": "thompson-1914-i-7",
+      "locator": "Exercises I, no. 7, printed p. 24",
+      "match_expressions": [
+        "(1/x^8)^(1/5)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(1/x^8)^(1/5)",
+        "Assume x > 0.",
+        "Original root notation is written as fractional powers; positive real branch stated where needed."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 2*a*x^(a-1)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "4c78cf045061e6b54dee060221392f48e058c08f34f8f76ea41bca34a583a13b",
+      "id": "thompson-1914-i-8",
+      "locator": "Exercises I, no. 8, printed p. 24",
+      "match_expressions": [
+        "2*x^a"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "2*x^a",
+        "Assume x > 0."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 3/q*x^(3/q-1)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "44ca928c57e9cc53914691c346916697c4fb0602af6bd3b8bb3ade22b325160c",
+      "id": "thompson-1914-i-9",
+      "locator": "Exercises I, no. 9, printed p. 24",
+      "match_expressions": [
+        "x^(3/q)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "x^(3/q)",
+        "Assume x, q > 0.",
+        "Original root notation is written as fractional powers; positive real branch stated where needed."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: -m/n*x^(-m/n-1)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "30069627e2dada945ce29b2d07d8bd75896edd89768a24a1604a9925ab487cc6",
+      "id": "thompson-1914-i-10",
+      "locator": "Exercises I, no. 10, printed p. 24",
+      "match_expressions": [
+        "(1/x^m)^(1/n)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(1/x^m)^(1/n)",
+        "Assume x, n > 0.",
+        "Original root notation is written as fractional powers; positive real branch stated where needed."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 3*a*x^2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "02f607561636206ad780f0421f6a05dc38ec8a6be8fde845f0159cb47e8c8317",
+      "id": "thompson-1914-ii-1",
+      "locator": "Exercises II, no. 1, printed p. 31",
+      "match_expressions": [
+        "a*x^3+6"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "a*x^3+6",
+        "Treat a as constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "polynomial-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 39/2*x^(1/2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "24f58c74cc451dd7ac603c51f0508018945f88d0702f65d5a6858418823b6af9",
+      "id": "thompson-1914-ii-2",
+      "locator": "Exercises II, no. 2, printed p. 31",
+      "match_expressions": [
+        "13*x^(3/2)-c"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "13*x^(3/2)-c",
+        "Assume x > 0.",
+        "Treat c as constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 6*x^(-1/2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "1811884548f7ab2582cc520b161dae5c3b159d6219d1e488a3c20e760408f995",
+      "id": "thompson-1914-ii-3",
+      "locator": "Exercises II, no. 3, printed p. 32",
+      "match_expressions": [
+        "12*x^(1/2)+c^(1/2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "12*x^(1/2)+c^(1/2)",
+        "Assume x, c > 0.",
+        "Treat c as constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: c^(1/2)/(2*x^(1/2))"
+      ],
+      "branch": "calculus",
+      "fingerprint": "26412369cdbef64707af19fb14cc7d8f98920cba25f91867b1c144ff2dbda4c7",
+      "id": "thompson-1914-ii-4",
+      "locator": "Exercises II, no. 4, printed p. 32",
+      "match_expressions": [
+        "c^(1/2)*x^(1/2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "c^(1/2)*x^(1/2)",
+        "Assume x, c > 0.",
+        "Treat c as constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: a*n*z^(n-1)/c"
+      ],
+      "branch": "calculus",
+      "fingerprint": "50ea6f0fefcb6b2eda76b7901bc9e83307f0171a3fa501d35e80faf95638d301",
+      "id": "thompson-1914-ii-5",
+      "locator": "Exercises II, no. 5, printed p. 32",
+      "match_expressions": [
+        "(a*z^n-1)/c"
+      ],
+      "question": [
+        "Differentiate with respect to z.",
+        "(a*z^n-1)/c",
+        "Assume z > 0.",
+        "c is a nonzero constant; a and n are constants."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "powers",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 59/25*t"
+      ],
+      "branch": "calculus",
+      "fingerprint": "f28f3fdf9cf41eada1e1e28d7d120033a1f4ef04776d877f5590f04f971357eb",
+      "id": "thompson-1914-ii-6",
+      "locator": "Exercises II, no. 6, printed p. 32",
+      "match_expressions": [
+        "59/50*t^2+112/5"
+      ],
+      "question": [
+        "Differentiate with respect to t.",
+        "59/50*t^2+112/5",
+        "Exact rational notation for the source decimals."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "polynomial-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 2*a*x+b"
+      ],
+      "branch": "calculus",
+      "fingerprint": "68455c309df88129e4dfb90fc4b8d844cea8bb90b96eb97c81a977d58307ca6d",
+      "id": "thompson-1914-iii-1b",
+      "locator": "Exercises III, no. 1(b), printed p. 45",
+      "match_expressions": [
+        "a*x^2+b*x+c"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "a*x^2+b*x+c",
+        "a, b and c are constants."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "polynomial-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 2*(x+a)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "90bea491de691a26d4c5ed3ba4283c76462cd3c92be77a8b25cdc07fcc74c7b6",
+      "id": "thompson-1914-iii-1c",
+      "locator": "Exercises III, no. 1(c), printed p. 45",
+      "match_expressions": [
+        "(x+a)^2"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(x+a)^2",
+        "a is constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "chain-rule",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 3*(x+a)^2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "b360b8374e66120fcac35f9c903b8091b9cee17dfcee4280eb13ca20539d8792",
+      "id": "thompson-1914-iii-1d",
+      "locator": "Exercises III, no. 1(d), printed p. 45",
+      "match_expressions": [
+        "(x+a)^3"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(x+a)^3",
+        "a is constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "chain-rule",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: a-b*t"
+      ],
+      "branch": "calculus",
+      "fingerprint": "b04a28060c6a5c294a7446f8501cde6d9f71bd9d70b26c440896a0028185467a",
+      "id": "thompson-1914-iii-2",
+      "locator": "Exercises III, no. 2, printed p. 46",
+      "match_expressions": [
+        "a*t-b*t^2/2"
+      ],
+      "question": [
+        "Differentiate with respect to t.",
+        "a*t-b*t^2/2",
+        "a and b are constants."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "polynomial-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: (197-68*x)*(7+22*x-83*x^3)+(197*x-34*x^2)*(22-249*x^2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "86a3fa0a3120a506a70a6a807801bbf1055c2cddfb25576914616c959f7cd893",
+      "id": "thompson-1914-iii-4",
+      "locator": "Exercises III, no. 4, printed p. 46",
+      "match_expressions": [
+        "(197*x-34*x^2)*(7+22*x-83*x^3)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(197*x-34*x^2)*(7+22*x-83*x^3)"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "products-quotients",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 2*y+8"
+      ],
+      "branch": "calculus",
+      "fingerprint": "8a1ad73c03f30fd37698b138033472536b230c570b717303d27d43d91894801a",
+      "id": "thompson-1914-iii-5",
+      "locator": "Exercises III, no. 5, printed p. 46",
+      "match_expressions": [
+        "(y+3)*(y+5)"
+      ],
+      "question": [
+        "Differentiate with respect to y.",
+        "(y+3)*(y+5)"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "products-quotients",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 13709/10000*(563/5+3*22601/500*x^2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "6fb72ebd46336ad259b9cca3654e4c7cb96a2a08f1056296d1f4d6e51702da4b",
+      "id": "thompson-1914-iii-6",
+      "locator": "Exercises III, no. 6, printed p. 46",
+      "match_expressions": [
+        "13709/10000*x*(563/5+22601/500*x^2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "13709/10000*x*(563/5+22601/500*x^2)",
+        "Exact fractions replace the source decimals."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "products-quotients",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: -5/(3*x+2)^2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "913e5d8e39e16d11e788c64f98f772b034ae586fc2811d48b62631be0eeda61a",
+      "id": "thompson-1914-iii-7",
+      "locator": "Exercises III, no. 7, printed p. 46",
+      "match_expressions": [
+        "(2*x+3)/(3*x+2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(2*x+3)/(3*x+2)",
+        "x is not -2/3."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "products-quotients",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: (6*x^4+6*x^3+9*x^2)/(1+x+2*x^2)^2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "3e9a685bcc06e73330dae3c65d324fc029902a2abd282fa88cd52cd1236957d3",
+      "id": "thompson-1914-iii-8",
+      "locator": "Exercises III, no. 8, printed p. 46",
+      "match_expressions": [
+        "(1+x+2*x^2+3*x^3)/(1+x+2*x^2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(1+x+2*x^2+3*x^3)/(1+x+2*x^2)"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "products-quotients",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: (a*d-b*c)/(c*x+d)^2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "6d54e6ffbad83e74db6d902ad59f73431d593197723a1ca25a72e14d1effc9e8",
+      "id": "thompson-1914-iii-9",
+      "locator": "Exercises III, no. 9, printed p. 46",
+      "match_expressions": [
+        "(a*x+b)/(c*x+d)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(a*x+b)/(c*x+d)",
+        "a, b, c and d are constants; denominator is nonzero."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "products-quotients",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "First derivative: 17+24*x",
+        "Second derivative: 24"
+      ],
+      "branch": "calculus",
+      "fingerprint": "b66089acaaad97d97300f5b677b80afd0c69a1da7c31cc4824648b27a987692b",
+      "id": "thompson-1914-iv-1",
+      "locator": "Exercises IV, no. 1, printed p. 50",
+      "match_expressions": [
+        "17*x+12*x^2"
+      ],
+      "question": [
+        "Find the first and second derivatives with respect to x.",
+        "17*x+12*x^2"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "higher-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "First derivative: (x^2+2*a*x-a)/(x+a)^2",
+        "Second derivative: 2*a*(a+1)/(x+a)^3"
+      ],
+      "branch": "calculus",
+      "fingerprint": "990d41730ba593463d43ec51712fcaa99b2a19bbc5974aaf8b519f55b7808cef",
+      "id": "thompson-1914-iv-2",
+      "locator": "Exercises IV, no. 2, printed p. 50",
+      "match_expressions": [
+        "(x^2+a)/(x+a)"
+      ],
+      "question": [
+        "Find the first and second derivatives with respect to x.",
+        "(x^2+a)/(x+a)",
+        "a is constant; x+a is nonzero."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "higher-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "First derivative: 1+x+x^2/2+x^3/6",
+        "Second derivative: 1+x+x^2/2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "e659b3b19ec67401db9d877004da08bbcae50272e3dabe3feb8cd7952c423035",
+      "id": "thompson-1914-iv-3",
+      "locator": "Exercises IV, no. 3, printed p. 50",
+      "match_expressions": [
+        "1+x+x^2/2+x^3/6+x^4/24"
+      ],
+      "question": [
+        "Find the first and second derivatives with respect to x.",
+        "1+x+x^2/2+x^3/6+x^4/24"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "higher-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: x/(x^2+1)^(1/2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "422a2c049778bf191eac50f2a493034492d1c2ecd7c739fc7bef5fc7f384b3fe",
+      "id": "thompson-1914-vi-1",
+      "locator": "Exercises VI, no. 1, printed p. 72",
+      "match_expressions": [
+        "(x^2+1)^(1/2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(x^2+1)^(1/2)"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "chain-rule",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: x/(x^2+a^2)^(1/2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "45201afe316f2797f6984a27390994f15c2ffbbfdff2a18903f7bc997cc3515f",
+      "id": "thompson-1914-vi-2",
+      "locator": "Exercises VI, no. 2, printed p. 72",
+      "match_expressions": [
+        "(x^2+a^2)^(1/2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(x^2+a^2)^(1/2)",
+        "a is constant; x and a are not both zero."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "chain-rule",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: -1/2*(a+x)^(-3/2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "dafacecb94943c5c9c5ed1a2dbb923b605377a7fe2c092e0e22ea43d41127da3",
+      "id": "thompson-1914-vi-3",
+      "locator": "Exercises VI, no. 3, printed p. 72",
+      "match_expressions": [
+        "(a+x)^(-1/2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(a+x)^(-1/2)",
+        "a+x > 0."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "chain-rule",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: a*x*(a-x^2)^(-3/2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "e0af25e67116df9f8079f205468a205c5416b37a606086fd9e7a7dc87cdd9460",
+      "id": "thompson-1914-vi-4",
+      "locator": "Exercises VI, no. 4, printed p. 72",
+      "match_expressions": [
+        "a*(a-x^2)^(-1/2)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "a*(a-x^2)^(-1/2)",
+        "a-x^2 > 0."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "chain-rule",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: (2*a^2-x^2)/(x^3*(x^2-a^2)^(1/2))"
+      ],
+      "branch": "calculus",
+      "fingerprint": "f4f0714f300f61b0c096d3fce10227fbe0aeac883d8a51320d246ccadc04277c",
+      "id": "thompson-1914-vi-5",
+      "locator": "Exercises VI, no. 5, printed p. 72",
+      "match_expressions": [
+        "(x^2-a^2)^(1/2)/x^2"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(x^2-a^2)^(1/2)/x^2",
+        "x^2>a^2."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "chain-rule",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 2*a*(x-a)/(x+a)^3"
+      ],
+      "branch": "calculus",
+      "fingerprint": "7b8f02968b23610efa369e47c0b4715ad7dba4c6f430ad3134ce0dbc07a7764d",
+      "id": "thompson-1914-vi-7",
+      "locator": "Exercises VI, no. 7, printed p. 72",
+      "match_expressions": [
+        "(a^2+x^2)/(a+x)^2"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(a^2+x^2)/(a+x)^2",
+        "a+x is nonzero."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "chain-rule",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 1/((1-x)*(1-x^2)^(1/2))"
+      ],
+      "branch": "calculus",
+      "fingerprint": "07e942a07d64f64ae5dacf3dbb53919a53ec3d9f571954430ae9cbd6b1ca8953",
+      "id": "thompson-1914-vi-9",
+      "locator": "Exercises VI, no. 9, printed p. 72",
+      "match_expressions": [
+        "(1-x^2)^(1/2)/(1-x)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "(1-x^2)^(1/2)/(1-x)",
+        "Source theta renamed x; -1<x<1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "chain-rule",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: A*cos(theta-pi/2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "03de3dd73713bca507021fec522547081217e6617b463585b10e1f84ba8d6983",
+      "id": "thompson-1914-xiv-1i",
+      "locator": "Exercises XIV, no. 1(i), printed p. 170",
+      "match_expressions": [
+        "A*sin(theta-pi/2)"
+      ],
+      "question": [
+        "Differentiate with respect to theta.",
+        "A*sin(theta-pi/2)",
+        "A is constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 2*sin(theta)*cos(theta)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "65eb762b3322a6c31465f8f582c9bdfb19593c45b75f717111f4fe4af7af3e59",
+      "id": "thompson-1914-xiv-1ii-a",
+      "locator": "Exercises XIV, no. 1(ii-a), printed p. 170",
+      "match_expressions": [
+        "sin(theta)^2"
+      ],
+      "question": [
+        "Differentiate with respect to theta.",
+        "sin(theta)^2",
+        "First function in no. 1(ii)."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 2*cos(2*theta)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "704182b25338f4c3c2e556f172aa62a385eb8b48028c9378aa6b7c2ba4737b57",
+      "id": "thompson-1914-xiv-1ii-b",
+      "locator": "Exercises XIV, no. 1(ii-b), printed p. 170",
+      "match_expressions": [
+        "sin(2*theta)"
+      ],
+      "question": [
+        "Differentiate with respect to theta.",
+        "sin(2*theta)",
+        "Second function in no. 1(ii)."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 3*sin(theta)^2*cos(theta)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "37adb287d7047417244d1a121ddbbc30d2145e0b2566c90c2de0fb5db8762910",
+      "id": "thompson-1914-xiv-1iii-a",
+      "locator": "Exercises XIV, no. 1(iii-a), printed p. 170",
+      "match_expressions": [
+        "sin(theta)^3"
+      ],
+      "question": [
+        "Differentiate with respect to theta.",
+        "sin(theta)^3",
+        "First function in no. 1(iii)."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 3*cos(3*theta)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "6a8197c907e7be306471d9cc6eae71ef6077ccb5e97f0a2abd52caa63c523376",
+      "id": "thompson-1914-xiv-1iii-b",
+      "locator": "Exercises XIV, no. 1(iii-b), printed p. 170",
+      "match_expressions": [
+        "sin(3*theta)"
+      ],
+      "question": [
+        "Differentiate with respect to theta.",
+        "sin(3*theta)",
+        "Second function in no. 1(iii)."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: -n*sin(2*pi*n*t)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "85eab4c74b9c55b7e8d64b0b548596dfba6c41030ddabd67cdaeeb358cfe9983",
+      "id": "thompson-1914-xiv-3",
+      "locator": "Exercises XIV, no. 3, printed p. 171",
+      "match_expressions": [
+        "cos(2*pi*n*t)/(2*pi)"
+      ],
+      "question": [
+        "Differentiate with respect to t.",
+        "cos(2*pi*n*t)/(2*pi)",
+        "n is constant; radians."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: cos(a^x)*a^x*log(a)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "53b314bcdda4aaeded9dbf4d7f8c7b6e5d40a9e6029a3843fc6053b2f34f216e",
+      "id": "thompson-1914-xiv-4",
+      "locator": "Exercises XIV, no. 4, printed p. 171",
+      "match_expressions": [
+        "sin(a^x)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "sin(a^x)",
+        "Assume a > 0.",
+        "a is a positive constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: -sin(x)/cos(x)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "7de14265e90381c6be71555f931cc6fd7eddcb8f9d6d0ee48fa921667be4c8bb",
+      "id": "thompson-1914-xiv-5",
+      "locator": "Exercises XIV, no. 5, printed p. 171",
+      "match_expressions": [
+        "log(cos(x))"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "log(cos(x))",
+        "cos(x)>0; natural logarithm."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: cos(theta)*sin(2*theta)+2*sin(theta)*cos(2*theta)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "2afa3575630f59097237b27626e65ddcbe6eb605a307e6eb71fd9e0b51d66225",
+      "id": "thompson-1914-xiv-8",
+      "locator": "Exercises XIV, no. 8, printed p. 171",
+      "match_expressions": [
+        "sin(theta)*sin(2*theta)"
+      ],
+      "question": [
+        "Differentiate with respect to theta.",
+        "sin(theta)*sin(2*theta)"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: exp(x)*(sin(x)^2+2*sin(x)*cos(x))"
+      ],
+      "branch": "calculus",
+      "fingerprint": "a374b12d524f4788daa5540a3f1a9d119dc6f269ca2f80d246e16d47c2369124",
+      "id": "thompson-1914-xiv-10",
+      "locator": "Exercises XIV, no. 10, printed p. 171",
+      "match_expressions": [
+        "exp(x)*sin(x)^2"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "exp(x)*sin(x)^2"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: sec(x)*tan(x)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "0a8ae9f52454c1e03ec3d84f52b0c713b9e9b9757e535c6da184943830ac14e0",
+      "id": "thompson-1914-xiv-12i",
+      "locator": "Exercises XIV, no. 12(i), printed p. 171",
+      "match_expressions": [
+        "sec(x)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "sec(x)",
+        "cos(x) is nonzero."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: -1/(1-x^2)^(1/2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "cacdc177e3f1959b88d748ceaeeb45120ad9d8388c57c092e57d26376f86cc75",
+      "id": "thompson-1914-xiv-12ii",
+      "locator": "Exercises XIV, no. 12(ii), printed p. 171",
+      "match_expressions": [
+        "acos(x)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "acos(x)",
+        "-1<x<1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Derivative: 1/(1+x^2)"
+      ],
+      "branch": "calculus",
+      "fingerprint": "b53a0cdaa1eabff474dacffd32cc90a3257ae053768fa939b21b6e44440214b0",
+      "id": "thompson-1914-xiv-12iii",
+      "locator": "Exercises XIV, no. 12(iii), printed p. 171",
+      "match_expressions": [
+        "atan(x)"
+      ],
+      "question": [
+        "Differentiate with respect to x.",
+        "atan(x)"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "trig-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "With respect to x: x^2-6*x^2*y-2*y^2",
+        "With respect to y: 1/3-2*x^3-4*x*y"
+      ],
+      "branch": "calculus",
+      "fingerprint": "4f1afd5c00967697000cf0ec402b1067c6c714d6d7de713d91bc1dda20da53d9",
+      "id": "thompson-1914-xv-1",
+      "locator": "Exercises XV, no. 1, printed p. 177",
+      "match_expressions": [
+        "x^3/3-2*x^3*y-2*y^2*x+y/3"
+      ],
+      "question": [
+        "Find the partial derivatives with respect to x, y.",
+        "x^3/3-2*x^3*y-2*y^2*x+y/3"
+      ],
+      "review_note": "Printed answer extraction appears inconsistent in the first component. Independent differentiation of x^3/3 yields x^2; the exact expression above was checked.",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "partial-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "With respect to x: 2*x*y*z+y^2*z+y*z^2+2*x*y^2*z^2",
+        "With respect to y: x^2*z+2*x*y*z+x*z^2+2*x^2*y*z^2",
+        "With respect to z: x^2*y+x*y^2+2*x*y*z+2*x^2*y^2*z"
+      ],
+      "branch": "calculus",
+      "fingerprint": "35e94854fda546aa6abbbe73747b6877042d5ca722fa754b3fc3b4b57e573c93",
+      "id": "thompson-1914-xv-2",
+      "locator": "Exercises XV, no. 2, printed p. 177",
+      "match_expressions": [
+        "x^2*y*z+x*y^2*z+x*y*z^2+x^2*y^2*z^2"
+      ],
+      "question": [
+        "Find the partial derivatives with respect to x, y, z.",
+        "x^2*y*z+x*y^2*z+x*y*z^2+x^2*y^2*z^2",
+        "Compute each partial with the other variables fixed."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "partial-derivatives",
+      "verification": "Independent symbolic differentiation; exact equality with reviewed key."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^2/8 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "43ff1fdc80e2d0f64d3067e2fca0286784d1eb7bcbdcc0abf5445395e4243b12",
+      "id": "thompson-1914-xvi-4a",
+      "locator": "Exercises XVI, no. 4(a), printed p. 188",
+      "match_expressions": [
+        "x/4"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "x/4",
+        "Recover y from the stated derivative."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: sin(x) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "be197a5026849b9889f906e0d61e22674feb1555aace017b94a1ab2c2f5a00a1",
+      "id": "thompson-1914-xvi-4b",
+      "locator": "Exercises XVI, no. 4(b), printed p. 188",
+      "match_expressions": [
+        "cos(x)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "cos(x)",
+        "Recover y from the stated derivative."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "trig-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^2+3*x + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "d229d4973514db4955ce9f72287a200335537d23f45fbe8a0c685eb20ee64632",
+      "id": "thompson-1914-xvi-5",
+      "locator": "Exercises XVI, no. 5, printed p. 188",
+      "match_expressions": [
+        "2*x+3"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "2*x+3",
+        "Recover y from the stated derivative."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Sum: 4/3"
+      ],
+      "branch": "calculus",
+      "fingerprint": "a3729f47f87285cb498f91709f8148f6f76c03b4ab8acd328b0578ffd017a4db",
+      "id": "thompson-1914-xvi-1",
+      "locator": "Exercises XVI, no. 1, printed p. 187",
+      "match_expressions": [
+        "2/3",
+        "1/2"
+      ],
+      "question": [
+        "Find the sum of the infinite geometric series.",
+        "2/3 + 1/3 + 1/6 + 1/12 + 1/24 + ...",
+        "First term: 2/3, common ratio: 1/2"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "geometric-series",
+      "verification": "Exact geometric-series convergence and rational sum."
+    },
+    {
+      "answer": [
+        "Antiderivative: -1/x^3 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "4d3f7fdbba9c342f29f5c2ef7709e2db274690b3e313b09f6fe1eb0e1b86532b",
+      "id": "thompson-1914-xvii-2",
+      "locator": "Exercises XVII, no. 2, printed p. 202",
+      "match_expressions": [
+        "3/x^4"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "3/x^4",
+        "x is nonzero."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^4/(4*a) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "92a23a4dc97cc69186341593022e4855fb4b8cc274919eaeb0ef82ae303f4a87",
+      "id": "thompson-1914-xvii-3",
+      "locator": "Exercises XVII, no. 3, printed p. 202",
+      "match_expressions": [
+        "x^3/a"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "x^3/a",
+        "a is a nonzero constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^3/3+a*x + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "f0775f9cb5736841af9289fa3e4bb84638a43132935db8ffa4fb05e30393e4c9",
+      "id": "thompson-1914-xvii-4",
+      "locator": "Exercises XVII, no. 4, printed p. 202",
+      "match_expressions": [
+        "x^2+a"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "x^2+a",
+        "a is constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: -2*x^(-5/2) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "3ddec90efceb994b476c7d90a552a0cf1f74111cf4010e925c066fd73f1e8767",
+      "id": "thompson-1914-xvii-5",
+      "locator": "Exercises XVII, no. 5, printed p. 202",
+      "match_expressions": [
+        "5*x^(-7/2)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "5*x^(-7/2)",
+        "Assume x > 0."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^4+x^3+x^2+x + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "88ebf0510c1a2fc9c5fcf7efcfe972b6c36c8c4812d86c2216543182abb2e00d",
+      "id": "thompson-1914-xvii-6",
+      "locator": "Exercises XVII, no. 6, printed p. 202",
+      "match_expressions": [
+        "4*x^3+3*x^2+2*x+1"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "4*x^3+3*x^2+2*x+1"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: a*x^2/4+b*x^3/9+c*x^4/16 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "20c1998687e2794994170f5035c9da9b924fd0cf719d9b8330b3f0fda37a1c30",
+      "id": "thompson-1914-xvii-7",
+      "locator": "Exercises XVII, no. 7, printed p. 202",
+      "match_expressions": [
+        "a*x/2+b*x^2/3+c*x^3/4"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "a*x/2+b*x^2/3+c*x^3/4",
+        "Recover y; a, b and c are constants."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^2/2-a*x+(a^2+a)*log(x+a) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "d8e1adbf7ecf8d2723f5cb67e33a6f0ebc00fbd51c620d77d889b7fa679bd8c4",
+      "id": "thompson-1914-xvii-8",
+      "locator": "Exercises XVII, no. 8, printed p. 202",
+      "match_expressions": [
+        "(x^2+a)/(x+a)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "(x^2+a)/(x+a)",
+        "a is constant; work on x+a>0."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "exponential-log-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: (x+3)^4/4 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "b07687d038774e037e75000be34b5772894114e64c5177396bf08314fdfa726d",
+      "id": "thompson-1914-xvii-9",
+      "locator": "Exercises XVII, no. 9, printed p. 202",
+      "match_expressions": [
+        "(x+3)^3"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "(x+3)^3"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^3/3+(2-a)*x^2/2-2*a*x + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "8b4c0c20b631a357fbba5ee70fd0c1c35bac1fe19b5a85c7d87afc16c1b136d5",
+      "id": "thompson-1914-xvii-10",
+      "locator": "Exercises XVII, no. 10, printed p. 202",
+      "match_expressions": [
+        "(x+2)*(x-a)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "(x+2)*(x-a)",
+        "a is constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: 2*a^2*x^(3/2)+9/4*a^2*x^(4/3) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "11f2ef8b95f75c04107af9cf3cb72f844321a324327fe71ad36131d01a597fd3",
+      "id": "thompson-1914-xvii-11",
+      "locator": "Exercises XVII, no. 11, printed p. 202",
+      "match_expressions": [
+        "3*a^2*(x^(1/2)+x^(1/3))"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "3*a^2*(x^(1/2)+x^(1/3))",
+        "Assume x > 0.",
+        "a is constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "indefinite-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: -cos(theta)/3-theta/6 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "b8e21a23427b78deb8cf4bbe6d999e38bc85bedaa0e47dfaeaa07acd9aeb5102",
+      "id": "thompson-1914-xvii-12",
+      "locator": "Exercises XVII, no. 12, printed p. 202",
+      "match_expressions": [
+        "(sin(theta)-1/2)/3"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to theta.",
+        "(sin(theta)-1/2)/3"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "trig-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: theta/2+sin(2*a*theta)/(4*a) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "459a5e6a297025927531e01eb9da4a0d9bdecc735cd2f3a3094936998f16f148",
+      "id": "thompson-1914-xvii-13",
+      "locator": "Exercises XVII, no. 13, printed p. 202",
+      "match_expressions": [
+        "cos(a*theta)^2"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to theta.",
+        "cos(a*theta)^2",
+        "a is a nonzero constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "trig-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: theta/2-sin(2*theta)/4 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "d2351c22df691fed25137b93e0b8af49424cc110fa6838a1229a43222f0bd58c",
+      "id": "thompson-1914-xvii-14",
+      "locator": "Exercises XVII, no. 14, printed p. 202",
+      "match_expressions": [
+        "sin(theta)^2"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to theta.",
+        "sin(theta)^2"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "trig-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: theta/2-sin(2*a*theta)/(4*a) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "baeb5b9efe793611e6f1df11b1dc7d855ad7653b3cd35b650f0fcd51e65a7ee4",
+      "id": "thompson-1914-xvii-15",
+      "locator": "Exercises XVII, no. 15, printed p. 203",
+      "match_expressions": [
+        "sin(a*theta)^2"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to theta.",
+        "sin(a*theta)^2",
+        "a is a nonzero constant."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "trig-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: exp(3*x)/3 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "dfc029f4f2bd7372cb0a9e3852bcbb5356754e998ec7207796f614c90f5202b1",
+      "id": "thompson-1914-xvii-16",
+      "locator": "Exercises XVII, no. 16, printed p. 203",
+      "match_expressions": [
+        "exp(3*x)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "exp(3*x)"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "exponential-log-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: log(1+x) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "4bdc071cd01ec5344cbb3891f51aaca015d778e36cab7367a339f5f2651f62f9",
+      "id": "thompson-1914-xvii-17",
+      "locator": "Exercises XVII, no. 17, printed p. 203",
+      "match_expressions": [
+        "1/(1+x)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "1/(1+x)",
+        "Work on x>-1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "exponential-log-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: -log(1-x) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "5382efb1f25b7611adbaecbeb44d4260097067f57a24cd5cba1d5d0b57962144",
+      "id": "thompson-1914-xvii-18",
+      "locator": "Exercises XVII, no. 18, printed p. 203",
+      "match_expressions": [
+        "1/(1-x)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "1/(1-x)",
+        "Work on x<1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "exponential-log-integrals",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Real solution(s): 3, 9"
+      ],
+      "branch": "algebra",
+      "fingerprint": "6fff63bee0e1ffd42ae83ad38f4c584f7fe6f10f0a1cbe75caa7ebcb359779a9",
+      "id": "wentworth-1904-72-01",
+      "locator": "Exercise 72, no. 1, printed p. 181",
+      "match_expressions": [
+        "x^2-12*x+27",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "x^2-12*x+27 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 2, 4"
+      ],
+      "branch": "algebra",
+      "fingerprint": "64dcdec25f07876ea884e70f5492cb777dc0c43243bbcaf03b164ce0fc49dc8a",
+      "id": "wentworth-1904-72-02",
+      "locator": "Exercise 72, no. 2, printed p. 181",
+      "match_expressions": [
+        "x^2-6*x+8",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "x^2-6*x+8 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 1, 3"
+      ],
+      "branch": "algebra",
+      "fingerprint": "e62812c856c87a93b95a16c42b465a225c28df1356f9291d4be4c7880705442b",
+      "id": "wentworth-1904-72-03",
+      "locator": "Exercise 72, no. 3, printed p. 181",
+      "match_expressions": [
+        "x^2-4",
+        "4*x-7"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "x^2-4 = 4*x-7"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -1/5, 1"
+      ],
+      "branch": "algebra",
+      "fingerprint": "35e4a520c4b3bb66af3bca855aee095193b3f90a060665cb758c7192bf91a272",
+      "id": "wentworth-1904-72-04",
+      "locator": "Exercise 72, no. 4, printed p. 181",
+      "match_expressions": [
+        "5*x^2-4*x-1",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "5*x^2-4*x-1 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -3, 1"
+      ],
+      "branch": "algebra",
+      "fingerprint": "ccd0911cd8e9a5141f3f0edd2278912190ee5665ec0c0448386d5f3e003fdacc",
+      "id": "wentworth-1904-72-05",
+      "locator": "Exercise 72, no. 5, printed p. 181",
+      "match_expressions": [
+        "4*x-3",
+        "2*x-x^2"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "4*x-3 = 2*x-x^2"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 4/3"
+      ],
+      "branch": "algebra",
+      "fingerprint": "76200c598dc6de5d4e7eb444410feb0ce133da8ab57b631ebe27d65031f8a6dc",
+      "id": "wentworth-1904-72-06",
+      "locator": "Exercise 72, no. 6, printed p. 181",
+      "match_expressions": [
+        "9*x^2-24*x+16",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "9*x^2-24*x+16 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -1/6, 1"
+      ],
+      "branch": "algebra",
+      "fingerprint": "47c60f8459ce0cb9e9c500d5748524b51a51b7a8728b464e28f41ace15711764",
+      "id": "wentworth-1904-72-07",
+      "locator": "Exercise 72, no. 7, printed p. 181",
+      "match_expressions": [
+        "6*x^2-5*x-1",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "6*x^2-5*x-1 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -1, 3"
+      ],
+      "branch": "algebra",
+      "fingerprint": "08e0df272d2f446d27bc3bdc06f78fc86d41a10cfb80f3ca3295688d6d697121",
+      "id": "wentworth-1904-72-08",
+      "locator": "Exercise 72, no. 8, printed p. 181",
+      "match_expressions": [
+        "4*x+3",
+        "x^2+2*x"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "4*x+3 = x^2+2*x"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 1/4, 3/4"
+      ],
+      "branch": "algebra",
+      "fingerprint": "cccdf6421d07328e8a1280974fd3833954c975a9091a2d1fcdead24034c992d7",
+      "id": "wentworth-1904-72-09",
+      "locator": "Exercise 72, no. 9, printed p. 181",
+      "match_expressions": [
+        "16*x^2-16*x+3",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "16*x^2-16*x+3 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 1/3, 3"
+      ],
+      "branch": "algebra",
+      "fingerprint": "1f177b3c0d5be283694f4a6c35e3fb78393709f418b8af1844a9560649677afb",
+      "id": "wentworth-1904-72-10",
+      "locator": "Exercise 72, no. 10, printed p. 181",
+      "match_expressions": [
+        "3*x^2-10*x+3",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "3*x^2-10*x+3 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -3, 17"
+      ],
+      "branch": "algebra",
+      "fingerprint": "2f76ee7e07fb29e58d67d8bcd4233ece32cd871133f006b53935581dc617efee",
+      "id": "wentworth-1904-72-11",
+      "locator": "Exercise 72, no. 11, printed p. 182",
+      "match_expressions": [
+        "x^2-14*x-51",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "x^2-14*x-51 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 9, 25"
+      ],
+      "branch": "algebra",
+      "fingerprint": "42cb56a5f68bae2da14caf31cf17d9c150ec5c7e48bdd4760eefa316a64d3b40",
+      "id": "wentworth-1904-72-12",
+      "locator": "Exercise 72, no. 12, printed p. 182",
+      "match_expressions": [
+        "34*x-x^2-225",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "34*x-x^2-225 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -5, 4"
+      ],
+      "branch": "algebra",
+      "fingerprint": "e8c0c2ff324fba27e052fe02431eeae84331f2f344d6ef8583d711a444105f27",
+      "id": "wentworth-1904-72-13",
+      "locator": "Exercise 72, no. 13, printed p. 182",
+      "match_expressions": [
+        "x^2+x-20",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "x^2+x-20 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -3, 4"
+      ],
+      "branch": "algebra",
+      "fingerprint": "980e4c7efe31fff7bcbcbcdb6b6081430a4249d2f4cdb2ff13ed93e73821c366",
+      "id": "wentworth-1904-72-14",
+      "locator": "Exercise 72, no. 14, printed p. 182",
+      "match_expressions": [
+        "x^2-x-12",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "x^2-x-12 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 1, 5"
+      ],
+      "branch": "algebra",
+      "fingerprint": "a4ded23bb5ea1bb319396e355a6e1a1a9d0d4c5d0c212482b06837e1f15b69e1",
+      "id": "wentworth-1904-72-15",
+      "locator": "Exercise 72, no. 15, printed p. 182",
+      "match_expressions": [
+        "2*x^2-12*x",
+        "-10"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "2*x^2-12*x = -10"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -6, 2"
+      ],
+      "branch": "algebra",
+      "fingerprint": "8ef01348175cb710b19938bfdb647850a1229612639d30c07cd58a4d26e644d9",
+      "id": "wentworth-1904-72-16",
+      "locator": "Exercise 72, no. 16, printed p. 182",
+      "match_expressions": [
+        "3*x^2+12*x-36",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "3*x^2+12*x-36 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 2"
+      ],
+      "branch": "algebra",
+      "fingerprint": "fe4165f8347b073398f1b76a508e2a7b74aea69ca13cf636e8738187b060394d",
+      "id": "wentworth-1904-72-17",
+      "locator": "Exercise 72, no. 17, printed p. 182",
+      "match_expressions": [
+        "(2*x-1)^2+9",
+        "6*(2*x-1)"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "(2*x-1)^2+9 = 6*(2*x-1)"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -11, 5"
+      ],
+      "branch": "algebra",
+      "fingerprint": "4960a3f610f836384f236e928907ac2a49afcf5c7a913a7ed8792738f0708b2c",
+      "id": "wentworth-1904-72-18",
+      "locator": "Exercise 72, no. 18, printed p. 182",
+      "match_expressions": [
+        "6*(9*x^2-x)",
+        "55*(x^2-1)"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "6*(9*x^2-x) = 55*(x^2-1)"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -16/3, 2"
+      ],
+      "branch": "algebra",
+      "fingerprint": "f32a32ef7ed8957bdc8e37f8e01e03dfe5939a67b6f70309783e5857b0342067",
+      "id": "wentworth-1904-72-19",
+      "locator": "Exercise 72, no. 19, printed p. 182",
+      "match_expressions": [
+        "32-3*x^2-10*x",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "32-3*x^2-10*x = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -11/3, 13/3"
+      ],
+      "branch": "algebra",
+      "fingerprint": "5645c529f2959e1d869f29952c81a9a8fb43a3e551e61f476e37cf428cf463e5",
+      "id": "wentworth-1904-72-20",
+      "locator": "Exercise 72, no. 20, printed p. 182",
+      "match_expressions": [
+        "9*x^2-6*x-143",
+        "0"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "9*x^2-6*x-143 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "quadratic-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 1/3, 2",
+        "Domain exclusions: 0, 1."
+      ],
+      "branch": "algebra",
+      "fingerprint": "92f3510727a6b33b95e61d84a66c28229d42a5d03dcbc172444adbfb2f7b8dbf",
+      "id": "wentworth-1904-72-21",
+      "locator": "Exercise 72, no. 21, printed p. 182",
+      "match_expressions": [
+        "x/(x-1)-(x-1)/x",
+        "3/2"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "x/(x-1)-(x-1)/x = 3/2",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -2/5, 4",
+        "Domain exclusions: -2, 2."
+      ],
+      "branch": "algebra",
+      "fingerprint": "149da975faddae62aa1f739b55385db31b182c608e45bfc3df34092db3914822",
+      "id": "wentworth-1904-72-22",
+      "locator": "Exercise 72, no. 22, printed p. 182",
+      "match_expressions": [
+        "1/(x-2)+2/(x+2)",
+        "5/6"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "1/(x-2)+2/(x+2) = 5/6",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -3, 2",
+        "Domain exclusions: 1."
+      ],
+      "branch": "algebra",
+      "fingerprint": "ed011b46a93b30d7bc17f4717ab2e1b28e60e5883e2226f474647694347ce93e",
+      "id": "wentworth-1904-72-23",
+      "locator": "Exercise 72, no. 23, printed p. 182",
+      "match_expressions": [
+        "(5*x+7)/(x-1)",
+        "3*x+11"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "(5*x+7)/(x-1) = 3*x+11",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 2, 10",
+        "Domain exclusions: -4, 4."
+      ],
+      "branch": "algebra",
+      "fingerprint": "a19a9e721e431f6b2ae58b83b3e828ba0c08f1559e4b9b6070dc8dd2d50e539b",
+      "id": "wentworth-1904-72-24",
+      "locator": "Exercise 72, no. 24, printed p. 182",
+      "match_expressions": [
+        "7/(x+4)-1/(4-x)",
+        "2/3"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "7/(x+4)-1/(4-x) = 2/3",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -7/3, 3",
+        "Domain exclusions: -3."
+      ],
+      "branch": "algebra",
+      "fingerprint": "1e35e0d23844d25e5d599c2dd12f005ec8de6c48f1092a8102a7f18baa4682c0",
+      "id": "wentworth-1904-72-25",
+      "locator": "Exercise 72, no. 25, printed p. 182",
+      "match_expressions": [
+        "2/(x+3)+(x+3)/2",
+        "10/3"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "2/(x+3)+(x+3)/2 = 10/3",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 2",
+        "Domain exclusions: -2, 0."
+      ],
+      "branch": "algebra",
+      "fingerprint": "2ab45861a1c4008f6e27dd69337ce62aeff7fb3eef3bcc5dca8ce6b423591987",
+      "id": "wentworth-1904-72-26",
+      "locator": "Exercise 72, no. 26, printed p. 182",
+      "match_expressions": [
+        "2*x/(x+2)+(x+2)/(2*x)",
+        "2"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "2*x/(x+2)+(x+2)/(2*x) = 2",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -3, 1/2",
+        "Domain exclusions: -1, 1."
+      ],
+      "branch": "algebra",
+      "fingerprint": "a021b697e86f21173ab70b0e0c7d0fa567bc13f5eb527743dbee49905bf97d4a",
+      "id": "wentworth-1904-72-27",
+      "locator": "Exercise 72, no. 27, printed p. 182",
+      "match_expressions": [
+        "3*(x-1)/(x+1)-2*(x+1)/(x-1)",
+        "5"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "3*(x-1)/(x+1)-2*(x+1)/(x-1) = 5",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 1/2, 5",
+        "Domain exclusions: 0, 5/2."
+      ],
+      "branch": "algebra",
+      "fingerprint": "281415ca5b885a354d477d63f9be1b842f3db9ffee04260af2d4937dc1109b89",
+      "id": "wentworth-1904-72-28",
+      "locator": "Exercise 72, no. 28, printed p. 182",
+      "match_expressions": [
+        "(2*x+5)/(2*x-5)",
+        "(7*x-5)/(2*x)"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "(2*x+5)/(2*x-5) = (7*x-5)/(2*x)",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 2, 7",
+        "Domain exclusions: -7, -7/4."
+      ],
+      "branch": "algebra",
+      "fingerprint": "2b43ddeca80f72922c59e922098c33808115d0d4f2e26a66b54a423c8e494521",
+      "id": "wentworth-1904-72-29",
+      "locator": "Exercise 72, no. 29, printed p. 182",
+      "match_expressions": [
+        "(3*x-1)/(4*x+7)",
+        "(x+1)/(x+7)"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "(3*x-1)/(4*x+7) = (x+1)/(x+7)",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -2/3, 4",
+        "Domain exclusions: -3, 1/2."
+      ],
+      "branch": "algebra",
+      "fingerprint": "fd358e6de2949df0454373e455a1eb40c89da05a384b2c0a4e4ae135def40c49",
+      "id": "wentworth-1904-72-30",
+      "locator": "Exercise 72, no. 30, printed p. 182",
+      "match_expressions": [
+        "(2*x-1)/(x+3)",
+        "(x+3)/(2*x-1)"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "(2*x-1)/(x+3) = (x+3)/(2*x-1)",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 2, 8",
+        "Domain exclusions: 3, 4."
+      ],
+      "branch": "algebra",
+      "fingerprint": "f5772d42bc71aa0f04f25b919700dbad05b964b52df06850421f27c03d32c11a",
+      "id": "wentworth-1904-72-31",
+      "locator": "Exercise 72, no. 31, printed p. 182",
+      "match_expressions": [
+        "(x+4)/(x-4)-(x+2)/(x-3)",
+        "1"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "(x+4)/(x-4)-(x+2)/(x-3) = 1",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -7, 4",
+        "Domain exclusions: -2, 1."
+      ],
+      "branch": "algebra",
+      "fingerprint": "886b77bc81876141faddef6edae5b67868a6d283294e2b38c33721162803d40a",
+      "id": "wentworth-1904-72-32",
+      "locator": "Exercise 72, no. 32, printed p. 182",
+      "match_expressions": [
+        "4/(x-1)-5/(x+2)",
+        "1/2"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "4/(x-1)-5/(x+2) = 1/2",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 0, 3",
+        "Domain exclusions: 1, 2, 4."
+      ],
+      "branch": "algebra",
+      "fingerprint": "724dbc101ba7a31418ff59424f995eeda6a4c7c6c61f1090e4ac214b76f62e9c",
+      "id": "wentworth-1904-72-33",
+      "locator": "Exercise 72, no. 33, printed p. 182",
+      "match_expressions": [
+        "2/(x-1)",
+        "3/(x-2)+2/(x-4)"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "2/(x-1) = 3/(x-2)+2/(x-4)",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 0, 7",
+        "Domain exclusions: 1, 2."
+      ],
+      "branch": "algebra",
+      "fingerprint": "0e29f303d672eb1d6254a057b94a2bf1d9023c0eed562919ab37b75194d3995c",
+      "id": "wentworth-1904-72-34",
+      "locator": "Exercise 72, no. 34, printed p. 182",
+      "match_expressions": [
+        "5/(x-2)-3/(x-1)",
+        "1/2"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "5/(x-2)-3/(x-1) = 1/2",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): 2, 5",
+        "Domain exclusions: 0, 7."
+      ],
+      "branch": "algebra",
+      "fingerprint": "3f7be27b679890032e3a8c29c384b017e59e1ebf128aa92b1f79368c0bceb7db",
+      "id": "wentworth-1904-72-35",
+      "locator": "Exercise 72, no. 35, printed p. 182",
+      "match_expressions": [
+        "x/(7-x)+(7-x)/x",
+        "29/10"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "x/(7-x)+(7-x)/x = 29/10",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "Real solution(s): -1, 4",
+        "Domain exclusions: 1, 2."
+      ],
+      "branch": "algebra",
+      "fingerprint": "ab627efcf508bd0dc53d8bad36a49fabd64b4a5fbf78f833d87bcf3dbe3e151b",
+      "id": "wentworth-1904-72-36",
+      "locator": "Exercise 72, no. 36, printed p. 182",
+      "match_expressions": [
+        "(2*x-1)/(x-1)+1/6",
+        "(2*x-3)/(x-2)"
+      ],
+      "question": [
+        "Solve over the real numbers.",
+        "(2*x-1)/(x-1)+1/6 = (2*x-3)/(x-2)",
+        "Exclude any value that makes an original denominator zero."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "rational-equations",
+      "verification": "Complete exact polynomial roots plus original-denominator exclusion, original equation substitution and independent real solve."
+    },
+    {
+      "answer": [
+        "x = 2, y = 1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "730a21432d0939839e7993d084fe6af19f824811237e0a0764139cfd93a56b0b",
+      "id": "wentworth-1904-65-01",
+      "locator": "Exercise 65, no. 1, printed p. 165",
+      "match_expressions": [
+        "5*x+4*y",
+        "14",
+        "17*x-3*y",
+        "31"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "5*x+4*y = 14",
+        "17*x-3*y = 31"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 3, y = 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "80bca3b820d8f48b543b177e3a8720a53f8612a7b02bd851651e94129f9240ab",
+      "id": "wentworth-1904-65-02",
+      "locator": "Exercise 65, no. 2, printed p. 165",
+      "match_expressions": [
+        "3*x-2*y",
+        "5",
+        "2*x+5*y",
+        "16"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "3*x-2*y = 5",
+        "2*x+5*y = 16"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 5, y = 1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "2a06582d65964e19adc4713ebaa1b7cb5421dff927a7887e3b493e64b325ad61",
+      "id": "wentworth-1904-65-03",
+      "locator": "Exercise 65, no. 3, printed p. 165",
+      "match_expressions": [
+        "2*x-3*y",
+        "7",
+        "5*x+2*y",
+        "27"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "2*x-3*y = 7",
+        "5*x+2*y = 27"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 2, y = 1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "bb5f70683ed8c5596e655860be57750996f34c60780604d705cd266f85d2e92f",
+      "id": "wentworth-1904-65-04",
+      "locator": "Exercise 65, no. 4, printed p. 165",
+      "match_expressions": [
+        "7*x+6*y",
+        "20",
+        "2*x+5*y",
+        "9"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "7*x+6*y = 20",
+        "2*x+5*y = 9"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 1, y = 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "7f5ae1a2580c80eef038b83788dbf1df332b84520e01fb41dc540ba5e54d6315",
+      "id": "wentworth-1904-65-05",
+      "locator": "Exercise 65, no. 5, printed p. 165",
+      "match_expressions": [
+        "x+5*y",
+        "11",
+        "3*x+2*y",
+        "7"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "x+5*y = 11",
+        "3*x+2*y = 7"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 6, y = 1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "b49b047e64e7549400e3dbbbb856340370fb56de6a3fecc75ba539ac52aed14c",
+      "id": "wentworth-1904-65-06",
+      "locator": "Exercise 65, no. 6, printed p. 165",
+      "match_expressions": [
+        "3*x-5*y",
+        "13",
+        "4*x-7*y",
+        "17"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "3*x-5*y = 13",
+        "4*x-7*y = 17"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 3, y = 21"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "70d2aca39c55530f2392dca73f49f6068644e236ad27c2a5f147e95763fcbf80",
+      "id": "wentworth-1904-65-07",
+      "locator": "Exercise 65, no. 7, printed p. 165",
+      "match_expressions": [
+        "8*x-y",
+        "3",
+        "7*x+2*y",
+        "63"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "8*x-y = 3",
+        "7*x+2*y = 63"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 7, y = 7"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "0508138ab351538b58325fdc0febe67354cd44ed09860396d7b68916f2af1903",
+      "id": "wentworth-1904-65-08",
+      "locator": "Exercise 65, no. 8, printed p. 165",
+      "match_expressions": [
+        "5*x-4*y",
+        "7",
+        "7*x+3*y",
+        "70"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "5*x-4*y = 7",
+        "7*x+3*y = 70"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 23, y = -1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "d41c885ed9dee3f2e9657e72442fbe04bb48cfc1d204b342f2e2fb9cb7005111",
+      "id": "wentworth-1904-65-09",
+      "locator": "Exercise 65, no. 9, printed p. 166",
+      "match_expressions": [
+        "x+21*y",
+        "2",
+        "2*x+27*y",
+        "19"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "x+21*y = 2",
+        "2*x+27*y = 19"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 2, y = 1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "8a030f1625b51deccf7da062478bbb485b6b0c4c6dd78bc31f619ac05cb1a0de",
+      "id": "wentworth-1904-65-10",
+      "locator": "Exercise 65, no. 10, printed p. 166",
+      "match_expressions": [
+        "6*x-13*y",
+        "-1",
+        "5*x-12*y",
+        "-2"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "6*x-13*y = -1",
+        "5*x-12*y = -2"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 35, y = 20"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "e760c45927d1371974203cc80602d708c2e82d5431ae3d921102d5271e91e0b4",
+      "id": "wentworth-1904-65-11",
+      "locator": "Exercise 65, no. 11, printed p. 166",
+      "match_expressions": [
+        "7*x+y",
+        "265",
+        "3*x-5*y",
+        "5"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "7*x+y = 265",
+        "3*x-5*y = 5"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 2, y = 1"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "19ce30ed7b0bd6de3d9d9aeaba65d918266d45681d7396dae69f67bc8757217d",
+      "id": "wentworth-1904-65-12",
+      "locator": "Exercise 65, no. 12, printed p. 166",
+      "match_expressions": [
+        "2*x+3*y",
+        "7",
+        "8*x-5*y",
+        "11"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "2*x+3*y = 7",
+        "8*x-5*y = 11"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 1, y = 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "776e23815be650e52074a54607112bd529aad66ec8f88855909ecb1b126018e5",
+      "id": "wentworth-1904-65-13",
+      "locator": "Exercise 65, no. 13, printed p. 166",
+      "match_expressions": [
+        "5*x+7*y",
+        "19",
+        "7*x+4*y",
+        "15"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "5*x+7*y = 19",
+        "7*x+4*y = 15"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 3, y = 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "128713902c098e0dcdded896e98a76196d9f3f350b27bd58af6f39dbd868437e",
+      "id": "wentworth-1904-65-14",
+      "locator": "Exercise 65, no. 14, printed p. 166",
+      "match_expressions": [
+        "11*x-12*y",
+        "9",
+        "4*x+5*y",
+        "22"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "11*x-12*y = 9",
+        "4*x+5*y = 22"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 1, y = 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "9c60f26631a3014f8568e175070b23317141ee145c752eb5b3a5d59805532e28",
+      "id": "wentworth-1904-65-15",
+      "locator": "Exercise 65, no. 15, printed p. 166",
+      "match_expressions": [
+        "x+8*y",
+        "17",
+        "7*x-3*y",
+        "1"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "x+8*y = 17",
+        "7*x-3*y = 1"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 4, y = 3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "92473cf02e4cbfd5f88acec34f651bcbebf4b55b7c7ea636577de176172c449a",
+      "id": "wentworth-1904-65-16",
+      "locator": "Exercise 65, no. 16, printed p. 166",
+      "match_expressions": [
+        "4*x+3*y",
+        "25",
+        "5*x-4*y",
+        "8"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "4*x+3*y = 25",
+        "5*x-4*y = 8"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "linear-systems",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 12, y = 4"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ef27abe0aba054938e81446c33bed3de576054f003aa10484acb9a6a346e3495",
+      "id": "wentworth-1904-65-17",
+      "locator": "Exercise 65, no. 17, printed p. 166",
+      "match_expressions": [
+        "2*x/3-5*y/4",
+        "3",
+        "7*x/4-5*y/3",
+        "43/3"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "2*x/3-5*y/4 = 3",
+        "7*x/4-5*y/3 = 43/3"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "linear-systems-fractions",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 12, y = 21"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "0904df0e3e4298d4737e1d90e288b14b4c2dc067b33524fd2b1d776e68b42ed3",
+      "id": "wentworth-1904-65-18",
+      "locator": "Exercise 65, no. 18, printed p. 166",
+      "match_expressions": [
+        "7*x/6+6*y/7",
+        "32",
+        "5*x/4-2*y/3",
+        "1"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "7*x/6+6*y/7 = 32",
+        "5*x/4-2*y/3 = 1"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "linear-systems-fractions",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 5, y = 7"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "b58b8861064568b2c2ec487356b41e848b2023c580cd07b0ba44267ab4de868c",
+      "id": "wentworth-1904-65-19",
+      "locator": "Exercise 65, no. 19, printed p. 166",
+      "match_expressions": [
+        "(x+y)/4-(7*x-5*y)/11",
+        "3",
+        "x/5-2*y/7+1",
+        "0"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "(x+y)/4-(7*x-5*y)/11 = 3",
+        "x/5-2*y/7+1 = 0"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "linear-systems-fractions",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 5, y = 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "f0cc1b66fef5ca661e87bf9f3950633c95cd0495a25f1ad09dea52246dea33e3",
+      "id": "wentworth-1904-65-20",
+      "locator": "Exercise 65, no. 20, printed p. 166",
+      "match_expressions": [
+        "(6*x+7*y)/2",
+        "22",
+        "(55*y-2*x)/5",
+        "20"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "(6*x+7*y)/2 = 22",
+        "(55*y-2*x)/5 = 20"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "linear-systems-fractions",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 18, y = 6"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "eca5bdce5a64f32430dbcf6d71591ff8a81989470016ea0980cdbbb083eac19a",
+      "id": "wentworth-1904-65-21",
+      "locator": "Exercise 65, no. 21, printed p. 166",
+      "match_expressions": [
+        "(x+y)/2-(x-y)/3",
+        "8",
+        "(x+y)/3+(x-y)/4",
+        "11"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "(x+y)/2-(x-y)/3 = 8",
+        "(x+y)/3+(x-y)/4 = 11"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "linear-systems-fractions",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 3, y = 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "07b590cd2abc57739878fc32097ccada169e4aa1435775d863c0870b59eaeaeb",
+      "id": "wentworth-1904-65-22",
+      "locator": "Exercise 65, no. 22, printed p. 166",
+      "match_expressions": [
+        "(8*x-5*y)/7+(11*y-4*x)/5",
+        "4",
+        "(17*x-13*y)/5+2*x/3",
+        "7"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "(8*x-5*y)/7+(11*y-4*x)/5 = 4",
+        "(17*x-13*y)/5+2*x/3 = 7"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "linear-systems-fractions",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 3, y = 2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ee665ffc3d0e11fcc6e23fde7a2a2e58c496326e7bd5b4aa11b10125c1fe5ee3",
+      "id": "wentworth-1904-65-23",
+      "locator": "Exercise 65, no. 23, printed p. 167",
+      "match_expressions": [
+        "(5*x-3*y)/3+(7*x-5*y)/11",
+        "4",
+        "(15*y-3*x)/7+(7*y-3*x)/5",
+        "4"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "(5*x-3*y)/3+(7*x-5*y)/11 = 4",
+        "(15*y-3*x)/7+(7*y-3*x)/5 = 4"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "linear-systems-fractions",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 7, y = 8"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "92479e2e207ca5d30cd23f9b3ed5c631a85a3ef62e55cc056efb0c29d7138ccf",
+      "id": "wentworth-1904-65-24",
+      "locator": "Exercise 65, no. 24, printed p. 167",
+      "match_expressions": [
+        "(2*x-3)/4-(y-8)/5",
+        "(y+3)/4",
+        "(x-7)/3+(4*y+1)/11",
+        "3"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "(2*x-3)/4-(y-8)/5 = (y+3)/4",
+        "(x-7)/3+(4*y+1)/11 = 3"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "linear-systems-fractions",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "x = 8, y = -2"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "69cc86accf451ce14fe34b9550b75803b89b8bcb6f171e10bb72f8152bd7d84f",
+      "id": "wentworth-1904-65-25",
+      "locator": "Exercise 65, no. 25, printed p. 167",
+      "match_expressions": [
+        "(x-2*y)/6-(x+3*y)/4",
+        "3/2",
+        "(2*x-y)/6-(3*x+y)/4",
+        "5*y/4"
+      ],
+      "question": [
+        "Solve both equations over the real numbers.",
+        "(x-2*y)/6-(x+3*y)/4 = 3/2",
+        "(2*x-y)/6-(3*x+y)/4 = 5*y/4"
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "linear-systems-fractions",
+      "verification": "Nonzero exact determinant, Cramer solution, substitution residuals and independent linear solve."
+    },
+    {
+      "answer": [
+        "Simplified expression: 40*c"
+      ],
+      "branch": "algebra",
+      "fingerprint": "9051cc3d8f3b9fdd1e5d1561718516749d81bd2922d32f6994a11f5fb61d2325",
+      "id": "wentworth-1904-15-01",
+      "locator": "Exercise 15, no. 1, printed p. 49",
+      "match_expressions": [
+        "5*c+23*c+c+11*c"
+      ],
+      "question": [
+        "Collect like terms.",
+        "5*c+23*c+c+11*c",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: 24*a"
+      ],
+      "branch": "algebra",
+      "fingerprint": "42c45dc291584e5dcc8dd9abb5f759ae1c07f136d58034a7a2a1882305945717",
+      "id": "wentworth-1904-15-02",
+      "locator": "Exercise 15, no. 2, printed p. 49",
+      "match_expressions": [
+        "4*a+3*a+7*a+10*a"
+      ],
+      "question": [
+        "Collect like terms.",
+        "4*a+3*a+7*a+10*a",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: 39*x"
+      ],
+      "branch": "algebra",
+      "fingerprint": "7f5a6081101eef197b7f52f96c394384c8c78bbb492ee5941182e4b7f67a0d51",
+      "id": "wentworth-1904-15-03",
+      "locator": "Exercise 15, no. 3, printed p. 49",
+      "match_expressions": [
+        "7*x+12*x+11*x+9*x"
+      ],
+      "question": [
+        "Collect like terms.",
+        "7*x+12*x+11*x+9*x",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: 51*y"
+      ],
+      "branch": "algebra",
+      "fingerprint": "402c9b706c9e73fe4836ee7d4fe00ef902ba1b3b108d3ea98e6be60d52a9af06",
+      "id": "wentworth-1904-15-04",
+      "locator": "Exercise 15, no. 4, printed p. 49",
+      "match_expressions": [
+        "6*y+8*y+2*y+35*y"
+      ],
+      "question": [
+        "Collect like terms.",
+        "6*y+8*y+2*y+35*y",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: -26*a"
+      ],
+      "branch": "algebra",
+      "fingerprint": "c11aec600b5df695ee4daa61e80b6d510c539338f876ce89d5c15e24ef8d31fd",
+      "id": "wentworth-1904-15-05",
+      "locator": "Exercise 15, no. 5, printed p. 49",
+      "match_expressions": [
+        "-3*a-5*a-18*a"
+      ],
+      "question": [
+        "Collect like terms.",
+        "-3*a-5*a-18*a",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: -40*x"
+      ],
+      "branch": "algebra",
+      "fingerprint": "e48cf897893dbd9cc142f57ae3d4e3072e1a28bb2a25d43527d0f995a043e759",
+      "id": "wentworth-1904-15-06",
+      "locator": "Exercise 15, no. 6, printed p. 49",
+      "match_expressions": [
+        "-5*x-6*x-18*x-11*x"
+      ],
+      "question": [
+        "Collect like terms.",
+        "-5*x-6*x-18*x-11*x",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: -17*b"
+      ],
+      "branch": "algebra",
+      "fingerprint": "681c60b5e0d13306f2052a4418fb35faed614e4db13a6d6ed05cfd9e54daf343",
+      "id": "wentworth-1904-15-07",
+      "locator": "Exercise 15, no. 7, printed p. 49",
+      "match_expressions": [
+        "-3*b-b-9*b-4*b"
+      ],
+      "question": [
+        "Collect like terms.",
+        "-3*b-b-9*b-4*b",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: -66*z"
+      ],
+      "branch": "algebra",
+      "fingerprint": "0243e61f407cf460a1fa6e23cf591e74dc89026770f5fdf2d67c245094f02932",
+      "id": "wentworth-1904-15-08",
+      "locator": "Exercise 15, no. 8, printed p. 49",
+      "match_expressions": [
+        "-z-2*z-10*z-53*z"
+      ],
+      "question": [
+        "Collect like terms.",
+        "-z-2*z-10*z-53*z",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: -20*m"
+      ],
+      "branch": "algebra",
+      "fingerprint": "e83d5d0e30619fa32b11dd899e530ed8546e37475a86c2c6bb2f08b6ab160c52",
+      "id": "wentworth-1904-15-09",
+      "locator": "Exercise 15, no. 9, printed p. 49",
+      "match_expressions": [
+        "-11*m-3*m-5*m-m"
+      ],
+      "question": [
+        "Collect like terms.",
+        "-11*m-3*m-5*m-m",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: 2*d"
+      ],
+      "branch": "algebra",
+      "fingerprint": "613e531364f9e8bd04e66eeb85a61ab6abf3665270e87a1fe579f9cf67bbfa32",
+      "id": "wentworth-1904-15-10",
+      "locator": "Exercise 15, no. 10, printed p. 49",
+      "match_expressions": [
+        "5*d-d-4*d+2*d"
+      ],
+      "question": [
+        "Collect like terms.",
+        "5*d-d-4*d+2*d",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Easy",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: 0"
+      ],
+      "branch": "algebra",
+      "fingerprint": "78ade66eaf25ee3e519df94b9f74245647c914fd20ee6141137f4927e731de7e",
+      "id": "wentworth-1904-15-11",
+      "locator": "Exercise 15, no. 11, printed p. 49",
+      "match_expressions": [
+        "13*n+13*n-11*n-6*n-9*n+n+2*n-3*n"
+      ],
+      "question": [
+        "Collect like terms.",
+        "13*n+13*n-11*n-6*n-9*n+n+2*n-3*n",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: -18*g"
+      ],
+      "branch": "algebra",
+      "fingerprint": "d7ccbb9f0889ec2c48de5acd61fc3c29309e92464bb5c6f9c8b398c8d85bbf88",
+      "id": "wentworth-1904-15-12",
+      "locator": "Exercise 15, no. 12, printed p. 49",
+      "match_expressions": [
+        "5*g-3*g-6*g-4*g+20*g-5*g-11*g-14*g"
+      ],
+      "question": [
+        "Collect like terms.",
+        "5*g-3*g-6*g-4*g+20*g-5*g-11*g-14*g",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: a^2"
+      ],
+      "branch": "algebra",
+      "fingerprint": "5892c4107f13c3a41e36215cb65f88ce0b04ac5518786e4f82534cb26a04fec2",
+      "id": "wentworth-1904-15-13",
+      "locator": "Exercise 15, no. 13, printed p. 49",
+      "match_expressions": [
+        "-9*a^2+5*a^2+6*a^2+a^2+2*a^2-a^2-3*a^2"
+      ],
+      "question": [
+        "Collect like terms.",
+        "-9*a^2+5*a^2+6*a^2+a^2+2*a^2-a^2-3*a^2",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: -21*x^3"
+      ],
+      "branch": "algebra",
+      "fingerprint": "09df67164ff89906a1d8906e2f92a311232f621e853452f909f4b01fc2bdae9a",
+      "id": "wentworth-1904-15-14",
+      "locator": "Exercise 15, no. 14, printed p. 49",
+      "match_expressions": [
+        "3*x^3-2*x^3-5*x^3-7*x^3-x^3+2*x^3-10*x^3-x^3"
+      ],
+      "question": [
+        "Collect like terms.",
+        "3*x^3-2*x^3-5*x^3-7*x^3-x^3+2*x^3-10*x^3-x^3",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: 0"
+      ],
+      "branch": "algebra",
+      "fingerprint": "409ba7d06ad202346af39db64058cc26c1dbd0f565b17826db66c8020e927399",
+      "id": "wentworth-1904-15-15",
+      "locator": "Exercise 15, no. 15, printed p. 49",
+      "match_expressions": [
+        "4*a^2*b^2-a^2*b^2-6*a^2*b^2+4*a^2*b^2-2*a^2*b^2+a^2*b^2"
+      ],
+      "question": [
+        "Collect like terms.",
+        "4*a^2*b^2-a^2*b^2-6*a^2*b^2+4*a^2*b^2-2*a^2*b^2+a^2*b^2",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: 3*m*n"
+      ],
+      "branch": "algebra",
+      "fingerprint": "dba93dcf8e5134467fa084c625c685cdcdf4695d72c247dd1504b9dcb0619f97",
+      "id": "wentworth-1904-15-16",
+      "locator": "Exercise 15, no. 16, printed p. 49",
+      "match_expressions": [
+        "6*m*n-5*m*n+m*n-3*m*n+4*m*n"
+      ],
+      "question": [
+        "Collect like terms.",
+        "6*m*n-5*m*n+m*n-3*m*n+4*m*n",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Standard",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: 0"
+      ],
+      "branch": "algebra",
+      "fingerprint": "2b7fb64f8c80e35cd3d3084a1e38a71d3a6106ba9221e9d4954f87ecdd48fccc",
+      "id": "wentworth-1904-15-17",
+      "locator": "Exercise 15, no. 17, printed p. 49",
+      "match_expressions": [
+        "3*x*y*z-2*x*y*z+5*x*y*z-7*x*y*z+x*y*z"
+      ],
+      "question": [
+        "Collect like terms.",
+        "3*x*y*z-2*x*y*z+5*x*y*z-7*x*y*z+x*y*z",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: -3*a^3*b^3*c^3"
+      ],
+      "branch": "algebra",
+      "fingerprint": "11da6ac71190185563a4a0871faae32059e3dd8ebed5ab942422a9702c93f558",
+      "id": "wentworth-1904-15-18",
+      "locator": "Exercise 15, no. 18, printed p. 49",
+      "match_expressions": [
+        "5*a^3*b^3*c^3-7*a^3*b^3*c^3-3*a^3*b^3*c^3+2*a^3*b^3*c^3"
+      ],
+      "question": [
+        "Collect like terms.",
+        "5*a^3*b^3*c^3-7*a^3*b^3*c^3-3*a^3*b^3*c^3+2*a^3*b^3*c^3",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Simplified expression: -9*a*b*c*d"
+      ],
+      "branch": "algebra",
+      "fingerprint": "106bd87f94c24bfa13fd7689371892ca8132d4ed85693d94be02ced655b2f2d4",
+      "id": "wentworth-1904-15-19",
+      "locator": "Exercise 15, no. 19, printed p. 49",
+      "match_expressions": [
+        "11*a*b*c*d-10*a*b*c*d-9*a*b*c*d-a*b*c*d"
+      ],
+      "question": [
+        "Collect like terms.",
+        "11*a*b*c*d-10*a*b*c*d-9*a*b*c*d-a*b*c*d",
+        "The printed list of terms is represented by a sum; signs and operands unchanged."
+      ],
+      "review_note": "",
+      "source_id": "wentworth-1904",
+      "tier": "Challenge",
+      "topic": "collect-terms",
+      "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    }
+  ],
+  "review_sha256": "4b2528e4b33a823cd812aff5fd8e5febde0cccbfae91cf2af7de55b7544d7df6",
+  "schema": 1,
+  "sources": [
+    {
+      "author": "Silvanus P. Thompson (1851\u20131916)",
+      "edition": "Macmillan, second enlarged edition (1914)",
+      "id": "thompson-1914",
+      "reviewed": "2026-12-29",
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://www.gutenberg.org/ebooks/33283",
+      "source_url": "https://www.gutenberg.org/files/33283/33283-src/33283-src.htm",
+      "title": "Calculus Made Easy",
+      "year": 1914
+    },
+    {
+      "author": "G. A. Wentworth (1835\u20131906)",
+      "edition": "Ginn & Company, 1904 printing (copyright 1894)",
+      "id": "wentworth-1904",
+      "reviewed": "2026-12-29",
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://www.gutenberg.org/ebooks/36670",
+      "source_url": "https://www.gutenberg.org/files/36670/36670-pdf.pdf",
+      "title": "The First Steps in Algebra",
+      "year": 1904
+    }
+  ],
+  "topics": [
+    {
+      "branch": "calculus",
+      "description": "Derivative rules: integer, rational and constant real exponents",
+      "id": "powers",
+      "title": "Power rule and fractional powers"
+    },
+    {
+      "branch": "calculus",
+      "description": "Sum and constant-multiple rules",
+      "id": "polynomial-derivatives",
+      "title": "Polynomial derivatives"
+    },
+    {
+      "branch": "calculus",
+      "description": "Products and rational-function differentiation",
+      "id": "products-quotients",
+      "title": "Product and quotient rules"
+    },
+    {
+      "branch": "calculus",
+      "description": "Differentiate composed algebraic functions",
+      "id": "chain-rule",
+      "title": "Chain rule and nested powers"
+    },
+    {
+      "branch": "calculus",
+      "description": "Second and successive derivative formulas",
+      "id": "higher-derivatives",
+      "title": "Higher derivatives"
+    },
+    {
+      "branch": "calculus",
+      "description": "Trigonometric, inverse trigonometric and exponential compositions",
+      "id": "trig-derivatives",
+      "title": "Trigonometric and logarithmic derivatives"
+    },
+    {
+      "branch": "calculus",
+      "description": "Differentiate multivariable expressions with other variables held constant",
+      "id": "partial-derivatives",
+      "title": "Partial derivatives"
+    },
+    {
+      "branch": "calculus",
+      "description": "Power rule and algebraic antiderivatives",
+      "id": "indefinite-integrals",
+      "title": "Indefinite integrals"
+    },
+    {
+      "branch": "calculus",
+      "description": "Trigonometric identities and antiderivatives",
+      "id": "trig-integrals",
+      "title": "Trigonometric integrals"
+    },
+    {
+      "branch": "calculus",
+      "description": "Antiderivatives leading to exponentials and logarithms",
+      "id": "exponential-log-integrals",
+      "title": "Exponential and logarithmic integrals"
+    },
+    {
+      "branch": "calculus",
+      "description": "Convergent geometric sums",
+      "id": "geometric-series",
+      "title": "Infinite geometric series"
+    },
+    {
+      "branch": "algebra",
+      "description": "Real roots of polynomial quadratics",
+      "id": "quadratic-equations",
+      "title": "Quadratic equations"
+    },
+    {
+      "branch": "algebra",
+      "description": "Clear denominators and reject poles",
+      "id": "rational-equations",
+      "title": "Rational equations and restrictions"
+    },
+    {
+      "branch": "algebra",
+      "description": "Exact sums of algebraic monomials",
+      "id": "collect-terms",
+      "title": "Collecting like terms"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Unique solution by addition/subtraction; fractional coefficients",
+      "id": "linear-systems",
+      "title": "Two-variable linear systems"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Eliminate denominators and verify both equations",
+      "id": "linear-systems-fractions",
+      "title": "Linear systems with fractions"
+    }
+  ]
+}

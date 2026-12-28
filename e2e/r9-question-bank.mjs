@@ -1,0 +1,98 @@
+/** Actual compiled question bank on an isolated synthetic classroom.
+ * --off verifies no new requests or mode in the old saved-board workflow. */
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {join} from 'node:path'
+import {mkdir} from 'node:fs/promises'
+import {execFileSync} from 'node:child_process'
+import {Stack,apiRequest,FRONTEND_DIR,sleep} from './lib/stack.mjs'
+const {chromium}=createRequire(join(FRONTEND_DIR,'package.json'))('playwright')
+const stack=new Stack(),checks=[],errors=[],on=!process.argv.includes('--off');let browser
+const watchdog=setTimeout(async()=>{console.error('Question bank watchdog');try{await browser?.close();await stack.stop()}finally{process.exit(1)}},180000).unref()
+const check=(name,ok,details={})=>{console.log(ok?'PASS':'FAIL',name,JSON.stringify(details));assert(ok,name);checks.push(name)}
+const until=async(fn,label,ms=30000)=>{const end=performance.now()+ms;while(performance.now()<end){const x=await fn();if(x)return x;await sleep(40)}throw Error('Missing '+label)}
+const btn=(p,name)=>p.getByRole('button',{name,exact:true})
+process.env.VITE_INKPLOT_ASSISTANCE_UI='1'
+try{
+  const env=stack.backendEnv.bind(stack);stack.backendEnv=()=>({...env(),ASSISTANCE_CORE:'1',ASSISTANCE_EXACT:'1',ASSISTANCE_CHECKED:'1',ASSISTANCE_PLOT:'1',ASSISTANCE_RECHECK:'1',ASSISTANCE_PLACE:'1',ASSISTANCE_HOSTED:'0',ASSISTANCE_IMAGE:'0',ASSISTANCE_INK:'1',ASSISTANCE_PRACTICE:'1',ASSISTANCE_QUESTION_BANK:on?'1':'0'})
+  await stack.start({frontendMode:'fastapi'})
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-crash-reporter','--disable-breakpad']})
+  const evidence=process.env.INKPLOT_BANK_EVIDENCE??join(stack.runDir,'question-bank');await mkdir(evidence,{recursive:true})
+  const post=(path,token,body={})=>apiRequest(stack.apiUrl,'POST',path,{token,body})
+  const register=(name,email)=>post('/auth/register',undefined,{name,email,password:'SyntheticQuestionBank-42!Only'})
+  const owner=await register('Synthetic bank teacher','bank-owner@example.com'),guest=await register('Synthetic bank participant','bank-guest@example.com')
+  const room=await post('/rooms',owner.access_token,{name:'Disposable bank classroom',subject:'Mathematics'})
+  const invitation=await post('/rooms/'+room.id+'/invitations',owner.access_token)
+  await post('/rooms/join',guest.access_token,{token:invitation.token})
+  await post('/rooms/'+room.id+'/members/'+guest.user.id+'/admit',owner.access_token)
+  const open=async(actor)=>{
+    const ctx=await browser.newContext({viewport:{width:1440,height:960},reducedMotion:'reduce',acceptDownloads:true}),p=await ctx.newPage(),frames=[],requests=[],receipts=[]
+    p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message))
+    p.on('websocket',ws=>ws.on('framereceived',({payload})=>{if(typeof payload==='string')frames.push(payload)}))
+    p.on('request',r=>requests.push({path:new URL(r.url()).pathname,origin:new URL(r.url()).origin,method:r.method(),body:r.postData()}))
+    p.on('response',r=>{if(r.request().method()==='POST'&&r.url().endsWith('/assistance/v1/question-bank'))void r.json().then(v=>receipts.push(v)).catch(()=>{})})
+    await p.addInitScript(token=>localStorage.setItem('math-classroom-auth-token-v1',token),actor.access_token)
+    await p.goto(stack.webUrl+'/classroom/'+room.room_code)
+    await until(()=>frames.some(s=>JSON.parse(s).payload?.joinReady),'room ready')
+    await p.locator('canvas.excalidraw__canvas.interactive').waitFor()
+    return {p,frames,requests,receipts}
+  }
+  const teacher=await open(owner),student=await open(guest),p=teacher.p
+  check('student has no AI tools or private bank requests',await btn(student.p,'AI tools').count()===0&&student.requests.every(r=>!r.path.endsWith('/question-bank')))
+  await p.bringToFront()
+  await btn(p,'AI tools').click()
+  await btn(p,'Practice questions').click()
+  const dialog=p.getByRole('dialog',{name:on?'Practice questions':'Similar practice questions'})
+  await dialog.waitFor()
+  if(!on){
+    await btn(dialog,'By topic').waitFor()
+    check('default off preserves original practice mode with no bank discovery',await btn(dialog,'Question bank').count()===0&&teacher.requests.every(r=>!r.path.endsWith('/question-bank'))&&await btn(dialog,'By topic').getAttribute('aria-pressed')==='true')
+  }else{
+    const bank=dialog.getByRole('region',{name:'Source question bank'})
+    await bank.getByLabel('Question bank topic').waitFor()
+    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('152 stored',{exact:true}).count()===1)
+    check('all five branches remain visible with actual uncovered branches', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).some(t=>t==='Probability & statistics (0)'))
+    await bank.getByLabel('Question bank maths branch').selectOption('statistics')
+    check('unsupported branch cannot return invented questions',await btn(bank,'Retrieve stored questions').isDisabled()&&await bank.getByText('No imported topics yet',{exact:true}).count()===1)
+    await bank.getByLabel('Question bank maths branch').selectOption('algebra')
+    await bank.getByLabel('Question bank topic').selectOption('quadratic-equations')
+    await bank.getByLabel('Question bank difficulty').selectOption('Easy')
+    await bank.getByLabel('Question bank count').selectOption('5')
+    await bank.getByText('Exclude examples you already taught (optional)',{exact:true}).click()
+    await bank.getByLabel('Local slide text').fill('PRIVATE SLIDE CANARY\nSolve: x^2 - 12*x + 27 = 0')
+    await btn(bank,'Review and exclude literal matches').click()
+    check('local full-formula matching excludes one reviewed source id',await bank.getByText(/1 exact formula match excluded locally/).count()===1)
+    check('filtering and slide text have not posted any bank request',teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/question-bank'))))
+    await p.setViewportSize({width:390,height:844})
+    check('narrow bank view fits and controls remain reachable',await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+2)&&await bank.getByRole('combobox').evaluateAll(e=>e.every(el=>el.getBoundingClientRect().height>=44)))
+    await dialog.screenshot({path:join(evidence,'question-bank-mobile.png')})
+    await btn(bank,'Retrieve stored questions').click()
+    const first=await until(()=>teacher.receipts[0],'first bank receipt')
+    check('five actual stored questions are returned with original citation and no generated practice job',first.questions.length===5&&first.available===8&&first.questions.every(q=>q.id.startsWith('wentworth-1904-72-')&&q.id!=='wentworth-1904-72-01')&&teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
+    const sent=JSON.parse(teacher.requests.find(r=>r.method==='POST'&&r.path.endsWith('/question-bank')).body)
+    check('teacher excerpt is never transmitted: only exact excluded source id and filters',JSON.stringify(sent.exclude_ids)==='["wentworth-1904-72-01"]'&&!JSON.stringify(teacher.requests).includes('PRIVATE SLIDE CANARY'))
+    await btn(bank,'Show private answer key').click()
+    check('teacher explicitly reveals five independently stored keys',await bank.getByLabel('Private checked answer').count()===5)
+    await btn(bank,'Preview student worksheet').click()
+    check('student preview has original source attribution and no teacher answer DOM',await p.getByText(/Wentworth/).count()>=5&&await p.getByLabel('Private checked answer').count()===0&&await p.getByText(/Real solution\(s\):/).count()===0)
+    const download=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click()
+    const f=join(evidence,'synthetic-student.pdf');await (await download).saveAs(f)
+    const pdf=execFileSync('pdftotext',[f,'-'],{encoding:'utf8'})
+    check('actual downloaded PDF includes citations, not solutions',pdf.includes('Wentworth')&&!pdf.includes('Real solution')&&!pdf.includes('PRIVATE TEACHER KEY'))
+    await btn(p,'Back to teacher review').click()
+    await btn(bank,'Retrieve stored questions').click()
+    const second=await until(()=>teacher.receipts[1],'second bank receipt')
+    check('next set returns honest partial count and no repeated or excluded item',second.available===3&&second.questions.length===3&&second.questions.every(q=>!first.questions.some(f=>f.id===q.id)&&q.id!=='wentworth-1904-72-01'))
+    await until(()=>bank.getByText(/3 of 5 stored exercises retrieved/).count(),'partial display')
+    const teacherPdf=p.waitForEvent('download');await btn(bank,'Export private teacher review PDF').click()
+    const keyFile=join(evidence,'synthetic-private-teacher.pdf');await (await teacherPdf).saveAs(keyFile)
+    const key=execFileSync('pdftotext',[keyFile,'-'],{encoding:'utf8'})
+    check('teacher PDF includes separate private answer key plus source',key.includes('PRIVATE TEACHER KEY')&&key.includes('Real solution')&&key.includes('Wentworth'))
+    await btn(bank,'Generate original variants instead').click()
+    check('fallback is explicitly chosen and leaves existing generator topic available',await btn(dialog,'Original variants').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').inputValue()==='quadratic-equations')
+    check('clicking fallback alone generates nothing',teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
+    check('no external requests or participant bank exposure during review',teacher.requests.every(r=>!r.origin.includes('gutenberg'))&&student.requests.every(r=>!r.path.includes('/question-bank'))&&student.frames.every(f=>!f.includes('wentworth-1904')&&!f.includes('PRIVATE SLIDE CANARY')))
+  }
+  check('no browser JavaScript errors',errors.length===0,{errors})
+  console.log(`Question bank browser: ${checks.length}/${checks.length} passed mode=${on?'on':'off'}`)
+}finally{clearTimeout(watchdog);await browser?.close();await stack.stop()}

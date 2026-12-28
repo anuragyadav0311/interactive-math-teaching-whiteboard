@@ -1,0 +1,88 @@
+import {useEffect,useRef,useState} from 'react'
+import {Icon} from '../components/ui/Icon.tsx'
+import {getSessionGeneration,isSessionCurrent} from '../services/session.ts'
+import {questionBankCatalogue,retrieveBank,matchLocalExcerpt,bankTiers,type BankCatalogue,type BankSelection,type BankTier} from './questionBankClient.ts'
+import {downloadStudentWorksheet,downloadTeacherKey} from './practicePublicationPdf.ts'
+import {bankStudentProjection,bankTeacherProjection} from './questionBankPublication.ts'
+import StudentWorksheetPreview from './StudentWorksheetPreview.tsx'
+
+const msg=(e:unknown)=>e instanceof Error?e.message:'The reviewed library is unavailable.'
+const chooseTier=(t:BankCatalogue['topics'][number]|undefined):BankTier=>bankTiers.find(k=>(t?.counts[k]??0)>0)??'Easy'
+export default function QuestionBankPanel({roomId,onFallback}:{roomId:string;onFallback:(topic?:string,tier?:BankTier)=>void}){
+  const generation=useRef(getSessionGeneration()),alive=useRef(true),run=useRef(0),operation=useRef(false)
+  const resultRef=useRef<BankSelection|null>(null)
+  const [catalogue,setCatalogue]=useState<BankCatalogue|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+  const [branch,setBranch]=useState('calculus'),[topic,setTopic]=useState(''),[tier,setTier]=useState<BankTier>('Easy'),[n,setN]=useState(5)
+  const [result,setResult]=useState<BankSelection|null>(null),[seen,setSeen]=useState<ReadonlySet<string>>(()=>new Set())
+  const [showAnswers,setShowAnswers]=useState(false),[student,setStudent]=useState(false)
+  const [excerpt,setExcerpt]=useState(''),[matching,setMatching]=useState<{ids:string[];topics:string[]}|null>(null)
+  const current=()=>alive.current&&isSessionCurrent(generation.current)
+  const clear=()=>{run.current++;resultRef.current=null;setResult(null);setShowAnswers(false);setStudent(false)}
+  useEffect(()=>{
+    alive.current=true;const ctrl=new AbortController()
+    void questionBankCatalogue(roomId,ctrl.signal).then(value=>{
+      if(!alive.current||ctrl.signal.aborted||!isSessionCurrent(generation.current))return
+      const first=value.topics.find(t=>t.branch==='calculus')??value.topics[0]
+      setCatalogue(value);setBranch(first?.branch??'calculus');setTopic(first?.id??'');setTier(chooseTier(first))
+    }).catch(e=>{if(alive.current&&!ctrl.signal.aborted&&isSessionCurrent(generation.current))setError(msg(e))})
+    const retire=()=>{alive.current=false;run.current++;resultRef.current=null}
+    return()=>{ctrl.abort();retire()}
+  },[roomId])
+  const selected=catalogue?.topics.find(t=>t.id===topic)
+  const excluded=new Set([...seen,...(matching?.ids??[])])
+  const fetchSet=async()=>{
+    if(!catalogue||!selected||operation.current||!current()||excluded.size>256)return
+    operation.current=true;clear();const marker=run.current;setBusy(true);setError('')
+    try{
+      const v=await retrieveBank(roomId,catalogue,topic,tier,n,[...excluded])
+      if(!current()||marker!==run.current)return
+      resultRef.current=v;setResult(v);setSeen(old=>new Set([...old,...v.questions.map(q=>q.id)]))
+    }catch(e){if(current()&&marker===run.current)setError(msg(e))}
+    finally{operation.current=false;if(current()&&marker===run.current)setBusy(false)}
+  }
+  const file=async(teacher:boolean)=>{
+    const value=resultRef.current
+    if(!value?.questions.length||operation.current||!current())return
+    operation.current=true;setBusy(true);setError('')
+    const marker=run.current,isCurrent=()=>current()&&run.current===marker&&resultRef.current===value
+    try{
+      const fresh=await questionBankCatalogue(roomId)
+      if(!isCurrent()||fresh.revision!==value.revision)throw new Error('Question bank access changed. Reopen the library.')
+      if(teacher)await downloadTeacherKey(bankTeacherProjection(value),isCurrent)
+      else await downloadStudentWorksheet(bankStudentProjection(value),isCurrent)
+    }catch(e){if(isCurrent())setError(msg(e))}
+    finally{operation.current=false;if(isCurrent())setBusy(false)}
+  }
+  const changeBranch=(value:string)=>{clear();setBranch(value);const first=catalogue?.topics.find(t=>t.branch===value);setTopic(first?.id??'');setTier(chooseTier(first))}
+  const changeTopic=(value:string)=>{clear();setTopic(value);setTier(chooseTier(catalogue?.topics.find(t=>t.id===value)))}
+  if(student&&result?.questions.length)return <StudentWorksheetPreview projection={bankStudentProjection(result)} busy={busy} error={error} onBack={()=>{setStudent(false);setShowAnswers(false)}} onExport={()=>void file(false)}/>
+  const available=selected?.counts[tier]??0
+  return <section className="practice-curriculum bank-panel" aria-label="Source question bank">
+    <div className="practice-curriculum-head"><div><h3>Question library</h3><p className="muted-copy">Retrieve real, rights-reviewed textbook exercises with stored, independently checked answers. No AI generation or model needed.</p></div><span className="practice-curriculum-badge">{catalogue?catalogue.count+' stored':'Local bank'}</span></div>
+    {error?<p role="alert" className="assist-note">{error}</p>:null}
+    {!catalogue?<><p role="status">{error?'Unable to load the reviewed catalogue.':'Loading the local question library…'}</p><button type="button" className="btn btn-secondary" onClick={()=>onFallback()}>Use existing original-question generator</button></>:<>
+    <div className="practice-curriculum-grid" aria-label="Filter stored exercises">
+      <label>Math branch<select aria-label="Question bank maths branch" value={branch} disabled={busy} onChange={e=>changeBranch(e.target.value)}>{catalogue.branches.map(b=><option key={b.id} value={b.id}>{b.title} ({b.count})</option>)}</select></label>
+      <label>Topic<select aria-label="Question bank topic" value={topic} disabled={busy||!topic} onChange={e=>changeTopic(e.target.value)}>{!topic?<option value="">No imported topics yet</option>:catalogue.topics.filter(t=>t.branch===branch).map(t=><option key={t.id} value={t.id}>{t.title} ({bankTiers.reduce((s,k)=>s+t.counts[k],0)})</option>)}</select></label>
+      <label>Difficulty<select aria-label="Question bank difficulty" value={tier} disabled={busy||!topic} onChange={e=>{clear();setTier(e.target.value as BankTier)}}>{bankTiers.map(k=><option key={k}>{k}</option>)}</select></label>
+      <label>Number of questions<select aria-label="Question bank count" value={n} disabled={busy} onChange={e=>{clear();setN(Number(e.target.value))}}>{[1,3,5,10].map(k=><option key={k}>{k}</option>)}</select></label>
+    </div>
+    <div className={'practice-curriculum-skill'+(available?'':' pending')} role="status"><strong>{available} stored exercise{available===1?'':'s'} at this difficulty</strong><small>{selected?.description??'No direct exercises have been imported for this branch yet.'} Levels are reviewed skill tiers, not student-calibrated.</small></div>
+    <details className="practice-library bank-match"><summary>Exclude examples you already taught (optional)</summary>
+      <p className="muted-copy">Paste complete formulas from your slides, one per line. Matching happens only in this tab. It finds literal formula matches, not all equivalent, handwritten or photographed questions. No PPT file upload is required.</p>
+      <label>Local slide text<textarea value={excerpt} maxLength={16000} rows={3} disabled={busy} onChange={e=>{setExcerpt(e.target.value);setMatching(null);clear()}} placeholder="e.g. x^2 - 12*x + 27 = 0"/></label>
+      <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy||!excerpt.trim()} onClick={()=>{clear();setMatching(matchLocalExcerpt(catalogue,excerpt))}}>Review and exclude literal matches</button><button type="button" className="btn btn-secondary" disabled={busy||!excerpt} onClick={()=>{setExcerpt('');setMatching(null);clear()}}>Clear excerpt</button></div>
+      {matching?<p role="status">{matching.ids.length} exact formula match{matching.ids.length===1?'':'es'} excluded locally.{matching.topics.length?' Related topics: '+matching.topics.map(id=>catalogue.topics.find(t=>t.id===id)?.title).join(', '):''}</p>:null}
+    </details>
+    <button type="button" className="btn btn-primary practice-curriculum-generate" disabled={busy||!selected||!available||excluded.size>256} onClick={()=>void fetchSet()}><Icon name="practiceStudy"/><span>{busy?'Retrieving private questions…':'Retrieve stored questions'}</span></button>
+    <div className="practice-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>onFallback(topic,tier)}>Generate original variants instead</button>{seen.size?<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>{setSeen(new Set());clear()}}>Allow previously retrieved exercises</button>:null}</div>
+    <p className="muted-copy">A shortage is shown honestly; the generator is never used automatically. Repeated retrieval skips exercises already retrieved in this open library.</p>
+    {excluded.size>256?<p role="alert">This session reached the exclusion cap. Clear prior retrieval history before selecting more.</p>:null}
+    {result?<section aria-label="Private retrieved exercises" className="bank-results"><div className="practice-summary"><strong role="status">{result.questions.length} of {result.requested} stored exercises retrieved</strong><span>{result.available} eligible before retrieval</span></div>
+      {result.questions.length<result.requested?<p className="assist-note">Fewer distinct stored exercises are available at this selection. Try another difficulty or choose the existing original-question generator explicitly.</p>:null}
+      {result.questions.length?<><div className="practice-actions"><button type="button" className="btn btn-secondary" onClick={()=>setShowAnswers(v=>!v)}>{showAnswers?'Hide private answer key':'Show private answer key'}</button><button type="button" className="btn btn-primary" onClick={()=>{setShowAnswers(false);setStudent(true)}}>Preview student worksheet</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>void file(true)}>Export private teacher review PDF</button></div>
+        {result.questions.map((q,i)=><article className="bank-exercise" key={q.id}><div className="bank-exercise-top"><strong>Question {i+1}</strong><span>{tier}</span></div>{q.question.map((line,num)=><p className={num===1?'bank-formula':undefined} key={num}>{line}</p>)}<details><summary>Textbook source and rights</summary><p>{q.source.title} · {q.source.author} · {q.source.edition}</p><p>{q.locator} · {q.source.rights}</p><a href={q.source.url} target="_blank" rel="noopener noreferrer">Read original edition</a></details>{showAnswers?<div className="bank-answer" aria-label="Private checked answer">{q.answer.map((a,i)=><p key={i}>{a}</p>)}<small>{q.verification}</small>{q.review_note?<p>{q.review_note}</p>:null}</div>:null}</article>)}</>:null}
+    </section>:null}
+    </>}
+  </section>
+}

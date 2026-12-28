@@ -1,0 +1,35 @@
+import {describe,it,expect} from 'vitest'
+import {decodeBankCatalogue,decodeBankSelection,matchLocalExcerpt,type BankCatalogue,type BankSelection} from './questionBankClient.ts'
+import {bankStudentProjection,bankTeacherProjection} from './questionBankPublication.ts'
+const revision='a'.repeat(64)
+const catalogue:BankCatalogue={schema_version:1,revision,count:2,sources:1,branches:[
+  {id:'calculus',title:'Calculus',count:1},{id:'algebra',title:'Algebra',count:1},{id:'linear-algebra',title:'Linear algebra',count:0},{id:'statistics',title:'Statistics',count:0},{id:'proofs',title:'Proofs',count:0}],topics:[
+  {id:'powers',branch:'calculus',title:'Power rule',description:'Powers',counts:{Easy:1,Standard:0,Challenge:0}},
+  {id:'quadratic-equations',branch:'algebra',title:'Quadratic equations',description:'Real roots',counts:{Easy:1,Standard:0,Challenge:0}}],
+  matching:[{id:'source-first',topic:'powers',expressions:['x^13']},{id:'source-second',topic:'quadratic-equations',expressions:['x^2-12*x+27','0']}]}
+const value:BankSelection={schema_version:1,revision,topic:'powers',tier:'Easy',requested:5,available:1,questions:[{id:'source-first',question:['Differentiate with respect to x.','x^13'],answer:['PRIVATE_ANSWER_CANARY'],verification:'Exact derivative',review_note:'PRIVATE_REVIEW_CANARY',locator:'Exercise I, no. 1, p. 24',source:{title:'Historical calculus',author:'Author',edition:'1914',rights:'Public domain',url:'https://www.gutenberg.org/files/33283/33283-src/33283-src.htm'}}]}
+const q={revision,topic:'powers',tier:'Easy' as const,count:5,exclude_ids:[]}
+describe('direct source bank contract',()=>{
+  it('validates complete catalogue and exact partial result; rejects extra, duplicate or stale data',()=>{
+    expect(decodeBankCatalogue(catalogue).count).toBe(2)
+    expect(decodeBankSelection(value,q,catalogue).questions).toHaveLength(1)
+    expect(()=>decodeBankCatalogue({...catalogue,matching:[catalogue.matching[0],catalogue.matching[0]]})).toThrow()
+    expect(()=>decodeBankCatalogue({...catalogue,matching:[{...catalogue.matching[0],answer:'leak'},catalogue.matching[1]]})).toThrow()
+    expect(()=>decodeBankSelection({...value,revision:'b'.repeat(64)},q,catalogue)).toThrow()
+    expect(()=>decodeBankSelection(value,{...q,exclude_ids:['source-first']},catalogue)).toThrow()
+    expect(()=>decodeBankSelection({...value,questions:[{...value.questions[0],source:{...value.questions[0].source,url:'https://example.invalid/'}}]},q,catalogue)).toThrow()
+  })
+  it('requires complete literal formulas locally; an answer or substring does not exclude',()=>{
+    expect(matchLocalExcerpt(catalogue,'Differentiate: x^13\nSolve: x^2 - 12*x + 27 = 0').ids).toEqual(['source-first','source-second'])
+    expect(matchLocalExcerpt(catalogue,'x^130\n2*x^13\n0').ids).toEqual([])
+    expect(matchLocalExcerpt(catalogue,'x^2-12*x+27\n0').ids).toEqual([])
+  })
+  it('constructs a separate student projection with attribution but no key or private editorial note',()=>{
+    const student=JSON.stringify(bankStudentProjection(value)),teacher=JSON.stringify(bankTeacherProjection(value))
+    expect(student).toContain('Historical calculus')
+    expect(student).not.toContain('PRIVATE_ANSWER_CANARY')
+    expect(student).not.toContain('PRIVATE_REVIEW_CANARY')
+    expect(teacher).toContain('PRIVATE_ANSWER_CANARY')
+    expect(teacher).toContain('PRIVATE_REVIEW_CANARY')
+  })
+})

@@ -1,0 +1,123 @@
+"""Immutable, directly retrieved exercise index; no math model or worker.
+
+Only the exact offline review artifact can be loaded. The indexed static bank
+is intentionally separate from user data and the deterministic generator.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from functools import lru_cache
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+from secrets import SystemRandom
+from typing import Annotated, Literal
+
+from pydantic import Field, StringConstraints, field_validator, model_validator
+from app.assistance.contracts import StrictModel, Digest, _pairs, _nonfinite
+from app.assistance.flags import load_assistance_flags
+from app.assistance.state import AssistanceError
+
+REVISION = "bb8211643237599cb16bcf96c1fda20e9d82620e722eb6882ce3ae77244058bd"
+FILE = Path(__file__).with_name("question_bank_catalogue.json")
+MAX_FILE_BYTES=2_000_000
+MAX_EXCLUSIONS=256
+BRANCHES={"calculus":"Calculus","algebra":"Algebra & functions","linear-algebra":"Linear algebra & geometry","statistics":"Probability & statistics","proofs":"Proofs & discrete maths"}
+TIERS=("Easy","Standard","Challenge")
+Slug=Annotated[str,StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",max_length=80)]
+
+
+def enabled():
+    f=load_assistance_flags()
+    return f.core and f.exact and f.checked and f.practice and os.getenv("ASSISTANCE_QUESTION_BANK","").strip().lower() in {"1","on","true","yes"}
+
+
+class Query(StrictModel):
+    schema_version:Literal[1]
+    revision:Digest
+    topic:Slug
+    tier:Literal["Easy","Standard","Challenge"]
+    count:Annotated[int,Field(ge=1,le=10)]
+    exclude_ids:Annotated[list[Slug],Field(max_length=MAX_EXCLUSIONS)]
+    @field_validator('schema_version',mode='before')
+    @classmethod
+    def version(cls,value):
+        if type(value) is not int or value!=1:raise ValueError('Invalid bank request version.')
+        return value
+    @model_validator(mode="after")
+    def unique(self):
+        if len(set(self.exclude_ids))!=len(self.exclude_ids):
+            raise ValueError("Duplicate exclusion.")
+        return self
+
+
+def parse(raw):
+    return Query.model_validate(json.loads(raw.decode("utf-8"),object_pairs_hook=_pairs,parse_constant=_nonfinite))
+
+
+def _unavailable():
+    return AssistanceError(503,"QUESTION_BANK_UNAVAILABLE","The reviewed question bank is unavailable.")
+
+
+def _read_pinned():
+    try:
+        if FILE.is_symlink() or not FILE.is_file(): raise ValueError()
+        with FILE.open("rb") as handle: raw=handle.read(MAX_FILE_BYTES+1)
+        if not raw or len(raw)>MAX_FILE_BYTES or sha256(raw).hexdigest()!=REVISION:
+            raise ValueError()
+        doc=json.loads(raw.decode("utf-8"),object_pairs_hook=_pairs,parse_constant=_nonfinite)
+        if doc["schema"]!=1 or len(doc["questions"])>3000 or len(doc["topics"])>120: raise ValueError()
+        topics={r["id"]:r for r in doc["topics"]}
+        sources={r["id"]:r for r in doc["sources"]}
+        questions={r["id"]:r for r in doc["questions"]}
+        if len(topics)!=len(doc["topics"]) or len(sources)!=len(doc["sources"]) or len(questions)!=len(doc["questions"]):raise ValueError()
+        if not questions or len({r["fingerprint"] for r in questions.values()})!=len(questions):raise ValueError()
+        pools=defaultdict(list)
+        for q in questions.values():
+            t=topics[q["topic"]]
+            if q["source_id"] not in sources or q["branch"]!=t["branch"] or q["branch"] not in BRANCHES or q["tier"] not in TIERS:
+                raise ValueError()
+            pools[(q["topic"],q["tier"])].append(q["id"])
+        return topics,sources,questions,{k:tuple(v) for k,v in pools.items()}
+    except (OSError,ValueError,TypeError,KeyError,UnicodeError) as e:
+        raise _unavailable() from e
+
+
+# Static content is immutable for this process. A source revision change
+# requires an explicitly reviewed new artifact and process restart.
+@lru_cache(maxsize=1)
+def _index():
+    return _read_pinned()
+
+
+def catalogue():
+    topics,sources,questions,pools=_index()
+    return {"schema_version":1,"revision":REVISION,
+        "count":len(questions),"sources":len(sources),
+        "branches":[{"id":branch,"title":title,"count":sum(q["branch"]==branch for q in questions.values())}
+                    for branch,title in BRANCHES.items()],
+        "topics":[{**row,"counts":{tier:len(pools.get((row["id"],tier),())) for tier in TIERS}}
+                  for row in topics.values()],
+        # Local-only matching index intentionally excludes every answer/solution.
+        "matching":[{"id":q["id"],"topic":q["topic"],"expressions":list(q["match_expressions"])} for q in questions.values()]}
+
+
+def select(query:Query):
+    topics,sources,questions,pools=_index()
+    if query.revision!=REVISION:
+        raise AssistanceError(409,"QUESTION_BANK_CHANGED","The question bank changed. Reopen the library.")
+    if query.topic not in topics or any(k not in questions for k in query.exclude_ids):
+        raise AssistanceError(422,"QUESTION_BANK_INVALID_FILTER","Choose a known topic and difficulty.")
+    excluded=set(query.exclude_ids)
+    ids=[k for k in pools.get((query.topic,query.tier),()) if k not in excluded]
+    chosen=SystemRandom().sample(ids,min(query.count,len(ids)))
+    records=[]
+    for k in chosen:
+        q=questions[k];source=sources[q["source_id"]]
+        records.append({"id":k,"question":list(q["question"]),"answer":list(q["answer"]),
+          "verification":q["verification"],"review_note":q["review_note"],"locator":q["locator"],
+          "source":{"title":source["title"],"author":source["author"],"edition":source["edition"],
+                    "rights":source["rights"],"url":source["source_url"]}})
+    return {"schema_version":1,"revision":REVISION,"topic":query.topic,"tier":query.tier,
+        "requested":query.count,"available":len(ids),"questions":records}
