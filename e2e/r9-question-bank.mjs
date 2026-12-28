@@ -67,7 +67,7 @@ try{
   }else{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
-    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('385 stored',{exact:true}).count()===1)
+    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('410 stored',{exact:true}).count()===1)
     check('all six branches have actual authentic exercise coverage', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).filter(t=>/\([1-9][0-9]*\)$/.test(t)).length===6)
     const seeded=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_catalogue.json',import.meta.url),'utf8'))
     const tiers=['Easy','Standard','Challenge']
@@ -116,7 +116,7 @@ try{
     await bank.getByLabel('Question bank maths branch').selectOption('engineering')
     await bank.getByText('Browse source library',{exact:true}).click()
     const imported=bank.getByRole('region',{name:'Imported source books'})
-    check('engineering source library exposes six actual author titles and separate per-title counts',await imported.locator('article').count()===6&&await imported.getByText('19 stored',{exact:true}).count()===1&&await imported.getByText('14 stored',{exact:true}).count()===1&&await imported.getByText('8 stored',{exact:true}).count()===2&&await imported.getByText('6 stored',{exact:true}).count()===1&&await imported.getByText('32 stored',{exact:true}).count()===1)
+    check('engineering source library exposes six actual author titles and separate per-title counts',await imported.locator('article').count()===6&&await imported.getByText('19 stored',{exact:true}).count()===1&&await imported.getByText('16 stored',{exact:true}).count()===1&&await imported.getByText('8 stored',{exact:true}).count()===2&&await imported.getByText('10 stored',{exact:true}).count()===1&&await imported.getByText('51 stored',{exact:true}).count()===1)
     await bank.getByText('Reference books (metadata only)',{exact:true}).click()
     const references=bank.getByRole('region',{name:'Engineering reference books'})
     check('metadata-only standard references are clearly excluded from imported count',await references.locator('article').count()===10&&await references.getByText('Reference only — permission required',{exact:true}).count()===10)
@@ -138,6 +138,19 @@ try{
     const saPdfText=execFileSync('pdftotext',[saPdf,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
     check('actual ShareAlike worksheet carries full license and original attribution without the solution',saPdfText.includes('Jiri Lebl')&&saPdfText.includes('CC BY-SA 4.0 International')&&saPdfText.replace(/\s+/g,'').includes('https://creativecommons.org/licenses/by-sa/4.0/')&&saPdfText.replace(/\s+/g,'').includes('https://www.jirka.org/ca/ca.pdf')&&saPdfText.includes('Adapted exercise')&&!saPdfText.includes('Cauchy-Riemann differences'))
     await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+    await bank.getByLabel('Question bank count').selectOption('5')
+    for(const [topic,tier,kind,content] of [
+      ['eng-numerical-ode','Challenge','lebl-diffyqs-1-7-6','Euler amplification'],
+      ['eng-boundary-eigen','Challenge','lebl-diffyqs-4-1-4','Positive-mode completeness'],
+      ['eng-optimization','Challenge','chasnov-vector-l28-1','Maximum occurs at r=0']]){
+      await bank.getByLabel('Question bank maths branch').selectOption('engineering')
+      await bank.getByLabel('Question bank topic').selectOption(topic);await bank.getByLabel('Question bank difficulty').selectOption(tier)
+      const i=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
+      const candidate=await until(()=>teacher.receipts[i],'third engineering tranche receipt')
+      const selected=candidate.questions.find(q=>q.id===kind)
+      check('actual stored exercise and independently verified answer for '+topic,candidate.questions.length===Math.min(5,candidate.available)&&!!selected&&selected.answer.join(' ').includes(content),{ids:candidate.questions.map(q=>q.id)})
+      await bank.getByText(/\d+ of .* stored exercises retrieved/).waitFor();await btn(bank,'Allow previously retrieved exercises').click()
+    }
     const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/question-bank')).length
     const baselineReceipts=teacher.receipts.length
     await bank.getByLabel('Question bank maths branch').selectOption('calculus')

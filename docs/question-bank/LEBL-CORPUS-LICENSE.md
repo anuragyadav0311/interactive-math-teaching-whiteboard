@@ -1,7 +1,7 @@
 # License and attribution — Jiří Lebl engineering-maths source subset
 
 This is a separately licensed **question-and-checked-key data subset**, not a
-license change for the software or independent source records. The 40 adapted
+license change for the software or independent source records. The 59 adapted
 question records whose source IDs are `lebl-diffyqs-2026` or `lebl-ca-2026`,
 including their exercise instructions, checked keys, printed locators and
 compiled representations, are offered under **Creative Commons Attribution-
@@ -18,7 +18,7 @@ primary links are retained:
   Original: https://www.jirka.org/diffyqs/diffyqs.pdf ; rights/version page:
   https://www.jirka.org/diffyqs/ . 466 pp, exact reviewed PDF SHA-256
   `1641e6219105402578b688d92a93cf202354c49f11135bc9a5180382fa2add7e`.
-  32 individually reviewed exercise records imported.
+  51 individually reviewed exercise records imported.
 - *Guide to Cultivating Complex Analysis: Working the Complex Field*, version
   1.10, November 5, 2026, © 2019–2026 Jiří Lebl.
   Original: https://www.jirka.org/ca/ca.pdf ; rights/version page:

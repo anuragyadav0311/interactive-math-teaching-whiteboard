@@ -158,3 +158,64 @@ interpolation splines and finite-difference/numerical ODE/PDE integration,
 optimization/linear programming, special functions, engineering statistics and
 modeling. Continue from individually licensed source packs and reviewed keys;
 no need to use AI for retrieval or invent source availability.
+
+## Third targeted author-edition tranche: practical engineering maths
+
+The existing exact 385 compiled question records, 87 engineering records,
+author source identities and all previous topic IDs remain individually
+identical. The review-only staged pack adds 25 original authored question
+records from the **same exact previously licensed PDFs**, with no new source
+downloads or generated variants mislabeled as direct source exercises.
+
+| Added scope | Actual original exercise locators | Easy action | Standard action | Challenge action | Total |
+|---|---|---:|---:|---:|---:|
+| Numerical ODE | Lebl 1.7.3, 1.7.4(a), 1.7.5, 1.7.6, 1.7.7(a,b), 1.7.102(a), 1.7.104(a,b), Chasnov Numerical lectures 48–49 p1 | 3 | 5 | 3 | 11 |
+| Spatial PDE boundary spectra | Lebl 4.1.2–5 | 0 | 2 | 2 | 4 |
+| Heat boundary/steady state | Lebl 4.6.4, 4.6.7 (two distinct original cases), 4.6.11(a), 4.6.101–102 | 2 | 3 | 1 | 6 |
+| Optimization | Chasnov Vector lectures 13 p1 and 28 p1; Matrix lectures 26–27 p1 | 1 | 2 | 1 | 4 |
+
+Independently calculate exact Euler, Heun and RK4 reference rational values
+using Python Fraction (not the compiler's SymPy recurrence); the two Chasnov
+proofs additionally check the discrete step identity, differential residual
+and initial value. Spectral modes are checked symbolically for every positive
+integer harmonic, both actual boundary conditions, and all negative/zero
+cases by the integration-by-parts energy argument. Finite heat expressions
+satisfy the exact PDE, initial profile and both boundary conditions; steady
+solutions also satisfy the exact endpoint values or conserved mean. Regression
+uses a rank-checked positive definite Gram matrix and independently solves the
+normal equations. The pipe-flow extremum verifies the radial Laplacian,
+no-slip condition, regular center and strictly decreasing radial profile.
+No unrestricted execution of teacher content or model solution is introduced.
+Exercise 1.7.6 clearly includes divergent coarse Euler steps and stable finer
+steps. Directions normalize notation and select stated subparts, preserving
+the source problem; no claim to import every subpart or every book chapter.
+
+**Total 410 direct exercises, 61 topics, 14 works, 0 duplicate fingerprints.**
+Engineering: 112 from six actual books, 18 topics; Easy 27, Standard 49,
+Challenge 36. Combined: Easy 111, Standard 164, Challenge 135; 140 of 183
+topic/difficulty cells have stored exercises. Six engineering source counts:
+Chasnov Differential Equations 19; Numerical Methods 8; Matrix Algebra 16;
+Vector Calculus 10; Lebl Notes on Diffy Qs 51; Complex Analysis 8. The
+distinct ten protected standard book metadata-only references still contribute
+zero exercises. Initial coverage gaps remaining: Z-transforms, Fourier
+transforms (not Fourier series), general infinite-series PDE boundary data,
+PDE numerical solvers, broad nonlinear/constrained optimization, special
+functions and advanced engineering statistics. No fabricated coverage.
+A credible new lead for Z transforms is the institutionally catalogued
+CC BY 4.0 ancillary work by Sumit Chakravarty, Sylvia Bhattacharya, Rami J.
+Haddad and Thomas Murphy, *Introductory Signals and Systems Ancillary Materials
+and MATLAB Exercises* (2025),
+https://oer.galileo.usg.edu/engineering-ancillary/3/ . Rice University
+Baraniuk et al.'s *Signals and Systems* CC BY 3.0 Z-transform chapter is a
+second primary candidate:
+https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Signal_Processing_and_Modeling/Signals_and_Systems_%28Baraniuk_et_al.%29/12%3A_Z-Transform_and_Discrete_Time_System_Design .
+Neither is counted as an imported work: no exact authenticated, self-contained
+exercise and reviewed answer certificate were selected in this bounded pass.
+Future separately reviewed packs can extend these topics without AI or altering
+existing questions. Difficulty labels describe structural complexity, not a
+validated difficulty distribution for all student levels.
+
+Compiler final pinned SHA-256
+`daa9bb92ad6e44712a8ae512c68c01a0fe68d8994a23ff3d87f4421d6c995912`.
+Staged pack: 385 → 410, 58 → 61 topics, 14 works, activation false; review hash
+`a9c5e1ed07299568630426966480812a88058207de6de4e278e3952cfa8ff48e`.

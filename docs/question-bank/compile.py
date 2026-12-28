@@ -527,7 +527,7 @@ def matrix_verify(row,topic):
 ENGINEERING_KINDS={"eng-ode-linear","eng-ode-separable","eng-ode-characteristic","eng-ode2-ivp","eng-ode2-particular",
     "eng-laplace","eng-inverse-laplace","eng-fourier-square","eng-heat-time","eng-gradient","eng-divergence","eng-curl","eng-laplacian",
     "eng-matrix-inverse","eng-matrix-lu","eng-eigenvalues","eng-eigenvectors","eng-matrix-operation",
-    "eng-numerical-root","eng-interpolation","eng-gauss-legendre","eng-ode-general","eng-fourier-parity","eng-complex-cr","eng-complex-residue","eng-complex-laurent","eng-inverse-laplace-residue"}
+    "eng-numerical-root","eng-interpolation","eng-gauss-legendre","eng-ode-general","eng-fourier-parity","eng-complex-cr","eng-complex-residue","eng-complex-laurent","eng-inverse-laplace-residue","eng-ode-steps","eng-ode-exact-method","eng-pde-eigen","eng-pde-heat","eng-pde-steady","eng-least-squares","eng-pipe-extremum"}
 
 
 def engineering_verify(row,topic):
@@ -696,6 +696,118 @@ def engineering_verify(row,topic):
         else:
             left,right=a[:2];require(s.degree(left,x)==1 and s.degree(right,x) in (0,1),"Expected piecewise linear functions");check([left.subs(x,0),left.subs(x,1),right.subs(x,1),right.subs(x,2),left.subs(x,q1),right.subs(x,q2)],[0,1,1,1,*a[2:]]);prompt=["Find the two piecewise-linear interpolants through (0,0), (1,1), (2,1).","Evaluate at x = 1/2 and 3/2."];key=["On [0,1]: "+ans[0],"On [1,2]: "+ans[1],"Values: "+", ".join(ans[2:])]
         method="Exact interpolation residual at every node and both requested evaluation points; quadratic cross-checked with independent interpolation.";finger=[*fs,str(len(ans))]
+    elif kind=="eng-ode-steps":
+        require(variables==["t","y"] and 5<=len(fs)<=8 and fs[0] in ("Euler","Heun","RK4") and len(ans)==len(fs)-4,"Invalid numerical IVP")
+        t,y=vs;op=fs[0];f,y0,end=simple(fs[1:4]);hs=simple(fs[4:])
+        require(f.is_polynomial(t,y) and f.free_symbols<=set(vs) and s.Poly(f,t,y).total_degree()<=3 and y0.is_Rational and end.is_Rational and end.is_positive,"Only reviewed bounded rational polynomial IVPs")
+        def rational(raw):
+            require(bool(re.fullmatch(r"-?[0-9]{1,40}(?:/[1-9][0-9]{0,39})?",raw)),"Invalid bounded rational key")
+            return s.Rational(raw)
+        def slope(a,b):return f.subs({t:a,y:b},simultaneous=True)
+        got=[]
+        for h in hs:
+            n=end/h;require(h.is_Rational and h.is_positive and n.is_Integer and 1<=n<=16,"Invalid IVP step bound")
+            v=y0
+            for i in range(int(n)):
+                ti=i*h;k1=slope(ti,v)
+                if op=="Euler":v+=h*k1
+                elif op=="Heun":v+=h*(k1+slope(ti+h,v+h*k1))/2
+                else:
+                    k2=slope(ti+h/2,v+h*k1/2);k3=slope(ti+h/2,v+h*k2/2);k4=slope(ti+h,v+h*k3)
+                    v+=h*(k1+2*k2+2*k3+k4)/6
+                require(v.is_Rational and abs(int(v.p)).bit_length()<=140 and int(v.q).bit_length()<=140,"IVP recurrence exceeds rational bound")
+            got.append(v)
+        check(got,[rational(v) for v in ans])
+        prompt=["Use the "+op+" method to approximate the stated initial-value problem.",f"y' = {fs[1]}, y(0) = {fs[2]}",f"Find y({fs[3]}) with step size(s): "+", ".join(fs[4:])+"."]
+        key=[f"h = {h}: y({fs[3]}) = {v} (approximately {float(g):.8g})" for h,v,g in zip(fs[4:],ans,got,strict=True)]
+        method="Exact rational recurrence with explicit Euler, improved Euler (Heun) or classical RK4 slopes; independently calculated Fraction reference values for each step size."
+        if row["id"]=="lebl-diffyqs-1-7-6":
+            require(op=="Euler" and f==-5*y and y0==1 and end==4 and hs==[1,s.Rational(1,2),s.Rational(1,4)],"Changed reviewed stability exercise")
+            first=[(-4)**i for i in range(1,5)];check(first,[-4,16,-64,256])
+            prompt.append("Also report the first four h=1 iterates and explain numerical stability.")
+            key.append("At h=1: -4, 16, -64, 256. Euler amplification is 1-5*h: its magnitude is greater than 1 for h=1 and 1/2, but less than 1 for h=1/4 (stable decay).")
+        if row["id"]=="lebl-diffyqs-1-7-5":
+            require(op=="Euler" and f==y and y0==1 and end==1 and hs==[s.Rational(1,5)],"Changed reviewed exponential exercise")
+            prompt.append("Use the value as an approximation of e, the exact y(1).")
+        finger=[op,canonical(f,vs),str(y0),str(end),*map(str,hs)]
+    elif kind=="eng-ode-exact-method":
+        require(variables==["t","v","b"] and len(fs)==2 and len(ans)==1 and fs[0] in ("Euler","Heun"),"Invalid method proof")
+        t,v,b=vs;op=fs[0];rhs=parse(fs[1]);h=s.Symbol("h",positive=True);sol=parse(ans[0])
+        require(rhs in (b,b*t) and ((op=="Euler" and rhs==b) or (op=="Heun" and rhs==b*t)),"Unreviewed exactness proof")
+        step=h*rhs if op=="Euler" else h*(rhs+rhs.subs(t,t+h))/2
+        check([sol.subs(t,0),s.diff(sol,t),sol.subs(t,t+h)-sol],[v,rhs,step])
+        prompt=["Prove that "+op+" gives the exact solution at every uniform time step.",f"y' = {fs[1]}, y(0) = v, b and v constants.","Use step size h>0, t = n*h."]
+        key=["Exact value: "+ans[0],"At t=0 the initial value holds. For arbitrary t and h, the method increment equals y(t+h)-y(t); induction gives the formula."]
+        method="Symbolic exact initial value, differential residual and one-step recurrence identity for every t and h; induction proves all uniform steps."
+        finger=list(fs)
+    elif kind=="eng-pde-eigen":
+        require(variables==["x","L","n"] and len(fs)==1 and fs[0] in ("DD","NN","ND","periodic") and len(ans)==3,"Invalid spatial spectrum record")
+        x,L,n=vs;require(L.is_positive,"Positive interval length required")
+        N=s.Symbol("N",integer=True,positive=True);mode=fs[0];lam,phi,other=simple(ans)
+        # Real spectrum from integrating -X'' X: the boundary term vanishes
+        # for each of DD, NN, ND and periodic. Zero mode follows from X'=0.
+        wave={"DD":N*s.pi/L,"NN":N*s.pi/L,"ND":(2*N-1)*s.pi/(2*L),"periodic":2*N*s.pi/L}[mode]
+        expected=s.sin(wave*x) if mode=="DD" else s.cos(wave*x)
+        second=s.sin(wave*x) if mode=="periodic" else s.Integer(0)
+        got=[q.subs(n,N) for q in (lam,phi,other)]
+        check(got,[wave**2,expected,second])
+        for f in (got[1],got[2]):
+            check([s.diff(f,x,2)+got[0]*f],[0])
+            bc={"DD":[f.subs(x,0),f.subs(x,L)],"NN":[s.diff(f,x).subs(x,0),s.diff(f,x).subs(x,L)],"ND":[s.diff(f,x).subs(x,0),f.subs(x,L)],"periodic":[f.subs(x,L)-f.subs(x,0),s.diff(f,x).subs(x,L)-s.diff(f,x).subs(x,0)]}[mode]
+            check(bc,[0,0])
+        boundary={"DD":"X(0)=X(L)=0.","NN":"X'(0)=X'(L)=0.","ND":"X'(0)=0, X(L)=0.","periodic":"X(0)=X(L), X'(0)=X'(L)."}[mode]
+        prompt=["Find every eigenvalue and a basis of eigenfunctions of X'' + lambda*X = 0.", "For interval [a,b], a<b, use x as the shifted coordinate from a, and L=b-a.",boundary]
+        key=["No negative eigenvalues: integration by parts gives lambda*integral(X^2)=integral((X')^2).",
+             "Zero eigenvalue: constant eigenfunctions." if mode in ("NN","periodic") else "No nonzero zero-mode eigenfunctions.",
+             "For n=1,2,...: lambda = "+ans[0]+", X = "+ans[1]+(" and "+ans[2] if mode=="periodic" else "")+".",
+             "Positive-mode completeness: "+{"DD":"the first boundary gives a sine; the second requires sin(sqrt(lambda)*L)=0.","NN":"the first derivative boundary gives a cosine; the second requires sin(sqrt(lambda)*L)=0.","ND":"the first derivative boundary gives a cosine; the second requires cos(sqrt(lambda)*L)=0.","periodic":"the rotation matrix for the endpoint value and derivative must have eigenvalue 1, so sqrt(lambda)*L is an integer multiple of 2*pi; both sine and cosine qualify."}[mode]]
+        method="Exact differential residual and both boundary conditions for all positive integer n; integration-by-parts energy identity excludes negative modes, zero and positive eigenspace classification proves completeness."
+        finger=[mode]
+    elif kind=="eng-pde-heat":
+        require(variables==["x","t"] and len(fs)==4 and len(ans)==1 and fs[0] in ("DD","NN"),"Invalid heat boundary record")
+        x,t=vs;mode=fs[0];L,k,f=simple(fs[1:]);u=parse(ans[0]);require(L.is_positive and k.is_positive and not (L.free_symbols|k.free_symbols) and u.free_symbols<=set(vs) and f.free_symbols<={x},"Invalid heat equation domain")
+        check([s.diff(u,t)-k*s.diff(u,x,2),u.subs(t,0)],[0,f])
+        a=u if mode=="DD" else s.diff(u,x)
+        check([a.subs(x,0),a.subs(x,L)],[0,0])
+        prompt=["Solve the heat equation with the given boundary and initial data.",f"u_t = ({fs[2]})*u_xx; 0<x<L, L={fs[1]}, t>0.","u(0,t)=u(L,t)=0." if mode=="DD" else "u_x(0,t)=u_x(L,t)=0.","u(x,0) = "+fs[3]]
+        key=["Solution: "+ans[0],"Here L = "+fs[1]+". The exact solution satisfies the diffusion PDE, both endpoint conditions and the initial profile."]
+        method="Exact PDE differential residual, both boundary identities and initial profile; uniqueness for the continuous finite-mode heat equation with homogeneous boundary data."
+        finger=[mode,str(L),str(k),canonical(f,[x])]
+    elif kind=="eng-pde-steady":
+        require(variables==["x"] and len(fs)==4 and len(ans)==1 and fs[0] in ("DD","NN"),"Invalid steady heat record")
+        x=vs[0];mode=fs[0];L,p,q=simple(fs[1:]);u=parse(ans[0]);require(L.is_positive and not L.free_symbols,"Invalid domain")
+        check([s.diff(u,x,2)],[0])
+        if mode=="DD":
+            check([u.subs(x,0),u.subs(x,L)],[p,q]);prompt=["Find the steady-state temperature of a wire.",f"0<x<{fs[1]}; u_xx=0.",f"Left endpoint temperature {fs[2]}, right endpoint temperature {fs[3]}."]
+        else:
+            require(q==0 and p.free_symbols<={x},"Invalid insulated initial profile");check([s.diff(u,x).subs(x,0),s.diff(u,x).subs(x,L),s.integrate(u,(x,0,L))],[0,0,s.integrate(p,(x,0,L))])
+            prompt=["Find the steady-state temperature of an insulated wire.",f"0<x<{fs[1]}; u_xx=0.",f"Both endpoint fluxes zero; initial temperature {fs[2]}."]
+        key=["Steady temperature: "+ans[0]]
+        method="Exact second derivative and endpoint conditions; insulated case additionally conserves total heat, giving the unique constant mode."
+        finger=[mode,str(L),canonical(p,[x]),canonical(q,[x])]
+    elif kind=="eng-least-squares":
+        require(not variables and len(fs)==2 and fs[0] in ("fit","system") and len(ans)==2,"Invalid least-squares record")
+        points=mat(fs[1]);require(points.cols==2 and points.rows>=3,"Expected three or four points")
+        A=s.Matrix([[1,points[i,0]] for i in range(points.rows)]);b=points[:,1];gram=A.T*A
+        require(gram.det().is_positive and gram[0,0].is_positive,"Rank-deficient regression")
+        prompt=["Find the least-squares line y = a+b*x by minimizing the sum of squared vertical residuals." if fs[0]=="fit" else "Write the overdetermined matrix equation A*(a,b)^T = y for a straight-line fit.", "Data points: "+"; ".join("("+", ".join(pair.split(","))+")" for pair in fs[1].split(";"))]
+        if fs[0]=="fit":
+            v=s.Matrix(simple(ans));check_matrix(gram*v,A.T*b);check_matrix(v,gram.inv()*A.T*b)
+            key=["Intercept = "+ans[0]+", slope = "+ans[1]+".","The Hessian of the sum of squares is 2*A^T*A, positive definite, so this is its unique global minimum."]
+        else:
+            check_matrix(A,mat(ans[0]));check_matrix(b,mat(ans[1]));key=["A:",*matrix_lines(ans[0]),"y:",*matrix_lines(ans[1])]
+        method="Exact design matrix, normal equation residual and independent inverse; positive definite Gram matrix certifies unique global least squares." if fs[0]=="fit" else "Every row of the design matrix and observation vector independently reconstructed from the original points."
+        finger=[fs[0],str(points)]
+    elif kind=="eng-pipe-extremum":
+        require(variables==["r","R","c"] and fs==["c"] and len(ans)==2,"Invalid pipe profile")
+        r,R,c=vs;require(R.is_positive and c.is_positive,"Require positive radius and pressure coefficient")
+        u,maxval=simple(ans)
+        check([s.diff(u,r,2)+s.cancel(s.diff(u,r)/r),u.subs(r,R),s.diff(u,r).subs(r,0),u.subs(r,0)],[ -c,0,0,maxval])
+        require(s.simplify(s.diff(u,r)/r).is_negative is True,"Central maximum not certified")
+        prompt=["Find the radial velocity profile and its maximum for steady circular pipe flow.", "Let c=G/(nu*rho)>0 and radius R>0. Solve u'' + u'/r = -c for 0<r<R; u(R)=0, finite smooth velocity at r=0."]
+        key=["Velocity: "+ans[0],"Maximum occurs at r=0 and equals "+ans[1]+"; u'(r)<0 for r>0."]
+        method="Exact radial Laplacian and no-slip boundary, regularity at the center, strictly negative outward derivative; the logarithmic homogeneous mode is excluded by regularity."
+        finger=["constant-pressure-gradient","circular-pipe"]
     elif kind=="eng-gauss-legendre":
         require(fs==["3"] and len(ans)==2 and not variables,"Invalid Gaussian quadrature record");nodes=simple(ans[0].split(","));weights=simple(ans[1].split(","));require(len(nodes)==len(weights)==3 and all(w.is_positive for w in weights),"Invalid positive quadrature weights")
         check([sum(w*x**k for x,w in zip(nodes,weights)) for k in range(6)],[s.Rational(2,k+1) if k%2==0 else 0 for k in range(6)]);require(all(s.legendre(3,v)==0 or equal(s.legendre(3,v),0) for v in nodes),"Nodes must be Legendre roots");prompt=["Compute the nodes and weights for three-point Gauss-Legendre quadrature on [-1,1].","Use symmetry."];key=["Nodes: "+ans[0],"Weights: "+ans[1]];method="Independent Legendre roots and exact moments through degree five.";finger=list(fs)

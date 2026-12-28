@@ -8578,9 +8578,603 @@
       "tier": "Challenge",
       "topic": "eng-complex-residues",
       "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality. Also independently check the sum of the causal inverse transform residues."
+    },
+    {
+      "answer": [
+        "h = 1/2: y(1) = 17/2 (approximately 8.5)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d2c676446232cb09de73b977b46e3d488bbc4ed4bd6eacc7ad5514adfa115a20",
+      "id": "lebl-diffyqs-1-7-3",
+      "locator": "Exercise 1.7.3, printed p. 61",
+      "match_expressions": [
+        "Use the Euler method to approximate the stated initial-value problem. y' = (2*t-y)^2, y(0) = 2 Find y(1) with step size(s): 1/2."
+      ],
+      "question": [
+        "Use the Euler method to approximate the stated initial-value problem.",
+        "y' = (2*t-y)^2, y(0) = 2",
+        "Find y(1) with step size(s): 1/2."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-numerical-ode",
+      "verification": "Exact rational recurrence with explicit Euler, improved Euler (Heun) or classical RK4 slopes; independently calculated Fraction reference values for each step size."
+    },
+    {
+      "answer": [
+        "h = 1: y(1) = 0 (approximately 0)",
+        "h = 1/2: y(1) = 1/2 (approximately 0.5)",
+        "h = 1/4: y(1) = 81/128 (approximately 0.6328125)",
+        "h = 1/8: y(1) = 5764801/8388608 (approximately 0.68721783)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "c96c55a286e9a4a002dced0241afd06a4addb80a524f565bb8e51b15af0bdf80",
+      "id": "lebl-diffyqs-1-7-4-a",
+      "locator": "Exercise 1.7.4(a), printed p. 61",
+      "match_expressions": [
+        "Use the Euler method to approximate the stated initial-value problem. y' = t-y, y(0) = 1 Find y(1) with step size(s): 1, 1/2, 1/4, 1/8."
+      ],
+      "question": [
+        "Use the Euler method to approximate the stated initial-value problem.",
+        "y' = t-y, y(0) = 1",
+        "Find y(1) with step size(s): 1, 1/2, 1/4, 1/8."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-numerical-ode",
+      "verification": "Exact rational recurrence with explicit Euler, improved Euler (Heun) or classical RK4 slopes; independently calculated Fraction reference values for each step size."
+    },
+    {
+      "answer": [
+        "h = 1/5: y(1) = 7776/3125 (approximately 2.48832)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "1328eace742611f92087910fa17f15e00a5977bb9b768783ccb3ad06949143ba",
+      "id": "lebl-diffyqs-1-7-5",
+      "locator": "Exercise 1.7.5, printed p. 61",
+      "match_expressions": [
+        "Use the Euler method to approximate the stated initial-value problem. y' = y, y(0) = 1 Find y(1) with step size(s): 1/5. Use the value as an approximation of e, the exact y(1)."
+      ],
+      "question": [
+        "Use the Euler method to approximate the stated initial-value problem.",
+        "y' = y, y(0) = 1",
+        "Find y(1) with step size(s): 1/5.",
+        "Use the value as an approximation of e, the exact y(1)."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-numerical-ode",
+      "verification": "Exact rational recurrence with explicit Euler, improved Euler (Heun) or classical RK4 slopes; independently calculated Fraction reference values for each step size."
+    },
+    {
+      "answer": [
+        "h = 1: y(4) = 256 (approximately 256)",
+        "h = 1/2: y(4) = 6561/256 (approximately 25.628906)",
+        "h = 1/4: y(4) = 1/4294967296 (approximately 2.3283064e-10)",
+        "At h=1: -4, 16, -64, 256. Euler amplification is 1-5*h: its magnitude is greater than 1 for h=1 and 1/2, but less than 1 for h=1/4 (stable decay)."
+      ],
+      "branch": "engineering",
+      "fingerprint": "afcc109a6a0074b182f82ebfe84622d26e5ee35c1156336ea96d6febba2722a5",
+      "id": "lebl-diffyqs-1-7-6",
+      "locator": "Exercise 1.7.6, step-halving endpoint calculation, printed p. 61",
+      "match_expressions": [
+        "Use the Euler method to approximate the stated initial-value problem. y' = -5*y, y(0) = 1 Find y(4) with step size(s): 1, 1/2, 1/4. Also report the first four h=1 iterates and explain numerical stability."
+      ],
+      "question": [
+        "Use the Euler method to approximate the stated initial-value problem.",
+        "y' = -5*y, y(0) = 1",
+        "Find y(4) with step size(s): 1, 1/2, 1/4.",
+        "Also report the first four h=1 iterates and explain numerical stability."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-numerical-ode",
+      "verification": "Exact rational recurrence with explicit Euler, improved Euler (Heun) or classical RK4 slopes; independently calculated Fraction reference values for each step size."
+    },
+    {
+      "answer": [
+        "h = 1: y(1) = 89/64 (approximately 1.390625)",
+        "h = 1/2: y(1) = 53936672629/38654705664 (approximately 1.3953456)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "e2f08a479498fa206a3dae693918fff6c9e603b7934ce418dea1c0b3f064a6fe",
+      "id": "lebl-diffyqs-1-7-7-a",
+      "locator": "Exercise 1.7.7(a), printed p. 62",
+      "match_expressions": [
+        "Use the RK4 method to approximate the stated initial-value problem. y' = y*t^2, y(0) = 1 Find y(1) with step size(s): 1, 1/2."
+      ],
+      "question": [
+        "Use the RK4 method to approximate the stated initial-value problem.",
+        "y' = y*t^2, y(0) = 1",
+        "Find y(1) with step size(s): 1, 1/2."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-numerical-ode",
+      "verification": "Exact rational recurrence with explicit Euler, improved Euler (Heun) or classical RK4 slopes; independently calculated Fraction reference values for each step size."
+    },
+    {
+      "answer": [
+        "h = 1: y(1) = 1 (approximately 1)",
+        "h = 1/2: y(1) = 9/8 (approximately 1.125)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d56d3b2b256c0dacb66a2c58cb88e5dd2d0a3c9330088e57af7a88057484d358",
+      "id": "lebl-diffyqs-1-7-7-b",
+      "locator": "Exercise 1.7.7(b), printed p. 62",
+      "match_expressions": [
+        "Use the Euler method to approximate the stated initial-value problem. y' = y*t^2, y(0) = 1 Find y(1) with step size(s): 1, 1/2."
+      ],
+      "question": [
+        "Use the Euler method to approximate the stated initial-value problem.",
+        "y' = y*t^2, y(0) = 1",
+        "Find y(1) with step size(s): 1, 1/2."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-numerical-ode",
+      "verification": "Exact rational recurrence with explicit Euler, improved Euler (Heun) or classical RK4 slopes; independently calculated Fraction reference values for each step size."
+    },
+    {
+      "answer": [
+        "h = 4: y(4) = 0 (approximately 0)",
+        "h = 2: y(4) = 8 (approximately 8)",
+        "h = 1: y(4) = 12 (approximately 12)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d7cff091877e7845914604202cad836348ea619ba6d85ec19ee0290e43a9bdf1",
+      "id": "lebl-diffyqs-1-7-102-a",
+      "locator": "Exercise 1.7.102(a), printed p. 62",
+      "match_expressions": [
+        "Use the Euler method to approximate the stated initial-value problem. y' = 2*t, y(0) = 0 Find y(4) with step size(s): 4, 2, 1."
+      ],
+      "question": [
+        "Use the Euler method to approximate the stated initial-value problem.",
+        "y' = 2*t, y(0) = 0",
+        "Find y(4) with step size(s): 4, 2, 1."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-numerical-ode",
+      "verification": "Exact rational recurrence with explicit Euler, improved Euler (Heun) or classical RK4 slopes; independently calculated Fraction reference values for each step size."
+    },
+    {
+      "answer": [
+        "h = 1/4: y(1) = 1777185/524288 (approximately 3.3897114)",
+        "h = 1/8: y(1) = 123351161024962689/36028797018963968 (approximately 3.4236825)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "d1fc3475bcd9be223c75fc2ac7b0c5e5db1b15f2a2db51e742b84cf4a212da9a",
+      "id": "lebl-diffyqs-1-7-104-a",
+      "locator": "Exercise 1.7.104(a), printed p. 62",
+      "match_expressions": [
+        "Use the Heun method to approximate the stated initial-value problem. y' = t+y, y(0) = 1 Find y(1) with step size(s): 1/4, 1/8."
+      ],
+      "question": [
+        "Use the Heun method to approximate the stated initial-value problem.",
+        "y' = t+y, y(0) = 1",
+        "Find y(1) with step size(s): 1/4, 1/8."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-numerical-ode",
+      "verification": "Exact rational recurrence with explicit Euler, improved Euler (Heun) or classical RK4 slopes; independently calculated Fraction reference values for each step size."
+    },
+    {
+      "answer": [
+        "h = 1/4: y(1) = 369/128 (approximately 2.8828125)",
+        "h = 1/8: y(1) = 26269505/8388608 (approximately 3.131569)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "44cf7e630a7504da6496752f9c47a6ca1bb45c74445f04cc73e0cec04bbc4c58",
+      "id": "lebl-diffyqs-1-7-104-b",
+      "locator": "Exercise 1.7.104(b), printed p. 62",
+      "match_expressions": [
+        "Use the Euler method to approximate the stated initial-value problem. y' = t+y, y(0) = 1 Find y(1) with step size(s): 1/4, 1/8."
+      ],
+      "question": [
+        "Use the Euler method to approximate the stated initial-value problem.",
+        "y' = t+y, y(0) = 1",
+        "Find y(1) with step size(s): 1/4, 1/8."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-numerical-ode",
+      "verification": "Exact rational recurrence with explicit Euler, improved Euler (Heun) or classical RK4 slopes; independently calculated Fraction reference values for each step size."
+    },
+    {
+      "answer": [
+        "Exact value: v+b*t",
+        "At t=0 the initial value holds. For arbitrary t and h, the method increment equals y(t+h)-y(t); induction gives the formula."
+      ],
+      "branch": "engineering",
+      "fingerprint": "c12447260b5521959b3cd731cdf9fb46094614cf216b08eb5744673f644d24bf",
+      "id": "chasnov-num-l48-1",
+      "locator": "Lecture 48, problem 1, printed p. 108",
+      "match_expressions": [
+        "Prove that Euler gives the exact solution at every uniform time step. y' = b, y(0) = v, b and v constants. Use step size h>0, t = n*h."
+      ],
+      "question": [
+        "Prove that Euler gives the exact solution at every uniform time step.",
+        "y' = b, y(0) = v, b and v constants.",
+        "Use step size h>0, t = n*h."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-numerical-2022",
+      "tier": "Standard",
+      "topic": "eng-numerical-ode",
+      "verification": "Symbolic exact initial value, differential residual and one-step recurrence identity for every t and h; induction proves all uniform steps."
+    },
+    {
+      "answer": [
+        "Exact value: v+b*t^2/2",
+        "At t=0 the initial value holds. For arbitrary t and h, the method increment equals y(t+h)-y(t); induction gives the formula."
+      ],
+      "branch": "engineering",
+      "fingerprint": "18a07fd7b8e64406210fa53febd27e9bc58e96304e661d0f6ee6dd8047f57437",
+      "id": "chasnov-num-l49-1",
+      "locator": "Lecture 49, problem 1, printed p. 110",
+      "match_expressions": [
+        "Prove that Heun gives the exact solution at every uniform time step. y' = b*t, y(0) = v, b and v constants. Use step size h>0, t = n*h."
+      ],
+      "question": [
+        "Prove that Heun gives the exact solution at every uniform time step.",
+        "y' = b*t, y(0) = v, b and v constants.",
+        "Use step size h>0, t = n*h."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-numerical-2022",
+      "tier": "Standard",
+      "topic": "eng-numerical-ode",
+      "verification": "Symbolic exact initial value, differential residual and one-step recurrence identity for every t and h; induction proves all uniform steps."
+    },
+    {
+      "answer": [
+        "No negative eigenvalues: integration by parts gives lambda*integral(X^2)=integral((X')^2).",
+        "No nonzero zero-mode eigenfunctions.",
+        "For n=1,2,...: lambda = (n*pi/L)^2, X = sin(n*pi*x/L).",
+        "Positive-mode completeness: the first boundary gives a sine; the second requires sin(sqrt(lambda)*L)=0."
+      ],
+      "branch": "engineering",
+      "fingerprint": "8af2e761a77ae9efe4355d9e304d52eff8944e919d4a67caa1438aec0092e186",
+      "id": "lebl-diffyqs-4-1-2",
+      "locator": "Exercise 4.1.2, printed p. 196",
+      "match_expressions": [
+        "Find every eigenvalue and a basis of eigenfunctions of X'' + lambda*X = 0. For interval [a,b], a<b, use x as the shifted coordinate from a, and L=b-a. X(0)=X(L)=0."
+      ],
+      "question": [
+        "Find every eigenvalue and a basis of eigenfunctions of X'' + lambda*X = 0.",
+        "For interval [a,b], a<b, use x as the shifted coordinate from a, and L=b-a.",
+        "X(0)=X(L)=0."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-boundary-eigen",
+      "verification": "Exact differential residual and both boundary conditions for all positive integer n; integration-by-parts energy identity excludes negative modes, zero and positive eigenspace classification proves completeness."
+    },
+    {
+      "answer": [
+        "No negative eigenvalues: integration by parts gives lambda*integral(X^2)=integral((X')^2).",
+        "Zero eigenvalue: constant eigenfunctions.",
+        "For n=1,2,...: lambda = (n*pi/L)^2, X = cos(n*pi*x/L).",
+        "Positive-mode completeness: the first derivative boundary gives a cosine; the second requires sin(sqrt(lambda)*L)=0."
+      ],
+      "branch": "engineering",
+      "fingerprint": "ba3d9c6a7e482892f838cf5f126955532ac17f1fe2c82327ee867377cecb4c1d",
+      "id": "lebl-diffyqs-4-1-3",
+      "locator": "Exercise 4.1.3, printed p. 196",
+      "match_expressions": [
+        "Find every eigenvalue and a basis of eigenfunctions of X'' + lambda*X = 0. For interval [a,b], a<b, use x as the shifted coordinate from a, and L=b-a. X'(0)=X'(L)=0."
+      ],
+      "question": [
+        "Find every eigenvalue and a basis of eigenfunctions of X'' + lambda*X = 0.",
+        "For interval [a,b], a<b, use x as the shifted coordinate from a, and L=b-a.",
+        "X'(0)=X'(L)=0."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-boundary-eigen",
+      "verification": "Exact differential residual and both boundary conditions for all positive integer n; integration-by-parts energy identity excludes negative modes, zero and positive eigenspace classification proves completeness."
+    },
+    {
+      "answer": [
+        "No negative eigenvalues: integration by parts gives lambda*integral(X^2)=integral((X')^2).",
+        "No nonzero zero-mode eigenfunctions.",
+        "For n=1,2,...: lambda = ((2*n-1)*pi/(2*L))^2, X = cos((2*n-1)*pi*x/(2*L)).",
+        "Positive-mode completeness: the first derivative boundary gives a cosine; the second requires cos(sqrt(lambda)*L)=0."
+      ],
+      "branch": "engineering",
+      "fingerprint": "c9fc1980fc37c40efc08051df54c03f42a18df84c9869524ba21cabb5f2280fb",
+      "id": "lebl-diffyqs-4-1-4",
+      "locator": "Exercise 4.1.4, printed p. 196",
+      "match_expressions": [
+        "Find every eigenvalue and a basis of eigenfunctions of X'' + lambda*X = 0. For interval [a,b], a<b, use x as the shifted coordinate from a, and L=b-a. X'(0)=0, X(L)=0."
+      ],
+      "question": [
+        "Find every eigenvalue and a basis of eigenfunctions of X'' + lambda*X = 0.",
+        "For interval [a,b], a<b, use x as the shifted coordinate from a, and L=b-a.",
+        "X'(0)=0, X(L)=0."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-boundary-eigen",
+      "verification": "Exact differential residual and both boundary conditions for all positive integer n; integration-by-parts energy identity excludes negative modes, zero and positive eigenspace classification proves completeness."
+    },
+    {
+      "answer": [
+        "No negative eigenvalues: integration by parts gives lambda*integral(X^2)=integral((X')^2).",
+        "Zero eigenvalue: constant eigenfunctions.",
+        "For n=1,2,...: lambda = (2*n*pi/L)^2, X = cos(2*n*pi*x/L) and sin(2*n*pi*x/L).",
+        "Positive-mode completeness: the rotation matrix for the endpoint value and derivative must have eigenvalue 1, so sqrt(lambda)*L is an integer multiple of 2*pi; both sine and cosine qualify."
+      ],
+      "branch": "engineering",
+      "fingerprint": "99b54597ca5f3f0c8328fdca289e400f50036dc2b5bf8d357b5c9ee4677dd113",
+      "id": "lebl-diffyqs-4-1-5",
+      "locator": "Exercise 4.1.5, printed p. 196",
+      "match_expressions": [
+        "Find every eigenvalue and a basis of eigenfunctions of X'' + lambda*X = 0. For interval [a,b], a<b, use x as the shifted coordinate from a, and L=b-a. X(0)=X(L), X'(0)=X'(L)."
+      ],
+      "question": [
+        "Find every eigenvalue and a basis of eigenfunctions of X'' + lambda*X = 0.",
+        "For interval [a,b], a<b, use x as the shifted coordinate from a, and L=b-a.",
+        "X(0)=X(L), X'(0)=X'(L)."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-boundary-eigen",
+      "verification": "Exact differential residual and both boundary conditions for all positive integer n; integration-by-parts energy identity excludes negative modes, zero and positive eigenspace classification proves completeness."
+    },
+    {
+      "answer": [
+        "Solution: 3*exp(-t)*cos(x)+exp(-9*t)*cos(3*x)",
+        "Here L = pi. The exact solution satisfies the diffusion PDE, both endpoint conditions and the initial profile."
+      ],
+      "branch": "engineering",
+      "fingerprint": "a7555885eda30b308011eb4b51519da406113cb0ff8388497d27a0e670ec4f05",
+      "id": "lebl-diffyqs-4-6-4",
+      "locator": "Exercise 4.6.4, printed p. 241",
+      "match_expressions": [
+        "Solve the heat equation with the given boundary and initial data. u_t = (1)*u_xx; 0<x<L, L=pi, t>0. u_x(0,t)=u_x(L,t)=0. u(x,0) = 3*cos(x)+cos(3*x)"
+      ],
+      "question": [
+        "Solve the heat equation with the given boundary and initial data.",
+        "u_t = (1)*u_xx; 0<x<L, L=pi, t>0.",
+        "u_x(0,t)=u_x(L,t)=0.",
+        "u(x,0) = 3*cos(x)+cos(3*x)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-pde",
+      "verification": "Exact PDE differential residual, both boundary identities and initial profile; uniqueness for the continuous finite-mode heat equation with homogeneous boundary data."
+    },
+    {
+      "answer": [
+        "Solution: 1/2+exp(-4*pi^2*t)*cos(2*pi*x)/2",
+        "Here L = 1. The exact solution satisfies the diffusion PDE, both endpoint conditions and the initial profile."
+      ],
+      "branch": "engineering",
+      "fingerprint": "c476ff682b6ca601b7929611aa61f8441bd7067db00da8574d7968a5ed537c7b",
+      "id": "lebl-diffyqs-4-6-11-a",
+      "locator": "Exercise 4.6.11(a), printed p. 242",
+      "match_expressions": [
+        "Solve the heat equation with the given boundary and initial data. u_t = (1)*u_xx; 0<x<L, L=1, t>0. u_x(0,t)=u_x(L,t)=0. u(x,0) = cos(pi*x)^2"
+      ],
+      "question": [
+        "Solve the heat equation with the given boundary and initial data.",
+        "u_t = (1)*u_xx; 0<x<L, L=1, t>0.",
+        "u_x(0,t)=u_x(L,t)=0.",
+        "u(x,0) = cos(pi*x)^2"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-pde",
+      "verification": "Exact PDE differential residual, both boundary identities and initial profile; uniqueness for the continuous finite-mode heat equation with homogeneous boundary data."
+    },
+    {
+      "answer": [
+        "Solution: 5*exp(-3*t)*sin(x)+2*exp(-75*t)*sin(5*x)",
+        "Here L = pi. The exact solution satisfies the diffusion PDE, both endpoint conditions and the initial profile."
+      ],
+      "branch": "engineering",
+      "fingerprint": "bce25281a47ee01158e20fe8571408f222971155fdc4690db03ba32d5a9e832f",
+      "id": "lebl-diffyqs-4-6-101",
+      "locator": "Exercise 4.6.101, printed p. 242",
+      "match_expressions": [
+        "Solve the heat equation with the given boundary and initial data. u_t = (3)*u_xx; 0<x<L, L=pi, t>0. u(0,t)=u(L,t)=0. u(x,0) = 5*sin(x)+2*sin(5*x)"
+      ],
+      "question": [
+        "Solve the heat equation with the given boundary and initial data.",
+        "u_t = (3)*u_xx; 0<x<L, L=pi, t>0.",
+        "u(0,t)=u(L,t)=0.",
+        "u(x,0) = 5*sin(x)+2*sin(5*x)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-pde",
+      "verification": "Exact PDE differential residual, both boundary identities and initial profile; uniqueness for the continuous finite-mode heat equation with homogeneous boundary data."
+    },
+    {
+      "answer": [
+        "Solution: 1+2*exp(-t/10)*cos(x)",
+        "Here L = pi. The exact solution satisfies the diffusion PDE, both endpoint conditions and the initial profile."
+      ],
+      "branch": "engineering",
+      "fingerprint": "5dcea44b90970bb4bc0e16b29e8fc408875f2093813e520d41129952b0072ce1",
+      "id": "lebl-diffyqs-4-6-102",
+      "locator": "Exercise 4.6.102, printed p. 242",
+      "match_expressions": [
+        "Solve the heat equation with the given boundary and initial data. u_t = (1/10)*u_xx; 0<x<L, L=pi, t>0. u_x(0,t)=u_x(L,t)=0. u(x,0) = 1+2*cos(x)"
+      ],
+      "question": [
+        "Solve the heat equation with the given boundary and initial data.",
+        "u_t = (1/10)*u_xx; 0<x<L, L=pi, t>0.",
+        "u_x(0,t)=u_x(L,t)=0.",
+        "u(x,0) = 1+2*cos(x)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-pde",
+      "verification": "Exact PDE differential residual, both boundary identities and initial profile; uniqueness for the continuous finite-mode heat equation with homogeneous boundary data."
+    },
+    {
+      "answer": [
+        "Steady temperature: 5"
+      ],
+      "branch": "engineering",
+      "fingerprint": "fdc69ea8330c6ee9eba7aa56ad5e13c6d12e5e0b541ce9ce798a0a3138f9373c",
+      "id": "lebl-diffyqs-4-6-7-neumann",
+      "locator": "Exercise 4.6.7, steady solution of 4.6.5, printed p. 241",
+      "match_expressions": [
+        "Find the steady-state temperature of an insulated wire. 0<x<pi; u_xx=0. Both endpoint fluxes zero; initial temperature 10*x/pi."
+      ],
+      "question": [
+        "Find the steady-state temperature of an insulated wire.",
+        "0<x<pi; u_xx=0.",
+        "Both endpoint fluxes zero; initial temperature 10*x/pi."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-pde",
+      "verification": "Exact second derivative and endpoint conditions; insulated case additionally conserves total heat, giving the unique constant mode."
+    },
+    {
+      "answer": [
+        "Steady temperature: 100*x"
+      ],
+      "branch": "engineering",
+      "fingerprint": "3179234aabe3025f730349d9d71988363ea2e79c15e16f1bb6ce86829df5d518",
+      "id": "lebl-diffyqs-4-6-7-dirichlet",
+      "locator": "Exercise 4.6.7, steady solution of 4.6.6, printed p. 241",
+      "match_expressions": [
+        "Find the steady-state temperature of a wire. 0<x<1; u_xx=0. Left endpoint temperature 0, right endpoint temperature 100."
+      ],
+      "question": [
+        "Find the steady-state temperature of a wire.",
+        "0<x<1; u_xx=0.",
+        "Left endpoint temperature 0, right endpoint temperature 100."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-pde",
+      "verification": "Exact second derivative and endpoint conditions; insulated case additionally conserves total heat, giving the unique constant mode."
+    },
+    {
+      "answer": [
+        "Intercept = 1, slope = 1/2.",
+        "The Hessian of the sum of squares is 2*A^T*A, positive definite, so this is its unique global minimum."
+      ],
+      "branch": "engineering",
+      "fingerprint": "cd64c54aa81ed537131adac1c1a3fb300f3c8570169eff9e91dc2294520be230",
+      "id": "chasnov-vector-l13-1",
+      "locator": "Lecture 13, problem 1, printed p. 31",
+      "match_expressions": [
+        "Find the least-squares line y = a+b*x by minimizing the sum of squared vertical residuals. Data points: (1, 1); (2, 3); (3, 2)"
+      ],
+      "question": [
+        "Find the least-squares line y = a+b*x by minimizing the sum of squared vertical residuals.",
+        "Data points: (1, 1); (2, 3); (3, 2)"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-vector-2022",
+      "tier": "Standard",
+      "topic": "eng-optimization",
+      "verification": "Exact design matrix, normal equation residual and independent inverse; positive definite Gram matrix certifies unique global least squares."
+    },
+    {
+      "answer": [
+        "A:",
+        "[ 1, 0 ]",
+        "[ 1, 1 ]",
+        "[ 1, 2 ]",
+        "[ 1, 3 ]",
+        "y:",
+        "[ 1 ]",
+        "[ 3 ]",
+        "[ 3 ]",
+        "[ 4 ]"
+      ],
+      "branch": "engineering",
+      "fingerprint": "dd3be9505016155c694213a1547ecdd52607b3c991f6416a5c3ff8c7b7b5e328",
+      "id": "chasnov-matrix-l26-1",
+      "locator": "Lecture 26, problem 1, printed p. 71",
+      "match_expressions": [
+        "Write the overdetermined matrix equation A*(a,b)^T = y for a straight-line fit. Data points: (0, 1); (1, 3); (2, 3); (3, 4)"
+      ],
+      "question": [
+        "Write the overdetermined matrix equation A*(a,b)^T = y for a straight-line fit.",
+        "Data points: (0, 1); (1, 3); (2, 3); (3, 4)"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Easy",
+      "topic": "eng-optimization",
+      "verification": "Every row of the design matrix and observation vector independently reconstructed from the original points."
+    },
+    {
+      "answer": [
+        "Intercept = 7/5, slope = 9/10.",
+        "The Hessian of the sum of squares is 2*A^T*A, positive definite, so this is its unique global minimum."
+      ],
+      "branch": "engineering",
+      "fingerprint": "a8df1c7590235edc3a266a8957fb2ccefc4c58f3f54173050a0c2867a1f2ac89",
+      "id": "chasnov-matrix-l27-1",
+      "locator": "Lecture 27, problem 1, printed p. 74",
+      "match_expressions": [
+        "Find the least-squares line y = a+b*x by minimizing the sum of squared vertical residuals. Data points: (0, 1); (1, 3); (2, 3); (3, 4)"
+      ],
+      "question": [
+        "Find the least-squares line y = a+b*x by minimizing the sum of squared vertical residuals.",
+        "Data points: (0, 1); (1, 3); (2, 3); (3, 4)"
+      ],
+      "review_note": "",
+      "source_id": "chasnov-matrix-2022",
+      "tier": "Standard",
+      "topic": "eng-optimization",
+      "verification": "Exact design matrix, normal equation residual and independent inverse; positive definite Gram matrix certifies unique global least squares."
+    },
+    {
+      "answer": [
+        "Velocity: c*(R^2-r^2)/4",
+        "Maximum occurs at r=0 and equals c*R^2/4; u'(r)<0 for r>0."
+      ],
+      "branch": "engineering",
+      "fingerprint": "93a60708a41bcf798901aa44f7df6f22e8c2b3554de614a553ec61dfb4408fbc",
+      "id": "chasnov-vector-l28-1",
+      "locator": "Lecture 28, problem 1, printed p. 64",
+      "match_expressions": [
+        "Find the radial velocity profile and its maximum for steady circular pipe flow. Let c=G/(nu*rho)>0 and radius R>0. Solve u'' + u'/r = -c for 0<r<R; u(R)=0, finite smooth velocity at r=0."
+      ],
+      "question": [
+        "Find the radial velocity profile and its maximum for steady circular pipe flow.",
+        "Let c=G/(nu*rho)>0 and radius R>0. Solve u'' + u'/r = -c for 0<r<R; u(R)=0, finite smooth velocity at r=0."
+      ],
+      "review_note": "",
+      "source_id": "chasnov-vector-2022",
+      "tier": "Challenge",
+      "topic": "eng-optimization",
+      "verification": "Exact radial Laplacian and no-slip boundary, regularity at the center, strictly negative outward derivative; the logarithmic homogeneous mode is excluded by regularity."
     }
   ],
-  "review_sha256": "ed0bf617de4882227fc6bdecddea821c9cd76affff89db5abdfc0434727f4aa6",
+  "review_sha256": "a9c5e1ed07299568630426966480812a88058207de6de4e278e3952cfa8ff48e",
   "schema": 1,
   "sources": [
     {
@@ -9086,6 +9680,24 @@
       "description": "Evaluate real-line integrals and transform inversions by exact residues.",
       "id": "eng-complex-residues",
       "title": "Complex residues and contour integration"
+    },
+    {
+      "branch": "engineering",
+      "description": "Euler, improved Euler (Heun) and classical RK4, exact finite-step comparisons.",
+      "id": "eng-numerical-ode",
+      "title": "Numerical integration of ODEs"
+    },
+    {
+      "branch": "engineering",
+      "description": "Dirichlet, Neumann, mixed and periodic eigenvalue problems for separated PDEs.",
+      "id": "eng-boundary-eigen",
+      "title": "Spatial boundary eigenvalue problems"
+    },
+    {
+      "branch": "engineering",
+      "description": "Least-squares global minimum, normal equations and physical radial extrema.",
+      "id": "eng-optimization",
+      "title": "Optimization and least squares"
     }
   ]
 }

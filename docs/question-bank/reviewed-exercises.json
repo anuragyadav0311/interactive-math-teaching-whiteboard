@@ -504,6 +504,24 @@
       "branch": "engineering",
       "title": "Complex residues and contour integration",
       "description": "Evaluate real-line integrals and transform inversions by exact residues."
+    },
+    {
+      "id": "eng-numerical-ode",
+      "branch": "engineering",
+      "title": "Numerical integration of ODEs",
+      "description": "Euler, improved Euler (Heun) and classical RK4, exact finite-step comparisons."
+    },
+    {
+      "id": "eng-boundary-eigen",
+      "branch": "engineering",
+      "title": "Spatial boundary eigenvalue problems",
+      "description": "Dirichlet, Neumann, mixed and periodic eigenvalue problems for separated PDEs."
+    },
+    {
+      "id": "eng-optimization",
+      "branch": "engineering",
+      "title": "Optimization and least squares",
+      "description": "Least-squares global minimum, normal equations and physical radial extrema."
     }
   ],
   "questions": [
@@ -8392,6 +8410,606 @@
         "s"
       ],
       "note": "Use an inverse Laplace contour to the right of all poles, t>=0."
+    },
+    {
+      "id": "lebl-diffyqs-1-7-3",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.7.3, printed p. 61",
+      "topic": "eng-numerical-ode",
+      "tier": "Easy",
+      "kind": "eng-ode-steps",
+      "expressions": [
+        "Euler",
+        "(2*t-y)^2",
+        "2",
+        "1",
+        "1/2"
+      ],
+      "variables": [
+        "t",
+        "y"
+      ],
+      "expected": [
+        "17/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-1-7-4-a",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.7.4(a), printed p. 61",
+      "topic": "eng-numerical-ode",
+      "tier": "Standard",
+      "kind": "eng-ode-steps",
+      "expressions": [
+        "Euler",
+        "t-y",
+        "1",
+        "1",
+        "1",
+        "1/2",
+        "1/4",
+        "1/8"
+      ],
+      "variables": [
+        "t",
+        "y"
+      ],
+      "expected": [
+        "0",
+        "1/2",
+        "81/128",
+        "5764801/8388608"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-1-7-5",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.7.5, printed p. 61",
+      "topic": "eng-numerical-ode",
+      "tier": "Easy",
+      "kind": "eng-ode-steps",
+      "expressions": [
+        "Euler",
+        "y",
+        "1",
+        "1",
+        "1/5"
+      ],
+      "variables": [
+        "t",
+        "y"
+      ],
+      "expected": [
+        "7776/3125"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-1-7-6",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.7.6, step-halving endpoint calculation, printed p. 61",
+      "topic": "eng-numerical-ode",
+      "tier": "Challenge",
+      "kind": "eng-ode-steps",
+      "expressions": [
+        "Euler",
+        "-5*y",
+        "1",
+        "4",
+        "1",
+        "1/2",
+        "1/4"
+      ],
+      "variables": [
+        "t",
+        "y"
+      ],
+      "expected": [
+        "256",
+        "6561/256",
+        "1/4294967296"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-1-7-7-a",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.7.7(a), printed p. 62",
+      "topic": "eng-numerical-ode",
+      "tier": "Challenge",
+      "kind": "eng-ode-steps",
+      "expressions": [
+        "RK4",
+        "y*t^2",
+        "1",
+        "1",
+        "1",
+        "1/2"
+      ],
+      "variables": [
+        "t",
+        "y"
+      ],
+      "expected": [
+        "89/64",
+        "53936672629/38654705664"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-1-7-7-b",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.7.7(b), printed p. 62",
+      "topic": "eng-numerical-ode",
+      "tier": "Standard",
+      "kind": "eng-ode-steps",
+      "expressions": [
+        "Euler",
+        "y*t^2",
+        "1",
+        "1",
+        "1",
+        "1/2"
+      ],
+      "variables": [
+        "t",
+        "y"
+      ],
+      "expected": [
+        "1",
+        "9/8"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-1-7-102-a",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.7.102(a), printed p. 62",
+      "topic": "eng-numerical-ode",
+      "tier": "Easy",
+      "kind": "eng-ode-steps",
+      "expressions": [
+        "Euler",
+        "2*t",
+        "0",
+        "4",
+        "4",
+        "2",
+        "1"
+      ],
+      "variables": [
+        "t",
+        "y"
+      ],
+      "expected": [
+        "0",
+        "8",
+        "12"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-1-7-104-a",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.7.104(a), printed p. 62",
+      "topic": "eng-numerical-ode",
+      "tier": "Challenge",
+      "kind": "eng-ode-steps",
+      "expressions": [
+        "Heun",
+        "t+y",
+        "1",
+        "1",
+        "1/4",
+        "1/8"
+      ],
+      "variables": [
+        "t",
+        "y"
+      ],
+      "expected": [
+        "1777185/524288",
+        "123351161024962689/36028797018963968"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-1-7-104-b",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.7.104(b), printed p. 62",
+      "topic": "eng-numerical-ode",
+      "tier": "Standard",
+      "kind": "eng-ode-steps",
+      "expressions": [
+        "Euler",
+        "t+y",
+        "1",
+        "1",
+        "1/4",
+        "1/8"
+      ],
+      "variables": [
+        "t",
+        "y"
+      ],
+      "expected": [
+        "369/128",
+        "26269505/8388608"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-num-l48-1",
+      "source_id": "chasnov-numerical-2022",
+      "locator": "Lecture 48, problem 1, printed p. 108",
+      "topic": "eng-numerical-ode",
+      "tier": "Standard",
+      "kind": "eng-ode-exact-method",
+      "expressions": [
+        "Euler",
+        "b"
+      ],
+      "variables": [
+        "t",
+        "v",
+        "b"
+      ],
+      "expected": [
+        "v+b*t"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-num-l49-1",
+      "source_id": "chasnov-numerical-2022",
+      "locator": "Lecture 49, problem 1, printed p. 110",
+      "topic": "eng-numerical-ode",
+      "tier": "Standard",
+      "kind": "eng-ode-exact-method",
+      "expressions": [
+        "Heun",
+        "b*t"
+      ],
+      "variables": [
+        "t",
+        "v",
+        "b"
+      ],
+      "expected": [
+        "v+b*t^2/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-4-1-2",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.1.2, printed p. 196",
+      "topic": "eng-boundary-eigen",
+      "tier": "Standard",
+      "kind": "eng-pde-eigen",
+      "expressions": [
+        "DD"
+      ],
+      "variables": [
+        "x",
+        "L",
+        "n"
+      ],
+      "expected": [
+        "(n*pi/L)^2",
+        "sin(n*pi*x/L)",
+        "0"
+      ],
+      "positive": [
+        "L"
+      ],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-4-1-3",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.1.3, printed p. 196",
+      "topic": "eng-boundary-eigen",
+      "tier": "Standard",
+      "kind": "eng-pde-eigen",
+      "expressions": [
+        "NN"
+      ],
+      "variables": [
+        "x",
+        "L",
+        "n"
+      ],
+      "expected": [
+        "(n*pi/L)^2",
+        "cos(n*pi*x/L)",
+        "0"
+      ],
+      "positive": [
+        "L"
+      ],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-4-1-4",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.1.4, printed p. 196",
+      "topic": "eng-boundary-eigen",
+      "tier": "Challenge",
+      "kind": "eng-pde-eigen",
+      "expressions": [
+        "ND"
+      ],
+      "variables": [
+        "x",
+        "L",
+        "n"
+      ],
+      "expected": [
+        "((2*n-1)*pi/(2*L))^2",
+        "cos((2*n-1)*pi*x/(2*L))",
+        "0"
+      ],
+      "positive": [
+        "L"
+      ],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-4-1-5",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.1.5, printed p. 196",
+      "topic": "eng-boundary-eigen",
+      "tier": "Challenge",
+      "kind": "eng-pde-eigen",
+      "expressions": [
+        "periodic"
+      ],
+      "variables": [
+        "x",
+        "L",
+        "n"
+      ],
+      "expected": [
+        "(2*n*pi/L)^2",
+        "cos(2*n*pi*x/L)",
+        "sin(2*n*pi*x/L)"
+      ],
+      "positive": [
+        "L"
+      ],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-4-6-4",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.6.4, printed p. 241",
+      "topic": "eng-pde",
+      "tier": "Standard",
+      "kind": "eng-pde-heat",
+      "expressions": [
+        "NN",
+        "pi",
+        "1",
+        "3*cos(x)+cos(3*x)"
+      ],
+      "variables": [
+        "x",
+        "t"
+      ],
+      "expected": [
+        "3*exp(-t)*cos(x)+exp(-9*t)*cos(3*x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-4-6-11-a",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.6.11(a), printed p. 242",
+      "topic": "eng-pde",
+      "tier": "Challenge",
+      "kind": "eng-pde-heat",
+      "expressions": [
+        "NN",
+        "1",
+        "1",
+        "cos(pi*x)^2"
+      ],
+      "variables": [
+        "x",
+        "t"
+      ],
+      "expected": [
+        "1/2+exp(-4*pi^2*t)*cos(2*pi*x)/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-4-6-101",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.6.101, printed p. 242",
+      "topic": "eng-pde",
+      "tier": "Standard",
+      "kind": "eng-pde-heat",
+      "expressions": [
+        "DD",
+        "pi",
+        "3",
+        "5*sin(x)+2*sin(5*x)"
+      ],
+      "variables": [
+        "x",
+        "t"
+      ],
+      "expected": [
+        "5*exp(-3*t)*sin(x)+2*exp(-75*t)*sin(5*x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-4-6-102",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.6.102, printed p. 242",
+      "topic": "eng-pde",
+      "tier": "Easy",
+      "kind": "eng-pde-heat",
+      "expressions": [
+        "NN",
+        "pi",
+        "1/10",
+        "1+2*cos(x)"
+      ],
+      "variables": [
+        "x",
+        "t"
+      ],
+      "expected": [
+        "1+2*exp(-t/10)*cos(x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-4-6-7-neumann",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.6.7, steady solution of 4.6.5, printed p. 241",
+      "topic": "eng-pde",
+      "tier": "Standard",
+      "kind": "eng-pde-steady",
+      "expressions": [
+        "NN",
+        "pi",
+        "10*x/pi",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "5"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-4-6-7-dirichlet",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.6.7, steady solution of 4.6.6, printed p. 241",
+      "topic": "eng-pde",
+      "tier": "Easy",
+      "kind": "eng-pde-steady",
+      "expressions": [
+        "DD",
+        "1",
+        "0",
+        "100"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "100*x"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-vector-l13-1",
+      "source_id": "chasnov-vector-2022",
+      "locator": "Lecture 13, problem 1, printed p. 31",
+      "topic": "eng-optimization",
+      "tier": "Standard",
+      "kind": "eng-least-squares",
+      "expressions": [
+        "fit",
+        "1,1;2,3;3,2"
+      ],
+      "variables": [],
+      "expected": [
+        "1",
+        "1/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-matrix-l26-1",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 26, problem 1, printed p. 71",
+      "topic": "eng-optimization",
+      "tier": "Easy",
+      "kind": "eng-least-squares",
+      "expressions": [
+        "system",
+        "0,1;1,3;2,3;3,4"
+      ],
+      "variables": [],
+      "expected": [
+        "1,0;1,1;1,2;1,3",
+        "1;3;3;4"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-matrix-l27-1",
+      "source_id": "chasnov-matrix-2022",
+      "locator": "Lecture 27, problem 1, printed p. 74",
+      "topic": "eng-optimization",
+      "tier": "Standard",
+      "kind": "eng-least-squares",
+      "expressions": [
+        "fit",
+        "0,1;1,3;2,3;3,4"
+      ],
+      "variables": [],
+      "expected": [
+        "7/5",
+        "9/10"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "chasnov-vector-l28-1",
+      "source_id": "chasnov-vector-2022",
+      "locator": "Lecture 28, problem 1, printed p. 64",
+      "topic": "eng-optimization",
+      "tier": "Challenge",
+      "kind": "eng-pipe-extremum",
+      "expressions": [
+        "c"
+      ],
+      "variables": [
+        "r",
+        "R",
+        "c"
+      ],
+      "expected": [
+        "c*(R^2-r^2)/4",
+        "c*R^2/4"
+      ],
+      "positive": [
+        "R",
+        "c"
+      ],
+      "note": ""
     }
   ]
 }
