@@ -18,7 +18,7 @@ MANIFEST=ROOT/'backend/app/assistance/practice_curriculum.json'
 
 def test_exact_pinned_index_complete_and_frontend_mirror():
     raw=MANIFEST.read_bytes();rows=json.loads(raw)['topics'];index=load_index()
-    assert sha256(raw).hexdigest()==REVISION and len(index)==57
+    assert sha256(raw).hexdigest()==REVISION and len(index)==60
     assert {(v.family,v.tier) for v in index.values()}=={(f,t) for f in FAMILIES for t in TIERS}
     assert load_index() is index
     ts='// Generated from backend/app/assistance/practice_curriculum.json; verify in backend corpus tests.\nexport const curriculumTopics='+json.dumps(rows,ensure_ascii=False,indent=2)+' as const\nexport const curriculumRevision='+json.dumps(REVISION)+'\nexport type CurriculumTopic=typeof curriculumTopics[number]\nexport const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)\n'

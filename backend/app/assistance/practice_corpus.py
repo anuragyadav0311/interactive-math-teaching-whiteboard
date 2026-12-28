@@ -16,12 +16,12 @@ from types import MappingProxyType
 from math import isqrt
 from fractions import Fraction as F
 
-from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate, sequence_candidate, limit_candidate, tangent_candidate, area_candidate, series_candidate, surface_candidate, unit_circle_candidate, inequality_candidate, geometry_candidate
+from app.assistance.practice import Candidate, ATTEMPTS, FAMILIES, TIERS, _poly, critical_candidate, system_candidate, integral_candidate, finite_candidate, number_candidate, stats_candidate, sequence_candidate, limit_candidate, tangent_candidate, area_candidate, series_candidate, surface_candidate, unit_circle_candidate, inequality_candidate, geometry_candidate, matrix_candidate
 
 # Pin the entire reviewed manifest, not just user-asserted license fields.
-REVISION = "5cde6c5665b98f86bd54ed8ae4373f9d894c05f3cf9c41d22b098019bae152b9"
-MAX_CORPUS_BYTES = 24 * 1024
-MAX_SECTIONS = 23
+REVISION = "f8d9db52561dd80b16a3bac815d093a9977f7749845fb394354b0850d3116da4"
+MAX_CORPUS_BYTES = 25 * 1024
+MAX_SECTIONS = 24
 FIELDS = frozenset(('id','title','author','edition','section','source_url','rights_url','rights','reviewed','excerpt','rule','concept','family','tiers','recipe','content_sha256'))
 # One exact additional historical primary scan and independent open catalogue
 # entry; no broad non-Gutenberg domain allowance or runtime fetching.
@@ -29,7 +29,9 @@ EXTERNAL_SOURCE = ('yule-1911-descriptive-statistics', 'https://books.google.com
                    'https://ndl.iitkgp.ac.in/ch_document/internet_archive/ia_books/anintroductiont01yulegoog')
 VECTOR_SOURCE = ('wilson-1901-vector-products', 'https://archive.org/download/cu31924001246341/cu31924001246341.pdf',
                  'https://commons.wikimedia.org/wiki/File:Vector_analysis;_a_text-book_for_the_use_of_students_of_mathematics_and_physics,_founded_upon_the_lectures_of_J._Willard_Gibbs_.._(IA_cu31924001246341).pdf')
+MATRIX_SOURCE = ('cayley-1858-matrix-determinants', 'https://upload.wikimedia.org/wikipedia/commons/1/1a/A_Memoir_on_the_Theory_of_Matrices_%28IA_jstor-108649%29.pdf', 'https://www.jstor.org/stable/108649')
 RECIPES = {
+    'exact_two_by_two_matrices': ('matrix-basics', ('Easy','Standard','Challenge'), 'For A=[[a,b],[c,d]], det=A determinant ad-bc; invert only when nonzero; real eigenvalues solve t^2-(a+d)t+det=0 with multiplicity and rank checks'),
     'exact_vector_geometry': ('vector-geometry', ('Easy','Standard','Challenge'), 'Use exact scalar and oriented vector products; substitute the parametric line into the plane and prove its unique, absent or contained intersection'),
     'linear_real_inequalities': ('linear-inequalities', ('Easy','Standard','Challenge'), "Subtract matching terms, reverse the order when dividing by a negative, then intersect the solution intervals"),
     'exact_unit_circle': ('unit-circle', ('Easy','Standard','Challenge'), "Reduce real angles by full turns; exact sine, cosine and tangent use circular coordinates and quadrant signs"),
@@ -97,7 +99,7 @@ def _validate_manifest_data(data, max_sections):
             raise ValueError('Unbounded practice corpus field.')
         if row['id'] in sections or row['family'] not in FAMILIES or not isinstance(row['tiers'], list) or not row['tiers'] or any(t not in TIERS for t in row['tiers']):
             raise ValueError('Invalid practice corpus mapping.')
-        source_ok=(row['id'],row['source_url'],row['rights_url'])in (EXTERNAL_SOURCE,VECTOR_SOURCE) or (row['source_url'].startswith('https://www.gutenberg.org/files/') and row['rights_url'].startswith('https://www.gutenberg.org/ebooks/'))
+        source_ok=(row['id'],row['source_url'],row['rights_url'])in (EXTERNAL_SOURCE,VECTOR_SOURCE,MATRIX_SOURCE) or (row['source_url'].startswith('https://www.gutenberg.org/files/') and row['rights_url'].startswith('https://www.gutenberg.org/ebooks/'))
         if not source_ok or row['rights'] != 'Public domain in the USA; original historical edition':
             raise ValueError('Unreviewed practice corpus rights.')
         author_words[row['author']] = author_words.get(row['author'], 0) + len(row['excerpt'].split())
@@ -194,6 +196,8 @@ def _candidate_for_recipe(section, tier, seed, index, revision, attempt):
         return Candidate('solve',(_poly((c,a))+'='+_poly((d,b)),))
     if section.recipe in ('finite_counting','finite_probability'):
         return finite_candidate(r,tier,index,section.family,source=True)
+    if section.recipe == 'exact_two_by_two_matrices':
+        return matrix_candidate(r,tier,index,source=True)
     if section.recipe == 'exact_vector_geometry':
         return geometry_candidate(r,tier,index,source=True)
     if section.recipe == 'linear_real_inequalities':

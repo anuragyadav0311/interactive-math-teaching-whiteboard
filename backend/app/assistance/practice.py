@@ -21,6 +21,7 @@ from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheo
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
+from app.assistance.matrix_basics import MatrixTask,parse_matrix_task,matrix_tier_suitable
 from app.assistance.vector_geometry import GeometryTask,parse_geometry,geometry_tier_suitable,geometry_signature
 from app.assistance.linear_inequalities import FLIP as INEQUALITY_FLIP, InequalityTask,parse_inequality,inequality_tier_suitable
 from app.assistance.unit_circle import ACUTE,FUNCTIONS,SPECIAL,UnitCircleTask,parse_unit_circle,targets,unit_circle_tier_suitable
@@ -30,7 +31,7 @@ from app.assistance.polynomial_area import AreaTask,parse_area,area_tier_suitabl
 from app.assistance.tangent_lines import TangentTask,parse_tangent,tangent_tier_suitable
 from app.assistance.finite_limits import LimitTask,parse_limit,limit_tier_suitable
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities','vector-geometry')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities','vector-geometry','matrix-basics')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -58,6 +59,7 @@ class Candidate:
     unit_circle: UnitCircleTask|None=None
     inequality: InequalityTask|None=None
     geometry: GeometryTask|None=None
+    matrix_task: MatrixTask|None=None
 
 
 def _n(value):
@@ -85,6 +87,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='matrix-basics':return matrix_candidate(r,tier,index)
     if family=='vector-geometry':return geometry_candidate(r,tier,index)
     if family=='linear-inequalities':return inequality_candidate(r,tier,index)
     if family=='unit-circle':return unit_circle_candidate(r,tier,index,revision,attempt,f'unit-circle:{seed}')
@@ -275,6 +278,36 @@ def number_candidate(r,tier,index,*,source=False):
         else:m=r.randint(2,97);base=r.randint(-9999,9999);exponent=r.randint(2,10**9)
         raw={'kind':'modular_power','base':base,'exponent':exponent,'modulus':m}
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
+
+
+def matrix_candidate(r,tier,index,*,source=False):
+    limit=12 if source else 8
+    small=lambda:r.randint(-limit,limit)
+    nz=lambda:r.choice(tuple(i for i in range(-limit,limit+1) if i))
+    half=lambda:F(2*small()+1,2)
+    if tier=='Easy':
+        kind='determinant';a,b,c,d=(small() for _ in range(4))
+        if index in (0,5):a=0
+        if index in (3,7):c,d=-a,-b
+    elif tier=='Standard':
+        kind='inverse';a,b=half(),nz()
+        if index in (2,7):
+            k=r.choice((-2,-1,1,2));c,d=k*a,k*b
+        else:
+            c=0;d=nz()
+    else:
+        kind='eigen';u=half()
+        if index in (1,6):
+            a=d=u;b=nz();c=-b
+        elif index in (2,7):
+            a=d=u;b=nz();c=0
+        elif index in (3,8):
+            a=d=u;b=c=0
+        else:
+            v=u+nz();p=r.choice((-2,-1,1,2));q=r.choice((-3,-2,1,2));h=1+p*q
+            a=h*u-p*q*v;b=p*(v-u);c=q*h*(u-v);d=h*v-p*q*u
+    task=parse_matrix_task({'kind':kind,'matrix':[list(map(str,(a,b))),list(map(str,(c,d)))]})
+    return Candidate('matrix_basics',(),mode='matrix_task',matrix_task=task)
 
 
 def geometry_candidate(r,tier,index,*,source=False):
@@ -589,6 +622,14 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='matrix_basics':
+        if item.matrix_task is None or item.mode!='matrix_task' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle,item.inequality,item.geometry)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
+        t=parse_matrix_task(item.matrix_task.wire())
+        m=t.matrix
+        if t.kind in ('determinant','eigen'):
+            m=min(m,tuple(zip(*m,strict=True)))
+        return (('matrix_basics',t.kind,m),)
+    if item.matrix_task is not None:raise FamilyError('unsupported_family')
     if item.operation=='vector_geometry':
         if item.geometry is None or item.mode!='geometry' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle,item.inequality)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
         return (('vector_geometry',item.geometry.kind,geometry_signature(item.geometry)),)
@@ -695,6 +736,10 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='matrix-basics':
+            if item.operation!='matrix_basics' or item.mode!='matrix_task' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle,item.inequality,item.geometry)) or not isinstance(item.matrix_task,MatrixTask):return False
+            return matrix_tier_suitable(item.matrix_task,tier)
+        if item.matrix_task is not None:return False
         if family=='vector-geometry':
             if item.operation!='vector_geometry' or item.mode!='geometry' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle,item.inequality)) or not isinstance(item.geometry,GeometryTask):return False
             return geometry_tier_suitable(item.geometry,tier)
@@ -815,6 +860,10 @@ def eligible(item,family,tier):
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='matrix_basics' and item.matrix_task:
+        t=item.matrix_task;display='['+'; '.join(', '.join(map(str,row)) for row in t.matrix)+']'
+        ask={'determinant':'Find the exact determinant.', 'inverse':'Find the exact inverse, or show that A is singular.', 'eigen':'Find all real eigenvalues and their multiplicities and eigenspace dimensions, or show that no real eigenvalues exist.'}
+        return 'A = '+display+'. '+ask[t.kind]
     if item.operation=='vector_geometry' and item.geometry:
         t=item.geometry;named=['('+', '.join(map(str,v))+')' for v in t.vectors]
         if t.kind=='dot':return f'Given a = {named[0]} and b = {named[1]}, find the dot product a dot b.'

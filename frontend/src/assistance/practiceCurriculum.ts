@@ -379,8 +379,28 @@ export const curriculumTopics=[
         "skill": "Classify a line and plane and find the exact point and parameter when they intersect once"
       }
     }
+  },
+  {
+    "id": "two-by-two-matrix-skills",
+    "branch": "linear-algebra",
+    "title": "2×2 matrices: determinants, inverses and eigenvalues",
+    "family": "matrix-basics",
+    "tiers": {
+      "Easy": {
+        "section_id": "cayley-1858-matrix-determinants",
+        "skill": "Evaluate the exact determinant of a two-by-two integer matrix"
+      },
+      "Standard": {
+        "section_id": "cayley-1858-matrix-determinants",
+        "skill": "Find the inverse of a rational matrix or prove it is singular"
+      },
+      "Challenge": {
+        "section_id": "cayley-1858-matrix-determinants",
+        "skill": "Find rational real eigenvalues and eigenspace dimensions or prove no real eigenvalues exist"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="fe0340a45925448c0debc40567077cbc48549f15bcfc0857102112117aa6a4bd"
+export const curriculumRevision="f3a82dde1ce13a80a3350d0728c98a853d4ad2c776662755b68db540641d5438"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

@@ -380,6 +380,26 @@
           "skill": "Classify a line and plane and find the exact point and parameter when they intersect once"
         }
       }
+    },
+    {
+      "id": "two-by-two-matrix-skills",
+      "branch": "linear-algebra",
+      "title": "2×2 matrices: determinants, inverses and eigenvalues",
+      "family": "matrix-basics",
+      "tiers": {
+        "Easy": {
+          "section_id": "cayley-1858-matrix-determinants",
+          "skill": "Evaluate the exact determinant of a two-by-two integer matrix"
+        },
+        "Standard": {
+          "section_id": "cayley-1858-matrix-determinants",
+          "skill": "Find the inverse of a rational matrix or prove it is singular"
+        },
+        "Challenge": {
+          "section_id": "cayley-1858-matrix-determinants",
+          "skill": "Find rational real eigenvalues and eigenspace dimensions or prove no real eigenvalues exist"
+        }
+      }
     }
   ]
 }

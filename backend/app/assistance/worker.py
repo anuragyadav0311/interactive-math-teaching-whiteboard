@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_matrix_task":
+            if set(payload)!={"action","matrix_task"}:return 2
+            from app.assistance.matrix_basics import parse_matrix_task,solve_matrix_task,MatrixTaskError
+            try:
+                result={"status":"checked","checked":solve_matrix_task(parse_matrix_task(payload["matrix_task"]))}
+            except MatrixTaskError:
+                result={"status":"unsupported","reason":"unsupported_matrix_basics"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         if type(payload) is dict and payload.get("action")=="check_geometry":
             if set(payload)!={"action","geometry"}:return 2
             from app.assistance.vector_geometry import parse_geometry,solve_geometry,GeometryError

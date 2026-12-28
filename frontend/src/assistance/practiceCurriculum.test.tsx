@@ -9,7 +9,7 @@ import {mathBranches} from './mathTopicLibrary.ts'
 
 describe('teacher-first topic index selection',()=>{
   it('maps all active branch, topic and difficulty combinations to reviewed source recipes',()=>{
-    expect(curriculumTopics).toHaveLength(19)
+    expect(curriculumTopics).toHaveLength(20)
     expect(new Set(curriculumTopics.flatMap(topic=>tiers.map(tier=>topic.family+':'+tier)))).toEqual(new Set(families.flatMap(f=>tiers.map(t=>f+':'+t))))
     for(const topic of curriculumTopics)for(const tier of tiers){
       const source=sectionById(topic.tiers[tier].section_id)
@@ -24,7 +24,7 @@ describe('teacher-first topic index selection',()=>{
   it('filters branch and distinguishes supported and reference-only topics without fake availability',()=>{
     expect(topicsForBranch('algebra').map(t=>[t.id,t.available])).toEqual([['linear-equations',true],['quadratic-equations',true],['finite-sequences',true],['exact-unit-circle',true],['linear-inequality-intervals',true],['algebra-functions',false]])
     expect(topicsForBranch('calculus').filter(t=>t.available).map(t=>t.id)).toEqual(['derivatives','critical-points','polynomial-integrals','limits-and-continuity','tangents-and-normals','area-between-curves','geometric-and-p-series','quadratic-surface-calculus'])
-    expect(topicsForBranch('linear-algebra').filter(t=>t.available).map(t=>t.id)).toEqual(['linear-systems','vector-products-and-planes'])
+    expect(topicsForBranch('linear-algebra').filter(t=>t.available).map(t=>t.id)).toEqual(['linear-systems','vector-products-and-planes','two-by-two-matrix-skills'])
     expect(topicsForBranch('statistics').filter(t=>t.available).map(t=>t.id)).toEqual(['finite-probability','descriptive-statistics'])
     expect(topicsForBranch('proofs').filter(t=>t.available).map(t=>t.id)).toEqual(['finite-counting','elementary-number-theory'])
     for(const branch of Object.keys(mathBranches) as (keyof typeof mathBranches)[])expect(topicsForBranch(branch).some(t=>t.id===firstTopic(branch))).toBe(true)

@@ -17,8 +17,8 @@ from types import MappingProxyType
 from app.assistance.practice import FAMILIES,TIERS
 from app.assistance.practice_corpus import Section,load_sections
 
-REVISION='fe0340a45925448c0debc40567077cbc48549f15bcfc0857102112117aa6a4bd'
-MAX_BYTES=13*1024
+REVISION='f3a82dde1ce13a80a3350d0728c98a853d4ad2c776662755b68db540641d5438'
+MAX_BYTES=14*1024
 BRANCHES=frozenset(('algebra','calculus','linear-algebra','proofs','statistics'))
 
 

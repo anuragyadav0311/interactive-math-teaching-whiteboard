@@ -10,6 +10,7 @@ from app.assistance.polynomial_integrals import solve_integral,verify_integral_r
 from app.assistance.finite_math import solve_finite,verify_finite_result
 from app.assistance.number_theory import solve_number,verify_number_result
 from app.assistance.descriptive_stats import solve_stats,verify_stats_result
+from app.assistance.matrix_basics import solve_matrix_task,verify_matrix_result
 from app.assistance.vector_geometry import solve_geometry,verify_geometry_result
 from app.assistance.linear_inequalities import solve_inequality,verify_inequality_result
 from app.assistance.unit_circle import solve_unit_circle,verify_unit_circle_result
@@ -30,7 +31,7 @@ MANIFEST=ROOT/'backend/app/assistance/practice_sections.json'
 
 def test_manifest_exact_reviewed_revision_and_frontend_projection():
     raw=MANIFEST.read_bytes();data=json.loads(raw);sections=load_sections()
-    assert len(sections)==23 and sha256(raw).hexdigest()==REVISION
+    assert len(sections)==24 and sha256(raw).hexdigest()==REVISION
     # Byte-for-byte generated client public metadata must match server source.
     ts='// Generated from backend/app/assistance/practice_sections.json; verify with backend corpus tests.\nexport const practiceSections='+json.dumps(data['sections'],ensure_ascii=False,indent=2)+' as const\nexport const practiceSectionRevision='+json.dumps(REVISION)+'\nexport type PracticeSection=typeof practiceSections[number]\nexport const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)\n'
     assert (ROOT/'frontend/src/assistance/practiceSections.ts').read_text()==ts
@@ -67,6 +68,10 @@ def test_source_original_deterministic_sets_real_independent_answers(id,tier,see
                 proof=solve_number(item.number)
                 assert verify_number_result(item.number,proof)==proof
                 classes.append(item.number.kind)
+            elif item.matrix_task is not None:
+                proof=solve_matrix_task(item.matrix_task)
+                assert verify_matrix_result(item.matrix_task,proof)['kind']=='matrix_basics_checked'
+                classes.append(proof['result']['kind'])
             elif item.geometry is not None:
                 proof=solve_geometry(item.geometry)
                 assert verify_geometry_result(item.geometry,proof)['kind']=='vector_geometry_checked'

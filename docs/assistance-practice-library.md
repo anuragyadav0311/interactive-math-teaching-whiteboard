@@ -840,3 +840,34 @@ lifecycle paths. Full web 2,295/2,295 (128 files), clean TypeScript and
 scoped lint. Compiled Mac Chrome 21/21 with mobile edit and real separate
 PDFs; 30 curator originals and four exact manifest/projection checks.
 Current reviewed catalogue: 19 families, 57 tier mappings, 23 sections.
+
+## Linear algebra and geometry C2: checked two-by-two matrices
+
+Choose **Linear algebra & geometry → 2×2 matrices: determinants,
+inverses and eigenvalues**. Easy uses integers, including zero
+determinants. Standard uses rational matrices and includes singular cases.
+Challenge covers distinct rational real roots, repeated roots with a one-
+or two-dimensional eigenspace, and matrices with no real eigenvalues.
+Matrices requiring irrational real eigenvalues and larger matrices
+remain explicitly outside this exact topic; no rounded substitute is
+labelled verified.
+
+The reviewed source is [Arthur Cayley's original 1858 memoir, sections
+17–22](https://upload.wikimedia.org/wikipedia/commons/1/1a/A_Memoir_on_the_Theory_of_Matrices_%28IA_jstor-108649%29.pdf)
+and the [Royal Society source record and JSTOR issue's public-domain
+notice](https://www.jstor.org/stable/108649). The solver uses original
+bounded exercises and just eight attributed words, not historical
+questions or images. The two pinned source URLs do not broaden general
+curator intake.
+
+The isolated worker computes diagonal products, adjugates and exact
+quadratic roots. The independent verifier checks the determinant by
+elimination, an inverse by both multiplication orders, and spectrum
+completeness via exact trace/product, determinant and rank. The
+front end independently validates the complete key again before rendering.
+Affected backend: 715/715, with 240 independent SymPy checks and real
+private routes. TypeScript and scoped lint passed; 2,299/2,299 full web tests, and
+compiled Mac Chrome 22/22 including exact edited matrices, refusal of
+irrational real values, responsive inputs and both real PDFs. Curator
+30/30 with four matching pinned files. Current catalogue: 20 families,
+60 tier mappings, 24 historical sections.

@@ -494,6 +494,28 @@
       ],
       "recipe": "exact_vector_geometry",
       "content_sha256": "f6edf90f1b4b520e926278470724f4ebece73e6a9531d9fee48205ac7010e717"
+    },
+    {
+      "id": "cayley-1858-matrix-determinants",
+      "title": "A Memoir on the Theory of Matrices",
+      "author": "Arthur Cayley (1821–1895)",
+      "edition": "Philosophical Transactions of the Royal Society of London, Vol. 148 (1858)",
+      "section": "Sections 17–22, inverse and the second-order characteristic determinant",
+      "source_url": "https://upload.wikimedia.org/wikipedia/commons/1/1a/A_Memoir_on_the_Theory_of_Matrices_%28IA_jstor-108649%29.pdf",
+      "rights_url": "https://www.jstor.org/stable/108649",
+      "rights": "Public domain in the USA; original historical edition",
+      "reviewed": "2026-12-28",
+      "excerpt": "the notion of the inverse or reciprocal matrix",
+      "rule": "For A=[[a,b],[c,d]], det=A determinant ad-bc; invert only when nonzero; real eigenvalues solve t^2-(a+d)t+det=0 with multiplicity and rank checks",
+      "concept": "Exact second-order determinants, inverse or singularity, and real characteristic roots",
+      "family": "matrix-basics",
+      "tiers": [
+        "Easy",
+        "Standard",
+        "Challenge"
+      ],
+      "recipe": "exact_two_by_two_matrices",
+      "content_sha256": "e6415b07a228fac75ca10cccb6672fe2ab67658e503e47fa39feed99eb1147a2"
     }
   ]
 }
