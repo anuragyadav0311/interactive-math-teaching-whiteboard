@@ -320,8 +320,30 @@ export const practiceSections=[
     ],
     "recipe": "finite_point_limits",
     "content_sha256": "9fc3511042addf0ca8fdc67451416e4a590f4ad697950d4e613f4302040f7df7"
+  },
+  {
+    "id": "whitehead-1911-tangent-lines",
+    "title": "An Introduction to Mathematics",
+    "author": "Alfred North Whitehead (1861–1947)",
+    "edition": "Williams & Norgate / Henry Holt, original 1911 edition",
+    "section": "Chapter XV, The Differential Calculus, pp. 183–184",
+    "source_url": "https://www.gutenberg.org/files/41568/41568-pdf.pdf#page=187",
+    "rights_url": "https://www.gutenberg.org/ebooks/41568",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "the slope of the tangent at any point",
+    "rule": "m=f'(a); tangent y-f(a)=m*(x-a); normal y-f(a)=(-1/m)*(x-a) if m!=0 else x=a",
+    "concept": "Derivative as tangent slope; original applications to tangent and perpendicular normal lines",
+    "family": "tangent-lines",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "polynomial_tangent_normal",
+    "content_sha256": "b9eef41720b5de4a9a6b99af9da031bf6989463242ce8cdcf796b7f89dae5391"
   }
 ] as const
-export const practiceSectionRevision="c521c9c7c81138edbdcffe84c99190074aef66056df7fe06f98ad1c41c7a17f7"
+export const practiceSectionRevision="605fe3769de0b9c96fa03dcac833f1c3e439373f866f2657ca56977356531da2"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

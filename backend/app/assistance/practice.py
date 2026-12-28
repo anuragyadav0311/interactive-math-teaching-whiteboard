@@ -21,9 +21,10 @@ from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheo
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
+from app.assistance.tangent_lines import TangentTask,parse_tangent,tangent_tier_suitable
 from app.assistance.finite_limits import LimitTask,parse_limit,limit_tier_suitable
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -44,6 +45,7 @@ class Candidate:
     stats: StatsTask|None=None
     sequence: SequenceTask|None=None
     limit: LimitTask|None=None
+    tangent: TangentTask|None=None
 
 
 def _n(value):
@@ -71,6 +73,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='tangent-lines':return tangent_candidate(r,tier,index)
     if family=='finite-limits':return limit_candidate(r,tier,index)
     if family=='system':return system_candidate(r,tier,index)
     if family=='integral':return integral_candidate(r,tier,index)
@@ -256,6 +259,32 @@ def number_candidate(r,tier,index,*,source=False):
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
 
 
+def tangent_candidate(r,tier,index,*,source=False):
+    # Original constructed polynomials. A separate bounded worker obtains the
+    # point/line and the API independently certifies it before display.
+    point_range=tuple(range(-9,0))+tuple(range(1,10)) if source else tuple(range(-9,10))
+    at=F(r.choice(point_range))
+    nz=lambda:r.choice((-8,-7,-5,-3,-2,2,3,5,7,8))
+    c0=r.randint(-18,18)
+    if tier=='Easy':
+        kind,p='slope',(c0,nz(),nz())
+    else:
+        at=F(2*at+1,2)
+        c2,c3=nz(),nz()
+        if tier=='Standard':
+            kind,p='tangent',(c0,nz(),c2,c3)
+        elif index%3==0:
+            # p=c0+c1*x+c2*x^2 has f'(a)=0. The normal is x=a,
+            # not a negative reciprocal of zero.
+            kind,p='normal',(c0,-2*c2*at,c2)
+        else:
+            c3=r.choice((-4,-2,2,4))
+            m=F(r.choice((-7,-5,-3,3,5,7)),2)
+            kind,p='normal',(c0,m-2*c2*at-3*c3*at**2,c2,c3)
+    return Candidate('tangent_lines',(),mode='tangent',
+                     tangent=parse_tangent({'kind':kind,'at':str(at),'coefficients':list(map(str,p))}))
+
+
 def limit_candidate(r,tier,index,*,source=False):
     """Original exact limits; a separate worker must establish all answers."""
     at=r.choice(tuple(range(-9,0))+tuple(range(1,10))) if source else r.randint(-9,9)
@@ -381,6 +410,11 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='tangent_lines':
+        if item.tangent is None or item.mode!='tangent' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
+        task=parse_tangent(item.tangent.wire())
+        return (('tangent_lines',task.kind,task.at,task.coefficients),)
+    if item.tangent is not None:raise FamilyError('unsupported_family')
     if item.operation=='finite_limit':
         if item.limit is None or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
         task=parse_limit(item.limit.wire())
@@ -446,6 +480,10 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='tangent-lines':
+            if item.operation!='tangent_lines' or item.mode!='tangent' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit)) or not isinstance(item.tangent,TangentTask):return False
+            return tangent_tier_suitable(item.tangent,tier)
+        if item.tangent is not None:return False
         if family=='finite-limits':
             if item.operation!='finite_limit' or item.mode!='limit' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence)) or not isinstance(item.limit,LimitTask):return False
             return limit_tier_suitable(item.limit,tier)
@@ -538,6 +576,12 @@ def eligible(item,family,tier):
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='tangent_lines' and item.tangent:
+        t=item.tangent
+        request={'slope':'find the point and the tangent slope.',
+                 'tangent':'find the tangent line equation.',
+                 'normal':'find the tangent and normal line equations.'}[t.kind]
+        return f'For f(x)={_poly(t.coefficients)} at x={t.at}, '+request
     if item.operation=='finite_limit' and item.limit:
         t=item.limit
         if t.kind=='piecewise':

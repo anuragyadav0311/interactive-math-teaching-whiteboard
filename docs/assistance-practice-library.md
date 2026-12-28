@@ -589,3 +589,44 @@ TypeScript and focused lint clean; six web suites 28/28. Compiled Chrome
 errors, actual three-tier generation, safe mobile editing (376 px
 client/scroll widths, controls ≥44 px), and separate real PDFs. No push or
 deployment from this tranche.
+
+## Calculus A2: tangent and normal lines
+
+In the teacher's private question generator, choose **Calculus → Tangents
+and normals**, then a difficulty and 5 or 10 questions. This local addition
+brings the catalogue to 13 exact families, 39 difficulty mappings and 16
+rights-reviewed sections. The topic does not require a connected model.
+
+| Tier | Original generated practice |
+| --- | --- |
+| Easy | Find the point and tangent slope for a quadratic at an integer |
+| Standard | Find the equation of a cubic tangent at an exact fractional point |
+| Challenge | Find tangent and perpendicular normal lines; explicitly handle a horizontal tangent and vertical normal |
+
+Source: [Whitehead, *An Introduction to Mathematics*, original 1911 edition,
+Chapter XV, pp. 183–184](https://www.gutenberg.org/files/41568/41568-pdf.pdf#page=187),
+with edition and public-domain-USA evidence in the [Gutenberg catalogue](https://www.gutenberg.org/ebooks/41568).
+Only an eight-word passage on tangent slope is retained. Normal-line
+exercises are InkPlot's original application of that concept plus
+perpendicular slopes. No book files or exercises are copied.
+
+The bounded worker applies the power rule and exact rational Horner
+evaluation. The API independently recovers the slope from exact centered
+secants and checks incidence and perpendicularity. The browser recomputes
+every key before display. Teachers can verify structured edits; old answers
+are hidden during edits, and the replacement is not shown without a fresh
+check. The student worksheet contains only the joint question prompt; the
+teacher key includes checked answers, optional steps and provenance.
+
+Accepted input: three or four rational coefficients and a bounded real
+abscissa; grade rules stay in force for edits. No arbitrary formula
+execution, general implicit curves, additional AI model, public deployment
+or changes to existing critical-point, integral, or limits practice.
+The offline curator can prepare review exports but does not activate sources.
+
+Verification on Mac/T7: 508/508 affected backend regressions; 240
+independent SymPy comparisons plus 360 bounded Challenge inputs; forged
+worker refusal; TypeScript and scoped lint clean; 31/31 focused web tests;
+21/21 actual compiled Chrome checks and teacher/student PDF text extraction.
+The offline curator independently checked 30 questions and all four
+review-only manifests/mirrors matched the active bytes. No deployment.

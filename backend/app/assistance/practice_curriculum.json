@@ -240,6 +240,26 @@
           "skill": "Compare one-sided limits and the assigned value across a piecewise junction"
         }
       }
+    },
+    {
+      "id": "tangents-and-normals",
+      "branch": "calculus",
+      "title": "Tangents and normals",
+      "family": "tangent-lines",
+      "tiers": {
+        "Easy": {
+          "section_id": "whitehead-1911-tangent-lines",
+          "skill": "Find the tangent slope and point for a quadratic at an integer"
+        },
+        "Standard": {
+          "section_id": "whitehead-1911-tangent-lines",
+          "skill": "Find a cubic tangent line at a fractional point"
+        },
+        "Challenge": {
+          "section_id": "whitehead-1911-tangent-lines",
+          "skill": "Find tangent and normal lines at a fractional point, including vertical normals"
+        }
+      }
     }
   ]
 }

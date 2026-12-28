@@ -7,7 +7,7 @@ import pytest
 
 from app.assistance.practice import FAMILIES,TIERS,fingerprint,eligible
 from app.assistance.practice_corpus import REVISION as CORPUS_REVISION,corpus_candidate
-from app.assistance.practice_curriculum import REVISION,load_index,select_curriculum,validate_index
+from app.assistance.practice_curriculum import REVISION,MAX_BYTES,load_index,select_curriculum,validate_index
 from test_assistance_s11 import start,action,wait
 from test_assistance_s1 import classroom,call,SCOPE_B
 from test_assistance_s3 import _enable_s3
@@ -18,12 +18,12 @@ MANIFEST=ROOT/'backend/app/assistance/practice_curriculum.json'
 
 def test_exact_pinned_index_complete_and_frontend_mirror():
     raw=MANIFEST.read_bytes();rows=json.loads(raw)['topics'];index=load_index()
-    assert sha256(raw).hexdigest()==REVISION and len(index)==36
+    assert sha256(raw).hexdigest()==REVISION and len(index)==39
     assert {(v.family,v.tier) for v in index.values()}=={(f,t) for f in FAMILIES for t in TIERS}
     assert load_index() is index
     ts='// Generated from backend/app/assistance/practice_curriculum.json; verify in backend corpus tests.\nexport const curriculumTopics='+json.dumps(rows,ensure_ascii=False,indent=2)+' as const\nexport const curriculumRevision='+json.dumps(REVISION)+'\nexport type CurriculumTopic=typeof curriculumTopics[number]\nexport const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)\n'
     assert (ROOT/'frontend/src/assistance/practiceCurriculum.ts').read_text()==ts
-    for bad in (b'',raw+b' ',raw.replace(b'wentworth-1904-linear',b'thompson-1914-power'),b'x'*(8*1024+1)):
+    for bad in (b'',raw+b' ',raw.replace(b'wentworth-1904-linear',b'thompson-1914-power'),b'x'*(MAX_BYTES+1)):
         with pytest.raises(ValueError):validate_index(bad)
     for topic,families,tier in (('calculus-series',['derivative'],'Easy'),('linear-equations',['quadratic'],'Easy'),('derivatives',['derivative','linear'],'Standard'),('linear-equations',['linear'],'Impossible'),('__proto__',['linear'],'Easy')):
         with pytest.raises(ValueError):select_curriculum(topic,families,tier)

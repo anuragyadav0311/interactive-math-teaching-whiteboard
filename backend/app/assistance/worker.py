@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_tangent":
+            if set(payload)!={"action","tangent"}:return 2
+            from app.assistance.tangent_lines import parse_tangent,solve_tangent,TangentError
+            try:
+                result={"status":"checked","checked":solve_tangent(parse_tangent(payload["tangent"]))}
+            except TangentError:
+                result={"status":"unsupported","reason":"unsupported_tangent_line"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         if type(payload) is dict and payload.get("action")=="check_limit":
             if set(payload)!={"action","limit"}:return 2
             from app.assistance.finite_limits import parse_limit,solve_limit,LimitError

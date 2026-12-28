@@ -239,8 +239,28 @@ export const curriculumTopics=[
         "skill": "Compare one-sided limits and the assigned value across a piecewise junction"
       }
     }
+  },
+  {
+    "id": "tangents-and-normals",
+    "branch": "calculus",
+    "title": "Tangents and normals",
+    "family": "tangent-lines",
+    "tiers": {
+      "Easy": {
+        "section_id": "whitehead-1911-tangent-lines",
+        "skill": "Find the tangent slope and point for a quadratic at an integer"
+      },
+      "Standard": {
+        "section_id": "whitehead-1911-tangent-lines",
+        "skill": "Find a cubic tangent line at a fractional point"
+      },
+      "Challenge": {
+        "section_id": "whitehead-1911-tangent-lines",
+        "skill": "Find tangent and normal lines at a fractional point, including vertical normals"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="cea34143f20630b45a7b7dbc4ea52e44e00325eb98cb0d43556d5d2a66b315e5"
+export const curriculumRevision="88cb0c258596717d4139e9e13c7852e342bf5cd1457bb924c367ecafbe58a9ea"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)
