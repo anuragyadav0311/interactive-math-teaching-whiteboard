@@ -3453,9 +3453,1731 @@
       "tier": "Challenge",
       "topic": "collect-terms",
       "verification": "Exact normalized polynomial equality with reviewed combined terms."
+    },
+    {
+      "answer": [
+        "Antiderivative: x*(a^2-x^2)^(1/2)/2+a^2*asin(x/a)/2 + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "9ec57c39d02742e0e964812594b6f4c04ec1605be3e8e0ab1633b243530d9016",
+      "id": "thompson-1914-xix-1",
+      "locator": "Exercises XIX, no. 1, printed p. 231",
+      "match_expressions": [
+        "(a^2-x^2)^(1/2)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "(a^2-x^2)^(1/2)",
+        "Assume a > 0.",
+        "Use the real interval -a < x < a."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^2/2*(log(x)-1/2) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "ba4cedfd1b0b111e9e844e6e4dd00aa2629697b5929f5a0110cdef1a2a90f11f",
+      "id": "thompson-1914-xix-2",
+      "locator": "Exercises XIX, no. 2, printed p. 231",
+      "match_expressions": [
+        "x*log(x)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "x*log(x)",
+        "Assume x > 0."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: x^(a+1)/(a+1)*(log(x)-1/(a+1)) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "c0527327ff15a3f9444ab2d3f1b28d735b09d56043d1928357fd7d817cde875e",
+      "id": "thompson-1914-xix-3",
+      "locator": "Exercises XIX, no. 3, printed p. 231",
+      "match_expressions": [
+        "x^a*log(x)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "x^a*log(x)",
+        "Assume x > 0.",
+        "Assume a is real and a is not -1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: sin(exp(x)) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "88de336765207630c3dd78bb2667bc1cfc9b1c48f05bba87955ec24ad01dd4be",
+      "id": "thompson-1914-xix-4",
+      "locator": "Exercises XIX, no. 4, printed p. 231",
+      "match_expressions": [
+        "exp(x)*cos(exp(x))"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "exp(x)*cos(exp(x))"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: sin(log(x)) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "905ee2b614dd13a232602d5ead783287b50183741c2188a0896a92336edddf62",
+      "id": "thompson-1914-xix-5",
+      "locator": "Exercises XIX, no. 5, printed p. 231",
+      "match_expressions": [
+        "cos(log(x))/x"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "cos(log(x))/x",
+        "Assume x > 0."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Antiderivative: exp(x)*(x^2-2*x+2) + C"
+      ],
+      "branch": "calculus",
+      "fingerprint": "28108aef5f8b23ea89d46d6582f3401d7f836cab4394689396c8f19a3281af95",
+      "id": "thompson-1914-xix-6",
+      "locator": "Exercises XIX, no. 6, printed p. 231",
+      "match_expressions": [
+        "x^2*exp(x)"
+      ],
+      "question": [
+        "Find an indefinite integral with respect to x.",
+        "x^2*exp(x)"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "integration-methods",
+      "verification": "Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    },
+    {
+      "answer": [
+        "Local maximum at x = -2",
+        "Local minimum at x = 0"
+      ],
+      "branch": "calculus",
+      "fingerprint": "9b6fb6ed41125bd571ca67658952d45aa46843d8cb5cbfca02aabd43e2b2fade",
+      "id": "thompson-1914-ix-1",
+      "locator": "Exercises IX, no. 1, printed pp. 107\u2013108",
+      "match_expressions": [
+        "x^2/(x+1)"
+      ],
+      "question": [
+        "Find and classify all stationary points.",
+        "x^2/(x+1)",
+        "Exclude x = -1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "stationary-points",
+      "verification": "Complete real stationary roots and exact nonzero second-derivative classification."
+    },
+    {
+      "answer": [
+        "Local maximum at x = -1",
+        "Local minimum at x = 1"
+      ],
+      "branch": "calculus",
+      "fingerprint": "1f5bd9d035cdf51ecf46b21ca310da3b3732d3577eec05995517604f2b1f3657",
+      "id": "thompson-1914-ix-6",
+      "locator": "Exercises IX, no. 6, printed pp. 107\u2013108",
+      "match_expressions": [
+        "x^5-5*x"
+      ],
+      "question": [
+        "Find and classify all stationary points.",
+        "x^5-5*x"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "stationary-points",
+      "verification": "Complete real stationary roots and exact nonzero second-derivative classification."
+    },
+    {
+      "answer": [
+        "Area: 2",
+        "Mean ordinate: 2/pi"
+      ],
+      "branch": "calculus",
+      "fingerprint": "99b11bb24f86232b1d2a1b40ef350f36d2205ecc11e9e03e172e388cfe9805be",
+      "id": "thompson-1914-xviii-3",
+      "locator": "Exercises XVIII, no. 3, printed pp. 221\u2013222",
+      "match_expressions": [
+        "sin(x)",
+        "0",
+        "pi"
+      ],
+      "question": [
+        "Find the area under the curve and its mean ordinate from 0 to pi.",
+        "sin(x)"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Easy",
+      "topic": "area-mean",
+      "verification": "Exact definite integral and separately differentiated primitive with one-sided endpoint evaluation; mean value when requested."
+    },
+    {
+      "answer": [
+        "Area: pi/2",
+        "Mean ordinate: 1/2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "0cd19d7a3e74375e7009b22804bac7c2fdab0749ac459d1914810d318a8c8fbb",
+      "id": "thompson-1914-xviii-4",
+      "locator": "Exercises XVIII, no. 4, printed pp. 221\u2013222",
+      "match_expressions": [
+        "sin(x)^2",
+        "0",
+        "pi"
+      ],
+      "question": [
+        "Find the area under the curve and its mean ordinate from 0 to pi.",
+        "sin(x)^2",
+        "Use one positive arch."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "area-mean",
+      "verification": "Exact definite integral and separately differentiated primitive with one-sided endpoint evaluation; mean value when requested."
+    },
+    {
+      "answer": [
+        "Area: 4/7",
+        "Area beneath lower branch: 1/21"
+      ],
+      "branch": "calculus",
+      "fingerprint": "08ef57df98d949481272f3fb2bd7c8b4e9f61f3953ca5404a47c056dec41fd24",
+      "id": "thompson-1914-xviii-5",
+      "locator": "Exercises XVIII, no. 5, printed pp. 221\u2013222",
+      "match_expressions": [
+        "x^2+x^(5/2)",
+        "x^2-x^(5/2)",
+        "0",
+        "1"
+      ],
+      "question": [
+        "Find the area between the two curves from 0 to 1.",
+        "x^2+x^(5/2)",
+        "x^2-x^(5/2)",
+        "Also find the area of the positive portion of the lower branch above the horizontal axis, from 0 to 1."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "area-mean",
+      "verification": "Exact definite integral and separately differentiated primitive with one-sided endpoint evaluation; mean value when requested."
+    },
+    {
+      "answer": [
+        "Area: 5/4"
+      ],
+      "branch": "calculus",
+      "fingerprint": "dc7aa6457fd47871515fc31cb63c8564ba5076db699e1cce071146036b17bba5",
+      "id": "thompson-1914-xviii-7",
+      "locator": "Exercises XVIII, no. 7, printed pp. 221\u2013222",
+      "match_expressions": [
+        "x^3-log(x)",
+        "0",
+        "1"
+      ],
+      "question": [
+        "Find the area under the curve (an improper integral) from 0 to 1.",
+        "x^3-log(x)",
+        "The lower endpoint is improper; take the limit from the right."
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Challenge",
+      "topic": "improper-integrals",
+      "verification": "Exact definite integral and separately differentiated primitive with one-sided endpoint evaluation; mean value when requested."
+    },
+    {
+      "answer": [
+        "Volume: 76*pi/3"
+      ],
+      "branch": "calculus",
+      "fingerprint": "2f7c208a729f3bf6c282dbab985c2b81ceae843937d144ee6ab419a7cad349e4",
+      "id": "thompson-1914-xviii-8",
+      "locator": "Exercises XVIII, no. 8, printed pp. 221\u2013222",
+      "match_expressions": [
+        "(1+x^2)^(1/2)",
+        "0",
+        "4"
+      ],
+      "question": [
+        "Find the volume formed about the x-axis from 0 to 4.",
+        "(1+x^2)^(1/2)"
+      ],
+      "review_note": "",
+      "source_id": "thompson-1914",
+      "tier": "Standard",
+      "topic": "volume-revolution",
+      "verification": "Exact definite integral and separately differentiated primitive with one-sided endpoint evaluation; mean value when requested."
+    },
+    {
+      "answer": [
+        "Limit: n*(n+1)/2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "d6248e147b502623aef453e1d4679501c7bfc8a054cc0e1f5026aff6d42e5b87",
+      "id": "hardy-1921-lviii-1",
+      "locator": "Examples LVIII, no. 1, printed p. 329",
+      "match_expressions": [
+        "(x-(n+1)*x^(n+1)+n*x^(n+2))/(1-x)^2",
+        "1"
+      ],
+      "question": [
+        "Evaluate the limit as x approaches 1.",
+        "(x-(n+1)*x^(n+1)+n*x^(n+2))/(1-x)^2",
+        "Assume n is a positive integer."
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Challenge",
+      "topic": "finite-limits",
+      "verification": "Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    },
+    {
+      "answer": [
+        "Limit: 2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "b2fccc34f9eb1dc0b6e1592d06fb204521536455491e06538c0eaec155e3b322",
+      "id": "hardy-1921-lviii-2a",
+      "locator": "Examples LVIII, no. 2 first, printed p. 329",
+      "match_expressions": [
+        "(tan(x)-x)/(x-sin(x))",
+        "0"
+      ],
+      "question": [
+        "Evaluate the limit as x approaches 0.",
+        "(tan(x)-x)/(x-sin(x))"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Standard",
+      "topic": "finite-limits",
+      "verification": "Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    },
+    {
+      "answer": [
+        "Limit: a^2/2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "c46f52b37f3335214c1494cde8aa0d0809b5fc74c237f033c4bd80ea251be29d",
+      "id": "hardy-1921-lviii-3",
+      "locator": "Examples LVIII, no. 3, printed p. 329",
+      "match_expressions": [
+        "x*((x^2+a^2)^(1/2)-x)",
+        "infinity"
+      ],
+      "question": [
+        "Evaluate the limit as x approaches infinity.",
+        "x*((x^2+a^2)^(1/2)-x)"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Standard",
+      "topic": "infinite-limits",
+      "verification": "Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    },
+    {
+      "answer": [
+        "Limit: 7/360"
+      ],
+      "branch": "calculus",
+      "fingerprint": "14ad2dc0a4cfdd0e6827154c98abb3ce934abada656c3e0ca8a24841b7bab15b",
+      "id": "hardy-1921-lviii-5a",
+      "locator": "Examples LVIII, no. 5 first, printed p. 329",
+      "match_expressions": [
+        "(csc(x)-1/x-x/6)/x^3",
+        "0"
+      ],
+      "question": [
+        "Evaluate the limit as x approaches 0.",
+        "(csc(x)-1/x-x/6)/x^3"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Challenge",
+      "topic": "finite-limits",
+      "verification": "Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    },
+    {
+      "answer": [
+        "Limit: -1/45"
+      ],
+      "branch": "calculus",
+      "fingerprint": "70e1d30cec17eaea407bd523c1e84a073dc6de141e590c86532a5ca9c0f3de94",
+      "id": "hardy-1921-lviii-5b",
+      "locator": "Examples LVIII, no. 5 second, printed p. 329",
+      "match_expressions": [
+        "(cot(x)-1/x+x/3)/x^3",
+        "0"
+      ],
+      "question": [
+        "Evaluate the limit as x approaches 0.",
+        "(cot(x)-1/x+x/3)/x^3"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Challenge",
+      "topic": "finite-limits",
+      "verification": "Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    },
+    {
+      "answer": [
+        "Limit: 1/18"
+      ],
+      "branch": "calculus",
+      "fingerprint": "85948371ae516d31fdeed93c51407701d6d59440554defd7812bda707765195c",
+      "id": "hardy-1921-lviii-6a",
+      "locator": "Examples LVIII, no. 6 first, printed p. 329",
+      "match_expressions": [
+        "(sin(x)*asin(x)-x^2)/x^6",
+        "0"
+      ],
+      "question": [
+        "Evaluate the limit as x approaches 0.",
+        "(sin(x)*asin(x)-x^2)/x^6"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Challenge",
+      "topic": "finite-limits",
+      "verification": "Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    },
+    {
+      "answer": [
+        "Limit: 2/9"
+      ],
+      "branch": "calculus",
+      "fingerprint": "f914b2d0d92c8f00e3383bd0c34198ec0c5ebfa0b565a31f9f3d8715498e3cbb",
+      "id": "hardy-1921-lviii-6b",
+      "locator": "Examples LVIII, no. 6 second, printed p. 329",
+      "match_expressions": [
+        "(tan(x)*atan(x)-x^2)/x^6",
+        "0"
+      ],
+      "question": [
+        "Evaluate the limit as x approaches 0.",
+        "(tan(x)*atan(x)-x^2)/x^6"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Challenge",
+      "topic": "finite-limits",
+      "verification": "Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    },
+    {
+      "answer": [
+        "Limit: a/2"
+      ],
+      "branch": "calculus",
+      "fingerprint": "34c6c77812ca9d7fed7bdd8da8d26188b7d000b46c6448339cd3cc99babc0445",
+      "id": "hardy-1921-v-misc-5",
+      "locator": "Ch. V Miscellaneous Examples, no. 5, printed p. 234",
+      "match_expressions": [
+        "x^(1/2)*((x+a)^(1/2)-x^(1/2))",
+        "infinity"
+      ],
+      "question": [
+        "Evaluate the limit as x approaches infinity.",
+        "x^(1/2)*((x+a)^(1/2)-x^(1/2))"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Standard",
+      "topic": "infinite-limits",
+      "verification": "Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    },
+    {
+      "answer": [
+        "Limit: 0"
+      ],
+      "branch": "calculus",
+      "fingerprint": "6276c9af5938475afd702a43d3116d7ac680c72b421c96fae65c9c67b7a847b3",
+      "id": "hardy-1921-v-misc-8",
+      "locator": "Ch. V Miscellaneous Examples, no. 8, printed p. 234",
+      "match_expressions": [
+        "x*((x^2+(x^4+1)^(1/2))^(1/2)-x*2^(1/2))",
+        "infinity"
+      ],
+      "question": [
+        "Evaluate the limit as x approaches infinity.",
+        "x*((x^2+(x^4+1)^(1/2))^(1/2)-x*2^(1/2))"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Challenge",
+      "topic": "infinite-limits",
+      "verification": "Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    },
+    {
+      "answer": [
+        "Limit: 0"
+      ],
+      "branch": "calculus",
+      "fingerprint": "1c56c4b41e76d80f18f76af1b2a6953fc499ce612f8f747940e9b89659be9881",
+      "id": "hardy-1921-v-misc-9",
+      "locator": "Ch. V Miscellaneous Examples, no. 9, printed p. 234",
+      "match_expressions": [
+        "sec(x)-tan(x)",
+        "pi/2"
+      ],
+      "question": [
+        "Evaluate the limit as x approaches pi/2.",
+        "sec(x)-tan(x)"
+      ],
+      "review_note": "",
+      "source_id": "hardy-1921",
+      "tier": "Easy",
+      "topic": "finite-limits",
+      "verification": "Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    },
+    {
+      "answer": [
+        "Verified result: 10*cos(pi/9)"
+      ],
+      "branch": "algebra",
+      "fingerprint": "6f46311750a3bc9a767adf061758d91c472c0693bf660625c7e444cba6ba146c",
+      "id": "slaught-lennes-1919-app-ii-1-20",
+      "locator": "Appendix II, Exercise 1, 20 degrees, printed p. 190",
+      "match_expressions": [
+        "A segment is 10 inches long and makes an angle of 20 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "question": [
+        "A segment is 10 inches long and makes an angle of 20 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Standard",
+      "topic": "projection-trig",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 5*3^(1/2)"
+      ],
+      "branch": "algebra",
+      "fingerprint": "8c3213c5d1ab2322b4b64a4003d28031e2fe4f158f330d624068116cca48caca",
+      "id": "slaught-lennes-1919-app-ii-1-30",
+      "locator": "Appendix II, Exercise 1, 30 degrees, printed p. 190",
+      "match_expressions": [
+        "A segment is 10 inches long and makes an angle of 30 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "question": [
+        "A segment is 10 inches long and makes an angle of 30 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Easy",
+      "topic": "projection-trig",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 5*2^(1/2)"
+      ],
+      "branch": "algebra",
+      "fingerprint": "da1c2ed2851dd7bfcb58069844a16e659cb64aa9f5d6aa160de6f389320d1feb",
+      "id": "slaught-lennes-1919-app-ii-1-45",
+      "locator": "Appendix II, Exercise 1, 45 degrees, printed p. 190",
+      "match_expressions": [
+        "A segment is 10 inches long and makes an angle of 45 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "question": [
+        "A segment is 10 inches long and makes an angle of 45 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Easy",
+      "topic": "projection-trig",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 5"
+      ],
+      "branch": "algebra",
+      "fingerprint": "a7bea0bd32ec323d3d24ed4b8d22d00018782132e62fb6ff938ccafb37004155",
+      "id": "slaught-lennes-1919-app-ii-1-60",
+      "locator": "Appendix II, Exercise 1, 60 degrees, printed p. 190",
+      "match_expressions": [
+        "A segment is 10 inches long and makes an angle of 60 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "question": [
+        "A segment is 10 inches long and makes an angle of 60 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Easy",
+      "topic": "projection-trig",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 0"
+      ],
+      "branch": "algebra",
+      "fingerprint": "16962da97fe871d980cfb69dad5d8ea7c197d6d5e4dbd3c77281d1b786b3e5c8",
+      "id": "slaught-lennes-1919-app-ii-1-90",
+      "locator": "Appendix II, Exercise 1, 90 degrees, printed p. 190",
+      "match_expressions": [
+        "A segment is 10 inches long and makes an angle of 90 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "question": [
+        "A segment is 10 inches long and makes an angle of 90 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Easy",
+      "topic": "projection-trig",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 10"
+      ],
+      "branch": "algebra",
+      "fingerprint": "2689c03b9a7d400470c00e55bf348b667503dc0f00f0b835991aac1af78b5514",
+      "id": "slaught-lennes-1919-app-ii-1-0",
+      "locator": "Appendix II, Exercise 1, 0 degrees, printed p. 190",
+      "match_expressions": [
+        "A segment is 10 inches long and makes an angle of 0 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "question": [
+        "A segment is 10 inches long and makes an angle of 0 degrees with a plane. Find its projected length on that plane in inches."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Easy",
+      "topic": "projection-trig",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 368"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "379547abbb06718755dfa33d1d544875a37b999eab9381d3c9976522a5684017",
+      "id": "slaught-lennes-1919-supp-1-1",
+      "locator": "Supplementary computation 1(1), printed p. 160",
+      "match_expressions": [
+        "Find the volume of a rectangular solid with edge lengths 6, 8, 23/3."
+      ],
+      "question": [
+        "Find the volume of a rectangular solid with edge lengths 6, 8, 23/3."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Easy",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 189/80"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "518040db3e6f2dcbc8dcb6714335296bcba718b0868a93972731ff0ab5ddbfa9",
+      "id": "slaught-lennes-1919-supp-1-2",
+      "locator": "Supplementary computation 1(2), printed p. 160",
+      "match_expressions": [
+        "Find the volume of a rectangular solid with edge lengths 7/8, 9/10, 3."
+      ],
+      "question": [
+        "Find the volume of a rectangular solid with edge lengths 7/8, 9/10, 3."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Standard",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 12*2^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "7762d73a5ba4a0a1abc998302e1c70c21b52a4e2fa986643e0674bbb8cce7aa5",
+      "id": "slaught-lennes-1919-supp-1-3",
+      "locator": "Supplementary computation 1(3), printed p. 160",
+      "match_expressions": [
+        "Find the volume of a rectangular solid with edge lengths 3^(1/2), 6^(1/2), 4."
+      ],
+      "question": [
+        "Find the volume of a rectangular solid with edge lengths 3^(1/2), 6^(1/2), 4."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Standard",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 45*3^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "261fceca518848d0045c0fc0c83b886c47164ec62550ea46c84497c6170950a9",
+      "id": "slaught-lennes-1919-supp-1-4",
+      "locator": "Supplementary computation 1(4), printed p. 160",
+      "match_expressions": [
+        "Find the volume of a rectangular solid with edge lengths 3*5^(1/2), 15^(1/2), 3."
+      ],
+      "question": [
+        "Find the volume of a rectangular solid with edge lengths 3*5^(1/2), 15^(1/2), 3."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Standard",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 192"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "0fcb1be6a43ee6cf6c7d2b0ad45c0b7441cdee398510e19f6543741105b25b20",
+      "id": "slaught-lennes-1919-supp-2-1",
+      "locator": "Supplementary computation 2(1), printed p. 160",
+      "match_expressions": [
+        "Find the volume of a prism or cylinder of base area 12 and altitude 16."
+      ],
+      "question": [
+        "Find the volume of a prism or cylinder of base area 12 and altitude 16."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Easy",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 3*2^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "a08b91cd70f906e7e41e3a096fcf539f3deb86b4387619391e5d9b1ebe3fdbe6",
+      "id": "slaught-lennes-1919-supp-2-2",
+      "locator": "Supplementary computation 2(2), printed p. 160",
+      "match_expressions": [
+        "Find the volume of a prism or cylinder of base area 3^(1/2) and altitude 6^(1/2)."
+      ],
+      "question": [
+        "Find the volume of a prism or cylinder of base area 3^(1/2) and altitude 6^(1/2)."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Standard",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 8*5^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "0718fbfb393422dc17b6c3f4ea598e362b13d6627dad633e66918f17b8dd429a",
+      "id": "slaught-lennes-1919-supp-2-3",
+      "locator": "Supplementary computation 2(3), printed p. 160",
+      "match_expressions": [
+        "Find the volume of a prism or cylinder of base area 4*2^(1/2) and altitude 10^(1/2)."
+      ],
+      "question": [
+        "Find the volume of a prism or cylinder of base area 4*2^(1/2) and altitude 10^(1/2)."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Standard",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 13*3^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "2a28425e5b57d60b0a50965bb0f29e88b888e924688e63d5d1aa611576a39ae5",
+      "id": "slaught-lennes-1919-supp-2-4",
+      "locator": "Supplementary computation 2(4), printed p. 160",
+      "match_expressions": [
+        "Find the volume of a prism or cylinder of base area 13/4 and altitude 4*3^(1/2)."
+      ],
+      "question": [
+        "Find the volume of a prism or cylinder of base area 13/4 and altitude 4*3^(1/2)."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Standard",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 184"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "ddf8625492b09d7d4b2001cb2a76bd1cdd86ecd81d200cf91096cd1fc808b29b",
+      "id": "slaught-lennes-1919-supp-3-1",
+      "locator": "Supplementary computation 3(1), printed p. 161",
+      "match_expressions": [
+        "Find the volume of a pyramid or cone of base area 46 and altitude 12."
+      ],
+      "question": [
+        "Find the volume of a pyramid or cone of base area 46 and altitude 12."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Easy",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 475/3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "80eef46ea63028d311847b7a910ac272410f421cfe807687f189a6fe403324da",
+      "id": "slaught-lennes-1919-supp-3-2",
+      "locator": "Supplementary computation 3(2), printed p. 161",
+      "match_expressions": [
+        "Find the volume of a pyramid or cone of base area 95/2 and altitude 10."
+      ],
+      "question": [
+        "Find the volume of a pyramid or cone of base area 95/2 and altitude 10."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Standard",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 272*pi/3"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "0b98a39c14e7450006ed26405ba10ae41cd7e19bf505c7237dd969cdecc57754",
+      "id": "slaught-lennes-1919-supp-3-3",
+      "locator": "Supplementary computation 3(3), printed p. 161",
+      "match_expressions": [
+        "Find the volume of a pyramid or cone of base area 34*pi and altitude 8."
+      ],
+      "question": [
+        "Find the volume of a pyramid or cone of base area 34*pi and altitude 8."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Standard",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified result: 84*pi*2^(1/2)"
+      ],
+      "branch": "linear-algebra",
+      "fingerprint": "22be81036e974fc4b1ec6ed6b853e65dcded990cd99f72c46f088e25372cb631",
+      "id": "slaught-lennes-1919-supp-3-4",
+      "locator": "Supplementary computation 3(4), printed p. 161",
+      "match_expressions": [
+        "Find the volume of a pyramid or cone of base area 42*pi and altitude 6*2^(1/2)."
+      ],
+      "question": [
+        "Find the volume of a pyramid or cone of base area 42*pi and altitude 6*2^(1/2)."
+      ],
+      "review_note": "",
+      "source_id": "slaught-lennes-1919",
+      "tier": "Challenge",
+      "topic": "solid-volume",
+      "verification": "Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
+    },
+    {
+      "answer": [
+        "Verified answer: 1"
+      ],
+      "branch": "proofs",
+      "fingerprint": "8641caf9a4d45c5b13cc55a62bff8f128b83acc93a9e3750b4fceea0add6e739",
+      "id": "demorgan-1858-gcd-1",
+      "locator": "Printed p. 49, GCD exercise 1",
+      "match_expressions": [
+        "Find the greatest common divisor of 6197, 9521."
+      ],
+      "question": [
+        "Find the greatest common divisor of 6197, 9521."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Standard",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 1"
+      ],
+      "branch": "proofs",
+      "fingerprint": "cb505bbcb16536909c12f93d824dc01b3e3a1283532eff42f24e956d99cece67",
+      "id": "demorgan-1858-gcd-2",
+      "locator": "Printed p. 49, GCD exercise 2",
+      "match_expressions": [
+        "Find the greatest common divisor of 58363, 2602."
+      ],
+      "question": [
+        "Find the greatest common divisor of 58363, 2602."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Standard",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 1849"
+      ],
+      "branch": "proofs",
+      "fingerprint": "dc620b0f7c93e7ab649543aa7a6e9271e0c4cad8a0cb81a741aef5c1b65cdb23",
+      "id": "demorgan-1858-gcd-3",
+      "locator": "Printed p. 49, GCD exercise 3",
+      "match_expressions": [
+        "Find the greatest common divisor of 5547, 147008443."
+      ],
+      "question": [
+        "Find the greatest common divisor of 5547, 147008443."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Challenge",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 571"
+      ],
+      "branch": "proofs",
+      "fingerprint": "ca594295b44af9f1167e87f6d1500622c98daf9c6fd62294e6a1212efc84208d",
+      "id": "demorgan-1858-gcd-4",
+      "locator": "Printed p. 49, GCD exercise 4",
+      "match_expressions": [
+        "Find the greatest common divisor of 6281, 326041."
+      ],
+      "question": [
+        "Find the greatest common divisor of 6281, 326041."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Challenge",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 5"
+      ],
+      "branch": "proofs",
+      "fingerprint": "c8010c3a1b4ccf61c9dd2c45e7ae6af13df21c6b2a9317d347d9d10a297f6312",
+      "id": "demorgan-1858-gcd-5",
+      "locator": "Printed p. 49, GCD exercise 5",
+      "match_expressions": [
+        "Find the greatest common divisor of 28915, 31495."
+      ],
+      "question": [
+        "Find the greatest common divisor of 28915, 31495."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Standard",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 3"
+      ],
+      "branch": "proofs",
+      "fingerprint": "7bb871622870ded4e0f31465ecbfbde521bb826d8c5c65d65b6e0d3d406ff1ae",
+      "id": "demorgan-1858-gcd-6",
+      "locator": "Printed p. 49, GCD exercise 6",
+      "match_expressions": [
+        "Find the greatest common divisor of 1509, 300309."
+      ],
+      "question": [
+        "Find the greatest common divisor of 1509, 300309."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Challenge",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 42"
+      ],
+      "branch": "proofs",
+      "fingerprint": "4345c4b6cfc6f7a29878dd40a6856950b8e0c014f594934a034dd5ff44b7cef9",
+      "id": "demorgan-1858-lcm-1",
+      "locator": "Printed p. 51, LCM exercise 1",
+      "match_expressions": [
+        "Find the least common multiple of 14, 21."
+      ],
+      "question": [
+        "Find the least common multiple of 14, 21."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Easy",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 240"
+      ],
+      "branch": "proofs",
+      "fingerprint": "488e914087d82d81c2eca925e261a776ab67f6e1752a9774f00fcdceaaa6f8c9",
+      "id": "demorgan-1858-lcm-2",
+      "locator": "Printed p. 51, LCM exercise 2",
+      "match_expressions": [
+        "Find the least common multiple of 16, 5, 24."
+      ],
+      "question": [
+        "Find the least common multiple of 16, 5, 24."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Easy",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 2520"
+      ],
+      "branch": "proofs",
+      "fingerprint": "5aaf087e8f13703a8098900dded3e652a27dbffaf95d2062373af21c61b95f09",
+      "id": "demorgan-1858-lcm-3",
+      "locator": "Printed p. 51, LCM exercise 3",
+      "match_expressions": [
+        "Find the least common multiple of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10."
+      ],
+      "question": [
+        "Find the least common multiple of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Challenge",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 2640"
+      ],
+      "branch": "proofs",
+      "fingerprint": "6a7c3fd18d09d41c5792dfb1c56ed28b63630a710416c0b7aa70cc4f1fd880a1",
+      "id": "demorgan-1858-lcm-4",
+      "locator": "Printed p. 51, LCM exercise 4",
+      "match_expressions": [
+        "Find the least common multiple of 6, 8, 11, 16, 20."
+      ],
+      "question": [
+        "Find the least common multiple of 6, 8, 11, 16, 20."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Challenge",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 63072"
+      ],
+      "branch": "proofs",
+      "fingerprint": "b293e1abaa5edb0fdadd2109fc2e77b988eb7d5ff54bb90d89714a9cab8617e2",
+      "id": "demorgan-1858-lcm-5",
+      "locator": "Printed p. 51, LCM exercise 5",
+      "match_expressions": [
+        "Find the least common multiple of 876, 864."
+      ],
+      "question": [
+        "Find the least common multiple of 876, 864."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Easy",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 52948"
+      ],
+      "branch": "proofs",
+      "fingerprint": "995f3190d0d9d81b8f87705b3f7e6baddb26fbf225b492621daaf93528b1a954",
+      "id": "demorgan-1858-lcm-6",
+      "locator": "Printed p. 51, LCM exercise 6",
+      "match_expressions": [
+        "Find the least common multiple of 868, 854."
+      ],
+      "question": [
+        "Find the least common multiple of 868, 854."
+      ],
+      "review_note": "",
+      "source_id": "demorgan-1858",
+      "tier": "Easy",
+      "topic": "number-divisibility",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 1/2"
+      ],
+      "branch": "statistics",
+      "fingerprint": "2739dcfa409279296d4ad2b95339f565e692c23fa6b6a69f6a27935a7766d050",
+      "id": "whitworth-1886-241",
+      "locator": "Exercise 241, printed p. 262",
+      "match_expressions": [
+        "Choose a letter uniformly at random from the letters of organize. What is the probability it is a vowel?"
+      ],
+      "question": [
+        "Choose a letter uniformly at random from the letters of organize. What is the probability it is a vowel?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Easy",
+      "topic": "letter-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer (1): 2/5",
+        "Verified answer (2): 3/4"
+      ],
+      "branch": "statistics",
+      "fingerprint": "fd03188a8957612ca8aa37bc3b6fc77f7e14e0760e5f8408e99e7e0a0e68042e",
+      "id": "whitworth-1886-243",
+      "locator": "Exercise 243, printed p. 262",
+      "match_expressions": [
+        "Draw one letter from paraphrase at random. What is the chance it is a vowel? If it is known to be a vowel, what is the chance it is a?"
+      ],
+      "question": [
+        "Draw one letter from paraphrase at random. What is the chance it is a vowel? If it is known to be a vowel, what is the chance it is a?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "letter-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 5/28"
+      ],
+      "branch": "statistics",
+      "fingerprint": "4a9a0dff46bf54e949c0fdf867d7c3f18292d83f30ae81e6ec4766a06752ac1d",
+      "id": "whitworth-1886-245",
+      "locator": "Exercise 245, printed p. 262",
+      "match_expressions": [
+        "Draw two letters from murmurer, without replacement. What is the probability they are alike?"
+      ],
+      "question": [
+        "Draw two letters from murmurer, without replacement. What is the probability they are alike?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "letter-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 1/3"
+      ],
+      "branch": "statistics",
+      "fingerprint": "86bb9a22d964037eea54a069faf496607193bfc77d0a47fde60e1ed5815030b8",
+      "id": "whitworth-1886-246",
+      "locator": "Exercise 246, printed p. 262",
+      "match_expressions": [
+        "Choose two letters without replacement from obsequious. What is the probability both are vowels?"
+      ],
+      "question": [
+        "Choose two letters without replacement from obsequious. What is the probability both are vowels?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "letter-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 3/11"
+      ],
+      "branch": "statistics",
+      "fingerprint": "0d85d994837980e4706a7665d1ace80915cd37fcb22ffad220714de0b844cc7a",
+      "id": "whitworth-1886-247",
+      "locator": "Exercise 247, printed p. 262",
+      "match_expressions": [
+        "Choose three letters from association without replacement. What is the probability one is c?"
+      ],
+      "question": [
+        "Choose three letters from association without replacement. What is the probability one is c?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "letter-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 24/55"
+      ],
+      "branch": "statistics",
+      "fingerprint": "aee5c2db6e7b5e4101dd24b9ddce9c9a0cc90a7ecdaa07953c88bdd876ba317b",
+      "id": "whitworth-1886-250",
+      "locator": "Exercise 250, printed p. 262",
+      "match_expressions": [
+        "Choose three letters from association without replacement. Find the probability that precisely one is s."
+      ],
+      "question": [
+        "Choose three letters from association without replacement. Find the probability that precisely one is s."
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Challenge",
+      "topic": "letter-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 19/90"
+      ],
+      "branch": "statistics",
+      "fingerprint": "6ee6bd3692c7f22fd27942a37cc8071aab4b6f8917c5a690888d24ea74856a39",
+      "id": "whitworth-1886-253",
+      "locator": "Exercise 253, printed p. 262",
+      "match_expressions": [
+        "Draw one letter independently from assistant and one from statistics. What is the probability they are the same?"
+      ],
+      "question": [
+        "Draw one letter independently from assistant and one from statistics. What is the probability they are the same?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Challenge",
+      "topic": "letter-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 2/9"
+      ],
+      "branch": "statistics",
+      "fingerprint": "e0f4b8fdf40a18a1e556cdd1cd55cb01b01bdb1b42650b9e3627894ece431b3e",
+      "id": "whitworth-1886-261",
+      "locator": "Exercise 261, printed p. 263",
+      "match_expressions": [
+        "Ten people stand at random around a circle. What is the probability that two specified people are next to each other?"
+      ],
+      "question": [
+        "Ten people stand at random around a circle. What is the probability that two specified people are next to each other?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "position-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 1/5"
+      ],
+      "branch": "statistics",
+      "fingerprint": "8f4534bdaf4b2dc3bc89386719cc8a5d7dc9cd96d3a0cc1f64b2af118ffe7bcd",
+      "id": "whitworth-1886-262",
+      "locator": "Exercise 262, printed p. 263",
+      "match_expressions": [
+        "Ten people stand at random in a row. What is the probability that two specified people are next to each other?"
+      ],
+      "question": [
+        "Ten people stand at random in a row. What is the probability that two specified people are next to each other?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "position-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 5/49"
+      ],
+      "branch": "statistics",
+      "fingerprint": "716166a47a3f94cc777942679f44a8b9b5549cdfbc6743703689183d8737d59e",
+      "id": "whitworth-1886-264",
+      "locator": "Exercise 264, printed p. 263",
+      "match_expressions": [
+        "Draw one letter independently from musical and from amusing. What is the probability the letters coincide?"
+      ],
+      "question": [
+        "Draw one letter independently from musical and from amusing. What is the probability the letters coincide?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "letter-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 1/6"
+      ],
+      "branch": "statistics",
+      "fingerprint": "c0755027b1c4e68413a115bad822389ef555b476e0355869d50405c5f5631e12",
+      "id": "whitworth-1886-265",
+      "locator": "Exercise 265, printed p. 263",
+      "match_expressions": [
+        "Draw one letter independently from choice and from chance. What is the probability the letters coincide?"
+      ],
+      "question": [
+        "Draw one letter independently from choice and from chance. What is the probability the letters coincide?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "letter-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 4/33"
+      ],
+      "branch": "statistics",
+      "fingerprint": "09f976c5397096e2d266879687ef89833bc81a752e867e2810e5c628de2c6c19",
+      "id": "whitworth-1886-271",
+      "locator": "Exercise 271, printed p. 264",
+      "match_expressions": [
+        "A, B and ten other people stand in a random row. What is the probability exactly three people stand between A and B?"
+      ],
+      "question": [
+        "A, B and ten other people stand in a random row. What is the probability exactly three people stand between A and B?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Challenge",
+      "topic": "position-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 80/243"
+      ],
+      "branch": "statistics",
+      "fingerprint": "b7d0c27b7dc7815d72f16afd67093a57a8b5e47f48733e0ad70dd153a41db2f4",
+      "id": "whitworth-1886-279",
+      "locator": "Exercise 279, printed p. 264",
+      "match_expressions": [
+        "If a player wins two out of three decisive chess games on average, what is the probability of winning precisely four of the first six decisive games? Assume independent games."
+      ],
+      "question": [
+        "If a player wins two out of three decisive chess games on average, what is the probability of winning precisely four of the first six decisive games? Assume independent games."
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "binomial-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 1/8"
+      ],
+      "branch": "statistics",
+      "fingerprint": "04158666008deddc9afffef62bb3cad465c823a5e1e748b97d8c4abc389089f3",
+      "id": "whitworth-1886-281",
+      "locator": "Exercise 281, printed p. 264",
+      "match_expressions": [
+        "An eight-faced numbered top and an ordinary six-sided numbered die are used independently. What is the chance of obtaining the same number?"
+      ],
+      "question": [
+        "An eight-faced numbered top and an ordinary six-sided numbered die are used independently. What is the chance of obtaining the same number?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Easy",
+      "topic": "position-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 27/64"
+      ],
+      "branch": "statistics",
+      "fingerprint": "961dfb974368789c25a58f99882cf6b3a53d56e317c4f80b259d3cc6600fb3f5",
+      "id": "whitworth-1886-287",
+      "locator": "Exercise 287, printed p. 265",
+      "match_expressions": [
+        "An archer independently hits a target with probability 3/4. What is the probability of precisely three hits in four shots?"
+      ],
+      "question": [
+        "An archer independently hits a target with probability 3/4. What is the probability of precisely three hits in four shots?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "binomial-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 216/625"
+      ],
+      "branch": "statistics",
+      "fingerprint": "d2b36c904c009a2fc21f0f51019117a368558dc33b7544295ea702eb8ca1ae86",
+      "id": "whitworth-1886-288",
+      "locator": "Exercise 288, printed p. 265",
+      "match_expressions": [
+        "An event has independent success probability 3/5 on each trial. Find the probability of exactly three successes in five trials."
+      ],
+      "question": [
+        "An event has independent success probability 3/5 on each trial. Find the probability of exactly three successes in five trials."
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "binomial-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 1701/20000"
+      ],
+      "branch": "statistics",
+      "fingerprint": "ac568b4abeb0d2d6da55df0d2fcf9ee06bd9c78b6eda7d3a8770c42ec0bcc445",
+      "id": "whitworth-1886-289",
+      "locator": "Exercise 289, printed p. 265",
+      "match_expressions": [
+        "In independent games, the probabilities of a win, loss and draw are 3/10, 5/10 and 2/10. Find the chance of three wins, five losses and two draws in ten games."
+      ],
+      "question": [
+        "In independent games, the probabilities of a win, loss and draw are 3/10, 5/10 and 2/10. Find the chance of three wins, five losses and two draws in ten games."
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Challenge",
+      "topic": "multinomial-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 496/729"
+      ],
+      "branch": "statistics",
+      "fingerprint": "79761e9c37f8c154c093c57f8e43e3b9985c6752df87c400036557d840ebe7c4",
+      "id": "whitworth-1886-290",
+      "locator": "Exercise 290, printed p. 265",
+      "match_expressions": [
+        "For six independent trials, with success probability 2/3 each time, find the probability of at least four successes."
+      ],
+      "question": [
+        "For six independent trials, with success probability 2/3 each time, find the probability of at least four successes."
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Challenge",
+      "topic": "binomial-probability",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 30"
+      ],
+      "branch": "proofs",
+      "fingerprint": "0f0e12f10a75b718d88abcaedb71f972d307bb3fe9fd8b123ac213c365a18590",
+      "id": "whitworth-1886-11",
+      "locator": "Exercise 11, printed p. 245",
+      "match_expressions": [
+        "From six pairs of gloves, choose one right and one left glove that are not a matching pair. How many selections are possible?"
+      ],
+      "question": [
+        "From six pairs of gloves, choose one right and one left glove that are not a matching pair. How many selections are possible?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Easy",
+      "topic": "combinatorial-counting",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 10"
+      ],
+      "branch": "proofs",
+      "fingerprint": "493b29098b4d45113cfc8373d520c86f5144d9905cfc687f0cb8f734a138d92e",
+      "id": "whitworth-1886-19",
+      "locator": "Exercise 19, printed p. 245",
+      "match_expressions": [
+        "How many sets of three distinct colours can be chosen from five colours?"
+      ],
+      "question": [
+        "How many sets of three distinct colours can be chosen from five colours?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Easy",
+      "topic": "combinatorial-counting",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 60"
+      ],
+      "branch": "proofs",
+      "fingerprint": "1966d2c1a12f35a53e60aea2a3be7a7a87b4650c67913ae6ce47e7cd9274fed5",
+      "id": "whitworth-1886-20",
+      "locator": "Exercise 20, printed p. 245",
+      "match_expressions": [
+        "Three distinct colours are selected from five and placed in horizontal order. How many arrangements are possible?"
+      ],
+      "question": [
+        "Three distinct colours are selected from five and placed in horizontal order. How many arrangements are possible?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "combinatorial-counting",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 20"
+      ],
+      "branch": "proofs",
+      "fingerprint": "dd9d5c398644141d1b4182f19bbe60246ba21c8b23cd92713da1d353e4e619f6",
+      "id": "whitworth-1886-21",
+      "locator": "Exercise 21, printed p. 245",
+      "match_expressions": [
+        "With five languages, how many directed two-language dictionaries can be prepared? Treat A-to-B and B-to-A as distinct."
+      ],
+      "question": [
+        "With five languages, how many directed two-language dictionaries can be prepared? Treat A-to-B and B-to-A as distinct."
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "combinatorial-counting",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 63"
+      ],
+      "branch": "proofs",
+      "fingerprint": "978a95cf7d90de6010f2c943533fa6e471641df927342f413beb4a4faac13565",
+      "id": "whitworth-1886-29",
+      "locator": "Exercise 29, printed p. 246",
+      "match_expressions": [
+        "One person has seven distinct books, another has nine distinct books. In how many ways can they exchange one book for one?"
+      ],
+      "question": [
+        "One person has seven distinct books, another has nine distinct books. In how many ways can they exchange one book for one?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Easy",
+      "topic": "combinatorial-counting",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 756"
+      ],
+      "branch": "proofs",
+      "fingerprint": "79ce31a3881f22ac1c9dbe31ddf8b354c4a320225aef71443f4b289f07268f7d",
+      "id": "whitworth-1886-30",
+      "locator": "Exercise 30, printed p. 246",
+      "match_expressions": [
+        "One person has seven distinct books and another has nine. In how many ways can they exchange two books for two?"
+      ],
+      "question": [
+        "One person has seven distinct books and another has nine. In how many ways can they exchange two books for two?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "combinatorial-counting",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 675675"
+      ],
+      "branch": "proofs",
+      "fingerprint": "b86d2ec10cdeb60cee347e87ebc6e98a75a83ca78d472df62a6c3d398330f9d4",
+      "id": "whitworth-1886-34",
+      "locator": "Exercise 34, printed p. 246",
+      "match_expressions": [
+        "Choose four from one set of twelve and four from another set of fifteen. How many selections are possible?"
+      ],
+      "question": [
+        "Choose four from one set of twelve and four from another set of fifteen. How many selections are possible?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Challenge",
+      "topic": "combinatorial-counting",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 118755"
+      ],
+      "branch": "proofs",
+      "fingerprint": "976d1eeb3e99381d229298e41d5e30ae377d1194a7507cf9683d8799ab9e6bb1",
+      "id": "whitworth-1886-35",
+      "locator": "Exercise 35, printed p. 246",
+      "match_expressions": [
+        "A club has 30 members. One member invites five of the other members each day, making a different party daily. For how many days can he do this?"
+      ],
+      "question": [
+        "A club has 30 members. One member invites five of the other members each day, making a different party daily. For how many days can he do this?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "combinatorial-counting",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 166320"
+      ],
+      "branch": "proofs",
+      "fingerprint": "f4a6d9af665ed70ce02313a6794a1ef3870cb2d4cc1a3107f47be756b4a0f084",
+      "id": "whitworth-1886-41",
+      "locator": "Exercise 41, printed p. 247",
+      "match_expressions": [
+        "Count the distinct arrangements of all the letters in possessions."
+      ],
+      "question": [
+        "Count the distinct arrangements of all the letters in possessions."
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Challenge",
+      "topic": "combinatorial-counting",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 3360"
+      ],
+      "branch": "proofs",
+      "fingerprint": "10d32d0cec0ffedd92b55f0f7fc1d72359be1ba671be18b194db400d5200d0f0",
+      "id": "whitworth-1886-42",
+      "locator": "Exercise 42, printed p. 247",
+      "match_expressions": [
+        "Count the distinct arrangements of all the letters in cockatoo."
+      ],
+      "question": [
+        "Count the distinct arrangements of all the letters in cockatoo."
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Challenge",
+      "topic": "combinatorial-counting",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 100"
+      ],
+      "branch": "proofs",
+      "fingerprint": "1a99ec8adc9474df5e98c2119ba5fce0f4c6792945fa9c23f2a802a7879c0900",
+      "id": "whitworth-1886-101",
+      "locator": "Exercise 101, printed p. 250",
+      "match_expressions": [
+        "Choose two different integers from 20 consecutive integers. How many choices have odd sum?"
+      ],
+      "question": [
+        "Choose two different integers from 20 consecutive integers. How many choices have odd sum?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Standard",
+      "topic": "combinatorial-parity",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
+    },
+    {
+      "answer": [
+        "Verified answer: 2030"
+      ],
+      "branch": "proofs",
+      "fingerprint": "7484d886fb657484019ff35aebda0ecbbaa3829d28e38762fd898a922bbdf1be",
+      "id": "whitworth-1886-102",
+      "locator": "Exercise 102, printed p. 250",
+      "match_expressions": [
+        "Choose three different integers from 30 consecutive integers. How many choices have even sum?"
+      ],
+      "question": [
+        "Choose three different integers from 30 consecutive integers. How many choices have even sum?"
+      ],
+      "review_note": "",
+      "source_id": "whitworth-1886",
+      "tier": "Challenge",
+      "topic": "combinatorial-parity",
+      "verification": "Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity."
     }
   ],
-  "review_sha256": "4b2528e4b33a823cd812aff5fd8e5febde0cccbfae91cf2af7de55b7544d7df6",
+  "review_sha256": "e84f4ff883f08d34b40d70cb2207ee3cd63d7df37f3a23f6d97d998b47ca200b",
   "schema": 1,
   "sources": [
     {
@@ -3479,6 +5201,50 @@
       "source_url": "https://www.gutenberg.org/files/36670/36670-pdf.pdf",
       "title": "The First Steps in Algebra",
       "year": 1904
+    },
+    {
+      "author": "G. H. Hardy (1877\u20131947)",
+      "edition": "Cambridge University Press, third edition (1921)",
+      "id": "hardy-1921",
+      "reviewed": "2026-12-29",
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://www.gutenberg.org/ebooks/38769",
+      "source_url": "https://www.gutenberg.org/files/38769/38769-pdf.pdf",
+      "title": "A Course of Pure Mathematics",
+      "year": 1921
+    },
+    {
+      "author": "Augustus De Morgan (1806\u20131871)",
+      "edition": "Walton and Maberly, seventeenth thousand (1858)",
+      "id": "demorgan-1858",
+      "reviewed": "2026-12-29",
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://www.gutenberg.org/ebooks/68662",
+      "source_url": "https://www.gutenberg.org/files/68662/68662-h/68662-h.htm",
+      "title": "Elements of Arithmetic",
+      "year": 1858
+    },
+    {
+      "author": "William Allen Whitworth (1840\u20131905)",
+      "edition": "Fourth enlarged edition (1886)",
+      "id": "whitworth-1886",
+      "reviewed": "2026-12-29",
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://commons.wikimedia.org/wiki/File:Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf",
+      "source_url": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf",
+      "title": "Choice and Chance",
+      "year": 1886
+    },
+    {
+      "author": "H. E. Slaught (1861\u20131937) and N. J. Lennes (1874\u20131951)",
+      "edition": "Allyn and Bacon, revised edition (1919)",
+      "id": "slaught-lennes-1919",
+      "reviewed": "2026-12-29",
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://www.gutenberg.org/ebooks/29807",
+      "source_url": "https://www.gutenberg.org/files/29807/29807-pdf.pdf",
+      "title": "Solid Geometry with Problems and Applications",
+      "year": 1919
     }
   ],
   "topics": [
@@ -3577,6 +5343,102 @@
       "description": "Eliminate denominators and verify both equations",
       "id": "linear-systems-fractions",
       "title": "Linear systems with fractions"
+    },
+    {
+      "branch": "calculus",
+      "description": "Exact two-sided limits and cancellation",
+      "id": "finite-limits",
+      "title": "Finite limits and indeterminate forms"
+    },
+    {
+      "branch": "calculus",
+      "description": "Limits involving radicals and unbounded variables",
+      "id": "infinite-limits",
+      "title": "Limits at infinity"
+    },
+    {
+      "branch": "calculus",
+      "description": "Recognize transformations and derive exact primitives",
+      "id": "integration-methods",
+      "title": "Integration by parts and substitution"
+    },
+    {
+      "branch": "calculus",
+      "description": "Areas under and between curves, and mean ordinates",
+      "id": "area-mean",
+      "title": "Definite integration and mean values"
+    },
+    {
+      "branch": "calculus",
+      "description": "Check convergence with one-sided endpoint limits",
+      "id": "improper-integrals",
+      "title": "Improper integrals"
+    },
+    {
+      "branch": "calculus",
+      "description": "Volumes about the horizontal axis by the disk method",
+      "id": "volume-revolution",
+      "title": "Volumes of revolution"
+    },
+    {
+      "branch": "calculus",
+      "description": "Complete real critical points and maximum or minimum classification",
+      "id": "stationary-points",
+      "title": "Stationary points and local extrema"
+    },
+    {
+      "branch": "algebra",
+      "description": "Calculate projected lengths with exact cosine values",
+      "id": "projection-trig",
+      "title": "Trigonometric projection"
+    },
+    {
+      "branch": "linear-algebra",
+      "description": "Exact volumes of prisms, rectangular solids and pyramids",
+      "id": "solid-volume",
+      "title": "Solid geometry and volume"
+    },
+    {
+      "branch": "statistics",
+      "description": "Uniform draws of physical letters with explicit event conditions",
+      "id": "letter-probability",
+      "title": "Finite sample space and letter probability"
+    },
+    {
+      "branch": "statistics",
+      "description": "Uniform positions in a row or circle and matching outcomes",
+      "id": "position-probability",
+      "title": "Position and matching probability"
+    },
+    {
+      "branch": "statistics",
+      "description": "Independent repeated trials with exact probabilities",
+      "id": "binomial-probability",
+      "title": "Bernoulli and binomial probability"
+    },
+    {
+      "branch": "statistics",
+      "description": "Categorical independent outcomes and specified counts",
+      "id": "multinomial-probability",
+      "title": "Multinomial probability"
+    },
+    {
+      "branch": "proofs",
+      "description": "Exact positive-integer divisibility and Euclidean checks",
+      "id": "number-divisibility",
+      "title": "Greatest common divisor and least common multiple"
+    },
+    {
+      "branch": "proofs",
+      "description": "Distinct selections and arrangements in finite sets",
+      "id": "combinatorial-counting",
+      "title": "Combinations and ordered arrangements"
+    },
+    {
+      "branch": "proofs",
+      "description": "Count subsets by odd and even sum",
+      "id": "combinatorial-parity",
+      "title": "Combinatorial parity"
     }
   ]
 }

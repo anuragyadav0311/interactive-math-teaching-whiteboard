@@ -12,6 +12,9 @@ import argparse
 import ast
 from collections import Counter
 from fractions import Fraction
+from functools import reduce
+from itertools import combinations, product
+import math
 import hashlib
 import json
 from pathlib import Path
@@ -27,13 +30,21 @@ OUTPUT = ROOT / "backend/app/assistance/question_bank_catalogue.json"
 APPROVED = {
     "thompson-1914": (1914, "https://www.gutenberg.org/ebooks/33283",
                      "https://www.gutenberg.org/files/33283/33283-src/33283-src.htm"),
+    "slaught-lennes-1919": (1919, "https://www.gutenberg.org/ebooks/29807",
+        "https://www.gutenberg.org/files/29807/29807-pdf.pdf"),
+    "hardy-1921": (1921, "https://www.gutenberg.org/ebooks/38769",
+                  "https://www.gutenberg.org/files/38769/38769-pdf.pdf"),
+    "demorgan-1858": (1858, "https://www.gutenberg.org/ebooks/68662",
+                     "https://www.gutenberg.org/files/68662/68662-h/68662-h.htm"),
+    "whitworth-1886": (1886, "https://commons.wikimedia.org/wiki/File:Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf",
+        "https://upload.wikimedia.org/wikipedia/commons/2/2b/Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf"),
     "wentworth-1904": (1904, "https://www.gutenberg.org/ebooks/36670",
                      "https://www.gutenberg.org/files/36670/36670-pdf.pdf"),
 }
 BRANCHES = ("calculus", "algebra", "linear-algebra", "statistics", "proofs")
 TIERS = ("Easy", "Standard", "Challenge")
 FUN = {"sin":s.sin,"cos":s.cos,"tan":s.tan,"sec":s.sec,"acos":s.acos,"atan":s.atan,
-       "log":s.log,"exp":s.exp}
+       "log":s.log,"exp":s.exp,"asin":s.asin,"cot":s.cot,"csc":s.csc}
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 NAME = re.compile(r"(?:[a-zA-Z]|theta)\Z")
 
@@ -166,15 +177,156 @@ def fingerprint(kind, components):
     return hashlib.sha256(canonical_bytes([kind,components])).hexdigest()
 
 
+# Small, explicit, independent finite-math certificates. No input is evaluated.
+# Operand vectors are bounded decimal strings; prose is a separately reviewed
+# source paraphrase, excluded from computations and never treated as code.
+FINITE_KINDS={"gcd","lcm","choose","arrange","choose-product","multiset",
+    "word-vowels","word-draw","word-cross","word-same","positions",
+    "binomial","multinomial","dice-match","parity","count-product"}
+
+def finite_verify(row, topic):
+    kind=row["kind"]
+    fs=row["expressions"]
+    require(type(fs) is list and 1<=len(fs)<=12 and not row["variables"] and
+            not row["positive"] and type(row["expected"]) is list and
+            1<=len(row["expected"])<=2 and bool(row["note"]), "Invalid finite exercise")
+    for value in fs:text(value,80)
+    def ints(seq,bound=100):
+        require(all(re.fullmatch(r"[0-9]{1,9}",i) and 0<=int(i)<=bound for i in seq),"Invalid counting operand")
+        return list(map(int,seq))
+    def words(seq):
+        require(all(re.fullmatch(r"[a-z]{1,24}",w) for w in seq),"Invalid literal word")
+        return seq
+    def factorial_choose(n,k):
+        require(0<=k<=n<=100,"Invalid selection size")
+        return math.factorial(n)//(math.factorial(k)*math.factorial(n-k))
+    def choose(n,k):
+        result=math.comb(n,k)
+        require(result==factorial_choose(n,k),"Counting cross-check differs")
+        return result
+    def probability(k,n):return Fraction(k,n)
+    numbers=None
+    if kind in ("gcd","lcm"):
+        numbers=ints(fs,1_000_000_000);require(len(numbers)>=2 and all(numbers),"Positive integers only")
+        def euclid(a,b):
+            while b:a,b=b,a%b
+            return a
+        if kind=="gcd":
+            result=math.gcd(*numbers);require(result==reduce(euclid,numbers),"Euclidean check differs")
+        else:
+            result=math.lcm(*numbers);require(result==reduce(lambda a,b:a*b//euclid(a,b),numbers),"LCM cross-check differs")
+        got=[Fraction(result)]
+        shown=[row["note"]]
+        parts=sorted(numbers)
+    elif kind in ("choose","arrange","choose-product","count-product","multiset","parity"):
+        if kind=="multiset":
+            require(len(fs)==1,"Invalid repeated-letter count")
+            w=words(fs)[0]
+            counts=sorted(Counter(w).values());result=math.factorial(len(w))//math.prod(math.factorial(k) for k in counts)
+            remaining=len(w);other=1
+            for k in counts:other*=choose(remaining,k);remaining-=k
+            require(result==other,"Multiset check differs");parts=counts
+        else:
+            numbers=ints(fs)
+            if kind=="choose":
+                require(len(numbers)==2,"Invalid choose arity");result=choose(*numbers)
+            elif kind=="arrange":
+                require(len(numbers)==2,"Invalid arrange arity")
+                n,k=numbers;require(k<=n,"Invalid permutation")
+                result=math.perm(n,k);require(result==math.prod(range(n-k+1,n+1)),"Permutation check differs")
+            elif kind=="choose-product":
+                require(len(numbers)==4,"Invalid independent groups")
+                n,k,m,l=numbers;result=choose(n,k)*choose(m,l)
+            elif kind=="count-product":
+                require(1<=len(numbers)<=4 and all(numbers),"Invalid product");result=math.prod(numbers)
+                require(result==reduce(lambda a,b:a*b,numbers),"Product check differs")
+            else:
+                require(len(numbers)==3,"Invalid parity arity");n,k,r=numbers
+                require(n<=40 and k<=4 and r in (0,1) and k<=n,"Invalid parity domain")
+                result=sum(1 for x in combinations(range(1,n+1),k) if sum(x)%2==r)
+                odd=(n+1)//2;even=n//2
+                require(result==sum(choose(odd,j)*choose(even,k-j) for j in range(k+1)
+                    if j%2==r and j<=odd and k-j<=even),"Parity partition differs")
+            parts=numbers
+        got=[Fraction(result)];shown=[row["note"]]
+    elif kind=="word-vowels":
+        require(len(fs) in (1,2),"Invalid letter exercise")
+        w=words(fs)[0];vowels=sum(c in "aeiou" for c in w)
+        require(vowels>0,"No vowels");got=[probability(vowels,len(w))]
+        if len(fs)==2:
+            letter=words(fs[1:])[0];require(len(letter)==1 and letter in "aeiou","Invalid conditional vowel")
+            got.append(probability(w.count(letter),vowels))
+        shown=[row["note"]];parts=fs
+    elif kind=="word-draw":
+        require(len(fs)==4,"Invalid sample")
+        w=words(fs[:1])[0];k,n=ints(fs[1:3],24);targets=fs[3]
+        require(k<=min(4,len(w)) and n<=k and targets in ("aeiou","s","c"),"Invalid sample condition")
+        draws=list(combinations(w,k));q=sum(c in targets for c in w)
+        require(len(draws)==choose(len(w),k),"Sample size differs")
+        count=sum(sum(c in targets for c in draw)==n for draw in draws)
+        require(count==(choose(q,n)*choose(len(w)-q,k-n) if n<=q and k-n<=len(w)-q else 0),"Hypergeometric check differs")
+        got=[probability(count,len(draws))];shown=[row["note"]];parts=fs
+    elif kind=="word-same":
+        require(len(fs)==1,"Invalid paired letter exercise");w=words(fs)[0]
+        count=sum(a==b for a,b in combinations(w,2))
+        require(count==sum(choose(n,2) for n in Counter(w).values() if n>=2),"Repeated-letter check differs")
+        got=[probability(count,choose(len(w),2))];shown=[row["note"]];parts=fs
+    elif kind=="word-cross":
+        require(len(fs)==2,"Invalid two-word sample");a,b=words(fs)
+        count=sum(x==y for x,y in product(a,b))
+        require(count==sum(n*Counter(b)[x] for x,n in Counter(a).items()),"Cross-word count differs")
+        got=[probability(count,len(a)*len(b))];shown=[row["note"]];parts=sorted(fs)
+    elif kind=="positions":
+        require(len(fs)==3,"Invalid seat problem");mode=fs[0];n,k=ints(fs[1:],40)
+        require(n>=3 and 1<=k<n and mode in ("line","ring") and (mode!="ring" or k==1),"Invalid seat model")
+        count=sum(1 for a,b in product(range(n),repeat=2) if a!=b and
+            (abs(a-b)==k if mode=="line" else (a-b)%n in (1,n-1)))
+        require(count==(2*(n-k) if mode=="line" else 2*n),"Position cross-check differs")
+        got=[probability(count,n*(n-1))];shown=[row["note"]];parts=fs
+    elif kind=="binomial":
+        require(len(fs)==5,"Invalid trial shape")
+        n,k,a,b=ints(fs[:4],20);mode=fs[4]
+        require(0<=k<=n<=12 and 0<a<b and mode in ("exact","at-least"),"Invalid Bernoulli parameters")
+        p=Fraction(a,b);wanted=range(k,n+1) if mode=="at-least" else (k,)
+        result=sum(choose(n,j)*p**j*(1-p)**(n-j) for j in wanted)
+        alternate=sum(p**sum(seq)*(1-p)**(n-sum(seq)) for seq in product((0,1),repeat=n) if sum(seq) in wanted)
+        require(result==alternate,"Bernoulli enumeration differs")
+        got=[result];shown=[row["note"]];parts=fs
+    elif kind=="multinomial":
+        require(len(fs)==6,"Invalid multinomial")
+        a,b,c,d,e,f=ints(fs,12);n=a+b+c;den=d+e+f
+        require(n<=10 and min(d,e,f)>0,"Invalid multinomial parameters")
+        p,q,r=(Fraction(k,den) for k in (d,e,f))
+        result=choose(n,a)*choose(n-a,b)*p**a*q**b*r**c
+        alt=sum(math.prod((p,q,r)[i] for i in seq) for seq in product(range(3),repeat=n)
+            if seq.count(0)==a and seq.count(1)==b and seq.count(2)==c)
+        require(result==alt,"Multinomial enumeration differs")
+        got=[result];shown=[row["note"]];parts=fs
+    else:
+        require(kind=="dice-match" and len(fs)==2,"Invalid matching count")
+        a,b=ints(fs,40);require(min(a,b)>0,"Invalid dice")
+        result=probability(sum(i==j for i,j in product(range(1,a+1),range(1,b+1))),a*b)
+        require(result==probability(min(a,b),a*b),"Matching count differs")
+        got=[result];shown=[row["note"]];parts=sorted((a,b))
+    require(all(re.fullmatch(r"[0-9]{1,18}(?:/[0-9]{1,18})?",v) for v in row["expected"]),"Invalid exact numeric key")
+    require(got==[Fraction(v) for v in row["expected"]],"Independent finite-math certificate differs")
+    return {"id":row["id"],"source_id":row["source_id"],"locator":row["locator"],
+            "topic":row["topic"],"branch":topic["branch"],"tier":row["tier"],
+            "question":[row["note"]],"answer":["Verified answer"+(f" ({i+1})" if len(got)>1 else "")+": "+str(k) for i,k in enumerate(got)],
+            "verification":"Exact independent counting/number-theory certificate and reviewed answer; finite enumeration or equivalent factorial/Euclidean identity.",
+            "review_note":"","fingerprint":fingerprint(kind,parts),"match_expressions":shown}
+
+
 def verify(row, topic):
     kind=row["kind"]
+    if kind in FINITE_KINDS:return finite_verify(row,topic)
     m=Math(row["positive"])
     fs=row["expressions"]; expected=row["expected"]; variables=row["variables"]
     require(type(fs) is list and 1<=len(fs)<=4 and type(expected) is list and
             1<=len(expected)<=4 and type(variables) is list and len(variables)<=3
             and len(set(variables))==len(variables), "Invalid expression/answer arity")
     x=[m.symbol(v) for v in variables]
-    f=[m.parse(v,poles=kind=="equation") for v in fs]
+    f=[s.oo if kind=="limit" and i==1 and v=="infinity" else m.parse(v,poles=kind=="equation") for i,v in enumerate(fs)]
     a=[m.parse(v) for v in expected]
     require(set(row["positive"])<=set(m.symbols),"Unused positivity assumption")
     line=lambda v:decimal_display(v)
@@ -209,6 +361,83 @@ def verify(row, topic):
         keys=["Antiderivative: "+line(expected[0])+" + C"]
         parts=[canonical(f[0],x)]
         method="Independently differentiate the reviewed antiderivative; confirm exact original integrand on the stated domain."
+    elif kind=="limit":
+        require(len(f)==2 and len(x)==len(a)==1 and x[0] not in f[1].free_symbols,"Invalid limit shape")
+        z=x[0];at=f[1]
+        germs=[s.limit(f[0],z,at,dir=d) for d in (("-",) if at==s.oo else ("+","-"))]
+        require(all(equal(g,a[0]) for g in germs),"Independent one-sided limits differ")
+        prompt=[f"Evaluate the limit as {variables[0]} approaches {shown[1]}.",shown[0]]
+        keys=["Limit: "+line(expected[0])];parts=[canonical(f[0],x),str(at)]
+        method="Compute the exact limit (both sides at finite points), and compare with independently reviewed result."
+    elif kind in ("definite","area-mean","volume","area-between","improper-area"):
+        require(len(x)==1 and len(f)==(4 if kind=="area-between" else 3) and len(a)==(2 if kind in ("area-mean","area-between") else 1),"Invalid definite integral shape")
+        z=x[0];lo,hi=f[-2:]
+        require(z not in lo.free_symbols|hi.free_symbols and (hi-lo).is_positive is True,"Unordered or uncertified bounds")
+        expr=f[0]-f[1] if kind=="area-between" else f[0]**2 if kind=="volume" else f[0]
+        def nonnegative(curve):
+            t=s.Symbol("t",positive=True)
+            mapped=curve.subs(z,lo+(hi-lo)*t/(1+t))
+            proven=s.simplify(mapped).is_nonnegative is True
+            if not proven:
+                from sympy.calculus.util import function_range
+                values=function_range(curve,z,s.Interval.open(lo,hi))
+                proven=values.is_subset(s.Interval(0,s.oo)) is True
+            require(proven,"Geometric area sign not certified on interior")
+        if kind in ("area-mean","area-between","improper-area"): nonnegative(expr)
+        scale=s.pi if kind=="volume" else 1
+        got=s.integrate(expr,(z,lo,hi))*scale
+        require(equal(got,a[0]),"Definite integral differs")
+        prim=s.integrate(expr,z)
+        require(not prim.has(s.Integral) and equal(s.diff(prim,z),expr),"Missing exact primitive")
+        endpoints=s.limit(prim,z,hi,dir="-")-s.limit(prim,z,lo,dir="+")
+        require(equal(endpoints*scale,a[0]),"Independent endpoint evaluation differs")
+        if kind=="area-mean":require(equal(got/(hi-lo),a[1]),"Mean value differs")
+        if kind=="area-between":
+            nonnegative(f[1])
+            lower=s.integrate(f[1],z)
+            require(not lower.has(s.Integral) and equal(s.diff(lower,z),f[1]) and
+                equal(s.integrate(f[1],(z,lo,hi)),a[1]) and
+                equal(s.limit(lower,z,hi,dir="-")-s.limit(lower,z,lo,dir="+"),a[1]),"Lower-area certificate differs")
+        task={"definite":"Evaluate the definite integral","improper-area":"Find the area under the curve (an improper integral)", "area-mean":"Find the area under the curve and its mean ordinate", "volume":"Find the volume formed about the x-axis", "area-between":"Find the area between the two curves"}[kind]
+        prompt=[task+" from "+shown[-2]+" to "+shown[-1]+".",shown[0]]
+        if kind=="area-between":prompt.append(shown[1])
+        keys=[("Integral" if kind=="definite" else "Volume" if kind=="volume" else "Area")+": "+line(expected[0])]
+        if kind=="area-mean":keys.append("Mean ordinate: "+line(expected[1]))
+        if kind=="area-between":keys.append("Area beneath lower branch: "+line(expected[1]))
+        parts=[canonical(expr,x),str(lo),str(hi)]
+        method="Exact definite integral and separately differentiated primitive with one-sided endpoint evaluation; mean value when requested."
+    elif kind=="extrema":
+        require(len(f)==len(x)==1 and len(a)>0 and len(a)%2==0,"Expected pairs of stationary point and curvature sign")
+        z=x[0];derivative=s.diff(f[0],z);roots=s.solveset(derivative,z,domain=s.S.Reals)
+        require(isinstance(roots,s.FiniteSet) and set(a[::2])==set(roots),"Stationary roots not complete")
+        keys=[]
+        for raw,point,sign in zip(expected[::2],a[::2],a[1::2],strict=True):
+            second=s.diff(f[0],z,2).subs(z,point)
+            require(sign in (-1,1) and (sign==1 and second.is_positive is True or sign==-1 and second.is_negative is True),"Reviewed curvature classification differs")
+            keys.append(("Local minimum" if sign==1 else "Local maximum")+" at "+variables[0]+" = "+raw)
+        prompt=["Find and classify all stationary points.",shown[0]]
+        parts=[canonical(f[0],x)]
+        method="Complete real stationary roots and exact nonzero second-derivative classification."
+    elif kind in ("projection","prism-volume","pyramid-volume","box-volume"):
+        require(not x and len(a)==1 and row["note"],"Invalid geometric certificate")
+        if kind=="projection":
+            require(len(f)==2 and f[0].is_positive and 0<=f[1]<=90,"Invalid projection shape")
+            z=f[0]*s.cos(s.pi*f[1]/180)
+            require(equal(z**2+f[0]**2*s.sin(s.pi*f[1]/180)**2,f[0]**2),"Projection identity fails")
+        elif kind in ("prism-volume","pyramid-volume"):
+            require(len(f)==2 and all(t.is_positive for t in f),"Invalid volume dimensions")
+            z=f[0]*f[1]/(3 if kind=="pyramid-volume" else 1)
+            h=s.Symbol("h",real=True)
+            section=f[0]*(h/f[1])**2 if kind=="pyramid-volume" else f[0]
+            require(equal(s.integrate(section,(h,0,f[1])),z),"Cross-section volume check differs")
+        else:
+            require(len(f)==3 and all(t.is_positive for t in f),"Invalid box dimensions")
+            z=s.prod(f)
+            require(equal(z/f[0],f[1]*f[2]),"Independent box-volume check differs")
+        require(equal(z,a[0]),"Reviewed geometric answer differs")
+        prompt=[row["note"]];keys=["Verified result: "+line(expected[0])]
+        parts=[str(t) for t in f];shown=[row["note"]]
+        method="Exact trigonometric projection identity or independently integrated cross-section volume, checked against an independently authored key."
     elif kind=="equation":
         require(len(f)==2 and len(x)==1 and all(v.free_symbols<={x[0]} for v in f+a),"Equation must be univariate rational")
         z=x[0]
@@ -288,7 +517,7 @@ def verify(row, topic):
         review_note=note
     elif row["id"]=="thompson-1914-xvi-1":
         prompt.insert(1,"2/3 + 1/3 + 1/6 + 1/12 + 1/24 + ...")
-    elif note and kind not in ('equation','system'):
+    elif note and kind not in ('equation','system','projection','prism-volume','pyramid-volume','box-volume'):
         prompt.append(note)
     return {"id":row["id"],"source_id":row["source_id"],"locator":row["locator"],
             "topic":row["topic"],"branch":topic["branch"],"tier":row["tier"],

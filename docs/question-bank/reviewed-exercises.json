@@ -22,6 +22,50 @@
       "rights_url": "https://www.gutenberg.org/ebooks/36670",
       "source_url": "https://www.gutenberg.org/files/36670/36670-pdf.pdf",
       "reviewed": "2026-12-29"
+    },
+    {
+      "id": "hardy-1921",
+      "title": "A Course of Pure Mathematics",
+      "author": "G. H. Hardy (1877\u20131947)",
+      "edition": "Cambridge University Press, third edition (1921)",
+      "year": 1921,
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://www.gutenberg.org/ebooks/38769",
+      "source_url": "https://www.gutenberg.org/files/38769/38769-pdf.pdf",
+      "reviewed": "2026-12-29"
+    },
+    {
+      "id": "demorgan-1858",
+      "title": "Elements of Arithmetic",
+      "author": "Augustus De Morgan (1806\u20131871)",
+      "edition": "Walton and Maberly, seventeenth thousand (1858)",
+      "year": 1858,
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://www.gutenberg.org/ebooks/68662",
+      "source_url": "https://www.gutenberg.org/files/68662/68662-h/68662-h.htm",
+      "reviewed": "2026-12-29"
+    },
+    {
+      "id": "whitworth-1886",
+      "title": "Choice and Chance",
+      "author": "William Allen Whitworth (1840\u20131905)",
+      "edition": "Fourth enlarged edition (1886)",
+      "year": 1886,
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://commons.wikimedia.org/wiki/File:Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf",
+      "source_url": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf",
+      "reviewed": "2026-12-29"
+    },
+    {
+      "id": "slaught-lennes-1919",
+      "title": "Solid Geometry with Problems and Applications",
+      "author": "H. E. Slaught (1861\u20131937) and N. J. Lennes (1874\u20131951)",
+      "edition": "Allyn and Bacon, revised edition (1919)",
+      "year": 1919,
+      "rights": "Public domain in the USA; underlying historical work",
+      "rights_url": "https://www.gutenberg.org/ebooks/29807",
+      "source_url": "https://www.gutenberg.org/files/29807/29807-pdf.pdf",
+      "reviewed": "2026-12-29"
     }
   ],
   "topics": [
@@ -120,6 +164,102 @@
       "branch": "linear-algebra",
       "title": "Linear systems with fractions",
       "description": "Eliminate denominators and verify both equations"
+    },
+    {
+      "id": "finite-limits",
+      "branch": "calculus",
+      "title": "Finite limits and indeterminate forms",
+      "description": "Exact two-sided limits and cancellation"
+    },
+    {
+      "id": "infinite-limits",
+      "branch": "calculus",
+      "title": "Limits at infinity",
+      "description": "Limits involving radicals and unbounded variables"
+    },
+    {
+      "id": "integration-methods",
+      "branch": "calculus",
+      "title": "Integration by parts and substitution",
+      "description": "Recognize transformations and derive exact primitives"
+    },
+    {
+      "id": "area-mean",
+      "branch": "calculus",
+      "title": "Definite integration and mean values",
+      "description": "Areas under and between curves, and mean ordinates"
+    },
+    {
+      "id": "improper-integrals",
+      "branch": "calculus",
+      "title": "Improper integrals",
+      "description": "Check convergence with one-sided endpoint limits"
+    },
+    {
+      "id": "volume-revolution",
+      "branch": "calculus",
+      "title": "Volumes of revolution",
+      "description": "Volumes about the horizontal axis by the disk method"
+    },
+    {
+      "id": "stationary-points",
+      "branch": "calculus",
+      "title": "Stationary points and local extrema",
+      "description": "Complete real critical points and maximum or minimum classification"
+    },
+    {
+      "id": "projection-trig",
+      "branch": "algebra",
+      "title": "Trigonometric projection",
+      "description": "Calculate projected lengths with exact cosine values"
+    },
+    {
+      "id": "solid-volume",
+      "branch": "linear-algebra",
+      "title": "Solid geometry and volume",
+      "description": "Exact volumes of prisms, rectangular solids and pyramids"
+    },
+    {
+      "id": "letter-probability",
+      "branch": "statistics",
+      "title": "Finite sample space and letter probability",
+      "description": "Uniform draws of physical letters with explicit event conditions"
+    },
+    {
+      "id": "position-probability",
+      "branch": "statistics",
+      "title": "Position and matching probability",
+      "description": "Uniform positions in a row or circle and matching outcomes"
+    },
+    {
+      "id": "binomial-probability",
+      "branch": "statistics",
+      "title": "Bernoulli and binomial probability",
+      "description": "Independent repeated trials with exact probabilities"
+    },
+    {
+      "id": "multinomial-probability",
+      "branch": "statistics",
+      "title": "Multinomial probability",
+      "description": "Categorical independent outcomes and specified counts"
+    },
+    {
+      "id": "number-divisibility",
+      "branch": "proofs",
+      "title": "Greatest common divisor and least common multiple",
+      "description": "Exact positive-integer divisibility and Euclidean checks"
+    },
+    {
+      "id": "combinatorial-counting",
+      "branch": "proofs",
+      "title": "Combinations and ordered arrangements",
+      "description": "Distinct selections and arrangements in finite sets"
+    },
+    {
+      "id": "combinatorial-parity",
+      "branch": "proofs",
+      "title": "Combinatorial parity",
+      "description": "Count subsets by odd and even sum"
     }
   ],
   "questions": [
@@ -3210,6 +3350,1605 @@
       ],
       "positive": [],
       "note": "The printed list of terms is represented by a sum; signs and operands unchanged."
+    },
+    {
+      "id": "thompson-1914-xix-1",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 1, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Challenge",
+      "kind": "antiderivative",
+      "expressions": [
+        "(a^2-x^2)^(1/2)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "x*(a^2-x^2)^(1/2)/2+a^2*asin(x/a)/2"
+      ],
+      "positive": [
+        "a"
+      ],
+      "note": "Use the real interval -a < x < a."
+    },
+    {
+      "id": "thompson-1914-xix-2",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 2, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Standard",
+      "kind": "antiderivative",
+      "expressions": [
+        "x*log(x)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "x^2/2*(log(x)-1/2)"
+      ],
+      "positive": [
+        "x"
+      ],
+      "note": ""
+    },
+    {
+      "id": "thompson-1914-xix-3",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 3, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Challenge",
+      "kind": "antiderivative",
+      "expressions": [
+        "x^a*log(x)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "x^(a+1)/(a+1)*(log(x)-1/(a+1))"
+      ],
+      "positive": [
+        "x"
+      ],
+      "note": "Assume a is real and a is not -1."
+    },
+    {
+      "id": "thompson-1914-xix-4",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 4, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Standard",
+      "kind": "antiderivative",
+      "expressions": [
+        "exp(x)*cos(exp(x))"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "sin(exp(x))"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "thompson-1914-xix-5",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 5, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Standard",
+      "kind": "antiderivative",
+      "expressions": [
+        "cos(log(x))/x"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "sin(log(x))"
+      ],
+      "positive": [
+        "x"
+      ],
+      "note": ""
+    },
+    {
+      "id": "thompson-1914-xix-6",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XIX, no. 6, printed p. 231",
+      "topic": "integration-methods",
+      "tier": "Challenge",
+      "kind": "antiderivative",
+      "expressions": [
+        "x^2*exp(x)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "exp(x)*(x^2-2*x+2)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "thompson-1914-ix-1",
+      "source_id": "thompson-1914",
+      "locator": "Exercises IX, no. 1, printed pp. 107\u2013108",
+      "topic": "stationary-points",
+      "tier": "Standard",
+      "kind": "extrema",
+      "expressions": [
+        "x^2/(x+1)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "-2",
+        "-1",
+        "0",
+        "1"
+      ],
+      "positive": [],
+      "note": "Exclude x = -1."
+    },
+    {
+      "id": "thompson-1914-ix-6",
+      "source_id": "thompson-1914",
+      "locator": "Exercises IX, no. 6, printed pp. 107\u2013108",
+      "topic": "stationary-points",
+      "tier": "Standard",
+      "kind": "extrema",
+      "expressions": [
+        "x^5-5*x"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "-1",
+        "-1",
+        "1",
+        "1"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "thompson-1914-xviii-3",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XVIII, no. 3, printed pp. 221\u2013222",
+      "topic": "area-mean",
+      "tier": "Easy",
+      "kind": "area-mean",
+      "expressions": [
+        "sin(x)",
+        "0",
+        "pi"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "2",
+        "2/pi"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "thompson-1914-xviii-4",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XVIII, no. 4, printed pp. 221\u2013222",
+      "topic": "area-mean",
+      "tier": "Standard",
+      "kind": "area-mean",
+      "expressions": [
+        "sin(x)^2",
+        "0",
+        "pi"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "pi/2",
+        "1/2"
+      ],
+      "positive": [],
+      "note": "Use one positive arch."
+    },
+    {
+      "id": "thompson-1914-xviii-5",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XVIII, no. 5, printed pp. 221\u2013222",
+      "topic": "area-mean",
+      "tier": "Challenge",
+      "kind": "area-between",
+      "expressions": [
+        "x^2+x^(5/2)",
+        "x^2-x^(5/2)",
+        "0",
+        "1"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "4/7",
+        "1/21"
+      ],
+      "positive": [],
+      "note": "Also find the area of the positive portion of the lower branch above the horizontal axis, from 0 to 1."
+    },
+    {
+      "id": "thompson-1914-xviii-7",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XVIII, no. 7, printed pp. 221\u2013222",
+      "topic": "improper-integrals",
+      "tier": "Challenge",
+      "kind": "improper-area",
+      "expressions": [
+        "x^3-log(x)",
+        "0",
+        "1"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "5/4"
+      ],
+      "positive": [],
+      "note": "The lower endpoint is improper; take the limit from the right."
+    },
+    {
+      "id": "thompson-1914-xviii-8",
+      "source_id": "thompson-1914",
+      "locator": "Exercises XVIII, no. 8, printed pp. 221\u2013222",
+      "topic": "volume-revolution",
+      "tier": "Standard",
+      "kind": "volume",
+      "expressions": [
+        "(1+x^2)^(1/2)",
+        "0",
+        "4"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "76*pi/3"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-lviii-1",
+      "source_id": "hardy-1921",
+      "locator": "Examples LVIII, no. 1, printed p. 329",
+      "topic": "finite-limits",
+      "tier": "Challenge",
+      "kind": "limit",
+      "expressions": [
+        "(x-(n+1)*x^(n+1)+n*x^(n+2))/(1-x)^2",
+        "1"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "n*(n+1)/2"
+      ],
+      "positive": [],
+      "note": "Assume n is a positive integer."
+    },
+    {
+      "id": "hardy-1921-lviii-2a",
+      "source_id": "hardy-1921",
+      "locator": "Examples LVIII, no. 2 first, printed p. 329",
+      "topic": "finite-limits",
+      "tier": "Standard",
+      "kind": "limit",
+      "expressions": [
+        "(tan(x)-x)/(x-sin(x))",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-lviii-3",
+      "source_id": "hardy-1921",
+      "locator": "Examples LVIII, no. 3, printed p. 329",
+      "topic": "infinite-limits",
+      "tier": "Standard",
+      "kind": "limit",
+      "expressions": [
+        "x*((x^2+a^2)^(1/2)-x)",
+        "infinity"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "a^2/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-lviii-5a",
+      "source_id": "hardy-1921",
+      "locator": "Examples LVIII, no. 5 first, printed p. 329",
+      "topic": "finite-limits",
+      "tier": "Challenge",
+      "kind": "limit",
+      "expressions": [
+        "(csc(x)-1/x-x/6)/x^3",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "7/360"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-lviii-5b",
+      "source_id": "hardy-1921",
+      "locator": "Examples LVIII, no. 5 second, printed p. 329",
+      "topic": "finite-limits",
+      "tier": "Challenge",
+      "kind": "limit",
+      "expressions": [
+        "(cot(x)-1/x+x/3)/x^3",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "-1/45"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-lviii-6a",
+      "source_id": "hardy-1921",
+      "locator": "Examples LVIII, no. 6 first, printed p. 329",
+      "topic": "finite-limits",
+      "tier": "Challenge",
+      "kind": "limit",
+      "expressions": [
+        "(sin(x)*asin(x)-x^2)/x^6",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "1/18"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-lviii-6b",
+      "source_id": "hardy-1921",
+      "locator": "Examples LVIII, no. 6 second, printed p. 329",
+      "topic": "finite-limits",
+      "tier": "Challenge",
+      "kind": "limit",
+      "expressions": [
+        "(tan(x)*atan(x)-x^2)/x^6",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "2/9"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-v-misc-5",
+      "source_id": "hardy-1921",
+      "locator": "Ch. V Miscellaneous Examples, no. 5, printed p. 234",
+      "topic": "infinite-limits",
+      "tier": "Standard",
+      "kind": "limit",
+      "expressions": [
+        "x^(1/2)*((x+a)^(1/2)-x^(1/2))",
+        "infinity"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "a/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-v-misc-8",
+      "source_id": "hardy-1921",
+      "locator": "Ch. V Miscellaneous Examples, no. 8, printed p. 234",
+      "topic": "infinite-limits",
+      "tier": "Challenge",
+      "kind": "limit",
+      "expressions": [
+        "x*((x^2+(x^4+1)^(1/2))^(1/2)-x*2^(1/2))",
+        "infinity"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "0"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "hardy-1921-v-misc-9",
+      "source_id": "hardy-1921",
+      "locator": "Ch. V Miscellaneous Examples, no. 9, printed p. 234",
+      "topic": "finite-limits",
+      "tier": "Easy",
+      "kind": "limit",
+      "expressions": [
+        "sec(x)-tan(x)",
+        "pi/2"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "0"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "slaught-lennes-1919-app-ii-1-20",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Appendix II, Exercise 1, 20 degrees, printed p. 190",
+      "topic": "projection-trig",
+      "tier": "Standard",
+      "kind": "projection",
+      "expressions": [
+        "10",
+        "20"
+      ],
+      "variables": [],
+      "expected": [
+        "10*cos(pi/9)"
+      ],
+      "positive": [],
+      "note": "A segment is 10 inches long and makes an angle of 20 degrees with a plane. Find its projected length on that plane in inches."
+    },
+    {
+      "id": "slaught-lennes-1919-app-ii-1-30",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Appendix II, Exercise 1, 30 degrees, printed p. 190",
+      "topic": "projection-trig",
+      "tier": "Easy",
+      "kind": "projection",
+      "expressions": [
+        "10",
+        "30"
+      ],
+      "variables": [],
+      "expected": [
+        "5*3^(1/2)"
+      ],
+      "positive": [],
+      "note": "A segment is 10 inches long and makes an angle of 30 degrees with a plane. Find its projected length on that plane in inches."
+    },
+    {
+      "id": "slaught-lennes-1919-app-ii-1-45",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Appendix II, Exercise 1, 45 degrees, printed p. 190",
+      "topic": "projection-trig",
+      "tier": "Easy",
+      "kind": "projection",
+      "expressions": [
+        "10",
+        "45"
+      ],
+      "variables": [],
+      "expected": [
+        "5*2^(1/2)"
+      ],
+      "positive": [],
+      "note": "A segment is 10 inches long and makes an angle of 45 degrees with a plane. Find its projected length on that plane in inches."
+    },
+    {
+      "id": "slaught-lennes-1919-app-ii-1-60",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Appendix II, Exercise 1, 60 degrees, printed p. 190",
+      "topic": "projection-trig",
+      "tier": "Easy",
+      "kind": "projection",
+      "expressions": [
+        "10",
+        "60"
+      ],
+      "variables": [],
+      "expected": [
+        "5"
+      ],
+      "positive": [],
+      "note": "A segment is 10 inches long and makes an angle of 60 degrees with a plane. Find its projected length on that plane in inches."
+    },
+    {
+      "id": "slaught-lennes-1919-app-ii-1-90",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Appendix II, Exercise 1, 90 degrees, printed p. 190",
+      "topic": "projection-trig",
+      "tier": "Easy",
+      "kind": "projection",
+      "expressions": [
+        "10",
+        "90"
+      ],
+      "variables": [],
+      "expected": [
+        "0"
+      ],
+      "positive": [],
+      "note": "A segment is 10 inches long and makes an angle of 90 degrees with a plane. Find its projected length on that plane in inches."
+    },
+    {
+      "id": "slaught-lennes-1919-app-ii-1-0",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Appendix II, Exercise 1, 0 degrees, printed p. 190",
+      "topic": "projection-trig",
+      "tier": "Easy",
+      "kind": "projection",
+      "expressions": [
+        "10",
+        "0"
+      ],
+      "variables": [],
+      "expected": [
+        "10"
+      ],
+      "positive": [],
+      "note": "A segment is 10 inches long and makes an angle of 0 degrees with a plane. Find its projected length on that plane in inches."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-1-1",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 1(1), printed p. 160",
+      "topic": "solid-volume",
+      "tier": "Easy",
+      "kind": "box-volume",
+      "expressions": [
+        "6",
+        "8",
+        "23/3"
+      ],
+      "variables": [],
+      "expected": [
+        "368"
+      ],
+      "positive": [],
+      "note": "Find the volume of a rectangular solid with edge lengths 6, 8, 23/3."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-1-2",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 1(2), printed p. 160",
+      "topic": "solid-volume",
+      "tier": "Standard",
+      "kind": "box-volume",
+      "expressions": [
+        "7/8",
+        "9/10",
+        "3"
+      ],
+      "variables": [],
+      "expected": [
+        "189/80"
+      ],
+      "positive": [],
+      "note": "Find the volume of a rectangular solid with edge lengths 7/8, 9/10, 3."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-1-3",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 1(3), printed p. 160",
+      "topic": "solid-volume",
+      "tier": "Standard",
+      "kind": "box-volume",
+      "expressions": [
+        "3^(1/2)",
+        "6^(1/2)",
+        "4"
+      ],
+      "variables": [],
+      "expected": [
+        "12*2^(1/2)"
+      ],
+      "positive": [],
+      "note": "Find the volume of a rectangular solid with edge lengths 3^(1/2), 6^(1/2), 4."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-1-4",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 1(4), printed p. 160",
+      "topic": "solid-volume",
+      "tier": "Standard",
+      "kind": "box-volume",
+      "expressions": [
+        "3*5^(1/2)",
+        "15^(1/2)",
+        "3"
+      ],
+      "variables": [],
+      "expected": [
+        "45*3^(1/2)"
+      ],
+      "positive": [],
+      "note": "Find the volume of a rectangular solid with edge lengths 3*5^(1/2), 15^(1/2), 3."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-2-1",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 2(1), printed p. 160",
+      "topic": "solid-volume",
+      "tier": "Easy",
+      "kind": "prism-volume",
+      "expressions": [
+        "12",
+        "16"
+      ],
+      "variables": [],
+      "expected": [
+        "192"
+      ],
+      "positive": [],
+      "note": "Find the volume of a prism or cylinder of base area 12 and altitude 16."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-2-2",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 2(2), printed p. 160",
+      "topic": "solid-volume",
+      "tier": "Standard",
+      "kind": "prism-volume",
+      "expressions": [
+        "3^(1/2)",
+        "6^(1/2)"
+      ],
+      "variables": [],
+      "expected": [
+        "3*2^(1/2)"
+      ],
+      "positive": [],
+      "note": "Find the volume of a prism or cylinder of base area 3^(1/2) and altitude 6^(1/2)."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-2-3",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 2(3), printed p. 160",
+      "topic": "solid-volume",
+      "tier": "Standard",
+      "kind": "prism-volume",
+      "expressions": [
+        "4*2^(1/2)",
+        "10^(1/2)"
+      ],
+      "variables": [],
+      "expected": [
+        "8*5^(1/2)"
+      ],
+      "positive": [],
+      "note": "Find the volume of a prism or cylinder of base area 4*2^(1/2) and altitude 10^(1/2)."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-2-4",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 2(4), printed p. 160",
+      "topic": "solid-volume",
+      "tier": "Standard",
+      "kind": "prism-volume",
+      "expressions": [
+        "13/4",
+        "4*3^(1/2)"
+      ],
+      "variables": [],
+      "expected": [
+        "13*3^(1/2)"
+      ],
+      "positive": [],
+      "note": "Find the volume of a prism or cylinder of base area 13/4 and altitude 4*3^(1/2)."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-3-1",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 3(1), printed p. 161",
+      "topic": "solid-volume",
+      "tier": "Easy",
+      "kind": "pyramid-volume",
+      "expressions": [
+        "46",
+        "12"
+      ],
+      "variables": [],
+      "expected": [
+        "184"
+      ],
+      "positive": [],
+      "note": "Find the volume of a pyramid or cone of base area 46 and altitude 12."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-3-2",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 3(2), printed p. 161",
+      "topic": "solid-volume",
+      "tier": "Standard",
+      "kind": "pyramid-volume",
+      "expressions": [
+        "95/2",
+        "10"
+      ],
+      "variables": [],
+      "expected": [
+        "475/3"
+      ],
+      "positive": [],
+      "note": "Find the volume of a pyramid or cone of base area 95/2 and altitude 10."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-3-3",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 3(3), printed p. 161",
+      "topic": "solid-volume",
+      "tier": "Standard",
+      "kind": "pyramid-volume",
+      "expressions": [
+        "34*pi",
+        "8"
+      ],
+      "variables": [],
+      "expected": [
+        "272*pi/3"
+      ],
+      "positive": [],
+      "note": "Find the volume of a pyramid or cone of base area 34*pi and altitude 8."
+    },
+    {
+      "id": "slaught-lennes-1919-supp-3-4",
+      "source_id": "slaught-lennes-1919",
+      "locator": "Supplementary computation 3(4), printed p. 161",
+      "topic": "solid-volume",
+      "tier": "Challenge",
+      "kind": "pyramid-volume",
+      "expressions": [
+        "42*pi",
+        "6*2^(1/2)"
+      ],
+      "variables": [],
+      "expected": [
+        "84*pi*2^(1/2)"
+      ],
+      "positive": [],
+      "note": "Find the volume of a pyramid or cone of base area 42*pi and altitude 6*2^(1/2)."
+    },
+    {
+      "id": "demorgan-1858-gcd-1",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 49, GCD exercise 1",
+      "topic": "number-divisibility",
+      "tier": "Standard",
+      "kind": "gcd",
+      "expressions": [
+        "6197",
+        "9521"
+      ],
+      "variables": [],
+      "expected": [
+        "1"
+      ],
+      "positive": [],
+      "note": "Find the greatest common divisor of 6197, 9521."
+    },
+    {
+      "id": "demorgan-1858-gcd-2",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 49, GCD exercise 2",
+      "topic": "number-divisibility",
+      "tier": "Standard",
+      "kind": "gcd",
+      "expressions": [
+        "58363",
+        "2602"
+      ],
+      "variables": [],
+      "expected": [
+        "1"
+      ],
+      "positive": [],
+      "note": "Find the greatest common divisor of 58363, 2602."
+    },
+    {
+      "id": "demorgan-1858-gcd-3",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 49, GCD exercise 3",
+      "topic": "number-divisibility",
+      "tier": "Challenge",
+      "kind": "gcd",
+      "expressions": [
+        "5547",
+        "147008443"
+      ],
+      "variables": [],
+      "expected": [
+        "1849"
+      ],
+      "positive": [],
+      "note": "Find the greatest common divisor of 5547, 147008443."
+    },
+    {
+      "id": "demorgan-1858-gcd-4",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 49, GCD exercise 4",
+      "topic": "number-divisibility",
+      "tier": "Challenge",
+      "kind": "gcd",
+      "expressions": [
+        "6281",
+        "326041"
+      ],
+      "variables": [],
+      "expected": [
+        "571"
+      ],
+      "positive": [],
+      "note": "Find the greatest common divisor of 6281, 326041."
+    },
+    {
+      "id": "demorgan-1858-gcd-5",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 49, GCD exercise 5",
+      "topic": "number-divisibility",
+      "tier": "Standard",
+      "kind": "gcd",
+      "expressions": [
+        "28915",
+        "31495"
+      ],
+      "variables": [],
+      "expected": [
+        "5"
+      ],
+      "positive": [],
+      "note": "Find the greatest common divisor of 28915, 31495."
+    },
+    {
+      "id": "demorgan-1858-gcd-6",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 49, GCD exercise 6",
+      "topic": "number-divisibility",
+      "tier": "Challenge",
+      "kind": "gcd",
+      "expressions": [
+        "1509",
+        "300309"
+      ],
+      "variables": [],
+      "expected": [
+        "3"
+      ],
+      "positive": [],
+      "note": "Find the greatest common divisor of 1509, 300309."
+    },
+    {
+      "id": "demorgan-1858-lcm-1",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 51, LCM exercise 1",
+      "topic": "number-divisibility",
+      "tier": "Easy",
+      "kind": "lcm",
+      "expressions": [
+        "14",
+        "21"
+      ],
+      "variables": [],
+      "expected": [
+        "42"
+      ],
+      "positive": [],
+      "note": "Find the least common multiple of 14, 21."
+    },
+    {
+      "id": "demorgan-1858-lcm-2",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 51, LCM exercise 2",
+      "topic": "number-divisibility",
+      "tier": "Easy",
+      "kind": "lcm",
+      "expressions": [
+        "16",
+        "5",
+        "24"
+      ],
+      "variables": [],
+      "expected": [
+        "240"
+      ],
+      "positive": [],
+      "note": "Find the least common multiple of 16, 5, 24."
+    },
+    {
+      "id": "demorgan-1858-lcm-3",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 51, LCM exercise 3",
+      "topic": "number-divisibility",
+      "tier": "Challenge",
+      "kind": "lcm",
+      "expressions": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+      ],
+      "variables": [],
+      "expected": [
+        "2520"
+      ],
+      "positive": [],
+      "note": "Find the least common multiple of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10."
+    },
+    {
+      "id": "demorgan-1858-lcm-4",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 51, LCM exercise 4",
+      "topic": "number-divisibility",
+      "tier": "Challenge",
+      "kind": "lcm",
+      "expressions": [
+        "6",
+        "8",
+        "11",
+        "16",
+        "20"
+      ],
+      "variables": [],
+      "expected": [
+        "2640"
+      ],
+      "positive": [],
+      "note": "Find the least common multiple of 6, 8, 11, 16, 20."
+    },
+    {
+      "id": "demorgan-1858-lcm-5",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 51, LCM exercise 5",
+      "topic": "number-divisibility",
+      "tier": "Easy",
+      "kind": "lcm",
+      "expressions": [
+        "876",
+        "864"
+      ],
+      "variables": [],
+      "expected": [
+        "63072"
+      ],
+      "positive": [],
+      "note": "Find the least common multiple of 876, 864."
+    },
+    {
+      "id": "demorgan-1858-lcm-6",
+      "source_id": "demorgan-1858",
+      "locator": "Printed p. 51, LCM exercise 6",
+      "topic": "number-divisibility",
+      "tier": "Easy",
+      "kind": "lcm",
+      "expressions": [
+        "868",
+        "854"
+      ],
+      "variables": [],
+      "expected": [
+        "52948"
+      ],
+      "positive": [],
+      "note": "Find the least common multiple of 868, 854."
+    },
+    {
+      "id": "whitworth-1886-241",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 241, printed p. 262",
+      "topic": "letter-probability",
+      "tier": "Easy",
+      "kind": "word-vowels",
+      "expressions": [
+        "organize"
+      ],
+      "variables": [],
+      "expected": [
+        "1/2"
+      ],
+      "positive": [],
+      "note": "Choose a letter uniformly at random from the letters of organize. What is the probability it is a vowel?"
+    },
+    {
+      "id": "whitworth-1886-243",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 243, printed p. 262",
+      "topic": "letter-probability",
+      "tier": "Standard",
+      "kind": "word-vowels",
+      "expressions": [
+        "paraphrase",
+        "a"
+      ],
+      "variables": [],
+      "expected": [
+        "2/5",
+        "3/4"
+      ],
+      "positive": [],
+      "note": "Draw one letter from paraphrase at random. What is the chance it is a vowel? If it is known to be a vowel, what is the chance it is a?"
+    },
+    {
+      "id": "whitworth-1886-245",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 245, printed p. 262",
+      "topic": "letter-probability",
+      "tier": "Standard",
+      "kind": "word-same",
+      "expressions": [
+        "murmurer"
+      ],
+      "variables": [],
+      "expected": [
+        "5/28"
+      ],
+      "positive": [],
+      "note": "Draw two letters from murmurer, without replacement. What is the probability they are alike?"
+    },
+    {
+      "id": "whitworth-1886-246",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 246, printed p. 262",
+      "topic": "letter-probability",
+      "tier": "Standard",
+      "kind": "word-draw",
+      "expressions": [
+        "obsequious",
+        "2",
+        "2",
+        "aeiou"
+      ],
+      "variables": [],
+      "expected": [
+        "1/3"
+      ],
+      "positive": [],
+      "note": "Choose two letters without replacement from obsequious. What is the probability both are vowels?"
+    },
+    {
+      "id": "whitworth-1886-247",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 247, printed p. 262",
+      "topic": "letter-probability",
+      "tier": "Standard",
+      "kind": "word-draw",
+      "expressions": [
+        "association",
+        "3",
+        "1",
+        "c"
+      ],
+      "variables": [],
+      "expected": [
+        "3/11"
+      ],
+      "positive": [],
+      "note": "Choose three letters from association without replacement. What is the probability one is c?"
+    },
+    {
+      "id": "whitworth-1886-250",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 250, printed p. 262",
+      "topic": "letter-probability",
+      "tier": "Challenge",
+      "kind": "word-draw",
+      "expressions": [
+        "association",
+        "3",
+        "1",
+        "s"
+      ],
+      "variables": [],
+      "expected": [
+        "24/55"
+      ],
+      "positive": [],
+      "note": "Choose three letters from association without replacement. Find the probability that precisely one is s."
+    },
+    {
+      "id": "whitworth-1886-253",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 253, printed p. 262",
+      "topic": "letter-probability",
+      "tier": "Challenge",
+      "kind": "word-cross",
+      "expressions": [
+        "assistant",
+        "statistics"
+      ],
+      "variables": [],
+      "expected": [
+        "19/90"
+      ],
+      "positive": [],
+      "note": "Draw one letter independently from assistant and one from statistics. What is the probability they are the same?"
+    },
+    {
+      "id": "whitworth-1886-261",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 261, printed p. 263",
+      "topic": "position-probability",
+      "tier": "Standard",
+      "kind": "positions",
+      "expressions": [
+        "ring",
+        "10",
+        "1"
+      ],
+      "variables": [],
+      "expected": [
+        "2/9"
+      ],
+      "positive": [],
+      "note": "Ten people stand at random around a circle. What is the probability that two specified people are next to each other?"
+    },
+    {
+      "id": "whitworth-1886-262",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 262, printed p. 263",
+      "topic": "position-probability",
+      "tier": "Standard",
+      "kind": "positions",
+      "expressions": [
+        "line",
+        "10",
+        "1"
+      ],
+      "variables": [],
+      "expected": [
+        "1/5"
+      ],
+      "positive": [],
+      "note": "Ten people stand at random in a row. What is the probability that two specified people are next to each other?"
+    },
+    {
+      "id": "whitworth-1886-264",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 264, printed p. 263",
+      "topic": "letter-probability",
+      "tier": "Standard",
+      "kind": "word-cross",
+      "expressions": [
+        "musical",
+        "amusing"
+      ],
+      "variables": [],
+      "expected": [
+        "5/49"
+      ],
+      "positive": [],
+      "note": "Draw one letter independently from musical and from amusing. What is the probability the letters coincide?"
+    },
+    {
+      "id": "whitworth-1886-265",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 265, printed p. 263",
+      "topic": "letter-probability",
+      "tier": "Standard",
+      "kind": "word-cross",
+      "expressions": [
+        "choice",
+        "chance"
+      ],
+      "variables": [],
+      "expected": [
+        "1/6"
+      ],
+      "positive": [],
+      "note": "Draw one letter independently from choice and from chance. What is the probability the letters coincide?"
+    },
+    {
+      "id": "whitworth-1886-271",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 271, printed p. 264",
+      "topic": "position-probability",
+      "tier": "Challenge",
+      "kind": "positions",
+      "expressions": [
+        "line",
+        "12",
+        "4"
+      ],
+      "variables": [],
+      "expected": [
+        "4/33"
+      ],
+      "positive": [],
+      "note": "A, B and ten other people stand in a random row. What is the probability exactly three people stand between A and B?"
+    },
+    {
+      "id": "whitworth-1886-279",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 279, printed p. 264",
+      "topic": "binomial-probability",
+      "tier": "Standard",
+      "kind": "binomial",
+      "expressions": [
+        "6",
+        "4",
+        "2",
+        "3",
+        "exact"
+      ],
+      "variables": [],
+      "expected": [
+        "80/243"
+      ],
+      "positive": [],
+      "note": "If a player wins two out of three decisive chess games on average, what is the probability of winning precisely four of the first six decisive games? Assume independent games."
+    },
+    {
+      "id": "whitworth-1886-281",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 281, printed p. 264",
+      "topic": "position-probability",
+      "tier": "Easy",
+      "kind": "dice-match",
+      "expressions": [
+        "8",
+        "6"
+      ],
+      "variables": [],
+      "expected": [
+        "1/8"
+      ],
+      "positive": [],
+      "note": "An eight-faced numbered top and an ordinary six-sided numbered die are used independently. What is the chance of obtaining the same number?"
+    },
+    {
+      "id": "whitworth-1886-287",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 287, printed p. 265",
+      "topic": "binomial-probability",
+      "tier": "Standard",
+      "kind": "binomial",
+      "expressions": [
+        "4",
+        "3",
+        "3",
+        "4",
+        "exact"
+      ],
+      "variables": [],
+      "expected": [
+        "27/64"
+      ],
+      "positive": [],
+      "note": "An archer independently hits a target with probability 3/4. What is the probability of precisely three hits in four shots?"
+    },
+    {
+      "id": "whitworth-1886-288",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 288, printed p. 265",
+      "topic": "binomial-probability",
+      "tier": "Standard",
+      "kind": "binomial",
+      "expressions": [
+        "5",
+        "3",
+        "3",
+        "5",
+        "exact"
+      ],
+      "variables": [],
+      "expected": [
+        "216/625"
+      ],
+      "positive": [],
+      "note": "An event has independent success probability 3/5 on each trial. Find the probability of exactly three successes in five trials."
+    },
+    {
+      "id": "whitworth-1886-289",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 289, printed p. 265",
+      "topic": "multinomial-probability",
+      "tier": "Challenge",
+      "kind": "multinomial",
+      "expressions": [
+        "3",
+        "5",
+        "2",
+        "3",
+        "5",
+        "2"
+      ],
+      "variables": [],
+      "expected": [
+        "1701/20000"
+      ],
+      "positive": [],
+      "note": "In independent games, the probabilities of a win, loss and draw are 3/10, 5/10 and 2/10. Find the chance of three wins, five losses and two draws in ten games."
+    },
+    {
+      "id": "whitworth-1886-290",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 290, printed p. 265",
+      "topic": "binomial-probability",
+      "tier": "Challenge",
+      "kind": "binomial",
+      "expressions": [
+        "6",
+        "4",
+        "2",
+        "3",
+        "at-least"
+      ],
+      "variables": [],
+      "expected": [
+        "496/729"
+      ],
+      "positive": [],
+      "note": "For six independent trials, with success probability 2/3 each time, find the probability of at least four successes."
+    },
+    {
+      "id": "whitworth-1886-11",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 11, printed p. 245",
+      "topic": "combinatorial-counting",
+      "tier": "Easy",
+      "kind": "count-product",
+      "expressions": [
+        "6",
+        "5"
+      ],
+      "variables": [],
+      "expected": [
+        "30"
+      ],
+      "positive": [],
+      "note": "From six pairs of gloves, choose one right and one left glove that are not a matching pair. How many selections are possible?"
+    },
+    {
+      "id": "whitworth-1886-19",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 19, printed p. 245",
+      "topic": "combinatorial-counting",
+      "tier": "Easy",
+      "kind": "choose",
+      "expressions": [
+        "5",
+        "3"
+      ],
+      "variables": [],
+      "expected": [
+        "10"
+      ],
+      "positive": [],
+      "note": "How many sets of three distinct colours can be chosen from five colours?"
+    },
+    {
+      "id": "whitworth-1886-20",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 20, printed p. 245",
+      "topic": "combinatorial-counting",
+      "tier": "Standard",
+      "kind": "arrange",
+      "expressions": [
+        "5",
+        "3"
+      ],
+      "variables": [],
+      "expected": [
+        "60"
+      ],
+      "positive": [],
+      "note": "Three distinct colours are selected from five and placed in horizontal order. How many arrangements are possible?"
+    },
+    {
+      "id": "whitworth-1886-21",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 21, printed p. 245",
+      "topic": "combinatorial-counting",
+      "tier": "Standard",
+      "kind": "arrange",
+      "expressions": [
+        "5",
+        "2"
+      ],
+      "variables": [],
+      "expected": [
+        "20"
+      ],
+      "positive": [],
+      "note": "With five languages, how many directed two-language dictionaries can be prepared? Treat A-to-B and B-to-A as distinct."
+    },
+    {
+      "id": "whitworth-1886-29",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 29, printed p. 246",
+      "topic": "combinatorial-counting",
+      "tier": "Easy",
+      "kind": "count-product",
+      "expressions": [
+        "7",
+        "9"
+      ],
+      "variables": [],
+      "expected": [
+        "63"
+      ],
+      "positive": [],
+      "note": "One person has seven distinct books, another has nine distinct books. In how many ways can they exchange one book for one?"
+    },
+    {
+      "id": "whitworth-1886-30",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 30, printed p. 246",
+      "topic": "combinatorial-counting",
+      "tier": "Standard",
+      "kind": "choose-product",
+      "expressions": [
+        "7",
+        "2",
+        "9",
+        "2"
+      ],
+      "variables": [],
+      "expected": [
+        "756"
+      ],
+      "positive": [],
+      "note": "One person has seven distinct books and another has nine. In how many ways can they exchange two books for two?"
+    },
+    {
+      "id": "whitworth-1886-34",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 34, printed p. 246",
+      "topic": "combinatorial-counting",
+      "tier": "Challenge",
+      "kind": "choose-product",
+      "expressions": [
+        "12",
+        "4",
+        "15",
+        "4"
+      ],
+      "variables": [],
+      "expected": [
+        "675675"
+      ],
+      "positive": [],
+      "note": "Choose four from one set of twelve and four from another set of fifteen. How many selections are possible?"
+    },
+    {
+      "id": "whitworth-1886-35",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 35, printed p. 246",
+      "topic": "combinatorial-counting",
+      "tier": "Standard",
+      "kind": "choose",
+      "expressions": [
+        "29",
+        "5"
+      ],
+      "variables": [],
+      "expected": [
+        "118755"
+      ],
+      "positive": [],
+      "note": "A club has 30 members. One member invites five of the other members each day, making a different party daily. For how many days can he do this?"
+    },
+    {
+      "id": "whitworth-1886-41",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 41, printed p. 247",
+      "topic": "combinatorial-counting",
+      "tier": "Challenge",
+      "kind": "multiset",
+      "expressions": [
+        "possessions"
+      ],
+      "variables": [],
+      "expected": [
+        "166320"
+      ],
+      "positive": [],
+      "note": "Count the distinct arrangements of all the letters in possessions."
+    },
+    {
+      "id": "whitworth-1886-42",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 42, printed p. 247",
+      "topic": "combinatorial-counting",
+      "tier": "Challenge",
+      "kind": "multiset",
+      "expressions": [
+        "cockatoo"
+      ],
+      "variables": [],
+      "expected": [
+        "3360"
+      ],
+      "positive": [],
+      "note": "Count the distinct arrangements of all the letters in cockatoo."
+    },
+    {
+      "id": "whitworth-1886-101",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 101, printed p. 250",
+      "topic": "combinatorial-parity",
+      "tier": "Standard",
+      "kind": "parity",
+      "expressions": [
+        "20",
+        "2",
+        "1"
+      ],
+      "variables": [],
+      "expected": [
+        "100"
+      ],
+      "positive": [],
+      "note": "Choose two different integers from 20 consecutive integers. How many choices have odd sum?"
+    },
+    {
+      "id": "whitworth-1886-102",
+      "source_id": "whitworth-1886",
+      "locator": "Exercise 102, printed p. 250",
+      "topic": "combinatorial-parity",
+      "tier": "Challenge",
+      "kind": "parity",
+      "expressions": [
+        "30",
+        "3",
+        "0"
+      ],
+      "variables": [],
+      "expected": [
+        "2030"
+      ],
+      "positive": [],
+      "note": "Choose three different integers from 30 consecutive integers. How many choices have even sum?"
     }
   ]
 }

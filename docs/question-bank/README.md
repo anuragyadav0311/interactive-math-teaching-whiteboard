@@ -37,8 +37,8 @@ and Advanced options remain explicit, unchanged fallback paths.
    trigonometry, C linear algebra and geometry, D probability/statistics,
    E discrete mathematics/number theory. Record actual exercise counts,
    missing subtopics and verification constraints; not just new templates.
-   The first tranche does NOT cover the whole syllabus. The two uncovered
-   branches currently show zero imported exercises.
+   The first tranche does NOT cover the whole syllabus. The two then-uncovered
+   branches initially showed zero imported exercises; see the current tranche below.
 5. **Optional teacher slide matching.** Local-only pasted complete formulas
    (one per line) can exclude exact literal matches; the input is never
    sent. An explicit, resource-bounded PPTX text extractor plus structured
@@ -86,7 +86,7 @@ The main source strings are original numeric operands, formulas and
 normalized instructions; no source page artwork, full PDF or OCR training
 corpus is distributed.
 
-### Certified counts: 152 direct questions, 16 topics, 2 historical books
+### Historical initial counts: 152 direct questions, 16 topics, 2 historical books
 
 | Branch | Topic | Easy | Standard | Challenge |
 | --- | --- | ---: | ---: | ---: |
@@ -107,10 +107,9 @@ corpus is distributed.
 | Linear algebra | Two-variable linear systems | 8 | 8 | 0 |
 | Linear algebra | Linear systems with fractions | 0 | 2 | 7 |
 
-Current branch totals: Calculus 72, algebra 55, linear algebra/geometry 25,
+Initial branch totals: Calculus 72, algebra 55, linear algebra/geometry 25,
 probability/statistics 0, proofs/discrete 0. All 152 reviewed records
-certified; no equivalent duplicate fingerprint admitted. Full calculus
-breadth, D/E and actual geometry questions remain explicit gaps.
+certified; no equivalent duplicate fingerprint admitted. Full calculus breadth, D/E and actual geometry were initial gaps; the next tranche adds coverage, not completeness.
 
 ## Data and operational contract
 
@@ -167,3 +166,103 @@ actual AI tools entry, no student bank access, local-only slide exclusion,
 3, explicit fallback, 390px UI, no out-of-origin requests or JS errors.
 All classrooms and documents were disposable synthetic fixtures; no public
 deployment, actual provider, model, teacher slide or student data used.
+
+
+## Broadening tranche: 235 directly indexed questions, 32 topics, six works
+
+Four additional original historical editions are now used at exercise level:
+- G. H. Hardy, *A Course of Pure Mathematics*, Cambridge University Press,
+  third edition 1921, [exact historical edition, PG 38769](https://www.gutenberg.org/ebooks/38769).
+  The catalogue marks it public domain in the USA and the author died 1947.
+  Examples LVIII printed 329 and Chapter V miscellaneous examples 234 are
+  transcribed at the original equation/parameter level. Finite both-sided
+  and infinite limits are independently re-evaluated, not generated.
+- Augustus De Morgan, *Elements of Arithmetic*, Walton and Maberly,
+  seventeenth-thousand printing 1858, [exact title page and exercise text, PG 68662](https://www.gutenberg.org/ebooks/68662).
+  Author died 1871; actual GCD/LCM exercises pp. 49 and 51. Positive integer
+  parameters and exact Euclidean identities checked.
+- W. A. Whitworth, *Choice and Chance*, fourth enlarged edition 1886,
+  [Cornell digitization with public-domain rights statement](https://commons.wikimedia.org/wiki/File:Choice_and_chance%3B_an_elementary_treatise_on_permutations%2C_combinations%2C_and_probability%2C_with_640_exercises_%28IA_cu31924002940280%29.pdf).
+  Author 1840–1905. The original title-page preface reports 640 exercises;
+  only the selected 30 original problems below are reviewed and admitted,
+  not all 640. Exact source words, operands and conditions were retained
+  with newly worded instructions. Counting uses bounded factorial identities,
+  Euclidean identities and independent finite enumeration. Exercise 265's
+  attempted answer 7/36 was rejected; actual double-letter enumeration
+  gives 1/6. No copied protected answer key, no real gambling content.
+- H. E. Slaught and N. J. Lennes, *Solid Geometry with Problems and
+  Applications*, Allyn and Bacon revised edition 1919,
+  [PG 29807 exact title and 1919 copyright date](https://www.gutenberg.org/ebooks/29807),
+  with both authors' death dates 1937 and 1951 respectively
+  ([Smithsonian biographical record for Lennes](https://www.americanhistory.si.edu/fr/collections/object/nmah_1082771)).
+  Source projection exercise Appendix II p.190 and supplementary computation
+  pp.160–161. Exact trig identities and cross-sectional integration confirm
+  geometric numerical results.
+
+Additional Thompson original exercises XIX and XVIII and IX now include
+integration by parts/substitution, definite integral areas and averages,
+an improper endpoint, volumes of revolution and local extrema. Thompson
+XVIII.5 includes both original requested regions (4/7 and 1/21), not just
+one. The original XVIII.1 ambiguous signed-area answer is not imported.
+As with the initial sources, only these exact historical underlying works
+are included, no modern protected edition or full scanned textbook.
+
+### Current exact coverage
+
+| Branch | Topic | Easy | Standard | Challenge |
+| --- | --- | ---: | ---: | ---: |
+| Calculus | Power rule and fractional powers | 1 | 6 | 7 |
+| Calculus | Polynomial derivatives | 4 | 0 | 0 |
+| Calculus | Product and quotient rules | 1 | 2 | 3 |
+| Calculus | Chain rule and nested powers | 2 | 3 | 4 |
+| Calculus | Higher derivatives | 1 | 1 | 1 |
+| Calculus | Trigonometric and logarithmic derivatives | 3 | 7 | 3 |
+| Calculus | Partial derivatives | 0 | 1 | 1 |
+| Calculus | Indefinite integrals | 5 | 4 | 2 |
+| Calculus | Trigonometric integrals | 1 | 2 | 2 |
+| Calculus | Exponential and logarithmic integrals | 1 | 2 | 1 |
+| Calculus | Infinite geometric series | 1 | 0 | 0 |
+| Algebra & functions | Quadratic equations | 9 | 11 | 0 |
+| Algebra & functions | Rational equations and restrictions | 0 | 4 | 12 |
+| Algebra & functions | Collecting like terms | 10 | 6 | 3 |
+| Linear algebra & geometry | Two-variable linear systems | 8 | 8 | 0 |
+| Linear algebra & geometry | Linear systems with fractions | 0 | 2 | 7 |
+| Calculus | Finite limits and indeterminate forms | 1 | 1 | 5 |
+| Calculus | Limits at infinity | 0 | 2 | 1 |
+| Calculus | Integration by parts and substitution | 0 | 3 | 3 |
+| Calculus | Definite integration and mean values | 1 | 1 | 1 |
+| Calculus | Improper integrals | 0 | 0 | 1 |
+| Calculus | Volumes of revolution | 0 | 1 | 0 |
+| Calculus | Stationary points and local extrema | 0 | 2 | 0 |
+| Algebra & functions | Trigonometric projection | 5 | 1 | 0 |
+| Linear algebra & geometry | Solid geometry and volume | 3 | 8 | 1 |
+| Probability & statistics | Finite sample space and letter probability | 1 | 6 | 2 |
+| Probability & statistics | Position and matching probability | 1 | 2 | 1 |
+| Probability & statistics | Bernoulli and binomial probability | 0 | 3 | 1 |
+| Probability & statistics | Multinomial probability | 0 | 0 | 1 |
+| Discrete mathematics | Greatest common divisor and least common multiple | 4 | 3 | 5 |
+| Discrete mathematics | Combinations and ordered arrangements | 3 | 4 | 3 |
+| Discrete mathematics | Combinatorial parity | 0 | 1 | 1 |
+
+Current branch totals: calculus 95, algebra/functions 61, linear algebra/geometry
+37, probability/statistics 18, discrete mathematics 24. These are **235 actual
+stored source exercises**, not 235 templates or AI-generated questions.
+Source-level subparts are counted individually where the original enumerates
+separate mathematical tasks. Difficulty is a reviewed structural tier,
+not a learning-outcome calibration. Uncovered advanced calculus, continuity,
+general convergence/proofs, vector/matrix/eigenvalue geometry and statistical
+inference are explicit curriculum gaps. The bank is designed for future
+reviewed tranches; a source bibliography entry does not count as an imported
+book. The historical probability set is not represented as broad statistics.
+
+Artifact SHA-256:
+`277331855cd53e402e7f1e0d06a3b4db62c2043d4d0bf059fb7e3daf2691dbf2`.
+Compiler certified all 235 independent keys, zero equivalent duplicate
+fingerprints. New wrong-key controls across 24 certificate kinds, complete
+original two-area check, source-url and route controls: actual SQLite 7/7
+passed (pre-existing Starlette deprecation warning only). Existing focused
+frontend 15/15, TypeScript, scoped lint, production build passed. Real
+compiled browser 19/19 with bank on and 3/3 bank off. Checked actual new
+Whitworth retrieval, all five branches nonempty, unsupported tier disabled,
+previous exact distinct retrieval/attribution/role/fallback/no-leak controls.
+No production data, published deployment, model use or remote inference.

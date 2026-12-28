@@ -30,8 +30,8 @@ def test_entire_bank_reproducible_and_independently_certified():
     raw=compiler.canonical_bytes(actual)
     assert raw==compiler.OUTPUT.read_bytes()
     assert sha256(raw).hexdigest()==bank.REVISION
-    assert len(actual["questions"])==152
-    assert len({r["fingerprint"] for r in actual["questions"]})==152
+    assert len(actual["questions"])==235
+    assert len({r["fingerprint"] for r in actual["questions"]})==235
     assert all(r["answer"] and r["verification"] and r["locator"] for r in actual["questions"])
     assert all("Domain exclusions:" not in " ".join(r["question"]) for r in actual["questions"])
     correction=next(q for q in actual["questions"] if q["id"]=="thompson-1914-xv-1")
@@ -62,6 +62,25 @@ def test_ingestion_equivalent_equations_dedupe_and_duplicate_locator_rejected():
     with pytest.raises(compiler.ReviewError):compiler.compile_bank(source)
 
 
+def test_extended_source_certificates_and_wrong_keys_fail_closed():
+    bank=compiler.read_json(compiler.SOURCE)
+    review=bank["questions"]
+    modes={"limit","area-mean","area-between","improper-area","extrema","projection","prism-volume",
+           "pyramid-volume","gcd","lcm","word-vowels","word-same","word-draw","word-cross","positions",
+           "binomial","multinomial","dice-match","choose","arrange","choose-product","count-product","multiset","parity"}
+    for kind in modes:
+        doc=deepcopy(bank)
+        row=deepcopy(next(q for q in review if q["kind"]==kind))
+        doc["questions"]=[row]
+        actual=compiler.compile_bank(doc)
+        assert len(actual["questions"])==1
+        row["expected"][0]="999999"
+        with pytest.raises(compiler.ReviewError):compiler.compile_bank(doc)
+    record=next(q for q in review if q["id"]=="whitworth-1886-265")
+    assert record["expected"]==["1/6"]
+    assert next(q for q in review if q["id"]=="thompson-1914-xviii-5")["expected"]==["4/7","1/21"]
+
+
 def test_tampered_artifact_rejected_without_loading(monkeypatch,tmp_path):
     bad=tmp_path/"bad.json";bad.write_bytes(compiler.OUTPUT.read_bytes()+b" ")
     monkeypatch.setattr(bank,"FILE",bad)
@@ -71,10 +90,10 @@ def test_tampered_artifact_rejected_without_loading(monkeypatch,tmp_path):
 
 def test_exact_coverage_index_and_unique_exclusions():
     cat=bank.catalogue()
-    assert cat["count"]==len(cat["matching"])==152 and cat["sources"]==2
-    assert sum(r["count"] for r in cat["branches"])==152
+    assert cat["count"]==len(cat["matching"])==235 and cat["sources"]==6
+    assert sum(r["count"] for r in cat["branches"])==235
     assert not any("answer" in m or "verification" in m for m in cat["matching"])
-    assert [b["count"] for b in cat["branches"] if b["id"] in ("statistics","proofs")]==[0,0]
+    assert {b["id"]:b["count"] for b in cat["branches"]}=={'calculus': 95, 'algebra': 61, 'linear-algebra': 37, 'proofs': 24, 'statistics': 18}
     query={"schema_version":1,"revision":cat["revision"],"topic":"geometric-series","tier":"Easy","count":10,"exclude_ids":[]}
     got=bank.select(bank.Query.model_validate(query))
     assert got["available"]==1 and len(got["questions"])==1
