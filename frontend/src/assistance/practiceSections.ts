@@ -471,8 +471,30 @@ export const practiceSections=[
     ],
     "recipe": "linear_real_inequalities",
     "content_sha256": "7c07d0e83f31a9565f3c722c662d97e6f3b47d0feec54a48801054472d7dfe36"
+  },
+  {
+    "id": "wilson-1901-vector-products",
+    "title": "Vector Analysis",
+    "author": "Edwin Bidwell Wilson (1879–1964)",
+    "edition": "Charles Scribner's Sons; original 1901 edition based on Gibbs's lectures",
+    "section": "Chapter II, Direct and Skew Products of Vectors, pp. 55–110",
+    "source_url": "https://archive.org/download/cu31924001246341/cu31924001246341.pdf",
+    "rights_url": "https://commons.wikimedia.org/wiki/File:Vector_analysis;_a_text-book_for_the_use_of_students_of_mathematics_and_physics,_founded_upon_the_lectures_of_J._Willard_Gibbs_.._(IA_cu31924001246341).pdf",
+    "rights": "Public domain in the USA; original historical edition",
+    "reviewed": "2026-12-28",
+    "excerpt": "Direct and Skew Products of Vectors",
+    "rule": "Use exact scalar and oriented vector products; substitute the parametric line into the plane and prove its unique, absent or contained intersection",
+    "concept": "Exact scalar and vector products and line–plane incidence",
+    "family": "vector-geometry",
+    "tiers": [
+      "Easy",
+      "Standard",
+      "Challenge"
+    ],
+    "recipe": "exact_vector_geometry",
+    "content_sha256": "f6edf90f1b4b520e926278470724f4ebece73e6a9531d9fee48205ac7010e717"
   }
 ] as const
-export const practiceSectionRevision="c25147171d3d219d2eb3f6465b1ba6e9fdb0d26e4afbb0981ba2e697c81b33a3"
+export const practiceSectionRevision="5cde6c5665b98f86bd54ed8ae4373f9d894c05f3cf9c41d22b098019bae152b9"
 export type PracticeSection=typeof practiceSections[number]
 export const sectionById=(id:string):PracticeSection|undefined=>practiceSections.find(section=>section.id===id)

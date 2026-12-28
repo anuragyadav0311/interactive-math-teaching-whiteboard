@@ -778,7 +778,7 @@ and 30 checked curator exercises with all four exact pinned output files.
 
 ## Algebra/trigonometry B2: linear inequalities
 
-Choose **Algebra & functions → Linear inequalities and solution sets**.
+Choose **Algebra & functions → Linear inequalities and intervals**.
 Easy uses one comparison with a positive integer coefficient. Standard
 uses rational coefficients on both sides and reverses the comparison
 when isolating `x` requires division by a negative number. Challenge
@@ -807,3 +807,36 @@ compiled Chrome checks including the 390px editor and separate PDFs.
 The offline curator generated 30 approved original cases and reproduced
 all four source and curriculum files byte-for-byte. Current catalogue:
 18 supported families, 54 difficulty mappings and 22 reviewed sections.
+
+## Linear algebra and geometry C1: vectors and lines versus planes
+
+Choose **Linear algebra & geometry → Vector products and line–plane
+geometry**. Easy is a signed 2D dot product; Standard is the signed
+3D cross-product vector with rational components and deliberately
+parallel examples; Challenge classifies an exact parametric line as
+crossing, parallel and disjoint, or lying in the plane. If it crosses,
+report the parameter and all three coordinates. A zero direction or zero
+plane normal is not accepted. There is no arbitrary geometry parser or
+claim of general computational-geometry coverage.
+
+The original historical reference is [Edwin Bidwell Wilson's *Vector
+Analysis*, based on J. Willard Gibbs's lectures, original 1901
+edition](https://archive.org/download/cu31924001246341/cu31924001246341.pdf),
+chapter II pp. 55–110, [Cornell scan and public-domain-USA notice](https://commons.wikimedia.org/wiki/File:Vector_analysis;_a_text-book_for_the_use_of_students_of_mathematics_and_physics,_founded_upon_the_lectures_of_J._Willard_Gibbs_.._(IA_cu31924001246341).pdf).
+The six-word table heading is attributed; no historical exercises or
+artwork copied. The source exception pins the precise reviewed tuple and
+does not widen which websites the ordinary curator accepts for proposals.
+
+The worker uses component products, signed cyclic minors and parametric
+substitution. The independent API uses polarization, oriented determinant
+checks and linearity/incidence. The frontend rechecks using rational
+BigInt; false orientation or wrong plane points cannot produce a private
+printable key. Questions that are merely reparameterizations of the
+same line and plane do not count as distinct slots.
+
+Tests: 663/663 affected backend cases, including 240 independent
+SymPy results, malformed and wrong worker controls, and all three private
+lifecycle paths. Full web 2,295/2,295 (128 files), clean TypeScript and
+scoped lint. Compiled Mac Chrome 21/21 with mobile edit and real separate
+PDFs; 30 curator originals and four exact manifest/projection checks.
+Current reviewed catalogue: 19 families, 57 tier mappings, 23 sections.

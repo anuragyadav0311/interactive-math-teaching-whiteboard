@@ -21,6 +21,7 @@ from app.assistance.number_theory import NumberTask,parse_number_task,NumberTheo
 from app.assistance.descriptive_stats import StatsTask,parse_stats,StatsError
 from app.assistance.finite_sequences import SequenceTask,parse_sequence,sequence_terms,SequenceError
 
+from app.assistance.vector_geometry import GeometryTask,parse_geometry,geometry_tier_suitable,geometry_signature
 from app.assistance.linear_inequalities import FLIP as INEQUALITY_FLIP, InequalityTask,parse_inequality,inequality_tier_suitable
 from app.assistance.unit_circle import ACUTE,FUNCTIONS,SPECIAL,UnitCircleTask,parse_unit_circle,targets,unit_circle_tier_suitable
 from app.assistance.quadratic_surfaces import SurfaceTask,parse_surface,surface_tier_suitable
@@ -29,7 +30,7 @@ from app.assistance.polynomial_area import AreaTask,parse_area,area_tier_suitabl
 from app.assistance.tangent_lines import TangentTask,parse_tangent,tangent_tier_suitable
 from app.assistance.finite_limits import LimitTask,parse_limit,limit_tier_suitable
 
-FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities')
+FAMILIES=('linear','quadratic','derivative','critical','system','integral','counting','probability','number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities','vector-geometry')
 TIERS=('Easy','Standard','Challenge')
 ATTEMPTS=8
 DOMAIN={'kind':'reals'}
@@ -56,6 +57,7 @@ class Candidate:
     surface: SurfaceTask|None=None
     unit_circle: UnitCircleTask|None=None
     inequality: InequalityTask|None=None
+    geometry: GeometryTask|None=None
 
 
 def _n(value):
@@ -83,6 +85,7 @@ def candidate(family,tier,seed,index,revision,attempt):
         raise ValueError('Invalid practice family or generation bound.')
     r=_rng(seed,index,revision,attempt,family,tier)
     pick=lambda lo,hi,exclude=():r.choice([n for n in range(lo,hi+1) if n not in exclude])
+    if family=='vector-geometry':return geometry_candidate(r,tier,index)
     if family=='linear-inequalities':return inequality_candidate(r,tier,index)
     if family=='unit-circle':return unit_circle_candidate(r,tier,index,revision,attempt,f'unit-circle:{seed}')
     if family=='quadratic-surfaces':return surface_candidate(r,tier,index)
@@ -272,6 +275,36 @@ def number_candidate(r,tier,index,*,source=False):
         else:m=r.randint(2,97);base=r.randint(-9999,9999);exponent=r.randint(2,10**9)
         raw={'kind':'modular_power','base':base,'exponent':exponent,'modulus':m}
     return Candidate('number_theory',(),mode='number',number=parse_number_task(raw))
+
+
+def geometry_candidate(r,tier,index,*,source=False):
+    limit=13 if source else 9
+    nz=lambda:r.choice(tuple(n for n in range(-limit,limit+1) if n))
+    small=lambda:r.randint(-limit,limit)
+    def values(*v):return {'kind':kind,'vectors':[list(map(str,x)) for x in v],'offset':None if offset is None else str(offset)}
+    offset=None
+    if tier=='Easy':
+        kind='dot';a=(nz(),nz());b=(-a[1],a[0]) if index in (2,8) else (nz(),nz())
+        raw=values(a,b)
+    elif tier=='Standard':
+        kind='cross';a=(F(2*small()+1,2),nz(),small())
+        if index in (2,7):
+            k=r.choice((-3,-1,1,3))
+            b=tuple(k*x for x in a)
+        else:
+            b=(0,nz(),small())
+        raw=values(a,b)
+    else:
+        kind='line_plane';a=(small(),small(),small());n=(nz(),nz(),nz())
+        projection=sum(x*y for x,y in zip(a,n,strict=True))
+        if index in (1,2,7):
+            d=(n[1],-n[0],0)
+            offset=projection if index==2 else projection+nz()
+        else:
+            axis=r.randrange(3);d=tuple(r.choice((2,3,5,7)) if i==axis else 0 for i in range(3))
+            offset=projection+n[axis]
+        raw=values(a,d,n)
+    return Candidate('vector_geometry',(),mode='geometry',geometry=parse_geometry(raw))
 
 
 def inequality_candidate(r,tier,index,*,source=False):
@@ -556,6 +589,10 @@ def _facts(expression,operation):
 
 def fingerprint(item):
     """Algebraic signatures reject reordered/scaled equivalents and source copies."""
+    if item.operation=='vector_geometry':
+        if item.geometry is None or item.mode!='geometry' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle,item.inequality)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
+        return (('vector_geometry',item.geometry.kind,geometry_signature(item.geometry)),)
+    if item.geometry is not None:raise FamilyError('unsupported_family')
     if item.operation=='linear_inequality':
         if item.inequality is None or item.mode!='inequality' or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle)) or item.expressions or item.parameter or item.parameter_base:raise FamilyError('unsupported_family')
         task=parse_inequality(item.inequality.wire())
@@ -658,6 +695,10 @@ def eligible(item,family,tier):
     """Validate the actual mathematical family/tier, not the asserted label."""
     try:
         if family not in FAMILIES or tier not in TIERS:return False
+        if family=='vector-geometry':
+            if item.operation!='vector_geometry' or item.mode!='geometry' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle,item.inequality)) or not isinstance(item.geometry,GeometryTask):return False
+            return geometry_tier_suitable(item.geometry,tier)
+        if item.geometry is not None:return False
         if family=='linear-inequalities':
             if item.operation!='linear_inequality' or item.mode!='inequality' or item.expressions or item.parameter or item.parameter_base or any(v is not None for v in (item.system,item.integral,item.finite,item.number,item.stats,item.sequence,item.limit,item.tangent,item.area,item.series,item.surface,item.unit_circle)) or not isinstance(item.inequality,InequalityTask):return False
             return inequality_tier_suitable(item.inequality,tier)
@@ -774,6 +815,11 @@ def eligible(item,family,tier):
 
 def template(item):
     """Only this exact structured data can be rendered; no prose suggestions."""
+    if item.operation=='vector_geometry' and item.geometry:
+        t=item.geometry;named=['('+', '.join(map(str,v))+')' for v in t.vectors]
+        if t.kind=='dot':return f'Given a = {named[0]} and b = {named[1]}, find the dot product a dot b.'
+        if t.kind=='cross':return f'Given a = {named[0]} and b = {named[1]}, find the oriented cross product a cross b.'
+        return f'Line r(t) = {named[0]} + t*{named[1]}, plane n dot r = {t.offset}, n = {named[2]}. Classify their intersection and find the parameter and point if unique.'
     if item.operation=='linear_inequality' and item.inequality:
         t=item.inequality
         statement=[_poly((c.left[1],c.left[0]))+' '+c.op+' '+_poly((c.right[1],c.right[0])) for c in t.clauses]

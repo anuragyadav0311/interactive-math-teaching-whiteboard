@@ -360,6 +360,26 @@
           "skill": "Intersect two affine solution sets, including singleton, empty and all-real results"
         }
       }
+    },
+    {
+      "id": "vector-products-and-planes",
+      "branch": "linear-algebra",
+      "title": "Vector products and line–plane geometry",
+      "family": "vector-geometry",
+      "tiers": {
+        "Easy": {
+          "section_id": "wilson-1901-vector-products",
+          "skill": "Find a signed two-dimensional dot product"
+        },
+        "Standard": {
+          "section_id": "wilson-1901-vector-products",
+          "skill": "Find an oriented three-dimensional cross product, including parallel vectors"
+        },
+        "Challenge": {
+          "section_id": "wilson-1901-vector-products",
+          "skill": "Classify a line and plane and find the exact point and parameter when they intersect once"
+        }
+      }
     }
   ]
 }

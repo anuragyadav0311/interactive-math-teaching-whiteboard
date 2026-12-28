@@ -50,7 +50,7 @@ def test_mixed_family_cap_no_silent_topic_drop(client,classroom,monkeypatch):
     _enable_s3(monkeypatch);monkeypatch.setenv('ASSISTANCE_PRACTICE','1')
     for count,families in ((10,list(FAMILIES)),(5,list(FAMILIES)[:6])):
         assert call(client,room,owner,'practice',start(families=families,tier='Challenge',count=count)).status_code==422
-    families=[f for f in FAMILIES if f not in ('linear','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities')]
+    families=[f for f in FAMILIES if f not in ('linear','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities','vector-geometry')]
     r=call(client,room,owner,'practice',start(families=families,tier='Challenge',count=10,seed=43));assert r.status_code==200,r.text
     job=wait(client,room,owner,r.json());assert job['status']=='ready',job
     assert {i['family'] for i in job['items']}==set(families)

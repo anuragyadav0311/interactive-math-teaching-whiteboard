@@ -73,6 +73,17 @@ def main():
             if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
             sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
             return 0
+        if type(payload) is dict and payload.get("action")=="check_geometry":
+            if set(payload)!={"action","geometry"}:return 2
+            from app.assistance.vector_geometry import parse_geometry,solve_geometry,GeometryError
+            try:
+                result={"status":"checked","checked":solve_geometry(parse_geometry(payload["geometry"]))}
+            except GeometryError:
+                result={"status":"unsupported","reason":"unsupported_vector_geometry"}
+            msg=json.dumps(result,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+            if len(msg)>MAX_OUTPUT:msg=b'{"status":"unsupported","reason":"LIMIT_OUTPUT"}'
+            sys.stdout.buffer.write(msg);sys.stdout.buffer.flush()
+            return 0
         if type(payload) is dict and payload.get("action")=="check_inequality":
             if set(payload)!={"action","inequality"}:return 2
             from app.assistance.linear_inequalities import parse_inequality,solve_inequality,InequalityError

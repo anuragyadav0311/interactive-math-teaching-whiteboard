@@ -359,8 +359,28 @@ export const curriculumTopics=[
         "skill": "Intersect two affine solution sets, including singleton, empty and all-real results"
       }
     }
+  },
+  {
+    "id": "vector-products-and-planes",
+    "branch": "linear-algebra",
+    "title": "Vector products and line–plane geometry",
+    "family": "vector-geometry",
+    "tiers": {
+      "Easy": {
+        "section_id": "wilson-1901-vector-products",
+        "skill": "Find a signed two-dimensional dot product"
+      },
+      "Standard": {
+        "section_id": "wilson-1901-vector-products",
+        "skill": "Find an oriented three-dimensional cross product, including parallel vectors"
+      },
+      "Challenge": {
+        "section_id": "wilson-1901-vector-products",
+        "skill": "Classify a line and plane and find the exact point and parameter when they intersect once"
+      }
+    }
   }
 ] as const
-export const curriculumRevision="94eac689d377a271b740d2d264b8d69c895216e82930d994842c930c93008424"
+export const curriculumRevision="fe0340a45925448c0debc40567077cbc48549f15bcfc0857102112117aa6a4bd"
 export type CurriculumTopic=typeof curriculumTopics[number]
 export const curriculumTopicById=(id:string):CurriculumTopic|undefined=>curriculumTopics.find(topic=>topic.id===id)

@@ -95,9 +95,9 @@ def test_forged_finite_worker_receipt_never_acquires_verified_key(monkeypatch):
 def test_actual_eight_family_mixed_set_preserves_all_existing_family_keys(client,classroom,monkeypatch):
     owner,room,*_=classroom
     _enable_s3(monkeypatch);monkeypatch.setenv('ASSISTANCE_PRACTICE','1')
-    reply=call(client,room,owner,'practice',start(families=[f for f in FAMILIES if f not in ('number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities')],tier='Challenge',count=10,seed=43));assert reply.status_code==200,reply.text
+    reply=call(client,room,owner,'practice',start(families=[f for f in FAMILIES if f not in ('number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities','vector-geometry')],tier='Challenge',count=10,seed=43));assert reply.status_code==200,reply.text
     job=wait(client,room,owner,reply.json());assert job['status']=='ready',job
-    assert {i['family'] for i in job['items']}==set(FAMILIES)-{'number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities'}
+    assert {i['family'] for i in job['items']}==set(FAMILIES)-{'number-theory','descriptive-statistics','finite-sequences','finite-limits','tangent-lines','polynomial-area','infinite-series','quadratic-surfaces','unit-circle','linear-inequalities','vector-geometry'}
     for item in job['items']:
         if item['family'] in ('counting','probability'):assert verify_finite_result(parse_task(item['problem']['finite']),item['keys'][0]['finite_checked'])
         elif item['family']=='system':assert item['keys'][0]['system_checked']['kind']=='linear_system_checked'
