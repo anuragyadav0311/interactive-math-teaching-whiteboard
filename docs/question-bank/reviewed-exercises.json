@@ -132,6 +132,28 @@
       "rights_url": "https://creativecommons.org/licenses/by/3.0/hk/",
       "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
       "reviewed": "2026-12-29"
+    },
+    {
+      "id": "lebl-diffyqs-2026",
+      "title": "Notes on Diffy Qs: Differential Equations for Engineers",
+      "author": "Ji\u0159\u00ed Lebl",
+      "edition": "Edition 6, version 6.12 (December 11, 2026)",
+      "year": 2026,
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://www.jirka.org/diffyqs/diffyqs.pdf",
+      "reviewed": "2026-12-29"
+    },
+    {
+      "id": "lebl-ca-2026",
+      "title": "Guide to Cultivating Complex Analysis",
+      "author": "Ji\u0159\u00ed Lebl",
+      "edition": "Version 1.10 (November 5, 2026)",
+      "year": 2026,
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://www.jirka.org/ca/ca.pdf",
+      "reviewed": "2026-12-29"
     }
   ],
   "topics": [
@@ -458,6 +480,30 @@
       "branch": "engineering",
       "title": "Interpolation and quadrature",
       "description": "Exact interpolation and Gaussian quadrature identities."
+    },
+    {
+      "id": "eng-ode-general",
+      "branch": "engineering",
+      "title": "Homogeneous ODE solution bases",
+      "description": "Real fundamental solutions including repeated and complex characteristic roots."
+    },
+    {
+      "id": "eng-complex-cr",
+      "branch": "engineering",
+      "title": "Complex differentiability and Cauchy-Riemann",
+      "description": "Exact differentiability locations from smooth real and imaginary components."
+    },
+    {
+      "id": "eng-complex-laurent",
+      "branch": "engineering",
+      "title": "Complex power and Laurent series",
+      "description": "Geometric expansions with exact open annuli of convergence."
+    },
+    {
+      "id": "eng-complex-residues",
+      "branch": "engineering",
+      "title": "Complex residues and contour integration",
+      "description": "Evaluate real-line integrals and transform inversions by exact residues."
     }
   ],
   "questions": [
@@ -7433,6 +7479,919 @@
       ],
       "positive": [],
       "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-1-3-4",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.3.4, printed p. 38",
+      "topic": "eng-first-order",
+      "tier": "Standard",
+      "kind": "eng-ode-linear",
+      "expressions": [
+        "-sin(t)",
+        "0",
+        "0",
+        "1"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "exp(1-cos(t))"
+      ],
+      "positive": [],
+      "note": "Independent variable t; y denotes the original x."
+    },
+    {
+      "id": "lebl-diffyqs-1-3-9",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.3.9, printed p. 38",
+      "topic": "eng-first-order",
+      "tier": "Challenge",
+      "kind": "eng-ode-separable",
+      "expressions": [
+        "x*exp(-y)",
+        "0",
+        "1"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "log(exp(1)+x^2/2)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-1-3-102",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 1.3.102, printed p. 39",
+      "topic": "eng-first-order",
+      "tier": "Standard",
+      "kind": "eng-ode-linear",
+      "expressions": [
+        "-3*t^2",
+        "-3*t^2",
+        "0",
+        "2"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "1+exp(t^3)"
+      ],
+      "positive": [],
+      "note": "Independent variable t; y denotes the original x."
+    },
+    {
+      "id": "lebl-diffyqs-2-2-8",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.2.8, printed p. 89",
+      "topic": "eng-second-order",
+      "tier": "Standard",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "-8",
+        "16",
+        "0",
+        "2",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "(2-8*x)*exp(4*x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-2-9",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.2.9, printed p. 89",
+      "topic": "eng-second-order",
+      "tier": "Standard",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "9",
+        "0",
+        "0",
+        "1",
+        "1"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "10/9-exp(-9*x)/9"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-2-103",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.2.103, printed p. 89",
+      "topic": "eng-second-order",
+      "tier": "Challenge",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "1/2",
+        "1/2",
+        "0",
+        "1",
+        "-2"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "exp(-x/4)*(cos(7^(1/2)*x/4)-7^(1/2)*sin(7^(1/2)*x/4))"
+      ],
+      "positive": [],
+      "note": "The original leading coefficient 2 has been divided out."
+    },
+    {
+      "id": "lebl-diffyqs-2-2-104",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.2.104, printed p. 89",
+      "topic": "eng-second-order",
+      "tier": "Challenge",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "1/2",
+        "-3/2",
+        "0",
+        "a",
+        "b"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "((3*a+2*b)*exp(x)+2*(a-b)*exp(-3*x/2))/5"
+      ],
+      "positive": [],
+      "note": "The original leading coefficient 2 has been divided out."
+    },
+    {
+      "id": "lebl-diffyqs-2-2-105",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.2.105, printed p. 89",
+      "topic": "eng-second-order",
+      "tier": "Standard",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "2",
+        "2",
+        "0",
+        "2",
+        "-2"
+      ],
+      "variables": [
+        "t"
+      ],
+      "expected": [
+        "2*exp(-t)*cos(t)"
+      ],
+      "positive": [],
+      "note": "Independent variable t; y denotes original z."
+    },
+    {
+      "id": "lebl-diffyqs-2-5-2",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.5.2, printed p. 110",
+      "topic": "eng-second-order",
+      "tier": "Standard",
+      "kind": "eng-ode2-particular",
+      "expressions": [
+        "-1",
+        "-6",
+        "exp(2*x)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "-exp(2*x)/4"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-5-3",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.5.3, printed p. 110",
+      "topic": "eng-second-order",
+      "tier": "Challenge",
+      "kind": "eng-ode2-particular",
+      "expressions": [
+        "-4",
+        "4",
+        "exp(2*x)"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "x^2*exp(2*x)/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-5-4",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.5.4, printed p. 110",
+      "topic": "eng-second-order",
+      "tier": "Challenge",
+      "kind": "eng-ode2-ivp",
+      "expressions": [
+        "0",
+        "9",
+        "cos(3*x)+sin(3*x)",
+        "2",
+        "1"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "2*cos(3*x)+7*sin(3*x)/18+(x/6)*(sin(3*x)-cos(3*x))"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-2-6",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.2.6, printed p. 89",
+      "topic": "eng-ode-general",
+      "tier": "Easy",
+      "kind": "eng-ode-general",
+      "expressions": [
+        "2",
+        "2",
+        "-4"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "exp(x)",
+        "exp(-2*x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-2-7",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.2.7, printed p. 89",
+      "topic": "eng-ode-general",
+      "tier": "Easy",
+      "kind": "eng-ode-general",
+      "expressions": [
+        "1",
+        "9",
+        "-10"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "exp(x)",
+        "exp(-10*x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-2-10",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.2.10, printed p. 89",
+      "topic": "eng-ode-general",
+      "tier": "Easy",
+      "kind": "eng-ode-general",
+      "expressions": [
+        "2",
+        "0",
+        "50"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "cos(5*x)",
+        "sin(5*x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-2-11",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.2.11, printed p. 89",
+      "topic": "eng-ode-general",
+      "tier": "Standard",
+      "kind": "eng-ode-general",
+      "expressions": [
+        "1",
+        "6",
+        "13"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "exp(-3*x)*cos(2*x)",
+        "exp(-3*x)*sin(2*x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-2-12",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.2.12, printed p. 89",
+      "topic": "eng-ode-general",
+      "tier": "Easy",
+      "kind": "eng-ode-general",
+      "expressions": [
+        "1",
+        "0",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "1",
+        "x"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-3-1",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.3.1, printed p. 94",
+      "topic": "eng-ode-general",
+      "tier": "Standard",
+      "kind": "eng-ode-general",
+      "expressions": [
+        "1",
+        "-1",
+        "1",
+        "-1"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "exp(x)",
+        "cos(x)",
+        "sin(x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-3-2",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.3.2, printed p. 94",
+      "topic": "eng-ode-general",
+      "tier": "Challenge",
+      "kind": "eng-ode-general",
+      "expressions": [
+        "1",
+        "-5",
+        "6",
+        "0",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "1",
+        "x",
+        "exp(2*x)",
+        "exp(3*x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-3-3",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.3.3, printed p. 94",
+      "topic": "eng-ode-general",
+      "tier": "Standard",
+      "kind": "eng-ode-general",
+      "expressions": [
+        "1",
+        "2",
+        "2",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "1",
+        "exp(-x)*cos(x)",
+        "exp(-x)*sin(x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-2-3-101",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 2.3.101, printed p. 95",
+      "topic": "eng-ode-general",
+      "tier": "Challenge",
+      "kind": "eng-ode-general",
+      "expressions": [
+        "1",
+        "-1",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "1",
+        "x",
+        "x^2",
+        "x^3",
+        "exp(x)"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-diffyqs-6-1-5",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 6.1.5, printed p. 299",
+      "topic": "eng-laplace",
+      "tier": "Standard",
+      "kind": "eng-laplace",
+      "expressions": [
+        "3+t^5+sin(pi*t)"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "3/s+120/s^6+pi/(s^2+pi^2)"
+      ],
+      "positive": [
+        "s"
+      ],
+      "note": "Assume s>0, and positive angular frequency where applicable."
+    },
+    {
+      "id": "lebl-diffyqs-6-1-6",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 6.1.6, printed p. 299",
+      "topic": "eng-laplace",
+      "tier": "Easy",
+      "kind": "eng-laplace",
+      "expressions": [
+        "a+b*t+c*t^2"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "a/s+b/s^2+2*c/s^3"
+      ],
+      "positive": [
+        "s"
+      ],
+      "note": "Assume s>0, and positive angular frequency where applicable."
+    },
+    {
+      "id": "lebl-diffyqs-6-1-7",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 6.1.7, printed p. 299",
+      "topic": "eng-laplace",
+      "tier": "Standard",
+      "kind": "eng-laplace",
+      "expressions": [
+        "A*cos(w*t)+B*sin(w*t)"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "(A*s+B*w)/(s^2+w^2)"
+      ],
+      "positive": [
+        "s",
+        "w"
+      ],
+      "note": "Assume s>0, and positive angular frequency where applicable."
+    },
+    {
+      "id": "lebl-diffyqs-6-1-8",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 6.1.8, printed p. 299",
+      "topic": "eng-laplace",
+      "tier": "Challenge",
+      "kind": "eng-laplace",
+      "expressions": [
+        "cos(w*t)^2"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "1/(2*s)+s/(2*(s^2+4*w^2))"
+      ],
+      "positive": [
+        "s",
+        "w"
+      ],
+      "note": "Assume s>0, and positive angular frequency where applicable."
+    },
+    {
+      "id": "lebl-diffyqs-6-1-15",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 6.1.15, printed p. 299",
+      "topic": "eng-laplace",
+      "tier": "Challenge",
+      "kind": "eng-laplace",
+      "expressions": [
+        "t*sin(w*t)"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "2*s*w/(s^2+w^2)^2"
+      ],
+      "positive": [
+        "s",
+        "w"
+      ],
+      "note": "Assume s>0, and positive angular frequency where applicable."
+    },
+    {
+      "id": "lebl-diffyqs-6-1-101",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 6.1.101, printed p. 299",
+      "topic": "eng-laplace",
+      "tier": "Easy",
+      "kind": "eng-laplace",
+      "expressions": [
+        "4*(t+1)^2"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "4/s+8/s^2+8/s^3"
+      ],
+      "positive": [
+        "s"
+      ],
+      "note": "Assume s>0, and positive angular frequency where applicable."
+    },
+    {
+      "id": "lebl-diffyqs-6-1-103",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 6.1.103, printed p. 299",
+      "topic": "eng-laplace",
+      "tier": "Easy",
+      "kind": "eng-laplace",
+      "expressions": [
+        "t*exp(-t)"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "1/(s+1)^2"
+      ],
+      "positive": [
+        "s"
+      ],
+      "note": "Assume s>0, and positive angular frequency where applicable."
+    },
+    {
+      "id": "lebl-diffyqs-6-1-104",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 6.1.104, printed p. 299",
+      "topic": "eng-laplace",
+      "tier": "Standard",
+      "kind": "eng-laplace",
+      "expressions": [
+        "sin(t)*exp(-t)"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "1/((s+1)^2+1)"
+      ],
+      "positive": [
+        "s"
+      ],
+      "note": "Assume s>0, and positive angular frequency where applicable."
+    },
+    {
+      "id": "lebl-diffyqs-4-2-4",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.2.4, printed p. 206",
+      "topic": "eng-fourier",
+      "tier": "Standard",
+      "kind": "eng-fourier-parity",
+      "expressions": [
+        "t",
+        "even"
+      ],
+      "variables": [
+        "t",
+        "n"
+      ],
+      "expected": [
+        "pi",
+        "2*((-1)^n-1)/(pi*n^2)",
+        "0"
+      ],
+      "positive": [
+        "n"
+      ],
+      "note": "n is a positive integer. Extend periodically with the stated parity."
+    },
+    {
+      "id": "lebl-diffyqs-4-2-5",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.2.5, printed p. 206",
+      "topic": "eng-fourier",
+      "tier": "Challenge",
+      "kind": "eng-fourier-parity",
+      "expressions": [
+        "t^3",
+        "even"
+      ],
+      "variables": [
+        "t",
+        "n"
+      ],
+      "expected": [
+        "pi^3/2",
+        "6*pi*(-1)^n/n^2+12*(1-(-1)^n)/(pi*n^4)",
+        "0"
+      ],
+      "positive": [
+        "n"
+      ],
+      "note": "n is a positive integer. Extend periodically with the stated parity."
+    },
+    {
+      "id": "lebl-diffyqs-4-2-7",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.2.7, printed p. 206",
+      "topic": "eng-fourier",
+      "tier": "Challenge",
+      "kind": "eng-fourier-parity",
+      "expressions": [
+        "t^3",
+        "odd"
+      ],
+      "variables": [
+        "t",
+        "n"
+      ],
+      "expected": [
+        "0",
+        "0",
+        "-2*pi^2*(-1)^n/n+12*(-1)^n/n^3"
+      ],
+      "positive": [
+        "n"
+      ],
+      "note": "n is a positive integer. Extend periodically with the stated parity."
+    },
+    {
+      "id": "lebl-diffyqs-4-2-8",
+      "source_id": "lebl-diffyqs-2026",
+      "locator": "Exercise 4.2.8, printed p. 206",
+      "topic": "eng-fourier",
+      "tier": "Standard",
+      "kind": "eng-fourier-parity",
+      "expressions": [
+        "t^2",
+        "even"
+      ],
+      "variables": [
+        "t",
+        "n"
+      ],
+      "expected": [
+        "2*pi^2/3",
+        "4*(-1)^n/n^2",
+        "0"
+      ],
+      "positive": [
+        "n"
+      ],
+      "note": "n is a positive integer. Extend periodically with the stated parity."
+    },
+    {
+      "id": "lebl-ca-2-1-2",
+      "source_id": "lebl-ca-2026",
+      "locator": "Exercise 2.1.2, printed p. 27",
+      "topic": "eng-complex-cr",
+      "tier": "Easy",
+      "kind": "eng-complex-cr",
+      "expressions": [
+        "x",
+        "-y"
+      ],
+      "variables": [
+        "x",
+        "y"
+      ],
+      "expected": [
+        "none"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-ca-2-1-3",
+      "source_id": "lebl-ca-2026",
+      "locator": "Exercise 2.1.3, printed p. 27",
+      "topic": "eng-complex-cr",
+      "tier": "Standard",
+      "kind": "eng-complex-cr",
+      "expressions": [
+        "x^2+y^2",
+        "0"
+      ],
+      "variables": [
+        "x",
+        "y"
+      ],
+      "expected": [
+        "origin"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-ca-4-4-5-a",
+      "source_id": "lebl-ca-2026",
+      "locator": "Exercise 4.4.5(a), printed p. 108",
+      "topic": "eng-complex-laurent",
+      "tier": "Challenge",
+      "kind": "eng-complex-laurent",
+      "expressions": [
+        "1/((z-1)*(z-2))",
+        "0",
+        "1"
+      ],
+      "variables": [
+        "z"
+      ],
+      "expected": [
+        "1",
+        "z",
+        "-1/2",
+        "z/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-ca-4-4-5-b",
+      "source_id": "lebl-ca-2026",
+      "locator": "Exercise 4.4.5(b), printed p. 108",
+      "topic": "eng-complex-laurent",
+      "tier": "Challenge",
+      "kind": "eng-complex-laurent",
+      "expressions": [
+        "1/((z-1)*(z-2))",
+        "1",
+        "2"
+      ],
+      "variables": [
+        "z"
+      ],
+      "expected": [
+        "-1/z",
+        "1/z",
+        "-1/2",
+        "z/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-ca-4-4-5-c",
+      "source_id": "lebl-ca-2026",
+      "locator": "Exercise 4.4.5(c), printed p. 108",
+      "topic": "eng-complex-laurent",
+      "tier": "Challenge",
+      "kind": "eng-complex-laurent",
+      "expressions": [
+        "1/((z-1)*(z-2))",
+        "2",
+        "infinity"
+      ],
+      "variables": [
+        "z"
+      ],
+      "expected": [
+        "-1/z",
+        "1/z",
+        "1/z",
+        "2/z"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-ca-5-3-5-a",
+      "source_id": "lebl-ca-2026",
+      "locator": "Exercise 5.3.5(a), printed p. 135",
+      "topic": "eng-complex-residues",
+      "tier": "Challenge",
+      "kind": "eng-complex-residue",
+      "expressions": [
+        "1/(x^2+1)^2"
+      ],
+      "variables": [
+        "x"
+      ],
+      "expected": [
+        "pi/2"
+      ],
+      "positive": [],
+      "note": ""
+    },
+    {
+      "id": "lebl-ca-5-3-6-a",
+      "source_id": "lebl-ca-2026",
+      "locator": "Exercise 5.3.6(a), printed p. 135",
+      "topic": "eng-complex-residues",
+      "tier": "Standard",
+      "kind": "eng-inverse-laplace-residue",
+      "expressions": [
+        "1/(s*(s+1))"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "1-exp(-t)"
+      ],
+      "positive": [
+        "s"
+      ],
+      "note": "Use an inverse Laplace contour to the right of all poles, t>=0."
+    },
+    {
+      "id": "lebl-ca-5-3-6-b",
+      "source_id": "lebl-ca-2026",
+      "locator": "Exercise 5.3.6(b), printed p. 135",
+      "topic": "eng-complex-residues",
+      "tier": "Challenge",
+      "kind": "eng-inverse-laplace-residue",
+      "expressions": [
+        "s^2/((s+2)^2*(s^2+1))"
+      ],
+      "variables": [
+        "t",
+        "s"
+      ],
+      "expected": [
+        "-4*exp(-2*t)/25+4*t*exp(-2*t)/5+4*cos(t)/25-3*sin(t)/25"
+      ],
+      "positive": [
+        "s"
+      ],
+      "note": "Use an inverse Laplace contour to the right of all poles, t>=0."
     }
   ]
 }

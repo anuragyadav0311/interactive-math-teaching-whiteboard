@@ -89,3 +89,72 @@ original author link, CC BY license, adaptation notice, author and no private
 answer. Actual prior role, PPTX privacy, deduplication, PDF, and fallback checks
 remain. No push or deployment or model. Broader engineering coverage and final
 exact integrated checks remain separate.
+
+## Second author OER tranche: 87 engineering questions from six books
+
+The initial 47 Chasnov source exercises are unchanged. After exercising the
+review-only importer against the exact existing manifest, add 40 authentic
+questions from two more author OER works under the alternative CC BY-SA 4.0
+license chosen by the author. These source-ID-tagged question-and-key records
+retain their own license (not a software or unrelated-data license change):
+[LEBL-CORPUS-LICENSE.md](LEBL-CORPUS-LICENSE.md). Both original PDF cover and
+rights text were inspected; versions, exact page locators and hashes verified:
+*Notes on Diffy Qs* edition6/v6.12, 2026-12-11, 32 exercises; *Guide to
+Cultivating Complex Analysis* v1.10, 2026-11-05, 8 exercises. No answer bank,
+model, external request on retrieval or third-party protected exercises.
+Commercial standard titles remain metadata-only (ten; no imported questions).
+
+| Engineering topic | Easy | Standard | Challenge | Total |
+|---|---:|---:|---:|---:|
+| First-order differential equations | 1 | 4 | 1 | 6 |
+| Characteristic equations | 2 | 1 | 0 | 3 |
+| Second-order differential equations | 1 | 7 | 8 | 16 |
+| Homogeneous ODE solution bases | 4 | 3 | 2 | 9 |
+| Laplace transforms | 3 | 5 | 3 | 11 |
+| Fourier series | 0 | 2 | 3 | 5 |
+| PDE and diffusion modes | 0 | 1 | 0 | 1 |
+| Vector differential operators | 3 | 3 | 2 | 8 |
+| Matrix operations and inverses | 4 | 5 | 2 | 11 |
+| Eigenvalues and eigenvectors | 0 | 2 | 1 | 3 |
+| Numerical root finding | 1 | 1 | 1 | 3 |
+| Interpolation and quadrature | 1 | 1 | 1 | 3 |
+| Complex differentiability and Cauchy-Riemann | 1 | 1 | 0 | 2 |
+| Complex power and Laurent series | 0 | 0 | 3 | 3 |
+| Complex residues and contour integration | 0 | 1 | 2 | 3 |
+| **Engineering total** | **21** | **37** | **29** | **87** |
+
+Combined bank now **385 direct questions, 58 topics, 14 actual sources/book
+editions**. 130/174 nonempty topic/tier cells, 44 empty; counts honestly shown,
+never auto fill. A–E original 298 exact records and first 47 engineering records
+unchanged. Overall tiers105 Easy, 152 Standard, 128 Challenge. First two source
+staging runs intentionally rejected `log(exp(1)+x²/2)` positivity (the ODE's RHS
+and its y derivative are globally continuous, so positive-only assumption was
+unnecessary; square-root ODE still requires certified strict positivity), and
+infinite upper annulus (correctly permit open infinite endpoint and verify both
+geometric ratio bounds). Corrected three exercise page locators 95→94 against
+actual PDF. Final offline compiler: 385 verified, 0 duplicate fingerprints,
+exact SHA-256 `206699ce5164b5a20137232babeb8beb784957a47dcfecfb963e6e0bd074c574`.
+Records independently checked via exact ODE residual and initial conditions;
+Wronskian independent basis dimensions; exact Fourier orthogonal integrals;
+Cauchy-Riemann real polynomial conditions; Laurent rational sums and convergence
+in stated annuli; analytic residue sum and independent real improper integral;
+inverse Laplace residue, direct integral and forward transform identities. All
+new certificate kinds also tested to reject an incorrect key.
+
+Actual focused backend 8/8, frontend34/34, type/scoped lint; real compiled
+Chrome bank35/35 enabled, 3/3 disabled. On branch filter all58 topics and174
+topic/tier counts reflect pinned data, six engineering imported-source counts
+and ten distinctly reference-only records, actual Chasnov ODE and Lebl complex
+retrieval, actual student PDF source URL/license/adaptation attribution and no
+key. Prior role/access, local PPTX, exact exclusion, 390px width, old source
+PDF and original generator fallback retained. No hosted provider, actual teacher
+or student data, production deployment or source push in this engineering stage.
+
+Remaining useful curriculum work, not represented as complete: PDE full
+spatial/temporal initial-boundary and wave/Laplace cases, ODE exact/Bernoulli and
+coupled systems, Fourier transforms and Z-transforms, advanced contour/complex
+functions, multi-integrals/Gauss/Stokes, matrix decompositions/conditioning,
+interpolation splines and finite-difference/numerical ODE/PDE integration,
+optimization/linear programming, special functions, engineering statistics and
+modeling. Continue from individually licensed source packs and reviewed keys;
+no need to use AI for retrieval or invent source availability.

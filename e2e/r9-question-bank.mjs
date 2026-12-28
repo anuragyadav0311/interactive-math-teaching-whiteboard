@@ -67,7 +67,7 @@ try{
   }else{
     const bank=dialog.getByRole('region',{name:'Source question bank'})
     await bank.getByLabel('Question bank topic').waitFor()
-    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('345 stored',{exact:true}).count()===1)
+    check('actual AI tools entry opens the source library first',await btn(dialog,'Question bank').getAttribute('aria-pressed')==='true'&&await bank.getByText('385 stored',{exact:true}).count()===1)
     check('all six branches have actual authentic exercise coverage', (await bank.getByLabel('Question bank maths branch').locator('option').allTextContents()).filter(t=>/\([1-9][0-9]*\)$/.test(t)).length===6)
     const seeded=JSON.parse(readFileSync(new URL('../backend/app/assistance/question_bank_catalogue.json',import.meta.url),'utf8'))
     const tiers=['Easy','Standard','Challenge']
@@ -116,10 +116,10 @@ try{
     await bank.getByLabel('Question bank maths branch').selectOption('engineering')
     await bank.getByText('Browse source library',{exact:true}).click()
     const imported=bank.getByRole('region',{name:'Imported source books'})
-    check('engineering source library exposes four actual author titles and separate per-title counts',await imported.locator('article').count()===4&&await imported.getByText('19 stored',{exact:true}).count()===1&&await imported.getByText('14 stored',{exact:true}).count()===1&&await imported.getByText('8 stored',{exact:true}).count()===1&&await imported.getByText('6 stored',{exact:true}).count()===1)
-    await bank.getByText('Reference books and future source candidates',{exact:true}).click()
+    check('engineering source library exposes six actual author titles and separate per-title counts',await imported.locator('article').count()===6&&await imported.getByText('19 stored',{exact:true}).count()===1&&await imported.getByText('14 stored',{exact:true}).count()===1&&await imported.getByText('8 stored',{exact:true}).count()===2&&await imported.getByText('6 stored',{exact:true}).count()===1&&await imported.getByText('32 stored',{exact:true}).count()===1)
+    await bank.getByText('Reference books (metadata only)',{exact:true}).click()
     const references=bank.getByRole('region',{name:'Engineering reference books'})
-    check('metadata-only standard references are clearly excluded from imported count',await references.locator('article').count()===12&&await references.getByText('Reference only — permission required',{exact:true}).count()===10&&await references.getByText('Open-license candidate — separate exercise review required',{exact:true}).count()===2)
+    check('metadata-only standard references are clearly excluded from imported count',await references.locator('article').count()===10&&await references.getByText('Reference only — permission required',{exact:true}).count()===10)
     await bank.getByText('Browse source library',{exact:true}).click()
     await bank.getByLabel('Question bank topic').selectOption('eng-first-order');await bank.getByLabel('Question bank difficulty').selectOption('Easy')
     const engReceiptIndex=teacher.receipts.length;await btn(bank,'Retrieve stored questions').click()
@@ -130,6 +130,13 @@ try{
     const engPdf=join(evidence,'engineering-student.pdf');await (await engDownload).saveAs(engPdf)
     const engPdfText=execFileSync('pdftotext',[engPdf,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
     check('actual licensed engineering student PDF includes author, CC BY, original link and adaptation notice but no private solution',engPdfText.includes('Jeffrey Robert Chasnov')&&engPdfText.includes('CC BY 3.0 HK')&&engPdfText.includes('creativecommons.org/licenses/by/3.0/hk/')&&engPdfText.replace(/\s+/g,'').includes('https://www.math.hkust.edu.hk/~machas/differential-equations-for-engineers.pdf')&&engPdfText.includes('Adapted exercise')&&!engPdfText.includes('Solution:')&&!engPdfText.includes('PRIVATE TEACHER KEY'),{hasLicense:engPdfText.includes('creativecommons.org/licenses/by/3.0/hk/'),hasOriginal:engPdfText.replace(/\s+/g,'').includes('https://www.math.hkust.edu.hk/~machas/differential-equations-for-engineers.pdf')})
+    await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
+    await bank.getByLabel('Question bank maths branch').selectOption('engineering');await bank.getByLabel('Question bank topic').selectOption('eng-complex-cr');await bank.getByLabel('Question bank difficulty').selectOption('Easy');const saIndex=teacher.receipts.length
+    await btn(bank,'Retrieve stored questions').click();const shareAlike=await until(()=>teacher.receipts[saIndex],'ShareAlike source receipt')
+    check('actual complex analysis retrieval is authentic Lebl source with checked Cauchy-Riemann answer',shareAlike.questions.length===1&&shareAlike.questions[0].id==='lebl-ca-2-1-2'&&shareAlike.questions[0].answer[0].includes('Cauchy-Riemann differences'))
+    await bank.getByText(/1 of .* stored exercises retrieved/).waitFor();await btn(bank,'Preview student worksheet').click();const saDownload=p.waitForEvent('download');await btn(p,'Download student worksheet PDF').click();const saPdf=join(evidence,'complex-share-alike-student.pdf');await (await saDownload).saveAs(saPdf)
+    const saPdfText=execFileSync('pdftotext',[saPdf,'-'],{encoding:'utf8'}).replace(/\s+/g,' ')
+    check('actual ShareAlike worksheet carries full license and original attribution without the solution',saPdfText.includes('Jiri Lebl')&&saPdfText.includes('CC BY-SA 4.0 International')&&saPdfText.replace(/\s+/g,'').includes('https://creativecommons.org/licenses/by-sa/4.0/')&&saPdfText.replace(/\s+/g,'').includes('https://www.jirka.org/ca/ca.pdf')&&saPdfText.includes('Adapted exercise')&&!saPdfText.includes('Cauchy-Riemann differences'))
     await btn(p,'Back to teacher review').click();await btn(bank,'Allow previously retrieved exercises').click()
     const baselinePosts=teacher.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/question-bank')).length
     const baselineReceipts=teacher.receipts.length
@@ -187,7 +194,7 @@ try{
     await btn(bank,'Generate original variants instead').click()
     check('fallback is explicitly chosen and leaves existing generator topic available',await btn(dialog,'Original variants').getAttribute('aria-pressed')==='true'&&await dialog.getByLabel('2. Topic').inputValue()==='quadratic-equations')
     check('clicking fallback alone generates nothing',teacher.requests.every(r=>!(r.method==='POST'&&r.path.endsWith('/assistance/v1/practice'))))
-    check('no external requests or participant bank exposure during review',teacher.requests.every(r=>!r.origin.includes('gutenberg')&&!r.origin.includes('wikimedia')&&!r.origin.includes('math.hkust.edu.hk')&&!r.origin.includes('creativecommons.org')&&!r.origin.includes('never-contact.example.invalid'))&&student.requests.every(r=>!r.path.includes('/question-bank'))&&student.frames.every(f=>!f.includes('wentworth-1904')&&!f.includes('PRIVATE PPTX CANARY')&&!f.includes('PRIVATE NOTES CANARY')))
+    check('no external requests or participant bank exposure during review',teacher.requests.every(r=>!r.origin.includes('gutenberg')&&!r.origin.includes('wikimedia')&&!r.origin.includes('math.hkust.edu.hk')&&!r.origin.includes('jirka.org')&&!r.origin.includes('creativecommons.org')&&!r.origin.includes('never-contact.example.invalid'))&&student.requests.every(r=>!r.path.includes('/question-bank'))&&student.frames.every(f=>!f.includes('wentworth-1904')&&!f.includes('PRIVATE PPTX CANARY')&&!f.includes('PRIVATE NOTES CANARY')))
   }
   check('no browser JavaScript errors',errors.length===0,{errors})
   console.log(`Question bank browser: ${checks.length}/${checks.length} passed mode=${on?'on':'off'}`)

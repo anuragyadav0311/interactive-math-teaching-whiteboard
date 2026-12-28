@@ -7663,9 +7663,924 @@
       "tier": "Challenge",
       "topic": "eng-interpolation",
       "verification": "Independent Legendre roots and exact moments through degree five."
+    },
+    {
+      "answer": [
+        "Solution: exp(1-cos(t))"
+      ],
+      "branch": "engineering",
+      "fingerprint": "620f2f9b824ddf6c22b20ef11b3e2dc38842b278570c5a87a9d749bcf9be01f0",
+      "id": "lebl-diffyqs-1-3-4",
+      "locator": "Exercise 1.3.4, printed p. 38",
+      "match_expressions": [
+        "Solve the first-order linear initial-value problem. y' + (-sin(t))y = 0 y(0) = 1 Independent variable t; y denotes the original x."
+      ],
+      "question": [
+        "Solve the first-order linear initial-value problem.",
+        "y' + (-sin(t))y = 0",
+        "y(0) = 1",
+        "Independent variable t; y denotes the original x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-first-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: log(exp(1)+x^2/2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "09e5792d606537824b4841c8a3fb15d36e28de4ccdb1c6671a174791dfd87676",
+      "id": "lebl-diffyqs-1-3-9",
+      "locator": "Exercise 1.3.9, printed p. 38",
+      "match_expressions": [
+        "Solve the separable first-order initial-value problem. y' = x*exp(-y) y(0) = 1"
+      ],
+      "question": [
+        "Solve the separable first-order initial-value problem.",
+        "y' = x*exp(-y)",
+        "y(0) = 1"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-first-order",
+      "verification": "Exact substituted nonlinear residual and initial value; right-hand side and its derivative are continuous in y."
+    },
+    {
+      "answer": [
+        "Solution: 1+exp(t^3)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "685535a3b28c752397e6daa90b7d05f1849c00d0c45bfc3f033a4eceebd6fd89",
+      "id": "lebl-diffyqs-1-3-102",
+      "locator": "Exercise 1.3.102, printed p. 39",
+      "match_expressions": [
+        "Solve the first-order linear initial-value problem. y' + (-3*t^2)y = -3*t^2 y(0) = 2 Independent variable t; y denotes the original x."
+      ],
+      "question": [
+        "Solve the first-order linear initial-value problem.",
+        "y' + (-3*t^2)y = -3*t^2",
+        "y(0) = 2",
+        "Independent variable t; y denotes the original x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-first-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: (2-8*x)*exp(4*x)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "bed9329e217e4d246d686857d5aaf285fcdb75a808f4f1611c2ab2a3a2a6ff23",
+      "id": "lebl-diffyqs-2-2-8",
+      "locator": "Exercise 2.2.8, printed p. 89",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (-8)y' + (16)y = 0 y(0) = 2, y'(0) = 0"
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (-8)y' + (16)y = 0",
+        "y(0) = 2, y'(0) = 0"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: 10/9-exp(-9*x)/9"
+      ],
+      "branch": "engineering",
+      "fingerprint": "0bf27b9c6752c28552586db52599c50e704d8cd3cdfc2374bd54287c9aaaca16",
+      "id": "lebl-diffyqs-2-2-9",
+      "locator": "Exercise 2.2.9, printed p. 89",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (9)y' + (0)y = 0 y(0) = 1, y'(0) = 1"
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (9)y' + (0)y = 0",
+        "y(0) = 1, y'(0) = 1"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: exp(-x/4)*(cos(7^(1/2)*x/4)-7^(1/2)*sin(7^(1/2)*x/4))"
+      ],
+      "branch": "engineering",
+      "fingerprint": "8f7fb279a891433ac055dbf45aaab165f9afb120923e77655c593674c979878b",
+      "id": "lebl-diffyqs-2-2-103",
+      "locator": "Exercise 2.2.103, printed p. 89",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (1/2)y' + (1/2)y = 0 y(0) = 1, y'(0) = -2 The original leading coefficient 2 has been divided out."
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (1/2)y' + (1/2)y = 0",
+        "y(0) = 1, y'(0) = -2",
+        "The original leading coefficient 2 has been divided out."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: ((3*a+2*b)*exp(x)+2*(a-b)*exp(-3*x/2))/5"
+      ],
+      "branch": "engineering",
+      "fingerprint": "5c563561794ea1f2dab898a66469841bb51b17b75db567704352097cd94b60fb",
+      "id": "lebl-diffyqs-2-2-104",
+      "locator": "Exercise 2.2.104, printed p. 89",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (1/2)y' + (-3/2)y = 0 y(0) = a, y'(0) = b The original leading coefficient 2 has been divided out."
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (1/2)y' + (-3/2)y = 0",
+        "y(0) = a, y'(0) = b",
+        "The original leading coefficient 2 has been divided out."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: 2*exp(-t)*cos(t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "94a9f7a80660c72b816b451f2e4392e268f6927bf68aef6da92dcacd19fbdcbb",
+      "id": "lebl-diffyqs-2-2-105",
+      "locator": "Exercise 2.2.105, printed p. 89",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (2)y' + (2)y = 0 y(0) = 2, y'(0) = -2 Independent variable t; y denotes original z."
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (2)y' + (2)y = 0",
+        "y(0) = 2, y'(0) = -2",
+        "Independent variable t; y denotes original z."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: -exp(2*x)/4"
+      ],
+      "branch": "engineering",
+      "fingerprint": "61ccc5ae76462311a923ba786091e9e5c8ad2e526ce5b129255b1a365460a2b8",
+      "id": "lebl-diffyqs-2-5-2",
+      "locator": "Exercise 2.5.2, printed p. 110",
+      "match_expressions": [
+        "Find a particular solution. y'' + (-1)y' + (-6)y = exp(2*x)"
+      ],
+      "question": [
+        "Find a particular solution.",
+        "y'' + (-1)y' + (-6)y = exp(2*x)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: x^2*exp(2*x)/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "5622235781e57f23d0ae1db5accbda7b0c9df9261360b2df8cc637f8fa0dd46e",
+      "id": "lebl-diffyqs-2-5-3",
+      "locator": "Exercise 2.5.3, printed p. 110",
+      "match_expressions": [
+        "Find a particular solution. y'' + (-4)y' + (4)y = exp(2*x)"
+      ],
+      "question": [
+        "Find a particular solution.",
+        "y'' + (-4)y' + (4)y = exp(2*x)"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "Solution: 2*cos(3*x)+7*sin(3*x)/18+(x/6)*(sin(3*x)-cos(3*x))"
+      ],
+      "branch": "engineering",
+      "fingerprint": "bccb01dbecceec06a825c3b4506c177fe35591ef5a3450459db6d697016de17d",
+      "id": "lebl-diffyqs-2-5-4",
+      "locator": "Exercise 2.5.4, printed p. 110",
+      "match_expressions": [
+        "Solve the second-order initial-value problem. y'' + (0)y' + (9)y = cos(3*x)+sin(3*x) y(0) = 2, y'(0) = 1"
+      ],
+      "question": [
+        "Solve the second-order initial-value problem.",
+        "y'' + (0)y' + (9)y = cos(3*x)+sin(3*x)",
+        "y(0) = 2, y'(0) = 1"
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-second-order",
+      "verification": "Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
+    },
+    {
+      "answer": [
+        "General solution: C1*(exp(x)) + C2*(exp(-2*x))",
+        "All C constants are arbitrary."
+      ],
+      "branch": "engineering",
+      "fingerprint": "e6e7072b55add37842652522852189c158ee906c62d816c88c1f86654b480709",
+      "id": "lebl-diffyqs-2-2-6",
+      "locator": "Exercise 2.2.6, printed p. 89",
+      "match_expressions": [
+        "Find the general solution of the homogeneous constant-coefficient ODE. (2)*D^2y + (2)*D^1y + (-4)*D^0y = 0 D denotes differentiation with respect to x."
+      ],
+      "question": [
+        "Find the general solution of the homogeneous constant-coefficient ODE.",
+        "(2)*D^2y + (2)*D^1y + (-4)*D^0y = 0",
+        "D denotes differentiation with respect to x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-ode-general",
+      "verification": "Exact ODE residual of every fundamental solution and nonzero Wronskian at 0; basis size equals the order, proving completeness."
+    },
+    {
+      "answer": [
+        "General solution: C1*(exp(x)) + C2*(exp(-10*x))",
+        "All C constants are arbitrary."
+      ],
+      "branch": "engineering",
+      "fingerprint": "6d9848baa108c362895364d67e127e5ecf0b28e98f94fd77b80aa45352c771f4",
+      "id": "lebl-diffyqs-2-2-7",
+      "locator": "Exercise 2.2.7, printed p. 89",
+      "match_expressions": [
+        "Find the general solution of the homogeneous constant-coefficient ODE. (1)*D^2y + (9)*D^1y + (-10)*D^0y = 0 D denotes differentiation with respect to x."
+      ],
+      "question": [
+        "Find the general solution of the homogeneous constant-coefficient ODE.",
+        "(1)*D^2y + (9)*D^1y + (-10)*D^0y = 0",
+        "D denotes differentiation with respect to x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-ode-general",
+      "verification": "Exact ODE residual of every fundamental solution and nonzero Wronskian at 0; basis size equals the order, proving completeness."
+    },
+    {
+      "answer": [
+        "General solution: C1*(cos(5*x)) + C2*(sin(5*x))",
+        "All C constants are arbitrary."
+      ],
+      "branch": "engineering",
+      "fingerprint": "938aa6033db710efeced9fede2ccd724fb3d49c7c658e859be0febaac308eeb4",
+      "id": "lebl-diffyqs-2-2-10",
+      "locator": "Exercise 2.2.10, printed p. 89",
+      "match_expressions": [
+        "Find the general solution of the homogeneous constant-coefficient ODE. (2)*D^2y + (0)*D^1y + (50)*D^0y = 0 D denotes differentiation with respect to x."
+      ],
+      "question": [
+        "Find the general solution of the homogeneous constant-coefficient ODE.",
+        "(2)*D^2y + (0)*D^1y + (50)*D^0y = 0",
+        "D denotes differentiation with respect to x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-ode-general",
+      "verification": "Exact ODE residual of every fundamental solution and nonzero Wronskian at 0; basis size equals the order, proving completeness."
+    },
+    {
+      "answer": [
+        "General solution: C1*(exp(-3*x)*cos(2*x)) + C2*(exp(-3*x)*sin(2*x))",
+        "All C constants are arbitrary."
+      ],
+      "branch": "engineering",
+      "fingerprint": "4d8c131a3d34f25dffc70315687cd780ac7f7ee826efb63d00167150e9a464a6",
+      "id": "lebl-diffyqs-2-2-11",
+      "locator": "Exercise 2.2.11, printed p. 89",
+      "match_expressions": [
+        "Find the general solution of the homogeneous constant-coefficient ODE. (1)*D^2y + (6)*D^1y + (13)*D^0y = 0 D denotes differentiation with respect to x."
+      ],
+      "question": [
+        "Find the general solution of the homogeneous constant-coefficient ODE.",
+        "(1)*D^2y + (6)*D^1y + (13)*D^0y = 0",
+        "D denotes differentiation with respect to x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-ode-general",
+      "verification": "Exact ODE residual of every fundamental solution and nonzero Wronskian at 0; basis size equals the order, proving completeness."
+    },
+    {
+      "answer": [
+        "General solution: C1*(1) + C2*(x)",
+        "All C constants are arbitrary."
+      ],
+      "branch": "engineering",
+      "fingerprint": "31f94be4d9bc70b6dc2e767470a82bf95026880bbe73f10cd48ae8d331ad3ec7",
+      "id": "lebl-diffyqs-2-2-12",
+      "locator": "Exercise 2.2.12, printed p. 89",
+      "match_expressions": [
+        "Find the general solution of the homogeneous constant-coefficient ODE. (1)*D^2y + (0)*D^1y + (0)*D^0y = 0 D denotes differentiation with respect to x."
+      ],
+      "question": [
+        "Find the general solution of the homogeneous constant-coefficient ODE.",
+        "(1)*D^2y + (0)*D^1y + (0)*D^0y = 0",
+        "D denotes differentiation with respect to x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-ode-general",
+      "verification": "Exact ODE residual of every fundamental solution and nonzero Wronskian at 0; basis size equals the order, proving completeness."
+    },
+    {
+      "answer": [
+        "General solution: C1*(exp(x)) + C2*(cos(x)) + C3*(sin(x))",
+        "All C constants are arbitrary."
+      ],
+      "branch": "engineering",
+      "fingerprint": "246eb110fe7bfe67fb19a8a8b656b4c65b248cad2ce73928c834ae0f5ab0e49a",
+      "id": "lebl-diffyqs-2-3-1",
+      "locator": "Exercise 2.3.1, printed p. 94",
+      "match_expressions": [
+        "Find the general solution of the homogeneous constant-coefficient ODE. (1)*D^3y + (-1)*D^2y + (1)*D^1y + (-1)*D^0y = 0 D denotes differentiation with respect to x."
+      ],
+      "question": [
+        "Find the general solution of the homogeneous constant-coefficient ODE.",
+        "(1)*D^3y + (-1)*D^2y + (1)*D^1y + (-1)*D^0y = 0",
+        "D denotes differentiation with respect to x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-ode-general",
+      "verification": "Exact ODE residual of every fundamental solution and nonzero Wronskian at 0; basis size equals the order, proving completeness."
+    },
+    {
+      "answer": [
+        "General solution: C1*(1) + C2*(x) + C3*(exp(2*x)) + C4*(exp(3*x))",
+        "All C constants are arbitrary."
+      ],
+      "branch": "engineering",
+      "fingerprint": "9834387b8062abb154c05ddffd32f336c44d0af1ff4bc5b6189c8d83ef167dd0",
+      "id": "lebl-diffyqs-2-3-2",
+      "locator": "Exercise 2.3.2, printed p. 94",
+      "match_expressions": [
+        "Find the general solution of the homogeneous constant-coefficient ODE. (1)*D^4y + (-5)*D^3y + (6)*D^2y + (0)*D^1y + (0)*D^0y = 0 D denotes differentiation with respect to x."
+      ],
+      "question": [
+        "Find the general solution of the homogeneous constant-coefficient ODE.",
+        "(1)*D^4y + (-5)*D^3y + (6)*D^2y + (0)*D^1y + (0)*D^0y = 0",
+        "D denotes differentiation with respect to x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-ode-general",
+      "verification": "Exact ODE residual of every fundamental solution and nonzero Wronskian at 0; basis size equals the order, proving completeness."
+    },
+    {
+      "answer": [
+        "General solution: C1*(1) + C2*(exp(-x)*cos(x)) + C3*(exp(-x)*sin(x))",
+        "All C constants are arbitrary."
+      ],
+      "branch": "engineering",
+      "fingerprint": "ad2618addfeb2951b43920db3eda16309e850b7b7d6aef39d8ebe55fa36f41c3",
+      "id": "lebl-diffyqs-2-3-3",
+      "locator": "Exercise 2.3.3, printed p. 94",
+      "match_expressions": [
+        "Find the general solution of the homogeneous constant-coefficient ODE. (1)*D^3y + (2)*D^2y + (2)*D^1y + (0)*D^0y = 0 D denotes differentiation with respect to x."
+      ],
+      "question": [
+        "Find the general solution of the homogeneous constant-coefficient ODE.",
+        "(1)*D^3y + (2)*D^2y + (2)*D^1y + (0)*D^0y = 0",
+        "D denotes differentiation with respect to x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-ode-general",
+      "verification": "Exact ODE residual of every fundamental solution and nonzero Wronskian at 0; basis size equals the order, proving completeness."
+    },
+    {
+      "answer": [
+        "General solution: C1*(1) + C2*(x) + C3*(x^2) + C4*(x^3) + C5*(exp(x))",
+        "All C constants are arbitrary."
+      ],
+      "branch": "engineering",
+      "fingerprint": "2f4e5a7670613f4031de8c1c6b72385dac519ce3d12aba5a571a1fe019826d0d",
+      "id": "lebl-diffyqs-2-3-101",
+      "locator": "Exercise 2.3.101, printed p. 95",
+      "match_expressions": [
+        "Find the general solution of the homogeneous constant-coefficient ODE. (1)*D^5y + (-1)*D^4y + (0)*D^3y + (0)*D^2y + (0)*D^1y + (0)*D^0y = 0 D denotes differentiation with respect to x."
+      ],
+      "question": [
+        "Find the general solution of the homogeneous constant-coefficient ODE.",
+        "(1)*D^5y + (-1)*D^4y + (0)*D^3y + (0)*D^2y + (0)*D^1y + (0)*D^0y = 0",
+        "D denotes differentiation with respect to x."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-ode-general",
+      "verification": "Exact ODE residual of every fundamental solution and nonzero Wronskian at 0; basis size equals the order, proving completeness."
+    },
+    {
+      "answer": [
+        "Transform: 3/s+120/s^6+pi/(s^2+pi^2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "31602d7aba956870c8d1e625294d4d8790c1b71f361062954187c05186b2a81e",
+      "id": "lebl-diffyqs-6-1-5",
+      "locator": "Exercise 6.1.5, printed p. 299",
+      "match_expressions": [
+        "Find the Laplace transform for s>0. 3+t^5+sin(pi*t) Assume s>0, and positive angular frequency where applicable."
+      ],
+      "question": [
+        "Find the Laplace transform for s>0.",
+        "3+t^5+sin(pi*t)",
+        "Assume s>0, and positive angular frequency where applicable."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "Transform: a/s+b/s^2+2*c/s^3"
+      ],
+      "branch": "engineering",
+      "fingerprint": "b1aada0916a582ba39cbedc2a9728cadcad3a2c97f6faf8fd667a93eb1b01bf8",
+      "id": "lebl-diffyqs-6-1-6",
+      "locator": "Exercise 6.1.6, printed p. 299",
+      "match_expressions": [
+        "Find the Laplace transform for s>0. a+b*t+c*t^2 Assume s>0, and positive angular frequency where applicable."
+      ],
+      "question": [
+        "Find the Laplace transform for s>0.",
+        "a+b*t+c*t^2",
+        "Assume s>0, and positive angular frequency where applicable."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "Transform: (A*s+B*w)/(s^2+w^2)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "9d6e987faac100dc5b1004df7f0e19754fe585dbfeafefd00d90fe1b4a52c842",
+      "id": "lebl-diffyqs-6-1-7",
+      "locator": "Exercise 6.1.7, printed p. 299",
+      "match_expressions": [
+        "Find the Laplace transform for s>0. A*cos(w*t)+B*sin(w*t) Assume s>0, and positive angular frequency where applicable."
+      ],
+      "question": [
+        "Find the Laplace transform for s>0.",
+        "A*cos(w*t)+B*sin(w*t)",
+        "Assume s>0, and positive angular frequency where applicable."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "Transform: 1/(2*s)+s/(2*(s^2+4*w^2))"
+      ],
+      "branch": "engineering",
+      "fingerprint": "5bfae838be00000c20001c4385528764a3e42c8a9162aa8d4f1b2e56e88bd9d3",
+      "id": "lebl-diffyqs-6-1-8",
+      "locator": "Exercise 6.1.8, printed p. 299",
+      "match_expressions": [
+        "Find the Laplace transform for s>0. cos(w*t)^2 Assume s>0, and positive angular frequency where applicable."
+      ],
+      "question": [
+        "Find the Laplace transform for s>0.",
+        "cos(w*t)^2",
+        "Assume s>0, and positive angular frequency where applicable."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "Transform: 2*s*w/(s^2+w^2)^2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "996d9fa5ad50d7b093b3cb3d1e14baeb7e7b1dee4915b6331733cc96de045dc6",
+      "id": "lebl-diffyqs-6-1-15",
+      "locator": "Exercise 6.1.15, printed p. 299",
+      "match_expressions": [
+        "Find the Laplace transform for s>0. t*sin(w*t) Assume s>0, and positive angular frequency where applicable."
+      ],
+      "question": [
+        "Find the Laplace transform for s>0.",
+        "t*sin(w*t)",
+        "Assume s>0, and positive angular frequency where applicable."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "Transform: 4/s+8/s^2+8/s^3"
+      ],
+      "branch": "engineering",
+      "fingerprint": "2e6f06a87a6ecc8c65b4496eb30ddf9a8d5e140e14413e844a77e128b3af7d43",
+      "id": "lebl-diffyqs-6-1-101",
+      "locator": "Exercise 6.1.101, printed p. 299",
+      "match_expressions": [
+        "Find the Laplace transform for s>0. 4*(t+1)^2 Assume s>0, and positive angular frequency where applicable."
+      ],
+      "question": [
+        "Find the Laplace transform for s>0.",
+        "4*(t+1)^2",
+        "Assume s>0, and positive angular frequency where applicable."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "Transform: 1/(s+1)^2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "7c4e751297815af8a317668697f9bbc98b8748982547d7d4066640751adaa71a",
+      "id": "lebl-diffyqs-6-1-103",
+      "locator": "Exercise 6.1.103, printed p. 299",
+      "match_expressions": [
+        "Find the Laplace transform for s>0. t*exp(-t) Assume s>0, and positive angular frequency where applicable."
+      ],
+      "question": [
+        "Find the Laplace transform for s>0.",
+        "t*exp(-t)",
+        "Assume s>0, and positive angular frequency where applicable."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Easy",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "Transform: 1/((s+1)^2+1)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "c5089c52c7cc13132179e15cde87c281a60a596e34fade4e6b6b93fc68b9077d",
+      "id": "lebl-diffyqs-6-1-104",
+      "locator": "Exercise 6.1.104, printed p. 299",
+      "match_expressions": [
+        "Find the Laplace transform for s>0. sin(t)*exp(-t) Assume s>0, and positive angular frequency where applicable."
+      ],
+      "question": [
+        "Find the Laplace transform for s>0.",
+        "sin(t)*exp(-t)",
+        "Assume s>0, and positive angular frequency where applicable."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-laplace",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality."
+    },
+    {
+      "answer": [
+        "a0 = pi",
+        "an = 2*((-1)^n-1)/(pi*n^2)",
+        "bn = 0",
+        "f(t) = a0/2 + sum over n>=1 of (an*cos(n*t)+bn*sin(n*t))."
+      ],
+      "branch": "engineering",
+      "fingerprint": "0207dd184ea6a2bb7cb031a62133ff8e071a988e8efe5766e52380b22e8bd6cc",
+      "id": "lebl-diffyqs-4-2-4",
+      "locator": "Exercise 4.2.4, printed p. 206",
+      "match_expressions": [
+        "Find the Fourier series for the 2*pi-periodic even extension. For 0 <= t <= pi: f(t) = t Give a0, an and bn for n>=1. n is a positive integer. Extend periodically with the stated parity."
+      ],
+      "question": [
+        "Find the Fourier series for the 2*pi-periodic even extension.",
+        "For 0 <= t <= pi: f(t) = t",
+        "Give a0, an and bn for n>=1.",
+        "n is a positive integer. Extend periodically with the stated parity."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier",
+      "verification": "Exact half-period integration for every integer harmonic using odd/even symmetry; independently reviewed coefficient formulas."
+    },
+    {
+      "answer": [
+        "a0 = pi^3/2",
+        "an = 6*pi*(-1)^n/n^2+12*(1-(-1)^n)/(pi*n^4)",
+        "bn = 0",
+        "f(t) = a0/2 + sum over n>=1 of (an*cos(n*t)+bn*sin(n*t))."
+      ],
+      "branch": "engineering",
+      "fingerprint": "d13f6575fef7b9d5b1856e52ea1c85c2db34fc5b78f44b2f609e285271484029",
+      "id": "lebl-diffyqs-4-2-5",
+      "locator": "Exercise 4.2.5, printed p. 206",
+      "match_expressions": [
+        "Find the Fourier series for the 2*pi-periodic even extension. For 0 <= t <= pi: f(t) = t^3 Give a0, an and bn for n>=1. n is a positive integer. Extend periodically with the stated parity."
+      ],
+      "question": [
+        "Find the Fourier series for the 2*pi-periodic even extension.",
+        "For 0 <= t <= pi: f(t) = t^3",
+        "Give a0, an and bn for n>=1.",
+        "n is a positive integer. Extend periodically with the stated parity."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-fourier",
+      "verification": "Exact half-period integration for every integer harmonic using odd/even symmetry; independently reviewed coefficient formulas."
+    },
+    {
+      "answer": [
+        "a0 = 0",
+        "an = 0",
+        "bn = -2*pi^2*(-1)^n/n+12*(-1)^n/n^3",
+        "f(t) = a0/2 + sum over n>=1 of (an*cos(n*t)+bn*sin(n*t))."
+      ],
+      "branch": "engineering",
+      "fingerprint": "dc1dd59126a60758c76e38fa9a219efc4cc6a17f7256a5cc9c25845c4e9c33da",
+      "id": "lebl-diffyqs-4-2-7",
+      "locator": "Exercise 4.2.7, printed p. 206",
+      "match_expressions": [
+        "Find the Fourier series for the 2*pi-periodic odd extension. For 0 <= t <= pi: f(t) = t^3 Give a0, an and bn for n>=1. n is a positive integer. Extend periodically with the stated parity."
+      ],
+      "question": [
+        "Find the Fourier series for the 2*pi-periodic odd extension.",
+        "For 0 <= t <= pi: f(t) = t^3",
+        "Give a0, an and bn for n>=1.",
+        "n is a positive integer. Extend periodically with the stated parity."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Challenge",
+      "topic": "eng-fourier",
+      "verification": "Exact half-period integration for every integer harmonic using odd/even symmetry; independently reviewed coefficient formulas."
+    },
+    {
+      "answer": [
+        "a0 = 2*pi^2/3",
+        "an = 4*(-1)^n/n^2",
+        "bn = 0",
+        "f(t) = a0/2 + sum over n>=1 of (an*cos(n*t)+bn*sin(n*t))."
+      ],
+      "branch": "engineering",
+      "fingerprint": "deec567c72380674a88f9ed8149673a7e9f6be146a83841b9224533fcf503921",
+      "id": "lebl-diffyqs-4-2-8",
+      "locator": "Exercise 4.2.8, printed p. 206",
+      "match_expressions": [
+        "Find the Fourier series for the 2*pi-periodic even extension. For 0 <= t <= pi: f(t) = t^2 Give a0, an and bn for n>=1. n is a positive integer. Extend periodically with the stated parity."
+      ],
+      "question": [
+        "Find the Fourier series for the 2*pi-periodic even extension.",
+        "For 0 <= t <= pi: f(t) = t^2",
+        "Give a0, an and bn for n>=1.",
+        "n is a positive integer. Extend periodically with the stated parity."
+      ],
+      "review_note": "",
+      "source_id": "lebl-diffyqs-2026",
+      "tier": "Standard",
+      "topic": "eng-fourier",
+      "verification": "Exact half-period integration for every integer harmonic using odd/even symmetry; independently reviewed coefficient formulas."
+    },
+    {
+      "answer": [
+        "Cauchy-Riemann differences u_x-v_y = 2, u_y+v_x = 0.",
+        "No point satisfies both conditions."
+      ],
+      "branch": "engineering",
+      "fingerprint": "234fb71ecc15191891faf2bfc1b7cf1d914efd96a850ffc0856f6fdc5309e5d8",
+      "id": "lebl-ca-2-1-2",
+      "locator": "Exercise 2.1.2, printed p. 27",
+      "match_expressions": [
+        "Determine and justify where this function is complex differentiable. f(z) = (x) + i*(-y), z = x+iy."
+      ],
+      "question": [
+        "Determine and justify where this function is complex differentiable.",
+        "f(z) = (x) + i*(-y), z = x+iy."
+      ],
+      "review_note": "",
+      "source_id": "lebl-ca-2026",
+      "tier": "Easy",
+      "topic": "eng-complex-cr",
+      "verification": "Real polynomial components are continuously differentiable. Solve the exact Cauchy-Riemann conditions; they are necessary and sufficient for complex differentiability at a point."
+    },
+    {
+      "answer": [
+        "Cauchy-Riemann differences u_x-v_y = 2*x, u_y+v_x = 2*y.",
+        "Both conditions hold only at z=0, where f'(0)=0."
+      ],
+      "branch": "engineering",
+      "fingerprint": "722030fa741e7c8a561f86841e1b81bb614a01d6282bf6dfbb3e5bed8f978543",
+      "id": "lebl-ca-2-1-3",
+      "locator": "Exercise 2.1.3, printed p. 27",
+      "match_expressions": [
+        "Determine and justify where this function is complex differentiable. f(z) = (x^2+y^2) + i*(0), z = x+iy."
+      ],
+      "question": [
+        "Determine and justify where this function is complex differentiable.",
+        "f(z) = (x^2+y^2) + i*(0), z = x+iy."
+      ],
+      "review_note": "",
+      "source_id": "lebl-ca-2026",
+      "tier": "Standard",
+      "topic": "eng-complex-cr",
+      "verification": "Real polynomial components are continuously differentiable. Solve the exact Cauchy-Riemann conditions; they are necessary and sufficient for complex differentiability at a point."
+    },
+    {
+      "answer": [
+        "Sum over n>=0 of (1)*(z)^n",
+        "+ sum over n>=0 of (-1/2)*(z/2)^n",
+        "Both geometric ratios have modulus <1 throughout the stated open annulus."
+      ],
+      "branch": "engineering",
+      "fingerprint": "4edc604f289615fb63a56ad6cfddb753bd016daa1afb62b2bcd72e3c5d893536",
+      "id": "lebl-ca-4-4-5-a",
+      "locator": "Exercise 4.4.5(a), printed p. 108",
+      "match_expressions": [
+        "Find a Laurent or power series centered at z=0 for the stated annulus. 1/((z-1)*(z-2)) 0 < |z| < 1"
+      ],
+      "question": [
+        "Find a Laurent or power series centered at z=0 for the stated annulus.",
+        "1/((z-1)*(z-2))",
+        "0 < |z| < 1"
+      ],
+      "review_note": "",
+      "source_id": "lebl-ca-2026",
+      "tier": "Challenge",
+      "topic": "eng-complex-laurent",
+      "verification": "Exact sum of the two geometric series equals the original rational function; monomial ratio bounds prove convergence throughout the required annulus."
+    },
+    {
+      "answer": [
+        "Sum over n>=0 of (-1/z)*(1/z)^n",
+        "+ sum over n>=0 of (-1/2)*(z/2)^n",
+        "Both geometric ratios have modulus <1 throughout the stated open annulus."
+      ],
+      "branch": "engineering",
+      "fingerprint": "838fce8a2af77bfd3e7c5997703932b1a9e3fa1766671374f83c571c8c727719",
+      "id": "lebl-ca-4-4-5-b",
+      "locator": "Exercise 4.4.5(b), printed p. 108",
+      "match_expressions": [
+        "Find a Laurent or power series centered at z=0 for the stated annulus. 1/((z-1)*(z-2)) 1 < |z| < 2"
+      ],
+      "question": [
+        "Find a Laurent or power series centered at z=0 for the stated annulus.",
+        "1/((z-1)*(z-2))",
+        "1 < |z| < 2"
+      ],
+      "review_note": "",
+      "source_id": "lebl-ca-2026",
+      "tier": "Challenge",
+      "topic": "eng-complex-laurent",
+      "verification": "Exact sum of the two geometric series equals the original rational function; monomial ratio bounds prove convergence throughout the required annulus."
+    },
+    {
+      "answer": [
+        "Sum over n>=0 of (-1/z)*(1/z)^n",
+        "+ sum over n>=0 of (1/z)*(2/z)^n",
+        "Both geometric ratios have modulus <1 throughout the stated open annulus."
+      ],
+      "branch": "engineering",
+      "fingerprint": "7dd39cb70d5dd92be90affc00d89bb1e586e2d56f882aed0f6949e4e396109f2",
+      "id": "lebl-ca-4-4-5-c",
+      "locator": "Exercise 4.4.5(c), printed p. 108",
+      "match_expressions": [
+        "Find a Laurent or power series centered at z=0 for the stated annulus. 1/((z-1)*(z-2)) 2 < |z| < infinity"
+      ],
+      "question": [
+        "Find a Laurent or power series centered at z=0 for the stated annulus.",
+        "1/((z-1)*(z-2))",
+        "2 < |z| < infinity"
+      ],
+      "review_note": "",
+      "source_id": "lebl-ca-2026",
+      "tier": "Challenge",
+      "topic": "eng-complex-laurent",
+      "verification": "Exact sum of the two geometric series equals the original rational function; monomial ratio bounds prove convergence throughout the required annulus."
+    },
+    {
+      "answer": [
+        "Upper-half-plane poles: I",
+        "Integral: pi/2"
+      ],
+      "branch": "engineering",
+      "fingerprint": "38f2c94e04b935bc31bc5f86d6ed06f672e0783503ebbcb2984da4bdecb114e2",
+      "id": "lebl-ca-5-3-5-a",
+      "locator": "Exercise 5.3.5(a), printed p. 135",
+      "match_expressions": [
+        "Evaluate the integral over the real line using the residue theorem. 1/(x^2+1)^2 Integration limits: -infinity to infinity."
+      ],
+      "question": [
+        "Evaluate the integral over the real line using the residue theorem.",
+        "1/(x^2+1)^2",
+        "Integration limits: -infinity to infinity."
+      ],
+      "review_note": "",
+      "source_id": "lebl-ca-2026",
+      "tier": "Challenge",
+      "topic": "eng-complex-residues",
+      "verification": "Rational decay at infinity, no real poles, exact upper-half-plane residues and independent improper real integration agree."
+    },
+    {
+      "answer": [
+        "Inverse transform: 1-exp(-t)"
+      ],
+      "branch": "engineering",
+      "fingerprint": "72f3c9a6cb0ca3982394e0531a75251f5db81424954b7d8e7a703d106797d5d0",
+      "id": "lebl-ca-5-3-6-a",
+      "locator": "Exercise 5.3.6(a), printed p. 135",
+      "match_expressions": [
+        "Find the inverse Laplace transform for t>=0. 1/(s*(s+1)) Use an inverse Laplace contour to the right of all poles, t>=0."
+      ],
+      "question": [
+        "Find the inverse Laplace transform for t>=0.",
+        "1/(s*(s+1))",
+        "Use an inverse Laplace contour to the right of all poles, t>=0."
+      ],
+      "review_note": "",
+      "source_id": "lebl-ca-2026",
+      "tier": "Standard",
+      "topic": "eng-complex-residues",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality. Also independently check the sum of the causal inverse transform residues."
+    },
+    {
+      "answer": [
+        "Inverse transform: -4*exp(-2*t)/25+4*t*exp(-2*t)/5+4*cos(t)/25-3*sin(t)/25"
+      ],
+      "branch": "engineering",
+      "fingerprint": "6f8646b125985d763c1fc53929eec6432e5919b03474df38af9daf9e2b02fd68",
+      "id": "lebl-ca-5-3-6-b",
+      "locator": "Exercise 5.3.6(b), printed p. 135",
+      "match_expressions": [
+        "Find the inverse Laplace transform for t>=0. s^2/((s+2)^2*(s^2+1)) Use an inverse Laplace contour to the right of all poles, t>=0."
+      ],
+      "question": [
+        "Find the inverse Laplace transform for t>=0.",
+        "s^2/((s+2)^2*(s^2+1))",
+        "Use an inverse Laplace contour to the right of all poles, t>=0."
+      ],
+      "review_note": "",
+      "source_id": "lebl-ca-2026",
+      "tier": "Challenge",
+      "topic": "eng-complex-residues",
+      "verification": "Independent Laplace-transform algorithm and direct convergent improper integration; exact equality. Also independently check the sum of the causal inverse transform residues."
     }
   ],
-  "review_sha256": "1a62c4dff6030f34ca2a236cd1540a04d57c757d57160bab100fbe3cdf7c5b30",
+  "review_sha256": "ed0bf617de4882227fc6bdecddea821c9cd76affff89db5abdfc0434727f4aa6",
   "schema": 1,
   "sources": [
     {
@@ -7799,6 +8714,28 @@
       "source_url": "https://www.math.hkust.edu.hk/~machas/vector-calculus-for-engineers.pdf",
       "title": "Vector Calculus for Engineers",
       "year": 2022
+    },
+    {
+      "author": "Ji\u0159\u00ed Lebl",
+      "edition": "Edition 6, version 6.12 (December 11, 2026)",
+      "id": "lebl-diffyqs-2026",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://www.jirka.org/diffyqs/diffyqs.pdf",
+      "title": "Notes on Diffy Qs: Differential Equations for Engineers",
+      "year": 2026
+    },
+    {
+      "author": "Ji\u0159\u00ed Lebl",
+      "edition": "Version 1.10 (November 5, 2026)",
+      "id": "lebl-ca-2026",
+      "reviewed": "2026-12-29",
+      "rights": "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/",
+      "rights_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://www.jirka.org/ca/ca.pdf",
+      "title": "Guide to Cultivating Complex Analysis",
+      "year": 2026
     }
   ],
   "topics": [
@@ -8125,6 +9062,30 @@
       "description": "Exact interpolation and Gaussian quadrature identities.",
       "id": "eng-interpolation",
       "title": "Interpolation and quadrature"
+    },
+    {
+      "branch": "engineering",
+      "description": "Real fundamental solutions including repeated and complex characteristic roots.",
+      "id": "eng-ode-general",
+      "title": "Homogeneous ODE solution bases"
+    },
+    {
+      "branch": "engineering",
+      "description": "Exact differentiability locations from smooth real and imaginary components.",
+      "id": "eng-complex-cr",
+      "title": "Complex differentiability and Cauchy-Riemann"
+    },
+    {
+      "branch": "engineering",
+      "description": "Geometric expansions with exact open annuli of convergence.",
+      "id": "eng-complex-laurent",
+      "title": "Complex power and Laurent series"
+    },
+    {
+      "branch": "engineering",
+      "description": "Evaluate real-line integrals and transform inversions by exact residues.",
+      "id": "eng-complex-residues",
+      "title": "Complex residues and contour integration"
     }
   ]
 }

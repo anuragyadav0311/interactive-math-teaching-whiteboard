@@ -1,8 +1,17 @@
-import type {BankSelection} from './questionBankClient.ts'
+import type {BankSelection,BankSource} from './questionBankClient.ts'
 import type {StudentWorksheetProjection,TeacherKeyProjection} from './practicePublication.ts'
 
+function attribution(source:BankSource):string[]{
+  if(source.rights.startsWith('CC BY-SA '))return ['Adapted exercise | CC BY-SA 4.0 International','License: https://creativecommons.org/licenses/by-sa/4.0/','Original: '+source.url]
+  if(source.rights.startsWith('CC BY '))return ['Adapted exercise | CC BY 3.0 HK','License: https://creativecommons.org/licenses/by/3.0/hk/','Original: '+source.url]
+  return []
+}
+// Native PDF text cannot show accents as searchable text. Preserve the exact
+// spelling in the private source metadata and use recognizable ASCII author
+// transliteration in the printable citation.
+const printableAuthor=(author:string)=>author.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[–—]/g,'-')
 export function bankStudentProjection(value:BankSelection):StudentWorksheetProjection{
-  return {kind:'student',questions:value.questions.map((q,i)=>({number:i+1,lines:[...q.question,`Source: ${q.source.title}`,`Author: ${q.source.author.replace(/[–—]/g,'-')}`,`${q.source.edition}; ${q.locator}.`,...(q.source.rights.startsWith('CC BY ')?['Adapted exercise | CC BY 3.0 HK','License: https://creativecommons.org/licenses/by/3.0/hk/','Original: '+q.source.url]:[])]}))}
+  return {kind:'student',questions:value.questions.map((q,i)=>({number:i+1,lines:[...q.question,`Source: ${q.source.title}`,`Author: ${printableAuthor(q.source.author)}`,`${q.source.edition}; ${q.locator}.`,...attribution(q.source)]}))}
 }
 export function bankTeacherProjection(value:BankSelection):TeacherKeyProjection{
   const student=bankStudentProjection(value)

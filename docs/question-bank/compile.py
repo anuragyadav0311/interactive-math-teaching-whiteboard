@@ -32,6 +32,10 @@ APPROVED = {
     # Current public-domain dedication explicitly permits unlimited reuse of
     # the project's own chapter problems. No third-party permission-only
     # questions, copied answer key, or real participant case study datasets.
+    # Exact separately tagged CC BY-SA 4.0 source corpus (choose the author
+    # dual license's BY-SA option; derivative records are marked and licensed).
+    "lebl-diffyqs-2026": (2026,"https://creativecommons.org/licenses/by-sa/4.0/","https://www.jirka.org/diffyqs/diffyqs.pdf"),
+    "lebl-ca-2026": (2026,"https://creativecommons.org/licenses/by-sa/4.0/","https://www.jirka.org/ca/ca.pdf"),
     # Exact author-origin lecture problem sets, official HKUST PDF copyright
     # pages grant CC BY 3.0 HK. No external/mirrored/attributed third-party exercises.
     **{"chasnov-"+key+"-2022": (2022, "https://creativecommons.org/licenses/by/3.0/hk/",
@@ -523,7 +527,7 @@ def matrix_verify(row,topic):
 ENGINEERING_KINDS={"eng-ode-linear","eng-ode-separable","eng-ode-characteristic","eng-ode2-ivp","eng-ode2-particular",
     "eng-laplace","eng-inverse-laplace","eng-fourier-square","eng-heat-time","eng-gradient","eng-divergence","eng-curl","eng-laplacian",
     "eng-matrix-inverse","eng-matrix-lu","eng-eigenvalues","eng-eigenvectors","eng-matrix-operation",
-    "eng-numerical-root","eng-interpolation","eng-gauss-legendre"}
+    "eng-numerical-root","eng-interpolation","eng-gauss-legendre","eng-ode-general","eng-fourier-parity","eng-complex-cr","eng-complex-residue","eng-complex-laurent","eng-inverse-laplace-residue"}
 
 
 def engineering_verify(row,topic):
@@ -531,7 +535,7 @@ def engineering_verify(row,topic):
     # from arbitrary instructor inputs. Keep operation grammar explicit and bounded.
     kind=row["kind"];fs=row["expressions"];ans=row["expected"];variables=row["variables"]
     require(type(fs) is list and 1<=len(fs)<=9 and type(ans) is list and 1<=len(ans)<=9 and type(variables) is list and len(variables)<=3,"Invalid engineering record shape")
-    m=Math(row["positive"],allow_complex=kind in ("eng-ode-characteristic","eng-eigenvalues","eng-eigenvectors"))
+    m=Math(row["positive"],allow_complex=kind in ("eng-ode-characteristic","eng-eigenvalues","eng-eigenvectors","eng-complex-residue","eng-complex-cr"))
     vs=[m.symbol(v) for v in variables];parse=m.parse
     simple=lambda a:[parse(v) for v in a]
     check=lambda got,want:require(len(got)==len(want) and all(equal(g,a) for g,a in zip(got,want,strict=True)),"Engineering reviewed key differs")
@@ -549,12 +553,13 @@ def engineering_verify(row,topic):
         require(len(vs)==1 and len(ans)==1,"Invalid IVP record")
         t=vs[0];sol=parse(ans[0]);vals=simple(fs);y=m.symbol("y")
         if kind=="eng-ode-linear":
-            require(len(vals)==4 and vals[0].is_polynomial(t) and not vals[2].free_symbols,"Invalid linear IVP")
+            require(len(vals)==4 and not vals[2].free_symbols and all(s.calculus.util.continuous_domain(v,t,s.S.Reals)==s.S.Reals for v in vals[:2]),"Invalid global continuous linear IVP")
             p,g,x0,y0=vals;check([s.diff(sol,t)+p*sol,sol.subs(t,x0)],[g,y0]);prompt=[f"Solve the first-order linear initial-value problem.",f"y' + ({fs[0]})y = {fs[1]}",f"y({fs[2]}) = {fs[3]}"]
         elif kind=="eng-ode-separable":
             require(len(vals)==3 and y in vals[0].free_symbols,"Invalid separable IVP")
-            rhs,x0,y0=vals;check([s.diff(sol,t),sol.subs(t,x0)],[rhs.subs(y,sol),y0]);require(s.ask(s.Q.positive(sol)) is True,"Uncertified positive solution domain")
-            prompt=["Solve the separable first-order initial-value problem on its positive solution interval.","y' = "+fs[0],f"y({fs[1]}) = {fs[2]}"]
+            rhs,x0,y0=vals;check([s.diff(sol,t),sol.subs(t,x0)],[rhs.subs(y,sol),y0]);globally_smooth=all(s.calculus.util.continuous_domain(v,y,s.S.Reals)==s.S.Reals for v in (rhs,s.diff(rhs,y)))
+            require(globally_smooth or s.ask(s.Q.positive(sol)) is True,"Uncertified positive solution domain")
+            prompt=["Solve the separable first-order initial-value problem." if globally_smooth else "Solve the separable first-order initial-value problem on its positive solution interval.","y' = "+fs[0],f"y({fs[1]}) = {fs[2]}"]
         elif kind=="eng-heat-time":
             require(len(vals)==2 and (vals[0]*vals[1]).is_positive is True,"Invalid diffusion mode")
             check([s.diff(sol,t)+(vals[0]*vals[1])*sol,sol.subs(t,0)],[0,1]);prompt=["Find the time eigenfunction, normalized to T(0) = 1.",f"T' + ({fs[0]})({fs[1]}) T = 0"]
@@ -563,20 +568,70 @@ def engineering_verify(row,topic):
             p,q,g=vals[:3];check([s.diff(sol,t,2)+p*s.diff(sol,t)+q*sol],[g]);prompt=["Solve the second-order initial-value problem." if kind=="eng-ode2-ivp" else "Find a particular solution.",f"y'' + ({fs[0]})y' + ({fs[1]})y = {fs[2]}"]
             if kind=="eng-ode2-ivp":check([sol.subs(t,0),s.diff(sol,t).subs(t,0)],vals[3:]);prompt.append(f"y(0) = {fs[3]}, y'(0) = {fs[4]}")
         key=["Solution: "+ans[0]];method="Exact differential-equation residual, and every stated initial condition; continuous coefficients on the stated interval give a unique linear IVP solution."
-        if kind=="eng-ode-separable":method="Exact substituted nonlinear residual, initial value and strict positive solution domain; locally Lipschitz on y>0."
+        if kind=="eng-ode-separable":method="Exact substituted nonlinear residual and initial value; right-hand side and its derivative are continuous in y." if globally_smooth else "Exact substituted nonlinear residual, initial value and strict positive solution domain; locally Lipschitz on y>0."
         finger=[canonical(v,vs) for v in vals]
     elif kind=="eng-ode-characteristic":
         require(len(fs)==2 and len(ans)==2 and not variables,"Invalid characteristic equation")
         p,q=simple(fs);r1,r2=simple(ans);check([r1+r2,r1*r2],[-p,q]);check([r1**2+p*r1+q,r2**2+p*r2+q],[0,0]);prompt=["Find both characteristic roots, retaining multiplicity.",f"y'' + ({fs[0]})y' + ({fs[1]})y = 0"]
         key=["Roots: "+", ".join(ans)];method="Exact characteristic polynomial and Vieta sum/product; both roots and multiplicity verified.";finger=[str(p),str(q)]
-    elif kind in ("eng-laplace","eng-inverse-laplace"):
+    elif kind in ("eng-laplace","eng-inverse-laplace","eng-inverse-laplace-residue"):
         require(len(vs)==2 and len(fs)==len(ans)==1,"Invalid transform record")
         t,z=vs;original=parse(fs[0] if kind=="eng-laplace" else ans[0]);target=parse(ans[0] if kind=="eng-laplace" else fs[0]);require(z not in original.free_symbols and t not in target.free_symbols and z.is_positive,"Restrict transform to s>0")
         transformed=s.laplace_transform(original,t,z,noconds=True)
+        if kind=="eng-inverse-laplace-residue":
+            numerator,denominator=s.fraction(s.cancel(target));poles=s.roots(denominator,z)
+            require(bool(poles) and sum(poles.values())==s.degree(denominator,z) and all(pole.as_real_imag()[0].is_nonpositive is True for pole in poles),"Unsupported inversion contour")
+            residual=sum(s.residue(s.exp(z*t)*numerator/denominator,z,pole) for pole in poles)
+            check([s.simplify(s.expand_complex(residual))],[original])
         integral=s.integrate(s.exp(-z*t)*original,(t,0,s.oo));check([transformed,integral],[target,target]);prompt=["Find the Laplace transform for s>0." if kind=="eng-laplace" else "Find the inverse Laplace transform for t>=0.",fs[0]];key=["Transform: "+ans[0] if kind=="eng-laplace" else "Inverse transform: "+ans[0]];method="Independent Laplace-transform algorithm and direct convergent improper integration; exact equality.";finger=[canonical(original,[t]),canonical(target,[z])]
+        if kind=="eng-inverse-laplace-residue":method+=" Also independently check the sum of the causal inverse transform residues."
     elif kind=="eng-fourier-square":
         require(fs==["-1","1","pi"] and variables==["x","n"] and len(ans)==3,"Invalid reviewed square wave")
         x,n=vs;N=s.Symbol("N",positive=True,integer=True);a0=s.integrate(-1,(x,-s.pi,0))+s.integrate(1,(x,0,s.pi));an=s.integrate(-s.cos(N*x),(x,-s.pi,0))+s.integrate(s.cos(N*x),(x,0,s.pi));bn=s.integrate(-s.sin(N*x),(x,-s.pi,0))+s.integrate(s.sin(N*x),(x,0,s.pi));check([a0/s.pi,an/s.pi,bn/s.pi],[parse(v).subs(n,N) for v in ans]);prompt=["Find the full Fourier series of the 2*pi-periodic square wave.","f(x) = -1 for -pi < x < 0; +1 for 0 < x < pi.","At discontinuities use the midpoint of the two limits."];key=["a0 = "+ans[0],"an = "+ans[1],"bn = "+ans[2],"f(x) = sum over n>=1 of bn*sin(n*x). At jumps the sum is 0."];method="Exact piecewise integrals over one period with integer harmonics; odd symmetry and midpoint at jumps.";finger=list(fs)
+    elif kind=="eng-ode-general":
+        require(len(vs)==1 and 3<=len(fs)<=6 and len(ans)==len(fs)-1,"Invalid general solution basis")
+        t=vs[0];coeff=simple(fs);functions=simple(ans);order=len(coeff)-1
+        require(coeff[0]!=0 and all(t not in c.free_symbols for c in coeff),"ODE coefficients must be constant and leading coefficient nonzero")
+        for f in functions:check([sum(c*s.diff(f,t,order-j) for j,c in enumerate(coeff))],[0])
+        wronskian=s.wronskian(functions,t).subs(t,0)
+        require(wronskian.is_zero is False,"Basis independence not certified")
+        prompt=["Find the general solution of the homogeneous constant-coefficient ODE."," + ".join(f"({raw})*D^{order-j}y" for j,raw in enumerate(fs))+" = 0",f"D denotes differentiation with respect to {variables[0]}."]
+        key=["General solution: "+" + ".join(f"C{j+1}*({a})" for j,a in enumerate(ans)),"All C constants are arbitrary."]
+        method="Exact ODE residual of every fundamental solution and nonzero Wronskian at 0; basis size equals the order, proving completeness.";finger=[str(v/coeff[0]) for v in coeff]
+    elif kind=="eng-fourier-parity":
+        require(variables==["t","n"] and len(fs)==2 and len(ans)==3 and fs[1] in ("even","odd"),"Invalid Fourier parity record")
+        t,n=vs;N=s.Symbol("N",positive=True,integer=True);f=parse(fs[0]);parity=fs[1]
+        require(f.is_polynomial(t),"Review requires bounded polynomial half-period")
+        if parity=="even":got=[2*s.integrate(f,(t,0,s.pi))/s.pi,2*s.integrate(f*s.cos(N*t),(t,0,s.pi))/s.pi,0]
+        else:got=[0,0,2*s.integrate(f*s.sin(N*t),(t,0,s.pi))/s.pi]
+        check(got,[parse(a).subs(n,N) for a in ans]);prompt=[f"Find the Fourier series for the 2*pi-periodic {parity} extension.","For 0 <= t <= pi: f(t) = "+fs[0],"Give a0, an and bn for n>=1."]
+        key=["a0 = "+ans[0],"an = "+ans[1],"bn = "+ans[2],"f(t) = a0/2 + sum over n>=1 of (an*cos(n*t)+bn*sin(n*t))."]
+        method="Exact half-period integration for every integer harmonic using odd/even symmetry; independently reviewed coefficient formulas.";finger=[canonical(f,[t]),parity]
+    elif kind=="eng-complex-cr":
+        require(variables==["x","y"] and len(fs)==2 and len(ans)==1,"Invalid complex differentiability record");x,y=vs;u,v=simple(fs)
+        require(u.is_polynomial(x,y) and v.is_polynomial(x,y),"Only smooth real polynomial components were reviewed")
+        r=s.diff(u,x)-s.diff(v,y);q=s.diff(u,y)+s.diff(v,x);sol=s.solve([r,q],[x,y],dict=True)
+        if r==q==0:answer="all"
+        elif len(sol)==1 and sol[0]=={x:0,y:0}:answer="origin"
+        elif (r.is_number and r!=0) or (q.is_number and q!=0):answer="none"
+        else:raise ReviewError("Complex differentiability classification not certified")
+        require(ans==[answer],"Wrong complex differentiability classification");prompt=["Determine and justify where this function is complex differentiable.",f"f(z) = ({fs[0]}) + i*({fs[1]}), z = x+iy."]
+        key=["Cauchy-Riemann differences u_x-v_y = "+form(r)+", u_y+v_x = "+form(q)+".","No point satisfies both conditions." if answer=="none" else "Both conditions hold only at z=0, where f'(0)=0." if answer=="origin" else "Both conditions hold throughout the plane."]
+        if answer=="origin":check([s.diff(u,x).subs({x:0,y:0}),s.diff(v,x).subs({x:0,y:0})],[0,0])
+        method="Real polynomial components are continuously differentiable. Solve the exact Cauchy-Riemann conditions; they are necessary and sufficient for complex differentiability at a point.";finger=[canonical(u,vs),canonical(v,vs)]
+    elif kind=="eng-complex-residue":
+        require(variables==["x"] and len(fs)==len(ans)==1,"Invalid rational contour problem");x=vs[0];f=parse(fs[0]);n,d=s.fraction(s.cancel(f));poles=s.roots(d,x);require(poles and all(p.as_real_imag()[1].is_nonzero is True for p in poles) and s.degree(d,x)-s.degree(n,x)>=2,"Unsupported real-line contour")
+        upper=[p for p in poles if p.as_real_imag()[1].is_positive is True];require(bool(upper),"No reviewed upper-half-plane pole")
+        value=2*s.pi*s.I*sum(s.residue(f,x,p) for p in upper);direct=s.integrate(f,(x,-s.oo,s.oo));check([value,direct],[parse(ans[0]),parse(ans[0])]);prompt=["Evaluate the integral over the real line using the residue theorem.",fs[0],"Integration limits: -infinity to infinity."];key=["Upper-half-plane poles: "+", ".join(form(p) for p in upper),"Integral: "+ans[0]];method="Rational decay at infinity, no real poles, exact upper-half-plane residues and independent improper real integration agree.";finger=[canonical(f,[x])]
+    elif kind=="eng-complex-laurent":
+        require(variables==["z"] and len(fs)==3 and len(ans)==4,"Invalid Laurent expansion record")
+        z=vs[0];f=parse(fs[0]);lo=parse(fs[1]);hi=s.oo if fs[2]=="infinity" else parse(fs[2]);require(lo.is_nonnegative and (hi==s.oo or (hi-lo).is_positive is True),"Invalid annulus")
+        a,q,b,r=simple(ans);check([a/(1-q)+b/(1-r)],[f]);
+        for ratio in (q,r):
+            term=s.cancel(ratio);degree=term.as_powers_dict().get(z,0);c=s.cancel(term/z**degree);require(degree in (-1,1) and z not in c.free_symbols and c.is_real,"Only exact simple geometric ratios")
+            largest=abs(c)*hi if degree==1 else abs(c)/lo if lo!=0 else s.oo
+            require((largest<=1)==True,"Geometric series fails on annulus")
+        prompt=["Find a Laurent or power series centered at z=0 for the stated annulus.",fs[0],fs[1]+" < |z| < "+fs[2]];key=["Sum over n>=0 of ("+ans[0]+")*("+ans[1]+")^n", "+ sum over n>=0 of ("+ans[2]+")*("+ans[3]+")^n", "Both geometric ratios have modulus <1 throughout the stated open annulus."];method="Exact sum of the two geometric series equals the original rational function; monomial ratio bounds prove convergence throughout the required annulus.";finger=[canonical(f,[z]),fs[1],fs[2]]
     elif kind in ("eng-gradient","eng-divergence","eng-curl","eng-laplacian"):
         require(variables==["x","y","z"] and len(fs)==(1 if kind in ("eng-gradient","eng-laplacian") else 3),"Invalid vector calculus record")
         x,y,z=vs;fields=simple(fs);a=simple(ans)
@@ -908,6 +963,7 @@ def compile_bank(doc):
         require(k not in sources and APPROVED.get(k)==(row["year"],row["rights_url"],row["source_url"]),
                 "Source edition/right is not explicitly approved")
         expected_rights=("CC BY 3.0 Hong Kong; adapted question, independently prepared key; https://creativecommons.org/licenses/by/3.0/hk/" if k in {"chasnov-ode-2022","chasnov-numerical-2022","chasnov-matrix-2022","chasnov-vector-2022"} else
+                         "CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/" if k in {"lebl-ca-2026","lebl-diffyqs-2026"} else
                          "Public domain; explicit publisher dedication" if k=="lane-web-2" else "Public domain in the USA; underlying historical work")
         require(row["rights"]==expected_rights, "Unknown source-rights declaration")
         for field in ("title","author","edition","reviewed"):text(row[field],180)

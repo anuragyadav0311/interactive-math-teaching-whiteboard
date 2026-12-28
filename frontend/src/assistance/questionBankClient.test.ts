@@ -31,6 +31,10 @@ describe('direct source bank contract',()=>{
     expect(()=>decodeBankCatalogue({...catalogue,source_summary:[{...summary,count:1}]})).toThrow()
     expect(()=>decodeBankCatalogue({...catalogue,source_summary:[{...summary,branches:{...summary.branches,algebra:0,proofs:1}}]})).toThrow()
     const student=JSON.stringify(bankStudentProjection(licensed));expect(student).toContain('CC BY 3.0 HK');expect(student).toContain('https://creativecommons.org/licenses/by/3.0/hk/');expect(student).toContain(source.url);expect(student).not.toContain('PRIVATE_ANSWER_CANARY')
+    const saSource={title:'Guide to Cultivating Complex Analysis',author:'Jiří Lebl',edition:'Version 1.10',rights:'CC BY-SA 4.0 International; adapted question and checked key licensed CC BY-SA 4.0; https://creativecommons.org/licenses/by-sa/4.0/',url:'https://www.jirka.org/ca/ca.pdf'}
+    const sa={...value,questions:[{...value.questions[0],source:saSource}]}; expect(decodeBankSelection(sa,q,catalogue).questions[0].source).toEqual(saSource)
+    expect(()=>decodeBankSelection({...sa,questions:[{...sa.questions[0],source:{...saSource,rights}}]},q,catalogue)).toThrow()
+    const saStudent=JSON.stringify(bankStudentProjection(sa));expect(saStudent).toContain('Jiri Lebl');expect(saStudent).toContain('CC BY-SA 4.0 International');expect(saStudent).toContain('https://creativecommons.org/licenses/by-sa/4.0/');expect(saStudent).not.toContain('PRIVATE_ANSWER_CANARY')
   })
   it('requires complete literal formulas locally; an answer or substring does not exclude',()=>{
     expect(matchLocalExcerpt(catalogue,'Differentiate: x^13\nSolve: x^2 - 12*x + 27 = 0').ids).toEqual(['source-first','source-second'])
