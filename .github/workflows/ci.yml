@@ -252,6 +252,11 @@ jobs:
           node e2e/r9-question-bank.mjs --indexed
           node e2e/r9-s13-rational-closeout.mjs
 
+      - name: Verify checked real quartic and explicit native publication
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node e2e/r9-f2-quartic.mjs
+
       - name: Install the lockfile-selected managed WebKit
         working-directory: frontend
         env:

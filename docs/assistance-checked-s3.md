@@ -134,3 +134,38 @@ responsiveness and kernel isolation are retained. Full exact ordinary
 regression and receipts are recorded in the project transcript. Local
 engineering checks are not hosted CI, physical-browser, instructor, or
 provider/release acceptance.
+
+### Owner F2: bounded higher real polynomial roots
+
+The checked solve and solve-and-graph path additionally handles rational-
+coefficient polynomial residuals of degree 3 or 4, not arbitrary symbolic or
+variable-denominator equations. Original polynomial identity and domain must
+be established before checking roots. A dense exact Fraction square-free
+decomposition reconstructs the monic polynomial, and Sturm variations
+isolate and count every distinct real root; factor membership proves
+multiplicity. Separately constructed SymPy polynomial real algebraic roots
+must agree in count, intervals and multiplicity, with exact original
+substitution for rational roots or transformed rational-factor divisibility
+for algebraic roots (including a rational affine image of one CRootOf).
+No sampled near-zero is evidence of completeness. Nonreal roots are not
+solutions in the confirmed real domain. Rational boundaries are compared
+exactly, including open/closed endpoints.
+
+Rational roots are returned as exact rational values. Other roots keep the
+normalized polynomial and unique **open rational decimal interval** in the
+canonical internal `RootOf(polynomial; lo < variable < hi)` certificate.
+The teacher sees a separately labeled display approximation alongside the
+exact isolation. Private worksheet and separately approved native answer
+retain exact proof; no approximate claim is silently promoted to exact.
+The additional S7 sparse Descartes checker independently validates the
+complete allowed real set and multiplicities. Scope is bounded coefficient
+bit length (128 after monic normalization), strict Cauchy bound (at most
+2^40), oracle work and isolation split limits; no higher-degree generic
+expansion. Two exact authored pure math modules are readable by the existing
+literal isolation allowlist; network, writes, other source and resource
+boundaries are unchanged. Existing flags remain off by default.
+
+Fixture: `backend/tests/test_assistance_f2_quartic.py`. Actual typed,
+teacher-only solve, independent recheck, private graph, explicit separate
+graph/answer review and confirmation, native cold restore and PDF:
+`node e2e/r9-f2-quartic.mjs` against its own synthetic loopback room.

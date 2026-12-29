@@ -21,7 +21,7 @@ from app.assistance.rational import Oracle, Surd, FamilyError, ZERO, ONE, real_r
 from app.assistance.checker import check
 from app.core import limits as L
 
-PLOT_VERSION="inkplot-private-plot-s4-v1"
+PLOT_VERSION="inkplot-private-plot-s4-v2"
 COLORS=("#2563eb","#dc2626","#16a34a","#7c3aed","#ea580c","#0f766e")
 MAX_MARKERS=24
 MAX_SEGMENTS=min(6,L.GRAPH_MAX_CURVES)
@@ -499,13 +499,24 @@ def unique_markers(marks):
     return out
 
 
+def checked_root_number(text):
+    # Exact higher polynomial roots carry a checked rational isolating
+    # interval. Its finite midpoint is display-only, never the exact answer.
+    if text.startswith("RootOf("):
+        from app.assistance.higher_polynomial import coordinate,extract_root
+        u=finite(coordinate(text));_,_,lo,hi=extract_root(text)
+        if not lo<F(str(u))<hi:refuse("resource_limit")
+        return u
+    return real_number(text)
+
+
 def claim_values(checked):
     if not checked:return []
     out=[]
     for claim in checked["claims"]:
         if claim["kind"]=="exact_set":
             for r in claim["roots"]:
-                try:out.append(real_number(r["value"]))
+                try:out.append(checked_root_number(r["value"]))
                 except (PlotError,ExactInputError):refuse("unsupported_family")
         elif claim["kind"]=="critical_point":
             out.append(real_number(claim["x"]))
@@ -622,18 +633,23 @@ def scalar_graph(problem,choice,checked):
         claim=checked["claims"][0]
         if claim["set_kind"]=="finite":
             for root in claim["roots"]:
-                u=real_number(root["value"])
+                u=checked_root_number(root["value"])
                 if not lo.value<=u<=hi.value:refuse("resource_limit")
-                if choice=="two_curves":
-                    v=value_at(problem.sides[0].tree,{var:u});w=value_at(problem.sides[1].tree,{var:u})
-                    if v is None or w is None or not math.isclose(v,w,rel_tol=1e-8,abs_tol=1e-8):refuse("conflicting_checks")
-                    meaning="intersection"
+                algebraic=root["value"].startswith("RootOf(")
+                if choice=="two_curves" or algebraic:
+                    left=value_at(problem.sides[0].tree,{var:u});right=value_at(problem.sides[1].tree,{var:u})
+                    if left is None or right is None or not math.isclose(left,right,rel_tol=0 if algebraic else 1e-8,abs_tol=1e-8):
+                        refuse("conflicting_checks")
+                if choice=="two_curves":v=left;meaning="intersection"
                 else:v=0.;meaning="root"
-                marks.append(marker(u,v,meaning) if var=="x" else marker(v,u,meaning))
+                label=meaning+" (approx. position)" if algebraic else None
+                marks.append(marker(u,v,meaning,label) if var=="x" else marker(v,u,meaning,label))
         # Identity is explicitly not a list of finitely many intersections.
         summary="Coincident on the allowed domain; no finite intersection list." if claim["set_kind"]=="all_allowed_reals" else (
             "Two original sides; intersection markers are checked solutions." if choice=="two_curves" else
             "Residual (left − right); its zero markers are checked solutions.")
+        if any(root["value"].startswith("RootOf(") for root in claim["roots"]):
+            summary+=" Algebraic-root marks show approximate positions from exact isolating intervals."
         exclusions.extend(claim["exclusions"])
     else:
         summary="Explicit function; confirmed axes and domain. Labelled marks are bounded display coordinates, not a complete root or extrema list."
@@ -651,6 +667,11 @@ def scalar_graph(problem,choice,checked):
                 u,v=real_number(c["x"]),real_number(c["y"])
                 marks.append(marker(u,v,c["classification"]) if var=="x" else marker(v,u,c["classification"]))
     marks=unique_markers(marks)
+    if equation and any(c["engine_version"].endswith("/square-free-Sturm-isolation") for c in checked["checks"][0]):
+        # A finite float graph may not distinguish extremely close exact
+        # roots. Refuse an incomplete marker set rather than draw one zero
+        # for two independently certified distinct roots.
+        if len(marks)!=len(claim["roots"]):refuse("resource_limit")
     dependent.extend(m["y"] if var=="x" else m["x"] for m in marks)
     # All important declared endpoints and exact markers must fit; unknown
     # extrema are not certified by a sampled view. For unbounded poles the

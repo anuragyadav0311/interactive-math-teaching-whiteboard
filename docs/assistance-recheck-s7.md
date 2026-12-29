@@ -82,3 +82,19 @@ fault injection for structurally valid incorrect claims/stale graph bounds,
 actual headless browser actions on a real teacher/peer/second-tab classroom,
 strict independent client/schema tests, and ordinary board/PDF/storage/log/WS
 negative checks. No real classroom, paid inference or credential handling.
+
+### Owner F2: independent higher-polynomial calculation/graph recheck
+
+The existing polynomial-roots revision method now additionally verifies
+bounded degree-three/four checked real polynomial results with **sparse**
+original-tree coefficient reconstruction, independent sparse division/GCD
+derivative chains (multiplicity), and exact Descartes sign variation after
+interval-to-positive-axis transformation. Subdivision proves the complete
+allowed real count; disjoint exact isolating intervals (or exact rational
+points), domain endpoints and multiplicity must each agree. It does not invoke
+the primary dense Sturm root finder or accept a raw approximate solution. A
+higher-polynomial graph recheck binds every display marker one-to-one to the
+independently checked exact certificate and rejects an incomplete/duplicate
+marker set; native expressions, bounds and ordinary graph geometry are still
+checked as before. Existing reading, recheck, revision and publication guards
+are unchanged. No new provider/model behavior is involved.

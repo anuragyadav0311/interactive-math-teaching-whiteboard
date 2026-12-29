@@ -173,7 +173,7 @@ def test_actual_private_preview_flags_same_tab_checked_parent_and_cancellation(c
     assert call(client,room,owner,"preview",wrong).status_code==409
     snap,preview_lookup=_api_ready(client,room,owner,req,"preview")
     assert snap["outcome"]["status"]=="plot_only",snap
-    assert snap["provenance"]["engine_version"]=="inkplot-private-plot-s4-v1"
+    assert snap["provenance"]["engine_version"]=="inkplot-private-plot-s4-v2"
     assert snap["expires_at"]<=checked["expires_at"]
     assert snap["outcome"]["plot"]["curves"][0]["expression"]=="x^2-5*x+6"
     assert all(r["claim_id"] is None and r["check_type"]=="plot_validation" for r in snap["outcome"]["receipts"])

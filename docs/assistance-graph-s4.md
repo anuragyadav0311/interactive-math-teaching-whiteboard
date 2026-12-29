@@ -14,3 +14,16 @@ This is the opt-in internal S4 boundary, not the teacher's public Math Assist wo
 ## Acceptance and reproducibility
 
 Synthetic shared backend/TS wire corpus: `backend/tests/fixtures/assistance-s4-plot-fixtures.json`. Tests: `backend/tests/test_assistance_s4.py` (original red fixture retained), isolated worker tests, `frontend/src/assistance/plotPreview.test.ts`, `e2e/r9-s4-private-plot.mjs` (real local loopback classroom/native headless card, actual PDF, private privacy and WebGL checks; no personal data). Use existing exact backend SQLite/PostgreSQL and frontend unit/type/lint/build checks, real S1/S2/S3/S4 transport and ordinary regression receipts. No physical device, hosted provider, deployment, or feature flag activation is claimed.
+
+### Owner F2: checked cubic/quartic equation plots
+
+For supported checked higher polynomial equations, a finite graph can use
+the ordinary residual or two native original-side curves. Irrational real
+markers are placed only at finite display coordinates strictly inside the
+checked rational isolation interval and explicitly say approximate position.
+Exact certificate remains in the checked answer; private proof markers
+stay private. Distinct exact roots that cannot be represented as a complete
+finite display marker set, out-of-bound coordinates or disagreement with
+ordinary graph evaluation result in no suitable graph; the checked answer
+remains available. No approximate marker is promoted to an exact equation
+or shared automatically.

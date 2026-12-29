@@ -48,7 +48,7 @@ def test_explicit_open_domain_filters_exact_roots():
     assert run("x^2=2",domain=interval("1.4142135623730950488","2"))["claims"][0]["roots"][0]["value"]=="sqrt(2)"
 
 
-@pytest.mark.parametrize("text",["sqrt(x-1)=x-3","x^3=2","1/x=2","x+a=0"])
+@pytest.mark.parametrize("text",["sqrt(x-1)=x-3","x^5=2","1/x=2","x+a=0"])
 def test_outside_solve_family_abstains(text):
     try:out=run(text)
     except ExactInputError:return

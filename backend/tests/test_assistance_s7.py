@@ -122,7 +122,7 @@ def test_actual_independent_methods_and_honest_unconfirmed(client,classroom,monk
     else:
         assert review['method']==expected_method and review['disposition']=='unchanged'
         assert candidate['outcome']['status']=='exact_checked'
-        assert any('inkplot-independent-recheck-s7-v2' in receipt['engine_version'] for receipt in candidate['outcome']['receipts'])
+        assert any('inkplot-independent-recheck-s7-v3' in receipt['engine_version'] for receipt in candidate['outcome']['receipts'])
 
 
 def test_actual_independent_recheck_detects_corrupt_prior_claim_and_duplicate_does_not_submit(client,classroom,monkeypatch):

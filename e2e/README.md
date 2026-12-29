@@ -253,3 +253,12 @@ are `picker-click`, `clipboard-jpeg`, `drop-png`, `clipboard-jpeg-revoked`,
 observe actual permission revocation while the read is held and explicit
 unsupported/oversized rejection, with no new peer image. This is not physical
 Safari acceptance.
+
+### M9 F2: checked higher real polynomial and explicit native answer
+
+`node e2e/r9-f2-quartic.mjs` runs actual compiled teacher-only Solve of
+the reported quartic, exact isolation plus labeled approximate display,
+independent calculation/graph recheck, private worksheet PDF, separately
+confirmed graph and native text answer below it, cold reader/owner restore
+and public board PDF. Also checks a quartic with no real roots and higher
+degree refusal. Evidence is synthetic only (`INKPLOT_F2_EVIDENCE`).

@@ -15,7 +15,7 @@ from app.assistance.rational import Surd, Oracle, FamilyError, bounded
 from app.assistance.checker import check, _domain, _within, _root_expr, _text
 from app.assistance.plot import PlotError, backend_spec, verify_native, value_at, root_value
 
-RECHECK_VERSION="inkplot-independent-recheck-s7-v2"
+RECHECK_VERSION="inkplot-independent-recheck-s7-v3"
 MAX_DEGREE=32
 MAX_WORK=40_000
 
@@ -285,6 +285,9 @@ def _roots(problem,claim,poly,engine):
     p=poly.add(poly.polynomial(problem.sides[0].tree,variable),poly.polynomial(problem.sides[1].tree,variable),F(-1))
     degree=max(p,default=0);members=[];kind="finite"
     c,b,a=(p.get(k,F(0)) for k in range(3))
+    if degree in (3,4):
+        from app.assistance.higher_recheck import verify_higher
+        return verify_higher(problem,claim,p,poly,_domain(problem))
     if degree>2:raise FamilyError()
     if degree==0:kind="empty" if c else "all_allowed_reals"
     elif degree==1:members=[(Surd(-c/b),1)]
@@ -455,6 +458,34 @@ def independent_graph(problem,proposal):
     if plot["kind"]=="2d":
         _independent_rational_plot(problem,plot)
         var=problem.variables[0];orientation="y=f(x)" if var=="x" else "x=f(y)"
+        if problem.operation in ("solve","solve_and_graph"):
+            # For the new higher-degree family, separately prove the complete
+            # algebraic answer using sparse Descartes. Bind every displayed
+            # marker one-to-one to its exact certificate, not merely a near-zero
+            # floating evaluation that might hide a missed/repeated root.
+            engine=IndependentRational()
+            try:
+                residual=engine.add(engine.polynomial(problem.sides[0].tree,var),engine.polynomial(problem.sides[1].tree,var),F(-1))
+            except FamilyError:
+                residual={}
+            if max(residual,default=0) in (3,4):
+                from app.assistance.higher_recheck import verify_higher
+                from app.assistance.higher_polynomial import extract_root
+                candidate=check(problem)
+                if candidate.get("status")!="checked":raise PlotError("conflicting_checks")
+                claim=candidate["claims"][0]
+                try:verify_higher(problem,claim,residual,engine,_domain(problem))
+                except FamilyError as error:raise PlotError("conflicting_checks" if error.reason=="conflicting_checks" else "unsupported_domain") from None
+                marks=sorted(plot["markers"],key=lambda m:m[var]);roots=claim["roots"]
+                expected_meaning="intersection" if len(plot["expressions"])==2 else "root"
+                if len(marks)!=len(roots) or any(m["meaning"]!=expected_meaning for m in marks):
+                    raise PlotError("conflicting_checks")
+                for root,mark in zip(roots,marks):
+                    value=root["value"];position=F(str(mark[var]))
+                    if value.startswith("RootOf("):
+                        _,_,lo,hi=extract_root(value)
+                        if not lo<position<hi or "approx." not in mark["label"]:raise PlotError("conflicting_checks")
+                    elif not near(float(F(value)),mark[var]):raise PlotError("conflicting_checks")
         if plot["orientation"]!=orientation or spec["view"]["lockAspect"] is not False or any(c["independentVariable"]!=var for c in spec["definition"]["curves"]):raise PlotError("conflicting_checks")
         other="y" if var=="x" else "x"
         domain=plot["domain"]

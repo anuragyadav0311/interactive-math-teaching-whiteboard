@@ -91,7 +91,7 @@ try{
   const admission=await post(prefix+'verify',owner.access_token,request)
   assert.equal(admission.outcome.status,'pending')
   const checked=await terminal(admission,'exact_checked')
-  assert.equal(checked.provenance.engine_version,'inkplot-exact-checker-s3-v1')
+  assert.equal(checked.provenance.engine_version,'inkplot-exact-checker-s3-v2')
   assert.deepEqual(checked.outcome.claims[0].roots,[{value:'733',multiplicity:1},{value:'988',multiplicity:1}])
   assert.equal(checked.outcome.plot,null)
   const claim=checked.outcome.claims[0]

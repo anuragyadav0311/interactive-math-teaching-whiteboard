@@ -135,7 +135,33 @@ def _answer_lines(outcome):
             stationary=outcome.reading.operation=='critical_points'
             if claim.set_kind=='empty':first=('No stationary points' if stationary else 'No real solutions')+(' for '+variable if variable else '')
             elif claim.set_kind=='all_allowed_reals':first='Every allowed real value is stationary' if stationary else 'All allowed real values'+(' of '+variable if variable else '')
-            else:first=('Stationary points: ' if stationary else '')+(variable+' ∈ ' if variable else 'Real solutions: ')+'{'+', '.join(r.value+(f' (multiplicity {r.multiplicity})' if r.multiplicity>1 else '') for r in claim.roots)+'}'
+            else:
+                first=('Stationary points: ' if stationary else '')+(variable+' ∈ ' if variable else 'Real solutions: ')+'{'+', '.join(r.value+(f' (multiplicity {r.multiplicity})' if r.multiplicity>1 else '') for r in claim.roots)+'}'
+                if any(r.value.startswith("RootOf(") for r in claim.roots):
+                    from app.assistance.higher_polynomial import extract_root
+                    from decimal import Decimal,localcontext
+                    def display(root):
+                        if not root.value.startswith("RootOf("):return root.value
+                        _,_,lo,hi=extract_root(root.value)
+                        with localcontext() as ctx:
+                            ctx.prec=40
+                            midpoint=(lo+hi)/2
+                            approx=format(Decimal(midpoint.numerator)/Decimal(midpoint.denominator),".12g")
+                        return "≈ "+approx
+                    exact=[extract_root(r.value) for r in claim.roots if r.value.startswith("RootOf(")]
+                    common_polynomial,common_variable,_,_=exact[0]
+                    if any(poly!=common_polynomial or var!=common_variable for poly,var,_,_ in exact):refuse()
+                    lines=["Real solutions (approximate where shown):",
+                           ", ".join(display(r)+(f" (multiplicity {r.multiplicity})" if r.multiplicity>1 else "") for r in claim.roots),
+                           "Exact polynomial: "+common_polynomial+" = 0"]
+                    for r in claim.roots:
+                        # The exact decimal open interval is part of the
+                        # validated certificate, not derived from display floats.
+                        if r.value.startswith("RootOf("):
+                            interval=r.value.split("; ",1)[1][:-1]
+                            lines.append("Unique root: "+interval+f" (multiplicity {r.multiplicity})")
+                        else:lines.append(common_variable+" = "+r.value+f" (multiplicity {r.multiplicity})")
+                    first="\n".join(lines)
         elif claim.kind=='exact_relation':first=claim.relation
         elif claim.kind=='exact_value':
             first=claim.value

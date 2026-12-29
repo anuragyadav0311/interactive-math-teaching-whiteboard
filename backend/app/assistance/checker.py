@@ -11,7 +11,7 @@ from app.assistance.exact import _parse_side, _analyse, Problem, ExactInputError
 from app.assistance.rational import Oracle, Surd, Roots, FamilyError, ZERO, ONE, real_roots
 from app.assistance.symbolic import expressions
 
-CHECKER_VERSION="inkplot-exact-checker-s3-v1"
+CHECKER_VERSION="inkplot-exact-checker-s3-v2"
 FRAC="inkplot-fraction-polynomial-v1"
 SYMPY="sympy-1.14.0"
 
@@ -162,6 +162,27 @@ def _solve(problem,sp,symbols,values,oracle):
     if a.d!=ONE or b.d!=ONE:raise FamilyError("unsupported_family")
     _identity(sp,oracle,a,values[0],x);_identity(sp,oracle,b,values[1],x)
     residual=oracle.sub(a.n,b.n)
+    if len(residual) in (4,5):
+        # New higher-degree family is intentionally polynomial-only. Original
+        # variable denominator/domain holes require a separate proof family.
+        if a.guards or b.guards:raise FamilyError("unsupported_family")
+        from app.assistance.higher_polynomial import solve_higher
+        members,total,total_multiplicity=solve_higher(problem,sp,x,oracle,residual,values,_domain(problem))
+        claim=_claim("exact_set","completeness",set_kind="finite" if members else "empty",roots=members)
+        checks=[receipt("completeness",FRAC+"/square-free-Sturm-isolation"),
+                receipt("completeness",SYMPY+"/exact-real-algebraic-roots"),
+                receipt("domain",FRAC+"/exact-domain")]
+        if members:
+            checks.extend((receipt("substitution",FRAC+"/original-polynomial-identity-Sturm"),
+                           receipt("substitution",SYMPY+"/exact-factor-remainder")))
+        p=_text(_poly(sp,residual,x))+" = 0"
+        steps=[_step(problem.original,p,"Reduce the two original polynomial sides by exact rational coefficients."),
+               _step(p,f"{total} distinct real root(s); total multiplicity {total_multiplicity}",
+                     "Square-free factorization and Sturm sign variations prove the total before domain restrictions.")]
+        for member in members:
+            steps.append(_step(p,member["value"],f"Unique exact root, multiplicity {member['multiplicity']}; the independent symbolic polynomial check agrees."))
+        if not members:steps.append(_step(p,"empty allowed real solution set","The complete exact real root count and original domain exclude all solutions."))
+        return _checked([claim],[checks],steps)
     expected=_root_check(sp,oracle,residual,x)
     guards=oracle.normalize_guards((*a.guards,*b.guards));domain=_domain(problem)
     members=[]

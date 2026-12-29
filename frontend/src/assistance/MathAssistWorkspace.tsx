@@ -1,4 +1,5 @@
 import { lazy,Suspense,useEffect,useRef,useState } from 'react'
+import { algebraicRootDisplay } from './algebraicRootDisplay.ts'
 import { createPortal } from 'react-dom'
 import { InspectorFrame } from '../components/Inspector/InspectorFrame.tsx'
 import { Icon } from '../components/ui/Icon.tsx'
@@ -63,9 +64,9 @@ function CheckedAnswer({outcome}:{outcome:ExactChecked|NumericalEstimate}){
     <span className="assist-badge" data-status={outcome.status}>{statusLabel[outcome.status]}</span>
     <h3>Final answer</h3>
     {outcome.claims.map(claim=><div className="assist-claim" key={claim.claim_id}>
-      {claim.kind==='exact_set'?<div className="assist-final">
-        {claim.set_kind==='empty'?(outcome.reading.operation==='critical_points'?'No stationary points':'No real solutions'):claim.set_kind==='all_allowed_reals'?(outcome.reading.operation==='critical_points'?'Every allowed real value is stationary':'All allowed real values'):(outcome.reading.operation==='critical_points'?'Stationary points: ':'')+claim.roots.map(root=>root.value+(root.multiplicity>1?' (multiplicity '+root.multiplicity+')':'')).join(', ')}
-      </div>:claim.kind==='exact_relation'?<div className="assist-final">{claim.relation}</div>:
+      {claim.kind==='exact_set'?<><div className="assist-final">
+        {claim.set_kind==='empty'?(outcome.reading.operation==='critical_points'?'No stationary points':'No real solutions'):claim.set_kind==='all_allowed_reals'?(outcome.reading.operation==='critical_points'?'Every allowed real value is stationary':'All allowed real values'):(outcome.reading.operation==='critical_points'?'Stationary points: ':'')+claim.roots.map(root=>(algebraicRootDisplay(root.value)?.approximate??root.value)+(root.multiplicity>1?' (multiplicity '+root.multiplicity+')':'')).join(', ')}
+      </div>{claim.roots.map(root=>{const view=algebraicRootDisplay(root.value);return view?<p key={root.value}>Exact: {view.exact} (multiplicity {root.multiplicity}).</p>:null})}</>:claim.kind==='exact_relation'?<div className="assist-final">{claim.relation}</div>:
       claim.kind==='exact_value'?<><div className="assist-final">{claim.value}</div>{claim.approximation?<p>Approx. {claim.approximation.value} (absolute error ≤ {claim.approximation.absolute_error})</p>:null}</>:
       claim.kind==='critical_point'?<><div className="assist-final">({claim.x}, {claim.y})</div><p>{claim.classification.replaceAll('_',' ')}{claim.endpoint_included===false?' · excluded endpoint':''}</p>{claim.bounded_extremum?<p>Bounded extremum: {claim.bounded_extremum}</p>:null}</>:
       <div className="assist-final">≈ {claim.estimate.value} <small>error ≤ {claim.estimate.absolute_error}</small></div>}
